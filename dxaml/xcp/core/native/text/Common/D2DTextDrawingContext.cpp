@@ -96,6 +96,11 @@ auto constexpr c_anyBitmapGlyphImageFormats       = DWRITE_GLYPH_IMAGE_FORMATS_P
 auto constexpr c_monochromeGlyphImageFormats      = DWRITE_GLYPH_IMAGE_FORMATS_TRUETYPE
                                                   | DWRITE_GLYPH_IMAGE_FORMATS_CFF;
 
+static uint32_t RoundUpTextSurfaceDimension(uint32_t value, uint32_t step)
+{
+    return ((value + step - 1) / step) * step;
+}
+
 //---------------------------------------------------------------------------
 //
 //  Initializes a new instance of the D2DTextDrawingContext class.
@@ -2055,6 +2060,7 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 
         if (brushNoRef != nullptr)
         {
+            const bool isEditingControl = IsEmptyRectF(batchGlyphRunDataNoRef->LineBounds);
             WindowsGraphicsDeviceManager* graphicsDeviceManagerNoRef = pHWRenderParams->pRenderTarget->GetGraphicsDeviceManager();
             const bool hasNative8BitSurfaceSupport = graphicsDeviceManagerNoRef->GetDCompTreeHost()->HasNative8BitSurfaceSupport();
 
@@ -2089,6 +2095,21 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
                 flags |= HWTextureFlags_IsVirtual;
             }
 
+            uint32_t targetTextureWidth = isEditingControl
+                ? RoundUpTextSurfaceDimension(desiredTextureWidth, 64)
+                : desiredTextureWidth;
+            uint32_t targetTextureHeight = isEditingControl
+                ? RoundUpTextSurfaceDimension(desiredTextureHeight, 16)
+                : desiredTextureHeight;
+            if (desiredTextureWidth <= maxTextureSize && targetTextureWidth > maxTextureSize)
+            {
+                targetTextureWidth = maxTextureSize;
+            }
+            if (desiredTextureHeight <= maxTextureSize && targetTextureHeight > maxTextureSize)
+            {
+                targetTextureHeight = maxTextureSize;
+            }
+
             xref_ptr<HWTexture> texture;
             texture.attach(TakeReusableGlyphRunTexture(
                 isColorBitmap,
@@ -2098,20 +2119,25 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 
             if (texture)
             {
-                if (texture->GetWidth() != desiredTextureWidth || texture->GetHeight() != desiredTextureHeight)
+                const bool textureNoLongerFits = texture->GetWidth() < desiredTextureWidth
+                    || texture->GetHeight() < desiredTextureHeight;
+                const bool mustMatchDesiredSize = !isEditingControl
+                    && (texture->GetWidth() != desiredTextureWidth || texture->GetHeight() != desiredTextureHeight);
+
+                if (textureNoLongerFits || mustMatchDesiredSize)
                 {
                     IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->EnsureLegacyDeviceSurface(
                         texture.get(),
-                        desiredTextureWidth,
-                        desiredTextureHeight));
+                        targetTextureWidth,
+                        targetTextureHeight));
                 }
             }
             else
             {
                 IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
                     pixelFormat,
-                    desiredTextureWidth,
-                    desiredTextureHeight,
+                    targetTextureWidth,
+                    targetTextureHeight,
                     static_cast<HWTextureFlags>(flags),
                     texture.ReleaseAndGetAddressOf()
                     ));
@@ -2119,13 +2145,15 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 
             // Iterate through the surface as tiles.  In the case of a virtual surface, it will be locked or drawn as a tiled updateRect and
             // DComp will piece together the tiles at rendering time.
-            for (uint32_t tileOffsetY = 0; tileOffsetY < desiredTextureHeight; tileOffsetY += maxTextureSize)
+            const uint32_t textureWidth = texture->GetWidth();
+            const uint32_t textureHeight = texture->GetHeight();
+            for (uint32_t tileOffsetY = 0; tileOffsetY < textureHeight; tileOffsetY += maxTextureSize)
             {
-                const uint32_t tileHeight = MIN(maxTextureSize, desiredTextureHeight - tileOffsetY);
+                const uint32_t tileHeight = MIN(maxTextureSize, textureHeight - tileOffsetY);
 
-                for (uint32_t tileOffsetX = 0; tileOffsetX < desiredTextureWidth; tileOffsetX += maxTextureSize)
+                for (uint32_t tileOffsetX = 0; tileOffsetX < textureWidth; tileOffsetX += maxTextureSize)
                 {
-                    const uint32_t tileWidth = MIN(maxTextureSize, desiredTextureWidth - tileOffsetX);
+                    const uint32_t tileWidth = MIN(maxTextureSize, textureWidth - tileOffsetX);
 
                     XRECT updateRect = { tileOffsetX, tileOffsetY, tileWidth, tileHeight };
 
