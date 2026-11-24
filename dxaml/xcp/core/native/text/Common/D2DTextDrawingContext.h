@@ -273,6 +273,10 @@ private:
     // Collection of cached glyph textures.
     DynamicArray<GlyphRunRealization> *m_pGlyphRunRealizations;
 
+    // Textures retained between invalidations. Reusing the same surface avoids replacing the
+    // composition resource when a text redraw happens in place.
+    std::vector<HWTexture*> m_reusableGlyphRunTextures;
+
     // Volatile state for the currently rendered text line.
     LineInfo m_currentLineInfo;
 
@@ -382,6 +386,15 @@ private:
         XUINT32 glyphRunStartIndex,
         XUINT32 glyphRunCount
         );
+
+    HWTexture* TakeReusableGlyphRunTexture(
+        bool isColorBitmap,
+        bool isVirtual,
+        XUINT32 width,
+        XUINT32 height
+        );
+
+    void ReleaseReusableGlyphRunTextures();
 
     // PC glyph texture rendering.
     _Check_return_ HRESULT HWRenderGlyphTextures(_In_ IContentRenderer* pContentRenderer);

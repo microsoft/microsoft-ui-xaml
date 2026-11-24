@@ -125,6 +125,7 @@ D2DTextDrawingContext::D2DTextDrawingContext(
 D2DTextDrawingContext::~D2DTextDrawingContext()
 {
     Clear();
+    ReleaseReusableGlyphRunTextures();
 }
 
 //---------------------------------------------------------------------------
@@ -670,10 +671,95 @@ void D2DTextDrawingContext::SaveAndClearGlyphRunRealizations(_In_opt_ const HWRe
         ASSERT(pRenderParams == nullptr);
         for (XUINT32 i = 0, collectionSize = m_pGlyphRunRealizations->GetCount(); i < collectionSize; i++)
         {
-            ReleaseInterface((*m_pGlyphRunRealizations)[i].TextRealization);
+            HWTextRealization* realization = (*m_pGlyphRunRealizations)[i].TextRealization;
+            if (realization != nullptr)
+            {
+                HWTexture* texture = realization->GetTextHwTexture();
+                if (texture != nullptr && !texture->IsSurfaceLost())
+                {
+                    texture->AddRef();
+                    m_reusableGlyphRunTextures.push_back(texture);
+                }
+            }
+
+            ReleaseInterface(realization);
         }
         m_pGlyphRunRealizations->Clear();
     }
+}
+
+HWTexture* D2DTextDrawingContext::TakeReusableGlyphRunTexture(
+    bool isColorBitmap,
+    bool isVirtual,
+    XUINT32 width,
+    XUINT32 height
+    )
+{
+    const PixelFormat pixelFormat = isColorBitmap
+        ? pixelColor32bpp_A8R8G8B8
+        : pixelGray8bpp;
+
+    auto takeAt = [this](size_t index)
+    {
+        HWTexture* texture = m_reusableGlyphRunTextures[index];
+        m_reusableGlyphRunTextures.erase(m_reusableGlyphRunTextures.begin() + index);
+        return texture;
+    };
+
+    size_t firstFitIndex = SIZE_MAX;
+    size_t firstCompatibleIndex = SIZE_MAX;
+
+    for (size_t i = 0; i < m_reusableGlyphRunTextures.size();)
+    {
+        HWTexture* texture = m_reusableGlyphRunTextures[i];
+        if (texture->IsSurfaceLost())
+        {
+            ReleaseInterface(texture);
+            m_reusableGlyphRunTextures.erase(m_reusableGlyphRunTextures.begin() + i);
+            continue;
+        }
+
+        if (texture->GetPixelFormat() == pixelFormat && texture->IsVirtual() == isVirtual)
+        {
+            if (texture->GetWidth() == width && texture->GetHeight() == height)
+            {
+                return takeAt(i);
+            }
+
+            if (texture->GetWidth() >= width && texture->GetHeight() >= height && firstFitIndex == SIZE_MAX)
+            {
+                firstFitIndex = i;
+            }
+
+            if (firstCompatibleIndex == SIZE_MAX)
+            {
+                firstCompatibleIndex = i;
+            }
+        }
+
+        ++i;
+    }
+
+    if (firstFitIndex != SIZE_MAX)
+    {
+        return takeAt(firstFitIndex);
+    }
+
+    if (firstCompatibleIndex != SIZE_MAX)
+    {
+        return takeAt(firstCompatibleIndex);
+    }
+
+    return nullptr;
+}
+
+void D2DTextDrawingContext::ReleaseReusableGlyphRunTextures()
+{
+    for (HWTexture* texture : m_reusableGlyphRunTextures)
+    {
+        ReleaseInterface(texture);
+    }
+    m_reusableGlyphRunTextures.clear();
 }
 
 //----------------------------------------------------------------------------
@@ -2004,13 +2090,32 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
             }
 
             xref_ptr<HWTexture> texture;
-            IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
-                pixelFormat,
+            texture.attach(TakeReusableGlyphRunTexture(
+                isColorBitmap,
+                !!(flags & HWTextureFlags_IsVirtual),
                 desiredTextureWidth,
-                desiredTextureHeight,
-                static_cast<HWTextureFlags>(flags),
-                texture.ReleaseAndGetAddressOf()
-                ));
+                desiredTextureHeight));
+
+            if (texture)
+            {
+                if (texture->GetWidth() != desiredTextureWidth || texture->GetHeight() != desiredTextureHeight)
+                {
+                    IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->EnsureLegacyDeviceSurface(
+                        texture.get(),
+                        desiredTextureWidth,
+                        desiredTextureHeight));
+                }
+            }
+            else
+            {
+                IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
+                    pixelFormat,
+                    desiredTextureWidth,
+                    desiredTextureHeight,
+                    static_cast<HWTextureFlags>(flags),
+                    texture.ReleaseAndGetAddressOf()
+                    ));
+            }
 
             // Iterate through the surface as tiles.  In the case of a virtual surface, it will be locked or drawn as a tiled updateRect and
             // DComp will piece together the tiles at rendering time.
