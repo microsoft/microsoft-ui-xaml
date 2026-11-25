@@ -24,6 +24,11 @@
   <PropertyGroup Condition="'$(Platform)' == 'x64'">
     <DefineConstants>DO_NOT_USE_GENXBF</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup>
+    <_TestRuntimeRid>win-x64</_TestRuntimeRid>
+    <_TestRuntimeRid Condition="'$(Platform)' == 'Win32' or '$(Platform)' == 'x86'">win-x86</_TestRuntimeRid>
+    <_TestRuntimeRid Condition="'$(Platform)' == 'ARM64'">win-arm64</_TestRuntimeRid>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.Build.Framework" />
     <Reference Include="Microsoft.VisualStudio.QualityTools.UnitTestFramework" />
@@ -35,6 +40,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageDownload Include="Microsoft.NETCore.App.Runtime.$(_TestRuntimeRid)" Version="[$(Net8TargetingPackVersion)]" />
   </ItemGroup>
   <ItemGroup>
     <CodeAnalysisDependentAssemblyPaths Condition=" '$(VS100COMNTOOLS)' != '' " Include="$(VS100COMNTOOLS)..\IDE\PrivateAssemblies">
@@ -155,8 +161,38 @@
   <Target Name="InvalidateXamlCompilerUnitTestPayload" BeforeTargets="PrepareForBuild">
     <Delete Files="$(XamlCompilerUnitTestPayloadMarker)" />
   </Target>
+  <Target Name="PrepareXamlCompilerTestRuntime">
+    <PropertyGroup>
+      <_TestRuntimePackDir>$(NugetPackageDirectory)\microsoft.netcore.app.runtime.$(_TestRuntimeRid)\$(Net8TargetingPackVersion)\runtimes\$(_TestRuntimeRid)\</_TestRuntimePackDir>
+      <_TestRuntimeDir>$(OutDir)TestDotNet\</_TestRuntimeDir>
+      <_TestHostFxrDir>$(_TestRuntimeDir)host\fxr\$(Net8TargetingPackVersion)\</_TestHostFxrDir>
+      <_TestFrameworkDir>$(_TestRuntimeDir)shared\Microsoft.NETCore.App\$(Net8TargetingPackVersion)\</_TestFrameworkDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_TestRuntimeNative Include="$(_TestRuntimePackDir)native\*" />
+      <_TestRuntimeManaged Include="$(_TestRuntimePackDir)lib\net8.0\*" />
+      <_RequiredTestRuntimeInput Include="$(_TestRuntimePackDir)native\hostfxr.dll" />
+      <_RequiredTestRuntimeInput Include="$(_TestRuntimePackDir)native\hostpolicy.dll" />
+      <_RequiredTestRuntimeInput Include="$(_TestRuntimePackDir)native\coreclr.dll" />
+      <_RequiredTestRuntimeInput Include="$(_TestRuntimePackDir)lib\net8.0\System.Private.CoreLib.dll" />
+      <_RequiredTestRuntimeInput Include="$(_TestRuntimePackDir)lib\net8.0\Microsoft.NETCore.App.deps.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_RequiredTestRuntimeInput.Identity)')"
+           Text="Required private .NET test runtime input not found: %(_RequiredTestRuntimeInput.Identity). Restore XamlCompilerUnitTests.csproj." />
+    <!-- A clean runtime root prevents another staged version from influencing roll-forward. -->
+    <RemoveDir Directories="$(_TestRuntimeDir)" />
+    <Copy SourceFiles="@(_TestRuntimeNative);@(_TestRuntimeManaged)" DestinationFolder="$(_TestFrameworkDir)" />
+    <Copy SourceFiles="$(_TestRuntimePackDir)native\hostfxr.dll" DestinationFolder="$(_TestHostFxrDir)" />
+    <WriteLinesToFile File="$(_TestRuntimeDir)runtime.version" Lines="$(Net8TargetingPackVersion)" Overwrite="true" />
+    <ItemGroup>
+      <FileWrites Include="@(_TestRuntimeNative->'$(_TestFrameworkDir)%(Filename)%(Extension)')" />
+      <FileWrites Include="@(_TestRuntimeManaged->'$(_TestFrameworkDir)%(Filename)%(Extension)')" />
+      <FileWrites Include="$(_TestHostFxrDir)hostfxr.dll" />
+      <FileWrites Include="$(_TestRuntimeDir)runtime.version" />
+    </ItemGroup>
+  </Target>
   <!-- Assemble a complete, runnable payload after the project references have finished building. -->
-  <Target Name="PrepareXamlCompilerUnitTestPayload" AfterTargets="Build">
+  <Target Name="PrepareXamlCompilerUnitTestPayload" AfterTargets="Build" DependsOnTargets="PrepareXamlCompilerTestRuntime">
     <PropertyGroup>
       <_GenXbfPlatform Condition="'$(Platform)' == 'Win32' or '$(Platform)' == 'x86'">x86</_GenXbfPlatform>
       <_GenXbfPlatform Condition="'$(Platform)' == 'ARM64'">ARM64</_GenXbfPlatform>

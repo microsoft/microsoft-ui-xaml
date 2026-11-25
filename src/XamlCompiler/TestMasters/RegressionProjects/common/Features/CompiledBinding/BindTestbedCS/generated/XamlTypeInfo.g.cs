@@ -226,7 +226,7 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
         
         private void InitTypeTables()
         {
-            _typeNameTable = new string[76];
+            _typeNameTable = new string[95];
             _typeNameTable[0] = "BindTestbedModel.DoubleToIntConverter";
             _typeNameTable[1] = "Object";
             _typeNameTable[2] = "BindTestbedModel.BoolToVisibilityConverter";
@@ -299,12 +299,31 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
             _typeNameTable[69] = "Microsoft.UI.Xaml.Media.ImageSource";
             _typeNameTable[70] = "BindTestbedModel.AttachedProperties";
             _typeNameTable[71] = "Microsoft.UI.Xaml.Controls.TextBlock";
-            _typeNameTable[72] = "BindTestbedModel.ColorToStringConverter";
-            _typeNameTable[73] = "BindTestbedModel.EmployeeTextBlock";
-            _typeNameTable[74] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
-            _typeNameTable[75] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
+            _typeNameTable[72] = "Microsoft.UI.Xaml.Controls.NumberBox";
+            _typeNameTable[73] = "Microsoft.UI.Xaml.Controls.Control";
+            _typeNameTable[74] = "Microsoft.UI.Xaml.DataTemplate";
+            _typeNameTable[75] = "Microsoft.UI.Xaml.Input.InputScope";
+            _typeNameTable[76] = "Windows.Globalization.NumberFormatting.INumberFormatter2";
+            _typeNameTable[77] = "Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase";
+            _typeNameTable[78] = "Microsoft.UI.Xaml.Media.SolidColorBrush";
+            _typeNameTable[79] = "Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode";
+            _typeNameTable[80] = "Microsoft.UI.Xaml.TextAlignment";
+            _typeNameTable[81] = "Microsoft.UI.Xaml.TextReadingOrder";
+            _typeNameTable[82] = "Microsoft.UI.Xaml.Controls.NumberBoxValidationMode";
+            _typeNameTable[83] = "BindTestbed.TwoWayStructTests";
+            _typeNameTable[84] = "Windows.Foundation.Size";
+            _typeNameTable[85] = "Windows.Foundation.Rect";
+            _typeNameTable[86] = "BindTestbed.NestedGeometry";
+            _typeNameTable[87] = "System.Collections.Generic.List`1<Windows.Foundation.Size>";
+            _typeNameTable[88] = "System.Collections.Generic.Dictionary`2<String, Windows.Foundation.Size>";
+            _typeNameTable[89] = "Windows.Foundation.Size[]";
+            _typeNameTable[90] = "System.Array";
+            _typeNameTable[91] = "BindTestbedModel.ColorToStringConverter";
+            _typeNameTable[92] = "BindTestbedModel.EmployeeTextBlock";
+            _typeNameTable[93] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
+            _typeNameTable[94] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
 
-            _typeTable = new global::System.Type[76];
+            _typeTable = new global::System.Type[95];
             _typeTable[0] = typeof(global::BindTestbedModel.DoubleToIntConverter);
             _typeTable[1] = typeof(global::System.Object);
             _typeTable[2] = typeof(global::BindTestbedModel.BoolToVisibilityConverter);
@@ -377,10 +396,29 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
             _typeTable[69] = typeof(global::Microsoft.UI.Xaml.Media.ImageSource);
             _typeTable[70] = typeof(global::BindTestbedModel.AttachedProperties);
             _typeTable[71] = typeof(global::Microsoft.UI.Xaml.Controls.TextBlock);
-            _typeTable[72] = typeof(global::BindTestbedModel.ColorToStringConverter);
-            _typeTable[73] = typeof(global::BindTestbedModel.EmployeeTextBlock);
-            _typeTable[74] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
-            _typeTable[75] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+            _typeTable[72] = typeof(global::Microsoft.UI.Xaml.Controls.NumberBox);
+            _typeTable[73] = typeof(global::Microsoft.UI.Xaml.Controls.Control);
+            _typeTable[74] = typeof(global::Microsoft.UI.Xaml.DataTemplate);
+            _typeTable[75] = typeof(global::Microsoft.UI.Xaml.Input.InputScope);
+            _typeTable[76] = typeof(global::Windows.Globalization.NumberFormatting.INumberFormatter2);
+            _typeTable[77] = typeof(global::Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase);
+            _typeTable[78] = typeof(global::Microsoft.UI.Xaml.Media.SolidColorBrush);
+            _typeTable[79] = typeof(global::Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode);
+            _typeTable[80] = typeof(global::Microsoft.UI.Xaml.TextAlignment);
+            _typeTable[81] = typeof(global::Microsoft.UI.Xaml.TextReadingOrder);
+            _typeTable[82] = typeof(global::Microsoft.UI.Xaml.Controls.NumberBoxValidationMode);
+            _typeTable[83] = typeof(global::BindTestbed.TwoWayStructTests);
+            _typeTable[84] = typeof(global::Windows.Foundation.Size);
+            _typeTable[85] = typeof(global::Windows.Foundation.Rect);
+            _typeTable[86] = typeof(global::BindTestbed.NestedGeometry);
+            _typeTable[87] = typeof(global::System.Collections.Generic.List<global::Windows.Foundation.Size>);
+            _typeTable[88] = typeof(global::System.Collections.Generic.Dictionary<global::System.String, global::Windows.Foundation.Size>);
+            _typeTable[89] = typeof(global::Windows.Foundation.Size[]);
+            _typeTable[90] = typeof(global::System.Array);
+            _typeTable[91] = typeof(global::BindTestbedModel.ColorToStringConverter);
+            _typeTable[92] = typeof(global::BindTestbedModel.EmployeeTextBlock);
+            _typeTable[93] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
+            _typeTable[94] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
         }
 
         private int LookupTypeIndexByName(string typeName)
@@ -450,9 +488,13 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
         private object Activate_57_NamedPageRootWithCompiledBindingUserChild() { return new global::BindTestbed.NamedRootsPage.NamedPageRootWithCompiledBindingUserChild(); }
         private object Activate_60_NullablePropertiesButton() { return new global::BindTestbedModel.NullablePropertiesButton(); }
         private object Activate_68_EmployeeCollection() { return new global::BindTestbedModel.EmployeeCollection(); }
-        private object Activate_72_ColorToStringConverter() { return new global::BindTestbedModel.ColorToStringConverter(); }
-        private object Activate_73_EmployeeTextBlock() { return new global::BindTestbedModel.EmployeeTextBlock(); }
-        private object Activate_74_TreeViewNode() { return new global::Microsoft.UI.Xaml.Controls.TreeViewNode(); }
+        private object Activate_72_NumberBox() { return new global::Microsoft.UI.Xaml.Controls.NumberBox(); }
+        private object Activate_83_TwoWayStructTests() { return new global::BindTestbed.TwoWayStructTests(); }
+        private object Activate_87_List() { return new global::System.Collections.Generic.List<global::Windows.Foundation.Size>(); }
+        private object Activate_88_Dictionary() { return new global::System.Collections.Generic.Dictionary<global::System.String, global::Windows.Foundation.Size>(); }
+        private object Activate_91_ColorToStringConverter() { return new global::BindTestbedModel.ColorToStringConverter(); }
+        private object Activate_92_EmployeeTextBlock() { return new global::BindTestbedModel.EmployeeTextBlock(); }
+        private object Activate_93_TreeViewNode() { return new global::Microsoft.UI.Xaml.Controls.TreeViewNode(); }
         private void StaticInitializer_3_BasicTests() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbed.BasicTests).TypeHandle);
         private void StaticInitializer_6_DataModel() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.DataModel).TypeHandle);
         private void StaticInitializer_8_DOModel() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.DOModel).TypeHandle);
@@ -461,8 +503,8 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
         private void StaticInitializer_49_TestsPage2() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbed.TestsPage2).TypeHandle);
         private void StaticInitializer_60_NullablePropertiesButton() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.NullablePropertiesButton).TypeHandle);
         private void StaticInitializer_70_AttachedProperties() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.AttachedProperties).TypeHandle);
-        private void StaticInitializer_72_ColorToStringConverter() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.ColorToStringConverter).TypeHandle);
-        private void StaticInitializer_73_EmployeeTextBlock() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.EmployeeTextBlock).TypeHandle);
+        private void StaticInitializer_91_ColorToStringConverter() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.ColorToStringConverter).TypeHandle);
+        private void StaticInitializer_92_EmployeeTextBlock() => global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::BindTestbedModel.EmployeeTextBlock).TypeHandle);
         private void VectorAdd_31_ObservableCollection(object instance, object item)
         {
             var collection = (global::System.Collections.Generic.ICollection<global::BindTestbed.BlogPost>)instance;
@@ -495,7 +537,20 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
             var newItem = (global::BindTestbedModel.IEmployee)item;
             collection.Add(newItem);
         }
-        private void VectorAdd_75_IList(object instance, object item)
+        private void VectorAdd_87_List(object instance, object item)
+        {
+            var collection = (global::System.Collections.Generic.ICollection<global::Windows.Foundation.Size>)instance;
+            var newItem = (global::Windows.Foundation.Size)item;
+            collection.Add(newItem);
+        }
+        private void MapAdd_88_Dictionary(object instance, object key, object item)
+        {
+            var collection = (global::System.Collections.Generic.IDictionary<global::System.String, global::Windows.Foundation.Size>)instance;
+            var newKey = (global::System.String)key;
+            var newItem = (global::Windows.Foundation.Size)item;
+            collection.Add(newKey, newItem);
+        }
+        private void VectorAdd_94_IList(object instance, object item)
         {
             var collection = (global::System.Collections.Generic.ICollection<global::Microsoft.UI.Xaml.Controls.TreeViewNode>)instance;
             var newItem = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)item;
@@ -1047,24 +1102,153 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
                 xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 72:   //  BindTestbedModel.ColorToStringConverter
-                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
-                userType.Activator = Activate_72_ColorToStringConverter;
-                userType.StaticInitializer = StaticInitializer_72_ColorToStringConverter;
+            case 72:   //  Microsoft.UI.Xaml.Controls.NumberBox
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Control"));
+                userType.Activator = Activate_72_NumberBox;
+                userType.AddMemberName("Value");
+                userType.AddMemberName("AcceptsExpression");
+                userType.AddMemberName("Description");
+                userType.AddMemberName("Header");
+                userType.AddMemberName("HeaderTemplate");
+                userType.AddMemberName("InputScope");
+                userType.AddMemberName("IsWrapEnabled");
+                userType.AddMemberName("LargeChange");
+                userType.AddMemberName("Maximum");
+                userType.AddMemberName("Minimum");
+                userType.AddMemberName("NumberFormatter");
+                userType.AddMemberName("PlaceholderText");
+                userType.AddMemberName("PreventKeyboardDisplayOnProgrammaticFocus");
+                userType.AddMemberName("SelectionFlyout");
+                userType.AddMemberName("SelectionHighlightColor");
+                userType.AddMemberName("SmallChange");
+                userType.AddMemberName("SpinButtonPlacementMode");
+                userType.AddMemberName("Text");
+                userType.AddMemberName("TextAlignment");
+                userType.AddMemberName("TextReadingOrder");
+                userType.AddMemberName("ValidationMode");
                 xamlType = userType;
                 break;
 
-            case 73:   //  BindTestbedModel.EmployeeTextBlock
+            case 73:   //  Microsoft.UI.Xaml.Controls.Control
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 74:   //  Microsoft.UI.Xaml.DataTemplate
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 75:   //  Microsoft.UI.Xaml.Input.InputScope
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 76:   //  Windows.Globalization.NumberFormatting.INumberFormatter2
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, null);
+                userType.SetIsReturnTypeStub();
+                xamlType = userType;
+                break;
+
+            case 77:   //  Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 78:   //  Microsoft.UI.Xaml.Media.SolidColorBrush
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 79:   //  Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.Enum"));
+                userType.AddEnumValue("Hidden", global::Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode.Hidden);
+                userType.AddEnumValue("Compact", global::Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode.Compact);
+                userType.AddEnumValue("Inline", global::Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode.Inline);
+                xamlType = userType;
+                break;
+
+            case 80:   //  Microsoft.UI.Xaml.TextAlignment
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 81:   //  Microsoft.UI.Xaml.TextReadingOrder
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 82:   //  Microsoft.UI.Xaml.Controls.NumberBoxValidationMode
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.Enum"));
+                userType.AddEnumValue("InvalidInputOverwritten", global::Microsoft.UI.Xaml.Controls.NumberBoxValidationMode.InvalidInputOverwritten);
+                userType.AddEnumValue("Disabled", global::Microsoft.UI.Xaml.Controls.NumberBoxValidationMode.Disabled);
+                xamlType = userType;
+                break;
+
+            case 83:   //  BindTestbed.TwoWayStructTests
                 userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
-                userType.Activator = Activate_73_EmployeeTextBlock;
-                userType.StaticInitializer = StaticInitializer_73_EmployeeTextBlock;
+                userType.Activator = Activate_83_TwoWayStructTests;
+                userType.AddMemberName("MySize");
+                userType.AddMemberName("MyRect");
+                userType.AddMemberName("Geometry");
+                userType.AddMemberName("Sizes");
+                userType.AddMemberName("SizeMap");
+                userType.AddMemberName("SizeArray");
+                userType.SetIsLocalType();
+                xamlType = userType;
+                break;
+
+            case 84:   //  Windows.Foundation.Size
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 85:   //  Windows.Foundation.Rect
+                xamlType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 86:   //  BindTestbed.NestedGeometry
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.ValueType"));
+                userType.SetIsReturnTypeStub();
+                userType.SetIsLocalType();
+                xamlType = userType;
+                break;
+
+            case 87:   //  System.Collections.Generic.List`1<Windows.Foundation.Size>
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                userType.CollectionAdd = VectorAdd_87_List;
+                userType.SetIsReturnTypeStub();
+                xamlType = userType;
+                break;
+
+            case 88:   //  System.Collections.Generic.Dictionary`2<String, Windows.Foundation.Size>
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                userType.DictionaryAdd = MapAdd_88_Dictionary;
+                userType.SetIsReturnTypeStub();
+                xamlType = userType;
+                break;
+
+            case 89:   //  Windows.Foundation.Size[]
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.Array"));
+                userType.SetIsReturnTypeStub();
+                xamlType = userType;
+                break;
+
+            case 90:   //  System.Array
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                xamlType = userType;
+                break;
+
+            case 91:   //  BindTestbedModel.ColorToStringConverter
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                userType.Activator = Activate_91_ColorToStringConverter;
+                userType.StaticInitializer = StaticInitializer_91_ColorToStringConverter;
+                xamlType = userType;
+                break;
+
+            case 92:   //  BindTestbedModel.EmployeeTextBlock
+                userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType.Activator = Activate_92_EmployeeTextBlock;
+                userType.StaticInitializer = StaticInitializer_92_EmployeeTextBlock;
                 userType.AddMemberName("Employee");
                 xamlType = userType;
                 break;
 
-            case 74:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
+            case 93:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
                 userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
-                userType.Activator = Activate_74_TreeViewNode;
+                userType.Activator = Activate_93_TreeViewNode;
                 userType.AddMemberName("Children");
                 userType.AddMemberName("Content");
                 userType.AddMemberName("Depth");
@@ -1076,9 +1260,9 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
                 xamlType = userType;
                 break;
 
-            case 75:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
+            case 94:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
                 userType = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType(this, typeName, type, null);
-                userType.CollectionAdd = VectorAdd_75_IList;
+                userType.CollectionAdd = VectorAdd_94_IList;
                 userType.SetIsReturnTypeStub();
                 xamlType = userType;
                 break;
@@ -1969,62 +2153,317 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
         {
             global::BindTestbedModel.AttachedProperties.SetAttachedString((global::Microsoft.UI.Xaml.DependencyObject)instance, (global::System.String)Value);
         }
-        private object get_93_EmployeeTextBlock_Employee(object instance)
+        private object get_93_NumberBox_Value(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Value;
+        }
+        private void set_93_NumberBox_Value(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Value = (global::System.Double)Value;
+        }
+        private object get_94_NumberBox_AcceptsExpression(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.AcceptsExpression;
+        }
+        private void set_94_NumberBox_AcceptsExpression(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.AcceptsExpression = (global::System.Boolean)Value;
+        }
+        private object get_95_NumberBox_Description(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Description;
+        }
+        private void set_95_NumberBox_Description(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Description = (global::System.Object)Value;
+        }
+        private object get_96_NumberBox_Header(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Header;
+        }
+        private void set_96_NumberBox_Header(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Header = (global::System.Object)Value;
+        }
+        private object get_97_NumberBox_HeaderTemplate(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.HeaderTemplate;
+        }
+        private void set_97_NumberBox_HeaderTemplate(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.HeaderTemplate = (global::Microsoft.UI.Xaml.DataTemplate)Value;
+        }
+        private object get_98_NumberBox_InputScope(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.InputScope;
+        }
+        private void set_98_NumberBox_InputScope(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.InputScope = (global::Microsoft.UI.Xaml.Input.InputScope)Value;
+        }
+        private object get_99_NumberBox_IsWrapEnabled(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.IsWrapEnabled;
+        }
+        private void set_99_NumberBox_IsWrapEnabled(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.IsWrapEnabled = (global::System.Boolean)Value;
+        }
+        private object get_100_NumberBox_LargeChange(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.LargeChange;
+        }
+        private void set_100_NumberBox_LargeChange(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.LargeChange = (global::System.Double)Value;
+        }
+        private object get_101_NumberBox_Maximum(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Maximum;
+        }
+        private void set_101_NumberBox_Maximum(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Maximum = (global::System.Double)Value;
+        }
+        private object get_102_NumberBox_Minimum(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Minimum;
+        }
+        private void set_102_NumberBox_Minimum(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Minimum = (global::System.Double)Value;
+        }
+        private object get_103_NumberBox_NumberFormatter(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.NumberFormatter;
+        }
+        private void set_103_NumberBox_NumberFormatter(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.NumberFormatter = (global::Windows.Globalization.NumberFormatting.INumberFormatter2)Value;
+        }
+        private object get_104_NumberBox_PlaceholderText(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.PlaceholderText;
+        }
+        private void set_104_NumberBox_PlaceholderText(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.PlaceholderText = (global::System.String)Value;
+        }
+        private object get_105_NumberBox_PreventKeyboardDisplayOnProgrammaticFocus(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.PreventKeyboardDisplayOnProgrammaticFocus;
+        }
+        private void set_105_NumberBox_PreventKeyboardDisplayOnProgrammaticFocus(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.PreventKeyboardDisplayOnProgrammaticFocus = (global::System.Boolean)Value;
+        }
+        private object get_106_NumberBox_SelectionFlyout(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.SelectionFlyout;
+        }
+        private void set_106_NumberBox_SelectionFlyout(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.SelectionFlyout = (global::Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase)Value;
+        }
+        private object get_107_NumberBox_SelectionHighlightColor(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.SelectionHighlightColor;
+        }
+        private void set_107_NumberBox_SelectionHighlightColor(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.SelectionHighlightColor = (global::Microsoft.UI.Xaml.Media.SolidColorBrush)Value;
+        }
+        private object get_108_NumberBox_SmallChange(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.SmallChange;
+        }
+        private void set_108_NumberBox_SmallChange(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.SmallChange = (global::System.Double)Value;
+        }
+        private object get_109_NumberBox_SpinButtonPlacementMode(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.SpinButtonPlacementMode;
+        }
+        private void set_109_NumberBox_SpinButtonPlacementMode(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.SpinButtonPlacementMode = (global::Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode)Value;
+        }
+        private object get_110_NumberBox_Text(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.Text;
+        }
+        private void set_110_NumberBox_Text(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.Text = (global::System.String)Value;
+        }
+        private object get_111_NumberBox_TextAlignment(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.TextAlignment;
+        }
+        private void set_111_NumberBox_TextAlignment(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.TextAlignment = (global::Microsoft.UI.Xaml.TextAlignment)Value;
+        }
+        private object get_112_NumberBox_TextReadingOrder(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.TextReadingOrder;
+        }
+        private void set_112_NumberBox_TextReadingOrder(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.TextReadingOrder = (global::Microsoft.UI.Xaml.TextReadingOrder)Value;
+        }
+        private object get_113_NumberBox_ValidationMode(object instance)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            return that.ValidationMode;
+        }
+        private void set_113_NumberBox_ValidationMode(object instance, object Value)
+        {
+            var that = (global::Microsoft.UI.Xaml.Controls.NumberBox)instance;
+            that.ValidationMode = (global::Microsoft.UI.Xaml.Controls.NumberBoxValidationMode)Value;
+        }
+        private object get_114_TwoWayStructTests_MySize(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.MySize;
+        }
+        private void set_114_TwoWayStructTests_MySize(object instance, object Value)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            that.MySize = (global::Windows.Foundation.Size)Value;
+        }
+        private object get_115_TwoWayStructTests_MyRect(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.MyRect;
+        }
+        private void set_115_TwoWayStructTests_MyRect(object instance, object Value)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            that.MyRect = (global::Windows.Foundation.Rect)Value;
+        }
+        private object get_116_TwoWayStructTests_Geometry(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.Geometry;
+        }
+        private void set_116_TwoWayStructTests_Geometry(object instance, object Value)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            that.Geometry = (global::BindTestbed.NestedGeometry)Value;
+        }
+        private object get_117_TwoWayStructTests_Sizes(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.Sizes;
+        }
+        private object get_118_TwoWayStructTests_SizeMap(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.SizeMap;
+        }
+        private object get_119_TwoWayStructTests_SizeArray(object instance)
+        {
+            var that = (global::BindTestbed.TwoWayStructTests)instance;
+            return that.SizeArray;
+        }
+        private object get_120_EmployeeTextBlock_Employee(object instance)
         {
             var that = (global::BindTestbedModel.EmployeeTextBlock)instance;
             return that.Employee;
         }
-        private void set_93_EmployeeTextBlock_Employee(object instance, object Value)
+        private void set_120_EmployeeTextBlock_Employee(object instance, object Value)
         {
             var that = (global::BindTestbedModel.EmployeeTextBlock)instance;
             that.Employee = (global::BindTestbedModel.IEmployee)Value;
         }
-        private object get_94_TreeViewNode_Children(object instance)
+        private object get_121_TreeViewNode_Children(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.Children;
         }
-        private object get_95_TreeViewNode_Content(object instance)
+        private object get_122_TreeViewNode_Content(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.Content;
         }
-        private void set_95_TreeViewNode_Content(object instance, object Value)
+        private void set_122_TreeViewNode_Content(object instance, object Value)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             that.Content = (global::System.Object)Value;
         }
-        private object get_96_TreeViewNode_Depth(object instance)
+        private object get_123_TreeViewNode_Depth(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.Depth;
         }
-        private object get_97_TreeViewNode_HasChildren(object instance)
+        private object get_124_TreeViewNode_HasChildren(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.HasChildren;
         }
-        private object get_98_TreeViewNode_HasUnrealizedChildren(object instance)
+        private object get_125_TreeViewNode_HasUnrealizedChildren(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.HasUnrealizedChildren;
         }
-        private void set_98_TreeViewNode_HasUnrealizedChildren(object instance, object Value)
+        private void set_125_TreeViewNode_HasUnrealizedChildren(object instance, object Value)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             that.HasUnrealizedChildren = (global::System.Boolean)Value;
         }
-        private object get_99_TreeViewNode_IsExpanded(object instance)
+        private object get_126_TreeViewNode_IsExpanded(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.IsExpanded;
         }
-        private void set_99_TreeViewNode_IsExpanded(object instance, object Value)
+        private void set_126_TreeViewNode_IsExpanded(object instance, object Value)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             that.IsExpanded = (global::System.Boolean)Value;
         }
-        private object get_100_TreeViewNode_Parent(object instance)
+        private object get_127_TreeViewNode_Parent(object instance)
         {
             var that = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)instance;
             return that.Parent;
@@ -2613,57 +3052,240 @@ namespace BindTestbedCS.BindTestbedCS_XamlTypeInfo
                 xamlMember.Getter = get_92_AttachedProperties_AttachedString;
                 xamlMember.Setter = set_92_AttachedProperties_AttachedString;
                 break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Value":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Value", "Double");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_93_NumberBox_Value;
+                xamlMember.Setter = set_93_NumberBox_Value;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.AcceptsExpression":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "AcceptsExpression", "Boolean");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_94_NumberBox_AcceptsExpression;
+                xamlMember.Setter = set_94_NumberBox_AcceptsExpression;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Description":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Description", "Object");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_95_NumberBox_Description;
+                xamlMember.Setter = set_95_NumberBox_Description;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Header":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Header", "Object");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_96_NumberBox_Header;
+                xamlMember.Setter = set_96_NumberBox_Header;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.HeaderTemplate":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "HeaderTemplate", "Microsoft.UI.Xaml.DataTemplate");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_97_NumberBox_HeaderTemplate;
+                xamlMember.Setter = set_97_NumberBox_HeaderTemplate;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.InputScope":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "InputScope", "Microsoft.UI.Xaml.Input.InputScope");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_98_NumberBox_InputScope;
+                xamlMember.Setter = set_98_NumberBox_InputScope;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.IsWrapEnabled":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "IsWrapEnabled", "Boolean");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_99_NumberBox_IsWrapEnabled;
+                xamlMember.Setter = set_99_NumberBox_IsWrapEnabled;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.LargeChange":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "LargeChange", "Double");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_100_NumberBox_LargeChange;
+                xamlMember.Setter = set_100_NumberBox_LargeChange;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Maximum":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Maximum", "Double");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_101_NumberBox_Maximum;
+                xamlMember.Setter = set_101_NumberBox_Maximum;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Minimum":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Minimum", "Double");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_102_NumberBox_Minimum;
+                xamlMember.Setter = set_102_NumberBox_Minimum;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.NumberFormatter":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "NumberFormatter", "Windows.Globalization.NumberFormatting.INumberFormatter2");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_103_NumberBox_NumberFormatter;
+                xamlMember.Setter = set_103_NumberBox_NumberFormatter;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.PlaceholderText":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "PlaceholderText", "String");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_104_NumberBox_PlaceholderText;
+                xamlMember.Setter = set_104_NumberBox_PlaceholderText;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.PreventKeyboardDisplayOnProgrammaticFocus":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "PreventKeyboardDisplayOnProgrammaticFocus", "Boolean");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_105_NumberBox_PreventKeyboardDisplayOnProgrammaticFocus;
+                xamlMember.Setter = set_105_NumberBox_PreventKeyboardDisplayOnProgrammaticFocus;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.SelectionFlyout":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SelectionFlyout", "Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_106_NumberBox_SelectionFlyout;
+                xamlMember.Setter = set_106_NumberBox_SelectionFlyout;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.SelectionHighlightColor":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SelectionHighlightColor", "Microsoft.UI.Xaml.Media.SolidColorBrush");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_107_NumberBox_SelectionHighlightColor;
+                xamlMember.Setter = set_107_NumberBox_SelectionHighlightColor;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.SmallChange":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SmallChange", "Double");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_108_NumberBox_SmallChange;
+                xamlMember.Setter = set_108_NumberBox_SmallChange;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.SpinButtonPlacementMode":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SpinButtonPlacementMode", "Microsoft.UI.Xaml.Controls.NumberBoxSpinButtonPlacementMode");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_109_NumberBox_SpinButtonPlacementMode;
+                xamlMember.Setter = set_109_NumberBox_SpinButtonPlacementMode;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.Text":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Text", "String");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_110_NumberBox_Text;
+                xamlMember.Setter = set_110_NumberBox_Text;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.TextAlignment":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "TextAlignment", "Microsoft.UI.Xaml.TextAlignment");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_111_NumberBox_TextAlignment;
+                xamlMember.Setter = set_111_NumberBox_TextAlignment;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.TextReadingOrder":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "TextReadingOrder", "Microsoft.UI.Xaml.TextReadingOrder");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_112_NumberBox_TextReadingOrder;
+                xamlMember.Setter = set_112_NumberBox_TextReadingOrder;
+                break;
+            case "Microsoft.UI.Xaml.Controls.NumberBox.ValidationMode":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.NumberBox");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "ValidationMode", "Microsoft.UI.Xaml.Controls.NumberBoxValidationMode");
+                xamlMember.SetIsDependencyProperty();
+                xamlMember.Getter = get_113_NumberBox_ValidationMode;
+                xamlMember.Setter = set_113_NumberBox_ValidationMode;
+                break;
+            case "BindTestbed.TwoWayStructTests.MySize":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "MySize", "Windows.Foundation.Size");
+                xamlMember.Getter = get_114_TwoWayStructTests_MySize;
+                xamlMember.Setter = set_114_TwoWayStructTests_MySize;
+                break;
+            case "BindTestbed.TwoWayStructTests.MyRect":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "MyRect", "Windows.Foundation.Rect");
+                xamlMember.Getter = get_115_TwoWayStructTests_MyRect;
+                xamlMember.Setter = set_115_TwoWayStructTests_MyRect;
+                break;
+            case "BindTestbed.TwoWayStructTests.Geometry":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Geometry", "BindTestbed.NestedGeometry");
+                xamlMember.Getter = get_116_TwoWayStructTests_Geometry;
+                xamlMember.Setter = set_116_TwoWayStructTests_Geometry;
+                break;
+            case "BindTestbed.TwoWayStructTests.Sizes":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Sizes", "System.Collections.Generic.List`1<Windows.Foundation.Size>");
+                xamlMember.Getter = get_117_TwoWayStructTests_Sizes;
+                xamlMember.SetIsReadOnly();
+                break;
+            case "BindTestbed.TwoWayStructTests.SizeMap":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SizeMap", "System.Collections.Generic.Dictionary`2<String, Windows.Foundation.Size>");
+                xamlMember.Getter = get_118_TwoWayStructTests_SizeMap;
+                xamlMember.SetIsReadOnly();
+                break;
+            case "BindTestbed.TwoWayStructTests.SizeArray":
+                userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbed.TwoWayStructTests");
+                xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "SizeArray", "Windows.Foundation.Size[]");
+                xamlMember.Getter = get_119_TwoWayStructTests_SizeArray;
+                xamlMember.SetIsReadOnly();
+                break;
             case "BindTestbedModel.EmployeeTextBlock.Employee":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("BindTestbedModel.EmployeeTextBlock");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Employee", "BindTestbedModel.IEmployee");
                 xamlMember.SetIsDependencyProperty();
-                xamlMember.Getter = get_93_EmployeeTextBlock_Employee;
-                xamlMember.Setter = set_93_EmployeeTextBlock_Employee;
+                xamlMember.Getter = get_120_EmployeeTextBlock_Employee;
+                xamlMember.Setter = set_120_EmployeeTextBlock_Employee;
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.Children":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Children", "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>");
-                xamlMember.Getter = get_94_TreeViewNode_Children;
+                xamlMember.Getter = get_121_TreeViewNode_Children;
                 xamlMember.SetIsReadOnly();
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.Content":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Content", "Object");
                 xamlMember.SetIsDependencyProperty();
-                xamlMember.Getter = get_95_TreeViewNode_Content;
-                xamlMember.Setter = set_95_TreeViewNode_Content;
+                xamlMember.Getter = get_122_TreeViewNode_Content;
+                xamlMember.Setter = set_122_TreeViewNode_Content;
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.Depth":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Depth", "Int32");
                 xamlMember.SetIsDependencyProperty();
-                xamlMember.Getter = get_96_TreeViewNode_Depth;
+                xamlMember.Getter = get_123_TreeViewNode_Depth;
                 xamlMember.SetIsReadOnly();
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.HasChildren":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "HasChildren", "Boolean");
                 xamlMember.SetIsDependencyProperty();
-                xamlMember.Getter = get_97_TreeViewNode_HasChildren;
+                xamlMember.Getter = get_124_TreeViewNode_HasChildren;
                 xamlMember.SetIsReadOnly();
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.HasUnrealizedChildren":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "HasUnrealizedChildren", "Boolean");
-                xamlMember.Getter = get_98_TreeViewNode_HasUnrealizedChildren;
-                xamlMember.Setter = set_98_TreeViewNode_HasUnrealizedChildren;
+                xamlMember.Getter = get_125_TreeViewNode_HasUnrealizedChildren;
+                xamlMember.Setter = set_125_TreeViewNode_HasUnrealizedChildren;
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.IsExpanded":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "IsExpanded", "Boolean");
                 xamlMember.SetIsDependencyProperty();
-                xamlMember.Getter = get_99_TreeViewNode_IsExpanded;
-                xamlMember.Setter = set_99_TreeViewNode_IsExpanded;
+                xamlMember.Getter = get_126_TreeViewNode_IsExpanded;
+                xamlMember.Setter = set_126_TreeViewNode_IsExpanded;
                 break;
             case "Microsoft.UI.Xaml.Controls.TreeViewNode.Parent":
                 userType = (global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlUserType)GetXamlTypeByName("Microsoft.UI.Xaml.Controls.TreeViewNode");
                 xamlMember = new global::BindTestbedCS.BindTestbedCS_XamlTypeInfo.XamlMember(this, "Parent", "Microsoft.UI.Xaml.Controls.TreeViewNode");
-                xamlMember.Getter = get_100_TreeViewNode_Parent;
+                xamlMember.Getter = get_127_TreeViewNode_Parent;
                 xamlMember.SetIsReadOnly();
                 break;
             }

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 {
@@ -17,6 +18,79 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
     internal static class BindPathStepCodeGenExtensions
     {
+        public static string CSharpGetExpression(this BindPathStep step, string parent)
+        {
+            if (parent == null)
+            {
+                return step.CodeGen().PathExpression.CSharpName();
+            }
+            if (step is AttachedPropertyStep attached)
+            {
+                return $"{attached.OwnerType.CSharpName()}.Get{attached.PropertyName}({parent})";
+            }
+            if (step is PropertyStep property)
+            {
+                return $"{parent}.{property.PropertyName}";
+            }
+            if (step is ArrayIndexStep array)
+            {
+                return $"{parent}[{array.Index}]";
+            }
+            if (step is MapIndexStep map)
+            {
+                return $"{parent}[\"{map.Key}\"]";
+            }
+            throw new NotImplementedException("C# member access is not available for this binding step.");
+        }
+
+        private static string CSharpSetExpression(BindPathStep step, string parent, string value)
+        {
+            if (step is AttachedPropertyStep attached)
+            {
+                parent = parent ?? attached.Parent.CodeGen().PathExpression.CSharpName();
+                return $"{attached.OwnerType.CSharpName()}.Set{attached.PropertyName}({parent}, {value})";
+            }
+            return $"{step.CSharpGetExpression(parent)} = {value}";
+        }
+
+        public static string CSharpSetExpression(this BindPathStep step, string value)
+        {
+            var structs = new Stack<BindPathStep>();
+            for (var parent = step.Parent; parent != null && !(parent is StaticRootStep) &&
+                parent.ValueType.UnderlyingType.IsValueType; parent = parent.Parent)
+            {
+                structs.Push(parent);
+            }
+
+            // Fields and actual array elements are mutable storage; properties and indexers
+            // return copies that must be written back after updating their members.
+            if (structs.All(parent => parent is FieldStep || parent is RootStep ||
+                (parent is ArrayIndexStep && parent.Parent.ValueType.UnderlyingType.IsArray)))
+            {
+                return CSharpSetExpression(step, null, value);
+            }
+
+            var statements = new List<string>();
+            var writeBack = new Stack<string>();
+            BindPathStep owner = structs.Peek().Parent;
+            string receiver = owner?.CodeGen().PathExpression.CSharpName();
+            if (owner != null && !(owner is StaticRootStep))
+            {
+                receiver = "target_" + step.CodeName;
+                statements.Add($"var {receiver} = {owner.CodeGen().PathExpression.CSharpName()};");
+            }
+            foreach (var parent in structs)
+            {
+                string local = "value_" + parent.CodeName;
+                statements.Add($"var {local} = {parent.CSharpGetExpression(receiver)};");
+                writeBack.Push(CSharpSetExpression(parent, receiver, local) + ";");
+                receiver = local;
+            }
+            statements.Add(CSharpSetExpression(step, receiver, value) + ";");
+            statements.AddRange(writeBack);
+            return $"{{ {string.Join(" ", statements)} }}";
+        }
+
         public static Dictionary<BindPathStep, IBindPathStepCodeGen> generatorCache = 
             new Core.InstanceCache<BindPathStep, IBindPathStepCodeGen>();
 
@@ -106,7 +180,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return new LanguageSpecificString(
                 () => $"{pathExpression.CppCXName()} = {value.CppCXName()}",
                 () => $"{cppWinrtNameNoParen}({value.CppWinRTName()})",
-                () => $"{pathExpression.CSharpName()} = {value.CSharpName()}",
+                () => Instance.CSharpSetExpression(value.CSharpName()),
                 () => $"{pathExpression.VBName()} = {value.VBName()}");
         }
 
@@ -242,7 +316,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 return new LanguageSpecificString(
                     () => string.Format("{0}::Get{1}({2})", Instance.OwnerType.CppCXName(false), Instance.PropertyName, parentPathExpression.CppCXName()),
                     () => $"{Instance.OwnerType.CppWinRTName()}::Get{Instance.PropertyName}({parentPathExpression.CppWinRTName()})",
-                    () => string.Format("{0}.Get{1}({2})", Instance.OwnerType.CSharpName(), Instance.PropertyName, parentPathExpression.CSharpName()),
+                    () => Instance.CSharpGetExpression(parentPathExpression.CSharpName()),
                     () => string.Format("{0}.Get{1}({2})", Instance.OwnerType.VBName(), Instance.PropertyName, parentPathExpression.VBName()));
             }
         }
@@ -253,7 +327,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return new LanguageSpecificString(
                 () => $"{Instance.OwnerType.CppCXName(false)}::Set{Instance.PropertyName}({parentPathExpression.CppCXName()}, {value.CppCXName()})",
                 () => $"{Instance.OwnerType.CppWinRTName()}::Set{Instance.PropertyName}({parentPathExpression.CppWinRTName()}, {value.CppWinRTName()})",
-                () => $"{Instance.OwnerType.CSharpName()}.Set{Instance.PropertyName}({parentPathExpression.CSharpName()}, {value.CSharpName()})",
+                () => Instance.CSharpSetExpression(value.CSharpName()),
                 () => $"{Instance.OwnerType.VBName()}.Set{Instance.PropertyName}({parentPathExpression.VBName()}, {value.VBName()})");
         }
 
@@ -317,7 +391,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 return new LanguageSpecificString(
                     () => parentPathExpression.CppCXName() + parentMemberAccessOperator.CppCXName() + Instance.PropertyName,
                     () => $"{parentPathExpression.CppWinRTName()}{parentMemberAccessOperator.CppWinRTName()}{Instance.PropertyName}()",
-                    () => parentPathExpression.CSharpName() + "." + Instance.PropertyName,
+                    () => Instance.CSharpGetExpression(parentPathExpression.CSharpName()),
                     () => parentPathExpression.VBName() + "." + Instance.PropertyName);
             }
         }
@@ -344,7 +418,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return new LanguageSpecificString(
                 () => $"{PathExpression.CppCXName()} = {value.CppCXName()}",
                 () => CppWinRTSetExpression(value),
-                () => $"{PathExpression.CSharpName()} = {value.CSharpName()}",
+                () => Instance.CSharpSetExpression(value.CSharpName()),
                 () => $"{PathExpression.VBName()} = {value.VBName()}");
         }
 
@@ -381,7 +455,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 return new LanguageSpecificString(
                     () => parentPathExpression.CppCXName() + parentMemberAccessOperator.CppCXName() + Instance.FieldName,
                     () => $"{parentPathExpression.CppWinRTName()}{parentMemberAccessOperator.CppWinRTName()}{Instance.FieldName}",
-                    () => parentPathExpression.CSharpName() + "." + Instance.FieldName,
+                    () => Instance.CSharpGetExpression(parentPathExpression.CSharpName()),
                     () => parentPathExpression.VBName() + "." + Instance.FieldName);
             }
         }
@@ -417,7 +491,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                         Instance.ValueType.CppCXName(), parentPathExpression.CppCXName(), Instance.Index),
                     () => string.Format("{1}.as<::winrt::Windows::Foundation::Collections::IVector<{0}>>().GetAt({2})",
                         Instance.ValueType.CppWinRTName(), parentPathExpression.CppWinRTName(), Instance.Index),
-                    () => string.Format("{0}[{1}]", parentPathExpression.CSharpName(), Instance.Index),
+                    () => Instance.CSharpGetExpression(parentPathExpression.CSharpName()),
                     () => string.Format("{0}({1})", parentPathExpression.VBName(), Instance.Index));
             }
         }
@@ -430,7 +504,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                       $"({parentPathExpression.CppCXName()})->SetAt({Instance.Index}, {value.CppCXName()})",
                 () => $"{parentPathExpression.CppWinRTName()}.as<::winrt::Windows::Foundation::Collections" +
                       $"::IVector<{Instance.ValueType.CppWinRTName()}>>().SetAt({Instance.Index}, {value.CppWinRTName()})",
-                () => $"{PathExpression.CSharpName()} = {value.CSharpName()}",
+                () => Instance.CSharpSetExpression(value.CSharpName()),
                 () => $"{PathExpression.VBName()} = {value.VBName()}");
         }
 
@@ -460,7 +534,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                         Instance.ValueType.CppCXName(), parentPathExpression.CppCXName(), Instance.Key),
                     () => string.Format("{1}.as<::winrt::Windows::Foundation::Collections::IMap<::winrt::hstring, {0}>>().Lookup(L\"{2}\")",
                         Instance.ValueType.CppWinRTName(), parentPathExpression.CppWinRTName(), Instance.Key),
-                    () => string.Format("{0}[\"{1}\"]", parentPathExpression.CSharpName(), Instance.Key),
+                    () => Instance.CSharpGetExpression(parentPathExpression.CSharpName()),
                     () => string.Format("{0}(\"{1}\")", parentPathExpression.VBName(), Instance.Key));
             }
         }
@@ -474,7 +548,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                       $"({parentPathExpression.CppCXName()})->Insert(\"{Instance.Key}\", {value.CppCXName()})",
                 () => $"{parentPathExpression.CppWinRTName()}.as<::winrt::Windows::Foundation::Collections::" +
                       $"IMap<::winrt::hstring, {Instance.ValueType.CppWinRTName()}>>().Insert(L\"{Instance.Key}\", {value.CppWinRTName()})",
-                () => $"{pathExpression.CSharpName()} = {value.CSharpName()}",
+                () => Instance.CSharpSetExpression(value.CSharpName()),
                 () => $"{pathExpression.VBName()} = {value.VBName()}");
         }
 

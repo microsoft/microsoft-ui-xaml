@@ -17,13 +17,19 @@ namespace BindTestbed
     /// </summary>
     public partial class App : Application
     {
+        private static readonly bool IsStructBindingTestMode =
+            Array.IndexOf(Environment.GetCommandLineArgs(), "--test-struct-bindings") >= 0;
+
         /// <summary>
         /// Initializes the singleton application object.  This is the first line of authored code
         /// executed, and as such is the logical equivalent of main() or WinMain().
         /// </summary>
         public App()
         {
-            this.InitializeComponent();
+            if (!IsStructBindingTestMode)
+            {
+                this.InitializeComponent();
+            }
         }
 
         /// <summary>
@@ -32,6 +38,21 @@ namespace BindTestbed
         /// <param name="args">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
+            if (IsStructBindingTestMode)
+            {
+                try
+                {
+                    new TwoWayStructTests().RunTests();
+                    Console.WriteLine("C# two-way struct binding tests passed.");
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine(error);
+                    Environment.ExitCode = 1;
+                }
+                Exit();
+                return;
+            }
             Frame rootFrame = new Frame();
             rootFrame.NavigationFailed += OnNavigationFailed;
             m_window = new Window();
@@ -51,8 +72,8 @@ namespace BindTestbed
         }
 
         private Window m_window;
-        internal static DataModel Model = new DataModel();
-        internal static DOModel DOModel = new DOModel();
-        internal static LanguageSpecific LanguageModel = new LanguageSpecific();
+        internal static DataModel Model = IsStructBindingTestMode ? null : new DataModel();
+        internal static DOModel DOModel = IsStructBindingTestMode ? null : new DOModel();
+        internal static LanguageSpecific LanguageModel = IsStructBindingTestMode ? null : new LanguageSpecific();
     }
 }

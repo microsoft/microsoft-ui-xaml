@@ -484,6 +484,14 @@ namespace UnitTests
             RunStructBindingTests("BindTestbedCppWinRTIncremental");
         }
 
+        [TestMethod]
+        public void Bindings_TwoWayStructMembersCSharp()
+        {
+            string executable = Path.Combine(CodegenRoot.Value,
+                @"CompilerTests\Features\CompiledBinding\BindTestbedCS\BindTestbedCS\BindTestbedCS.exe");
+            RunNativeTests(executable, "--test-struct-bindings", "C# two-way struct binding tests passed.");
+        }
+
         private static void RunStructBindingTests(string projectName)
         {
             string executable = Path.Combine(CodegenRoot.Value,
@@ -498,18 +506,107 @@ namespace UnitTests
             RunNativeTests(executable, "--test-array-metadata", "Array metadata tests passed.");
         }
 
+        [TestMethod]
+        public void NativeTestRuntime_UsesPayloadAndRejectsMissingFiles()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "XamlCompilerNativeRuntime-" + Guid.NewGuid().ToString("N"));
+            string[] files =
+            {
+                "runtime.version",
+                @"host\fxr\8.0.28\hostfxr.dll",
+                @"shared\Microsoft.NETCore.App\8.0.28\hostpolicy.dll",
+                @"shared\Microsoft.NETCore.App\8.0.28\coreclr.dll",
+                @"shared\Microsoft.NETCore.App\8.0.28\System.Private.CoreLib.dll",
+                @"shared\Microsoft.NETCore.App\8.0.28\Microsoft.NETCore.App.deps.json",
+            };
+            try
+            {
+                foreach (string file in files)
+                {
+                    string path = Path.Combine(root, file);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllText(path, file == "runtime.version" ? "8.0.28" : "");
+                }
+
+                var startInfo = new ProcessStartInfo();
+                startInfo.EnvironmentVariables["DOTNET_ROOT"] = "inherited-build-runtime";
+                startInfo.EnvironmentVariables["DOTNET_ROOT_X64"] = "inherited-architecture-runtime";
+                ConfigureNativeTestRuntime(startInfo, root);
+                Assert.AreEqual(root, startInfo.EnvironmentVariables["DOTNET_ROOT"]);
+                Assert.IsFalse(startInfo.EnvironmentVariables.ContainsKey("DOTNET_ROOT_X64"));
+
+                foreach (string file in files)
+                {
+                    string path = Path.Combine(root, file);
+                    File.Delete(path);
+                    bool failed = false;
+                    try
+                    {
+                        ConfigureNativeTestRuntime(startInfo, root);
+                    }
+                    catch (AssertFailedException exception)
+                    {
+                        StringAssert.Contains(exception.Message, path);
+                        failed = true;
+                    }
+                    Assert.IsTrue(failed, $"An incomplete runtime must fail before launching: {path}");
+                    File.WriteAllText(path, file == "runtime.version" ? "8.0.28" : "");
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        private static void ConfigureNativeTestRuntime(ProcessStartInfo startInfo, string runtimeRoot)
+        {
+            string versionFile = Path.Combine(runtimeRoot, "runtime.version");
+            Assert.IsTrue(File.Exists(versionFile),
+                $"Private .NET test runtime is missing: {versionFile}. Rebuild XamlCompilerUnitTests.csproj.");
+            Version version;
+            Assert.IsTrue(Version.TryParse(File.ReadAllText(versionFile).Trim(), out version),
+                $"Private .NET test runtime version is invalid: {versionFile}.");
+            string frameworkRoot = Path.Combine(runtimeRoot, @"shared\Microsoft.NETCore.App", version.ToString());
+            foreach (string file in new[]
+            {
+                Path.Combine(runtimeRoot, @"host\fxr", version.ToString(), "hostfxr.dll"),
+                Path.Combine(frameworkRoot, "hostpolicy.dll"),
+                Path.Combine(frameworkRoot, "coreclr.dll"),
+                Path.Combine(frameworkRoot, "System.Private.CoreLib.dll"),
+                Path.Combine(frameworkRoot, "Microsoft.NETCore.App.deps.json"),
+            })
+            {
+                Assert.IsTrue(File.Exists(file),
+                    $"Private .NET test runtime is incomplete: {file}. Rebuild XamlCompilerUnitTests.csproj.");
+            }
+
+            foreach (string variable in new[] { "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86", "DOTNET_ROOT_ARM64", "DOTNET_ROOT(x86)" })
+            {
+                startInfo.EnvironmentVariables.Remove(variable);
+            }
+            startInfo.EnvironmentVariables["DOTNET_ROOT"] = runtimeRoot;
+            startInfo.EnvironmentVariables["DOTNET_MULTILEVEL_LOOKUP"] = "0";
+        }
+
         private static void RunNativeTests(string executable, string arguments, string successMessage)
         {
             Assert.IsTrue(File.Exists(executable), $"Build the native regression project before running this test: {executable}");
 
-            using (var process = Process.Start(new ProcessStartInfo(executable, arguments)
+            var startInfo = new ProcessStartInfo(executable, arguments)
             {
                 WorkingDirectory = Path.GetDirectoryName(executable),
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-            }))
+            };
+            ConfigureNativeTestRuntime(startInfo, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestDotNet"));
+
+            using (var process = Process.Start(startInfo))
             {
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();

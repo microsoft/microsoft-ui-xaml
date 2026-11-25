@@ -61,6 +61,18 @@ inputs, reference closures, codegen targets, and test masters in that directory.
 Running from the build output avoids a second staging directory and stale copied
 files.
 
+The build also restores the architecture-matching `Microsoft.NETCore.App.Runtime`
+pack at `Net8TargetingPackVersion` and stages a private runtime under `TestDotNet`.
+It contains `host\fxr\<version>` and `shared\Microsoft.NETCore.App\<version>`,
+with the selected version recorded in `TestDotNet\runtime.version`. ARM64EC uses
+the x64 runtime. The runtime root is recreated on staging so another version
+cannot affect framework roll-forward.
+
+Regression application launches use this payload's runtime through child-only
+`DOTNET_ROOT`, overriding inherited build/architecture runtime roots. Missing
+runtime inputs fail staging or launch preflight; a machine-wide .NET 8 installation
+is not required. The build SDK and parent test runner environment are unchanged.
+
 The build creates `XamlCompilerUnitTests.payload.complete` only after all required
 payload inputs have been validated and copied successfully. Before starting
 VSTest, the script checks that marker and `UnitTests.dll`. If either is missing,
@@ -126,9 +138,17 @@ elements. It verifies source write-back, unchanged sibling fields/elements,
 and property setter counts. This mode does not instantiate the managed demo
 models or display a window; their metadata provider remains a runtime dependency
 of the testbed's generated metadata and is registered in its application manifest.
-The initialized prompt's `DOTNET_ROOT` must contain a .NET 8 runtime compatible
-with the generated `WinRT.Host.runtimeconfig.json`.
+The generated `WinRT.Host.runtimeconfig.json` is satisfied by the private .NET 8
+runtime staged with the unit-test payload, independently of the build SDK and
+machine-wide runtime installations.
 
 Both `BindTestbedCppWinRT` projects in `XamlCompilerTests.sln` compile the
 fixture's generated binding code, so invalid field-as-accessor calls fail the
 native build independently of generated-text comparisons.
+
+`Bindings_TwoWayStructMembersCSharp` runs the corresponding fixture in
+`BindTestbedCS`. Building that project compiles the generated C# assignments.
+The runtime test covers `Size` and `Rect` properties, nested struct properties
+and fields, list/dictionary element write-back, repeated updates, and unchanged
+direct mutation through fields and actual array elements. Managed `Size`
+dimensions are nonnegative; negative `Rect` coordinates remain valid test inputs.
