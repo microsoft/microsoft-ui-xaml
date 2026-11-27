@@ -323,7 +323,22 @@ void SelectionNode::HookupCollectionChangedHandler()
 {
     if (m_dataSource)
     {
-        m_itemsSourceViewChanged = m_dataSource.get().CollectionChanged(winrt::auto_revoke, { this, &SelectionNode::OnSourceListChanged });
+        // Use weak references to both SelectionModel and this node so a still-rooted
+        // ItemsSourceView does not notify a GC-unreachable SelectionModel before teardown.
+        m_itemsSourceViewChanged = m_dataSource.get().CollectionChanged(
+            winrt::auto_revoke,
+            [weakManager = winrt::make_weak(static_cast<winrt::SelectionModel>(*m_manager)), weakNode = weak_from_this()](
+                const winrt::IInspectable& sender,
+                const winrt::NotifyCollectionChangedEventArgs& args)
+            {
+                if (auto const strongManager = weakManager.get())
+                {
+                    if (auto const strongNode = weakNode.lock())
+                    {
+                        strongNode->OnSourceListChanged(sender, args);
+                    }
+                }
+            });
     }
 }
 

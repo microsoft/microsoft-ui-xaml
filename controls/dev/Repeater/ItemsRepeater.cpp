@@ -543,7 +543,19 @@ void ItemsRepeater::OnDataSourcePropertyChanged(const winrt::ItemsSourceView& ol
 
     if (newValue)
     {
-        m_itemsSourceViewChanged = newValue.CollectionChanged(winrt::auto_revoke, { this, &ItemsRepeater::OnItemsSourceViewChanged });
+        // Use a weak reference so a still-rooted ItemsSourceView does not deliver
+        // CollectionChanged into a detached ItemsRepeater after GC marks it unreachable.
+        m_itemsSourceViewChanged = newValue.CollectionChanged(
+            winrt::auto_revoke,
+            [weakThis = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*this))](
+                const winrt::IInspectable& sender,
+                const winrt::NotifyCollectionChangedEventArgs& args)
+            {
+                if (auto const strongThis = weakThis.get())
+                {
+                    winrt::get_self<ItemsRepeater>(strongThis)->OnItemsSourceViewChanged(sender, args);
+                }
+            });
     }
 
     if (auto const layout = GetEffectiveLayout())
@@ -737,8 +749,27 @@ void ItemsRepeater::OnLayoutChanged(winrt::Layout oldValue, winrt::Layout newVal
     if (newValue)
     {
         newValue.InitializeForContext(GetLayoutContext());
-        m_measureInvalidated = newValue.MeasureInvalidated(winrt::auto_revoke, { this, &ItemsRepeater::InvalidateMeasureForLayout });
-        m_arrangeInvalidated = newValue.ArrangeInvalidated(winrt::auto_revoke, { this, &ItemsRepeater::InvalidateArrangeForLayout });
+        // Use weak references because Layout may be shared across repeaters (including
+        // the thread_local default StackLayout) and must not invoke a GC-unreachable repeater.
+        auto const weakThis = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*this));
+        m_measureInvalidated = newValue.MeasureInvalidated(
+            winrt::auto_revoke,
+            [weakThis](winrt::Layout const& sender, winrt::IInspectable const& args)
+            {
+                if (auto const strongThis = weakThis.get())
+                {
+                    winrt::get_self<ItemsRepeater>(strongThis)->InvalidateMeasureForLayout(sender, args);
+                }
+            });
+        m_arrangeInvalidated = newValue.ArrangeInvalidated(
+            winrt::auto_revoke,
+            [weakThis](winrt::Layout const& sender, winrt::IInspectable const& args)
+            {
+                if (auto const strongThis = weakThis.get())
+                {
+                    winrt::get_self<ItemsRepeater>(strongThis)->InvalidateArrangeForLayout(sender, args);
+                }
+            });
 
         if (m_ownsTransitionProvider)
         {
