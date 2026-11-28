@@ -4,6 +4,7 @@
 #include "pch.h"
 #include <XamlTailored.h>
 #include <TestEvent.h>
+#include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
 #include <StringUtilities.h>
 #include <memory>
@@ -120,6 +121,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_TRUE(record.newState == expectedNewState, L"Unexpected NewState.");
             VERIFY_IS_TRUE(record.control == expectedControl, L"Unexpected Control.");
         }
+
+        // Owns the templated button and the event log, and releases the XAML references both hold on the UI thread.
+        // Declare it after the TestCleanupWrapper and before any SafeEventRegistration, so handlers are detached first,
+        // then these references are released, then the window content is reset.
+        struct VisualStateGroupEventsFixture
+        {
+            VisualStateGroupEventsFixture()
+                : parts(LoadTemplatedButton())
+                , log(std::make_shared<StateEventLog>())
+            {
+            }
+
+            ~VisualStateGroupEventsFixture()
+            {
+                RunOnUIThread([this]()
+                {
+                    log->clear();
+                    parts = TemplatedButtonParts();
+                });
+            }
+
+            VisualStateGroupEventsFixture(const VisualStateGroupEventsFixture&) = delete;
+            VisualStateGroupEventsFixture& operator=(const VisualStateGroupEventsFixture&) = delete;
+
+            TemplatedButtonParts parts;
+            std::shared_ptr<StateEventLog> log;
+        };
     }
 
     // Exposes the protected VisualStateManager raise methods.
@@ -160,16 +188,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void VisualStateGroupEventsTests::CurrentStateChangingRaisedBeforeChangedOnGoToState()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
         auto changedEvent = std::make_shared<Event>();
-        ::Windows::Foundation::EventRegistrationToken changingToken = {};
-        ::Windows::Foundation::EventRegistrationToken changedToken = {};
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, changedEvent));
 
         RunOnUIThread([&]()
         {
-            changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, changedEvent);
             VERIFY_IS_TRUE(VisualStateManager::GoToState(parts.button, L"StateA", false));
         });
         changedEvent->WaitForDefault();
@@ -191,25 +220,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VerifyRecord((*log)[0], StateEventKind::Changing, parts.templateRoot, parts.stateA, parts.stateB, parts.button);
             VerifyRecord((*log)[1], StateEventKind::Changed, parts.templateRoot, parts.stateA, parts.stateB, parts.button);
             VERIFY_IS_TRUE(parts.group->CurrentState == parts.stateB);
-
-            parts.group->CurrentStateChanging -= changingToken;
-            parts.group->CurrentStateChanged -= changedToken;
         });
     }
 
     void VisualStateGroupEventsTests::CurrentStateChangingHandlerNotInvokedAfterRemoval()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
         auto changedEvent = std::make_shared<Event>();
-        ::Windows::Foundation::EventRegistrationToken changingToken = {};
-        ::Windows::Foundation::EventRegistrationToken changedToken = {};
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, changedEvent));
 
         RunOnUIThread([&]()
         {
-            changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, changedEvent);
             VERIFY_IS_TRUE(VisualStateManager::GoToState(parts.button, L"StateA", false));
         });
         changedEvent->WaitForDefault();
@@ -220,8 +247,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // Precondition: the Changing handler was live before removal.
             VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(log->size()));
             VERIFY_IS_TRUE((*log)[0].kind == StateEventKind::Changing);
+        });
 
-            parts.group->CurrentStateChanging -= changingToken;
+        changingRegistration.Detach();
+
+        RunOnUIThread([&]()
+        {
             log->clear();
             changedEvent->Reset();
             VERIFY_IS_TRUE(VisualStateManager::GoToState(parts.button, L"StateB", false));
@@ -233,21 +264,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(log->size()), L"Only the CurrentStateChanged handler may run.");
             VerifyRecord((*log)[0], StateEventKind::Changed, parts.templateRoot, parts.stateA, parts.stateB, parts.button);
-
-            parts.group->CurrentStateChanged -= changedToken;
         });
     }
 
     void VisualStateGroupEventsTests::CustomVsmRaiseCurrentStateChangingInvokesGroupHandlers()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
+        // Both handlers stay attached until the end of the test, so the post-idle check below can observe a deferred raise.
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, nullptr));
 
         RunOnUIThread([&]()
         {
-            auto changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            auto changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, nullptr);
             auto vsm = ref new EventRaisingVisualStateManager();
             auto stateBeforeRaise = parts.group->CurrentState;
 
@@ -259,9 +292,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             // Raising does not itself change the group's current state.
             VERIFY_IS_TRUE(parts.group->CurrentState == stateBeforeRaise);
-
-            parts.group->CurrentStateChanging -= changingToken;
-            parts.group->CurrentStateChanged -= changedToken;
         });
         TestServices::WindowHelper->WaitForIdle();
 
@@ -274,13 +304,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void VisualStateGroupEventsTests::CustomVsmRaiseCurrentStateChangedInvokesGroupHandlers()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, nullptr));
 
         RunOnUIThread([&]()
         {
-            auto changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            auto changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, nullptr);
             auto vsm = ref new EventRaisingVisualStateManager();
 
             // Old/new states are passed through unchanged; use the reverse transition (B -> A) to distinguish them from the Changing test.
@@ -288,22 +321,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(log->size()));
             VerifyRecord((*log)[0], StateEventKind::Changed, parts.templateRoot, parts.stateB, parts.stateA, parts.button);
-
-            parts.group->CurrentStateChanging -= changingToken;
-            parts.group->CurrentStateChanged -= changedToken;
         });
     }
 
     void VisualStateGroupEventsTests::CustomVsmRaiseForControlWithoutTemplateIsIgnored()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, nullptr));
 
         RunOnUIThread([&]()
         {
-            auto changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            auto changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, nullptr);
             auto vsm = ref new EventRaisingVisualStateManager();
 
             // Never added to the tree, so no template has been applied.
@@ -317,22 +350,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // The same calls for the templated control do raise, so the group handlers are live.
             vsm->InvokeRaiseCurrentStateChanging(parts.group, parts.stateA, parts.stateB, parts.button);
             VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(log->size()));
-
-            parts.group->CurrentStateChanging -= changingToken;
-            parts.group->CurrentStateChanged -= changedToken;
         });
     }
 
     void VisualStateGroupEventsTests::CustomVsmRaiseWithNullNewStateFails()
     {
         TestCleanupWrapper cleanup;
-        auto parts = LoadTemplatedButton();
-        auto log = std::make_shared<StateEventLog>();
+        VisualStateGroupEventsFixture fixture;
+        auto& parts = fixture.parts;
+        auto& log = fixture.log;
+        auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+        auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+        changingRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changing, log, nullptr));
+        changedRegistration.Attach(parts.group, MakeRecorder(StateEventKind::Changed, log, nullptr));
 
         RunOnUIThread([&]()
         {
-            auto changingToken = parts.group->CurrentStateChanging += MakeRecorder(StateEventKind::Changing, log, nullptr);
-            auto changedToken = parts.group->CurrentStateChanged += MakeRecorder(StateEventKind::Changed, log, nullptr);
             auto vsm = ref new EventRaisingVisualStateManager();
 
             HRESULT changingHr = S_OK;
@@ -359,9 +392,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(E_INVALIDARG, changingHr);
             VERIFY_ARE_EQUAL(E_INVALIDARG, changedHr);
             VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(log->size()));
-
-            parts.group->CurrentStateChanging -= changingToken;
-            parts.group->CurrentStateChanged -= changedToken;
         });
     }
 
