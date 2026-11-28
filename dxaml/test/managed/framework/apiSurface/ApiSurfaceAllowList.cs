@@ -16,6 +16,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         public const string Set = "set";
         public const string SetSample = "set-sample";
         public const string Restore = "restore";
+        // Reads after a write (set, set-sample, restore or clearvalue), kept separate from Get/GetValue so that an
+        // expected failure of the initial read can never match a read-back.
+        public const string GetAfterWrite = "get-after-write";
+        public const string GetValueAfterWrite = "getvalue-after-write";
         public const string ClearValue = "clearvalue";
         public const string AddRemove = "add-remove";
         public const string Parse = "parse";
