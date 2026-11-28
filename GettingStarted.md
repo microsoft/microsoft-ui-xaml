@@ -32,7 +32,7 @@ Follow these steps:
    ```
 
    Setup uses `vswhere` to find an existing Visual Studio 2022 or newer installation
-   (including preview releases). It selects the latest Build Tools installation if 
+   (including preview releases). It selects the latest Build Tools installation if
    available, otherwise the latest full IDE. It imports `.vsconfig_buildtools` for
    Build Tools or `.vsconfig` for the full IDE. If no supported installation is found,
    it installs Visual Studio 2022 Build Tools. If the repo has a registered `.buildtools`
