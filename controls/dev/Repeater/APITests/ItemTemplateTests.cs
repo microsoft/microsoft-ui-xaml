@@ -449,8 +449,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 repeater.UpdateLayout();
 
                 // Asserting render size is zero
-                Verify.IsLessThan(repeater.RenderSize.Width, 0.0001);
-                Verify.IsLessThan(repeater.RenderSize.Height, 0.0001);
+                Verify.IsLessThan((double)repeater.RenderSize.Width, 0.0001);
+                Verify.IsLessThan((double)repeater.RenderSize.Height, 0.0001);
 
                 // A code-authored DataTemplate whose factory produces no subtree (returns null) must
                 // behave like the empty markup <DataTemplate/> above: render nothing, not crash.
@@ -460,8 +460,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 };
                 codeAuthoredRepeater.UpdateLayout();
 
-                Verify.IsLessThan(codeAuthoredRepeater.RenderSize.Width, 0.0001);
-                Verify.IsLessThan(codeAuthoredRepeater.RenderSize.Height, 0.0001);
+                Verify.IsLessThan((double)codeAuthoredRepeater.RenderSize.Width, 0.0001);
+                Verify.IsLessThan((double)codeAuthoredRepeater.RenderSize.Height, 0.0001);
 
                 // An empty markup DataTemplate set directly as ItemTemplate on a repeater hosted in the live tree
                 // must request no space, while the same items with a non-empty template do get laid out.
