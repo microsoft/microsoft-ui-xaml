@@ -8,7 +8,7 @@ import "eventtoken.idl";
 // TableView, which lays out a tree of many rows. Not for public consumption and not shipped in the SDK. Change the IIDs
 // on any change to these declarations; TableView keeps its per-node path for a list that does not answer them.
 
-cpp_quote("#define COLLECTIONVIEWNODEROW_KEYCHARS 48")
+const UINT32 COLLECTIONVIEWNODEROW_KEYCHARS = 48;
 
 // A node of a list, read without its node object (ICollectionViewNode). Its key: a scalar key's text, formatted as
 // ICollectionViewNodeRows::FormatKey formats it (in KeyChars, KeyLength characters, or in KeyText when longer), or
@@ -19,14 +19,14 @@ typedef struct CollectionViewNodeRow
     IInspectable* KeyObject;
     HSTRING KeyText;
     UINT32 KeyLength;
-    WCHAR KeyChars[48];
+    WCHAR KeyChars[COLLECTIONVIEWNODEROW_KEYCHARS];
     BOOLEAN HasChildren;
     BOOLEAN IsContext;
 } CollectionViewNodeRow;
 
 [
     object,
-    uuid( e1678c38-68b3-4243-98ce-a013487648eb ),
+    uuid( 0ed594fc-3c44-47bc-a78e-890d2cfa6207 ),
     local,
     pointer_default(unique)
 ]
@@ -38,7 +38,7 @@ interface ICollectionViewNodeRowsHandler : IUnknown
 
 [
     object,
-    uuid( fa8c467c-2f1a-4384-8592-3cb77f06a1f6 ),
+    uuid( 13a69dc0-82fc-466d-ae05-bdda683b5db0 ),
     local,
     pointer_default(unique)
 ]
@@ -49,7 +49,7 @@ interface ICollectionViewNodeRows : IUnknown
     HRESULT GetRows([in] UINT32 begin, [in] UINT32 count, [out, size_is(count), annotation("_Out_writes_(count)")] CollectionViewNodeRow* rows);
 
     // A key (ICollectionViewNode.Key) as a row has it: text for a scalar, else the object (both null for none).
-    HRESULT FormatKey([in] IInspectable* key, [out, annotation("_Outptr_result_maybenull_")] HSTRING* text, [out, annotation("_Outptr_result_maybenull_")] IInspectable** keyObject);
+    HRESULT FormatKey([in, unique, annotation("_In_opt_")] IInspectable* key, [out, annotation("_Outptr_result_maybenull_")] HSTRING* text, [out, annotation("_Outptr_result_maybenull_")] IInspectable** keyObject);
 
     // The handler hears of this list's nodes' HasChildren changes, with cookie.
     HRESULT AddRowsHandler([in] ICollectionViewNodeRowsHandler* handler, [in] UINT64 cookie, [out] EventRegistrationToken* token);

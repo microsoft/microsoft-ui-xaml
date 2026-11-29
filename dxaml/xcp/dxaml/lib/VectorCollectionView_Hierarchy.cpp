@@ -351,28 +351,16 @@ namespace
         case wf::PropertyType_Single:
         case wf::PropertyType_Double:
         {
-            // Bit-exact, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7). Single widens to double.
-            DOUBLE number = 0;
-            if (key.type == wf::PropertyType_Single)
-            {
-                FLOAT single = 0;
-                const UINT32 singleBits = static_cast<UINT32>(key.bits);
-                memcpy(&single, &singleBits, sizeof(single));
-                number = single;
-            }
-            else
-            {
-                memcpy(&number, &key.bits, sizeof(number));
-            }
-            UINT64 bits = 0;
-            memcpy(&bits, &number, sizeof(bits));
+            // The key's bits, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7), and widening a
+            // Single would merge its NaNs. 8 digits for a Single, 16 for a Double.
+            const int digits = (key.type == wf::PropertyType_Single) ? 8 : 16;
+            UINT64 bits = key.bits;
             WCHAR hex[16] = {};
-            for (int i = 15; i >= 0; --i, bits >>= 4)
+            for (int i = digits - 1; i >= 0; --i, bits >>= 4)
             {
                 hex[i] = L"0123456789abcdef"[bits & 0xF];
             }
-            writer.Append(std::wstring_view(hex, ARRAYSIZE(hex)));
-            break;
+            writer.Append(std::wstring_view(hex, digits));            break;
         }
         case wf::PropertyType_Guid:
         {
@@ -764,17 +752,18 @@ namespace
 IFACEMETHODIMP NodeListVector::GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows)
 {
     ARG_VALIDRETURNPOINTER(pRows);
+    ZeroMemory(pRows, sizeof(*pRows) * count);
     IFC_RETURN(CheckThread());
     auto spStore = m_store.lock();
     const UINT size = spStore ? spStore->KeptCount(m_owner) : 0;
     IFCEXPECTRC_RETURN(begin <= size && count <= size - begin, E_BOUNDS);
-    ZeroMemory(pRows, sizeof(*pRows) * count);
     auto release = wil::scope_exit([&]()
     {
         for (UINT32 i = 0; i < count; ++i)
         {
             ReleaseNodeRow(pRows[i]);
         }
+        ZeroMemory(pRows, sizeof(*pRows) * count);
     });
     for (UINT32 i = 0; i < count; ++i)
     {
@@ -836,7 +825,14 @@ _Check_return_ HRESULT NodeListVector::RaiseHasChildrenChanged(UINT index)
     auto handlers = m_rowsHandlers;
     for (const auto& entry : handlers)
     {
-        IFC_RETURN(ContainRaiseFailure(entry.spHandler->OnHasChildrenChanged(entry.cookie, index)));
+        const HRESULT hr = entry.spHandler->OnHasChildrenChanged(entry.cookie, index);
+        if (hr == RPC_E_DISCONNECTED)
+        {
+            // Its listener is gone (a handler it could not remove): drop it.
+            IFC_RETURN(RemoveRowsHandler(EventRegistrationToken{ entry.token }));
+            continue;
+        }
+        IFC_RETURN(ContainRaiseFailure(hr));
     }
     return S_OK;
 }
