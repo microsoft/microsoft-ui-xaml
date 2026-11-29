@@ -582,6 +582,10 @@ HRESULT NodeListVector::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
     {
         *ppObject = static_cast<wfc::IIterable<IInspectable*>*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ICollectionViewNodeRows)))
+    {
+        *ppObject = static_cast<ICollectionViewNodeRows*>(this);
+    }
     else
     {
         return ctl::WeakReferenceSource::QueryInterfaceImpl(iid, ppObject);
@@ -589,6 +593,74 @@ HRESULT NodeListVector::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
 
     AddRefOuter();
     return S_OK;
+}
+
+IFACEMETHODIMP NodeListVector::GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows)
+{
+    ARG_VALIDRETURNPOINTER(pRows);
+    ZeroMemory(pRows, sizeof(*pRows) * count);
+    IFC_RETURN(CheckThread());
+    auto spStore = m_store.lock();
+    const UINT size = spStore ? spStore->KeptCount(m_owner) : 0;
+    IFCEXPECTRC_RETURN(begin <= size && count <= size - begin, E_BOUNDS);
+    HRESULT hr = S_OK;
+    for (UINT32 i = 0; i < count && SUCCEEDED(hr); ++i)
+    {
+        const NodeId id = spStore->KeptAt(m_owner, begin + i);
+        auto& row = pRows[i];
+        hr = spStore->GetItem(id, &row.pItem);
+        if (SUCCEEDED(hr))
+        {
+            hr = spStore->GetRowKey(id, &row);
+        }
+        row.hasChildren = spStore->KeptCount(id) > 0;
+        row.isContext = !spStore->nodes[id].isMatch;
+    }
+    if (FAILED(hr))
+    {
+        for (UINT32 i = 0; i < count; ++i)
+        {
+            ReleaseInterface(pRows[i].pItem);
+            ReleaseInterface(pRows[i].pKeyObject);
+            if (pRows[i].keyText)
+            {
+                IGNOREHR(::WindowsDeleteString(pRows[i].keyText));
+                pRows[i].keyText = nullptr;
+            }
+        }
+    }
+    return hr;
+}
+
+IFACEMETHODIMP NodeListVector::AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, _Out_ EventRegistrationToken* pToken)
+{
+    ARG_NOTNULL_RETURN(pHandler, "handler");
+    ARG_VALIDRETURNPOINTER(pToken);
+    IFC_RETURN(CheckThread());
+    pToken->value = m_nextRowsToken++;
+    m_rowsHandlers.emplace_back(pToken->value, pHandler);
+    return S_OK;
+}
+
+IFACEMETHODIMP NodeListVector::RemoveRowsHandler(EventRegistrationToken token)
+{
+    IFC_RETURN(CheckThread());
+    auto found = std::find_if(m_rowsHandlers.begin(), m_rowsHandlers.end(), [&](const auto& entry) { return entry.first == token.value; });
+    if (found != m_rowsHandlers.end())
+    {
+        m_rowsHandlers.erase(found);
+    }
+    return S_OK;
+}
+
+void NodeListVector::RaiseHasChildrenChanged(UINT index)
+{
+    // A copy: a handler may add or remove handlers.
+    auto handlers = m_rowsHandlers;
+    for (const auto& entry : handlers)
+    {
+        IGNOREHR(entry.second->OnHasChildrenChanged(static_cast<ICollectionViewNodeRows*>(this), index));
+    }
 }
 
 void NodeListVector::OnReferenceTrackerWalk(INT walkType)
@@ -1504,6 +1576,31 @@ _Check_return_ HRESULT HierarchyStore::GetProjection(NodeId id, _Outptr_ xaml_da
     return S_OK;
 }
 
+// The Key GetProjection gives a node, unboxed: a duplicate has none.
+_Check_return_ HRESULT HierarchyStore::GetRowKey(NodeId id, _Inout_ CollectionViewNodeRow* pRow)
+{
+    const auto& node = nodes[id];
+    pRow->keyType = wf::PropertyType_Empty;
+    if (node.isDuplicate || node.key.IsEmpty())
+    {
+        return S_OK;
+    }
+    if (node.key.isObject)
+    {
+        IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, &pRow->pKeyObject));
+        pRow->keyType = wf::PropertyType_OtherType;
+        return S_OK;
+    }
+    if (node.key.type == wf::PropertyType_String)
+    {
+        IFC_RETURN(::WindowsCreateString(node.key.text.c_str(), static_cast<UINT32>(node.key.text.size()), &pRow->keyText));
+    }
+    pRow->keyType = node.key.type;
+    pRow->keyBits = node.key.bits;
+    pRow->keyBits2 = node.key.bits2;
+    return S_OK;
+}
+
 bool HierarchyStore::TryGetPosition(NodeId owner, _In_ CollectionViewNode* pNode, _Out_ UINT* pPosition)
 {
     *pPosition = 0;
@@ -1598,7 +1695,7 @@ _Check_return_ HRESULT HierarchyStore::Attach(NodeId id, const HierarchyOutput& 
     }
     if (isFirstChild)
     {
-        IFC_RETURN(NotifyHasChildrenChanged(parent));
+        IFC_RETURN(NotifyHasChildrenChanged(parent, output));
     }
 
     if (!output.pFlat || !IsFlatPublished(count))
@@ -1672,7 +1769,7 @@ _Check_return_ HRESULT HierarchyStore::Detach(NodeId id, const HierarchyOutput& 
     }
     if (isLastChild)
     {
-        IFC_RETURN(NotifyHasChildrenChanged(parent));
+        IFC_RETURN(NotifyHasChildrenChanged(parent, output));
     }
 
     if (!isPublished)
@@ -1764,11 +1861,23 @@ _Check_return_ HRESULT HierarchyStore::SetIsContext(NodeId id)
     return S_OK;
 }
 
-_Check_return_ HRESULT HierarchyStore::NotifyHasChildrenChanged(NodeId owner)
+_Check_return_ HRESULT HierarchyStore::NotifyHasChildrenChanged(NodeId owner, const HierarchyOutput& output)
 {
     if (auto spProjection = LiveProjection(owner))
     {
         IFC_RETURN(spProjection->RaisePropertyChanged(L"HasChildren"));
+    }
+    if (nodes[owner].isKept)
+    {
+        auto spList = NodeVector(nodes[owner].parent, output);
+        if (spList && spList->HasRowsHandlers())
+        {
+            const UINT position = PositionOf(owner);
+            if (position < KeptCount(nodes[owner].parent))
+            {
+                spList->RaiseHasChildrenChanged(position);
+            }
+        }
     }
     return S_OK;
 }
