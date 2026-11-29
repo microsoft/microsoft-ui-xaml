@@ -1525,7 +1525,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies keys of every scalar type, object keys, duplicates and keyless items address the same row through the rows the table reads in bulk, ExpandRow and CollapseRow (the node's Key) and a Replace: keys that compare equal (-0 and 0) link, keys that print alike (1e-7 and 2e-7) do not.")]
+        [TestProperty("Description", "Verifies keys of every scalar type, object keys, duplicates and keyless items address the same row through the rows the table reads in bulk, ExpandRow and CollapseRow (the node's Key) and a Replace: keys that compare equal (-0 and 0) link, keys that print alike (1e-7 and 2e-7, a Single's NaNs, strings alike to the first NUL) do not, and long string keys address their rows as short ones do.")]
         public void VerifyKeyTypesAddressRowsAlike()
         {
             var keyObject = new object();
@@ -1545,10 +1545,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ("Double", -0.0, 2e-7, 0.0),
                 ("Double close", 1e-7, 2e-7, 1e-7),
                 ("Single", -0.0f, 1.5f, 0.0f),
+                ("Single NaNs", BitConverter.Int32BitsToSingle(0x7FA00000), BitConverter.Int32BitsToSingle(0x7FC00000), BitConverter.Int32BitsToSingle(0x7FA00000)),
                 ("Guid", new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b"), Guid.Empty, new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b")),
                 ("DateTime", new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero), DateTimeOffset.MinValue.ToUniversalTime(), new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero)),
                 ("TimeSpan", TimeSpan.FromMinutes(-3), TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(-3)),
                 ("String", "p", "q", "p"),
+                // The row key's inline text holds 48 characters ("18:" and the string): 45 fit, 46 and more do not.
+                ("String 45", new string('s', 45), new string('s', 44) + "t", new string('s', 45)),
+                ("String 46", new string('s', 46), new string('s', 45) + "t", new string('s', 46)),
+                ("String 48", new string('s', 48), new string('s', 47) + "t", new string('s', 48)),
+                ("String 60", new string('s', 60), new string('s', 45), new string('s', 60)),
+                ("String NUL", "k\0a", "k", "k\0a"),
                 ("Object", keyObject, otherObject, keyObject),
             };
 
