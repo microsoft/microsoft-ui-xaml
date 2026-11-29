@@ -561,6 +561,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies shown rows follow HasChildren below the roots: a leaf meant to be expanded shows its first child at once, and an expanded or a collapsed parent that loses its last child becomes a leaf.")]
+        public void VerifyNestedRowsFollowHasChildren()
+        {
+            ObservableCollection<TreeEmployee> list = null;
+            RunOnUIThread.Execute(() => list = MakeTree());
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => list.Add(new TreeEmployee { Id = 9, ManagerId = 3, Name = "Ivy", Dept = "Eng" }));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2- Dan3 Cy2- Ivy3 Eve1- Fay2 Gus1", "Cy shows its first child"));
+
+            RunOnUIThread.Execute(() => list.Remove(list.First(e => e.Name == "Dan")));
+            SettleLayout(tableView);
+            Toggle(tableView, "Eve", false);
+            RunOnUIThread.Execute(() => list.Remove(list.First(e => e.Name == "Fay")));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2 Cy2- Ivy3 Eve1 Gus1", "Ben and Eve lost their last child"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies removing a parent promotes its children to roots.")]
         public void VerifyRemoveParentOrphansChildren()
         {

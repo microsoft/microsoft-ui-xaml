@@ -142,6 +142,12 @@ bool RowMetadataProvider::TryGetIndexForIdentity(winrt::hstring const& identity,
         return false;
     }
 
+    if (HasNodes())
+    {
+        // A tree row's identity is its node key, which the flattener finds without a second index.
+        return m_flattener->TryGetIndexForNodeKey(identity, index);
+    }
+
     EnsureIdentityIndex();
     auto const found = m_identityToIndex.find(identity);
     if (found == m_identityToIndex.end())

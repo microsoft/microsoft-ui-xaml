@@ -11,6 +11,8 @@
 #include "ShapingRevoke.h"
 #include "TVDiag.h"
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 
 namespace
@@ -19,65 +21,297 @@ namespace
     using ViewNode = winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode;
 
     constexpr std::wstring_view c_nodeKeyPrefix{ L"node:" };
-    // Above this run length, one Rebuild + Reset beats per-row splice notifications.
-    constexpr int32_t c_maxSpliceRows{ 64 };
 
-    std::optional<std::wstring> ScalarKeyText(winrt::IInspectable const& value)
+    winrt::com_ptr<TableViewNodeRows::IRows> NodeRowsOf(NodeList const& list)
     {
-        using winrt::Windows::Foundation::PropertyType;
-        auto const scalar = value.try_as<winrt::Windows::Foundation::IPropertyValue>();
-        if (!scalar)
+        winrt::com_ptr<TableViewNodeRows::IRows> rows;
+        if (list && FAILED(winrt::get_unknown(list)->QueryInterface(__uuidof(TableViewNodeRows::IRows), rows.put_void())))
         {
-            return std::nullopt;
+            rows = nullptr;
+        }
+        return rows;
+    }
+
+    // Drops the references a row read in bulk holds; each field is cleared, so this can run twice.
+    void ReleaseRow(TableViewNodeRows::Row& row) noexcept
+    {
+        if (auto const item = std::exchange(row.Item, nullptr))
+        {
+            item->Release();
+        }
+        if (auto const keyObject = std::exchange(row.KeyObject, nullptr))
+        {
+            keyObject->Release();
+        }
+        if (auto const keyText = std::exchange(row.KeyText, nullptr))
+        {
+            ::WindowsDeleteString(keyText);
+        }
+    }
+
+    // A list's rows read a chunk at a time; the ones not taken yet are released with it.
+    class NodeRowBuffer
+    {
+    public:
+        NodeRowBuffer() = default;
+        NodeRowBuffer(NodeRowBuffer&&) noexcept = default;
+        NodeRowBuffer(NodeRowBuffer const&) = delete;
+        NodeRowBuffer& operator=(NodeRowBuffer const&) = delete;
+        NodeRowBuffer& operator=(NodeRowBuffer&&) = delete;
+
+        ~NodeRowBuffer()
+        {
+            Clear();
         }
 
-        auto const type = scalar.Type();
-        std::wstring text;
+        // The row at index; the caller takes its references. Rows are taken in order, up to end.
+        TableViewNodeRows::Row& Take(TableViewNodeRows::IRows* rows, uint32_t index, uint32_t end)
+        {
+            if (m_rows.empty() || index < m_first || index - m_first >= m_rows.size())
+            {
+                Clear();
+                m_rows.resize((std::min)(c_chunk, end - index));
+                winrt::check_hresult(rows->GetRows(index, static_cast<uint32_t>(m_rows.size()), m_rows.data()));
+                m_first = index;
+            }
+            m_next = static_cast<size_t>(index - m_first) + 1;
+            return m_rows[m_next - 1];
+        }
+
+    private:
+        void Clear() noexcept
+        {
+            for (size_t i = m_next; i < m_rows.size(); ++i)
+            {
+                ReleaseRow(m_rows[i]);
+            }
+            m_rows.clear();
+            m_next = 0;
+        }
+
+        static constexpr uint32_t c_chunk = 256;
+        std::vector<TableViewNodeRows::Row> m_rows;
+        uint32_t m_first{ 0 };
+        size_t m_next{ 0 };
+    };
+
+    // Above this run length, one Reset beats per-row splice notifications.
+    constexpr int32_t c_maxSpliceRows{ 64 };
+
+    // A node key's text: on the stack unless it is long.
+    class KeyText
+    {
+    public:
+        void Append(wchar_t c)
+        {
+            Append(std::wstring_view{ &c, 1 });
+        }
+
+        void Append(std::wstring_view text)
+        {
+            if (m_long.empty() && m_size + text.size() <= std::size(m_buffer))
+            {
+                std::copy(text.begin(), text.end(), m_buffer + m_size);
+                m_size += text.size();
+                return;
+            }
+            if (m_long.empty())
+            {
+                m_long.assign(m_buffer, m_size);
+            }
+            m_long.append(text);
+        }
+
+        std::wstring_view View() const
+        {
+            return m_long.empty() ? std::wstring_view{ m_buffer, m_size } : std::wstring_view{ m_long };
+        }
+
+        winrt::hstring ToHString() const
+        {
+            return winrt::hstring{ View() };
+        }
+
+    private:
+        wchar_t m_buffer[48]{};
+        size_t m_size{ 0 };
+        std::wstring m_long;
+    };
+
+    void AppendDecimal(KeyText& out, uint64_t value, bool isNegative)
+    {
+        // 20 digits hold any uint64_t.
+        wchar_t digits[20]{};
+        size_t start = std::size(digits);
+        do
+        {
+            digits[--start] = static_cast<wchar_t>(L'0' + value % 10);
+            value /= 10;
+        } while (value != 0 && start > 0);
+        if (isNegative)
+        {
+            out.Append(L'-');
+        }
+        out.Append(std::wstring_view{ digits + start, std::size(digits) - start });
+    }
+
+    void AppendSigned(KeyText& out, int64_t value)
+    {
+        AppendDecimal(out, value < 0 ? 0 - static_cast<uint64_t>(value) : static_cast<uint64_t>(value), value < 0);
+    }
+
+    bool IsScalarKeyType(winrt::Windows::Foundation::PropertyType type)
+    {
+        using winrt::Windows::Foundation::PropertyType;
         switch (type)
         {
-        case PropertyType::String: text = scalar.GetString(); break;
-        case PropertyType::Boolean: text = scalar.GetBoolean() ? L"1" : L"0"; break;
-        case PropertyType::Char16: text = std::to_wstring(static_cast<uint32_t>(scalar.GetChar16())); break;
-        case PropertyType::UInt8: text = std::to_wstring(scalar.GetUInt8()); break;
-        case PropertyType::Int16: text = std::to_wstring(scalar.GetInt16()); break;
-        case PropertyType::UInt16: text = std::to_wstring(scalar.GetUInt16()); break;
-        case PropertyType::Int32: text = std::to_wstring(scalar.GetInt32()); break;
-        case PropertyType::UInt32: text = std::to_wstring(scalar.GetUInt32()); break;
-        case PropertyType::Int64: text = std::to_wstring(scalar.GetInt64()); break;
-        case PropertyType::UInt64: text = std::to_wstring(scalar.GetUInt64()); break;
+        case PropertyType::String:
+        case PropertyType::Boolean:
+        case PropertyType::Char16:
+        case PropertyType::UInt8:
+        case PropertyType::Int16:
+        case PropertyType::UInt16:
+        case PropertyType::Int32:
+        case PropertyType::UInt32:
+        case PropertyType::Int64:
+        case PropertyType::UInt64:
+        case PropertyType::Single:
+        case PropertyType::Double:
+        case PropertyType::DateTime:
+        case PropertyType::TimeSpan:
+        case PropertyType::Guid:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // Appends "<type>:<value>" for a scalar key of a type IsScalarKeyType accepts, from the bits the view keeps for it
+    // (signed integers sign-extended, Single as its float bits, a Guid in two halves).
+    void AppendScalarKey(KeyText& out, winrt::Windows::Foundation::PropertyType type, uint64_t bits, uint64_t bits2, std::wstring_view text)
+    {
+        using winrt::Windows::Foundation::PropertyType;
+        // The type is part of the key, as the view compares keys (Int32 5 and Int64 5 differ).
+        AppendSigned(out, static_cast<int>(type));
+        out.Append(L':');
+        switch (type)
+        {
+        case PropertyType::String:
+            out.Append(text);
+            break;
+        case PropertyType::Boolean:
+            out.Append(bits != 0 ? L'1' : L'0');
+            break;
+        case PropertyType::Int16:
+        case PropertyType::Int32:
+        case PropertyType::Int64:
+        case PropertyType::DateTime:
+        case PropertyType::TimeSpan:
+            AppendSigned(out, static_cast<int64_t>(bits));
+            break;
         case PropertyType::Single:
         case PropertyType::Double:
         {
             // Bit-exact, as the view compares them: decimal text would merge nearby values (1e-7 and 2e-7). -0 is 0.
-            double number = (type == PropertyType::Single) ? static_cast<double>(scalar.GetSingle()) : scalar.GetDouble();
+            double number = 0;
+            if (type == PropertyType::Single)
+            {
+                float single = 0;
+                const uint32_t singleBits = static_cast<uint32_t>(bits);
+                memcpy(&single, &singleBits, sizeof(single));
+                number = single;
+            }
+            else
+            {
+                memcpy(&number, &bits, sizeof(number));
+            }
             number = (number == 0) ? 0 : number;
-            uint64_t bits = 0;
-            static_assert(sizeof(bits) == sizeof(number));
-            memcpy(&bits, &number, sizeof(bits));
+            uint64_t numberBits = 0;
+            static_assert(sizeof(numberBits) == sizeof(number));
+            memcpy(&numberBits, &number, sizeof(numberBits));
             wchar_t buffer[17]{};
-            swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(bits));
-            text = buffer;
+            swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(numberBits));
+            out.Append(buffer);
             break;
         }
-        case PropertyType::DateTime: text = std::to_wstring(scalar.GetDateTime().time_since_epoch().count()); break;
-        case PropertyType::TimeSpan: text = std::to_wstring(scalar.GetTimeSpan().count()); break;
         case PropertyType::Guid:
         {
+            GUID guid{};
+            memcpy(&guid, &bits, sizeof(bits));
+            memcpy(reinterpret_cast<BYTE*>(&guid) + sizeof(bits), &bits2, sizeof(bits2));
             wchar_t buffer[40]{};
-            if (::StringFromGUID2(scalar.GetGuid(), buffer, ARRAYSIZE(buffer)) == 0)
+            if (::StringFromGUID2(guid, buffer, ARRAYSIZE(buffer)) != 0)
             {
-                return std::nullopt;
+                out.Append(buffer);
             }
-            text = buffer;
             break;
         }
         default:
-            return std::nullopt;
+            AppendDecimal(out, bits, false);
+            break;
+        }
+    }
+
+    // The same for a boxed key; false for an object that is not such a scalar.
+    bool AppendScalarKey(KeyText& out, winrt::IInspectable const& value)
+    {
+        using winrt::Windows::Foundation::PropertyType;
+        auto const scalar = value.try_as<winrt::Windows::Foundation::IPropertyValue>();
+        auto const type = scalar ? scalar.Type() : PropertyType::OtherType;
+        if (!IsScalarKeyType(type))
+        {
+            return false;
         }
 
-        // The type is part of the key, as the view compares keys (Int32 5 and Int64 5 differ).
-        return std::to_wstring(static_cast<int>(type)) + L":" + text;
+        uint64_t bits = 0;
+        uint64_t bits2 = 0;
+        winrt::hstring text;
+        switch (type)
+        {
+        case PropertyType::String: text = scalar.GetString(); break;
+        case PropertyType::Boolean: bits = scalar.GetBoolean() ? 1 : 0; break;
+        case PropertyType::Char16: bits = static_cast<uint64_t>(scalar.GetChar16()); break;
+        case PropertyType::UInt8: bits = scalar.GetUInt8(); break;
+        case PropertyType::Int16: bits = static_cast<uint64_t>(static_cast<int64_t>(scalar.GetInt16())); break;
+        case PropertyType::UInt16: bits = scalar.GetUInt16(); break;
+        case PropertyType::Int32: bits = static_cast<uint64_t>(static_cast<int64_t>(scalar.GetInt32())); break;
+        case PropertyType::UInt32: bits = scalar.GetUInt32(); break;
+        case PropertyType::Int64: bits = static_cast<uint64_t>(scalar.GetInt64()); break;
+        case PropertyType::UInt64: bits = scalar.GetUInt64(); break;
+        case PropertyType::Single:
+        {
+            const float single = scalar.GetSingle();
+            uint32_t singleBits = 0;
+            memcpy(&singleBits, &single, sizeof(singleBits));
+            bits = singleBits;
+            break;
+        }
+        case PropertyType::Double:
+        {
+            const double number = scalar.GetDouble();
+            memcpy(&bits, &number, sizeof(bits));
+            break;
+        }
+        case PropertyType::DateTime: bits = static_cast<uint64_t>(scalar.GetDateTime().time_since_epoch().count()); break;
+        case PropertyType::TimeSpan: bits = static_cast<uint64_t>(scalar.GetTimeSpan().count()); break;
+        case PropertyType::Guid:
+        {
+            const GUID guid = scalar.GetGuid();
+            memcpy(&bits, &guid, sizeof(bits));
+            memcpy(&bits2, reinterpret_cast<const BYTE*>(&guid) + sizeof(bits), sizeof(bits2));
+            break;
+        }
+        default:
+            break;
+        }
+        AppendScalarKey(out, type, bits, bits2, std::wstring_view{ text.c_str(), text.size() });
+        return true;
     }
+}
+
+size_t TableViewRowFlattener::HashNodeKey(winrt::hstring const& nodeKey) noexcept
+{
+    return std::hash<std::wstring_view>{}(std::wstring_view{ nodeKey.c_str(), nodeKey.size() });
 }
 
 bool TableViewRowFlattener::IsNodeKey(winrt::hstring const& key)
@@ -91,15 +325,56 @@ bool TableViewRowFlattener::IsNodeKey(winrt::hstring const& key)
 winrt::hstring TableViewRowFlattener::NodeKeyFor(ViewNode const& node, winrt::IInspectable const& item)
 {
     auto const key = node.Key();
+    KeyText text;
+    text.Append(c_nodeKeyPrefix);
     if (!key)
     {
-        return winrt::hstring{ std::wstring(c_nodeKeyPrefix) + L"i" + std::wstring(ObjectIdentity(item ? item : node.Item())) };
+        text.Append(L'i');
+        text.Append(ObjectIdentity(item ? item : node.Item()));
+        return text.ToHString();
     }
-    if (auto text = ScalarKeyText(key))
+
+    KeyText scalar;
+    if (AppendScalarKey(scalar, key))
     {
-        return winrt::hstring{ std::wstring(c_nodeKeyPrefix) + L"v" + *text };
+        text.Append(L'v');
+        text.Append(scalar.View());
     }
-    return winrt::hstring{ std::wstring(c_nodeKeyPrefix) + L"o" + std::wstring(ObjectIdentity(key)) };
+    else
+    {
+        text.Append(L'o');
+        text.Append(ObjectIdentity(key));
+    }
+    return text.ToHString();
+}
+
+// The same key from a row read in bulk, without boxing it.
+winrt::hstring TableViewRowFlattener::NodeKeyFor(TableViewNodeRows::Row const& data, winrt::IInspectable const& item)
+{
+    using winrt::Windows::Foundation::PropertyType;
+    KeyText text;
+    text.Append(c_nodeKeyPrefix);
+    const auto type = static_cast<PropertyType>(data.KeyType);
+    if (data.KeyObject)
+    {
+        winrt::IInspectable keyObject;
+        winrt::copy_from_abi(keyObject, data.KeyObject);
+        text.Append(L'o');
+        text.Append(ObjectIdentity(keyObject));
+    }
+    else if (type == PropertyType::Empty || !IsScalarKeyType(type))
+    {
+        text.Append(L'i');
+        text.Append(ObjectIdentity(item));
+    }
+    else
+    {
+        UINT32 length = 0;
+        const wchar_t* const chars = ::WindowsGetStringRawBuffer(data.KeyText, &length);
+        text.Append(L'v');
+        AppendScalarKey(text, type, data.KeyBits, data.KeyBits2, std::wstring_view{ chars, length });
+    }
+    return text.ToHString();
 }
 
 bool TableViewRowFlattener::AttachViewNodesNow()
@@ -133,12 +408,17 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     {
         ShapingHelpers::SafeRevokeWith([&] { m_view.VectorChanged(m_viewItemsChangedToken); });
     }
+    RemoveRowsHandler(m_viewNodes, m_viewNodeRowsToken);
     m_viewNodesChangedToken = {};
     m_viewItemsChangedToken = {};
     m_viewNodes = nodes;
+    m_hasNodeRows = static_cast<bool>(NodeRowsOf(nodes));
 
     if (nodes)
     {
+        AddRowsHandler(nodes, m_viewNodeRowsToken);
+        // Without the roots' reports the rows follow their nodes.
+        m_hasNodeRows = m_hasNodeRows && m_viewNodeRowsToken.value;
         std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
         m_viewNodesChangedToken = nodes.VectorChanged(
             [weakThis](NodeList const& sender, winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& args)
@@ -171,6 +451,67 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     return true;
 }
 
+struct TableViewRowFlattener::NodeRowsHandler : winrt::implements<NodeRowsHandler, TableViewNodeRows::IHandler>
+{
+    explicit NodeRowsHandler(std::weak_ptr<TableViewRowFlattener> flattener) : m_flattener(std::move(flattener)) {}
+
+    HRESULT STDMETHODCALLTYPE OnHasChildrenChanged(_In_ ::IUnknown* list, UINT32 index) noexcept override
+    {
+        try
+        {
+            if (auto const flattener = m_flattener.lock())
+            {
+                winrt::Windows::Foundation::IUnknown unknown;
+                winrt::copy_from_abi(unknown, list);
+                flattener->OnNodeRowHasChildrenChanged(unknown.as<NodeList>(), index);
+            }
+            return S_OK;
+        }
+        catch (...)
+        {
+            return winrt::to_hresult();
+        }
+    }
+
+private:
+    std::weak_ptr<TableViewRowFlattener> m_flattener;
+};
+
+void TableViewRowFlattener::AddRowsHandler(NodeList const& list, EventRegistrationToken& token)
+{
+    if (!m_hasNodeRows || !list || token.value)
+    {
+        return;
+    }
+    auto const rows = NodeRowsOf(list);
+    if (!rows)
+    {
+        return;
+    }
+    if (!m_nodeRowsHandler)
+    {
+        auto const handler = winrt::make_self<NodeRowsHandler>(weak_from_this());
+        m_nodeRowsHandler.copy_from(handler.get());
+    }
+    if (FAILED(rows->AddRowsHandler(m_nodeRowsHandler.get(), &token)))
+    {
+        token = {};
+    }
+}
+
+void TableViewRowFlattener::RemoveRowsHandler(NodeList const& list, EventRegistrationToken& token)
+{
+    if (!list || !token.value)
+    {
+        return;
+    }
+    if (auto const rows = NodeRowsOf(list))
+    {
+        rows->RemoveRowsHandler(token);
+    }
+    token = {};
+}
+
 void TableViewRowFlattener::DetachTreeRows(bool isDestroying)
 {
     if (!m_treeRowsAttached)
@@ -184,7 +525,7 @@ void TableViewRowFlattener::DetachTreeRows(bool isDestroying)
         UnsubscribeFromChildren(row);
     }
     m_indexByNodeKey.clear();
-    m_indexByNodeKeyValid = false;
+    InvalidateNodeKeyIndex();
     m_treeRowsStale = false;
     m_filterOverlayCollapsed.clear();
     m_removedNodeKeys.clear();
@@ -222,6 +563,7 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     row.Node = node;
     row.Item = node.Item();
     row.NodeKey = NodeKeyFor(node);
+    row.NodeKeyHash = HashNodeKey(row.NodeKey);
     row.ParentKey = parentKey;
     row.Depth = depth;
     row.SiblingIndex = siblingIndex;
@@ -233,6 +575,38 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     if (row.IsExpanded)
     {
         row.Children = node.Children();
+    }
+    return row;
+}
+
+TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
+    NodeList const& list,
+    uint32_t index,
+    TableViewNodeRows::Row& data,
+    winrt::hstring const& parentKey,
+    int32_t depth,
+    int32_t siblingCount)
+{
+    auto const release = wil::scope_exit([&data]() noexcept { ReleaseRow(data); });
+    NodeRow row;
+    row.Item = winrt::IInspectable{ std::exchange(data.Item, nullptr), winrt::take_ownership_from_abi };
+    row.NodeKey = NodeKeyFor(data, row.Item);
+    row.NodeKeyHash = HashNodeKey(row.NodeKey);
+    row.ParentKey = parentKey;
+    row.Depth = depth;
+    row.SiblingIndex = static_cast<int32_t>(index) + 1;
+    row.SiblingCount = siblingCount;
+    row.HasChildren = data.HasChildren != FALSE;
+    row.IsContext = data.IsContext != FALSE;
+    row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsContext);
+    // A leaf needs no node object; a keyless one keeps it, so a Replace (a new item, so a new key) finds the row.
+    if (row.HasChildren || (!data.KeyObject && data.KeyType == static_cast<INT32>(winrt::Windows::Foundation::PropertyType::Empty)))
+    {
+        row.Node = list.GetAt(index).as<ViewNode>();
+    }
+    if (row.IsExpanded)
+    {
+        row.Children = row.Node.Children();
     }
     return row;
 }
@@ -254,10 +628,17 @@ void TableViewRowFlattener::EmitNodeRows(
         int32_t Count{ 0 };
         winrt::hstring ParentKey;
         int32_t Depth{ 0 };
+        winrt::com_ptr<TableViewNodeRows::IRows> Rows{ nullptr };
+        NodeRowBuffer Buffer{};
+    };
+
+    auto const rowsOf = [this](NodeList const& nodes) -> winrt::com_ptr<TableViewNodeRows::IRows>
+    {
+        return m_hasNodeRows ? NodeRowsOf(nodes) : nullptr;
     };
 
     std::vector<Frame> stack;
-    stack.push_back({ list, begin, end, static_cast<int32_t>(list.Size()), parentKey, depth });
+    stack.push_back({ list, begin, end, static_cast<int32_t>(list.Size()), parentKey, depth, rowsOf(list) });
     while (!stack.empty())
     {
         auto& frame = stack.back();
@@ -268,13 +649,21 @@ void TableViewRowFlattener::EmitNodeRows(
         }
 
         const uint32_t index = frame.Next++;
-        auto const node = frame.List.GetAt(index).try_as<ViewNode>();
-        if (!node)
+        NodeRow row;
+        if (frame.Rows)
         {
-            continue;
+            row = MakeNodeRow(frame.List, index, frame.Buffer.Take(frame.Rows.get(), index, frame.End), frame.ParentKey, frame.Depth, frame.Count);
+        }
+        else
+        {
+            auto const node = frame.List.GetAt(index).try_as<ViewNode>();
+            if (!node)
+            {
+                continue;
+            }
+            row = MakeNodeRow(node, frame.ParentKey, frame.Depth, static_cast<int32_t>(index) + 1, frame.Count);
         }
 
-        auto row = MakeNodeRow(node, frame.ParentKey, frame.Depth, static_cast<int32_t>(index) + 1, frame.Count);
         const int32_t childDepth = frame.Depth + 1;
         auto const children = row.IsExpanded ? row.Children : nullptr;
         auto const key = row.NodeKey;
@@ -284,7 +673,7 @@ void TableViewRowFlattener::EmitNodeRows(
         if (children)
         {
             const uint32_t count = children.Size();
-            stack.push_back({ children, 0, count, static_cast<int32_t>(count), key, childDepth });
+            stack.push_back({ children, 0, count, static_cast<int32_t>(count), key, childDepth, rowsOf(children) });
         }
     }
 }
@@ -371,11 +760,14 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
     kept.reserve(previous.size());
     for (auto& row : previous)
     {
-        kept.emplace(winrt::get_abi(row.Node), &row);
+        if (row.Node)
+        {
+            kept.emplace(winrt::get_abi(row.Node), &row);
+        }
     }
     for (auto& row : m_nodeRows)
     {
-        auto const found = kept.find(winrt::get_abi(row.Node));
+        auto const found = row.Node ? kept.find(winrt::get_abi(row.Node)) : kept.end();
         if (found != kept.end())
         {
             auto& old = *found->second;
@@ -383,6 +775,7 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
             if (row.Children == old.Children)
             {
                 row.ChildrenToken = std::exchange(old.ChildrenToken, {});
+                row.RowsToken = std::exchange(old.RowsToken, {});
             }
             kept.erase(found);
         }
@@ -393,13 +786,14 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
     {
         UnsubscribeFromChildren(row);
     }
-    m_indexByNodeKeyValid = false;
+    InvalidateNodeKeyIndex();
     m_treeRows.ReplaceAll(items);
 }
 
 void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
 {
-    if (row.NodeToken.value || !row.Node)
+    // The framework view's rows follow HasChildren through their lists (TableViewNodeRows).
+    if (row.NodeToken.value || !row.Node || m_hasNodeRows)
     {
         return;
     }
@@ -415,20 +809,28 @@ void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
         return;
     }
 
-    std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
-    row.NodeToken = notify.PropertyChanged(
-        [weakThis](winrt::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
+    if (!m_nodePropertyChangedHandler)
+    {
+        std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
+        m_nodePropertyChangedHandler = [weakThis](winrt::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
         {
             if (auto strongThis = weakThis.lock(); strongThis && args.PropertyName() == L"HasChildren")
             {
                 strongThis->OnNodeHasChildrenChanged(sender.try_as<ViewNode>());
             }
-        });
+        };
+    }
+    row.NodeToken = notify.PropertyChanged(m_nodePropertyChangedHandler);
 }
 
 void TableViewRowFlattener::SubscribeToChildren(NodeRow& row)
 {
-    if (!row.Children || row.ChildrenToken.value)
+    if (!row.Children)
+    {
+        return;
+    }
+    AddRowsHandler(row.Children, row.RowsToken);
+    if (row.ChildrenToken.value)
     {
         return;
     }
@@ -448,6 +850,7 @@ void TableViewRowFlattener::SubscribeToChildren(NodeRow& row)
 
 void TableViewRowFlattener::UnsubscribeFromChildren(NodeRow& row)
 {
+    RemoveRowsHandler(row.Children, row.RowsToken);
     if (row.Children && row.ChildrenToken.value)
     {
         auto const children = row.Children;
@@ -480,6 +883,84 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
         return;
     }
 
+    bool hasChildren = false;
+    try
+    {
+        hasChildren = node.HasChildren();
+    }
+    catch (...)
+    {
+        RebuildTreeRows();
+        return;
+    }
+    ApplyHasChildren(row, hasChildren);
+}
+
+// The framework view's report, through the list the node is in: the row is found by the list and position, so a leaf
+// row needs no node object.
+void TableViewRowFlattener::OnNodeRowHasChildrenChanged(NodeList const& list, uint32_t index)
+{
+    AssertOnUiThread();
+    if (!m_treeRowsAttached || m_treeRowsStale)
+    {
+        return;
+    }
+    if (m_treeRowsInFlight)
+    {
+        m_treeRowsPending = true;
+        return;
+    }
+
+    int32_t parentRow = -1;
+    if (list != m_viewNodes)
+    {
+        auto const found = std::find_if(m_nodeRows.begin(), m_nodeRows.end(), [&list](NodeRow const& row) { return row.Children == list; });
+        if (found == m_nodeRows.end() || !found->IsExpanded)
+        {
+            return;
+        }
+        parentRow = static_cast<int32_t>(found - m_nodeRows.begin());
+    }
+
+    const int32_t size = static_cast<int32_t>(m_nodeRows.size());
+    const int32_t depth = (parentRow < 0) ? 0 : m_nodeRows[parentRow].Depth + 1;
+    int32_t row = parentRow + 1;
+    for (uint32_t sibling = 0; sibling < index && row < size && m_nodeRows[row].Depth == depth; ++sibling)
+    {
+        row = SubtreeEnd(row);
+    }
+    if (row >= size || m_nodeRows[row].Depth != depth || m_nodeRows[row].SiblingIndex != static_cast<int32_t>(index) + 1)
+    {
+        // The rows do not match the list: one rebuild once the change ends.
+        QueueTreeRowsRebuild();
+        return;
+    }
+
+    bool hasChildren = false;
+    try
+    {
+        TableViewNodeRows::Row data{};
+        auto const rows = NodeRowsOf(list);
+        winrt::check_hresult(rows ? rows->GetRows(index, 1, &data) : E_NOINTERFACE);
+        ReleaseRow(data);
+        hasChildren = data.HasChildren != FALSE;
+        auto& nodeRow = m_nodeRows[row];
+        if (hasChildren && !nodeRow.Node)
+        {
+            nodeRow.Node = list.GetAt(index).as<ViewNode>();
+            InvalidateNodeKeyIndex();
+        }
+    }
+    catch (...)
+    {
+        RebuildTreeRows();
+        return;
+    }
+    ApplyHasChildren(row, hasChildren);
+}
+
+void TableViewRowFlattener::ApplyHasChildren(int32_t row, bool hasChildren)
+{
     auto const keepAlive = shared_from_this();
     bool applied = true;
     {
@@ -488,7 +969,7 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
         try
         {
             auto& nodeRow = m_nodeRows[row];
-            nodeRow.HasChildren = node.HasChildren();
+            nodeRow.HasChildren = hasChildren;
             auto const key = nodeRow.NodeKey;
             if (nodeRow.IsExpanded != EffectiveExpanded(key, nodeRow.HasChildren, nodeRow.IsContext))
             {
@@ -508,6 +989,36 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
     }
 }
 
+void TableViewRowFlattener::InvalidateNodeKeyIndex() noexcept
+{
+    m_indexByNodeKeyValid = false;
+    m_indexScannedRows = 0;
+}
+
+// Building the indexes costs far more per row than comparing one, so after a change the rows are scanned until the
+// scans have read a few times every row, and only then indexed.
+bool TableViewRowFlattener::UseNodeKeyIndex() const
+{
+    if (m_indexByNodeKeyValid)
+    {
+        return true;
+    }
+    if (m_indexScannedRows < c_indexScanPasses * m_nodeRows.size())
+    {
+        return false;
+    }
+    EnsureNodeKeyIndex();
+    return true;
+}
+
+template <typename Predicate>
+int32_t TableViewRowFlattener::ScanRows(Predicate const& isMatch) const
+{
+    auto const found = std::find_if(m_nodeRows.begin(), m_nodeRows.end(), isMatch);
+    m_indexScannedRows += static_cast<size_t>(found - m_nodeRows.begin()) + 1;
+    return (found == m_nodeRows.end()) ? -1 : static_cast<int32_t>(found - m_nodeRows.begin());
+}
+
 void TableViewRowFlattener::EnsureNodeKeyIndex() const
 {
     if (m_indexByNodeKeyValid)
@@ -521,7 +1032,10 @@ void TableViewRowFlattener::EnsureNodeKeyIndex() const
     for (int32_t i = 0; i < static_cast<int32_t>(m_nodeRows.size()); ++i)
     {
         m_indexByNodeKey.emplace(m_nodeRows[i].NodeKey, i);
-        m_indexByNode.emplace(winrt::get_abi(m_nodeRows[i].Node), i);
+        if (m_nodeRows[i].Node)
+        {
+            m_indexByNode.emplace(winrt::get_abi(m_nodeRows[i].Node), i);
+        }
     }
     m_indexByNodeKeyValid = true;
 }
@@ -533,8 +1047,14 @@ bool TableViewRowFlattener::TryGetIndexForNode(ViewNode const& node, int32_t& in
     {
         return false;
     }
-    EnsureNodeKeyIndex();
-    auto const found = m_indexByNode.find(winrt::get_abi(node));
+    void* const abi = winrt::get_abi(node);
+    if (!UseNodeKeyIndex())
+    {
+        // The first match, as the index keeps the first.
+        index = ScanRows([abi](NodeRow const& row) { return winrt::get_abi(row.Node) == abi; });
+        return index >= 0;
+    }
+    auto const found = m_indexByNode.find(abi);
     if (found == m_indexByNode.end())
     {
         return false;
@@ -559,7 +1079,12 @@ bool TableViewRowFlattener::TryGetIndexForNodeKey(winrt::hstring const& nodeKey,
     {
         return false;
     }
-    EnsureNodeKeyIndex();
+    if (!UseNodeKeyIndex())
+    {
+        const size_t hash = HashNodeKey(nodeKey);
+        index = ScanRows([&nodeKey, hash](NodeRow const& row) { return row.NodeKeyHash == hash && row.NodeKey == nodeKey; });
+        return index >= 0;
+    }
     auto const found = m_indexByNodeKey.find(nodeKey);
     if (found == m_indexByNodeKey.end())
     {
@@ -615,11 +1140,20 @@ void TableViewRowFlattener::RenumberSiblingRows(int32_t parentRow)
 
 void TableViewRowFlattener::InsertTreeRows(int32_t index, std::vector<winrt::IInspectable> const& items, std::vector<NodeRow>&& rows)
 {
-    m_indexByNodeKeyValid = false;
+    InvalidateNodeKeyIndex();
+    for (auto& row : rows)
+    {
+        SubscribeToNode(row);
+        SubscribeToChildren(row);
+    }
+    if (static_cast<int32_t>(rows.size()) > c_maxSpliceRows)
+    {
+        m_nodeRows.insert(m_nodeRows.begin() + index, std::make_move_iterator(rows.begin()), std::make_move_iterator(rows.end()));
+        PublishTreeRows();
+        return;
+    }
     for (size_t i = 0; i < rows.size(); ++i)
     {
-        SubscribeToNode(rows[i]);
-        SubscribeToChildren(rows[i]);
         m_nodeRows.insert(m_nodeRows.begin() + index + i, std::move(rows[i]));
         m_treeRows.InsertAt(static_cast<uint32_t>(index + i), items[i]);
     }
@@ -627,13 +1161,37 @@ void TableViewRowFlattener::InsertTreeRows(int32_t index, std::vector<winrt::IIn
 
 void TableViewRowFlattener::RemoveTreeRows(int32_t index, int32_t count)
 {
-    m_indexByNodeKeyValid = false;
+    InvalidateNodeKeyIndex();
+    if (count > c_maxSpliceRows)
+    {
+        auto const begin = m_nodeRows.begin() + index;
+        std::vector<NodeRow> removed(std::make_move_iterator(begin), std::make_move_iterator(begin + count));
+        m_nodeRows.erase(begin, begin + count);
+        for (auto& row : removed)
+        {
+            UnsubscribeFromChildren(row);
+        }
+        PublishTreeRows();
+        return;
+    }
     for (int32_t i = 0; i < count; ++i)
     {
         UnsubscribeFromChildren(m_nodeRows[index]);
         m_nodeRows.erase(m_nodeRows.begin() + index);
         m_treeRows.RemoveAt(static_cast<uint32_t>(index));
     }
+}
+
+// A long splice is published as one Reset of every row.
+void TableViewRowFlattener::PublishTreeRows()
+{
+    std::vector<winrt::IInspectable> items;
+    items.reserve(m_nodeRows.size());
+    for (auto const& row : m_nodeRows)
+    {
+        items.push_back(row.Item);
+    }
+    m_treeRows.ReplaceAll(items);
 }
 
 void TableViewRowFlattener::RaiseRowMetadataChanged() const
@@ -828,11 +1386,12 @@ void TableViewRowFlattener::OnViewItemChanged(uint32_t index)
 
     try
     {
-        // By node, not key: a node without a key is keyed by its item, which this change replaced.
+        // By node, not key: a node without a key is keyed by its item, which this change replaced. A framework view's
+        // leaf row holds no node; it has a key (TableViewRowFlattener::MakeNodeRow), so it is found by that.
         auto const item = m_view.GetAt(index);
         auto const node = m_hierarchy.NodeFromItem(item);
         int32_t row = -1;
-        if (node && TryGetIndexForNode(node, row))
+        if (node && (TryGetIndexForNode(node, row) || (m_hasNodeRows && TryGetIndexForNodeKey(NodeKeyFor(node, item), row))))
         {
             auto& nodeRow = m_nodeRows[row];
             nodeRow.Item = item;
@@ -842,7 +1401,8 @@ void TableViewRowFlattener::OnViewItemChanged(uint32_t index)
                 if (key != nodeRow.NodeKey)
                 {
                     nodeRow.NodeKey = std::move(key);
-                    m_indexByNodeKeyValid = false;
+                    nodeRow.NodeKeyHash = HashNodeKey(nodeRow.NodeKey);
+                    InvalidateNodeKeyIndex();
                 }
             }
             m_treeRows.SetAt(static_cast<uint32_t>(row), item);
@@ -988,7 +1548,12 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
         // One rebuild for the whole subtree: the toggles below only record intent.
         auto const wasInFlight = std::exchange(m_treeRowsInFlight, true);
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
-        std::vector<ViewNode> stack{ m_nodeRows[row].Node };
+        std::vector<ViewNode> stack;
+        // A row without a node object is a leaf of the framework view.
+        if (auto const& node = m_nodeRows[row].Node)
+        {
+            stack.push_back(node);
+        }
         while (!stack.empty())
         {
             auto const node = stack.back();
@@ -1089,7 +1654,7 @@ void TableViewRowFlattener::OnNodeExpansionChanged(ShapingHelpers::RowExpansionM
     }
 }
 
-// Brings one row's shown children in line with its effective expansion; false (a rebuild then) for a long run.
+// Brings one row's shown children in line with its effective expansion; a long run is published as one Reset.
 bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& nodeKey)
 {
     int32_t row = -1;
@@ -1109,6 +1674,11 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
     node.IsExpanded = isExpanded;
     if (isExpanded)
     {
+        if (!node.Node)
+        {
+            // A rebuild finds the node object.
+            return false;
+        }
         // Followed only while expanded.
         if (!node.Children)
         {
@@ -1117,24 +1687,19 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
         SubscribeToChildren(node);
         auto const children = node.Children;
         const int32_t depth = node.Depth + 1;
+        const uint32_t count = children.Size();
         std::vector<winrt::IInspectable> items;
         std::vector<NodeRow> rows;
-        EmitNodeRows(children, 0, children.Size(), nodeKey, depth, items, rows);
-        if (static_cast<int32_t>(rows.size()) > c_maxSpliceRows)
-        {
-            return false;
-        }
+        items.reserve(count);
+        rows.reserve(count);
+        EmitNodeRows(children, 0, count, nodeKey, depth, items, rows);
         InsertTreeRows(row + 1, items, std::move(rows));
     }
     else
     {
-        const int32_t end = SubtreeEnd(row);
-        if (end - row - 1 > c_maxSpliceRows)
-        {
-            return false;
-        }
-        RemoveTreeRows(row + 1, end - row - 1);
+        RemoveTreeRows(row + 1, SubtreeEnd(row) - row - 1);
         auto& collapsed = m_nodeRows[row];
+        RemoveRowsHandler(collapsed.Children, collapsed.RowsToken);
         if (collapsed.ChildrenToken.value)
         {
             auto const children = collapsed.Children;

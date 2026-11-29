@@ -164,6 +164,7 @@ TableViewRowFlattener::~TableViewRowFlattener()
     {
         ShapingHelpers::SafeRevokeWith([&] { m_viewNodes.VectorChanged(m_viewNodesChangedToken); });
     }
+    RemoveRowsHandler(m_viewNodes, m_viewNodeRowsToken);
     if (m_view && m_viewItemsChangedToken.value)
     {
         ShapingHelpers::SafeRevokeWith([&] { m_view.VectorChanged(m_viewItemsChangedToken); });
