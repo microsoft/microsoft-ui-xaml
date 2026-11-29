@@ -159,7 +159,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
                 dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
                     [instance = self.release()]()
                 {
-                    delete instance;                    
+                    DeleteQueuedInstance(instance);
                 }));
 
                 queued = true;
@@ -177,6 +177,21 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         {
             self.reset();
         }
+    }
+
+    // While the delete was queued the object could be handed out again, e.g. by raising an event with itself as the
+    // sender to an app handler, and deleting it would leave that reference dangling. Past final_release the count holds
+    // the reference C++/WinRT keeps for the destructor plus the safety ref; anything above that means it was revived,
+    // so drop both and let its new last Release run final_release again.
+    static void DeleteQueuedInstance(D* instance) noexcept
+    {
+        if (!instance->outer() && instance->NonDelegatingRelease() > 1)
+        {
+            instance->NonDelegatingRelease();
+            return;
+        }
+
+        delete instance;
     }
 
     void EnsureReferenceTrackerInterfaces()

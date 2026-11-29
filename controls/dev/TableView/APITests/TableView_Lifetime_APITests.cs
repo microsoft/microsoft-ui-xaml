@@ -566,6 +566,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return source;
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a rows view replaced by a live re-projection and released on the finalizer thread while the next live tick is queued stays alive when that tick hands it to an app handler.")]
+        public void VerifyReplacedRowsViewReleasedOffThreadDuringALiveTickStaysAlive()
+        {
+            var items = new ObservableCollection<NotifyingPerson>(
+                Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i:D2}" }));
+            TableView tableView = null;
+            TableViewSource source = null;
+            object sender = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = TableViewSource.From(items).Sort(item => ((NotifyingPerson)item).Role, SortDirection.Ascending);
+                source.IsLiveShaping = true;
+                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            WeakReference replacedView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                replacedView = SubscribeToRowsView(tableView, (s, e) => sender = s);
+                items[0].Role = "Role 99";
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(IsRowsView(tableView, replacedView), "Precondition: the live tick published a new rows view.");
+                sender = null;
+
+                // The tick is posted first; the view's final release then runs on the finalizer thread, which queues its
+                // delete behind the tick, and the tick makes the view raise CollectionChanged with itself as the sender.
+                items[1].Role = "Role 98";
+                for (var pass = 0; pass < 5 && replacedView.IsAlive; pass++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+                Verify.IsFalse(replacedView.IsAlive, "Precondition: the replaced view's projection was collected.");
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(sender, "Precondition: the replaced view raised the tick's change to the app handler.");
+                // Calls into the object: the handler's sender is projected as a plain IInspectable.
+                var name = new global::WinRT.IInspectable(((global::WinRT.IWinRTObject)sender).NativeObject).GetRuntimeClassName();
+                Log.Comment($"The replaced view's runtime class: {name}");
+                Verify.IsFalse(string.IsNullOrEmpty(name), "The view handed to the handler is still alive.");
+            });
+
+            sender = null;
+            CollectGarbage();
+            GC.KeepAlive(source);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference SubscribeToRowsView(TableView tableView, global::System.Collections.Specialized.NotifyCollectionChangedEventHandler handler)
+        {
+            var view = GetRowsRepeater(tableView).ItemsSourceView;
+            view.CollectionChanged += handler;
+            return new WeakReference(view);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsRowsView(TableView tableView, WeakReference view) => ReferenceEquals(GetRowsRepeater(tableView).ItemsSourceView, view.Target);
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private WeakReference LoadInNewTable(TableViewSource source)
         {
