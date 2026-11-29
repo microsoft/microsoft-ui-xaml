@@ -121,6 +121,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 toggleSplitButtonCommonStates = GetCommonStates(checkedToggleSplitButton);
                 splitButtonCommonStates = GetCommonStates(disabledSplitButton);
 
+                var checkedDisabledForeground = Application.Current.Resources["SplitButtonForegroundCheckedDisabled"] as SolidColorBrush;
+                Verify.IsNotNull(checkedDisabledForeground, "SplitButtonForegroundCheckedDisabled should resolve to a SolidColorBrush.");
+
+                var xamlControlsResources = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First();
+                foreach (var themeKey in new[] { "Default", "Light", "HighContrast" })
+                {
+                    var themeDictionary = (ResourceDictionary)xamlControlsResources.ThemeDictionaries[themeKey];
+                    Verify.IsTrue(themeDictionary["SplitButtonForegroundCheckedDisabled"] is Brush,
+                        $"SplitButtonForegroundCheckedDisabled should resolve to a Brush in {themeKey} theme.");
+                }
+
                 Verify.IsTrue(toggleSplitButtonCommonStates.States.Any(state => state.Name == "CheckedDisabled"));
                 Verify.AreEqual("Checked", toggleSplitButtonCommonStates.CurrentState.Name);
                 Verify.AreEqual("Disabled", splitButtonCommonStates.CurrentState.Name);
@@ -128,6 +139,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 checkedToggleSplitButton.IsEnabled = false;
                 Verify.AreEqual("CheckedDisabled", toggleSplitButtonCommonStates.CurrentState.Name);
                 Verify.IsTrue(checkedToggleSplitButton.IsChecked);
+
+                var primaryButton = checkedToggleSplitButton.FindVisualChildByName("PrimaryButton") as Button;
+                var secondaryButton = checkedToggleSplitButton.FindVisualChildByName("SecondaryButton") as Button;
+                Verify.IsNotNull(primaryButton);
+                Verify.IsNotNull(secondaryButton);
+                Verify.AreEqual(checkedDisabledForeground.Color, ((SolidColorBrush)primaryButton.Foreground).Color);
+                Verify.AreEqual(checkedDisabledForeground.Color, ((SolidColorBrush)secondaryButton.Foreground).Color);
 
                 disabledSplitButton.IsEnabled = true;
                 Verify.AreEqual("Normal", splitButtonCommonStates.CurrentState.Name);
