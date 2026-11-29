@@ -1427,6 +1427,117 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Releases the row a lookup realized and lets the repeater reuse it for rows near the top.
+        // Runs off the UI thread.
+        private static void RecycleMadeRows(TableView tableView)
+        {
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 200.0);
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 0.0);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row FindItemByProperty realized off-screen keeps describing its item after the row recycles, and still works as a start and for Realize.")]
+        public void VerifyFindItemByPropertyFarRowSurvivesRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IItemContainerProvider container = null;
+            IRawElementProviderSimple found = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // A selected row has a container-free peer, so the lookup after it realizes the target off-screen.
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                found = container.FindItemByProperty(selected[0], null, null);
+                Verify.IsNotNull(found, "FindItemByProperty must return the off-screen row.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the found row must have been released.");
+
+                var probe = new ProviderPeerProbe();
+                var peer = probe.ToPeer(found);
+                Verify.IsTrue(peer.GetName().Contains($"Person {target}"), $"The found row must still describe its item after recycling, saw '{peer.GetName()}'.");
+
+                var next = probe.ToPeer(container.FindItemByProperty(found, null, null));
+                Verify.IsNotNull(next, "The found row must still resolve as a FindItemByProperty start.");
+                Verify.IsTrue(next.GetName().Contains($"Person {target + 1}"), $"FindItemByProperty must continue after the found row, saw '{next.GetName()}'.");
+
+                var virtualized = peer.GetPattern(PatternInterface.VirtualizedItem) as IVirtualizedItemProvider;
+                Verify.IsNotNull(virtualized, "An unrealized found row must advertise VirtualizedItem.");
+                virtualized.Realize();
+                tableView.UpdateLayout();
+                Verify.IsNotNull(repeater.TryGetElement(target), "Realize must realize the found row's item, not a recycled one.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a cell GetItem realized off-screen keeps describing its item and column after the row recycles, and can be realized and scrolled to.")]
+        public void VerifyGridGetItemFarCellSurvivesRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple cellProvider = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+                cellProvider = RequireGridProvider(tableView).GetItem(target, 1);
+                Verify.IsNotNull(cellProvider, "GetItem must return a provider for an off-screen cell.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the cell's row must have been released.");
+
+                var cell = new ProviderPeerProbe().ToPeer(cellProvider);
+                Verify.IsTrue(cell.GetName().Contains($"Role {target}"), $"The cell must still describe its item after recycling, saw '{cell.GetName()}'.");
+
+                var gridItem = (IGridItemProvider)cell.GetPattern(PatternInterface.GridItem);
+                Verify.AreEqual(target, gridItem.Row, "The cell must report its item's row.");
+                Verify.AreEqual(1, gridItem.Column, "The cell must report its column.");
+
+                var virtualized = cell.GetPattern(PatternInterface.VirtualizedItem) as IVirtualizedItemProvider;
+                Verify.IsNotNull(virtualized, "An unrealized cell must advertise VirtualizedItem.");
+                virtualized.Realize();
+                tableView.UpdateLayout();
+                Verify.IsNotNull(repeater.TryGetElement(target), "Realize must realize the cell's row.");
+
+                var scrollItem = cell.GetPattern(PatternInterface.ScrollItem) as IScrollItemProvider;
+                Verify.IsNotNull(scrollItem, "A realized cell must advertise ScrollItem.");
+                scrollItem.ScrollIntoView();
+                Verify.IsTrue(cell.GetName().Contains($"Role {target}"), $"The realized cell must describe its item, saw '{cell.GetName()}'.");
+            });
+        }
         [TestMethod]
         [TestProperty("Description", "Verifies FindItemByProperty(Name) finds an unrealized row by the name composed from its DisplayMemberBinding values.")]
         public void VerifyFindItemByPropertyNameMatchesUnrealizedComposedName()

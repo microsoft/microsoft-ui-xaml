@@ -781,12 +781,10 @@ bool TableView::FocusContainerByIdentity(
     }
 
     auto element = repeater.TryGetElement(index);
-    winrt::UIElement madeAnchor{ nullptr };
-    auto releaseMadeAnchor = ReleaseRowsRepeaterAnchorOnExit(madeAnchor);
+    MadeRowsAnchor madeAnchor{ *this };
     if (!element)
     {
-        element = repeater.GetOrCreateElement(index);
-        madeAnchor = element;
+        element = madeAnchor.GetOrCreate(repeater, index);
     }
     if (!element)
     {

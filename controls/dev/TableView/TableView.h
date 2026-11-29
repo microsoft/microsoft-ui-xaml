@@ -394,26 +394,54 @@ public:
     int32_t GetDataRowSizeOfSetInternal() const;
     winrt::ScrollViewer GetBodyScrollerInternal() const { return m_bodyScroller.get(); }
     // Releases the rows repeater's layout anchor, made by GetOrCreateElement(anchor's index), without scrolling.
+    // Only a StartBringIntoView releases an anchor GetOrCreateElement made; left behind, the repeater keeps
+    // realizing around its index and the viewport goes blank. Every site that makes one must therefore
+    // either release it or end in a StartBringIntoView of its own:
+    //  - Lookups and focus moves (GetItem, FindItemByProperty, FocusRowElementInternal, FocusContainerByIdentity)
+    //    release it when they return, through MadeRowsAnchor.
+    //  - Re-shape focus holds it in m_reshapeFocusAnchor so the target stays realized until focus lands,
+    //    then releases it in TryLandReshapeFocus or CancelReshapeFocusRestore.
+    //  - The row and cell peers' Realize releases it on failure; on success its own StartBringIntoView does.
     void ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor);
-    // Releases madeAnchor (if set by then) when the scope ends. Only a StartBringIntoView releases an
-    // anchor GetOrCreateElement made; left behind, the repeater keeps realizing around its index and
-    // the viewport goes blank. madeAnchor must outlive the returned guard.
-    [[nodiscard]] auto ReleaseRowsRepeaterAnchorOnExit(winrt::UIElement const& madeAnchor)
+
+    // Creates rows with GetOrCreateElement and releases the anchor that made, if any, when it goes out of scope.
+    class MadeRowsAnchor
     {
-        return gsl::finally([this, &madeAnchor]() noexcept
+    public:
+        explicit MadeRowsAnchor(TableView& table) : m_table(table) {}
+        MadeRowsAnchor(MadeRowsAnchor const&) = delete;
+        MadeRowsAnchor& operator=(MadeRowsAnchor const&) = delete;
+
+        ~MadeRowsAnchor()
         {
-            if (madeAnchor)
+            if (m_anchor)
             {
                 try
                 {
-                    ReleaseRowsRepeaterAnchor(madeAnchor);
+                    m_table.ReleaseRowsRepeaterAnchor(m_anchor);
                 }
                 catch (...)
                 {
+                    // A destructor must not throw. A failed release only leaves the anchor in place until
+                    // the next bring-into-view or Reset, which is no worse than not having made it here.
                 }
             }
-        });
-    }
+        }
+
+        winrt::UIElement GetOrCreate(winrt::ItemsRepeater const& repeater, int32_t index)
+        {
+            auto element = repeater.GetOrCreateElement(index);
+            m_anchor = element;
+            return element;
+        }
+
+        // True once GetOrCreate has made an element, whose container recycles after the release.
+        explicit operator bool() const noexcept { return static_cast<bool>(m_anchor); }
+
+    private:
+        TableView& m_table;
+        winrt::UIElement m_anchor{ nullptr };
+    };
 
     // Test hook for moving keyboard focus into the body at a row index; false for invalid indexes
     // or before rows exist. Focus lands at whichever LEVEL the cursor is on - the ROW container by
@@ -1206,6 +1234,8 @@ private:
     winrt::UIElement::BringIntoViewRequested_revoker m_bodyBringIntoViewRevoker{};
     // Targets of the requests ReleaseRowsRepeaterAnchor raised; OnBodyBringIntoViewRequested swallows them.
     std::vector<winrt::weak_ref<winrt::UIElement>> m_anchorReleaseTargets;
+    // A release asked for while unloaded, when no bring-into-view request can route; retried on Loaded.
+    bool m_anchorReleaseDeferred{ false };
     tracker_ref<winrt::ScrollViewer> m_bodyScroller{ this };
     double m_headerRequestedOffset{ std::numeric_limits<double>::quiet_NaN() };
     // The expression doesn't keep the property sets it reads alive.
