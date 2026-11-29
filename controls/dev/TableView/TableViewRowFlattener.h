@@ -18,39 +18,8 @@
 #include "TableViewRowInfo.h"
 #include "RowExpansionModel.h"
 
-// The framework view's node lists implement these (VectorCollectionView_HierarchyInternal.h declares the same): a
-// list's nodes read in bulk without node objects, and a node's HasChildren change reported to the list it is in.
-namespace TableViewNodeRows
-{
-    struct Row
-    {
-        ::IInspectable* Item;
-        // The Key, as ICollectionViewNode.Key reports it: none (KeyType Empty), an object (KeyObject), a string
-        // (KeyText), or a scalar's bits (see TableViewRowFlattener_Tree.cpp, AppendScalarKey).
-        ::IInspectable* KeyObject;
-        HSTRING KeyText;
-        UINT64 KeyBits;
-        UINT64 KeyBits2;
-        INT32 KeyType;
-        BOOLEAN HasChildren;
-        BOOLEAN IsContext;
-    };
-
-    MIDL_INTERFACE("cb47e899-b2fa-4143-8f4d-77dbfd8a15b1")
-    IHandler : public ::IUnknown
-    {
-        virtual HRESULT STDMETHODCALLTYPE OnHasChildrenChanged(_In_ ::IUnknown* list, UINT32 index) = 0;
-    };
-
-    MIDL_INTERFACE("22cdb362-65a6-4e9a-baf4-b578496d86af")
-    IRows : public ::IUnknown
-    {
-        // Each item, key object and key text with a reference the caller releases; all null on failure.
-        virtual HRESULT STDMETHODCALLTYPE GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) Row* rows) = 0;
-        virtual HRESULT STDMETHODCALLTYPE AddRowsHandler(_In_ IHandler* handler, _Out_ EventRegistrationToken* token) = 0;
-        virtual HRESULT STDMETHODCALLTYPE RemoveRowsHandler(EventRegistrationToken token) = 0;
-    };
-}
+// ICollectionViewNodeRows: the framework view's node lists read in bulk (private, from microsoft.ui.xaml-com.vcxproj).
+#include "microsoft.ui.xaml.collectionviewnoderows-private.h"
 
 // Turns the ICollectionView TableView displays into the flat row list its single ItemsRepeater
 // realizes, the role WPF's ItemContainerGenerator plays for an ItemsControl. It never sorts, filters or
@@ -141,14 +110,14 @@ public:
         bool IsExpanded{ false };
         // Kept only because a descendant passes the view's filter.
         bool IsContext{ false };
-        // Null for a framework view's row read in bulk (TableViewNodeRows) unless it has or shows children or has no key.
+        // Null for a framework view's row read in bulk (ICollectionViewNodeRows) unless it has or shows children or has no key.
         winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode Node{ nullptr };
         // The node's PropertyChanged (HasChildren), followed while the row exists.
         winrt::event_token NodeToken{};
         // The node's Children, read and followed only while the row is expanded.
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Children{ nullptr };
         winrt::event_token ChildrenToken{};
-        // The framework view's Children (TableViewNodeRows::IRows): HasChildren of the child rows.
+        // The framework view's Children (ICollectionViewNodeRows): HasChildren of the child rows.
         EventRegistrationToken RowsToken{};
     };
 
@@ -266,26 +235,28 @@ private:
     NodeRow MakeNodeRow(
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list,
         uint32_t index,
-        TableViewNodeRows::Row& data,
+        CollectionViewNodeRow& data,
         winrt::hstring const& parentKey,
         int32_t depth,
         int32_t siblingCount);
-    static winrt::hstring NodeKeyFor(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, winrt::IInspectable const& item = nullptr);
+    winrt::hstring NodeKeyFor(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, winrt::IInspectable const& item = nullptr) const;
     static size_t HashNodeKey(winrt::hstring const& nodeKey) noexcept;
     // The key of a row read in bulk (item: its item).
-    static winrt::hstring NodeKeyFor(TableViewNodeRows::Row const& data, winrt::IInspectable const& item);
+    static winrt::hstring NodeKeyFor(CollectionViewNodeRow const& data, winrt::IInspectable const& item);
     bool EffectiveExpanded(winrt::hstring const& nodeKey, bool hasChildren, bool isContext) const;
     void SubscribeToNode(NodeRow& row);
     void SubscribeToChildren(NodeRow& row);
     // Both of a row's subscriptions.
     void UnsubscribeFromChildren(NodeRow& row);
     void OnNodeHasChildrenChanged(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node);
-    // A framework view's list reported that the node at index changed HasChildren.
-    void OnNodeRowHasChildrenChanged(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, uint32_t index);
+    // A framework view's list (cookie: its ABI pointer) reported that the node at index changed HasChildren.
+    void OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_t index);
     // Applies a row's new HasChildren (OnNodeHasChildrenChanged, OnNodeRowHasChildrenChanged).
     void ApplyHasChildren(int32_t row, bool hasChildren);
-    void AddRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token);
-    static void RemoveRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token);
+    // False when the list does not take the handler (StopNodeRows then).
+    bool AddRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token);
+    static void RemoveRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token) noexcept;
+    void StopNodeRows();
     void OnNodeListChanged(
         bool isRoots,
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list,
@@ -300,6 +271,8 @@ private:
     // The rows no longer follow the view: rebuilt at the end of the view's change, or on the next turn.
     void QueueTreeRowsRebuild();
     bool TryGetIndexForNode(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, int32_t& index) const;
+    // The row whose Children list this is (its IObservableVector ABI pointer).
+    bool TryGetIndexForChildren(void* listAbi, int32_t& index) const;
     void OnNodeExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
     bool TryApplyNodeExpansionSplice(winrt::hstring const& nodeKey);
     // The row after a row's visible subtree.
@@ -377,10 +350,12 @@ private:
 
     // The one handler of every row's node PropertyChanged (HasChildren).
     winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventHandler m_nodePropertyChangedHandler{ nullptr };
-    // The view's lists are the framework's (TableViewNodeRows): rows are read in bulk and follow HasChildren through
+    // The view's lists are the framework's (ICollectionViewNodeRows): rows are read in bulk and follow HasChildren through
     // their lists, so a leaf row holds no node object and follows nothing.
     bool m_hasNodeRows{ false };
-    winrt::com_ptr<TableViewNodeRows::IHandler> m_nodeRowsHandler{ nullptr };
+    // CollectionNodes' ICollectionViewNodeRows, also the view's key encoder (FormatKey); null for an app's view.
+    winrt::com_ptr<ICollectionViewNodeRows> m_viewNodeRows{ nullptr };
+    winrt::com_ptr<ICollectionViewNodeRowsHandler> m_nodeRowsHandler{ nullptr };
     EventRegistrationToken m_viewNodeRowsToken{};
     winrt::Microsoft::UI::Xaml::Data::ICollectionViewHierarchy m_hierarchy{ nullptr };
     // The view's CollectionNodes; null while the view is flat.
@@ -396,6 +371,7 @@ private:
     mutable std::unordered_map<winrt::hstring, int32_t> m_indexByNodeKey;
     // By node object (ICollectionViewNode ABI pointer); rebuilt with m_indexByNodeKey.
     mutable std::unordered_map<void*, int32_t> m_indexByNode;
+    mutable std::unordered_map<void*, int32_t> m_indexByChildren;
     mutable bool m_indexByNodeKeyValid{ false };
     // Rows read by scans since the indexes went stale, and how many times every row they may read before an index pays.
     mutable size_t m_indexScannedRows{ 0 };
