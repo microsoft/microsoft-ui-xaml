@@ -31,6 +31,21 @@ private:
     void UnListenToCollectionChanges();
     void ListenToCollectionChanges();
 
+    // The source holds its handlers weakly: once this view's last reference is gone it must not raise changes, which
+    // would hand it out again while its delete is queued. C++/WinRT's own weak reference, taken through the
+    // ItemsSourceView base, stops resolving at final_release.
+    template <typename Sender, typename Args>
+    auto WeakHandler(void (InspectingDataSource::*method)(Sender const&, Args const&))
+    {
+        return [weakThis = ItemsSourceView::get_weak(), method](Sender const& sender, Args const& args)
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                (static_cast<InspectingDataSource*>(strongThis.get())->*method)(sender, args);
+            }
+        };
+    }
+
     void OnCollectionChanged(
         const winrt::IInspectable& sender,
         const winrt::NotifyCollectionChangedEventArgs& e);

@@ -182,17 +182,17 @@ void InspectingDataSource::ListenToCollectionChanges()
 
     if(incc)
     {
-        m_eventToken = incc.CollectionChanged({ this, &InspectingDataSource::OnCollectionChanged });
+        m_eventToken = incc.CollectionChanged(WeakHandler(&InspectingDataSource::OnCollectionChanged));
         m_notifyCollectionChanged.set(incc);
     }
     else if (const auto bindableObservableVector = m_vector.try_as<winrt::IBindableObservableVector>())
     {
-        m_eventToken = bindableObservableVector.VectorChanged({ this, &InspectingDataSource::OnBindableVectorChanged });
+        m_eventToken = bindableObservableVector.VectorChanged(WeakHandler(&InspectingDataSource::OnBindableVectorChanged));
         m_bindableObservableVector.set(bindableObservableVector);
 
     }
     else if(const auto observableVector = m_vector.try_as<winrt::IObservableVector<winrt::IInspectable>>()){
-        m_eventToken = observableVector.VectorChanged({ this, &InspectingDataSource::OnVectorChanged });
+        m_eventToken = observableVector.VectorChanged(WeakHandler(&InspectingDataSource::OnVectorChanged));
         m_observableVector.set(observableVector);
     }
 }

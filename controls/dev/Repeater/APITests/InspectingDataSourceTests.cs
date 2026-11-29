@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Windows.Foundation.Collections;
 using Common;
 using System;
@@ -60,6 +61,97 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => view.KeyFromIndex(0)), "KeyFromIndex");
                 Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => view.IndexFromKey("0")), "IndexFromKey");
             });
+        }
+
+        // Scenario: a subscribed ItemsSourceView's last reference is released on the finalizer thread while the UI
+        // thread is blocked, so its delete is queued; the UI thread then changes the source before the delete runs.
+        // Expected: the dying view raises nothing (raising would hand it to the handler again) and unsubscribes once
+        // the delete runs.
+        // A failure means: the handler gets a reference to a view whose queued delete then frees it.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemsSourceView released off the UI thread neither raises a change nor is revived while its delete is queued, and unsubscribes once deleted.")]
+        public void VerifyItemsSourceViewReleasedOffThreadDoesNotRaiseWhileItsDeleteIsQueued()
+        {
+            var collection = new SubscriberCountingCollection(Enumerable.Range(0, 10).Cast<object>());
+            object sender = null;
+            NotifyCollectionChangedEventHandler handler = (s, e) => sender = s;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var view = CreateSubscribedView(collection, handler);
+                Verify.AreEqual(1, collection.Subscribers, "Precondition: the view listens to the collection.");
+
+                ReleaseOffThread(view);
+                collection.Add(10);
+                Verify.IsNull(sender, "The released view must not raise the change.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, collection.Subscribers, "The deleted view stopped listening."));
+        }
+
+        // Scenario: many subscribed views are released off the UI thread in each of several turns, each turn changing
+        // the source while their deletes are queued.
+        // Expected: no view raises or crashes, and every view unsubscribes once its delete runs.
+        // A failure means: a queued delete freed a view that was still referenced, or deleted it twice.
+        [TestMethod]
+        [TestProperty("Description", "Verifies many ItemsSourceViews released off the UI thread across turns that change their source are all deleted without raising.")]
+        public void VerifyManyItemsSourceViewsReleasedOffThreadAreDeleted()
+        {
+            var collection = new SubscriberCountingCollection(Enumerable.Range(0, 10).Cast<object>());
+            var raised = 0;
+            NotifyCollectionChangedEventHandler handler = (s, e) => raised++;
+
+            for (var turn = 0; turn < 20; turn++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var views = Enumerable.Range(0, 20).Select(_ => CreateSubscribedView(collection, handler)).ToList();
+                    ReleaseOffThread(views.ToArray());
+                    collection.Add(collection.Count);
+                    collection.RemoveAt(0);
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, raised, "No released view raised a change.");
+                Verify.AreEqual(0, collection.Subscribers, "Every deleted view stopped listening.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference CreateSubscribedView(SubscriberCountingCollection collection, NotifyCollectionChangedEventHandler handler)
+        {
+            var view = new ItemsSourceView(collection);
+            view.CollectionChanged += handler;
+            return new WeakReference(view);
+        }
+
+        // On the UI thread: the finalizer thread releases the views' last references while this thread waits for it,
+        // so each view's delete is queued behind the current turn.
+        private static void ReleaseOffThread(params WeakReference[] views)
+        {
+            for (var pass = 0; pass < 5 && views.Any(view => view.IsAlive); pass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Verify.IsFalse(views.Any(view => view.IsAlive), "Precondition: the views' projections were collected.");
+        }
+
+        private sealed class SubscriberCountingCollection : ObservableCollection<object>
+        {
+            public SubscriberCountingCollection(IEnumerable<object> items) : base(items) { }
+
+            public int Subscribers { get; private set; }
+
+            public override event NotifyCollectionChangedEventHandler CollectionChanged
+            {
+                add { Subscribers++; base.CollectionChanged += value; }
+                remove { Subscribers--; base.CollectionChanged -= value; }
+            }
         }
 
         private static int CaptureHResult(Action action)

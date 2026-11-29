@@ -156,11 +156,15 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
             // We're not on the UI thread
             if(auto dispatcherQueue = static_cast<ReferenceTracker<D, ImplT, I...>*>(self.get())->m_dispatcherQueue)
             {
-                dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
+                if (!dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
                     [instance = self.release()]()
                 {
                     DeleteQueuedInstance(instance);
-                }));
+                })))
+                {
+                    // The queue is shutting down. The instance is leaked rather than deleted off its thread.
+                    OutputDebugStringW(L"ReferenceTracker: the UI thread's DispatcherQueue refused a queued delete; the instance is leaked.\n");
+                }
 
                 queued = true;
             }
@@ -179,16 +183,39 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         }
     }
 
-    // While the delete was queued the object could be handed out again, e.g. by raising an event with itself as the
-    // sender to an app handler, and deleting it would leave that reference dangling. Past final_release the count holds
-    // the reference C++/WinRT keeps for the destructor plus the safety ref; anything above that means it was revived,
-    // so drop both and let its new last Release run final_release again.
+    // Runs the delete DeleteInstanceOnUIThread queued. Until then the object can be handed out again, e.g. by raising an
+    // event with itself as the sender to an app handler, and deleting it would leave that reference dangling. With
+    // C++/WinRT 2.0.230706.1, NonDelegatingRelease stores 1 when the count reaches 0 (the reference ~root_implements
+    // drops) before calling final_release, which adds the safety ref; so the count here is 1 + 1, plus N for each
+    // reference taken since. The delete happens at 2, as on the owning thread, so the AddRef/Release pairs that can run
+    // while members such as m_inner are destroyed never reach 0. Limits: a composed instance (with an outer) is deleted
+    // unconditionally as before; weak references taken before final_release stay dead after a revival; and a revived
+    // object's tracker_refs may name managed objects the GC already collected.
     static void DeleteQueuedInstance(D* instance) noexcept
     {
-        if (!instance->outer() && instance->NonDelegatingRelease() > 1)
+        static_assert(std::string_view{ CPPWINRT_VERSION } == "2.0.230706.1",
+            "Re-verify the reference count arithmetic in DeleteQueuedInstance against this C++/WinRT version.");
+
+        if (!instance->outer())
         {
-            instance->NonDelegatingRelease();
-            return;
+            instance->NonDelegatingAddRef();
+            auto const count = instance->NonDelegatingRelease();
+            MUX_ASSERT(count >= 2);
+            if (count < 2)
+            {
+                // Not the state final_release left; leak rather than risk a second delete.
+                return;
+            }
+            if (count > 2)
+            {
+                // Revived: drop the safety and destructor references. The last new holder's Release runs
+                // final_release again.
+                if (instance->NonDelegatingRelease() != 0)
+                {
+                    instance->NonDelegatingRelease();
+                }
+                return;
+            }
         }
 
         delete instance;

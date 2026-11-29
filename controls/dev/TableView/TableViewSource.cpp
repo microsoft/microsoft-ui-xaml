@@ -446,6 +446,7 @@ void TableViewSource::OnProjectionRebuilt()
         }
         // No wrap: the grouped view IS an ItemsSourceView, so ItemsRepeater consumes it directly.
         m_itemsSourceView.set(adapter->Entries());
+        m_flatViewRows = nullptr;
         m_rowMetadata = tabularPrimitives::RowMetadataProvider::CreateForGroupedRows(adapter, MakeIdentitySelector());
         break;
     }
@@ -459,6 +460,7 @@ void TableViewSource::OnProjectionRebuilt()
         }
         // Same as grouped: consumed directly.
         m_itemsSourceView.set(adapter->Entries());
+        m_flatViewRows = nullptr;
         m_rowMetadata = tabularPrimitives::RowMetadataProvider::CreateForHierarchicalRows(adapter, MakeIdentitySelector());
         break;
     }
@@ -474,6 +476,7 @@ void TableViewSource::OnProjectionRebuilt()
             return;
         }
         m_itemsSourceView.set(groupedAdapter->Entries());
+        m_flatViewRows = nullptr;
         m_rowMetadata = tabularPrimitives::RowMetadataProvider::CreateForGroupedHierarchicalRows(
             groupedAdapter,
             hierarchicalAdapter,
@@ -483,9 +486,16 @@ void TableViewSource::OnProjectionRebuilt()
     case ::ShapedItemsSource::ProjectionKind::Flat:
     {
         // tracker_ref, so set through .set(); read the local back into the metadata provider since
-        // CreateForFlatRows takes the concrete ItemsSourceView, not the tracked slot.
-        auto const flatView = winrt::ItemsSourceView{ m_engine->Rows() };
-        m_itemsSourceView.set(flatView);
+        // CreateForFlatRows takes the concrete ItemsSourceView, not the tracked slot. A rebuild over the same rows
+        // keeps the view: a new one per rebuild would leave the old one listening to the rows.
+        auto flatView = m_itemsSourceView.get();
+        auto const rows = m_engine->Rows();
+        if (!flatView || m_flatViewRows != winrt::get_abi(rows))
+        {
+            flatView = winrt::ItemsSourceView{ rows };
+            m_itemsSourceView.set(flatView);
+        }
+        m_flatViewRows = winrt::get_abi(rows);
         m_rowMetadata = tabularPrimitives::RowMetadataProvider::CreateForFlatRows(flatView, MakeIdentitySelector());
         break;
     }
@@ -493,10 +503,12 @@ void TableViewSource::OnProjectionRebuilt()
         // An unshaped mirror carries no shaped identity, so there is deliberately no row
         // metadata: consumers must not read sorted/identity semantics off a degraded projection.
         m_itemsSourceView.set(winrt::ItemsSourceView{ m_engine->Rows() });
+        m_flatViewRows = nullptr;
         m_rowMetadata = nullptr;
         break;
     case ::ShapedItemsSource::ProjectionKind::None:
         m_itemsSourceView.set(nullptr);
+        m_flatViewRows = nullptr;
         m_rowMetadata = nullptr;
         break;
     }
