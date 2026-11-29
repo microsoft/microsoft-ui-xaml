@@ -821,12 +821,17 @@ list while that is referenced). `HasChildren` (raising `PropertyChanged("HasChil
 whether to draw a chevron without making the `Children` list (a consumer of an app's nodes that lack `INotifyPropertyChanged` watches `Children` instead, as TableView does); `Children.Size` and `IndexOf` read the store, and
 `NodeFromItem` uses an identity index built on its first call, so none of them makes other node objects. One source change
 publishes at most 64 rows of fine-grained flat-list changes; once its running total passes 64, the rest is one `Reset`
-(so a consumer may see some inserts, then the `Reset`).
+(so a consumer may see some inserts, then the `Reset`). For TableView, a node list also implements a private interface
+(`ICollectionViewNodeRows`, which TableView declares as `TableViewNodeRows::IRows`): it reads a range of the list's nodes
+as rows (item, unboxed key, `HasChildren`, `IsContext`) without making node objects, and reports a node's `HasChildren`
+change to the handlers of the list the node is in.
 
 TableView (`TableViewRowFlattener_Tree.cpp`) shows `CollectionNodes` and the children of each expanded node, follows
-those lists' changes as row splices (a collapsed row follows only its node's `HasChildren`; subscriptions are kept across
-rebuilds for rows whose node stays), and keeps expansion intent keyed by the node's `Key` (collapsed baseline; context
-rows start expanded). New TableView API: `ExpandRow`/`CollapseRow` (expanding also expands the ancestors),
+those lists' changes as row splices (a splice of more than 64 rows is published as one `Reset`), and keeps expansion
+intent keyed by the node's `Key` (collapsed baseline; context rows start expanded). Over the framework view's lists it
+reads rows in bulk: a leaf row holds no node object and follows nothing, and a row learns `HasChildren` from the list it
+is in. Over an app's view a collapsed row follows its node's `HasChildren`, and subscriptions are kept across rebuilds
+for rows whose node stays. New TableView API: `ExpandRow`/`CollapseRow` (expanding also expands the ancestors),
 `ExpandAllRows`/`CollapseAllRows`, `TableViewRow.Level`/`IsExpandable`/`IsExpanded`, and the row peer's
 `IExpandCollapseProvider`. Two tables over one view keep their own expansion.
 
@@ -834,6 +839,9 @@ Performance (fre, VM, 100k items as 10k roots × 9 children): TableView settled 
 settled insert into the expanded tree 11 ms (main 965 ms), view-only build 889 ms. A WPR profile of the view build
 puts the engine's own code at ~3% of samples; the per-item key reads (two `ICustomPropertyProvider` reads through the
 property path reader, boxed keys, GC) dominate, so a faster load needs a cheaper shared key reader, not tree changes.
+Expanding a node with n children (settled, through the row peer), 100k / 500k: 128 / 413 ms (main 226 / 1,071), its
+collapse 46 / 129 ms (main 45 / 148), `ExpandAllRows` over n/10 roots 158 / 594 ms (main 177 / 728); before the bulk
+rows and one-Reset splices these were 705 / 3,663, 197 / 968 and 341 / 1,629 ms.
 
 Flat and grouped tables pay nothing for the tree: `VerifyFlatAndGroupedTablesNeverRestampTreeState` asserts they never
 restamp tree state (a `TableViewTestHooks` counter), and `BenchFlatAndGroupedPrepare` (Ignore; 10k rows, settled load and
