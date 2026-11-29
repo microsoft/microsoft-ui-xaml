@@ -487,21 +487,26 @@ void TableViewSource::OnProjectionRebuilt()
     {
         // tracker_ref, so set through .set(); read the local back into the metadata provider since
         // CreateForFlatRows takes the concrete ItemsSourceView, not the tracked slot. A rebuild over the same rows
-        // keeps the view: a new one per rebuild would leave the old one listening to the rows.
+        // keeps the view: a new one per rebuild would leave the old one listening to the rows. So, unlike before,
+        // a flat rebuild no longer swaps the repeater's source; the rows' own Reset re-realizes it.
         auto flatView = m_itemsSourceView.get();
         auto const rows = m_engine->Rows();
-        if (!flatView || m_flatViewRows != winrt::get_abi(rows))
+        MUX_ASSERT(rows);
+        auto const rowsIdentity = winrt::get_abi(rows.as<winrt::Windows::Foundation::IUnknown>());
+        if (!flatView || !m_flatViewRows || m_flatViewRows != rowsIdentity)
         {
             flatView = winrt::ItemsSourceView{ rows };
             m_itemsSourceView.set(flatView);
         }
-        m_flatViewRows = winrt::get_abi(rows);
+        m_flatViewRows = rowsIdentity;
         m_rowMetadata = tabularPrimitives::RowMetadataProvider::CreateForFlatRows(flatView, MakeIdentitySelector());
         break;
     }
     case ::ShapedItemsSource::ProjectionKind::Unshaped:
         // An unshaped mirror carries no shaped identity, so there is deliberately no row
         // metadata: consumers must not read sorted/identity semantics off a degraded projection.
+        // A new view here, not the flat one: this degraded fallback is entered rarely (a failed hierarchy teardown),
+        // never per tick, and the swap makes the owner drop everything it cached from the shaped projection.
         m_itemsSourceView.set(winrt::ItemsSourceView{ m_engine->Rows() });
         m_flatViewRows = nullptr;
         m_rowMetadata = nullptr;

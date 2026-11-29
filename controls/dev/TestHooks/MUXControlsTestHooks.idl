@@ -18,6 +18,11 @@ runtimeclass MUXControlsTestHooks
     static void SetLoggingLevelForType(String type, Boolean isLoggingInfoLevel, Boolean isLoggingVerboseLevel);
     static void SetLoggingLevelForInstance(Object sender, Boolean isLoggingInfoLevel, Boolean isLoggingVerboseLevel);
     static event Windows.Foundation.TypedEventHandler<Object, MUXControlsTestHooksLoggingMessageEventArgs> LoggingMessage;
+
+    // Test only: records the view without a reference, so a test can release it and revive it (take a new reference)
+    // while its queued delete has not run yet. Reviving after the delete ran is undefined.
+    static void RecordItemsSourceViewForRevival(MU_XC_NAMESPACE.ItemsSourceView view);
+    static MU_XC_NAMESPACE.ItemsSourceView ReviveRecordedItemsSourceView();
 }
 
 }

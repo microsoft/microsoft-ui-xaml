@@ -36,6 +36,9 @@ public:
     virtual int IndexOfCore(winrt::IInspectable const& value);
 #pragma endregion
 
+    // Called by ReferenceTracker when a reference taken while this view's delete was queued revives it.
+    virtual void OnRevived() noexcept {}
+
 private:
     event_source<winrt::NotifyCollectionChangedEventHandler> m_collectionChangedEventSource{ this };
     int m_cachedSize{ -1 };

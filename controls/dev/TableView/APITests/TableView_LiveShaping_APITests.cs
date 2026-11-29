@@ -8,6 +8,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 
+using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
@@ -671,6 +672,201 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             Verify.AreEqual("Ann1- Bob2 Cat2 Eli2 Dee1", After(tableView, () => Named(list, "Eli").ParentId = 1),
                 "Live shaping must recover once the cycle is fixed.");
+        }
+
+        #endregion
+
+        #region Flat rows view kept across rebuilds
+
+        // A flat rebuild over the same rows keeps the repeater's ItemsSourceView (no source swap); the rows' own Reset
+        // re-realizes the repeater. These pin what that keeps.
+
+        // Scenario: three live ticks re-sort a flat source.
+        // Expected: the repeater shows the same ItemsSourceView (native identity) throughout, sorted after each tick.
+        // A failure means: every tick mints a new view and leaves the previous one listening to the rows.
+        [TestMethod]
+        [TestProperty("Description", "Verifies live ticks on a flat source keep the repeater's ItemsSourceView and re-sort it.")]
+        public void VerifyLiveTicksKeepTheFlatRowsView()
+        {
+            var list = MakeLiveFlat();
+            var tableView = Place(MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true));
+            var view = RowsViewIdentity(tableView);
+
+            Verify.AreEqual("B C D A", After(tableView, () => Named(list, "A").Score = 50), "First tick.");
+            Verify.AreEqual(view, RowsViewIdentity(tableView), "The first tick kept the rows view.");
+            Verify.AreEqual("C D B A", After(tableView, () => Named(list, "B").Score = 45), "Second tick.");
+            Verify.AreEqual(view, RowsViewIdentity(tableView), "The second tick kept the rows view.");
+            Verify.AreEqual("D C B A", After(tableView, () => Named(list, "C").Score = 41), "Third tick.");
+            Verify.AreEqual(view, RowsViewIdentity(tableView), "The third tick kept the rows view.");
+        }
+
+        // Scenario: a header sort, then a live tick, with a row selected.
+        // Expected: the selected item stays selected at its new index and SelectionChanged is not raised.
+        // A failure means: keeping the view lost the selection, or reported an unchanged selection as a change.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort and a live tick on a flat source keep the selected item without raising SelectionChanged.")]
+        public void VerifyFlatHeaderSortKeepsSelectionWithoutSelectionChanged()
+        {
+            var list = MakeLiveFlat();
+            var tableView = Place(MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true));
+            var selectionChanged = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(1);
+                tableView.SelectionChanged += (s, e) => selectionChanged++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending), "Precondition: the Name column sorts."));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("D C B A", TreeLabels(tableView), "Sorted by Name, descending.");
+                Verify.AreEqual("B", NameOf(tableView.SelectedItem), "The header sort kept the selected item.");
+                Verify.AreEqual(2, tableView.SelectedIndex, "SelectedIndex follows the item.");
+            });
+
+            After(tableView, () => Named(list, "B").Name = "E");
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("E D C A", TreeLabels(tableView), "The live tick re-sorted the renamed row.");
+                Verify.AreEqual("E", NameOf(tableView.SelectedItem), "The live tick kept the selected item.");
+                Verify.AreEqual(0, tableView.SelectedIndex, "SelectedIndex follows the item.");
+                Verify.AreEqual(0, selectionChanged, "An unchanged selection raises no SelectionChanged.");
+            });
+        }
+
+        // Scenario: scroll a long flat source, focus a realized row, then sort by the header and run a live tick.
+        // Expected: focus stays inside the TableView on a row in the viewport, and the body is not scrolled back to the
+        // top. The offset itself moves: the reshape brings the focused row's new position into view.
+        // A failure means: a rebuild over the same rows reset the scroll position or dropped focus out of the control.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort and a live tick on a long scrolled flat source keep focus on a row in the viewport and do not scroll back to the top.")]
+        public void VerifyFlatSortAndLiveTickKeepFocusInViewWithoutScrollReset()
+        {
+            var list = new ObservableCollection<LiveRow>(Enumerable.Range(0, 200).Select(i => new LiveRow { Id = i, Name = $"R{i:D3}", Score = i }));
+            var tableView = Place(MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true));
+            double offset = 0;
+
+            RunOnUIThread.Execute(() => GetBodyScroller(tableView).ChangeView(null, 1000, null, true));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                offset = GetBodyScroller(tableView).VerticalOffset;
+                Verify.IsGreaterThan(offset, 0.0, "Precondition: the body scrolled.");
+                var row = GetRealizedRows(tableView).OrderBy(r => Math.Abs(r.ActualOffset.Y - offset)).First();
+                Verify.IsTrue(row.Focus(FocusState.Programmatic), "Precondition: a realized row takes focus.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending), "Precondition: the Name column sorts."));
+            SettleLayout(tableView);
+            VerifyFocusInViewWithoutScrollReset(tableView, "after the header sort");
+
+            RunOnUIThread.Execute(() => Named(list, "R100").Name = "R100b");
+            SettleLayout(tableView);
+            VerifyFocusInViewWithoutScrollReset(tableView, "after the live tick");
+        }
+
+        // Scenario: group a live flat source, ungroup it, then run a live tick.
+        // Expected: each shape shows its rows; grouping swaps in the grouped view, ungrouping a new flat view, which the
+        // next live tick keeps.
+        // A failure means: a shape change reused a view of the wrong shape, or the flat view went stale.
+        [TestMethod]
+        [TestProperty("Description", "Verifies flat to grouped to flat swaps the rows view per shape and the final flat view is kept by a live tick.")]
+        public void VerifyFlatToGroupedToFlatSwapsViewsPerShape()
+        {
+            var list = MakeLiveFlat();
+            var source = MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true);
+            var tableView = Place(source);
+            var flat = RowsViewIdentity(tableView);
+
+            RunOnUIThread.Execute(() => source.GroupBy(LiveByTeam));
+            SettleLayout(tableView);
+            Verify.AreEqual("[X] A C [Y] B D", Labels(tableView), "Grouped by Team.");
+            var grouped = RowsViewIdentity(tableView);
+            Verify.AreNotEqual(flat, grouped, "Grouping swaps in the grouped view.");
+
+            RunOnUIThread.Execute(() => source.ClearGroupBy());
+            SettleLayout(tableView);
+            Verify.AreEqual("A B C D", Labels(tableView), "Flat again.");
+            var flatAgain = RowsViewIdentity(tableView);
+            Verify.AreNotEqual(grouped, flatAgain, "Ungrouping swaps in a flat view.");
+
+            Verify.AreEqual("B C D A", After(tableView, () => Named(list, "A").Score = 50), "A live tick re-sorts the flat rows.");
+            Verify.AreEqual(flatAgain, RowsViewIdentity(tableView), "The live tick kept the flat view.");
+        }
+
+        // Scenario: a filter removes the selected row from a flat source.
+        // Expected: the selection clears and SelectionChanged reports it.
+        // A failure means: a rebuild over the kept view left a selection on a row that is no longer shown.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a filter that removes the selected row from a flat source clears the selection and raises SelectionChanged.")]
+        public void VerifyFilterRemovingSelectedFlatRowClearsSelection()
+        {
+            var list = MakeLiveFlat();
+            var source = MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true);
+            var tableView = Place(source);
+            var selectionChanged = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(0);
+                tableView.SelectionChanged += (s, e) => selectionChanged++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => source.Filter(MinScore(15)));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("B C D", TreeLabels(tableView), "The filter removed A.");
+                Verify.IsNull(tableView.SelectedItem, "The filtered-out row is no longer selected.");
+                Verify.AreEqual(-1, tableView.SelectedIndex, "No row is selected.");
+                Verify.IsGreaterThanOrEqual(selectionChanged, 1, "SelectionChanged reported the cleared selection.");
+            });
+        }
+
+        private static void VerifyFocusInViewWithoutScrollReset(TableView tableView, string when)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var scroller = GetBodyScroller(tableView);
+                Log.Comment($"Vertical offset {when}: {scroller.VerticalOffset}.");
+                Verify.IsGreaterThan(scroller.VerticalOffset, 0.0, $"The body is not scrolled back to the top {when}.");
+
+                var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                TableViewRow row = null;
+                var inTable = false;
+                for (var current = focused; current != null; current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+                {
+                    row = row ?? current as TableViewRow;
+                    inTable |= ReferenceEquals(current, tableView);
+                }
+                Verify.IsTrue(inTable, $"Focus stays inside the TableView {when}.");
+                Verify.IsNotNull(row, $"Focus is on a row {when}.");
+                var top = row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                Verify.IsTrue(top > -row.ActualHeight && top < scroller.ViewportHeight, $"The focused row is in the viewport {when} (top {top}).");
+            });
+        }
+        // The repeater's ItemsSourceView, as its native IUnknown identity (a sender or a new projection can be a different
+        // managed wrapper over the same object).
+        private static IntPtr RowsViewIdentity(TableView tableView)
+        {
+            var identity = IntPtr.Zero;
+            RunOnUIThread.Execute(() =>
+            {
+                using (var unknown = ((global::WinRT.IWinRTObject)GetRowsRepeater(tableView).ItemsSourceView).NativeObject.As(new Guid("00000000-0000-0000-C000-000000000046")))
+                {
+                    identity = unknown.ThisPtr;
+                }
+            });
+            return identity;
         }
 
         #endregion

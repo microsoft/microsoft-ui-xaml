@@ -6,6 +6,19 @@
 #include "MUXControlsTestHooks.h"
 
 MUXControlsTestHooks* MUXControlsTestHooks::s_testHooks = nullptr;
+void* MUXControlsTestHooks::s_revivalTarget = nullptr;
+
+void MUXControlsTestHooks::RecordItemsSourceViewForRevival(winrt::ItemsSourceView const& view)
+{
+    s_revivalTarget = winrt::get_abi(view);
+}
+
+winrt::ItemsSourceView MUXControlsTestHooks::ReviveRecordedItemsSourceView()
+{
+    winrt::ItemsSourceView revived{ nullptr };
+    winrt::copy_from_abi(revived, std::exchange(s_revivalTarget, nullptr));
+    return revived;
+}
 
 void MUXControlsTestHooks::EnsureHooks()
 {

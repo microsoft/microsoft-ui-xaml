@@ -14,6 +14,7 @@ using Common;
 using System;
 using Microsoft.UI.Xaml.Controls;
 using MUXControlsTestApp.Utils;
+using Microsoft.UI.Private.Controls;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -121,6 +122,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: a view's last reference is released on the finalizer thread, and the test hook takes a new reference
+        // to it while its delete is queued (as resolving a XAML weak reference to it can). The view is then released again.
+        // Expected: the revived view survives its queued delete, listens to the source again (raises the next change and
+        // tracks Count/GetAt), and is deleted once its new reference is released.
+        // A failure means: the queued delete freed a referenced view, the revived view stayed subscribed through weak
+        // references that can no longer resolve (stale Count, no events), or the revived view leaked.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemsSourceView revived while its off-thread delete is queued survives, raises source changes again, and is deleted when released again.")]
+        public void VerifyItemsSourceViewRevivedWhileItsDeleteIsQueuedListensAgain()
+        {
+            var collection = new SubscriberCountingCollection(Enumerable.Range(0, 10).Cast<object>());
+            ItemsSourceView revived = null;
+            var raised = 0;
+            NotifyCollectionChangedEventHandler handler = (s, e) => raised++;
+
+            RunOnUIThread.Execute(() =>
+            {
+                ReleaseOffThread(CreateRecordedView(collection));
+                revived = MUXControlsTestHooks.ReviveRecordedItemsSourceView();
+                Verify.IsNotNull(revived, "Precondition: the hook revived the view.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, collection.Subscribers, "The revived view still listens to the collection.");
+                revived.CollectionChanged += handler;
+                collection.Add(10);
+                Verify.AreEqual(1, raised, "The revived view raises the change.");
+                Verify.AreEqual(11, revived.Count, "The revived view tracks the count.");
+                Verify.AreEqual(10, revived.GetAt(10), "The revived view reads the new item.");
+                revived.CollectionChanged -= handler;
+            });
+
+            RunOnUIThread.Execute(() => ReleaseOffThread(TakeWeakReference(ref revived)));
+            IdleSynchronizer.Wait();
+
+            // The view unsubscribes only in its destructor, so no subscriber left means it was deleted.
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, collection.Subscribers, "Released again, the view was deleted."));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference CreateRecordedView(SubscriberCountingCollection collection)
+        {
+            var view = new ItemsSourceView(collection);
+            MUXControlsTestHooks.RecordItemsSourceViewForRevival(view);
+            return new WeakReference(view);
+        }
+
+        // Clears the only strong reference in a separate frame, so no temporary in the caller keeps the projection alive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference TakeWeakReference<T>(ref T target) where T : class
+        {
+            var weak = new WeakReference(target);
+            target = null;
+            return weak;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static WeakReference CreateSubscribedView(SubscriberCountingCollection collection, NotifyCollectionChangedEventHandler handler)
         {
@@ -129,8 +188,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return new WeakReference(view);
         }
 
-        // On the UI thread: the finalizer thread releases the views' last references while this thread waits for it,
-        // so each view's delete is queued behind the current turn.
+        // On the UI thread: the finalizer thread releases the views' last references (the projections are agile, so the
+        // release runs there rather than being marshaled back) while this thread waits for it, so each view's delete is
+        // queued behind the current turn.
         private static void ReleaseOffThread(params WeakReference[] views)
         {
             for (var pass = 0; pass < 5 && views.Any(view => view.IsAlive); pass++)
@@ -145,6 +205,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         {
             public SubscriberCountingCollection(IEnumerable<object> items) : base(items) { }
 
+            // Handlers the views added; a view removes its handler only in its destructor, so 0 means every view was
+            // deleted.
             public int Subscribers { get; private set; }
 
             public override event NotifyCollectionChangedEventHandler CollectionChanged

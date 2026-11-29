@@ -159,6 +159,24 @@ void InspectingDataSource::UnListenToCollectionChanges()
     }
 }
 
+void InspectingDataSource::OnRevived() noexcept
+{
+    if (!m_eventToken.value)
+    {
+        return;
+    }
+
+    try
+    {
+        UnListenToCollectionChanges();
+        ListenToCollectionChanges();
+    }
+    catch (...)
+    {
+        // The source refused; the view keeps its last count.
+    }
+}
+
 void InspectingDataSource::ListenToCollectionChanges()
 {
     if (!m_vector)

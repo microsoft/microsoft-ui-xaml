@@ -566,14 +566,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return source;
         }
 
+        // Scenario: with a handler on the shown rows view (kept referenced), a live tick is posted and the GC then runs on
+        // the UI thread, so any rows view whose last reference goes on the finalizer thread has its delete queued behind
+        // the tick that changes its rows.
+        // Expected: the tick reaches the handler through the shown view, which is still the view the table shows and
+        // holds every row, sorted.
+        // A failure means: the tick reached the handler through a rows view the table had replaced (main minted one per
+        // tick, revived it from its queued delete and then freed it), or the shown view went stale.
         [TestMethod]
-        [TestProperty("Description", "Verifies collecting garbage while live-shaping ticks are queued leaves every rows view a handler received usable and the rows sorted.")]
+        [TestProperty("Description", "Verifies collecting garbage while a live-shaping tick is queued keeps the shown rows view, which raises the tick to its handler and holds the rows sorted.")]
         public void VerifyCollectingDuringLiveTicksKeepsRowsViewsUsable()
         {
             var items = new ObservableCollection<NotifyingPerson>(
                 Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i:D2}" }));
             TableView tableView = null;
             TableViewSource source = null;
+            ItemsSourceView subscribed = null;
             object sender = null;
             global::System.Collections.Specialized.NotifyCollectionChangedEventHandler handler = (s, e) => sender = s;
 
@@ -588,7 +596,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                SubscribeToRowsView(tableView, handler);
+                subscribed = GetRowsRepeater(tableView).ItemsSourceView;
+                subscribed.CollectionChanged += handler;
                 items[0].Role = "Role 99";
             });
             SettleAfterLoad();
@@ -596,9 +605,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 sender = null;
-
-                // The tick is posted first, so a rows view released on the finalizer thread here has its delete queued
-                // behind the tick that changes its rows.
                 items[1].Role = "Role 98";
                 for (var pass = 0; pass < 5; pass++)
                 {
@@ -611,6 +617,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var view = GetRowsRepeater(tableView).ItemsSourceView;
+                Verify.IsTrue(IsSameNativeObject(subscribed, view), "The table still shows the subscribed rows view.");
                 Verify.AreEqual(items.Count, view.Count, "The shown rows view holds every row.");
                 for (var i = 1; i < view.Count; i++)
                 {
@@ -619,20 +626,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "The rows are sorted by Role.");
                 }
 
-                // The handler may not run: its subscription goes with the collected projection.
-                if (sender != null)
-                {
-                    Verify.IsTrue(IsSameNativeObject(sender, view), "The handler received the shown rows view, kept across the ticks.");
-                }
-                else
-                {
-                    Log.Comment("The handler did not run after its projection was collected.");
-                }
+                Verify.IsNotNull(sender, "The tick reached the handler.");
+                Verify.IsTrue(IsSameNativeObject(sender, view), "The tick came from the shown rows view.");
 
-                view.CollectionChanged -= handler;
+                subscribed.CollectionChanged -= handler;
             });
 
             sender = null;
+            subscribed = null;
             CollectGarbage();
             GC.KeepAlive(source);
         }
@@ -646,12 +647,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 return firstUnknown.ThisPtr == secondUnknown.ThisPtr;
             }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SubscribeToRowsView(TableView tableView, global::System.Collections.Specialized.NotifyCollectionChangedEventHandler handler)
-        {
-            GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += handler;
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         private WeakReference LoadInNewTable(TableViewSource source)
