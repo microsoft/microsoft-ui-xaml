@@ -4510,8 +4510,8 @@ void NavigationView::OnIsPaneOpenChanged()
             // NavigationView's IsPaneOpen follows) is a light-dismiss gesture - the user pressed Esc or clicked
             // outside the open pane. Announce it for screen readers so it matches the pane toggle button path.
             // Resize/adaptive-layout closes go through ClosePane(), which sets m_isOpenPaneForInteraction and so
-            // never reach this branch, and requiring the pane to have been open on the previous state change guards
-            // against announcing a non-open initial state, so this does not reintroduce resize noise or spurious
+            // never reach this branch, and requiring the pane to have been open previously guards against
+            // announcing a non-open initial state, so this does not reintroduce resize noise or spurious
             // startup announcements.
             if (!m_wasForceClosed && m_previousIsPaneOpen)
             {

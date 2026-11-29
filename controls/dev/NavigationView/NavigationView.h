@@ -470,7 +470,8 @@ private:
     winrt::NavigationViewItem::LayoutUpdated_revoker m_selectedItemLayoutUpdatedRevoker{};
 
     bool m_wasForceClosed{ false };
-    bool m_previousIsPaneOpen{ false };
+    // Matches IsPaneOpenProperty's default value of true.
+    bool m_previousIsPaneOpen{ true };
     bool m_isClosedCompact{ false };
     bool m_blockNextClosingEvent{ false };
     bool m_initialListSizeStateSet{ false };
