@@ -300,6 +300,84 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             TreeViewItemClickTest(isContentMode:true);
         }
 
+        private void LeafChevronSelectsItemTest(bool isContentMode = false)
+        {
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                SetContentMode(isContentMode);
+                ClickButton("DisableClickToExpand");
+
+                var root = LabelFirstItem();
+                double scale = GetTestWindowScale();
+                // Default template: 4 DIPs of presenter margin, then a 40-DIP chevron hit area.
+                double rootChevronX = (4 + 20) * scale;
+                double childChevronX = rootChevronX + 16 * scale;
+
+                Log.Comment("A parent chevron expands without selecting the parent.");
+                InputHelper.LeftClick(root, rootChevronX, root.BoundingRectangle.Height / 2);
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Nothing selected", ReadResult());
+
+                ClickButton("LabelItems");
+                var leaf = FindElement.ById("Root.0");
+                Verify.IsNotNull(leaf);
+
+                Log.Comment("A mouse click in a leaf's hidden chevron area invokes and selects the leaf.");
+                InputHelper.LeftClick(leaf, childChevronX, leaf.BoundingRectangle.Height / 2);
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+                ClickButton("GetRoot0IsExpanded");
+                Verify.AreEqual("False", ReadResult());
+
+                var otherLeaf = FindElement.ById("Root.2");
+                Verify.IsNotNull(otherLeaf);
+                InputHelper.LeftClick(otherLeaf);
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.2", ReadResult());
+
+                Log.Comment("A touch tap in the same area invokes the leaf without expanding it.");
+                InputHelper.Tap(leaf, childChevronX, leaf.BoundingRectangle.Height / 2);
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+                ClickButton("GetRoot0IsExpanded");
+                Verify.AreEqual("False", ReadResult());
+
+                Log.Comment("A node with unrealized children still expands through its chevron.");
+                ClickButton("SetRoot1HasUnrealizedChildren");
+                var lazyNode = FindElement.ById("Root.1");
+                Verify.IsNotNull(lazyNode);
+                InputHelper.LeftClick(lazyNode, childChevronX, lazyNode.BoundingRectangle.Height / 2);
+                Verify.AreEqual("Expanding Raised", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+
+                Log.Comment("The parent chevron can still collapse its children.");
+                InputHelper.LeftClick(root, rootChevronX, root.BoundingRectangle.Height / 2);
+                ClickButton("GetItemCount");
+                Verify.AreEqual("1", ReadResult());
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void LeafChevronSelectsItemTest_NodeMode()
+        {
+            LeafChevronSelectsItemTest();
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void LeafChevronSelectsItemTest_ContentMode()
+        {
+            LeafChevronSelectsItemTest(isContentMode: true);
+        }
+
         // Scenario: TreeView hosted in a Flyout (TreeViewInFlyout): tap Root's chevron to expand, hide and
         //   reopen the flyout (root node replaced), then expand again.
         // Expected: GetFlyoutItemCount is 4 after each expansion.

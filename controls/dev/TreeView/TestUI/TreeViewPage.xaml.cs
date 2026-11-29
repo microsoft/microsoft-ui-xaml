@@ -400,6 +400,12 @@ namespace MUXControlsTestApp
             Results.Text = (listControl.Items.Count).ToString();
         }
 
+        private void GetRoot0IsExpanded_Click(object sender, RoutedEventArgs e)
+        {
+            var treeView = IsInContentMode() ? ContentModeTestTreeView : TestTreeView;
+            Results.Text = treeView.RootNodes[0].Children[0].IsExpanded.ToString();
+        }
+
         private void GetTree2ItemCount_Click(object sender, RoutedEventArgs e)
         {
             var listControl = FindVisualChildByName(TestTreeView2, "ListControl") as TreeViewList;

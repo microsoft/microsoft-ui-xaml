@@ -47,6 +47,7 @@
                     </Button>
                     <Button x:Name="ChangeSelectionAfterFlyout" AutomationProperties.Name="ChangeSelectionAfterFlyout" Content="ChangeSelectionAfterFlyout" HorizontalAlignment="Stretch" Margin="1" Click="ChangeSelectionAfterFlyout_Click"/>
                     <Button x:Name="GetItemCount" AutomationProperties.Name="GetItemCount" Content="GetItemCount" HorizontalAlignment="Stretch" Margin="1" Click="GetItemCount_Click"/>
+                    <Button x:Name="GetRoot0IsExpanded" AutomationProperties.Name="GetRoot0IsExpanded" Content="GetRoot0IsExpanded" HorizontalAlignment="Stretch" Margin="1" Click="GetRoot0IsExpanded_Click"/>
                     <Button x:Name="GetTree2ItemCount" AutomationProperties.Name="GetTree2ItemCount" Content="GetTree2ItemCount" HorizontalAlignment="Stretch" Margin="1" Click="GetTree2ItemCount_Click"/>
                     <Button x:Name="GetItemCommonStates" AutomationProperties.Name="GetItemCommonStates" Content="GetItemCommonStates" HorizontalAlignment="Stretch" Margin="1" Click="GetItemCommonStates_Click" />
                     <Button x:Name="SetupNoReorderNodes" AutomationProperties.Name="SetupNoReorderNodes" Content="SetupNoReorderNodes" HorizontalAlignment="Stretch" Margin="1" Click="SetupNoReorderNodes_Click"/>
