@@ -1958,17 +1958,17 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
 
                 var firstGroupHeaderOffset = firstGroupHeader.TransformToVisual(isp).TransformPoint(new global::Windows.Foundation.Point(0.0f, 0.0f));
                 var firstGroupContainerOffset = firstGroupContainer.TransformToVisual(isp).TransformPoint(new global::Windows.Foundation.Point(0.0f, 0.0f));
-                Verify.AreEqual(0.0, firstGroupHeaderOffset.X);
-                Verify.AreEqual(0.0, firstGroupHeaderOffset.Y);
-                Verify.AreEqual(0.0, firstGroupContainerOffset.X);
+                Verify.AreEqual(0.0, (double)firstGroupHeaderOffset.X);
+                Verify.AreEqual(0.0, (double)firstGroupHeaderOffset.Y);
+                Verify.AreEqual(0.0, (double)firstGroupContainerOffset.X);
                 Verify.IsTrue(Math.Abs(firstGroupContainerOffset.Y - 61.0) < 1);
 
                 Log.Comment("Validate that the remaining containers are recycled.");
                 for(int i = 2; i < isp.Children.Count; ++i)
                 {
                     var offset = isp.Children[i].TransformToVisual(isp).TransformPoint(new global::Windows.Foundation.Point(0.0f, 0.0f));
-                    Verify.IsLessThanOrEqual(10000.0, -offset.X);
-                    Verify.IsLessThanOrEqual(10000.0, -offset.Y);
+                    Verify.IsLessThanOrEqual(10000.0, -(double)offset.X);
+                    Verify.IsLessThanOrEqual(10000.0, -(double)offset.Y);
                 }
             });
         }

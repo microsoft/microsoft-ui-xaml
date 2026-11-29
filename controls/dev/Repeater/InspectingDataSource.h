@@ -14,6 +14,13 @@ public:
     InspectingDataSource(const winrt::IInspectable& source);
     ~InspectingDataSource();
 
+    // Explicitly implement GetRuntimeClassName because winrt::implements chooses the first interface
+    // as our name and we want the concrete ItemsSourceView as our name.
+    hstring GetRuntimeClassName() const
+    {
+        return ItemsSourceView::GetRuntimeClassName();
+    }
+
 #pragma region ItemsSourceViewOverrides
 
     int32_t GetSizeCore() override;
