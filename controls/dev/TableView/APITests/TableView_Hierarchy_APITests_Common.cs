@@ -102,6 +102,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public int Score { get; set; }
     }
 
+    // A tree keyed by values of any type (PropertyHierarchyDescription("Key", "ParentKey")): boxed scalars or objects.
+    internal sealed class KeyedRow
+    {
+        public object Key { get; set; }
+        public object ParentKey { get; set; }
+        public string Name { get; set; } = "";
+    }
     // A tree keyed by floating-point values (PropertyHierarchyDescription("Key", "ParentKey")).
     internal sealed class FloatKeyRow
     {
@@ -434,6 +441,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 case LiveRow l: return l.Name;
                 case PlainRow p: return p.Name;
                 case FloatKeyRow f: return f.Name;
+                case KeyedRow k: return k.Name;
                 case ShapedPerson s: return s.Name;
                 default: return "?";
             }

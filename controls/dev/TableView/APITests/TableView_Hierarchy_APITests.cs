@@ -1418,8 +1418,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies expanding through the row peer a node with more children than one splice takes (the table rebuilds its rows) raises ExpandCollapseState once for that item, after the rows settle.")]
-        public void VerifyExpandApplyingByRebuildRaisesExpandCollapseState()
+        [TestProperty("Description", "Verifies expanding through the row peer a node with more children than one splice takes (the table splices them in and raises one Reset) raises ExpandCollapseState once for that item, after the rows settle.")]
+        public void VerifyLongExpandByResetRaisesExpandCollapseState()
         {
             var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Big" } };
             for (var i = 0; i < 70; i++)
@@ -1447,6 +1447,165 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies expanding and collapsing a node with more children than one splice takes (rows spliced in place, one Reset) keeps the toggled row focused and the selection, raises ExpandCollapseState once each time, and that a row inside the spliced block, and later its collapse, follow HasChildren.")]
+        public void VerifyLongSpliceKeepsFocusAndSelection()
+        {
+            var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Big" } };
+            for (var i = 0; i < 70; i++)
+            {
+                list.Add(new TreeEmployee { Id = 100 + i, ManagerId = 1, Name = $"K{i:D2}" });
+            }
+            list.Add(new TreeEmployee { Id = 2, Name = "Other" });
+            var tableView = Place(list);
+            var big = list[0];
+            var other = list[list.Count - 1];
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(1);
+                Verify.AreSame(other, tableView.SelectedItem, "Precondition: Other is selected.");
+                Verify.IsTrue(FindTreeRow(tableView, "Big").Focus(FocusState.Keyboard), "Precondition: Big's row takes focus.");
+            });
+            SettleLayout(tableView);
+
+            foreach (var expand in new[] { true, false })
+            {
+                var context = expand ? "expanded" : "collapsed";
+                var raised = CountRowAutomationPropertyChanges(tableView, () =>
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var provider = GetRowExpandCollapse(FindTreeRow(tableView, "Big"));
+                        if (expand)
+                        {
+                            provider.Expand();
+                        }
+                        else
+                        {
+                            provider.Collapse();
+                        }
+                    });
+                    SettleLayout(tableView);
+                }, onlyItem: big);
+                Verify.AreEqual("ExpandCollapseState", raised, $"One state change for Big ({context}).");
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(expand ? 72 : 2, GetProjectedCount(tableView), $"Rows ({context}).");
+                    Verify.AreSame(other, tableView.SelectedItem, $"The selection stays ({context}).");
+                    Verify.AreSame(big, FocusedTreeRowItem(tableView), $"Big's row keeps focus ({context}).");
+                });
+
+                RunOnUIThread.Execute(() => list.Add(new TreeEmployee { Id = expand ? 900 : 901, ManagerId = 105, Name = expand ? "Ivy" : "Joe" }));
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    if (expand)
+                    {
+                        Verify.IsTrue(FindTreeRow(tableView, "K05").IsExpandable, "K05, inside the spliced block, gained a child.");
+                    }
+                    else
+                    {
+                        VerifyTree(tableView, "Big1+ Other1", "a child under a hidden row changes no row");
+                    }
+                });
+            }
+        }
+
+        private static object FocusedTreeRowItem(TableView tableView)
+        {
+            var node = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+            while (node != null && !(node is TableViewRow))
+            {
+                node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+            }
+            return (node as TableViewRow)?.DataContext;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies keys of every scalar type, object keys, duplicates and keyless items address the same row through the rows the table reads in bulk, ExpandRow and CollapseRow (the node's Key) and a Replace: keys that compare equal (-0 and 0) link, keys that print alike (1e-7 and 2e-7) do not.")]
+        public void VerifyKeyTypesAddressRowsAlike()
+        {
+            var keyObject = new object();
+            var otherObject = new object();
+            // Parent key, a second root's key, and the child's parent key (equal to the parent's).
+            var cases = new (string Type, object Parent, object Other, object ChildParent)[]
+            {
+                ("Int32", -5, 7, -5),
+                ("Int64", -5000000000L, 7L, -5000000000L),
+                ("Int16", (short)-3, (short)3, (short)-3),
+                ("UInt8", (byte)200, (byte)1, (byte)200),
+                ("UInt16", (ushort)60000, (ushort)1, (ushort)60000),
+                ("UInt32", 4000000000u, 1u, 4000000000u),
+                ("UInt64", ulong.MaxValue, 1ul, ulong.MaxValue),
+                ("Char16", 'x', 'y', 'x'),
+                ("Boolean", true, false, true),
+                ("Double", -0.0, 2e-7, 0.0),
+                ("Double close", 1e-7, 2e-7, 1e-7),
+                ("Single", -0.0f, 1.5f, 0.0f),
+                ("Guid", new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b"), Guid.Empty, new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b")),
+                ("DateTime", new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero), DateTimeOffset.MinValue.ToUniversalTime(), new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero)),
+                ("TimeSpan", TimeSpan.FromMinutes(-3), TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(-3)),
+                ("String", "p", "q", "p"),
+                ("Object", keyObject, otherObject, keyObject),
+            };
+
+            foreach (var keyCase in cases)
+            {
+                ObservableCollection<KeyedRow> list = null;
+                RunOnUIThread.Execute(() => list = new ObservableCollection<KeyedRow>
+                {
+                    new KeyedRow { Key = keyCase.Parent, Name = "P" },
+                    new KeyedRow { Key = keyCase.Other, Name = "Q" },
+                    new KeyedRow { ParentKey = keyCase.ChildParent, Name = "C" },
+                });
+                var tableView = Place(list, "Key", "ParentKey");
+                var context = keyCase.Type;
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "P1+ Q1", $"{context}: the child links to P");
+                    tableView.ExpandRow(list[0]);
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "P1- C2 Q1", $"{context}: ExpandRow finds P's row");
+                    list[1] = new KeyedRow { Key = keyCase.Other, Name = "Q2" };
+                    list[0] = new KeyedRow { Key = keyCase.Parent, Name = "P2" };
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "P21- C2 Q21", $"{context}: a Replace with the same keys updates the rows in place");
+                    tableView.CollapseRow(list[0]);
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "P21+ Q21", $"{context}: CollapseRow finds P's row");
+                    Content = null;
+                });
+            }
+
+            // No key (null, an empty string) and a duplicate key: the rows are keyed by their items.
+            ObservableCollection<KeyedRow> keyless = null;
+            RunOnUIThread.Execute(() => keyless = new ObservableCollection<KeyedRow>
+            {
+                new KeyedRow { Key = 1, Name = "A" },
+                new KeyedRow { Key = 1, Name = "Dup" },
+                new KeyedRow { Name = "None" },
+                new KeyedRow { Key = "", Name = "Empty" },
+            });
+            var keylessTable = Place(keyless, "Key", "ParentKey");
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(keylessTable, "A1 Dup1 None1 Empty1", "keyless and duplicate rows");
+                keyless[1] = new KeyedRow { Key = 1, Name = "Dup2" };
+                keyless[2] = new KeyedRow { Name = "None2" };
+                keyless[3] = new KeyedRow { Key = "", Name = "Empty2" };
+            });
+            SettleLayout(keylessTable);
+            RunOnUIThread.Execute(() => VerifyTree(keylessTable, "A1 Dup21 None21 Empty21", "a Replace of a row keyed by its item updates it"));
+        }
         [TestMethod]
         [TestProperty("Description", "Verifies a subtree expansion of an expanded root whose many collapsed children are shown (the table rebuilds its rows) raises ExpandCollapseState once for each child a container shows.")]
         public void VerifySubtreeExpandRaisesExpandCollapseStateForShownChildren()
