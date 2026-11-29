@@ -114,7 +114,7 @@ void TableView::EnsureSelectionModel()
         winrt::auto_revoke,
         [weakThis](winrt::SelectionModel const& sender, winrt::SelectionModelSelectionChangedEventArgs const& args)
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
             {
                 strongThis->OnSelectionModelSelectionChanged(sender, args);
             }
@@ -593,7 +593,7 @@ void TableView::UpdateSelectionCollectionChangedSubscription()
     if (view)
     {
         m_selectionCollectionChangedRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnSelectionItemsSourceCollectionChanged });
+            winrt::auto_revoke, { get_weak(), &TableView::OnSelectionItemsSourceCollectionChanged });
         m_selectionCollectionChangedView = view;
     }
 }
@@ -618,7 +618,7 @@ void TableView::UpdateSelectionResetDetectorSubscription()
     if (view)
     {
         m_selectionResetDetectorRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnSelectionSourceReset });
+            winrt::auto_revoke, { get_weak(), &TableView::OnSelectionSourceReset });
         m_selectionResetDetectorView = view;
     }
 }
@@ -627,6 +627,11 @@ void TableView::OnSelectionSourceReset(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     if (args.Action() == winrt::NotifyCollectionChangedAction::Remove)
     {
         // Runs before the model drops the selected index, which it would publish as a clear.
@@ -690,6 +695,11 @@ void TableView::OnSelectionItemsSourceCollectionChanged(
     const winrt::IInspectable& /*sender*/,
     const winrt::IInspectable& args)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     if (m_moveSelectionRestorePending)
     {
         // The row's own removal: wait for it to come back. Any other change but its return also waits,

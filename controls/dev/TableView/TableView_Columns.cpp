@@ -197,7 +197,7 @@ void TableView::OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedE
         m_columnsVectorChangedToken = newColumns.VectorChanged(
             [weakThis](winrt::IObservableVector<winrt::TableViewColumn> const& sender, winrt::IVectorChangedEventArgs const& args)
             {
-                if (auto strongThis = weakThis.get())
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
                 {
                     strongThis->OnColumnsVectorChanged(sender, args);
                 }

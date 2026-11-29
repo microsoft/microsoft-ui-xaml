@@ -865,6 +865,11 @@ void TableView::OnThemeSettingsChanged(
 void TableView::OnApplyTemplate()
 try
 {
+    if (!m_self && !ShouldFallbackToComPointers())
+    {
+        m_self.set(try_as<winrt::IInspectable>());
+    }
+
     m_headerSortSpaceArmedColumn = nullptr;
     IgnoreTip(TableViewTip::IgnoreReason::Retemplated);
     RevokeTipInitializationLayout();
@@ -2125,7 +2130,7 @@ void TableView::AdoptItemsSource()
     auto weakThis = get_weak();
     flattener->SetRowsChangedHandler([weakThis]()
     {
-        if (auto strongThis = weakThis.get())
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
         {
             strongThis->OnFlattenedRowsChanged();
         }
@@ -2139,7 +2144,7 @@ void TableView::AdoptItemsSource()
         m_collectionViewSortChangedRevoker = shaping.SortDescriptions().VectorChanged(winrt::auto_revoke,
             [weakThis](auto const&, auto const&)
             {
-                if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort)
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsCollected())
                 {
                     strongThis->m_collectionViewSortByTable = false;
                     strongThis->QueueReconcileSortStateWithSource();
@@ -2281,13 +2286,18 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
         if (auto view = repeater.ItemsSourceView())
         {
             m_itemsSourceCollectionChangedRevoker = view.CollectionChanged(
-                winrt::auto_revoke, { this, &TableView::OnItemsSourceCollectionChanged });
+                winrt::auto_revoke, { get_weak(), &TableView::OnItemsSourceCollectionChanged });
         }
     }
 }
 
 void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     SupersedeTipOperation();
     UpdateEmptyState();
     QueueTerminalGridLineRefresh();
@@ -2307,7 +2317,7 @@ void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceV
     if (view)
     {
         m_reshapeFocusDetectorRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForFocus });
+            winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForFocus });
         m_reshapeFocusDetectorView = view;
     }
 }
@@ -2316,6 +2326,11 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     // A Remove recycles the focused row (a live move removes and re-inserts it); a Reset recycles every realized row.
     const auto action = args.Action();
     if (action != winrt::NotifyCollectionChangedAction::Reset)

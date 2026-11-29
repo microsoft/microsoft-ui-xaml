@@ -121,6 +121,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies source changes that reach an unloaded TableView released on the finalizer thread, before its queued delete runs, do not call into it.")]
+        public void VerifySourceChangesSkipATableViewReleasedOffThread()
+        {
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
+
+            RunOnUIThread.Execute(() => CreateAndLoadSelectedTable(items, tracked, selectionChanges));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+
+            var collected = false;
+            var raisedBefore = 0;
+            Exception thrown = null;
+            RunOnUIThread.Execute(() =>
+            {
+                raisedBefore = selectionChanges[0];
+                // Collected on the UI thread, so the delete the finalizer posts here cannot run before the changes.
+                for (var attempt = 0; attempt < 5 && !collected; attempt++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    collected = !tracked["TableView"].IsAlive;
+                }
+
+                if (collected)
+                {
+                    try
+                    {
+                        // Removes the selected row, inserts one, then resets.
+                        items.RemoveAt(0);
+                        items.Insert(0, new Person { Name = "Person 40", Role = "Role 40" });
+                        items.Clear();
+                    }
+                    catch (Exception e)
+                    {
+                        thrown = e;
+                    }
+                }
+            });
+            SettleAfterLoad();
+
+            Verify.IsTrue(collected, "Precondition: the TableView was collected while its rows were still subscribed to the source.");
+            Verify.IsNull(thrown, $"A source change must not reach a released TableView: {thrown}");
+            Verify.AreEqual(raisedBefore, selectionChanges[0], "A released TableView must not raise SelectionChanged for later source changes.");
+            Verify.AreEqual(0, items.Count, "The app's changes must complete.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadSelectedTable(object itemsSource, Dictionary<string, WeakReference> tracked, int[] selectionChanges)
+        {
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            tableView.SelectionChanged += (s, e) => selectionChanges[0]++;
+            LoadContent(tableView);
+            tableView.UpdateLayout();
+            tableView.Select(0);
+            Verify.AreEqual(0, tableView.SelectedIndex, "Precondition: row 0 is selected.");
+
+            tracked["TableView"] = new WeakReference(tableView);
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies realizing automation peers for a TableView does not keep the control alive after unload.")]
         public void VerifyAutomationPeersDoNotKeepTheTableAlive()
         {

@@ -974,6 +974,9 @@ private:
     void UpdateEmptyState();
     void UpdateItemsSourceCollectionChangedSubscription();
     void OnItemsSourceCollectionChanged(const winrt::IInspectable& sender, const winrt::IInspectable& args);
+    // A source change can reach a table the GC collected before its last release; its tracker_refs then name
+    // collected objects.
+    bool IsCollected() const { return m_self && !m_self.safe_get(); }
 
     winrt::event_token m_columnsVectorChangedToken{};
 
@@ -1210,6 +1213,8 @@ private:
     void AdoptColumnSortDirection(winrt::TableViewColumn const& column);
 
     tracker_ref<winrt::ItemsRepeater> m_rowsRepeater{ this };
+    // This table, tracked rather than owned: safe_get fails once the GC collected it.
+    tracker_ref<winrt::IInspectable> m_self{ this };
     tracker_ref<winrt::ContentControl> m_emptyStatePresenter{ this };
     tracker_ref<winrt::FrameworkElement> m_headerRow{ this };
     tracker_ref<winrt::Panel> m_headerHost{ this };
