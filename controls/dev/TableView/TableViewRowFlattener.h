@@ -273,6 +273,8 @@ private:
     bool TryGetIndexForNode(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, int32_t& index) const;
     // The row whose Children list this is (its IObservableVector ABI pointer).
     bool TryGetIndexForChildren(void* listAbi, int32_t& index) const;
+    // The row of the sibling at siblingIndex under parentRow (-1: the roots), by position; -1 if none.
+    int32_t FindSiblingRow(int32_t parentRow, int32_t siblingIndex) const;
     void OnNodeExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
     bool TryApplyNodeExpansionSplice(winrt::hstring const& nodeKey);
     // The row after a row's visible subtree.

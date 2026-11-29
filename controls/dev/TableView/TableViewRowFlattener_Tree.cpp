@@ -185,14 +185,27 @@ namespace
         case PropertyType::Single:
         case PropertyType::Double:
         {
-            // Bit-exact, as the view compares them: decimal text would merge nearby values (1e-7 and 2e-7). -0 is 0.
-            double number = (type == PropertyType::Single) ? static_cast<double>(scalar.GetSingle()) : scalar.GetDouble();
-            number = (number == 0) ? 0 : number;
-            uint64_t bits = 0;
-            static_assert(sizeof(bits) == sizeof(number));
-            memcpy(&bits, &number, sizeof(bits));
+            // The bits, as the view compares them: decimal text would merge nearby values (1e-7 and 2e-7), and widening
+            // a Single would merge its NaNs. -0 is 0.
             wchar_t buffer[17]{};
-            swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(bits));
+            if (type == PropertyType::Single)
+            {
+                float number = scalar.GetSingle();
+                number = (number == 0) ? 0 : number;
+                uint32_t bits = 0;
+                static_assert(sizeof(bits) == sizeof(number));
+                memcpy(&bits, &number, sizeof(bits));
+                swprintf_s(buffer, L"%08x", bits);
+            }
+            else
+            {
+                double number = scalar.GetDouble();
+                number = (number == 0) ? 0 : number;
+                uint64_t bits = 0;
+                static_assert(sizeof(bits) == sizeof(number));
+                memcpy(&bits, &number, sizeof(bits));
+                swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(bits));
+            }
             text.Append(buffer);
             break;
         }
@@ -376,7 +389,8 @@ struct TableViewRowFlattener::NodeRowsHandler : winrt::implements<NodeRowsHandle
         auto const flattener = m_flattener.lock();
         if (!flattener)
         {
-            return S_OK;
+            // The table is gone: the list drops this handler.
+            return RPC_E_DISCONNECTED;
         }
         try
         {
@@ -877,14 +891,23 @@ void TableViewRowFlattener::OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_
 
     int32_t row = -1;
     const int32_t depth = (parentRow < 0) ? 0 : m_nodeRows[parentRow].Depth + 1;
-    if (!TryGetIndexForNodeKey(NodeKeyFor(data, item), row) ||
-        m_nodeRows[row].Depth != depth ||
-        m_nodeRows[row].SiblingIndex != static_cast<int32_t>(index) + 1 ||
-        (parentRow >= 0 && m_nodeRows[row].ParentKey != m_nodeRows[parentRow].NodeKey))
+    auto const key = NodeKeyFor(data, item);
+    auto const isNodeRow = [&](int32_t candidate)
     {
-        // The rows do not match the list: one rebuild once the change ends.
-        QueueTreeRowsRebuild();
-        return;
+        return m_nodeRows[candidate].Depth == depth &&
+            m_nodeRows[candidate].SiblingIndex == static_cast<int32_t>(index) + 1 &&
+            (parentRow < 0 || m_nodeRows[candidate].ParentKey == m_nodeRows[parentRow].NodeKey);
+    };
+    if (!TryGetIndexForNodeKey(key, row) || !isNodeRow(row))
+    {
+        // An item that is in the tree twice keys both rows alike (by the item): its row by position among its siblings.
+        row = FindSiblingRow(parentRow, static_cast<int32_t>(index));
+        if (row < 0 || !isNodeRow(row) || m_nodeRows[row].NodeKey != key)
+        {
+            // The rows do not match the list: one rebuild once the change ends.
+            QueueTreeRowsRebuild();
+            return;
+        }
     }
 
     const bool hasChildren = data.HasChildren != FALSE;
@@ -982,8 +1005,19 @@ void TableViewRowFlattener::EnsureNodeKeyIndex() const
     m_indexByNodeKeyValid = true;
 }
 
-// By the list's ABI pointer: a node list answers the IObservableVector query with one pointer, so equal lists compare
-// equal without another query.
+// By the list's ABI pointer: a framework node list answers the IObservableVector query with one pointer, so equal lists
+// compare equal without another query.
+int32_t TableViewRowFlattener::FindSiblingRow(int32_t parentRow, int32_t siblingIndex) const
+{
+    const int32_t end = (parentRow < 0) ? static_cast<int32_t>(m_nodeRows.size()) : SubtreeEnd(parentRow);
+    int32_t row = parentRow + 1;
+    for (int32_t i = 0; i < siblingIndex && row < end; ++i)
+    {
+        row = SubtreeEnd(row);
+    }
+    return (row < end) ? row : -1;
+}
+
 bool TableViewRowFlattener::TryGetIndexForChildren(void* listAbi, int32_t& index) const
 {
     index = -1;
@@ -1098,6 +1132,7 @@ void TableViewRowFlattener::RenumberSiblingRows(int32_t parentRow)
             parent.IsExpanded = false;
             UnsubscribeFromChildren(parent);
             parent.Children = nullptr;
+            InvalidateNodeKeyIndex();
             SubscribeToNode(parent);
         }
     }
@@ -1244,14 +1279,16 @@ bool TableViewRowFlattener::TryApplyNodeListChange(
     winrt::hstring parentKey;
     if (!isRoots)
     {
-        // By the list, not the key: a stale list (its row left) matches nothing.
-        if (!TryGetIndexForChildren(winrt::get_abi(list), parentRow))
+        // By the list, not the key: a stale list (its row left) matches nothing. A framework list raises VectorChanged
+        // with the pointer its node hands out; an app's list may not, so it is compared by identity.
+        if (!TryGetIndexForChildren(winrt::get_abi(list), parentRow) &&
+            (m_viewNodeRows || (parentRow = ScanRows([&list](NodeRow const& row) { return row.Children && row.Children == list; })) < 0))
         {
             return true;
         }
         parentKey = m_nodeRows[parentRow].NodeKey;
     }
-    else if (winrt::get_abi(list) != winrt::get_abi(m_viewNodes))
+    else if (list != m_viewNodes)
     {
         return true;
     }
@@ -1673,6 +1710,7 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
             ShapingHelpers::SafeRevokeWith([&] { children.VectorChanged(token); });
         }
         collapsed.Children = nullptr;
+        InvalidateNodeKeyIndex();
         SubscribeToNode(collapsed);
     }
 
