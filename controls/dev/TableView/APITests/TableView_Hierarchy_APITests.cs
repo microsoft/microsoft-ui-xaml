@@ -1475,7 +1475,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     RunOnUIThread.Execute(() =>
                     {
-                        var provider = GetRowExpandCollapse(FindTreeRow(tableView, "Big"));
+                        // By index: with Big expanded, not every row is realized.
+                        var provider = GetRowExpandCollapse((TableViewRow)GetRowsRepeater(tableView).TryGetElement(0));
                         if (expand)
                         {
                             provider.Expand();
@@ -1501,7 +1502,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     if (expand)
                     {
-                        Verify.IsTrue(FindTreeRow(tableView, "K05").IsExpandable, "K05, inside the spliced block, gained a child.");
+                        var k05 = (TableViewRow)GetRowsRepeater(tableView).TryGetElement(6);
+                        Verify.AreEqual("K05", NameOf(k05.DataContext), "Row 6 is K05.");
+                        Verify.IsTrue(k05.IsExpandable, "K05, inside the spliced block, gained a child.");
                     }
                     else
                     {
