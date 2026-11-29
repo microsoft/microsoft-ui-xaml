@@ -308,6 +308,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return collapsed;
         }
 
+        // Returns a range that spans the first character of the given range. Start Move from this rather than from a
+        // degenerate range: per the UIA contract, Move only moves the insertion point of a degenerate range (it stays
+        // empty), while a non-degenerate range is normalized to the unit and moved.
+        wrl::ComPtr<IUIAutomationTextRange> FirstCharacterOf(IUIAutomationTextRange* range)
+        {
+            auto character = CollapsedAtStart(range);
+            VERIFY_SUCCEEDED(character->ExpandToEnclosingUnit(TextUnit_Character));
+            return character;
+        }
+
         int CompareEndpoints(IUIAutomationTextRange* range, TextPatternRangeEndpoint endpoint, IUIAutomationTextRange* target, TextPatternRangeEndpoint targetEndpoint)
         {
             int result = 0;
@@ -694,7 +704,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyRangeText(L"Plain Bold", range.Get());
 
             LOG_OUTPUT(L"A position inside the italic run expands to the whole italic run.");
-            auto inner = CollapsedAtStart(document.Get());
+            auto inner = FirstCharacterOf(document.Get());
+            VerifyRangeText(L"P", inner.Get());
             VERIFY_SUCCEEDED(inner->Move(TextUnit_Character, 16, &moved));
             VERIFY_ARE_EQUAL(16, moved);
             VerifyRangeText(L"t", inner.Get());
@@ -1147,7 +1158,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(FAILED(otherResult));
 
             LOG_OUTPUT(L"Moving by characters stops on the last and first character of the document.");
-            auto character = CollapsedAtStart(document.Get());
+            auto character = FirstCharacterOf(document.Get());
+            VerifyRangeText(L"H", character.Get());
             VERIFY_SUCCEEDED(character->Move(TextUnit_Character, 100, &moved));
             VERIFY_ARE_EQUAL(10, moved);
             VerifyRangeText(L"d", character.Get());
@@ -1236,7 +1248,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(static_cast<int>(UIA_HyperlinkControlTypeId), static_cast<int>(controlType));
 
             LOG_OUTPUT(L"A range inside the link is enclosed by the link and has no children.");
-            auto inLink = CollapsedAtStart(document.Get());
+            auto inLink = FirstCharacterOf(document.Get());
+            VerifyRangeText(L"g", inLink.Get());
             int moved = 0;
             VERIFY_SUCCEEDED(inLink->Move(TextUnit_Character, 4, &moved));
             VERIFY_ARE_EQUAL(4, moved);
