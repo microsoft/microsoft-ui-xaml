@@ -14,9 +14,9 @@ namespace MUXControlsTestApp.Samples
 
         public UniformGridLayoutDemo()
         {
-            collection = Enumerable.Range(0, 40);
+            collection = Enumerable.Range(0, 40).ToList();
             this.InitializeComponent();
-            imageAspectRatioTestRepeater.ItemsSource = Enumerable.Range(0, 30);
+            imageAspectRatioTestRepeater.ItemsSource = Enumerable.Range(0, 30).ToList();
 
             Loaded += UniformGridLayoutDemo_Loaded;
         }

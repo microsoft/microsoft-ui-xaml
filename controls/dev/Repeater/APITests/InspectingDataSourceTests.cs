@@ -81,7 +81,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         {
             RunOnUIThread.Execute(() =>
             {
-                var dataSource = new ItemsSourceView(Enumerable.Range(0, 100));
+                var dataSource = new ItemsSourceView(AsIterableOnly(Enumerable.Range(0, 100)));
                 Verify.AreEqual(100, dataSource.Count);
                 Verify.AreEqual(4, dataSource.GetAt(4));
             });
@@ -180,7 +180,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
 
                 // Enumerabl.Range returns IEnumerable which does not provide IndexOf
-                var testingItemsSourceView = new ItemsSourceView(Enumerable.Range(0, 10));
+                var testingItemsSourceView = new ItemsSourceView(AsIterableOnly(Enumerable.Range(0, 10)));
                 var index = -1;
                 try
                 {
@@ -381,7 +381,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 const int numItems = 10;
 
                 repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, numItems),
+                    ItemsSource = Enumerable.Range(0, numItems).ToList(),
                 };
 
                 // By default we use stack layout that is virtualizing.
@@ -405,7 +405,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.AreEqual(i.ToString(), element.Text);
                 }
 
-                repeater.ItemsSource = Enumerable.Range(20, numItems);
+                repeater.ItemsSource = Enumerable.Range(20, numItems).ToList();
                 Content.UpdateLayout();
 
                 for (int i = 0; i < numItems; i++)
@@ -612,6 +612,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             IEnumerator IEnumerable.GetEnumerator()
             {
                 return myList.GetEnumerator();
+            }
+        }
+
+        // Iterable-only (not a vector) source, standing in for LINQ iterators that use internal BCL types CsWinRT can't see.
+        private static IEnumerable<T> AsIterableOnly<T>(IEnumerable<T> items)
+        {
+            foreach (var item in items)
+            {
+                yield return item;
             }
         }
     }

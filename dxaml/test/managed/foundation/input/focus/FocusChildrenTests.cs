@@ -111,8 +111,8 @@ namespace Microsoft.UI.Xaml.Tests.Focus
             {
                 root = new StackPanel();
                 defaultTabOrderPanel = new StackPanel { Orientation = Orientation.Horizontal };
-                customTabOrderPanel = new CustomFocusChildrenPanel((p) => p.Children.Reverse());
-                customTabOrderPanelWithTabIndex = new CustomFocusChildrenPanel((p) => p.Children.Reverse());
+                customTabOrderPanel = new CustomFocusChildrenPanel((p) => p.Children.Reverse().ToList<DependencyObject>());
+                customTabOrderPanelWithTabIndex = new CustomFocusChildrenPanel((p) => p.Children.Reverse().ToList<DependencyObject>());
 
                 foreach (var panel in new Panel[] { defaultTabOrderPanel, customTabOrderPanel, customTabOrderPanelWithTabIndex })
                 {

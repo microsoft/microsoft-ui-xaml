@@ -904,7 +904,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 };
 
-                repeater = CreateRepeater(Enumerable.Range(0, 100),
+                repeater = CreateRepeater(Enumerable.Range(0, 100).ToList(),
                     elementFactory);
 
                 repeater.Layout = new StackLayout();

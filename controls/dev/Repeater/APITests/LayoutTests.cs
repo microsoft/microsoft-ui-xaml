@@ -59,7 +59,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 };
 
                 Content = CreateAndInitializeRepeater(
-                    itemsSource: Enumerable.Range(0, 5),
+                    itemsSource: Enumerable.Range(0, 5).ToList(),
                     layout: layout,
                     elementFactory: GetDataTemplate("<Button>Hello</Button>"),
                     repeater: ref repeater,
@@ -87,7 +87,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             {
                 var repeater = new ItemsRepeater();
                 repeater.Layout = new NonVirtualStackLayout();
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = (DataTemplate)XamlReader.Load(
                     @"<DataTemplate  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                          <Button Content='{Binding}' Height='100' />
@@ -119,7 +119,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 var repeater = new ItemsRepeater();
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = (DataTemplate)XamlReader.Load(
                     @"<DataTemplate  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                          <Button Content='{Binding}' Height='10' Width='100' />
@@ -219,7 +219,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 };
 
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = (DataTemplate)XamlReader.Load(
                     @"<DataTemplate  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                          <Button Content='{Binding}' Height='100' />
@@ -268,7 +268,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 var stackLayout = new StackLayout();
                 stackLayout.IsVirtualizationEnabled = false;
                 repeater.Layout = stackLayout;
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = (DataTemplate)XamlReader.Load(
                     @"<DataTemplate  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                          <Button Content='{Binding}' Height='100' />
@@ -331,7 +331,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 };
                 
                 repeater.Layout = mockStackLayout;
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = GetDataTemplate("<Button Content='{Binding}' Height='200'/>");
                 repeater.VerticalAlignment = VerticalAlignment.Top;
                 repeater.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1162,7 +1162,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     itemsRepeater = new ItemsRepeater()
                     {
                         HorizontalAlignment = (HorizontalAlignment)horizontalAlignment,
-                        ItemsSource = Enumerable.Range(0, 2)
+                        ItemsSource = Enumerable.Range(0, 2).ToList()
                     };
 
                     border = new Border()

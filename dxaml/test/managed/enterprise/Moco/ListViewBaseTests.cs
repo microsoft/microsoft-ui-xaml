@@ -909,7 +909,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                 list = (ListView)XamlReader.Load("<ListView ItemContainerStyle='{ThemeResource ListViewItemExpanded}' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' />");
                 list.CanDragItems = true;
                 // Just one item is enough to repro
-                list.ItemsSource = Enumerable.Range(0, 1).Select(x => "Item " + x);
+                list.ItemsSource = Enumerable.Range(0, 1).Select(x => "Item " + x).ToList();
 
                 TestServices.WindowHelper.WindowContent = list;
             });
@@ -1061,7 +1061,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
             UIExecutor.Execute(() =>
             {
-                lv.ItemsSource = Enumerable.Range(0, 500);
+                lv.ItemsSource = Enumerable.Range(0, 500).ToList();
                 lv.ScrollIntoView(450);
             });
 
@@ -1526,7 +1526,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
             {
                 UIExecutor.Execute(() =>
                 {
-                    lv.ItemsSource = Enumerable.Range(0, 500);
+                    lv.ItemsSource = Enumerable.Range(0, 500).ToList();
                     rootPanel = new Grid();
                     rootPanel.Children.Add(lv);
                     TestServices.WindowHelper.WindowContent = rootPanel;
@@ -1728,7 +1728,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                     (listView.ItemsPanelRoot as ItemsStackPanel).CacheLength = 0;
                 };
 
-                listView.ItemsSource = Enumerable.Range(0, 500);
+                listView.ItemsSource = Enumerable.Range(0, 500).ToList();
                 TestServices.WindowHelper.WindowContent = listView;
             });
 
@@ -3533,7 +3533,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                                                                 </DataTemplate>
                                                            </ListView.ItemTemplate >
                                                        </ListView>");
-                listView.ItemsSource = Enumerable.Range(0, 1000);
+                listView.ItemsSource = Enumerable.Range(0, 1000).ToList();
                 TestServices.WindowHelper.WindowContent = listView;
             });
 
@@ -3821,7 +3821,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                     };
                 }
 
-                lv.ItemsSource = Enumerable.Range(0, 1000);
+                lv.ItemsSource = Enumerable.Range(0, 1000).ToList();
                 TestServices.WindowHelper.WindowContent = lv;
             });
 
@@ -3881,7 +3881,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
                 lv.ItemTemplateSelector = selector;
 
-                lv.ItemsSource = Enumerable.Range(0, 1000);
+                lv.ItemsSource = Enumerable.Range(0, 1000).ToList();
                 TestServices.WindowHelper.WindowContent = lv;
             });
 
@@ -4000,7 +4000,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                 };
 
                 list.SelectedIndex = 1;
-                list.ItemsSource = Enumerable.Range(0, 5);
+                list.ItemsSource = Enumerable.Range(0, 5).ToList();
                 TestServices.WindowHelper.WindowContent = list;
             });
 

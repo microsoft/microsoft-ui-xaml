@@ -12,7 +12,7 @@ namespace MUXControlsTestApp.Samples
         {
             this.InitializeComponent();
             repeater.ItemTemplate = elementFactory;
-            repeater.ItemsSource = Enumerable.Range(0, 500);
+            repeater.ItemsSource = Enumerable.Range(0, 500).ToList();
         }
     }
 }

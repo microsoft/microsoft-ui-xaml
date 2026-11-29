@@ -407,7 +407,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 scroller = (ScrollViewer)root.FindName("Scroller");
                 itemsRepeater = (ItemsRepeater)root.FindName("ItemsRepeater");
 
-                var items = Enumerable.Range(0, 400).Select(i => string.Format("{0}: {1}", i, lorem.Substring(0, 250)));
+                var items = Enumerable.Range(0, 400).Select(i => string.Format("{0}: {1}", i, lorem.Substring(0, 250))).ToList();
 
                 itemsRepeater.ItemsSource = items;
 

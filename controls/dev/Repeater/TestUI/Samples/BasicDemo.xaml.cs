@@ -19,7 +19,7 @@ namespace MUXControlsTestApp.Samples
             repeater.ItemTemplate = elementFactory;
             var stack = repeater.Layout as StackLayout;
             int numItems = (stack != null && !stack.IsVirtualizationEnabled) ? 10 : 10000;
-            repeater.ItemsSource = Enumerable.Range(0, numItems).Select(x => x.ToString());
+            repeater.ItemsSource = Enumerable.Range(0, numItems).Select(x => x.ToString()).ToList();
         }
 
         private void OnAddRecipeButton_Click(object sender, RoutedEventArgs e)

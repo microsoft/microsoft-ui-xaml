@@ -154,14 +154,14 @@ namespace MUXControlsTestApp.Samples
                     itemsRepeater.ItemsSource = Enumerable.Range(0, itemsCount).Select(x => new FixedSizeItem()
                     {
                         Text = "Item " + x
-                    });
+                    }).ToList();
                 }
                 else
                 {
                     itemsRepeater.ItemsSource = Enumerable.Range(0, itemsCount).Select(x => new VariableSizeItem(x)
                     {
                         Text = "Item " + x
-                    });
+                    }).ToList();
                 }
             }
             catch (Exception ex)

@@ -211,7 +211,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var listView = new ListView();
                 objects["ListView"] = new WeakReference(listView);
 
-                listView.ItemsSource = Enumerable.Range(0, 1000);
+                listView.ItemsSource = Enumerable.Range(0, 1000).ToList();
 
                 Content = listView;
                 Content.UpdateLayout();
@@ -234,7 +234,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var listView = new ListView();
                 objects["ListView"] = new WeakReference(listView);
 
-                listView.ItemsSource = Enumerable.Range(0, 1000);
+                listView.ItemsSource = Enumerable.Range(0, 1000).ToList();
                 listView.ItemTemplate = (DataTemplate)XamlReader.Load(
                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                            <ListViewItem>
@@ -263,7 +263,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var treeView = new TreeView();
                 objects["TreeView"] = new WeakReference(treeView);
 
-                treeView.ItemsSource = Enumerable.Range(0, 1000);
+                treeView.ItemsSource = Enumerable.Range(0, 1000).ToList();
 
                 Content = treeView;
                 Content.UpdateLayout();

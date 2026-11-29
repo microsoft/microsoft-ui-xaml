@@ -55,7 +55,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 const int numItems = 10;
                 ItemsRepeater repeater = new ItemsRepeater()
                 {
-                    ItemsSource = Enumerable.Range(0, numItems),
+                    ItemsSource = Enumerable.Range(0, numItems).ToList(),
                     ItemTemplate = elementFactory,
                 };
 
@@ -129,7 +129,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 ItemsRepeater repeater = null;
                 Content = CreateAndInitializeRepeater
                 (
-                    itemsSource: Enumerable.Range(0, numItems),
+                    itemsSource: Enumerable.Range(0, numItems).ToList(),
                     elementFactory: elementFactory,
                     layout: new StackLayout(),
                     repeater: ref repeater
@@ -169,7 +169,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 const int numItems = 10;
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems).Select(i => string.Format("Item #{0}", i)),
+                   itemsSource: Enumerable.Range(0, numItems).Select(i => string.Format("Item #{0}", i)).ToList(),
                    elementFactory: new RecyclingElementFactoryDerived()
                    {
                        Templates = { { "key", itemTemplate } },
@@ -235,7 +235,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems).Select(i => string.Format("Item #{0}", i)),
+                   itemsSource: Enumerable.Range(0, numItems).Select(i => string.Format("Item #{0}", i)).ToList(),
                    elementFactory: elementFactory,
                    layout: new StackLayout(),
                    repeater: ref repeater
@@ -304,7 +304,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 itemsRepeater = new ItemsRepeater()
                 {
                     Name = "itemsRepeater",
-                    ItemsSource = Enumerable.Range(0, numItems).Select(i => i.ToString()),
+                    ItemsSource = Enumerable.Range(0, numItems).Select(i => i.ToString()).ToList(),
                     Layout = new StackLayout(),
                     ItemTemplate = dataTemplate
                 };
@@ -362,7 +362,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems).Select(i => i.ToString()),
+                   itemsSource: Enumerable.Range(0, numItems).Select(i => i.ToString()).ToList(),
                    elementFactory: dataTemplate,
                    layout: new StackLayout(),
                    repeater: ref repeater
@@ -404,7 +404,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems),
+                   itemsSource: Enumerable.Range(0, numItems).ToList(),
                    elementFactory: selector,
                    layout: new StackLayout(),
                    repeater: ref repeater
@@ -441,7 +441,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' />");
 
                 repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                     ItemTemplate = elementFactory,
                     // Default is StackLayout, so do not have to explicitly set.
                     // Layout = new StackLayout(),
@@ -455,7 +455,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 // A code-authored DataTemplate whose factory produces no subtree (returns null) must
                 // behave like the empty markup <DataTemplate/> above: render nothing, not crash.
                 var codeAuthoredRepeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                     ItemTemplate = new DataTemplate(() => (UIElement)null),
                 };
                 codeAuthoredRepeater.UpdateLayout();
@@ -466,12 +466,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 // An empty markup DataTemplate set directly as ItemTemplate on a repeater hosted in the live tree
                 // must request no space, while the same items with a non-empty template do get laid out.
                 var emptyTemplateRepeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                     ItemTemplate = (DataTemplate)XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' />"),
                     VerticalAlignment = VerticalAlignment.Top
                 };
                 var nonEmptyTemplateRepeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                     ItemTemplate = (DataTemplate)XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Height='20' Width='20'/></DataTemplate>"),
                     VerticalAlignment = VerticalAlignment.Top
                 };
@@ -520,7 +520,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 repeater = new ItemsRepeater() {
                     ItemTemplate = selector,
                     Layout = new StackLayout(),
-                    ItemsSource = Enumerable.Range(0, numItems)
+                    ItemsSource = Enumerable.Range(0, numItems).ToList()
                 };
 
                 repeater.VerticalAlignment = VerticalAlignment.Top;
@@ -585,7 +585,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 const int numItems = 10;
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems),
+                   itemsSource: Enumerable.Range(0, numItems).ToList(),
                    elementFactory: new MockElementFactory()
                    {
                        GetElementFunc = delegate (int index, UIElement owner)
@@ -643,7 +643,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const int numItems = 10;
             Content = CreateAndInitializeRepeater
             (
-               itemsSource: Enumerable.Range(0, numItems).Select(i => i.ToString()),
+               itemsSource: Enumerable.Range(0, numItems).Select(i => i.ToString()).ToList(),
                elementFactory: dataTemplate1,
                layout: layout,
                repeater: ref repeater
@@ -678,7 +678,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 ItemsRepeater repeater = null;
                 Content = CreateAndInitializeRepeater
                 (
-                    itemsSource: Enumerable.Range(0, numItems).Select(i => new Button() { Content = i }), // ItemsSource is UIElements
+                    itemsSource: Enumerable.Range(0, numItems).Select(i => new Button() { Content = i }).ToList(), // ItemsSource is UIElements
                     elementFactory: null, // No ItemTemplate
                     layout: new StackLayout(),
                     repeater: ref repeater
@@ -724,7 +724,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater
                 (
-                   itemsSource: Enumerable.Range(0, numItems),
+                   itemsSource: Enumerable.Range(0, numItems).ToList(),
                    elementFactory: selector,
                    layout: new StackLayout(),
                    repeater: ref repeater
@@ -762,7 +762,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater
                 (
-                    itemsSource: Enumerable.Range(0, numItems),
+                    itemsSource: Enumerable.Range(0, numItems).ToList(),
                     // DataTemplateSelector always returns null, but throws hresult_invalid_argument when container is null
                     elementFactory: new DataTemplateSelector(),
                     layout: new StackLayout(),
@@ -896,7 +896,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 var repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 3),
+                    ItemsSource = Enumerable.Range(0, 3).ToList(),
                     ItemTemplate = new DataTemplateSelector()
                 };
                 Content = repeater;
@@ -972,7 +972,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 var repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 3),
+                    ItemsSource = Enumerable.Range(0, 3).ToList(),
                     ItemTemplate = new ThrowingContainerSelector()
                 };
                 Content = repeater;

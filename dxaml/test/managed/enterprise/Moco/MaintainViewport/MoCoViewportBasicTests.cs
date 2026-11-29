@@ -829,7 +829,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco.MaintainViewport
                 list = new ListView();
                 list.ItemsPanel = (ItemsPanelTemplate)Markup.XamlReader.Load("<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ItemsStackPanel ItemsUpdatingScrollMode='KeepLastItemInView' CacheLength='0' /></ItemsPanelTemplate>");
                 Log.Comment("Setting the ItemsSource **before** the list is loaded.");
-                list.ItemsSource = Enumerable.Range(0, 1000).Select(i => "Item #" + i);
+                list.ItemsSource = Enumerable.Range(0, 1000).Select(i => "Item #" + i).ToList();
                 list.Height = 420;
                 list.Loaded += delegate
                 {
@@ -872,7 +872,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco.MaintainViewport
                 Verify.AreEqual(-1, panel.LastVisibleIndex);
 
                 Log.Comment("Setting the ItemsSource **after** the list is loaded.");
-                list.ItemsSource = Enumerable.Range(0, 1000).Select(i => "Item #" + i);
+                list.ItemsSource = Enumerable.Range(0, 1000).Select(i => "Item #" + i).ToList();
             });
             TestServices.WindowHelper.WaitForIdle();
 
@@ -1163,7 +1163,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco.MaintainViewport
                 }
 
                 Log.Comment("Setting the ItemsSource before the ListView is loaded.");
-                listView.ItemsSource = Enumerable.Range(0, 10).Select(i => "ListView Item #" + i);
+                listView.ItemsSource = Enumerable.Range(0, 10).Select(i => "ListView Item #" + i).ToList();
 
                 listView.Loaded += delegate
                 {

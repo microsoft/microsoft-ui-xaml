@@ -43,7 +43,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                       </DataTemplate>");
 
                 repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                     ItemTemplate = elementFactory,
                     // Default is StackLayout, so do not have to explicitly set.
                     // Layout = new StackLayout(),
@@ -77,7 +77,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 var repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)),
+                    ItemsSource = Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList(),
                 };
 
                 Content = new ItemsRepeaterScrollHost() {
@@ -116,7 +116,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     var repeater = new ItemsRepeater();
                     repeater.ItemsSource = null;
                     Verify.IsNull(repeater.ItemsSourceView);
-                    repeater.ItemsSource = Enumerable.Range(0, 5).Select(i => string.Format("Item #{0}", i));
+                    repeater.ItemsSource = Enumerable.Range(0, 5).Select(i => string.Format("Item #{0}", i)).ToList();
                     Verify.IsNotNull(repeater.ItemsSourceView);
                     Verify.AreEqual(5, repeater.ItemsSourceView.Count);
                     Verify.AreEqual("Item #0", repeater.ItemsSourceView.GetAt(0));
@@ -124,14 +124,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 {
                     var repeater = new ItemsRepeater();
-                    repeater.ItemsSource = Enumerable.Range(0, 5).Select(i => string.Format("Item #{0}", i));
+                    repeater.ItemsSource = Enumerable.Range(0, 5).Select(i => string.Format("Item #{0}", i)).ToList();
                     Verify.AreEqual("Item #4", repeater.ItemsSourceView.GetAt(4));
-                    repeater.ItemsSource = Enumerable.Range(5, 5).Select(i => string.Format("Item #{0}", i));
+                    repeater.ItemsSource = Enumerable.Range(5, 5).Select(i => string.Format("Item #{0}", i)).ToList();
                     Verify.AreEqual(5, repeater.ItemsSourceView.Count);
                     Verify.AreEqual("Item #5", repeater.ItemsSourceView.GetAt(0));
                     repeater.ItemsSource = null;
                     Verify.IsNull(repeater.ItemsSourceView);
-                    repeater.ItemsSource = Enumerable.Range(10, 5).Select(i => string.Format("Item #{0}", i));
+                    repeater.ItemsSource = Enumerable.Range(10, 5).Select(i => string.Format("Item #{0}", i)).ToList();
                     Verify.AreEqual("Item #10", repeater.ItemsSourceView.GetAt(0));
                     repeater.ItemsSource = null;
                     Verify.IsNull(repeater.ItemsSourceView);
@@ -145,7 +145,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 ItemsRepeater repeater = new ItemsRepeater();
-                var dataSource = new ItemsSourceView(Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)));
+                var dataSource = new ItemsSourceView(Enumerable.Range(0, 10).Select(i => string.Format("Item #{0}", i)).ToList());
                 repeater.SetValue(ItemsRepeater.ItemsSourceProperty, dataSource);
                 Verify.AreSame(dataSource, repeater.GetValue(ItemsRepeater.ItemsSourceProperty) as ItemsSourceView);
                 Verify.AreSame(dataSource, repeater.ItemsSourceView);
@@ -265,7 +265,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 };
 
-                rootRepeater.ItemsSource = Enumerable.Range(0, 500);
+                rootRepeater.ItemsSource = Enumerable.Range(0, 500).ToList();
                 Content = scrollhost;
             });
 

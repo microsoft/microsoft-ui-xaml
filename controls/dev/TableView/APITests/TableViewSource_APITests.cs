@@ -87,7 +87,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // Deliberately not a vector: TableViewSource.idl lists IIterable<Object> /
                 // IBindableIterable among the accepted shapes, and a LINQ sequence is the shape an
                 // app most often reaches for.
-                IEnumerable<ShapedPerson> iterable = items.Select(p => p);
+                IEnumerable<ShapedPerson> iterable = AsIterableOnly(items.Select(p => p));
 
                 tableView = CreateShapedTable(TableViewSource.From(iterable));
                 LoadContent(tableView);
@@ -2355,6 +2355,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         };
 
         internal static ShapedPerson Person(object item) => (ShapedPerson)item;
+
+        // Iterable-only (not a vector) source, standing in for LINQ iterators that use internal BCL types CsWinRT can't see.
+        internal static IEnumerable<T> AsIterableOnly<T>(IEnumerable<T> items)
+        {
+            foreach (var item in items)
+            {
+                yield return item;
+            }
+        }
 
         // Tall enough that every row in these fixtures realizes, so TryGetElement never legitimately
         // returns null.

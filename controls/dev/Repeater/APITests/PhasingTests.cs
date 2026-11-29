@@ -42,7 +42,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         </DataTemplate>");
                 repeater = new ItemsRepeater()
                 {
-                    ItemsSource = Enumerable.Range(0, 10),
+                    ItemsSource = Enumerable.Range(0, 10).ToList(),
                     ItemTemplate = new CustomElementFactory(numPhases),
                     Layout = new StackLayout(),
                 };
@@ -114,7 +114,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         </DataTemplate>");
                 repeater = new ItemsRepeater()
                 {
-                    ItemsSource = Enumerable.Range(0, 10),
+                    ItemsSource = Enumerable.Range(0, 10).ToList(),
                     ItemTemplate = new CustomElementFactory(numPhases),
                     Layout = new StackLayout(),
                 };
@@ -201,7 +201,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 var repeater = new ItemsRepeater()
                 {
-                    ItemsSource = Enumerable.Range(0, itemCount),
+                    ItemsSource = Enumerable.Range(0, itemCount).ToList(),
                     ItemTemplate = new SlowPhasedElementFactory(phaseCount, record),
                     Layout = new StackLayout(),
                 };

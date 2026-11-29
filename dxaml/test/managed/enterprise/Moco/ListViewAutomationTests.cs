@@ -66,7 +66,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
                     ShowsScrollingPlaceholders = false,
                     Height = 300,
                     Width = 300,
-                    ItemsSource = Enumerable.Range(0, 10)
+                    ItemsSource = Enumerable.Range(0, 10).ToList()
                 };
 
                 TestServices.WindowHelper.WindowContent = list;

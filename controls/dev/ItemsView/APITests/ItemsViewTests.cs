@@ -40,7 +40,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             get
             {
-                return Enumerable.Range(0, 10);
+                return Enumerable.Range(0, 10).ToList();
             }
         }
 

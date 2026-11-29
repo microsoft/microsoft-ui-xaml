@@ -16,7 +16,7 @@ namespace MUXControlsTestApp.Samples
         public NonVirtualStackLayoutSamplePage()
         {
             this.InitializeComponent();
-            repeater.ItemsSource = Enumerable.Range(0, 10);
+            repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
         }
     }
 }

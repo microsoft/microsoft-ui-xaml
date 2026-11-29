@@ -13,7 +13,7 @@ namespace MUXControlsTestApp.Samples
         public ScaleAnimatedVerticalListDemo()
         {
             this.InitializeComponent();
-            repeater.ItemsSource = Enumerable.Range(0, 100);
+            repeater.ItemsSource = Enumerable.Range(0, 100).ToList();
             repeater.ElementPrepared += OnElementPrepared;
         }
 

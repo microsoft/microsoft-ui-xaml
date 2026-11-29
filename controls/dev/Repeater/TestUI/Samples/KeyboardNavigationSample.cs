@@ -54,7 +54,7 @@ namespace MUXControlsTestApp.Samples
 
         private void BtnSetItemsSource_Click(object sender, RoutedEventArgs e)
         {
-            itemsRepeater.ItemsSource = Enumerable.Range(0, 20).Select(i => string.Format("Item #{0}", i));
+            itemsRepeater.ItemsSource = Enumerable.Range(0, 20).Select(i => string.Format("Item #{0}", i)).ToList();
         }
 
         private void BtnResetItemsSource_Click(object sender, RoutedEventArgs e)

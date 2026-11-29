@@ -847,7 +847,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content = CreateAndInitializeRepeater
                     (
                        om,
-                       itemsSource: Enumerable.Range(0, numItems),
+                       itemsSource: Enumerable.Range(0, numItems).ToList(),
                        elementFactory: elementFactory,
                        layout: new FlowLayoutDerived()
                        {
@@ -972,7 +972,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Content = CreateAndInitializeRepeater(
                     om,
-                    itemsSource: Enumerable.Range(0, numItems),
+                    itemsSource: Enumerable.Range(0, numItems).ToList(),
                     elementFactory: elementFactory,
                     layout: layout,
                     repeater: ref repeater,
@@ -1085,7 +1085,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                         var repeater1 = new ItemsRepeater()
                         {
-                            ItemsSource = Enumerable.Range(0, repeater1NumItems),
+                            ItemsSource = Enumerable.Range(0, repeater1NumItems).ToList(),
                             Layout = repeater1Layout,
                             ItemTemplate = elementFactory,
                             HorizontalCacheLength = 0,
@@ -1094,7 +1094,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                         var repeater2 = new ItemsRepeater()
                         {
-                            ItemsSource = Enumerable.Range(0, repeater2NumItems),
+                            ItemsSource = Enumerable.Range(0, repeater2NumItems).ToList(),
                             Layout = repeater2Layout,
                             ItemTemplate = elementFactory,
                             HorizontalCacheLength = 0,
@@ -1361,7 +1361,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 repeater = new ItemsRepeater() {
-                    ItemsSource = Enumerable.Range(0, 6), // no items 
+                    ItemsSource = Enumerable.Range(0, 6).ToList(), // no items 
                     Layout = new UniformGridLayout() {
                         Orientation = Orientation.Vertical,
                         MaximumRowsOrColumns = 1,
@@ -1427,7 +1427,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 var repeater = new ItemsRepeater()
                 {
-                    ItemsSource = Enumerable.Range(1, 1000),
+                    ItemsSource = Enumerable.Range(1, 1000).ToList(),
                     ItemTemplate = GetDataTemplate(@"<Button Content='{Binding}' Width='100' Height='100'/>"),
                     Layout = new UniformGridLayout() { Orientation = Orientation.Vertical },
                     HorizontalCacheLength = 0,
@@ -1559,7 +1559,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 };
 
                 var repeater = new ItemsRepeater();
-                repeater.ItemsSource = Enumerable.Range(0, 10);
+                repeater.ItemsSource = Enumerable.Range(0, 10).ToList();
                 repeater.ItemTemplate = GetDataTemplate(@"<TextBlock HorizontalAlignment='Stretch' Text='{Binding}' />");
 
                 sv.Content = repeater;
@@ -1862,7 +1862,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Content = CreateAndInitializeRepeater
                 (
                    om,
-                   itemsSource: Enumerable.Range(0, numItems),
+                   itemsSource: Enumerable.Range(0, numItems).ToList(),
                    elementFactory: elementFactory,
                    layout: layout,
                    repeater: ref repeater,
