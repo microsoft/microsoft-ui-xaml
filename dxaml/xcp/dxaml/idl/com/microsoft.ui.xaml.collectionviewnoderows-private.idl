@@ -8,13 +8,18 @@ import "eventtoken.idl";
 // TableView, which lays out a tree of many rows. Not for public consumption and not shipped in the SDK. Change the IIDs
 // on any change to these declarations; TableView keeps its per-node path for a list that does not answer them.
 
-// A node of a list, read without its node object (ICollectionViewNode). Its key: KeyText (a scalar key, formatted as
-// ICollectionViewNodeRows::FormatKey formats it) or KeyObject (an object key); neither when the node reports no Key.
+cpp_quote("#define COLLECTIONVIEWNODEROW_KEYCHARS 48")
+
+// A node of a list, read without its node object (ICollectionViewNode). Its key: a scalar key's text, formatted as
+// ICollectionViewNodeRows::FormatKey formats it (in KeyChars, KeyLength characters, or in KeyText when longer), or
+// KeyObject (an object key); none of them when the node reports no Key.
 typedef struct CollectionViewNodeRow
 {
     IInspectable* Item;
     IInspectable* KeyObject;
     HSTRING KeyText;
+    UINT32 KeyLength;
+    WCHAR KeyChars[48];
     BOOLEAN HasChildren;
     BOOLEAN IsContext;
 } CollectionViewNodeRow;

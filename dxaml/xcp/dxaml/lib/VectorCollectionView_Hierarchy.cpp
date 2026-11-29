@@ -261,6 +261,138 @@ _Check_return_ HRESULT DirectUI::ShapingEngine::MakeNodeKey(_In_opt_ IInspectabl
     }
 }
 
+namespace
+{
+    // A key's text in a caller's buffer, or in a string once it is longer.
+    class KeyTextWriter
+    {
+    public:
+        KeyTextWriter(_Out_writes_(capacity) WCHAR* pBuffer, UINT32 capacity) : m_pBuffer(pBuffer), m_capacity(capacity) {}
+
+        void Append(std::wstring_view text)
+        {
+            if (!m_isLong && m_length + text.size() <= m_capacity)
+            {
+                std::copy(text.begin(), text.end(), m_pBuffer + m_length);
+                m_length += static_cast<UINT32>(text.size());
+                return;
+            }
+            if (!m_isLong)
+            {
+                m_long.assign(m_pBuffer, m_length);
+                m_isLong = true;
+            }
+            m_long.append(text);
+        }
+
+        void AppendDecimal(UINT64 value, bool isNegative)
+        {
+            WCHAR digits[20] = {};
+            size_t start = ARRAYSIZE(digits);
+            do
+            {
+                digits[--start] = static_cast<WCHAR>(L'0' + value % 10);
+                value /= 10;
+            } while (value != 0 && start > 0);
+            if (isNegative)
+            {
+                Append(L"-");
+            }
+            Append(std::wstring_view(digits + start, ARRAYSIZE(digits) - start));
+        }
+
+        void AppendSigned(INT64 value)
+        {
+            AppendDecimal(value < 0 ? 0 - static_cast<UINT64>(value) : static_cast<UINT64>(value), value < 0);
+        }
+
+        bool IsLong() const
+        {
+            return m_isLong;
+        }
+        UINT32 Length() const
+        {
+            return m_length;
+        }
+        const std::wstring& Long() const
+        {
+            return m_long;
+        }
+
+    private:
+        WCHAR* m_pBuffer;
+        UINT32 m_capacity;
+        UINT32 m_length = 0;
+        bool m_isLong = false;
+        std::wstring m_long;
+    };
+
+    // "<PropertyType>:<value>" for a scalar key (not empty, not an object).
+    _Check_return_ HRESULT WriteNodeKey(const NodeKey& key, KeyTextWriter& writer)
+    {
+        // The type is part of the text, as keys compare (Int32 5 and Int64 5 differ).
+        writer.AppendSigned(static_cast<INT64>(key.type));
+        writer.Append(L":");
+        switch (key.type)
+        {
+        case wf::PropertyType_String:
+            writer.Append(key.text);
+            break;
+        case wf::PropertyType_Boolean:
+            writer.Append(key.bits != 0 ? L"1" : L"0");
+            break;
+        case wf::PropertyType_Int16:
+        case wf::PropertyType_Int32:
+        case wf::PropertyType_Int64:
+        case wf::PropertyType_DateTime:
+        case wf::PropertyType_TimeSpan:
+            writer.AppendSigned(static_cast<INT64>(key.bits));
+            break;
+        case wf::PropertyType_Single:
+        case wf::PropertyType_Double:
+        {
+            // Bit-exact, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7). Single widens to double.
+            DOUBLE number = 0;
+            if (key.type == wf::PropertyType_Single)
+            {
+                FLOAT single = 0;
+                const UINT32 singleBits = static_cast<UINT32>(key.bits);
+                memcpy(&single, &singleBits, sizeof(single));
+                number = single;
+            }
+            else
+            {
+                memcpy(&number, &key.bits, sizeof(number));
+            }
+            UINT64 bits = 0;
+            memcpy(&bits, &number, sizeof(bits));
+            WCHAR hex[16] = {};
+            for (int i = 15; i >= 0; --i, bits >>= 4)
+            {
+                hex[i] = L"0123456789abcdef"[bits & 0xF];
+            }
+            writer.Append(std::wstring_view(hex, ARRAYSIZE(hex)));
+            break;
+        }
+        case wf::PropertyType_Guid:
+        {
+            GUID value = {};
+            memcpy(&value, &key.bits, sizeof(UINT64));
+            memcpy(reinterpret_cast<BYTE*>(&value) + sizeof(UINT64), &key.bits2, sizeof(UINT64));
+            WCHAR buffer[40] = {};
+            IFCEXPECT_RETURN(::StringFromGUID2(value, buffer, ARRAYSIZE(buffer)) != 0);
+            writer.Append(buffer);
+            break;
+        }
+        default:
+            // UInt8, UInt16, UInt32, UInt64, Char16.
+            writer.AppendDecimal(key.bits, false);
+            break;
+        }
+        return S_OK;
+    }
+}
+
 _Check_return_ HRESULT DirectUI::ShapingEngine::FormatNodeKey(const NodeKey& key, _Outptr_result_maybenull_ HSTRING* pText)
 {
     *pText = nullptr;
@@ -268,64 +400,17 @@ _Check_return_ HRESULT DirectUI::ShapingEngine::FormatNodeKey(const NodeKey& key
     {
         return S_OK;
     }
-
-    // The type is part of the text, as keys compare (Int32 5 and Int64 5 differ).
-    std::wstring text = std::to_wstring(static_cast<int>(key.type));
-    text.push_back(L':');
-    switch (key.type)
+    WCHAR buffer[COLLECTIONVIEWNODEROW_KEYCHARS] = {};
+    KeyTextWriter writer(buffer, ARRAYSIZE(buffer));
+    IFC_RETURN(WriteNodeKey(key, writer));
+    if (writer.IsLong())
     {
-    case wf::PropertyType_String:
-        text.append(key.text);
-        break;
-    case wf::PropertyType_Boolean:
-        text.push_back(key.bits != 0 ? L'1' : L'0');
-        break;
-    case wf::PropertyType_Int16:
-    case wf::PropertyType_Int32:
-    case wf::PropertyType_Int64:
-    case wf::PropertyType_DateTime:
-    case wf::PropertyType_TimeSpan:
-        text.append(std::to_wstring(static_cast<INT64>(key.bits)));
-        break;
-    case wf::PropertyType_Single:
-    case wf::PropertyType_Double:
+        IFC_RETURN(::WindowsCreateString(writer.Long().c_str(), static_cast<UINT32>(writer.Long().size()), pText));
+    }
+    else
     {
-        // Bit-exact, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7). Single widens to double.
-        DOUBLE number = 0;
-        if (key.type == wf::PropertyType_Single)
-        {
-            FLOAT single = 0;
-            const UINT32 singleBits = static_cast<UINT32>(key.bits);
-            memcpy(&single, &singleBits, sizeof(single));
-            number = single;
-        }
-        else
-        {
-            memcpy(&number, &key.bits, sizeof(number));
-        }
-        UINT64 bits = 0;
-        memcpy(&bits, &number, sizeof(bits));
-        WCHAR buffer[17] = {};
-        IFCEXPECT_RETURN(swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(bits)) > 0);
-        text.append(buffer);
-        break;
+        IFC_RETURN(::WindowsCreateString(buffer, writer.Length(), pText));
     }
-    case wf::PropertyType_Guid:
-    {
-        GUID value = {};
-        memcpy(&value, &key.bits, sizeof(UINT64));
-        memcpy(reinterpret_cast<BYTE*>(&value) + sizeof(UINT64), &key.bits2, sizeof(UINT64));
-        WCHAR buffer[40] = {};
-        IFCEXPECT_RETURN(::StringFromGUID2(value, buffer, ARRAYSIZE(buffer)) != 0);
-        text.append(buffer);
-        break;
-    }
-    default:
-        // UInt8, UInt16, UInt32, UInt64, Char16.
-        text.append(std::to_wstring(key.bits));
-        break;
-    }
-    IFC_RETURN(::WindowsCreateString(text.c_str(), static_cast<UINT32>(text.size()), pText));
     return S_OK;
 }
 // ---- CollectionViewNode ----
@@ -1681,7 +1766,16 @@ _Check_return_ HRESULT HierarchyStore::GetRowKey(NodeId id, _Inout_ CollectionVi
         IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, &pRow->KeyObject));
         return S_OK;
     }
-    IFC_RETURN(FormatNodeKey(node.key, &pRow->KeyText));
+    KeyTextWriter writer(pRow->KeyChars, ARRAYSIZE(pRow->KeyChars));
+    IFC_RETURN(WriteNodeKey(node.key, writer));
+    if (writer.IsLong())
+    {
+        IFC_RETURN(::WindowsCreateString(writer.Long().c_str(), static_cast<UINT32>(writer.Long().size()), &pRow->KeyText));
+    }
+    else
+    {
+        pRow->KeyLength = writer.Length();
+    }
     return S_OK;
 }
 bool HierarchyStore::TryGetPosition(NodeId owner, _In_ CollectionViewNode* pNode, _Out_ UINT* pPosition)

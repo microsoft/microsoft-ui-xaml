@@ -285,6 +285,10 @@ winrt::hstring TableViewRowFlattener::NodeKeyFor(CollectionViewNodeRow const& da
 {
     winrt::IInspectable keyObject;
     winrt::copy_from_abi(keyObject, data.KeyObject);
+    if (data.KeyLength > 0)
+    {
+        return ComposeNodeKey(std::wstring_view{ data.KeyChars, (std::min)(static_cast<size_t>(data.KeyLength), std::size(data.KeyChars)) }, keyObject, item);
+    }
     UINT32 length = 0;
     const wchar_t* const chars = ::WindowsGetStringRawBuffer(data.KeyText, &length);
     return ComposeNodeKey(std::wstring_view{ chars, length }, keyObject, item);
