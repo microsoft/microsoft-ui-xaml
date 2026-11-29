@@ -3,15 +3,19 @@ namespace MU_XM_NAMESPACE
 
 [MUX_PUBLIC_V4]
 [webhosthidden]
-[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
-[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+[default_interface]
 unsealed runtimeclass DesktopAcrylicBackdrop : Microsoft.UI.Xaml.Media.SystemBackdrop
 {
     DesktopAcrylicBackdrop();
 
-    Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicKind Kind { get; set; };
+    [MUX_PREVIEW]
+    {
+        [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+        [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+        Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicKind Kind { get; set; };
 
-    static Microsoft.UI.Xaml.DependencyProperty KindProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty KindProperty { get; };
+    }
 }
 
 }

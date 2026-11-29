@@ -8188,15 +8188,15 @@ Entry c_typeEntries[] =
         }
     },
     {
-        /* Arg1 TypeName */
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicKind",
-        /* Arg2 CreateXamlTypeCallback */
+        /* Arg2 CreateXamlTypeCallback */ 
         []()
         {
             auto xamlType = winrt::make<EnumXamlType>(
-                /* Arg 1 - TypeName */
+                /* Arg 1 - TypeName */ 
                 (PCWSTR)L"Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicKind",
-                /* Arg 2 - CreateFromString func */
+                /* Arg 2 - CreateFromString func */ 
                 (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
                 {
                     if (fromString == L"Default") return box_value(winrt::DesktopAcrylicKind::Default);

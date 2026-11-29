@@ -10,7 +10,9 @@ void DesktopAcrylicBackdrop::OnTargetConnected(ICompositionSupportsSystemBackdro
     __super::OnTargetConnected(target, xamlRoot);
 
     auto newController = DesktopAcrylicController();
+#ifdef MUX_PRERELEASE
     newController.Kind(Kind());
+#endif
     auto systemBackdrop = this->try_as<winrt::Microsoft::UI::Xaml::Media::SystemBackdrop>();
     auto configuration = systemBackdrop.GetDefaultSystemBackdropConfiguration(target, xamlRoot);
     m_controllers.push_back(std::make_unique<ControllerEntry>(target, newController, configuration));
@@ -38,6 +40,7 @@ void DesktopAcrylicBackdrop::OnTargetDisconnected(ICompositionSupportsSystemBack
 
 void DesktopAcrylicBackdrop::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+#ifdef MUX_PRERELEASE
     const winrt::IDependencyProperty& property = args.Property();
 
     if (property == s_KindProperty)
@@ -48,6 +51,9 @@ void DesktopAcrylicBackdrop::OnPropertyChanged(const winrt::DependencyPropertyCh
             entry->m_controller.Kind(Kind());
         }
     }
+#else
+    UNREFERENCED_PARAMETER(args);
+#endif
 }
 
 DesktopAcrylicBackdrop::ControllerEntry::ControllerEntry(ICompositionSupportsSystemBackdrop target, DesktopAcrylicController controller, SystemBackdropConfiguration configuration)
