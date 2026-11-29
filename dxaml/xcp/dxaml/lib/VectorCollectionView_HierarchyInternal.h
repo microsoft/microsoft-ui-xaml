@@ -8,6 +8,8 @@
 #pragma once
 
 #include "VectorCollectionView_ShapingInternal.h"
+// ICollectionViewNodeRows (TableView's bulk reading of node lists), from microsoft.ui.xaml-com.vcxproj.
+#include "microsoft.ui.xaml.collectionviewnoderows-private.h"
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -55,6 +57,9 @@ namespace DirectUI::ShapingEngine
 
     // *pIsObject: the key is an object compared by identity, which the store must keep alive.
     _Check_return_ HRESULT MakeNodeKey(_In_opt_ IInspectable* pValue, _Out_ NodeKey* pKey);
+    // The text of a scalar key ("<PropertyType>:<value>"), the one form TableView keys its rows by (ICollectionViewNodeRows);
+    // null for an empty key or an object key.
+    _Check_return_ HRESULT FormatNodeKey(const NodeKey& key, _Outptr_result_maybenull_ HSTRING* pText);
 
     struct HierarchyNode
     {
@@ -88,39 +93,6 @@ namespace DirectUI::ShapingEngine
     };
 
     class HierarchyStore;
-
-    // A node list's rows without node objects, for TableView (which declares the same interfaces): it lays out a tree
-    // of many rows, so it reads a list's nodes in bulk and follows HasChildren through the list a node is in.
-    struct CollectionViewNodeRow
-    {
-        IInspectable* pItem;
-        // The Key, as ICollectionViewNode.Key reports it: none (keyType Empty), an object (pKeyObject), a string
-        // (keyText), or a scalar's bits as MakeNodeKey keeps them.
-        IInspectable* pKeyObject;
-        HSTRING keyText;
-        UINT64 keyBits;
-        UINT64 keyBits2;
-        INT32 keyType;
-        BOOLEAN hasChildren;
-        BOOLEAN isContext;
-    };
-
-    MIDL_INTERFACE("cb47e899-b2fa-4143-8f4d-77dbfd8a15b1")
-    ICollectionViewNodeRowsHandler : public IUnknown
-    {
-        // The node at index of pList (the list the handler was added to) changed HasChildren.
-        virtual HRESULT STDMETHODCALLTYPE OnHasChildrenChanged(_In_ IUnknown* pList, UINT32 index) = 0;
-    };
-
-    MIDL_INTERFACE("22cdb362-65a6-4e9a-baf4-b578496d86af")
-    ICollectionViewNodeRows : public IUnknown
-    {
-        // The nodes [begin, begin + count), each item, key object and key text with a reference the caller releases; all
-        // null on failure.
-        virtual HRESULT STDMETHODCALLTYPE GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows) = 0;
-        virtual HRESULT STDMETHODCALLTYPE AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, _Out_ EventRegistrationToken* pToken) = 0;
-        virtual HRESULT STDMETHODCALLTYPE RemoveRowsHandler(EventRegistrationToken token) = 0;
-    };
 
     // CollectionNodes and a node's Children: a read-only view of a kept list of the store, so Size costs nothing and a
     // child's public node is created when it is read. The store raises the changes, each after the list changed.
@@ -166,14 +138,15 @@ namespace DirectUI::ShapingEngine
 
         // ICollectionViewNodeRows
         IFACEMETHODIMP GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows) override;
-        IFACEMETHODIMP AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, _Out_ EventRegistrationToken* pToken) override;
+        IFACEMETHODIMP FormatKey(_In_opt_ IInspectable* pKey, _Outptr_result_maybenull_ HSTRING* pText, _Outptr_result_maybenull_ IInspectable** ppKeyObject) override;
+        IFACEMETHODIMP AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHODIMP RemoveRowsHandler(EventRegistrationToken token) override;
 
         bool HasRowsHandlers() const
         {
             return !m_rowsHandlers.empty();
         }
-        void RaiseHasChildrenChanged(UINT index);
+        _Check_return_ HRESULT RaiseHasChildrenChanged(UINT index);
 
     private:
         // A copy of the list, for GetView and First.
@@ -183,7 +156,13 @@ namespace DirectUI::ShapingEngine
         NodeId m_owner = c_noNode;
         TrackerEventSource<wfc::VectorChangedEventHandler<IInspectable*>, wfc::IObservableVector<IInspectable*>, wfc::IVectorChangedEventArgs> m_handlers;
         // TableView's handlers: native objects that hold no list, so plain references.
-        std::vector<std::pair<INT64, ctl::ComPtr<ICollectionViewNodeRowsHandler>>> m_rowsHandlers;
+        struct RowsHandler
+        {
+            INT64 token;
+            UINT64 cookie;
+            ctl::ComPtr<ICollectionViewNodeRowsHandler> spHandler;
+        };
+        std::vector<RowsHandler> m_rowsHandlers;
         INT64 m_nextRowsToken = 1;
     };
 
@@ -309,7 +288,7 @@ namespace DirectUI::ShapingEngine
         {
             return m_items.GetAt(id, ppItem);
         }
-        // A node's Key as a row read in bulk has it (CollectionViewNodeRow).
+        // A node's Key as a row read in bulk has it (CollectionViewNodeRow): the same as FormatNodeKey of its Key.
         _Check_return_ HRESULT GetRowKey(NodeId id, _Inout_ CollectionViewNodeRow* pRow);
 
         // A new node for a source item, not linked.

@@ -261,6 +261,73 @@ _Check_return_ HRESULT DirectUI::ShapingEngine::MakeNodeKey(_In_opt_ IInspectabl
     }
 }
 
+_Check_return_ HRESULT DirectUI::ShapingEngine::FormatNodeKey(const NodeKey& key, _Outptr_result_maybenull_ HSTRING* pText)
+{
+    *pText = nullptr;
+    if (key.IsEmpty() || key.isObject)
+    {
+        return S_OK;
+    }
+
+    // The type is part of the text, as keys compare (Int32 5 and Int64 5 differ).
+    std::wstring text = std::to_wstring(static_cast<int>(key.type));
+    text.push_back(L':');
+    switch (key.type)
+    {
+    case wf::PropertyType_String:
+        text.append(key.text);
+        break;
+    case wf::PropertyType_Boolean:
+        text.push_back(key.bits != 0 ? L'1' : L'0');
+        break;
+    case wf::PropertyType_Int16:
+    case wf::PropertyType_Int32:
+    case wf::PropertyType_Int64:
+    case wf::PropertyType_DateTime:
+    case wf::PropertyType_TimeSpan:
+        text.append(std::to_wstring(static_cast<INT64>(key.bits)));
+        break;
+    case wf::PropertyType_Single:
+    case wf::PropertyType_Double:
+    {
+        // Bit-exact, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7). Single widens to double.
+        DOUBLE number = 0;
+        if (key.type == wf::PropertyType_Single)
+        {
+            FLOAT single = 0;
+            const UINT32 singleBits = static_cast<UINT32>(key.bits);
+            memcpy(&single, &singleBits, sizeof(single));
+            number = single;
+        }
+        else
+        {
+            memcpy(&number, &key.bits, sizeof(number));
+        }
+        UINT64 bits = 0;
+        memcpy(&bits, &number, sizeof(bits));
+        WCHAR buffer[17] = {};
+        IFCEXPECT_RETURN(swprintf_s(buffer, L"%016llx", static_cast<unsigned long long>(bits)) > 0);
+        text.append(buffer);
+        break;
+    }
+    case wf::PropertyType_Guid:
+    {
+        GUID value = {};
+        memcpy(&value, &key.bits, sizeof(UINT64));
+        memcpy(reinterpret_cast<BYTE*>(&value) + sizeof(UINT64), &key.bits2, sizeof(UINT64));
+        WCHAR buffer[40] = {};
+        IFCEXPECT_RETURN(::StringFromGUID2(value, buffer, ARRAYSIZE(buffer)) != 0);
+        text.append(buffer);
+        break;
+    }
+    default:
+        // UInt8, UInt16, UInt32, UInt64, Char16.
+        text.append(std::to_wstring(key.bits));
+        break;
+    }
+    IFC_RETURN(::WindowsCreateString(text.c_str(), static_cast<UINT32>(text.size()), pText));
+    return S_OK;
+}
 // ---- CollectionViewNode ----
 
 HRESULT CollectionViewNode::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -595,57 +662,82 @@ HRESULT NodeListVector::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
     return S_OK;
 }
 
+namespace
+{
+    void ReleaseNodeRow(CollectionViewNodeRow& row)
+    {
+        ReleaseInterface(row.Item);
+        ReleaseInterface(row.KeyObject);
+        if (row.KeyText)
+        {
+            IGNOREHR(::WindowsDeleteString(row.KeyText));
+            row.KeyText = nullptr;
+        }
+    }
+}
+
 IFACEMETHODIMP NodeListVector::GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows)
 {
     ARG_VALIDRETURNPOINTER(pRows);
-    ZeroMemory(pRows, sizeof(*pRows) * count);
     IFC_RETURN(CheckThread());
     auto spStore = m_store.lock();
     const UINT size = spStore ? spStore->KeptCount(m_owner) : 0;
     IFCEXPECTRC_RETURN(begin <= size && count <= size - begin, E_BOUNDS);
-    HRESULT hr = S_OK;
-    for (UINT32 i = 0; i < count && SUCCEEDED(hr); ++i)
-    {
-        const NodeId id = spStore->KeptAt(m_owner, begin + i);
-        auto& row = pRows[i];
-        hr = spStore->GetItem(id, &row.pItem);
-        if (SUCCEEDED(hr))
-        {
-            hr = spStore->GetRowKey(id, &row);
-        }
-        row.hasChildren = spStore->KeptCount(id) > 0;
-        row.isContext = !spStore->nodes[id].isMatch;
-    }
-    if (FAILED(hr))
+    ZeroMemory(pRows, sizeof(*pRows) * count);
+    auto release = wil::scope_exit([&]()
     {
         for (UINT32 i = 0; i < count; ++i)
         {
-            ReleaseInterface(pRows[i].pItem);
-            ReleaseInterface(pRows[i].pKeyObject);
-            if (pRows[i].keyText)
-            {
-                IGNOREHR(::WindowsDeleteString(pRows[i].keyText));
-                pRows[i].keyText = nullptr;
-            }
+            ReleaseNodeRow(pRows[i]);
         }
+    });
+    for (UINT32 i = 0; i < count; ++i)
+    {
+        const NodeId id = spStore->KeptAt(m_owner, begin + i);
+        auto& row = pRows[i];
+        IFC_RETURN(spStore->GetItem(id, &row.Item));
+        IFC_RETURN(spStore->GetRowKey(id, &row));
+        row.HasChildren = spStore->KeptCount(id) > 0;
+        row.IsContext = !spStore->nodes[id].isMatch;
     }
-    return hr;
+    release.release();
+    return S_OK;
 }
 
-IFACEMETHODIMP NodeListVector::AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, _Out_ EventRegistrationToken* pToken)
+IFACEMETHODIMP NodeListVector::FormatKey(_In_opt_ IInspectable* pKey, _Outptr_result_maybenull_ HSTRING* pText, _Outptr_result_maybenull_ IInspectable** ppKeyObject)
+{
+    ARG_VALIDRETURNPOINTER(pText);
+    ARG_VALIDRETURNPOINTER(ppKeyObject);
+    *pText = nullptr;
+    *ppKeyObject = nullptr;
+    IFC_RETURN(CheckThread());
+    NodeKey key;
+    IFC_RETURN(MakeNodeKey(pKey, &key));
+    if (key.isObject)
+    {
+        // The key itself, as a node reports it (MakeNodeKey keeps its IUnknown only for comparison).
+        *ppKeyObject = pKey;
+        pKey->AddRef();
+        return S_OK;
+    }
+    IFC_RETURN(FormatNodeKey(key, pText));
+    return S_OK;
+}
+
+IFACEMETHODIMP NodeListVector::AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken)
 {
     ARG_NOTNULL_RETURN(pHandler, "handler");
     ARG_VALIDRETURNPOINTER(pToken);
     IFC_RETURN(CheckThread());
     pToken->value = m_nextRowsToken++;
-    m_rowsHandlers.emplace_back(pToken->value, pHandler);
+    m_rowsHandlers.push_back({ pToken->value, cookie, pHandler });
     return S_OK;
 }
 
 IFACEMETHODIMP NodeListVector::RemoveRowsHandler(EventRegistrationToken token)
 {
     IFC_RETURN(CheckThread());
-    auto found = std::find_if(m_rowsHandlers.begin(), m_rowsHandlers.end(), [&](const auto& entry) { return entry.first == token.value; });
+    auto found = std::find_if(m_rowsHandlers.begin(), m_rowsHandlers.end(), [&](const RowsHandler& entry) { return entry.token == token.value; });
     if (found != m_rowsHandlers.end())
     {
         m_rowsHandlers.erase(found);
@@ -653,16 +745,16 @@ IFACEMETHODIMP NodeListVector::RemoveRowsHandler(EventRegistrationToken token)
     return S_OK;
 }
 
-void NodeListVector::RaiseHasChildrenChanged(UINT index)
+_Check_return_ HRESULT NodeListVector::RaiseHasChildrenChanged(UINT index)
 {
-    // A copy: a handler may add or remove handlers.
+    // A copy: a handler may add or remove handlers. A failing handler is contained like a VectorChanged handler.
     auto handlers = m_rowsHandlers;
     for (const auto& entry : handlers)
     {
-        IGNOREHR(entry.second->OnHasChildrenChanged(static_cast<ICollectionViewNodeRows*>(this), index));
+        IFC_RETURN(ContainRaiseFailure(entry.spHandler->OnHasChildrenChanged(entry.cookie, index)));
     }
+    return S_OK;
 }
-
 void NodeListVector::OnReferenceTrackerWalk(INT walkType)
 {
     m_handlers.ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
@@ -1576,31 +1668,22 @@ _Check_return_ HRESULT HierarchyStore::GetProjection(NodeId id, _Outptr_ xaml_da
     return S_OK;
 }
 
-// The Key GetProjection gives a node, unboxed: a duplicate has none.
+// The Key GetProjection gives a node (a duplicate has none), as FormatKey gives that Key.
 _Check_return_ HRESULT HierarchyStore::GetRowKey(NodeId id, _Inout_ CollectionViewNodeRow* pRow)
 {
     const auto& node = nodes[id];
-    pRow->keyType = wf::PropertyType_Empty;
     if (node.isDuplicate || node.key.IsEmpty())
     {
         return S_OK;
     }
     if (node.key.isObject)
     {
-        IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, &pRow->pKeyObject));
-        pRow->keyType = wf::PropertyType_OtherType;
+        IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, &pRow->KeyObject));
         return S_OK;
     }
-    if (node.key.type == wf::PropertyType_String)
-    {
-        IFC_RETURN(::WindowsCreateString(node.key.text.c_str(), static_cast<UINT32>(node.key.text.size()), &pRow->keyText));
-    }
-    pRow->keyType = node.key.type;
-    pRow->keyBits = node.key.bits;
-    pRow->keyBits2 = node.key.bits2;
+    IFC_RETURN(FormatNodeKey(node.key, &pRow->KeyText));
     return S_OK;
 }
-
 bool HierarchyStore::TryGetPosition(NodeId owner, _In_ CollectionViewNode* pNode, _Out_ UINT* pPosition)
 {
     *pPosition = 0;
@@ -1875,7 +1958,7 @@ _Check_return_ HRESULT HierarchyStore::NotifyHasChildrenChanged(NodeId owner, co
             const UINT position = PositionOf(owner);
             if (position < KeptCount(nodes[owner].parent))
             {
-                spList->RaiseHasChildrenChanged(position);
+                IFC_RETURN(spList->RaiseHasChildrenChanged(position));
             }
         }
     }
