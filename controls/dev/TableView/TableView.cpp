@@ -3043,25 +3043,27 @@ void TableView::RefreshRowHierarchyState(winrt::TableViewRow const& row, int32_t
         return;
     }
 
+    auto const rowImpl = winrt::get_self<TableViewRow>(row);
+
+    // Ask the source whether it is a tree: a leaf root (Level 1, not expandable) looks like a
+    // grouped data row but must still reserve chevron width. Flat and grouped rows carry no tree
+    // state, so their row info (for grouped rows, a scan of the headers after a change) is not read.
+    const bool isHierarchicalRow =
+        m_tableViewSourceRowMetadata && m_tableViewSourceRowMetadata->IsHierarchicalSource();
+
     TableViewRowInfo rowInfo{};
     // Use only data-row metadata: a recycled row can be re-prepared at an index that just became
     // a group header (same guard as PrepareGroupHeaderElement).
-    const bool hasRowInfo =
+    const bool hasRowInfo = isHierarchicalRow &&
         TryGetRowInfo(index, rowInfo) && rowInfo.Kind == TableViewRowKind::Data;
-
-    auto const rowImpl = winrt::get_self<TableViewRow>(row);
     if (!hasRowInfo)
     {
         rowImpl->SetHierarchyStateInternal(0, false, false);
         return;
     }
 
-    // Ask the source whether it is a tree: a leaf root (Level 1, not expandable) looks like a
-    // grouped data row but must still reserve chevron width.
-    const bool isHierarchicalRow =
-        m_tableViewSourceRowMetadata && m_tableViewSourceRowMetadata->IsHierarchicalSource();
     rowImpl->SetHierarchyStateInternal(
-        isHierarchicalRow ? (std::max)(1, rowInfo.Level) : 0,
+        (std::max)(1, rowInfo.Level),
         rowInfo.IsExpandable,
         rowInfo.IsExpanded);
 }
