@@ -73,6 +73,10 @@ bool ElementSoundPlayerTests::ClassSetup()
 bool ElementSoundPlayerTests::TestSetup()
 {
     TestServices::WindowHelper->InitializeXaml();
+    // A test that failed before clearing the playing-sound hook leaves it set in the test infrastructure. Clear it
+    // here, while the new XAML core has no sound worker yet: clearing it while a worker runs can race with the worker
+    // invoking it.
+    TestServices::WindowHelper->SetPlayingSoundNodeCallback(nullptr);
     return true;
 }
 
@@ -445,12 +449,10 @@ void ElementSoundPlayerTests::SoundNodeCallbackAndShutdownWithActiveWorker()
     };
     auto played = std::make_shared<PlayedSounds>();
 
-    auto clearHook = wil::scope_exit([]()
-    {
-        TestServices::WindowHelper->SetPlayingSoundNodeCallback(nullptr);
-    });
-
-    // The hook is set before the sound worker exists, so the worker receives it when it is created.
+    // The hook is set before the sound worker exists, so the worker receives it when it is created. It is cleared only
+    // once that worker is gone (after ShutdownXaml below, or in TestSetup of the next test if this one fails): the
+    // worker invokes the hook under a shared lock that the hook setter doesn't take, and Sleep/WaitForIdle don't
+    // synchronize with the worker, so clearing it while the worker runs could race with an invocation.
     TestServices::WindowHelper->SetPlayingSoundNodeCallback(ref new test_infra::PlayingSoundNodeCallback(
         [played](xaml::ElementSoundKind sound, bool isSpatialAudio, float, float, float, double volume)
     {
@@ -486,10 +488,6 @@ void ElementSoundPlayerTests::SoundNodeCallbackAndShutdownWithActiveWorker()
         TestServices::WindowHelper->WaitForIdle();
     }
 
-    // Clearing the hook while the worker is running.
-    TestServices::WindowHelper->SetPlayingSoundNodeCallback(nullptr);
-    clearHook.release();
-
     RunOnUIThread([]()
     {
         VERIFY_ARE_EQUAL(xaml::ElementSoundPlayerState::On, xaml::ElementSoundPlayer::State);
@@ -513,6 +511,9 @@ void ElementSoundPlayerTests::SoundNodeCallbackAndShutdownWithActiveWorker()
     // audio graph. The next XAML core starts with the default player settings.
     TestServices::WindowHelper->ShutdownXaml();
     TestServices::WindowHelper->InitializeXaml();
+
+    // The worker is gone and the new core has none yet, so the hook can be cleared without racing an invocation.
+    TestServices::WindowHelper->SetPlayingSoundNodeCallback(nullptr);
 
     RunOnUIThread([]()
     {
