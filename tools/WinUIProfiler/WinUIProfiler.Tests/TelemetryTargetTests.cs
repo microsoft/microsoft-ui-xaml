@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using WinUIProfiler.Cli;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Storage;
@@ -61,8 +63,39 @@ internal static class TelemetryTargetTests
             }
         }
 
+        // The app of a session file is read only for the usage event, so a file another connection holds locked names no
+        // app at once instead of waiting out SQLite's 30-second lock timeout when the command ends.
+        var locked = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-UsageTarget-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            using (var writer = SessionWriter.Create(locked, new(42, "WinUIGallery", DateTime.FromFileTimeUtc(100), 1000, 0,
+                SessionCoverage.Trace)))
+            {
+                writer.Process(1, new(1, 1, 42, 7, XamlProvider.Xaml, true, "Event", 0, []));
+            }
+
+            using var holder = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = locked, Pooling = false }.ToString());
+            holder.Open();
+            using (var exclusive = holder.CreateCommand())
+            {
+                exclusive.CommandText = "BEGIN EXCLUSIVE";
+                exclusive.ExecuteNonQuery();
+            }
+
+            var elapsed = Stopwatch.StartNew();
+            var app = TelemetryTarget.ForSessionFile(locked);
+            Expect(app == "unknown" && elapsed.Elapsed < TimeSpan.FromSeconds(10),
+                $"A locked session file must name no app without waiting out the lock: {app} after {elapsed.Elapsed}.");
+        }
+        finally
+        {
+            foreach (var file in new[] { locked, locked + "-journal", locked + "-wal", locked + "-shm" }) File.Delete(file);
+        }
+
         Console.WriteLine("Passed: usage events name a trace's process or a live app's executable only when it is a known " +
-            "Microsoft app, and CLI commands report the session file they read and its app.");
+            "Microsoft app, CLI commands report the session file they read and its app, and a locked session file names " +
+            "no app without delay.");
     }
 
     private static void Expect(bool condition, string message)

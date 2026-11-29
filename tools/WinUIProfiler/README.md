@@ -1774,7 +1774,7 @@ a random install ID kept in `%LOCALAPPDATA%\WinUITools\install-id`:
 | --- | --- | --- |
 | `Profiler.SessionStarted` | A connection, a trace reading or an opened session file starts | Online or offline, and the target app |
 | `Profiler.SessionEnded` | It ends | Completed, cancelled or failed, and its duration |
-| `Profiler.ViewOpened` | The user first opens a tab, for a live app and for a trace or session file | The tab, and whether it shows a live app or a trace or session file |
+| `Profiler.ViewOpened` | The user first opens a tab | The tab |
 | `Profiler.CliCommand` | A CLI command ends | The command, its outcome and duration, and what it read (a trace, a session file or a live app) with the target app |
 | `Profiler.McpToolCall` | An MCP tool call ends | The tool, its outcome and duration, and the target app of the session file it read |
 

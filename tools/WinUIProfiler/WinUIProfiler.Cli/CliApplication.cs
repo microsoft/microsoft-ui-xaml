@@ -447,9 +447,11 @@ internal static partial class CliApplication
             return options;
         }
 
+        // The last creation the trace reports before the process's first event is the process's; an earlier one had the
+        // reused ID before it.
         string? name = null;
         usage.App = () => TelemetryTarget.ForProcessName(name);
-        return options with { ProcessStarted = start => name ??= start.Name };
+        return options with { ProcessStarted = start => name = start.Name };
     }
 
     // A session file holds one process; --pid, if given, must be that process.

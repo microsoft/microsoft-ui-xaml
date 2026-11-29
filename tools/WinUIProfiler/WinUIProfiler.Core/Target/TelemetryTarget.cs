@@ -79,7 +79,9 @@ public static class TelemetryTarget
     {
         try
         {
-            return ForProcessName(SessionFile.ReadProcessName(path));
+            // Read only for the usage event, so a file another process holds locked names no app instead of holding up
+            // the command's end.
+            return ForProcessName(SessionFile.ReadProcessName(path, lockTimeoutSeconds: 1));
         }
         catch (Exception)
         {

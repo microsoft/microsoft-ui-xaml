@@ -89,10 +89,11 @@ public static partial class SessionFile
         return ReadSession(connection, null).Info;
     }
 
-    // The recorded process's name, without the counts ReadInfo computes, which scan a large file.
-    public static string? ReadProcessName(string path)
+    // The recorded process's name, without the counts ReadInfo computes, which scan a large file. Each statement waits at
+    // most lockTimeoutSeconds for another connection's lock.
+    public static string? ReadProcessName(string path, int lockTimeoutSeconds = 30)
     {
-        using var connection = Open(path);
+        using var connection = Open(path, lockTimeoutSeconds: lockTimeoutSeconds);
         using var command = Command(connection, null, "SELECT ProcessName FROM SessionInfo");
         var name = command.ExecuteScalar();
         SessionQueries.Report(command, name is null ? 0 : 1);
@@ -688,8 +689,10 @@ public static partial class SessionFile
         return command;
     }
 
-    // Event reads do not open the potentially large CPU database. CPU reads attach it on demand.
-    internal static SqliteConnection Open(string path, bool includeCpu = false, SqliteOpenMode mode = SqliteOpenMode.ReadOnly)
+    // Event reads do not open the potentially large CPU database. CPU reads attach it on demand. Each statement waits at
+    // most lockTimeoutSeconds for another connection's lock, SQLite's 30 seconds unless given.
+    internal static SqliteConnection Open(string path, bool includeCpu = false, SqliteOpenMode mode = SqliteOpenMode.ReadOnly,
+        int lockTimeoutSeconds = 30)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         if (!File.Exists(path))
@@ -701,7 +704,8 @@ public static partial class SessionFile
         {
             DataSource = path,
             Mode = mode,
-            Pooling = false
+            Pooling = false,
+            DefaultTimeout = lockTimeoutSeconds
         }.ToString());
         try
         {
