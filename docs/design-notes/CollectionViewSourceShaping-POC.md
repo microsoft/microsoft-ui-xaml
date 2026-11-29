@@ -822,9 +822,11 @@ whether to draw a chevron without making the `Children` list (a consumer of an a
 `NodeFromItem` uses an identity index built on its first call, so none of them makes other node objects. One source change
 publishes at most 64 rows of fine-grained flat-list changes; once its running total passes 64, the rest is one `Reset`
 (so a consumer may see some inserts, then the `Reset`). For TableView, a node list also implements a private interface
-(`ICollectionViewNodeRows`, which TableView declares as `TableViewNodeRows::IRows`): it reads a range of the list's nodes
-as rows (item, unboxed key, `HasChildren`, `IsContext`) without making node objects, and reports a node's `HasChildren`
-change to the handlers of the list the node is in.
+(`ICollectionViewNodeRows`, declared once in the private COM IDL
+`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnoderows-private.idl`, which TableView includes): it reads a
+range of the list's nodes as rows (item, the key as the framework formats it, `HasChildren`, `IsContext`) without
+making node objects, formats any key the same way (`FormatKey`, so TableView has one key encoder per view), and reports
+a node's `HasChildren` change to the handlers of the list the node is in.
 
 TableView (`TableViewRowFlattener_Tree.cpp`) shows `CollectionNodes` and the children of each expanded node, follows
 those lists' changes as row splices (a splice of more than 64 rows is published as one `Reset`), and keeps expansion
@@ -1052,6 +1054,10 @@ and `BenchTeardown` on fre and chk):
 
 ## Known risks
 
+- **Private framework/TableView ABI.** `ICollectionViewNodeRows` and `ICollectionViewNodeRowsHandler`
+  (`microsoft.ui.xaml.collectionviewnoderows-private.idl`) are not for third parties and are not in the SDK. Change the
+  IIDs on any change to them or to `CollectionViewNodeRow`. TableView keeps its per-node path for a list that does not
+  answer them (an app's view) or that does not take its handler, so the interface can be withdrawn without breaking it.
 - **Stable XBF indexes across the PR stack.** The hierarchy types and properties take stable XBF indexes 989/990 and
   2492–2494, appended after the base PR's. They are append-only and persist in app `.xbf`: on a rebase onto a `main`
   where another change took those values, they must be appended again after the new last index (regenerate, then
