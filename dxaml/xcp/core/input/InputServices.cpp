@@ -12875,11 +12875,14 @@ CInputServices::BringIntoViewport(
                 hr = pDirectManipulationService->BringIntoViewport(pViewport, bounds, fAnimate);
                 if (hr == HRESULT_FROM_WIN32(ERROR_INVALID_STATE))
                 {
-                    // The view could not be changed. Like the other early exits in this method, *pfHandled stays FALSE.
+                    // DManip did not change the view. Continue as when it takes no action, so *pfHandled stays FALSE
+                    // and the configuration that was active before a non-animated call is restored below.
                     hr = S_OK;
-                    goto Cleanup;
                 }
-                IFC(hr);
+                else
+                {
+                    IFC(hr);
+                }
             }
 
             IFC(pDirectManipulationService->GetViewportStatus(pViewport, newStatus));
