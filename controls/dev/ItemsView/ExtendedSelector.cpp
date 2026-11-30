@@ -4,6 +4,8 @@
 #include "pch.h"
 #include "common.h"
 #include "ExtendedSelector.h"
+#include "SelectionNode.h"
+#include "SelectionModel.h"
 
 ExtendedSelector::ExtendedSelector()
 {
@@ -43,11 +45,22 @@ void ExtendedSelector::OnInteractedAction(winrt::IndexPath const &index, bool ct
     }
     else
     {
-        // Only clear selection if interacting with a different item.
         if (!IsSelected(index))
         {
             selectionModel.ClearSelection();
             selectionModel.SelectAt(index);
+        }
+        else if (selectionModel.SelectedIndices().Size() > 1)
+        {
+            // Deselect all other items with a single SelectionChanged notification so the clicked item
+            // remains selected throughout and does not raise spurious UIA selection events.
+            winrt::get_self<SelectionModel>(selectionModel)->ClearSelection(false, false);
+            selectionModel.SelectAt(index);
+        }
+        else
+        {
+            // The clicked item is the only selected item: keep the selection and make it the anchor for Shift-based range selection.
+            selectionModel.AnchorIndex(index);
         }
     }
 }
