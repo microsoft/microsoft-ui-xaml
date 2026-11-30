@@ -16,6 +16,10 @@
 
 #include "precomp.h"
 #include "InputServices.h"
+#include "DependencyObjectTraits.g.h"
+#include "DOPointerCast.h"
+#include "Popup.h"
+#include "UIElement.h"
 #include "PointerAnimationUsingKeyFrames.h"
 #include "DirectManipulationServiceSharedState.h"
 #include "XboxUtility.h"
@@ -53,6 +57,33 @@
 
 using namespace DirectUI;
 using namespace Focus;
+
+CUIElementHitTestDisabler::CUIElementHitTestDisabler(_In_ CUIElement *uiElement)
+    : m_uiElement(uiElement)
+{
+    if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
+    {
+        popupRoot->SetIsRootHitTestingSuppressed(true);
+    }
+    else
+    {
+        m_uiElement->SetIsHitTestingSuppressed(true);
+    }
+}
+
+CUIElementHitTestDisabler::~CUIElementHitTestDisabler()
+{
+    if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
+    {
+        popupRoot->SetIsRootHitTestingSuppressed(false);
+    }
+    else
+    {
+        m_uiElement->SetIsHitTestingSuppressed(false);
+    }
+
+    m_uiElement = nullptr;
+}
 
 // Define as 1 (i.e. XCP_TRACE_OUTPUT_MSG) to get DirectManipulation debug outputs, and 0 otherwise
 #define DMIM_DBG 0

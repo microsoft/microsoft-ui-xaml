@@ -1689,32 +1689,8 @@ private:
 class CUIElementHitTestDisabler final
 {
 public:
-    CUIElementHitTestDisabler(_In_ CUIElement *uiElement)
-        : m_uiElement(uiElement)
-    {
-        if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
-        {
-            popupRoot->SetIsRootHitTestingSuppressed(true);
-        }
-        else
-        {
-            m_uiElement->SetIsHitTestingSuppressed(true);
-        }
-    }
-
-    ~CUIElementHitTestDisabler()
-    {
-        if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
-        {
-            popupRoot->SetIsRootHitTestingSuppressed(false);
-        }
-        else
-        {
-            m_uiElement->SetIsHitTestingSuppressed(false);
-        }
-
-        m_uiElement = nullptr;
-    }
+    CUIElementHitTestDisabler(_In_ CUIElement *uiElement);
+    ~CUIElementHitTestDisabler();
 
 private:
     xref_ptr<CUIElement> m_uiElement;
