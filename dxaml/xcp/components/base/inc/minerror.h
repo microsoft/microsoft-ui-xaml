@@ -49,8 +49,8 @@ void __stdcall FailFastWithStowedExceptions(HRESULT hrError, ULONG cStowedExcept
 // Do not use this to fail-fast when an error originated in app code.
 #define XAML_FAIL_FAST() \
     do { \
-        PSTOWED_EXCEPTION_INFORMATION_V2* ppStowedExceptions; \
-        unsigned int cStowedExceptions; \
+        PSTOWED_EXCEPTION_INFORMATION_V2* ppStowedExceptions = nullptr; \
+        unsigned int cStowedExceptions = 0; \
         TraceForFailFast(E_UNEXPECTED); \
         OnNewFailureEncountered(E_UNEXPECTED, nullptr, nullptr); \
         GetStowedExceptionsForFailFast(&ppStowedExceptions, &cStowedExceptions); \
