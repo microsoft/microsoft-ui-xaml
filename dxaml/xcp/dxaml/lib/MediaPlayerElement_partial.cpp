@@ -321,6 +321,8 @@ MediaPlayerElement::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             UpdatePosterImageVisibility();
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
