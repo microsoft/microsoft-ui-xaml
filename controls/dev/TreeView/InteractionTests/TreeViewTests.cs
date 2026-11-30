@@ -355,6 +355,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 ClickButton("GetSelected");
                 Verify.AreEqual("Selected: Root.0", ReadResult());
 
+                if (isContentMode)
+                {
+                    Log.Comment("A visible chevron still expands when only the recycled container retains unrealized children.");
+                    ClickButton("SetRoot1RetainedContainerState");
+                    Verify.AreEqual("Container: True; Node: False", ReadResult());
+                    InputHelper.LeftClick(lazyNode, childChevronX, lazyNode.BoundingRectangle.Height / 2);
+                    Verify.AreEqual("Expanding Raised", ReadResult());
+                    ClickButton("GetSelected");
+                    Verify.AreEqual("Selected: Root.0", ReadResult());
+                }
+
                 Log.Comment("The parent chevron can still collapse its children.");
                 InputHelper.LeftClick(root, rootChevronX, root.BoundingRectangle.Height / 2);
                 ClickButton("GetItemCount");

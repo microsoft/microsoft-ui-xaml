@@ -674,6 +674,21 @@ namespace MUXControlsTestApp
             }
         }
 
+        private void SetRoot1RetainedContainerState_Click(object sender, RoutedEventArgs e)
+        {
+            var node = ContentModeTestTreeView.RootNodes[0].Children[1];
+            var container = (TreeViewItem)ContentModeTestTreeView.ContainerFromNode(node);
+            node.IsExpanded = false;
+
+            // Recreate the state after reuse without depending on deferred-clear/scroll timing:
+            // the container retains its lazy-child flag, but the new node has not received it.
+            container.HasUnrealizedChildren = true;
+            node.HasUnrealizedChildren = false;
+            // Container preparation shows the chevron based on the retained container flag.
+            container.GlyphOpacity = 1;
+            Results.Text = $"Container: {container.HasUnrealizedChildren}; Node: {node.HasChildren}";
+        }
+
         private void SetupDragDropHandlersForApiTest_Click(object sender, RoutedEventArgs e)
         {
             TestTreeView.Height = 200;
