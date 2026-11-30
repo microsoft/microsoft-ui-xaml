@@ -47,22 +47,34 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
     internal sealed class ExpectedFailure
     {
         public ExpectedFailure(string sweep, Type exceptionType, int hresult, string reason)
+            : this(sweep, hresult, reason)
+        {
+            ExceptionType = exceptionType ?? throw new ArgumentNullException(nameof(exceptionType));
+        }
+
+        private ExpectedFailure(string sweep, int hresult, string reason)
         {
             Sweep = sweep ?? throw new ArgumentNullException(nameof(sweep));
-            ExceptionType = exceptionType ?? throw new ArgumentNullException(nameof(exceptionType));
             HResult = hresult;
             Reason = reason;
         }
 
+        // For failures whose exception type isn't public API, so only the HRESULT can be checked.
+        public static ExpectedFailure ForHResult(string sweep, int hresult, string reason) => new ExpectedFailure(sweep, hresult, reason);
+
         // The SweepCategory that must exercise this entry.
         public string Sweep { get; }
+        // Null when only the HRESULT is checked.
         public Type ExceptionType { get; }
         public int HResult { get; }
         public string Reason { get; }
 
-        public bool Matches(Exception error) => error != null && error.GetType() == ExceptionType && error.HResult == HResult;
+        public bool Matches(Exception error) =>
+            error != null && (ExceptionType == null || error.GetType() == ExceptionType) && error.HResult == HResult;
 
-        public override string ToString() => $"{ExceptionType.Name} 0x{HResult:X8} ({Reason})";
+        public override string ToString() => ExceptionType == null
+            ? $"0x{HResult:X8} ({Reason})"
+            : $"{ExceptionType.Name} 0x{HResult:X8} ({Reason})";
     }
 
     // The exact outcome of writing one specific distinct sample to a property when the product does not simply store
@@ -466,8 +478,8 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 "ImeOff", "ImeOn", "NavigationAccept", "NavigationCancel", "NavigationDown", "NavigationLeft", "NavigationMenu",
                 "NavigationRight", "NavigationUp", "NavigationView", "Refresh", "Search", "Stop" })
             {
-                failures[OperationKey("Microsoft.UI.Xaml.Input.KeyboardAccelerator.Key=" + keyName, SweepOperation.Parse)] = new ExpectedFailure(
-                    SweepCategory.EnumTextConversion, typeof(Microsoft.UI.Xaml.Markup.XamlParseException), InspectableAbiHelper.E_XAMLPARSEFAILED, "PC-6: VirtualKey name missing from the XAML enum value table.");
+                failures[OperationKey("Microsoft.UI.Xaml.Input.KeyboardAccelerator.Key=" + keyName, SweepOperation.Parse)] = XamlParseFailure(
+                    SweepCategory.EnumTextConversion, "PC-6: VirtualKey name missing from the XAML enum value table.");
             }
 
             // PC-9: Typography attached properties set on the sweep's DependencyObject target cannot be cleared
@@ -489,9 +501,8 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             // regular XAML parse error.
             foreach (string rootType in new[] { "Microsoft.UI.Xaml.Automation.Peers.AutomationPeerAnnotation", "Microsoft.UI.Xaml.Printing.PrintDocument" })
             {
-                failures[OperationKey(rootType + " object element", SweepOperation.Parse)] = new ExpectedFailure(
-                    SweepCategory.ParserObjectElements, typeof(Microsoft.UI.Xaml.Markup.XamlParseException), InspectableAbiHelper.E_XAMLPARSEFAILED,
-                    "Observed: not creatable as a standalone XamlReader.Load root object.");
+                failures[OperationKey(rootType + " object element", SweepOperation.Parse)] = XamlParseFailure(
+                    SweepCategory.ParserObjectElements, "Observed: not creatable as a standalone XamlReader.Load root object.");
             }
 
             // PC-11: loading these classes as the XamlReader.Load root lets a native structured exception (E_FAIL) escape
@@ -507,6 +518,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             AddInstancePropertyFailures(failures);
             return failures;
         }
+
+        // CsWinRT 3.0 throws E_XAMLPARSEFAILED as an internal WinRT.Runtime exception type, so only the HRESULT is checked there.
+        private static ExpectedFailure XamlParseFailure(string sweep, string reason) =>
+#if CSWINRT3_0
+            ExpectedFailure.ForHResult(sweep, InspectableAbiHelper.E_XAMLPARSEFAILED, reason);
+#else
+            new ExpectedFailure(sweep, typeof(Microsoft.UI.Xaml.Markup.XamlParseException), InspectableAbiHelper.E_XAMLPARSEFAILED, reason);
+#endif
 
         // Observed on WinUiTestVM1 (validation attempt 8b) in the instance property sweep, each with exactly this exception
         // type and HRESULT on a default-constructed, detached instance.
