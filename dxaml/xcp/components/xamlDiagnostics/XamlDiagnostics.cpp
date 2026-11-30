@@ -117,6 +117,7 @@ XamlDiagnostics::Launch(
 
     CLSID clsId;
     HINSTANCE hTap = nullptr;
+    GetClassObjectMethod getClassObject = nullptr;
 
     wrl::ComPtr<IClassFactory> spFactory;
     wrl::ComPtr<IObjectWithSite> spSite;
@@ -138,7 +139,7 @@ XamlDiagnostics::Launch(
 
     IFC(CLSIDFromString(clsIdStr.c_str(), &clsId));
 
-    auto getClassObject = reinterpret_cast<GetClassObjectMethod>(GetProcAddress(hTap, "DllGetClassObject"));
+    getClassObject = reinterpret_cast<GetClassObjectMethod>(GetProcAddress(hTap, "DllGetClassObject"));
     IFC(getClassObject(clsId, IID_IClassFactory, &spFactory));
 
     IFC(spFactory->CreateInstance(nullptr, __uuidof(IObjectWithSite), reinterpret_cast<void**>(spSite.GetAddressOf())));
