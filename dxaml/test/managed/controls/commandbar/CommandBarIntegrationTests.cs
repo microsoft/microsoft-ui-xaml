@@ -17,11 +17,9 @@ using ICommand = System.Windows.Input.ICommand;
 
 namespace Microsoft.UI.Xaml.Tests.Controls
 {
-    public sealed class HeavyViewModel
+    public sealed class CommandViewModel
     {
-        private readonly byte[] m_heavyPayload = new byte[1024 * 1024 * 10];
-
-        public HeavyViewModel()
+        public CommandViewModel()
         {
             LeakingCommand = new DelegateCommand(Leak);
         }
@@ -30,7 +28,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
 
         public void Leak()
         {
-            // ICommand is held by XAML, it holds Action, Action holds HeavyViewModel
+            // ICommand is held by XAML, it holds Action, Action holds CommandViewModel
         }
     }
 
@@ -85,12 +83,14 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         [TestProperty("Hosting:Mode", "WPF")]
         public void DoesNotLeakViewModelWithCommandBinding()
         {
-            var memoryBefore = GC.GetTotalMemory(true) / (1024 * 1024);
+            // Check the view model directly; process memory also grows from one-time runtime caches.
+            WeakReference viewModelWeakRef = null;
 
-            // Use a separate function scope to ensure that the HeavyViewModel is available for GC.
+            // Use a separate function scope to ensure that the CommandViewModel is available for GC.
             var action = new Action(() =>
             {
-                var viewModel = new HeavyViewModel();
+                var viewModel = new CommandViewModel();
+                viewModelWeakRef = new WeakReference(viewModel);
 
                 // Create our CommandBar and reference our view model via the Command property in one of
                 // its AppBarButtons.
@@ -116,9 +116,23 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             });
             TestServices.WindowHelper.WaitForIdle();
 
-            var memoryAfter = GC.GetTotalMemory(true) / (1024 * 1024);
+            // XAML can take more than one GC to release the view model. A leaked view model
+            // stays rooted no matter how many times we collect, so retrying cannot hide a leak.
+            const int collectionAttempts = 5;
+            for (int attempt = 1; attempt <= collectionAttempts && viewModelWeakRef.IsAlive; attempt++)
+            {
+                TestServices.WindowHelper.WaitForIdle();
 
-            Verify.AreEqual(memoryBefore, memoryAfter);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                TestServices.WindowHelper.WaitForIdle();
+
+                Log.Comment($"Attempt {attempt}: view model {(viewModelWeakRef.IsAlive ? "still alive" : "collected")}.");
+            }
+
+            Verify.IsFalse(viewModelWeakRef.IsAlive, "The view model bound to AppBarButton.Command should be collected.");
         }
 
         [TestMethod]
