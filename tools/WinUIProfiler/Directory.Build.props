@@ -10,5 +10,11 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestorePackagesPath>$(MSBuildThisFileDirectory).packages</RestorePackagesPath>
     <NuGetAudit>true</NuGetAudit>
+    <ProfilerInternalBuild Condition="'$(ProfilerInternalBuild)' == ''">false</ProfilerInternalBuild>
+    <DefineConstants Condition="'$(ProfilerInternalBuild)' == 'true'">$(DefineConstants);PROFILER_INTERNAL_CPA</DefineConstants>
+    <BaseOutputPath Condition="'$(ProfilerInternalBuild)' == 'true'">bin\internal\</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(ProfilerInternalBuild)' == 'true'">obj\internal\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes Condition="'$(ProfilerInternalBuild)' == 'true'">$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <NuGetLockFilePath Condition="'$(ProfilerInternalBuild)' == 'true'">$(MSBuildProjectDirectory)\obj\internal\packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 </Project>
