@@ -1267,7 +1267,7 @@ namespace XWinRT
     //  builtin) in local variables.
     template <
         class T,
-        class LifetimeTraits = wfci_::DefaultLifetimeTraits<T>
+        class LifetimeTraits = ::Windows::Foundation::Collections::Internal::DefaultLifetimeTraits<T>
         >
     class AutoValue
     {
@@ -1408,7 +1408,7 @@ namespace XWinRT
         template<
             class T_abi,
             class T_storage,
-            class LifetimeTraits = wfci_::DefaultLifetimeTraits<T_abi>
+            class LifetimeTraits = ::Windows::Foundation::Collections::Internal::DefaultLifetimeTraits<T_abi>
             >
         class StorageReference : public PresentationReference<T_abi, T_storage, LifetimeTraits>
         {
@@ -1429,7 +1429,7 @@ namespace XWinRT
         template<
             class T_abi,
             class T_storage,
-            class LifetimeTraits = wfci_::DefaultLifetimeTraits<T_abi>
+            class LifetimeTraits = ::Windows::Foundation::Collections::Internal::DefaultLifetimeTraits<T_abi>
             >
         class AbiReference : public PresentationReference<T_storage, T_abi, LifetimeTraits>
         {
@@ -3385,8 +3385,8 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         IFACEMETHODIMP GetMany(_In_  unsigned startIndex, _In_ unsigned capacity, _Out_writes_to_(capacity,*actual) T_abi *value, _Out_ unsigned *actual) override;
 
     private:
-        template<class T, class U>
-        HRESULT _DoWithInvalidationCheck(const T &doFunctor, const U &undoFunctor)
+        template<class DoFunctor, class UndoFunctor>
+        HRESULT _DoWithInvalidationCheck(const DoFunctor &doFunctor, const UndoFunctor &undoFunctor)
         {
             return _checker.Do(_spVector.Get(), doFunctor, undoFunctor);
         }
@@ -3609,8 +3609,8 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
     private:
 
-        template<class T, class U>
-        HRESULT _DoWithInvalidationCheck(const T &doFunctor, const U &undoFunctor)
+        template<class DoFunctor, class UndoFunctor>
+        HRESULT _DoWithInvalidationCheck(const DoFunctor &doFunctor, const UndoFunctor &undoFunctor)
         {
             return _checker.Do(_spVector.Get(), doFunctor, undoFunctor);
         }
@@ -4137,7 +4137,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class EqualityPredicate = DefaultEqualityPredicate<K>,
         class KeyLifetime       = DefaultLifetimeTraits<K>,
         class ValueLifetime     = DefaultLifetimeTraits<V> >
-    class ObservableHashMap WrlSealed : public HashMap <
+    class ObservableHashMap WrlFinal : public HashMap <
             K,
             V,
             Hasher,
