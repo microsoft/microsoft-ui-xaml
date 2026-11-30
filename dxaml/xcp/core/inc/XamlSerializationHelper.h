@@ -5,12 +5,12 @@
 
 #include "XamlBinaryMetadata.h"
 
-#ifndef EXP_CLANG
-    // MSVC happily accepts static template specializations.
-    #define STATIC_SPEC static
-#else
-    // Clang does not and emits a warning.
+#if defined(__clang__)
+    // Clang rejects storage classes on explicit specializations.
     #define STATIC_SPEC
+#else
+    // MSVC requires static on these in-class explicit specializations.
+    #define STATIC_SPEC static
 #endif
 
 namespace XamlBinaryFormatSerializationHelper
@@ -28,7 +28,7 @@ namespace XamlBinaryFormatSerializationHelper
     // SerializeItemToStream() are called by XamlBinaryFormatWriter to serialize the items into stream
     // which then saved into BinaryXaml 
 
-    _Check_return_ static HRESULT SerializeItemToMetadataStream(_In_ const Parser::XamlBinaryFileVersion& source, _In_ IPALStream* pTargetStream)
+    _Check_return_ static inline HRESULT SerializeItemToMetadataStream(_In_ const Parser::XamlBinaryFileVersion& source, _In_ IPALStream* pTargetStream)
     {
         UINT32 cbWritten = 0;
         IFC_RETURN(pTargetStream->Write(&source, sizeof(Parser::XamlBinaryFileVersion), 0, &cbWritten));
@@ -52,7 +52,7 @@ namespace XamlBinaryFormatSerializationHelper
 
     // specialization for xstring_ptr
     template<>
-    _Check_return_ STATIC_SPEC HRESULT SerializeItemToNodeStream(_In_ const xstring_ptr& strItemSource, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pTargetStream)
+    _Check_return_ STATIC_SPEC inline HRESULT SerializeItemToNodeStream(_In_ const xstring_ptr& strItemSource, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pTargetStream)
     {
         UINT32 cch = strItemSource.GetCount();
         IFC_RETURN(SerializeItemToNodeStream(cch, version, pTargetStream));
@@ -65,7 +65,7 @@ namespace XamlBinaryFormatSerializationHelper
         return S_OK;
     }
     template<>
-    _Check_return_ STATIC_SPEC HRESULT SerializeItemToMetadataStream(_In_ const xstring_ptr& strItemSource, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pTargetStream)
+    _Check_return_ STATIC_SPEC inline HRESULT SerializeItemToMetadataStream(_In_ const xstring_ptr& strItemSource, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pTargetStream)
     {
         IFC_RETURN(SerializeItemToNodeStream(strItemSource, version, pTargetStream));
         // For XBFv2_1, we append a null terminator
@@ -79,7 +79,7 @@ namespace XamlBinaryFormatSerializationHelper
     // DeserializeItemFromStream() are called by XamlBinaryFormatReader to deserialize the items into stream
     // which were earlier saved into BinaryXaml 
 
-    _Check_return_ static HRESULT DeserializeItemFromMetadataStream(_Out_ Parser::XamlBinaryFileVersion* pTarget, _In_ IPALStream* pSourceStream)
+    _Check_return_ static inline HRESULT DeserializeItemFromMetadataStream(_Out_ Parser::XamlBinaryFileVersion* pTarget, _In_ IPALStream* pSourceStream)
     {
         UINT32 cbRead = 0;
         IFC_RETURN(pSourceStream->Read(pTarget, sizeof(Parser::XamlBinaryFileVersion), &cbRead));
@@ -102,7 +102,7 @@ namespace XamlBinaryFormatSerializationHelper
     }
     // specialization for xstring_ptr
     template<>
-    _Check_return_ STATIC_SPEC HRESULT DeserializeItemFromNodeStream(_Out_ xstring_ptr* pstrItemTarget, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pSourceStream)
+    _Check_return_ STATIC_SPEC inline HRESULT DeserializeItemFromNodeStream(_Out_ xstring_ptr* pstrItemTarget, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pSourceStream)
     {
         UINT32 cch = 0;
         IFC_RETURN(DeserializeItemFromNodeStream(&cch, version, pSourceStream));
@@ -121,7 +121,7 @@ namespace XamlBinaryFormatSerializationHelper
         return S_OK;
     }
     template<>
-    _Check_return_ STATIC_SPEC HRESULT DeserializeItemFromMetadataStream(_Out_ xstring_ptr* pstrItemTarget, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pSourceStream)
+    _Check_return_ STATIC_SPEC inline HRESULT DeserializeItemFromMetadataStream(_Out_ xstring_ptr* pstrItemTarget, _In_ const Parser::XamlBinaryFileVersion& version, _In_ IPALStream* pSourceStream)
     {
         IFC_RETURN(DeserializeItemFromNodeStream(pstrItemTarget, version, pSourceStream));
         // For XBFv2_1, we append a null terminator
