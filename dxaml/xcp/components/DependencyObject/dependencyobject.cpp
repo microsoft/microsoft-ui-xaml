@@ -550,7 +550,7 @@ CPopup* CDependencyObject::GetFirstAncestorPopup(bool windowedPopupOnly)
 
 namespace AssociativeStorage
 {
-    template <> Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::OffsetLookupTable Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::s_lookupTable;
+    template <> Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::OffsetLookupTable Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::s_lookupTable{};
 }
 
 ASSOCIATIVE_STORAGE_ACCESSORS_IMPL(CDependencyObject, ModifiedValuesList, CDOFields, ModifiedValues);

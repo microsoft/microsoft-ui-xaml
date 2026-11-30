@@ -43,12 +43,12 @@ class RelaxedAlignmentData
         using Type = uint64_t;
     };
 
-    template <size_t Align, size_t Repeat> struct RepeatSelector {};
+    template <size_t UnitAlignment, size_t Repeat> struct RepeatSelector {};
 
-    template <size_t Align>
-    struct RepeatSelector<Align, 1>
+    template <size_t UnitAlignment>
+    struct RepeatSelector<UnitAlignment, 1>
     {
-        using UnitType = typename UnitSelector<Align>::Type;
+        using UnitType = typename UnitSelector<UnitAlignment>::Type;
         using StorageType = UnitType;
 
         static void Set(
@@ -65,10 +65,10 @@ class RelaxedAlignmentData
         }
     };
 
-    template <size_t Align>
-    struct RepeatSelector<Align, 2>
+    template <size_t UnitAlignment>
+    struct RepeatSelector<UnitAlignment, 2>
     {
-        using UnitType = typename UnitSelector<Align>::Type;
+        using UnitType = typename UnitSelector<UnitAlignment>::Type;
         using StorageType = UnitType[2];
 
         static void Set(
@@ -91,10 +91,10 @@ class RelaxedAlignmentData
         }
     };
 
-    template <size_t Align>
-    struct RepeatSelector<Align, 4>
+    template <size_t UnitAlignment>
+    struct RepeatSelector<UnitAlignment, 4>
     {
-        using UnitType = typename UnitSelector<Align>::Type;
+        using UnitType = typename UnitSelector<UnitAlignment>::Type;
         using StorageType = UnitType[4];
 
         static void Set(
@@ -121,10 +121,10 @@ class RelaxedAlignmentData
         }
     };
 
-    template <size_t Align>
-    struct RepeatSelector<Align, 8>
+    template <size_t UnitAlignment>
+    struct RepeatSelector<UnitAlignment, 8>
     {
-        using UnitType = typename UnitSelector<Align>::Type;
+        using UnitType = typename UnitSelector<UnitAlignment>::Type;
         using StorageType = UnitType[8];
 
         static void Set(
