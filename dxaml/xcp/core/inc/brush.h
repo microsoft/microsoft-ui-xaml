@@ -113,9 +113,9 @@ public:
         _Out_      CMILMatrix  *pDeviceToSource
         )
     {
-        (pWorldTransform); // Ignore the parameter.
-        (pRenderBounds);   // Ignore the parameter.
-        (pDeviceToSource); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pWorldTransform);
+        UNREFERENCED_PARAMETER(pRenderBounds);
+        UNREFERENCED_PARAMETER(pDeviceToSource);
         return E_UNEXPECTED;
     }
 
