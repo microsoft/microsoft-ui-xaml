@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Microsoft.Data.Sqlite;
+using System.Collections.Specialized;
+using WinUIProfiler.App.ViewModels;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Storage;
 
@@ -9,6 +11,7 @@ internal static class StoryboardTests
 {
     internal static void Run()
     {
+        CheckRowRefresh();
         var root = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-Storyboards-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         try
@@ -85,6 +88,36 @@ internal static class StoryboardTests
             Check(SessionFile.ReadStoryboards(reordered).Storyboards is
                 [{ State: "Paused", Name: "Latest", BeginObserved: true, FirstMilliseconds: 1, LastMilliseconds: 3 }],
                 "Out-of-order delivery must not replace a later state or label, but may supply a missing Begin.");
+            var lateLifetime = Path.Combine(root, "late-lifetime.sqlite");
+            Write(lateLifetime, Event(3000, 1, 1, "Begin", "Active"),
+                Event(2000, 2, 1, "Begin", "Active"), Event(1000, 3, 1, "Begin", "Active"));
+            Check(SessionFile.ReadStoryboards(lateLifetime, limit: 2) is
+                { Limited: true, Storyboards: [{ StoryboardId: 1 }, { StoryboardId: 2 }] },
+                "A late-arriving older lifetime must not evict a more recently observed lifetime.");
+            var lateUpdate = Path.Combine(root, "late-update.sqlite");
+            Write(lateUpdate, Event(3000, 1, 1, "Begin", "Active"), Event(2000, 2, 1, "Begin", "Active"),
+                Event(1000, 2, 1, "Observed", "Active"), Event(2500, 3, 1, "Begin", "Active"));
+            Check(SessionFile.ReadStoryboards(lateUpdate, limit: 2).Storyboards is
+                [{ StoryboardId: 1 }, { StoryboardId: 3 }],
+                "An older observation of a retained lifetime must not promote it in the retention order.");
+            var carriedCount = Path.Combine(root, "carried-count.sqlite");
+            var firstCount = Event(1000, 1, 1, "Begin", "Active", name: "First", children: 1);
+            var lastCount = Event(2000, 1, 1, "Observed", "Active", name: "Last", children: 2);
+            var destroyed = Event(3000, 1, 1, "Destroyed", "Destroyed");
+            foreach (var order in new[]
+            {
+                new[] { firstCount, destroyed, lastCount },
+                new[] { destroyed, firstCount, lastCount },
+                new[] { lastCount, destroyed, firstCount },
+                new[] { destroyed, lastCount, firstCount }
+            })
+            {
+                Write(carriedCount, order);
+                Check(SessionFile.ReadStoryboards(carriedCount).Storyboards is
+                    [{ State: "Destroyed", ChildCount: 2, Name: "Last", LastMilliseconds: 3000, BeginObserved: true }],
+                    "A placeholder must not give a carried count or label a newer measurement time.");
+                File.Delete(carriedCount);
+            }
             var reentry = Path.Combine(root, "reentry.sqlite");
             Write(reentry, Event(1, 1, 1, "Begin", "Active"), Event(2, 2, 1, "Begin", "Active"),
                 Event(3, 1, 1, "Observed", "Active"));
@@ -134,13 +167,44 @@ internal static class StoryboardTests
     }
 
     private static ProfilerEvent Event(long ms, ulong id, ulong run, string operation, string state,
-        string name = "", bool paused = false, bool independent = false, bool registered = true, ulong address = 0x1234) =>
+        string name = "", bool paused = false, bool independent = false, bool registered = true, ulong address = 0x1234,
+        uint children = 2) =>
         new(1 + ms * 1000, ms, 1, 7, XamlProvider.XamlProfiler, true, "StoryboardActivity", 0,
         [
             new("StoryboardId", id), new("ObjectAddress", address), new("RunId", run), new("Operation", operation),
             new("Name", name), new("State", state), new("IsPaused", paused),
-            new("HasIndependentAnimation", independent), new("IsInTimeManager", registered), new("ChildCount", 2u)
+            new("HasIndependentAnimation", independent), new("IsInTimeManager", registered), new("ChildCount", children)
         ]);
+
+    private static void CheckRowRefresh()
+    {
+        static StoryboardRow Row(ulong id, string state = "Active") =>
+            new(id, $"Storyboard {id}", $"Identity {id}", "1 ms", state, "Flags", "Begin");
+        var rows = new StoryboardRows();
+        rows.Update([Row(1), Row(2)]);
+        var first = rows[0];
+        var second = rows[1];
+        var changes = 0;
+        var updates = 0;
+        rows.CollectionChanged += (_, args) =>
+        {
+            Check(args.Action != NotifyCollectionChangedAction.Reset, "Refreshing must not reset the row collection.");
+            changes++;
+        };
+        second.PropertyChanged += (_, _) => updates++;
+        rows.Update([Row(1), Row(2)]);
+        Check(changes == 0 && updates == 0 && ReferenceEquals(rows[0], first) && ReferenceEquals(rows[1], second),
+            "An unchanged fixed-time refresh must preserve the collection and rows without notifications.");
+        rows.Update([Row(1), Row(2, "Paused")]);
+        Check(changes == 0 && updates == 1 && ReferenceEquals(rows[1], second) && second.State == "Paused"
+            && second.AccessibleName.Contains("Paused", StringComparison.Ordinal),
+            "Changed observations must update the retained row and its accessible label in place.");
+        rows.Update([Row(2, "Paused"), Row(3)]);
+        Check(rows.Count == 2 && ReferenceEquals(rows[0], second) && rows[1].StoryboardId == 3,
+            "Filtering and insertion must preserve surviving row identities.");
+        rows.Update([Row(3), Row(2, "Paused")]);
+        Check(ReferenceEquals(rows[1], second), "Reordering must move rather than replace existing rows.");
+    }
 
     private static void Write(string path, params ProfilerEvent[] events)
     {

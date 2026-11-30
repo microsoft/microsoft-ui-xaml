@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\WinUIProfiler.App\ViewModels\StoryboardRows.cs" Link="ViewModels\StoryboardRows.cs" />
     <Compile Include="..\WinUIProfiler.App\ViewModels\SnapshotViewerViewModel.cs" Link="ViewModels\SnapshotViewerViewModel.cs" />
     <Compile Include="..\WinUIProfiler.App\ViewModels\SnapshotHistoryEntry.cs" Link="ViewModels\SnapshotHistoryEntry.cs" />
     <ProjectReference Include="..\WinUIProfiler.Core\WinUIProfiler.Core.csproj" />

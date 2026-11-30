@@ -32,8 +32,8 @@ public static partial class SessionFile
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 10_000);
 
         using var snapshot = OpenSnapshot(path);
-        var rows = new Dictionary<ulong, LinkedListNode<SessionStoryboard>>();
-        var recent = new LinkedList<SessionStoryboard>();
+        var rows = new Dictionary<ulong, StoryboardObservation>();
+        var recent = new SortedSet<(double Milliseconds, ulong StoryboardId)>();
         long observations = 0;
         var limited = false;
         snapshot.ReadEvents([(XamlProviders.XamlProfiler, "StoryboardActivity")], null, value =>
@@ -45,9 +45,12 @@ public static partial class SessionFile
 
             var next = ReadStoryboard(value);
             observations++;
-            if (rows.TryGetValue(next.StoryboardId, out var node))
+            var observation = new StoryboardObservation(next,
+                next.ChildCount is null ? null : next.LastMilliseconds,
+                next.Name.Length == 0 ? null : next.LastMilliseconds);
+            if (rows.TryGetValue(next.StoryboardId, out var prior))
             {
-                var previous = node.Value;
+                var previous = prior.Row;
                 if (previous.ObjectAddress != next.ObjectAddress)
                 {
                     throw new InvalidDataException("A StoryboardActivity lifetime changed its object address.");
@@ -59,34 +62,46 @@ public static partial class SessionFile
                 if (next.RunId == previous.RunId)
                 {
                     var latest = next.LastMilliseconds < previous.LastMilliseconds ? previous : next;
-                    var earlier = next.LastMilliseconds < previous.LastMilliseconds ? next : previous;
+                    var useCount = observation.ChildCountMilliseconds is { } countTime
+                        && (prior.ChildCountMilliseconds is null || countTime >= prior.ChildCountMilliseconds);
+                    var useName = observation.NameMilliseconds is { } nameTime
+                        && (prior.NameMilliseconds is null || nameTime >= prior.NameMilliseconds);
                     next = latest with
                     {
                         FirstMilliseconds = Math.Min(previous.FirstMilliseconds, next.FirstMilliseconds),
                         BeginObserved = previous.BeginObserved || next.BeginObserved,
                         BeginFailed = previous.BeginFailed || next.BeginFailed,
-                        ChildCount = latest.ChildCount ?? earlier.ChildCount,
-                        Name = latest.Name.Length == 0 ? earlier.Name : latest.Name
+                        ChildCount = useCount ? next.ChildCount : previous.ChildCount,
+                        Name = useName ? next.Name : previous.Name
                     };
+                    observation = new(next,
+                        useCount ? observation.ChildCountMilliseconds : prior.ChildCountMilliseconds,
+                        useName ? observation.NameMilliseconds : prior.NameMilliseconds);
                 }
-                node.Value = next;
-                recent.Remove(node);
-                recent.AddLast(node);
+                recent.Remove((previous.LastMilliseconds, previous.StoryboardId));
             }
             else
             {
                 if (rows.Count == limit)
                 {
-                    rows.Remove(recent.First!.Value.StoryboardId);
-                    recent.RemoveFirst();
                     limited = true;
+                    if ((next.LastMilliseconds, next.StoryboardId).CompareTo(recent.Min) <= 0)
+                    {
+                        return;
+                    }
+                    rows.Remove(recent.Min.StoryboardId);
+                    recent.Remove(recent.Min);
                 }
-                rows.Add(next.StoryboardId, recent.AddLast(next));
             }
+            rows[next.StoryboardId] = observation;
+            recent.Add((next.LastMilliseconds, next.StoryboardId));
         }, cancellationToken);
 
-        return new(snapshot.Info, recent.OrderByDescending(row => row.LastMilliseconds).ToArray(), observations, limited);
+        return new(snapshot.Info, recent.Reverse().Select(key => rows[key.StoryboardId].Row).ToArray(), observations, limited);
     }
+
+    // Carried-forward values retain their own measurement times, not the time of a later placeholder.
+    private sealed record StoryboardObservation(SessionStoryboard Row, double? ChildCountMilliseconds, double? NameMilliseconds);
 
     private static SessionStoryboard ReadStoryboard(ProfilerEvent value)
     {

@@ -16,6 +16,7 @@ public sealed partial class StoryboardsView : UserControl
 {
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
     private readonly DispatcherQueueTimer refreshTimer;
+    private readonly StoryboardRows shownRows = [];
     private SessionSource? source;
     private string? path;
     private int generation;
@@ -27,6 +28,7 @@ public sealed partial class StoryboardsView : UserControl
     public StoryboardsView()
     {
         InitializeComponent();
+        StoryboardList.ItemsSource = shownRows;
         refreshTimer = DispatcherQueue.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(1);
         refreshTimer.Tick += (_, _) => _ = RefreshAsync();
@@ -135,7 +137,7 @@ public sealed partial class StoryboardsView : UserControl
         RefreshButton.IsEnabled = path is not null;
         var rows = snapshot?.Storyboards ?? [];
         var filtered = rows.Where(row => ActiveOnly.IsChecked != true || row.State is "Active" or "Paused").ToArray();
-        StoryboardList.ItemsSource = filtered.Select(row => new StoryboardRow(
+        shownRows.Update(filtered.Select(row => new StoryboardRow(row.StoryboardId,
             row.Name.Length == 0 ? Text("StoryboardsUnnamed") : row.Name,
             Format("StoryboardsIdentityFormat", row.StoryboardId, row.RunId, row.ObjectAddress, row.ThreadId),
             Format("StoryboardsObservedFormat", row.FirstMilliseconds, row.LastMilliseconds),
@@ -145,7 +147,7 @@ public sealed partial class StoryboardsView : UserControl
                 row.ChildCount is { } count ? count.ToString("N0", CultureInfo.CurrentCulture) : Text("StoryboardsUnknown")),
             Format("StoryboardsOperationFormat", Text("StoryboardsOperation" + row.Operation),
                 Text(row.BeginObserved ? "StoryboardsBeginObserved" :
-                    row.BeginFailed ? "StoryboardsOperationBeginFailed" : "StoryboardsBeginMissing")))).ToArray();
+                    row.BeginFailed ? "StoryboardsOperationBeginFailed" : "StoryboardsBeginMissing")))).ToArray());
         Empty.Visibility = filtered.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = Text(snapshot is { Observations: > 0 } ? "StoryboardsFilteredEmpty" : "StoryboardsEmpty");
         Summary.Text = snapshot is null ? "" : Format("StoryboardsSummaryFormat", filtered.Length, snapshot.Observations);
@@ -187,9 +189,4 @@ public sealed partial class StoryboardsView : UserControl
         ReadError.Message = error.Message;
         ReadError.IsOpen = true;
     }
-}
-
-public sealed record StoryboardRow(string Name, string Identity, string Observation, string State, string Flags, string Operation)
-{
-    public string AccessibleName => $"{Name}. {Identity}. {Observation}. {State}. {Flags}. {Operation}";
 }
