@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <WinUIXbfLanguage>@WINUI_XBF_LANGUAGE@</WinUIXbfLanguage>
+    <WinUIXbfLanguageSourceExtension>@WINUI_XBF_LANGUAGE_SOURCE_EXTENSION@</WinUIXbfLanguageSourceExtension>
+    <WinUIXbfRootNamespace>@WINUI_XBF_ROOT_NAMESPACE@</WinUIXbfRootNamespace>
+    <WinUIXbfProjectName>@WINUI_XBF_PROJECT_NAME@</WinUIXbfProjectName>
+    <WinUIXbfTargetPlatformMinVersion>@WINUI_XBF_TARGET_PLATFORM_MIN_VERSION@</WinUIXbfTargetPlatformMinVersion>
+    <WinUIXbfWindowsSdkPath>@WINUI_XBF_WINDOWS_SDK_PATH@</WinUIXbfWindowsSdkPath>
+    <WinUIXbfVCMeta32>@WINUI_XBF_VCMETA32@</WinUIXbfVCMeta32>
+    <WinUIXbfVCMeta64>@WINUI_XBF_VCMETA64@</WinUIXbfVCMeta64>
+    <WinUIXbfPrecompiledHeaderFile>@WINUI_XBF_PRECOMPILED_HEADER@</WinUIXbfPrecompiledHeaderFile>
+    <WinUIXbfSuppressWarnings>@WINUI_XBF_SUPPRESS_WARNINGS@</WinUIXbfSuppressWarnings>
+  </PropertyGroup>
+@WINUI_XBF_PAGE_ITEMS@
+@WINUI_XBF_REFERENCE_ITEMS@
+@WINUI_XBF_REFERENCE_PATH_ITEMS@
+@WINUI_XBF_FINGERPRINT_ITEMS@
+@WINUI_XBF_LOCAL_ASSEMBLY_ITEM@
+</Project>

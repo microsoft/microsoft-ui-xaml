@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project DefaultTargets="Compile" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(WinUIXbfInputs)" />
+  <UsingTask
+      TaskName="Microsoft.UI.Xaml.Markup.Compiler.Tasks.CompileXaml"
+      AssemblyFile="$(WinUIXbfTaskAssembly)" />
+
+  <Target Name="Compile">
+    <MakeDir Directories="$(WinUIXbfOutputPath)" />
+    <CompileXaml
+        LanguageSourceExtension="$(WinUIXbfLanguageSourceExtension)"
+        Language="$(WinUIXbfLanguage)"
+        RootNamespace="$(WinUIXbfRootNamespace)"
+        XamlPages="@(WinUIXbfPage)"
+        ProjectName="$(WinUIXbfProjectName)"
+        IsPass1="True"
+        CodeGenerationControlFlags="NoPageCodeGen;NoTypeInfoCodeGen"
+        ProjectPath="$(MSBuildProjectFullPath)"
+        OutputPath="$(WinUIXbfOutputPath)"
+        OutputType="Library"
+        ReferenceAssemblyPaths="@(WinUIXbfReferencePath)"
+        ReferenceAssemblies="@(WinUIXbfReference)"
+        ForceSharedStateShutdown="False"
+        CompileMode="RealBuildPass1"
+        BuildConfiguration="$(WinUIXbfBuildConfiguration)"
+        XAMLFingerprint="True"
+        UseVCMetaManaged="True"
+        FingerprintIgnorePaths="@(WinUIXbfFingerprintIgnorePath)"
+        SavedStateFile="$(WinUIXbfSavedStateFile)"
+        SuppressWarnings="$(WinUIXbfSuppressWarnings)"
+        TargetPlatformMinVersion="$(WinUIXbfTargetPlatformMinVersion)"
+        WindowsSdkPath="$(WinUIXbfWindowsSdkPath)"
+        VCInstallPath32="$(WinUIXbfVCMeta32)"
+        VCInstallPath64="$(WinUIXbfVCMeta64)"
+        GenXbfPath="$(WinUIXbfGenXbfRoot)"
+        PrecompiledHeaderFile="$(WinUIXbfPrecompiledHeaderFile)" />
+
+    <CompileXaml
+        LanguageSourceExtension="$(WinUIXbfLanguageSourceExtension)"
+        Language="$(WinUIXbfLanguage)"
+        RootNamespace="$(WinUIXbfRootNamespace)"
+        XamlPages="@(WinUIXbfPage)"
+        ProjectName="$(WinUIXbfProjectName)"
+        IsPass1="False"
+        DisableXbfGeneration="False"
+        DisableXbfLineInfo="True"
+        EnableXBindDiagnostics="False"
+        CodeGenerationControlFlags="NoPageCodeGen;NoTypeInfoCodeGen"
+        LocalAssembly="@(WinUIXbfLocalAssembly)"
+        ProjectPath="$(MSBuildProjectFullPath)"
+        OutputPath="$(WinUIXbfOutputPath)"
+        OutputType="Library"
+        ReferenceAssemblyPaths="@(WinUIXbfReferencePath)"
+        ReferenceAssemblies="@(WinUIXbfReference)"
+        ForceSharedStateShutdown="False"
+        CompileMode="RealBuildPass2"
+        BuildConfiguration="$(WinUIXbfBuildConfiguration)"
+        XAMLFingerprint="True"
+        UseVCMetaManaged="True"
+        FingerprintIgnorePaths="@(WinUIXbfFingerprintIgnorePath)"
+        SavedStateFile="$(WinUIXbfSavedStateFile)"
+        SuppressWarnings="$(WinUIXbfSuppressWarnings)"
+        TargetPlatformMinVersion="$(WinUIXbfTargetPlatformMinVersion)"
+        WindowsSdkPath="$(WinUIXbfWindowsSdkPath)"
+        VCInstallPath32="$(WinUIXbfVCMeta32)"
+        VCInstallPath64="$(WinUIXbfVCMeta64)"
+        GenXbfPath="$(WinUIXbfGenXbfRoot)"
+        PrecompiledHeaderFile="$(WinUIXbfPrecompiledHeaderFile)" />
+  </Target>
+</Project>
