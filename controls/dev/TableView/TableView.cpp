@@ -2140,7 +2140,7 @@ void TableView::AdoptItemsSource()
     });
     flattener->SetRowMetadataChangedHandler([weakThis]()
     {
-        if (auto strongThis = weakThis.get())
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
         {
             strongThis->QueueRefreshRealizedRowHierarchyState();
         }
@@ -2280,7 +2280,7 @@ void TableView::UpdateRowHierarchyResetSubscription()
     if (view)
     {
         m_rowHierarchyResetRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForHierarchy });
+            winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForHierarchy });
         m_rowHierarchyResetView = view;
     }
 }
@@ -2289,6 +2289,11 @@ void TableView::OnRowsSourceResetForHierarchy(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     // Reset only: splices restamp via ElementIndexChanged or the toggling verb. A Reset may
     // republish metadata for the same rows (e.g. a collapsed node losing its last child). Flat and
     // grouped rows carry no tree state to republish.
