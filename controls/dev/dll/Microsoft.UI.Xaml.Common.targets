@@ -161,6 +161,7 @@
     <ClInclude Include="..\inc\TypeHelper.h" />
     <ClInclude Include="..\inc\CollectionHelper.h" />
     <ClInclude Include="MUXControlsFactory.h" />
+    <ClInclude Include="pch-base.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="targetver.h" />
     <ClInclude Include="XamlControlsResources.h" />
