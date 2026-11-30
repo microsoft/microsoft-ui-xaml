@@ -143,16 +143,74 @@ public sealed record Order(string OrderNumber, string Customer, string Status);
 
 `HeadersVisibility` controls column-header visibility (`None` or `Column`). Row headers are out of scope, so there are no `Row`/`All` values.
 
-`GridLinesVisibility` controls the body gridlines. The column-header lines (the separators between header cells and the rule under the header) are always drawn, whatever `GridLinesVisibility` is; both paint `TabularSurfaceHeaderSeparatorBrush`, so an app hides them by overriding that resource with `Transparent`. `Density` controls row and cell spacing. Header height matches row height; built-in header and text-cell content is vertically centered.
+`GridLinesVisibility` controls only the body gridlines and defaults to `All`. Column-header dividers and the bottom rule are always present, independently of body gridlines. The trailing column divider is suppressed where it meets the viewport edge, even when the outer frame is hidden.
 
-> **Migrating from earlier previews:** `HeaderGridLinesVisibility` was removed. `GridLinesVisibility` affects only the body lines; to hide the header separators and the rule under the header, override `TabularSurfaceHeaderSeparatorBrush` with `Transparent`.
+Both header strokes paint `TabularSurfaceHeaderSeparatorBrush`; overriding that brush with `Transparent` still hides both. In High Contrast, body and column-header gridlines use `SystemColorGrayTextColor` (the system disabled color), while the outer border retains `SystemColorWindowTextColor`. `Density` controls row and cell spacing. Column-header height matches row height; built-in header and text-cell content is vertically centered.
+
+`Compact`, `Standard`, and `Comfortable` have 24/32/40px minimum row, column-header, and
+section-header heights. Larger text or custom content can grow them. Built-in text is 14px
+at every density; Standard is the default. App metric overrides and column-header font styles take precedence.
+`TableViewCellFontSizeSmall` and `TableViewHeaderFontSizeSmall` customize the
+Compact fonts. Density restamps preserve custom text-column fonts and bindings,
+including the display element saved during editing.
+
+Cell/header control padding is `12,2,12,2`, `12,6,12,6`, or `12,10,12,10`, respectively.
+Generated text uses the literal asymmetric [text-padding resources](#tableviewcolumnheader-class).
+Section-host padding is `4,2,12,2`, `4,6,12,6`, or `4,10,12,10`; its 12px chevron gutter
+and 4px gap put the title 20px from the leading edge.
+Gridlines are overlays within the row slot. Selection and native focus have separate chrome;
+neither changes content layout. Built-in editors account for their border thickness.
+
+`TabularControlsResources` exposes `DefaultTableViewStyle` (Standard), `CompactTableViewStyle`,
+and `ComfortableTableViewStyle`. These styles select only `Density`, retaining the shared default
+template and its theme behavior. A local or bound `Density` value overrides the style setter;
+clearing it restores the style-selected value. Set `Density` directly to combine sizing
+with `BandedTableViewStyle` or `BorderlessTableViewStyle`, or use a derived style:
+
+```xaml
+<Style x:Key="CompactBandedTableViewStyle" TargetType="tabular:TableView"
+       BasedOn="{StaticResource BandedTableViewStyle}">
+    <Setter Property="Density" Value="Compact" />
+</Style>
+```
+
+Density selects size metric resources: Compact uses `Small`, Standard uses `Medium`,
+and Comfortable uses `Large`. Metric resources use these explicit suffixes, for example
+`TableViewRowMinHeightMedium` and `TableViewCellTextPaddingSmall`. Theme-independent
+metrics are defined once outside the theme dictionaries.
+
+Padding metrics require finite, non-negative edges. Invalid padding resource
+overrides emit a diagnostic and use the matching density's defaults. App-set
+header padding takes precedence even when it equals the density's default value.
+
+#### Migrating density metric overrides
+
+The former unsuffixed sizing keys are no longer read. Apps overriding them must
+rename their resource keys to the explicit `Medium` keys to retain their Standard
+density customizations:
+
+| Former resource key | Replacement for Standard density |
+|---|---|
+| `TableViewRowMinHeight` | `TableViewRowMinHeightMedium` |
+| `TableViewCellPadding` | `TableViewCellPaddingMedium` |
+| `TableViewHeaderCellPadding` | `TableViewHeaderCellPaddingMedium` |
+| `TableViewGroupHeaderPadding` | `TableViewGroupHeaderPaddingMedium` |
+
+Use the corresponding `Small` or `Large` keys to customize Compact or Comfortable
+density. An override applies only to its matching density; define all three keys
+when the customization should apply at every density.
+This migration does not apply to `TableViewCellFontSize` or
+`TableViewHeaderFontSize`: those unsuffixed typography keys remain supported for
+Standard and Comfortable, with the `Small` font-size keys used for Compact.
+
+### Density example
 
 ```xaml
 <tabular:TableView
     ItemsSource="{x:Bind People}"
     HeadersVisibility="Column"
     GridLinesVisibility="Horizontal"
-    Density="Compact"
+    Density="Standard"
     RowBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
     AlternatingRowBackground="{ThemeResource SubtleFillColorSecondaryBrush}">
     <tabular:TableView.Columns>
@@ -168,8 +226,24 @@ using Microsoft.UI.Xaml.Controls.Tabular;
 
 PeopleTable.HeadersVisibility = TableViewHeadersVisibility.Column;
 PeopleTable.GridLinesVisibility = TableViewGridLinesVisibility.Horizontal;
-PeopleTable.Density = TableViewDensity.Compact;
+PeopleTable.Density = TableViewDensity.Standard;
 ```
+
+### Banded rows
+
+`TabularControlsResources` exposes `BandedTableViewStyle`, an opt-in alternating-backplate variant:
+
+```xml
+<tabular:TableView Style="{StaticResource BandedTableViewStyle}" />
+```
+
+It sets only `AlternatingRowBackground` to `TabularSurfaceRowBackgroundAlternatingBrush`:
+Subtle/Tertiary in Light/Dark, Window in High Contrast. Banding and interaction fills share
+`TableViewSelectionIndicatorMargin` and the row's corner radius, so hover changes color, not geometry.
+
+The default table remains unbanded. Set `RowBackground` or `AlternatingRowBackground` directly, override
+the banding brush, or derive a style `BasedOn="{StaticResource BandedTableViewStyle}"` to customize it.
+The variant can be combined with `StrongTableViewColumnHeaderStyle`.
 
 ### Theme customization
 
@@ -181,9 +255,50 @@ Override the named `TabularSurface*` brush keys to customize colors. To restyle 
 beyond their brushes (typography, padding, the template), set `ColumnHeaderStyle`. Low-level Fluent color-token
 overrides no longer flow through the removed default-style brush fallbacks.
 
+The outer border uses `DividerStrokeColorDefault` in Light/Dark and `SystemColorWindowTextColor` in
+High Contrast. To hide it in Light/Dark while preserving the High Contrast frame, use:
+
+```xml
+<tabular:TableView Style="{StaticResource BorderlessTableViewStyle}" />
+```
+
+`BorderlessTableViewStyle` sets only `BorderBrush` to `TabularSurfaceBorderlessOuterBorderBrush`:
+transparent in Light/Dark, WindowText in High Contrast. The 1px layout inset is retained.
+To combine it with banding, derive from `BandedTableViewStyle` and set that brush.
+A literal `BorderBrush="Transparent"` hides the frame in every theme.
+
+Row and section separators are suppressed where they meet the visible outer frame.
+Rows ending above empty space, or with a hidden frame, retain their separator.
+
 Override `TabularSurfaceSelectionIndicatorDisabledBrush` and `TabularSurfaceRowForegroundDisabledBrush`
 independently to customize the disabled-selected indicator and disabled row text.
-By default, the disabled-selected indicator uses disabled-text colors rather than the accent color.
+By default, the disabled-selected indicator uses the theme's `AccentFillColorDisabled`
+value rather than the accent or disabled-text color. Selected-disabled rows retain a
+`SubtleFillColorSecondary` backplate through `TabularSurfaceRowBackgroundSelectedDisabledBrush`;
+unselected-disabled rows remain transparent. High Contrast retains a system window background
+and gray-text outline and foreground for both disabled states.
+The selection indicator is a 1px rounded row outline, separate from native keyboard focus.
+
+Section headers are transparent at rest in Light/Dark, with row-like hover/pressed fills.
+High Contrast uses ButtonText on ButtonFace at rest, HighlightText on Highlight for interaction,
+and GrayText on ButtonFace when disabled.
+
+Section headers show a full-width bottom divider whenever body `GridLinesVisibility` is `All`,
+`Horizontal`, or `Vertical`; `None` hides it. Column-header gridlines remain visible independently.
+The divider is an overlay and does not change section-header height.
+
+Section text is regular by default. To opt into semibold title/count text without changing colors,
+apply `StrongTableViewGroupHeaderStyle` through a scoped implicit style:
+
+```xaml
+<tabular:TableView.Resources>
+    <Style TargetType="tabular:TableViewGroupHeader"
+           BasedOn="{StaticResource StrongTableViewGroupHeaderStyle}" />
+</tabular:TableView.Resources>
+```
+
+The strong section style changes only weight and is independent of column-header styling.
+Titles, counts, and chevrons retain the section foreground and High Contrast state pairing.
 
 The default group header's item count inherits the header `Foreground` and is dimmed by
 `TabularSurfaceGroupHeaderCountOpacity` (1.0 in High Contrast). A disabled header shows the count
@@ -191,7 +306,7 @@ at full opacity, since the disabled brush already dims it.
 
 ### Frozen (pinned) leading columns
 
-Set `FrozenEdge="Leading"` on a contiguous prefix starting at column 0 to pin those columns to the leading edge. A later `Leading` column is ignored. `Trailing` is reserved.
+Set `FrozenEdge="Leading"` on a contiguous prefix starting at column 0 to pin those columns to the leading edge. A later `Leading` column is ignored.
 
 ```xaml
 <tabular:TableView ItemsSource="{x:Bind Orders}">
@@ -261,9 +376,11 @@ Orders.Clear();
 
 ### Keyboard navigation & accessibility
 
-TableView supports read-only cell focus. Up, Down, PageUp, and PageDown move to the same visible column in another displayed row; Left and Right move the cell cursor within the focused row. Home and End move to the first or last cell of the current row once a cell has focus, and Ctrl+Home / Ctrl+End move to the first or last cell in the table. Enter and Space on a column header sort that column.
+TableView supports cell focus on actionable cells. Up, Down, PageUp, and PageDown move to the same visible column in another displayed row (the nearest actionable cell, else the row); Left and Right move the cell cursor among the actionable cells of the focused row. Home and End move to the first or last actionable cell of the current row once a cell has focus, and Ctrl+Home / Ctrl+End move to the first or last row of the table. Enter and Space on a column header sort that column.
 
 Read-only UI Automation grid/table peers are provided for the table, rows, cells, and column headers.
+
+The keyboard focus model is described in the [functional spec](../../design-notes/TabularControls/TableView-functional-spec.md#keyboard-focus-and-accessibility-model).
 
 ```xaml
 <tabular:TableView
@@ -413,7 +530,24 @@ Editing starts only from user input in this release. There is no programmatic wa
 | `F2` | Begins editing the current cell |
 | `Enter` | Commits and closes the editor |
 | `Esc` | Cancels and discards the editor |
-| Moving focus off the cell | Commits |
+| `Tab` / `Shift+Tab` | Commits and edits the next / previous editable cell; past the last (first), focus leaves the table |
+| Moving focus outside the editor and its owned flyouts/popups | Attempts to commit after focus settles; validation or an edit-ending handler can keep the edit open |
+| Moving focus within the editor or into an editor-owned flyout/popup | Keeps editing; focus-loss commit is re-evaluated after the flyout/popup closes |
+
+An editor-owned flyout includes a `ContextFlyout` on the editor or one of its descendants,
+a text editor's `SelectionFlyout`, and picker or button flyouts opened by controls inside
+the editor. These remain part of the editing interaction even though their popup content
+is outside the editor's visual tree. An unrelated popup is not part of the editor and
+does not postpone focus-loss commit. Escape consumed by the editor, or used to dismiss
+its own menu, does not also cancel the cell edit.
+
+While `Tab` moves an edit, a vetoed or failed commit keeps the editor open, and selection follows a move to another row. In more detail:
+
+- Cells are visited in logical column order. Collapsed columns and cells that cannot be edited (read-only table or column, or no editor) are skipped.
+- Past the last (first) editable cell of a row, the edit wraps to the first (last) editable cell of the next (previous) data row; group headers are skipped. Past the last (first) row, the commit still runs and focus leaves the table as a `Tab` from the focused cell would.
+- A target row outside the viewport is scrolled into view, and its editor opens once focus lands on it. Until then, another `Tab` or `Shift+Tab` is ignored, `Escape` keeps the focus move but does not open the editor, and any other key drops the pending editor. Live shaping of the committed value waits until the next editor opens (and then until it closes) or the move is dropped, so the re-shape cannot pull focus away from the target.
+- `Tab` is left to the editor when the editor (or a control inside it) handles it, when focus is in an editor-owned flyout/popup, or when a multi-control editor still has a tab stop in that direction. `Ctrl+Tab` and `Alt+Tab` are never intercepted.
+- A `CellEditEnding` handler that moves focus off the edited record ends the move; the next editor does not open.
 
 The data item needs settable properties, and should raise `PropertyChanged` so the display cell refreshes once the edit closes.
 
@@ -450,6 +584,9 @@ Template parts:
 | `PART_HeaderHost` | `TableViewCellsPanel` (typed `Panel`) | Host for column header elements. See [TableViewCellsPanel class](#tableviewcellspanel-class). |
 | `PART_RowsRepeater` | `ItemsRepeater` | Repeater that displays rows. |
 | `PART_EmptyStatePresenter` | `ContentControl` | Optional presenter for `EmptyTemplate`. |
+
+The default table template's `PART_HeaderGridLine` paints an always-present bottom rule with
+`TabularSurfaceHeaderSeparatorBrush`. The overlay does not consume header layout space.
 
 Scrolling is structural rather than a named part. The header scroller and the body scroller are the nearest `ScrollViewer` ancestors of `PART_HeaderHost` / `PART_RowsRepeater` **inside the template**; their names are not looked up. The search stops at the `TableView`, so a template that omits them never latches onto a `ScrollViewer` in the app's own tree. The header scroller is horizontal-only and kept in sync with the body. The body scroller supplies the viewport for `*` column widths, the offset for frozen-column pinning, and the target of keyboard paging and scroll-into-view; without it, `*` columns keep their provisional width, frozen columns are not pinned, and the header is not scroll-synced. The default template supplies both, named `PART_HeaderScroller` and `PART_BodyScroller` for readability only.
 
@@ -510,6 +647,10 @@ The current cell is the navigation position and is deliberately independent of e
 | `CommitEdit()` | `Boolean` | Closes the open **cell** edit, writing the value back. Returns `false` if there is no open edit, a handler vetoed the close, validation rejected the value, or the column could not write the value. |
 | `CancelEdit()` | `Boolean` | Closes the open **cell** edit, discarding the editor so the display cell re-reads the unchanged source. Returns `false` if there is no open edit or a handler vetoed the close. |
 
+If restoring header flyouts throws after commit/cancel has closed the editor, the error still
+reaches the caller, but queued sorting/grouping is drained and held live shaping is resumed.
+The completed edit is not reopened.
+
 ## TableView editing events
 
 | Event | Args | Description |
@@ -562,8 +703,8 @@ Selection is suppressed while a cell edit is open, because row navigation is: an
 These are understood and deliberately not addressed by single selection:
 
 - **Pointer selection is not blocked during an open edit.** Keyboard navigation is suppressed while editing, but clicking another row moves `SelectedItem` and the highlight immediately. If the resulting commit is then vetoed by validation, the editor stays open on the previous row while the selection has already moved. Whether selection should be blocked, deferred, or allowed to diverge from the edit target is an open decision.
-- **The selection indicator scrolls with the row.** `PART_SelectionIndicator` lives inside the horizontally scrolling row content, so the accent strip scrolls off the leading edge. `TreeViewItem` and `ItemContainer` pin theirs to the container; doing the same here likely means reusing the frozen-column offset mechanism.
-- **A `TableViewTemplateColumn` whose `CellTemplate` sets an explicit `Foreground` overrides the selected foreground.** `PART_CellForegroundPresenter` only reaches cells that *inherit* `Foreground`. `TableViewTextColumn` correctly sets none; template columns are free to, and in High Contrast that renders app-chosen text over `SystemColorHighlightColor`. Hovered, pressed and selected cells also turn off High Contrast text backplates (`HighContrastAdjustment="None"` on `PART_CellForegroundPresenter`, which cell content inherits), because the control paints its own high-contrast highlight pair; such app-coloured text therefore gets no automatic backplate either. Template columns should leave `Foreground` unset unless they take responsibility for the selected and High Contrast cases.
+- **The selection indicator scrolls with the row.** `PART_SelectionIndicator` outlines the horizontally scrolling row content, so the outline's leading and trailing edges can scroll out of view. Pinning the outline to the viewport would require a separate non-scrolling selection layer.
+- **A template's explicit `Foreground` overrides inherited state foregrounds.** Leave it unset, as `TableViewTextColumn` does, or provide contrasting colors for every state. HC outline states retain the resting foreground and normal text-backplate policy.
 - **Reconciliation order is load-bearing.** Row chrome is restamped from `ItemsSourceView.CollectionChanged`, which is correct only because `SelectionModel` is handed the repeater's *shared* `ItemsSourceView` and is subscribed ahead of the control. Handing the model a raw source, or reordering those two calls in `ResolveSelectionAfterSourceChange`, silently reintroduces stale-index stamping — and an insert above the selection raises no event to correct it. This is deliberately different from `ItemsView`, which hands the model a raw source and repairs the resulting race afterwards with a dispatcher hop; the ordering here is structural instead.
 - **Adding `Multiple`/`Extended` is not purely additive.** The enum values are appended and the event args already carry both vectors, so the shapes that are expensive to reverse are settled. But `SelectedItems` is deliberately **not** exposed in this release — it would be redundant with `SelectedItem` while at most one row can be selected, and `SelectionModel`'s view leaves `IndexOf` and `GetMany` unimplemented, so `Contains`, `ToList` and `ToArray` throw. It should be added with `Multiple`, where it becomes the only way to read the whole selection and those sharp edges are worth the capability. The gesture layer also routes through `SelectRowIndexFromInteraction(index, toggle)`, which carries no anchor or range state, and `ApplySelection` encodes single-selection semantics; multi-selection needs modifier state threaded through those entry points and an anchor model, closer to `ItemsView`'s `SelectorBase` strategy split.
 
@@ -602,7 +743,7 @@ Contract notes:
 
 ## TableViewGroupInfo class
 
-The read-only projection a `GroupHeaderTemplate` binds against. It implements `INotifyPropertyChanged` and is updated **in place** when a header is recycled, so a recycled header does not re-evaluate every binding in the template.
+The read-only projection a `GroupHeaderTemplate` binds against. It implements `INotifyPropertyChanged` and is updated **in place** while the header represents the same group. Recycling the header to another group creates a new projection, so a reference retained by an open context menu never changes group identity.
 
 | Property | Type | Description |
 |---|---|---|
@@ -616,7 +757,9 @@ The read-only projection a `GroupHeaderTemplate` binds against. It implements `I
 
 ## TableViewGroupHeader class
 
-The realized group-header container: a templated `ContentControl` whose `Content` is the `TableViewGroupInfo` and whose `ContentTemplate` is the app's `GroupHeaderTemplate`. Making it a templated control rather than a code-built visual tree means the chevron and themed band live in a control-owned `ControlTemplate`, so a header content template cannot drop them; replacing `Style`/`Template` outright still hands the whole visual to the app, which is why the parts are documented.
+The realized group-header container is a templated `ContentControl` with `TableViewGroupInfo`
+content and the app's `GroupHeaderTemplate`. The control template owns the chevron and band;
+replacing that template gives the app responsibility for those parts.
 
 | Member | Kind | Description |
 |---|---|---|
@@ -624,13 +767,13 @@ The realized group-header container: a templated `ContentControl` whose `Content
 | `IsExpandable` | `Boolean` DP | Whether this header can expand. |
 | `ToggleRequested` | event (`TableViewGroupHeaderToggleRequestedEventArgs`) | Raised when the band is activated. The args carry `GroupKey`, so a handler that re-enters and mutates the header still sees the key that was actually activated. |
 
-Template parts. Code looks up `PART_ContentPresenter` and `PART_GridLineBorder`, and degrades without either. The default visual states, however, target `PART_Root`, `PART_ContentPresenter` and `PART_ExpanderIcon` by name, so a template that keeps those state definitions must declare all three:
+Template parts. Code looks up `PART_ContentPresenter`, `PART_ExpanderGutter` and `PART_GridLineBorder`, and degrades without any of them. The default visual states, however, target `PART_Root`, `PART_ContentPresenter` and `PART_ExpanderIcon` by name, so a template that keeps those state definitions must declare all three:
 
 | Part | Type | Purpose |
 |---|---|---|
-| `PART_Root` | `Border` | The band. `CommonStates` sets its `Background` for `PointerOver` and `Pressed`. |
+| `PART_Root` | `Border` | The band. `CommonStates` sets its independent `Background` and interaction `BorderBrush` for `PointerOver` and `Pressed`. |
 | `PART_ContentPresenter` | `ContentPresenter` | The app-customizable content region, showing `ContentTemplate` over the `TableViewGroupInfo`. `CommonStates` sets its `Foreground` and `HighContrastAdjustment`. |
-| `PART_ExpanderGutter` | `Border` | Reserves the chevron column so header content stays aligned with the rows below. It keeps its width when the chevron hides. |
+| `PART_ExpanderGutter` | `Border` | Optional. Reserves the chevron column so header content stays aligned with the rows below. It keeps its width when the chevron hides. Elements inside it are left out of the header's UIA children, since `ExpandCollapse` already reports the chevron's state. |
 | `PART_ExpanderIcon` | `FontIcon` | Glyph driven by `ExpansionStates`, not by code; hidden by `NotExpandable`; recoloured by `CommonStates`. |
 | `PART_GridLineBorder` | `Border` | Optional. Renders the border chrome; on the last row the control clears its bottom edge so it does not double the table's own border. |
 
@@ -638,9 +781,48 @@ Visual states: `CommonStates` (`Normal`/`PointerOver`/`Pressed`/`Disabled`), `Ex
 
 The **whole band** is the toggle target, matching `ListView` and `TreeView`, rather than a nested button inside it — one interactive element, one automation story.
 
+`TableViewGroupHeaderInteractionMargin` (`0,2,0,2`) insets only the hover/pressed plate.
+Normal/disabled restore the resting plate; the whole band remains the hit target.
+
+### Header plate brush customization
+
+Column-header and section-header plates expose separate fill and interaction-outline resources.
+Override them in the appropriate theme dictionary without replacing the control template:
+
+| Surface/state | Background resource | Interaction border resource | Default HC color |
+|---|---|---|---|
+| Column, normal/disabled | `TabularSurfaceHeaderBackgroundBrush` | `TabularSurfaceHeaderBorderBrush` | Window |
+| Column, sortable rest | `TabularSurfaceHeaderBackgroundSortableBrush` | `TabularSurfaceHeaderBorderSortableBrush` | ButtonFace |
+| Column, keyboard focus | Same as sortable rest | Same as sortable rest | ButtonFace |
+| Column, hover | `TabularSurfaceHeaderBackgroundPointerOverBrush` | `TabularSurfaceHeaderBorderPointerOverBrush` | Highlight |
+| Column, pressed | `TabularSurfaceHeaderBackgroundPressedBrush` | `TabularSurfaceHeaderBorderPressedBrush` | Highlight |
+| Section, normal/disabled | `TabularSurfaceGroupHeaderBackgroundBrush` | `TabularSurfaceGroupHeaderInteractionBorderBrush` | ButtonFace |
+| Section, hover | `TabularSurfaceGroupHeaderBackgroundPointerOverBrush` | `TabularSurfaceGroupHeaderInteractionBorderPointerOverBrush` | Highlight |
+| Section, pressed | `TabularSurfaceGroupHeaderBackgroundPressedBrush` | `TabularSurfaceGroupHeaderInteractionBorderPressedBrush` | Highlight |
+
+`TableViewHeaderInteractionBorderThickness` is `1` in High Contrast and `0` in Light/Dark.
+HC fill and interaction border default to the same color; either can be overridden independently.
+
+In Light/Dark, column hover and keyboard focus reveal the sort affordance without a backplate.
+
+For example, setting only these HC backgrounds to Transparent leaves their Highlight outlines:
+
+```xml
+<ResourceDictionary x:Key="HighContrast">
+    <SolidColorBrush x:Key="TabularSurfaceHeaderBackgroundPressedBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="TabularSurfaceGroupHeaderBackgroundPointerOverBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="TabularSurfaceGroupHeaderBackgroundPressedBrush" Color="Transparent" />
+</ResourceDictionary>
+```
+
+Apps choosing an unfilled plate must also provide contrasting text/icons.
+`TabularSurfaceGroupHeaderBorderBrush`/`BorderThickness` control the separate section divider,
+not the interaction outline: GrayText and `0,0,0,1` in High Contrast.
+Dropdowns have independent button chrome. Headers have no selection state.
+
 ## TableViewColumnHeader class
 
-The realized column header: a templated `ContentControl`, one per column in `PART_HeaderHost`. The `TableView` creates and owns the headers, so the class is sealed and has no public constructor; apps restyle them through `TableView.ColumnHeaderStyle` or `TableViewColumn.HeaderStyle`, and fill the content region through the column's `Header`, `HeaderTemplate` or `HeaderTemplateSelector`. Its only member of its own is the read-only `Column`, the `TableViewColumn` the header represents.
+The realized column header: a templated `ContentControl`, one per column in `PART_HeaderHost`. The `TableView` creates and owns the headers, so the class is sealed and has no public constructor; apps restyle them through `TableView.ColumnHeaderStyle` or `TableViewColumn.HeaderStyle`, and fill the content region through the column's `Header`, `HeaderTemplate` or `HeaderTemplateSelector`. Its only member of its own is the read-only `Column`, the `TableViewColumn` the header represents; a header that a header rebuild has replaced reads `Column == null`.
 
 ```xml
 <tabular:TableView.ColumnHeaderStyle>
@@ -651,24 +833,73 @@ The realized column header: a templated `ContentControl`, one per column in `PAR
 </tabular:TableView.ColumnHeaderStyle>
 ```
 
-The default style sets `FontSize` and `FontWeight` from `{ThemeResource TableViewHeaderFontSize}` and `{ThemeResource TableViewHeaderFontWeight}` (14, `SemiBold`), a transparent `Background` so the whole header takes pointer input, and `IsTabStop`/`UseSystemFocusVisuals`. The header inherits `Foreground` from the `TableView`. `MinHeight` and `Padding` follow `Density` unless the applied `ColumnHeaderStyle`/`HeaderStyle` sets them. A `ColumnHeaderStyle` or `HeaderStyle` whose `TargetType` is not `TableViewColumnHeader` or one of its base types is ignored.
+Default headers use `TableViewHeaderFontSize` / `TableViewHeaderFontWeight` (14, Normal) and
+`TabularSurfaceHeaderForegroundBrush` (secondary in Light/Dark, WindowText in HC).
+The Light/Dark band is transparent. `MinHeight` and `Padding` follow density unless styled;
+native keyboard focus uses the table's `CornerRadius` unless the header style overrides it.
+
+Header `Foreground` is independent of body text. A style's `ContentTemplate` or
+`ContentTemplateSelector` can render string headers, but the column's header template/selector
+takes precedence. Styles targeting types other than `TableViewColumnHeader` or its base types are ignored.
+
+Generated plain-string header labels and `TableViewTextColumn` display labels use
+asymmetric padding authored directly in the `TableViewHeaderTextPadding` and
+`TableViewCellTextPadding` resource families, with `Small` / `Medium` / `Large` suffixes.
+These shared values apply in Light, Default/Dark and High Contrast:
+
+| Density | Header/display-cell text padding (left, top, right, bottom) | Section text-presenter padding |
+|---|---|---|
+| Comfortable | `12,9,12,11` | `0,9,0,11` |
+| Standard | `12,5,12,7` | `0,5,0,7` |
+| Compact | `12,1,12,3` | `0,1,0,3` |
+
+Section titles and counts use the `TableViewGroupHeaderTextPadding` density resource family
+to match cell text vertically. The section host retains its separate 4px leading / 12px
+trailing padding and the chevron retains its symmetric density padding. App-owned section
+templates and explicit section `Padding` keep their authored alignment.
+
+With built-in metrics, a flat section row's first visible cell aligns with its title in LTR/RTL.
+Other cells, unsectioned rows, and `ParentBy` hierarchy indentation are unchanged.
+
+Customize these text-padding resources for different font metrics. Explicit header `Padding`
+applies directly to its generated label; app-owned header content keeps its authored padding.
+
+`TabularControlsResources` also exposes `StrongTableViewColumnHeaderStyle`, the supported semibold + primary-text alternative.
+It changes only `FontWeight` and `Foreground`, retaining the default template, density, focus, and interaction states.
+Use it for all headers in a table, or assign it to one column's `HeaderStyle`:
+
+```xml
+<tabular:TableView ColumnHeaderStyle="{StaticResource StrongTableViewColumnHeaderStyle}" />
+```
+
+Omit `ColumnHeaderStyle` for the regular + secondary-text default. Apps can further customize the strong variant
+with a style `BasedOn="{StaticResource StrongTableViewColumnHeaderStyle}"`; a column's `HeaderStyle` still takes
+precedence over the table's `ColumnHeaderStyle`. High Contrast and disabled-state foregrounds remain system-controlled.
 
 Template parts. All are optional; a missing part disables only its feature:
 
 | Part | Type | Purpose |
 |---|---|---|
-| `PART_ContentPresenter` | `ContentPresenter` | Content region. On a sortable column the control adds the sort glyph's width to its right `Margin`, so text trims before the glyph. |
-| `PART_GridLine` | `Border` | Vertical separator. Always shown, except the last column's where it would double the outer border; the default template paints it with `TabularSurfaceHeaderSeparatorBrush`. |
-| `PART_SortIndicatorHost` | `Border` | Hosts the sort glyph on a sortable column. Under a High Contrast highlight state the glyph takes `PART_ContentPresenter`'s `Foreground`. |
+| `PART_Background` | `Border` | Decorative fill and independently overridable interaction outline, separate from content and resize hit targets. Rounded only at exposed top corners; all corners adjoining header gridlines remain square. |
+| `PART_ContentPresenter` | `ContentPresenter` | Content region. On a sortable column the control adds the sort indicator's width and its host's horizontal padding to the presenter's right `Margin`, reserving space even while unsorted so text trims before the icon without jumping when sorting changes. |
+| `PART_GridLine` | `Border` | Always-present vertical separator, except the last column's where it meets the viewport edge, regardless of frame visibility; the default template paints it with `TabularSurfaceHeaderSeparatorBrush`. |
+| `PART_SortIndicatorHost` | `Border` | Hosts the sort icon on a sortable column. Its margin follows header padding, with another 4px on each horizontal side: a 4px text gap and a 16px trailing inset with the default 12px header padding. The icon always follows `PART_ContentPresenter`'s `Foreground`: secondary text for regular headers, primary text for strong headers, and matching custom, disabled, or High Contrast foregrounds. |
 | `PART_ResizeGripperHost` | `Border` | Hosts the resize gripper on a resizable column. Without it the column cannot be resized from the header, by pointer, keyboard or UI Automation. |
 
 Visual states:
 
 | Group | States | Notes |
 |---|---|---|
-| `CommonStates` | `Normal`, `PointerOver`, `Pressed`, `Disabled` | `PointerOver`/`Pressed` are entered only on a column the user can sort, and change only the fill (`TabularSurfaceHeaderBackgroundPointerOverBrush` / `...PressedBrush`). `Disabled` dims the text and sort glyph with `TabularSurfaceRowForegroundDisabledBrush`, as on rows. |
-| `HighContrastStates` | `HighContrastNormal`, `HighContrastPointerOver`, `HighContrastPressed` | Entered alongside `PointerOver`/`Pressed` only under High Contrast: text and glyph switch to `TabularSurfaceHeaderForeground*Brush` and drop the text backplate. |
-| `SortStates` | `Unsorted`, `SortAscending`, `SortDescending` | Show or hide the sort glyph; the glyph is hidden until the column is sorted. |
+| `CommonStates` | `Normal`, `PointerOver`, `Pressed`, `Disabled` | `PointerOver`/`Pressed` are entered only on a column the user can sort. In Light/Dark, hover leaves the resting plate unchanged; pressed retains `TabularSurfaceHeaderBackgroundPressedBrush` and `TabularSurfaceHeaderBorderPressedBrush`. `Disabled` dims the text and sort glyph with `TabularSurfaceRowForegroundDisabledBrush`, as on rows. |
+| `HighContrastStates` | `HighContrastNormal`, `HighContrastSortable`, `HighContrastPointerOver`, `HighContrastPressed` | Enabled, user-sortable headers retain the ButtonText/ButtonFace pairing at rest and with keyboard focus. Hover and pressed use HighlightText on a Highlight backplate, with a matching Highlight border. Non-sortable headers retain their resting appearance; disabled headers retain their disabled appearance. |
+| `SortStates` | `Unsorted`, `UnsortedSortAvailable`, `SortAscending`, `SortDescending` | An unsorted, enabled, user-sortable header shows the ascending sort affordance on hover, keyboard focus, or press. Leaving those states hides it. Actual ascending/descending indicators remain visible independently of hover/focus. The preview does not change sorting or automation help. |
+| `HeaderEdgeStates` | `InteriorHeader`, `LeftEdgeHeader`, `RightEdgeHeader`, `SingleHeader` | Follow visible columns and trailing separator suppression in local coordinates; XAML mirrors the header corners once for RTL. Set the fill's corner radius using the `TableViewHeaderLeftCornerRadius`, `TableViewHeaderRightCornerRadius`, and `TableViewHeaderSingleCornerRadius` tokens. |
+
+The default indicator uses 16px Regular **Arrow Sort Up Lines** / **Arrow Sort Down Lines** vectors
+at the trailing edge, mirrored in RTL. Its fill follows the header's `Foreground`; standalone
+indicators use `SortIndicatorForeground`. The unsorted pointer-hover affordance fades over 83ms
+when Windows animations are enabled; keyboard, pressed, sorted, disabled, and HC changes are immediate.
+Reserved icon space prevents text movement.
 
 The header's automation peer is `TableViewColumnHeaderAutomationPeer` (`HeaderItem`, with `Invoke` to sort and `Transform` to resize). A `ContextFlyout` set through a header style takes precedence over `HeaderContextFlyout` and, like it, stays closed while a cell is editing.
 
@@ -678,7 +909,7 @@ Base class for TableView columns.
 
 `TableViewColumn` derives from `Microsoft.UI.Xaml.DependencyObject` and has `Header` as its content property.
 
-`Width` accepts `Pixel`/`Auto`/`*` (`GridLength`). `Pixel` is exact; `Auto` sizes to the widest realized cell and the current header; the cell width grows within a data set (it does not shrink as rows scroll out of view), while the header width follows the header as it is now (hiding the headers drops it, and a shorter header or turning off sorting narrows it); `*` takes a proportional share of the body viewport left after the fixed columns. `MinWidth`/`MaxWidth` clamp every mode. Auto widths reset when `ItemsSource` is assigned a new value or the whole `Columns` collection is replaced or reset, and for a single column when that column is added or replaced or its `Header`, `HeaderTemplate`, `HeaderTemplateSelector` or `CellTemplate` changes; they do not reset on an in-place collection `Reset` or clear-and-refill, a `TableViewSource` filter or refilter, or a `Density` change; to re-fit, re-assign `ItemsSource` (or give the column a `Pixel` `Width`).
+`Width` accepts `Pixel`/`Auto`/`*` (`GridLength`). `Pixel` is exact; `Auto` sizes to the widest realized cell and the current header; the cell width grows within a data set (it does not shrink as rows scroll out of view), while the header width follows the header as it is now (hiding the headers drops it, and a shorter header or turning off sorting narrows it); `*` takes a proportional share of the body viewport left after the fixed columns. `MinWidth`/`MaxWidth` clamp every mode. Auto widths reset when `ItemsSource` is assigned a new value or the whole `Columns` collection is replaced or reset, and for a single column when that column is added or replaced or its `Header`, `HeaderTemplate`, `HeaderTemplateSelector` or `CellTemplate` changes; they do not reset on an in-place collection `Reset` or clear-and-refill, or a `TableViewSource` filter or refilter. A `Density` change preserves grown widths unless its resolved cell or header font-size resources differ, so all default density transitions preserve them. To re-fit, re-assign `ItemsSource` (or give the column a `Pixel` `Width`).
 
 | Property | Type | Default | Description |
 |---|---|---|---|
@@ -686,23 +917,42 @@ Base class for TableView columns.
 | `HeaderTemplate` | `DataTemplate` | `null` | Template used to display the header. |
 | `HeaderTemplateSelector` | `DataTemplateSelector` | `null` | Template selector used to display the header; takes precedence over `HeaderTemplate` when both are set. |
 | `HeaderStyle` | `Style` | `null` | `Style` for this column's `TableViewColumnHeader`; wins over `TableView.ColumnHeaderStyle`. |
-| `Width` | `GridLength` | Default column width | `Pixel` = exact; `Auto` = widest realized cell (grows within a data set) or the current header; `*` = a proportional share of the body viewport after fixed columns. |
+| `CellContextFlyout` | `Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase` | `null` | Shared context flyout for this column's data cells. Opens at the requested cell; menu items inherit that cell's row data item unless the app supplies a different binding source. Does not apply to column or group headers. |
+| `HeaderContextFlyout` | `Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase` | `null` | Context flyout for this column's header. Opens at the header cell; it does not receive a row data item. |
+| `Width` | `GridLength` | Default column width | `Pixel` = exact; `Auto` = widest realized cell (grows within a data set) or the current header; `*` = a proportional share of the body viewport after fixed columns (see [Locked Star columns](#locked-star-columns) for a `*` column with `CanUserResize="False"`). |
 | `MinWidth` | `Double` | `20` | Minimum column width. |
 | `MaxWidth` | `Double` | Infinity | Maximum column width. |
 | `ActualWidth` | `Double` | `120` | Read-only realized width. |
-| `FrozenEdge` | `TableViewFrozenEdge` | `None` | Pins only when the column is in the contiguous leading prefix. Later `Leading` columns are ignored; `Trailing` is reserved. |
+| `FrozenEdge` | `TableViewFrozenEdge` | `None` | Pins only when the column is in the contiguous leading prefix. Later `Leading` columns are ignored. |
 | `Visibility` | `Visibility` | `Visible` | Column visibility. |
 
 Methods:
 
 | Method | Description |
 |---|---|
-| `GenerateElement(Object dataItem)` | Generates the cell element for a data item. |
 | `GenerateElementCore(Object dataItem)` | Overridable method used by derived column types to create cell content. |
+| `NotifyCellContentChanged()` | Protected. Regenerates this column's realized cells and resets its `Auto` width; call it when a derived column's own property changes what it generates. After the table is loaded, regeneration is always asynchronous: it is posted once per dispatcher turn, however many times it is requested. Until the table is in a live tree (has a `XamlRoot`) it is immediate. A change to the column being edited ends that edit at once, as before, because its editor was generated from the previous content; a change made from a `BeginningEdit` handler opens the edit with the new content; a change made after the editor is generated abandons the opening edit (it does not open, and no `CellEditEnding` is raised). A change made by app code that closing edit runs (a `CellEditEnding` handler, a source setter, `ConvertBack`, a `PropertyChanged` handler) does not close it again: that close finishes with its own action (a cancel writes nothing, a commit writes once), and the newest `Binding` is kept and applied once the close ends. Any other change waits while a cell edit is open and regenerates after it closes, so the open editor is not torn down. The same applies when `CellTemplate`, `TableViewTextColumn.Binding`, `CellEditingTemplate` or `CellToolTipBinding` changes. |
 | `IsReadOnly` (`Boolean`, default `false`) | Per-column opt-out. A read-only column is still a valid current cell for keyboard navigation, but cannot be edited. |
 | `CellEditingTemplate` (`DataTemplate`, default `null`) | Editing visual for any column type. A column with neither a `CellEditingTemplate` nor a built-in editor is not editable. |
 | `CellToolTipBinding` (`Binding`, default `null`) | Opt-in per-cell tooltip. The binding is evaluated against each row's data item; its value becomes the cell's tooltip content — a string, or anything a `ToolTip` can host. `null` or an empty string means no tooltip for that cell. Use an `IValueConverter` for computed content. A CLR property, not a DP, so XAML hands the `Binding` object over rather than evaluating it against the column (same shape as `TableViewTextColumn.Binding`). |
 | `HeaderToolTip` (`Object`, default `null`) | Opt-in tooltip for this column's header. The value is the tooltip's content — a string, or anything a `ToolTip` can host, but *not* a `ToolTip` itself: the control owns the `ToolTip` and its placement, so a `ToolTip` value is rejected and the header gets none. `null` or an empty string means no header tooltip. A `UIElement` is parented by that header's `ToolTip`, so each column needs its own instance. A dependency property, not a `Binding`: a header is not bound against a row, so there is nothing to defer. |
+
+### Resizing columns
+
+A column has a gripper while `TableView.CanUserResizeColumns` and the column's `CanUserResize` are both `true`, its `MinWidth` is less than its `MaxWidth`, and, for a `*` column, a resizable `*` column follows it to trade width with. A gesture that changes the width writes a `Pixel` `Width` and announces the new width, so an `Auto` or `*` column becomes `Pixel`, as in File Explorer; a double-click fit always does, even when the size is unchanged. The width is clamped to `MinWidth`/`MaxWidth` and to the resize bounds: when the table has `*` columns, a column can grow only by taking width from a resizable `*` column after it (up to the viewport less the other columns), and with no such column a `Pixel` or `Auto` column can only shrink.
+
+| Gesture | Behaviour |
+|---|---|
+| Drag the gripper on a header's trailing edge | Resizes the column; <kbd>Esc</kbd>, a lost capture or unloading the table cancels the drag and restores the previous `Width`. |
+| Double-click the gripper (mouse only) | Fits the column to its header and the widest **realized** row cell, measured unconstrained, within the same bounds as a drag, so a column that can only shrink is not widened to fit. Rows that are not realized are not measured. |
+| <kbd>Alt</kbd> + <kbd>Left</kbd> / <kbd>Right</kbd> on a focused header | Narrows or widens the column by 8 DIPs (32 with <kbd>Shift</kbd>). |
+| UI Automation `Transform.Resize` | Same path as a drag; see [Automation peers](#automation-peers-tableviewrowcellcolumnheader). |
+
+#### Locked Star columns
+
+A Star column with `CanUserResize="False"` keeps its **authored share**, whatever `CanUserResizeColumns` is (both properties gate user input only, so toggling either moves no column): the width its Star factor gives it in the authored layout (every column at its authored `Width`), so resizing other columns does not move it. It stops keeping the authored share when that no longer fits beside the fixed and resized columns plus the other Star columns' `MinWidth`, for example after a `MinWidth` / `MaxWidth` change or a narrower viewport. It is then divided together with the other Star columns by factor, so a `MaxWidth` clamp on one of them hands the excess to the rest. Because that share can be smaller than the authored share, crossing between the two states can move it by the difference.
+
+Resizing a later column (by pointer, keyboard or UI Automation) never moves it: like an unlocked Star column before the resized one, it gets a **resize hold** at the width it rendered, during the resize and after it, so the resize gives width to or takes it from the columns after the resized one only, leaving empty space when they cannot grow. A resize hold overrides the authored share. It ends when something other than a user resize changes the column layout (a column's `MinWidth`, `MaxWidth`, authored `Width`, `Visibility` or `CanUserResize`, the `Columns` collection, `ItemsSource` or the viewport width; toggling `CanUserResizeColumns` does not end it), or when an `Auto` column grows so that the held layout no longer fits. A canceled resize puts back the resize holds that were in place before it. Trimming a locked column to fit never makes it narrower than its `MinWidth`; when the minimums do not fit, the columns overflow the viewport.
 
 ### Cell tooltips
 
@@ -727,7 +977,9 @@ cell template is never touched; the control's tooltip covers the rest of the cel
 ### Column header tooltips
 
 `HeaderToolTip` is the header-side counterpart, and covers the whole header cell — content, padding
-and sort affordance:
+and sort affordance — except the resize gripper: while the pointer is on the gripper the tooltip is
+suppressed, so the resize cursor is not reset under a resting pointer. It returns when the pointer
+leaves the gripper or the gripper is withdrawn.
 
 ```xml
 <tabular:TableViewTextColumn Header="Notes"
@@ -745,6 +997,332 @@ header peer publishes the text itself rather than through
 `AutomationProperties.HelpText`, and it reads the value from the column rather than the
 tooltip visual. The provider is available once the header is realized. As with cells, non-string content is
 mouse-only: pair it with `Header` text that carries the same information when it matters.
+
+### Context menus
+
+`CellContextFlyout` and `HeaderContextFlyout` are dependency properties on `TableViewColumn`.
+Both default to `null` and accept a `FlyoutBase`, including `MenuFlyout`. They are read
+for each request, so replacing or clearing one applies to the next request without
+rebuilding the cells.
+
+```xaml
+<tabular:TableViewTextColumn Header="Name" Binding="{Binding Name}">
+    <tabular:TableViewTextColumn.CellContextFlyout>
+        <MenuFlyout>
+            <MenuFlyoutItem Text="{Binding Name}" />
+        </MenuFlyout>
+    </tabular:TableViewTextColumn.CellContextFlyout>
+    <tabular:TableViewTextColumn.HeaderContextFlyout>
+        <MenuFlyout>
+            <MenuFlyoutItem Text="Column actions" />
+        </MenuFlyout>
+    </tabular:TableViewTextColumn.HeaderContextFlyout>
+</tabular:TableViewTextColumn>
+```
+
+#### Resolution order
+
+The first applicable flyout wins; cell and header properties do not replace a flyout
+that application content already handles natively.
+
+| Request target | Resolution order |
+|---|---|
+| Data cell | Application `ContextFlyout` inside the cell content; column `CellContextFlyout`; application `ContextFlyout` on the ancestor path above the cell through the row (including row-template elements and the row's own `ContextFlyout`); inherited table `ContextFlyout`. |
+| Row outside a cell | Row/template menu reached by native routing or discovered on the ancestor path from the cells host through the template root and row; inherited table `ContextFlyout`. Column menus do not apply, and lookup never descends into arbitrary cells. |
+| Column header | Application `ContextFlyout` inside the header content; column `HeaderContextFlyout`; inherited table `ContextFlyout`. Cell and row menus do not apply. |
+| Group header | Its own application `ContextFlyout`, including one supplied by a group-header style; inherited table `ContextFlyout`. Column and data-row menus do not apply. |
+| Empty table area | Inherited table `ContextFlyout`. |
+
+When TableView searches cell/header content for a flyout, it searches visible elements
+depth-first in visual order, choosing an outer element before its descendants. A nested
+items host's own flyout is eligible, but its items are not searched; a nested TableView
+is excluded entirely. Text controls' built-in text menus are not candidates for this
+search. For a text control, only a `ContextFlyout` set locally on that element counts;
+a style-set text-control flyout is not discovered by this search. These search rules
+do not prevent a nested control from handling its own native context request.
+
+With no candidate, the request remains unhandled and can bubble to the table or another
+ancestor's `ContextFlyout`. `TableView.ContextFlyout` is inherited from `UIElement`;
+there is no separate TableView-specific row-menu property. Use `ContextFlyout` on
+`TableViewRow`, for example through a row style.
+
+#### Data context and targeting
+
+A column's `CellContextFlyout` instance is shared across its cells. Its menu items
+inherit the requested cell's row data item through the flyout target, not the column
+object or `SelectedItem`. Reopening that shared menu on another row supplies that row's
+item. Row and row-template menus likewise inherit the target element's data context.
+Application-set binding sources or local data contexts retain their normal XAML precedence.
+
+`HeaderContextFlyout` targets the column-header cell, not the `TableViewColumn` object,
+and does not automatically receive a row item or column object as its data context.
+A flyout owned by header-template content instead uses that content element as its
+target. A group-header menu inherits the header's `TableViewGroupInfo`; if the header is
+recycled for another group while that menu remains open, its retained projection keeps
+the original group's identity. The table-level fallback uses the table's data context
+rather than the requested row's item.
+
+Right-click and press-and-hold use the pointer location. Shift+F10, the Menu key, and
+UIA `ShowContextMenu` resolve against the focused element or the automation peer's
+target, without a pointer position. Column cell/header flyouts open at their cell/header
+wrapper. Content-owned flyouts keep their owning content element as `Target`. When
+TableView resolves a row-owned or table-fallback flyout for a cell request without a
+pointer position, it keeps the owner as `Target` but positions the menu using the
+requested cell's bounds, including a column-header cell. Pointer table fallback retains
+native bubbling and pointer placement.
+A row peer request targets the row rather than selecting an arbitrary cell.
+
+For requests handled by TableView, the requested body cell becomes current and receives
+cell-level focus; a row-only target receives row focus, and a header target receives
+header focus. This focus move is intentional even when no flyout resolves: the request
+is still interaction with that target. Normal focus-driven bring-into-view behavior
+applies, including for partially visible cells; absence of a menu does not preserve
+the previous focus or guarantee an unchanged scroll position. Selection is unchanged.
+For an unhandled right-button press reaching a data row, TableView establishes the
+target cell's focus and current-cell state before a native template-owned flyout can
+open. The press remains unhandled and does not arm row selection, so native menu
+ownership, targeting, and dismissal remain unchanged. This early focus path does not
+run while editing or for a press originating inside a nested TableView, and it does not
+override a child control that already handled the press. Focus already inside the target
+cell is preserved.
+
+This early path is specific to mouse/pen right-button presses. A template-owned flyout
+handled natively for other input can still bypass TableView's context-request focus
+move; this change does not redefine touch/hold, keyboard, or UIA behavior.
+
+While a cell is editing or awaiting an edit-ending deferral, TableView suppresses its
+cell/header menu routing, row/group-header-owned menus, and table-level fallback.
+This also covers native requests raised directly on a row or group header after a
+vetoed commit. Owner-flyout suppression cancels opening before the popup becomes visible;
+its `Opening` and `Closing` callbacks can still run, but cancelling `Closing` does not
+override editing suppression. Flyouts shared with unrelated controls are suppressed only
+when targeted at the editing table's row or group header.
+
+An editor's own text or application menu can still open; entering it is not a focus-loss
+commit, as described under [Editing cells](#editing-cells). Cancelling its `Closing` keeps
+the editor-flyout subscription active until actual closure, so a later menu-closing Escape
+does not also cancel the edit.
+
+An unavailable pooled group-header automation peer rejects `ShowContextMenu` with
+`ElementNotAvailable`, just as it rejects a row-coordinate query. It cannot open either
+its retained menu or the table fallback.
+
+## Reordering columns
+
+> **Proposed — gated on API review.** Tracked by ADO 64665234 ("TableView: unable to reorder
+> columns"), filed by Task Manager, which needs a user-controlled column order that it can persist
+> across sessions.
+
+`Columns` is an `IVector`, so an app can already reorder columns in code by removing a column and
+inserting it elsewhere. What was missing is the user gesture, and an event that tells the app the
+user changed the order so it can save it. Reordering is opt-in, like `DataGrid.CanUserReorderColumns`
+in the Windows Community Toolkit, because a table whose column order is part of its meaning
+(a ledger, a comparison) should not become draggable on upgrade.
+
+```xml
+<tabular:TableView x:Name="Processes"
+                   CanUserReorderColumns="True"
+                   ColumnReordered="OnColumnReordered">
+    <tabular:TableViewTextColumn x:Name="NameColumn" Header="Name" Binding="{Binding Name}"
+                                 FrozenEdge="Leading" />
+    <tabular:TableViewTextColumn x:Name="PidColumn" Header="PID" Binding="{Binding Pid}" />
+    <tabular:TableViewTextColumn x:Name="CpuColumn" Header="CPU" Binding="{Binding Cpu}" />
+    <tabular:TableViewTextColumn x:Name="MemoryColumn" Header="Memory" Binding="{Binding Memory}" />
+</tabular:TableView>
+```
+
+A frozen column moves only among the frozen columns, so the single frozen Name column above stays
+first; that is how an app pins a column in place.
+
+```csharp
+// Save the order whenever the user changes it, keyed by something stable (not the header text,
+// which is localized).
+void OnColumnReordered(TableView sender, TableViewColumnReorderedEventArgs args)
+{
+    Settings.ColumnOrder = string.Join(",", sender.Columns.Select(c => (string)c.Tag));
+}
+
+// Restore it at startup, before the table loads, with the ordinary collection operations. Keep only
+// saved keys that still name a column, once each, so a column removed or renamed in a later version
+// does not shift the rest.
+void RestoreColumnOrder(TableView table, IReadOnlyList<string> savedOrder)
+{
+    var known = savedOrder.Distinct()
+        .Select(key => table.Columns.FirstOrDefault(c => (string)c.Tag == key))
+        .Where(column => column is not null)
+        .ToList();
+    for (int target = 0; target < known.Count; target++)
+    {
+        int current = table.Columns.IndexOf(known[target]);
+        if (current != target)
+        {
+            table.Columns.RemoveAt(current);
+            table.Columns.Insert(target, known[target]);
+        }
+    }
+}
+```
+
+There is no column-resized event. To persist widths as well, an app registers a change callback for
+each column's `Width` (`RegisterPropertyChangedCallback(TableViewColumn.WidthProperty, ...)`), which
+fires for a user resize as for a change in code.
+
+### API
+
+| Member | Kind | Default | Description |
+|---|---|---|---|
+| `TableView.CanUserReorderColumns` | `Boolean` DP | `false` | Lets the user reorder columns by dragging a header or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd>/<kbd>Right</kbd>. Does not affect changes the app makes to `Columns`. |
+| `TableView.ColumnReordered` | event | | Raised after a user reorder has been applied to `Columns`. |
+| `TableViewColumnReorderedEventArgs` | class | | `Column`, `OldIndex`, `NewIndex` (read-only). |
+
+`OldIndex` and `NewIndex` are indexes in `Columns`, including collapsed columns: `NewIndex` is where
+the column is after the move, so `Columns[NewIndex] == Column` inside `ColumnReordered`. They are not
+UI Automation column indexes, which count visible columns only.
+
+The property name follows `CanUserSortColumns` and `CanUserResizeColumns`. The event name matches the
+Toolkit `DataGrid`'s `ColumnReordered`, with indexes added because the Toolkit's `DisplayIndex` is not
+a TableView concept: in TableView the position in `Columns` is the display order.
+
+```idl
+[MUX_PREVIEW, webhosthidden]
+runtimeclass TableViewColumnReorderedEventArgs
+{
+    TableViewColumn Column { get; };
+    Int32 OldIndex { get; };
+    Int32 NewIndex { get; };
+};
+
+unsealed runtimeclass TableView
+{
+    // ...
+    Boolean CanUserReorderColumns;                         // default false
+    event Windows.Foundation.TypedEventHandler<TableView, TableViewColumnReorderedEventArgs> ColumnReordered;
+    static Microsoft.UI.Xaml.DependencyProperty CanUserReorderColumnsProperty { get; };
+};
+```
+
+**No `MoveColumn` method.** A user reorder is applied to `Columns` as `RemoveAt` followed by
+`InsertAt` of the same column, the same calls an app makes to move a column in code. Both keep the
+column's sort, but they are not the same path: while a user move runs, the control treats that remove
+and insert as one move, and keeps state that an app's `Columns.RemoveAt` + `Insert` loses:
+
+| | User move | App `RemoveAt` + `Insert` |
+|---|---|---|
+| An `Auto` column's width | Kept at the width it has grown to | Measured again from its content |
+| Resize holds on locked `*` columns | Kept | Ended, as by any `Columns` change |
+| The moved column's header cell | Kept, so a focused header keeps focus | Released and built again; focus on it moves to a neighbouring header |
+| A focused body cell in the moved column | Keeps focus | Can lose focus |
+| The body's column cursor | Follows its column | Not moved with its column |
+| UIA notification, `ColumnReordered` | Raised | Not raised |
+
+An app that moves columns in code, such as the sample's "Reset column order" command, therefore gets
+the second column. A public `MoveColumn` with the user-move behavior is deferred (see
+[Deferred](#deferred)).
+
+### Behavior
+
+- **Gesture.** Press on a header and drag it horizontally. The drag starts once the system's gesture
+  threshold is passed, the same manipulation path the resize gripper uses, so mouse (left button),
+  touch and pen behave alike. As in File Explorer and Task Manager, the header itself follows the
+  pointer, and as soon as the pointer enters a neighbouring header, that header slides over by the dragged
+  header's width to open the gap where it will land, with the timing of ListView's reorder hints. Only the header row moves; the rows follow on the drop. Releasing drops the column there. A press that never passes the threshold is still a click, so it sorts as before.
+- **Canceling.** A drag ends without changing anything on:
+  - <kbd>Esc</kbd>, wherever focus is (a drag does not move focus);
+  - a lost pointer capture or a canceled pointer, unloading the table, or applying a new template;
+  - turning `CanUserReorderColumns` off;
+  - replacing `Columns` or any change to it, or a change to a column's `Visibility` or `FrozenEdge`;
+  - a change to the header layout the drag measured when it started: a visible column's
+    `ActualWidth` changing by half a pixel or more (a gripper or keyboard resize, a `Width` set in
+    code, an `Auto` column growing), the frozen band's width changing, or the horizontal scroll offset
+    changing by half a pixel or more (scrolling or panning the body, or scrolling the header row);
+  - anything that builds the header cells again, such as a change to `Density`,
+    `CanUserSortColumns`, `CanUserResizeColumns` or `ColumnHeaderStyle`, a column's `Header`,
+    `HeaderTemplate`, `HeaderStyle`, `CanUserSort` or `CanUserResize`, or the theme.
+
+  Changes that can arrive during layout (scrolling, panning, a width change or a header rebuild)
+  end the drag on the next UI tick instead of at once; the drag ignores the pointer until then. A drag
+  does not start while the body is being panned or while the header row has not caught up with the
+  body's scroll offset.
+- **Coexistence.** A press on the resize gripper or on interactive header content (a `Button`, a
+  `CheckBox`) is theirs and never starts a reorder, and a drag never sorts the column it moved. The
+  right button and press-and-hold open the context menu as before. While reorder is on, the header
+  row takes horizontal touch manipulations and leaves vertical pans to an ancestor `ScrollViewer`.
+- **Frozen columns.** A column never crosses the frozen boundary: a frozen column can be reordered
+  only among the frozen columns, and a scrolling column only among the scrolling ones. A move that
+  would change any column's frozen state (including bringing a non-prefix `FrozenEdge="Leading"`
+  column into the frozen prefix) is not offered, and the dragged header stops at the boundary. When the
+  table is scrolled, a scrolling column hidden under the frozen band is not a drop target.
+- **Collapsed columns** keep their place in `Columns` and are never a drop target. A moved column is
+  inserted directly before the visible column it is dropped in front of, or directly after the last
+  visible column.
+- **Right-to-left.** The gesture and the keys follow the reading order: under
+  `FlowDirection="RightToLeft"` dragging a header to the left moves it towards the end, and
+  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd> moves it one position later.
+- **Widths.** The moved column keeps its `Width`, `ActualWidth` and, for an `Auto` column, the
+  width it has grown to. `*` columns keep their share, and the locked-column holds that a user resize
+  put in place (see [Resizing columns](#resizing-columns)) are kept.
+- **Sorting.** The sort follows the column: a sorted column keeps its `SortDirection` and the row
+  order is unchanged. `Sorting`/`Sorted` are not raised.
+- **Editing.** While a cell edit is open, a drag does not start and the keys move nothing; the edit
+  is never committed implicitly. Commit or cancel the edit first.
+- **Focus.** A focused body cell keeps focus when its column moves, and the body's column cursor stays
+  on its column.
+- **High Contrast.** The dragged header keeps its pressed look for the whole drag, with the High Contrast pressed brushes, and needs no others.
+- **Events.** `ColumnReordered` is raised once, after the move and its announcement; if a handler
+  throws, the move stays applied. A gesture that drops a column back where it was raises nothing.
+  Changes the app makes to `Columns` do not raise it.
+
+### Keyboard
+
+| Key | On | Behavior |
+|---|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | A focused column header | Moves the column one visible position earlier / later in reading order. Focus stays on the moved header. While `CanUserReorderColumns` is `true` the key is consumed on any header, so at an end or at the frozen boundary nothing moves. |
+| <kbd>Esc</kbd> | During a pointer drag | Cancels the drag. |
+
+A header that can move is actionable, so while `CanUserReorderColumns` is `true` it takes keyboard
+focus even when it cannot be sorted or resized (a header with no position it may move to does not) (see the
+[keyboard focus model](../../design-notes/TabularControls/TableView-functional-spec.md#keyboard-focus-and-accessibility-model)).
+The chord does not collide with existing header keys: bare arrows move between headers and
+<kbd>Alt</kbd>+arrows resize.
+
+### UI Automation
+
+- The moved header's `HeaderItem` takes its new place in `ITableProvider.GetColumnHeaders` and the
+  header row's children, and every cell's `GridItem.Column` follows, because both are computed from
+  `Columns`. The grid raises one `StructureChanged` for the move, through the existing batching for
+  `Columns` changes.
+- After a user reorder the table raises one UIA notification (`ActionCompleted`, `MostRecent`,
+  activity ID `TableViewColumnMoved`): "Moved {header} to column {n} of {count}", where {header} is
+  the header item's UIA name (so an icon-only header's `AutomationProperties.Name`) and both numbers
+  count visible columns.
+- There is no UIA pattern for moving a header: `Transform.CanMove` stays `false` on the header peer
+  (`Transform` there means resize). Assistive technology uses the keyboard chord.
+
+### Deferred
+
+Not in this proposal; each can be added later without changing the API above.
+
+- **Auto-scroll** while dragging near the ends of a wide table. Until then a column moves within the
+  visible headers per drag, and the keys reach any position.
+- **Committing an open edit** on a move. A move is refused while editing instead.
+- **Pen- and touch-specific handling** (barrel button, press-and-hold arbitration beyond the
+  framework's gesture recognizer).
+- **`MoveColumn(column, newIndex)`** and **"Move left/right" menu commands** on
+  <kbd>Shift</kbd>+<kbd>F10</kbd>.
+
+### Open questions
+
+1. **Is this v1?** The functional spec lists reorder for v1; the API-review spec draft (#12387) moves
+   it to "Not in this release" and asks (Q5) whether a drag gesture or `MoveColumn` is required for
+   v1. Task Manager's request argues for the gesture plus the event; `MoveColumn` is not needed for it.
+2. **Should a programmatic move raise `ColumnReordered`?** Proposed: no, matching `DataGrid`, which
+   raises it only for user gestures; the app already knows about its own changes.
+3. **Locked-column holds.** A user reorder keeps the holds that a user resize put on locked `*`
+   columns, though the held column may now sit after the column that was resized. Is that the right
+   model, or should the holds be re-derived for the new order?
+4. **Cancelability and per-column locking (API review, #12387 Q5).** Does v1 need a cancelable
+   `ColumnReordering` event (with its re-entrancy rules) or a per-column `TableViewColumn.CanReorder`?
+   Neither is in this proposal; `ColumnReordered` is raised after the move and is not a veto.
 
 ## TableViewTextColumn class
 
@@ -812,17 +1390,33 @@ Template parts:
 
 | Part | Type | Description |
 |---|---|---|
-| `PART_RootBorder` | `Border` | Row root border. Its `Background` is driven by `CommonStates`. |
+| `PART_RootBorder` | `Border` | Row backplate. Its `Background` is driven by `CommonStates`; hover, pressed, and selected states inset it to the selection outline. Only selected states reserve the 1px stroke with `BorderThickness`. |
+| `PART_RowChrome` | `Grid` | Optional native-focus target and selection host. Its margin excludes effective horizontal separator thickness, including terminal-line suppression. Templates without this part retain full-row focus geometry. |
 | `PART_CellsHost` | `TableViewCellsPanel` (typed `Panel`) | Host for generated cell elements. See [TableViewCellsPanel class](#tableviewcellspanel-class). |
-| `PART_SelectionIndicator` | `Shape` (default: `Rectangle`) | **Required by the default state definitions.** Leading-edge selection strip; the `Selected*` states animate `Opacity` to `1`, and `SelectedDisabled` also animates `Fill`. Custom templates using other indicator types must adapt the corresponding state targets. |
+| `PART_SelectionIndicator` | `Border` | **Required by the default state definitions.** Rounded whole-row interaction/selection outline. `Selected*` and `HighContrast*` interaction states show it; `SelectedDisabled` and the HC states also set its brush. Custom templates using other indicator types must adapt the corresponding state targets. |
 
 Visual states:
 
 | Group | States |
 |---|---|
-| `CommonStates` | `Normal`, `PointerOver`, `Pressed`, `Disabled`, `Selected`, `SelectedPointerOver`, `SelectedPressed`, `SelectedDisabled` |
+| `CommonStates` | `Normal`, `PointerOver`, `Pressed`, `Disabled`, `Selected`, `SelectedPointerOver`, `SelectedPressed`, `SelectedDisabled`, `HighContrastPointerOver`, `HighContrastPressed`, `HighContrastSelected`, `HighContrastSelectedPointerOver`, `HighContrastSelectedPressed` |
 
 Selected states share the one group rather than living in a second, overlapping one: they animate the same `PART_RootBorder.Background`, so two groups would make the result depend on `GoToState` call order. Encoding both dimensions in the state name is the pattern `TreeViewItem` and `ItemContainer` use.
+
+In Light/Dark, hover and press change the selected row's backplate, not its selection outline. `Selected`, `SelectedPointerOver`, and `SelectedPressed` all use `TabularSurfaceSelectionIndicatorBrush`; `SelectedDisabled` uses `TabularSurfaceSelectionIndicatorDisabledBrush`.
+
+Row backplates share the `TableViewSelectionIndicatorMargin` inset and rounded outer corners.
+Selected fills reserve the outline's 1px stroke; unselected fills reach its outer edge.
+
+The selection outline uses a `3,2,3,2` inset (`TableViewSelectionIndicatorMargin`) and remains
+separate from native keyboard focus.
+`TableViewFocusVisualMargin` controls column and section headers,
+`TableViewRowFocusVisualMargin` controls rows and their generated cells. Their values are
+`0` and `0,-1,0,-1`, respectively, in Light/Dark and High Contrast.
+
+Enabled HC rows use a 1px Highlight interaction outline, or ButtonText when a selected row is
+hovered/pressed. Normal hides it. These states retain resting backgrounds, foregrounds, and
+normal text backplates. Templates without the `HighContrast*` states use the original state names.
 
 Properties:
 
@@ -869,7 +1463,8 @@ Outside a `TableView` the panel has no columns to read. Untagged children are me
 |---|---:|---|
 | `None` | 0 | Column is not frozen. |
 | `Leading` | 1 | Column is pinned to the leading edge. Implemented in v1. |
-| `Trailing` | 2 | Reserved for future trailing-edge pinning. |
+
+Out-of-range values behave as `None`. Trailing-edge pinning, when implemented, will append a value.
 
 ### TableViewHeadersVisibility
 
@@ -882,7 +1477,7 @@ Flags enum mirroring the `None`/`Column` slots of WPF `DataGridHeadersVisibility
 
 ### TableViewGridLinesVisibility
 
-Mirrors WPF `DataGridGridLinesVisibility` values exactly. Used by `GridLinesVisibility`.
+Mirrors WPF `DataGridGridLinesVisibility` values exactly. Used by `GridLinesVisibility` for body lines; column-header lines are always present.
 
 | Value | Numeric value | Description |
 |---|---:|---|
@@ -895,9 +1490,14 @@ Mirrors WPF `DataGridGridLinesVisibility` values exactly. Used by `GridLinesVisi
 
 | Value | Numeric value | Description |
 |---|---:|---|
-| `Compact` | 0 | Compact spacing. |
-| `Standard` | 1 | Standard spacing. |
-| `Comfortable` | 2 | Comfortable spacing. |
+| `Standard` | 0 | 32px minimum row/header height; **the default**; Medium metrics. |
+| `Compact` | 1 | 24px minimum row/header height; Small metrics. |
+| `Comfortable` | 2 | 40px minimum row/header height; Large metrics. |
+
+`Standard` is now 0 and `Compact` 1 (previously `Compact` = 0 and `Standard` = 1), a breaking
+change for apps that persist the numeric value. The minimum heights
+change from 32/40/48px to 24/32/40px, including the default Standard preset changing
+from 40px to 32px. Override the size metric resources for custom spacing.
 
 ### TableViewSelectionMode
 
@@ -966,6 +1566,7 @@ Migration notes:
 - Programmatic row focus now resolves to a cell. Apps with `GotFocus` / `LostFocus` handlers on `TableViewRow`, row focus-visual styling, or `FocusManager` assertions can observe a cell as the focused element instead of the row.
 - Cell automation peers now report control type `Custom`, with localized control type `cell`.
 - A cell's automation `Name` no longer repeats its column header while column headers are shown: the name is the cell value (for example "Sales"), the header comes from `ITableItemProvider.GetColumnHeaderItems`, and an empty cell is named "blank". Only while `HeadersVisibility` hides the column headers is the name "{header}, {value}" (for example "Department, Sales"), with `GetColumnHeaderItems` and `ITableProvider.GetColumnHeaders` then empty. A cell whose content is an interactive control (for example a `Button` or `ToggleSwitch`) is still named after its column header, since the control names itself. UI tests and automation scripts that find a cell by a name such as "Department, Sales" must match the value instead, or read the column through `GetColumnHeaderItems`.
+- Cell regeneration after a `CellTemplate`, `TableViewTextColumn.Binding`, `CellEditingTemplate`, `CellToolTipBinding` or `NotifyCellContentChanged` change is now asynchronous on a live table: read realized cells after the next dispatcher turn. A change to the column being edited still ends that edit synchronously, as before; other changes wait for any open edit to close.
 
 Rows report `PositionInSet` / `SizeOfSet` and compose their name from their visible cells, so a virtualized row still announces "row *i* of *n*" and what it contains. When the source is grouped, both values are **relative to the containing group** and exclude the group-header bands, matching `ItemsControlAutomationPeer`. An app-set `AutomationProperties.PositionInSet` / `SizeOfSet` / `Level` always takes precedence over the computed value.
 
@@ -973,22 +1574,33 @@ Row and group names honor explicit `AutomationProperties.Name` and `LabeledBy`. 
 
 `FindItemByProperty(Name)` returns only an exact public peer name. Data text can identify an unrealized candidate, but its name is checked again after preparation. Arbitrary template or application names cannot be inferred for never-realized items; clients can enumerate with a null property and read each returned peer's name.
 
+`FindItemByProperty` distinguishes virtualized group headers from data rows when matching `ControlType` or `ClassName`: group headers use `Group` and `TableViewGroupHeader`, not the row peer's `DataItem` and class name. Realized peers supply their own property values. Matching candidates are realized before their providers are returned; a candidate that cannot be realized or has no automation peer is skipped so later matches remain discoverable.
+
 Successful text-cell edits explicitly notify an already-created canonical cell provider of changed `Value`, including peers obtained directly from the cell visual without prior row-cache enumeration. The cell holds its semantic display `Name` while editing and lets the framework's automatic Name notification path publish the completed display state, rather than raising a second explicit Name event. Cancelled, vetoed, unchanged, or abandoned/recycled edits do not synthesize successful-commit notifications. Deferred work rechecks the cell/item identity and current value; editing does not create automation peers solely to send events. Name invalidation may coalesce rapid unobserved edits; waited transactions and failed-advisory recovery are validated separately.
 
 Accessible labels name a cell but do not replace its intrinsic text `Value`. For example, a text display labeled "Employee name" still exposes `Al` or `Alice` through ValuePattern, while its accessible name can remain unchanged. Snapshot reads, notification preparation and dispatcher submission are advisory: exceptions from a custom name/label peer are logged and must not prevent beginning or completing an edit. A failed snapshot is discarded rather than partially reused by a later edit.
 
 A cell visual owns its peer through normal `OnCreateAutomationPeer` discovery; the row peer caches that same instance. Both tree enumeration and `IGridProvider.GetItem` connect it to its row before returning it. Child-parent queries and framework automation walks therefore cannot replace the visual's native peer association behind a retained provider. The implementation-only single-child Grid keeps the cell's border chrome and inherited data binding while allowing peer creation to be overridden (`Border` is sealed). Grid-only clients do not need a preliminary tree walk to establish the parent relationship.
 
-Each realized column-header visual owns its `HeaderItem` peer. `ITableProvider.GetColumnHeaders`, `ITableItemProvider.GetColumnHeaderItems`, tree navigation, focus, and hit-testing use that same peer. Names and set metadata honor overrides on the header itself. The existing Grid layout and mouse handlers are unchanged; sortable headers expose Invoke and sort on Enter or Space on the actual keyboard target. Surviving header visuals retain identity, while a header rebuild creates new visuals and identities; a retained old header cannot invoke sorting on its replacement. No provider is fabricated before header realization. Cell names still include the semantic column name when the header strip is hidden. The preview peer constructor requires a realized header for its column and returns `E_INVALIDARG` before realization or when that column has no header in the table.
+Each realized column-header visual owns its `HeaderItem` peer. `ITableProvider.GetColumnHeaders`, `ITableItemProvider.GetColumnHeaderItems`, tree navigation, focus, and hit-testing use that same peer. Names and set metadata honor overrides on the header itself. The existing Grid layout and mouse handlers are unchanged; sortable headers expose Invoke and sort on Enter or Space on the actual keyboard target. Surviving header visuals retain identity, while a header rebuild creates new visuals and identities; a retained old header cannot invoke sorting on its replacement. No provider is fabricated before header realization. Cell names still include the semantic column name when the header strip is hidden. `TableViewColumnHeaderAutomationPeer(TableViewColumnHeader owner)` takes a realized header element and derives the column and table from it; a header the table has not attached to one of its columns, or one a header rebuild has replaced, throws `E_INVALIDARG` (`ArgumentException` in .NET). A peer whose header was replaced fails Invoke and Resize with `UIA_E_ELEMENTNOTAVAILABLE`.
 
 Header `IsEnabled` reflects the owning table's effective state and disabled control ancestors between the header visual and the table (including template controls); Invoke rejects a disabled header without changing sort state. Cell header lookup resolves the realized visual independently of the table's peer type, so application-supplied table peers preserve canonical header identity. A cell with no reachable header (including a collapsed or removed column) returns an empty header array.
 
-The preview `TableViewCellAutomationPeer(cell, row, column, columnIndex)` constructor validates its arguments and throws `E_INVALIDARG` (`ArgumentException` in .NET) when `cell`, `row` or `column` is null, when `columnIndex` is negative, or — when `row` belongs to a `TableView` — when `column` belongs to a different table or `columnIndex` is not less than that table's `Columns.Count`. `columnIndex` is only a fallback: `IGridItemProvider.Column` is computed live from the row's visible cells, and the constructor argument is reported only when the row has no cell host. Peers the control creates for its own cells do not go through this check.
-A column header exposes the Transform pattern (required by UIA for a resizable `HeaderItem`) while `CanUserResizeColumns` and the column's `CanResize` are both true. `CanResize` follows the same rule as the resize gripper's visibility, so it reports `false` for a pinned column (`MinWidth` equal to `MaxWidth`, or a Star column with no later resizable Star column to trade width with) and raises a property-changed event when that changes. `Resize(width, height)` takes `width` in physical pixels, the units of `BoundingRectangle`, and converts it to DIPs with the `XamlRoot.RasterizationScale`. It runs the same resize path as a pointer drag or Alt+Arrow, so it honors `MinWidth` / `MaxWidth` and the viewport bounds and announces the new width; `height` is ignored. `CanMove` and `CanRotate` are `false`, and `Move` / `Rotate` fail with `UIA_E_INVALIDOPERATION`.
+`TableViewCellAutomationPeer(FrameworkElement owner)` takes the realized cell element (typed `FrameworkElement` because the cell element type is internal, and therefore validated at run time) and derives the row, column and column index from it; an owner that is not a prepared TableView cell (with a row, column and column index, the column in the row's table and the index in range) throws `E_INVALIDARG` (`ArgumentException` in .NET). Like every WinUI peer it is unsealed. The control creates the peers for its own cells; `FrameworkElementAutomationPeer.CreatePeerForElement` on a realized cell, or `IGridProvider.GetItem`, returns that peer.
+A column header exposes the Transform pattern (required by UIA for a resizable `HeaderItem`) while `CanUserResizeColumns` and the column's `CanUserResize` are both true. The pattern's `CanResize` follows the same rule as the resize gripper's visibility, so it reports `false` for a pinned column (`MinWidth` equal to `MaxWidth`, or a Star column with no later resizable Star column to trade width with) and raises a property-changed event when that changes. `Resize(width, height)` takes `width` in physical pixels, the units of `BoundingRectangle`, and converts it to DIPs with the `XamlRoot.RasterizationScale`. It runs the same resize path as a pointer drag or Alt+Arrow, so it honors `MinWidth` / `MaxWidth` and the viewport bounds and announces the new width; `height` is ignored. `CanMove` and `CanRotate` are `false`, and `Move` / `Rotate` fail with `UIA_E_INVALIDOPERATION`.
 
-`ScrollItem` is not implemented explicitly — `FrameworkElementAutomationPeer` already supplies a `ScrollItemAdapter` for every peer, so a client can bring a row or cell into view after reaching it through `IGridProvider.GetItem`.
+`ScrollItem` is not implemented explicitly on cells — `FrameworkElementAutomationPeer` already supplies a `ScrollItemAdapter` for every peer, so a client can bring a cell into view after reaching it through `IGridProvider.GetItem`. A row's UIA element (below) is not a `FrameworkElementAutomationPeer`, so it implements `ScrollItem` itself.
 
-`Selection`/`SelectionItem` are advertised only while `SelectionMode` allows selection — advertising them while it is `None` would tell an AT client the grid is selectable when every `Select()` would be refused. `CanSelectMultiple` is `false` and `IsSelectionRequired` is `false`. `GetSelection()` returns the selected row's provider when that row is realized; a selected row scrolled out of the realization window is reached through `IItemContainerProvider.FindItemByProperty`, which realizes it.
+A realized row's UIA element is the element of one binding of that row to an item, not the row's own peer. Rows are recycled, so each time a row is bound to an item (prepared, recycled to another item, or moved to another table) it gets a new element, installed as its peer's `EventsSource`; an `EventsSource` the app installed on the row's peer is left in place. A client that holds the element across a scroll, sort, filter, collapse or source change never sees it start describing a different item: once the row is cleared or rebound, every member of the held element, including pattern objects obtained from it, fails with `UIA_E_ELEMENTNOTAVAILABLE`, and the client re-queries to reach the row's current element. While the binding is current, the element forwards to the row's peer its name, bounds, focus, enabled state, culture, children (the row's cells), tree navigation, `PositionInSet`, `SizeOfSet`, `Level` and the `AutomationProperties` set on the row (such as `ItemStatus`, `FullDescription` and `HelpText`); it serves `SelectionItem`, `ExpandCollapse` and `ScrollItem` itself, so a held pattern object goes stale with it. `IItemContainerProvider.FindItemByProperty` accepts a current row element as `startAfter` and returns null for a stale one rather than restarting from the first item.
+
+A realized group header's UIA element is likewise not the header's own peer, but it belongs to the **group** rather than to one binding: the table keeps one element per group and installs it as the `EventsSource` of whichever header shows that group, so a client that holds it keeps the same element when the group's header is toggled, recycled away and later shown again, even by another pooled header. The table keeps these elements for up to 256 groups: once it holds that many, it drops the elements of groups no header shows, so a held element of an off-screen group can stay unavailable and the group gets a new element when it is shown again. While no header shows the group (scrolled out, filtered, or the group is gone), every member of the held element, including pattern objects obtained from it, fails with `UIA_E_ELEMENTNOTAVAILABLE`; it never describes or toggles a different group. While its group is shown, the element forwards to the header's peer its name, bounds, focus, enabled state, culture, children, tree navigation and the `AutomationProperties` set on the header, and serves `ExpandCollapse`, `GridItem` and `ScrollItem` itself. Replacing the source, or reshaping it into a new projection, starts a new set of group elements; elements held from the old projection stay unavailable. `FindItemByProperty` accepts a group's current element as `startAfter`, as it does a row's.
+`Selection`/`SelectionItem` are advertised only while `SelectionMode` allows selection — advertising them while it is `None` would tell an AT client the grid is selectable when every `Select()` would be refused. `CanSelectMultiple` is `false` and `IsSelectionRequired` is `false`. `GetSelection()` returns the selected row's current UIA element when that row is realized. Otherwise it returns a container-free data-item peer for the selected item, without realizing the row: a `DataItem` named from its text columns' values, else from the item (a name the app gives the row, or template-column text, appears only once the row is realized), off screen with an empty bounding rectangle, offering `SelectionItem` and, until the row is realized, `VirtualizedItem`, whose `Realize()` creates the row and brings it into view. It has the same parent as realized rows. Once the row is realized, the data-item peer forwards its name, bounds, focus, enabled state, culture and patterns (including `ScrollItem`) to the row's peer (not its children: cells are reached through the row), but it remains a separate element with its own `RuntimeId`; `GetSelection()` then returns the row's current UIA element, and returns the same data-item peer again if the row scrolls back out. While the same row stays selected, repeated calls return the same data-item peer: it follows the selected occurrence of an item that appears more than once, and a boxed value (which has no identity of its own) is tied to its row index and stops being available once that row is no longer selected. A data-item peer whose item has left the source fails with `UIA_E_ELEMENTNOTAVAILABLE` and no longer offers `SelectionItem`.
+
+Selected null source entries also receive index-based data-item providers; repeated reads preserve
+provider identity without realizing the row, and deselection makes the provider unavailable.
+Both realized-row and data-item selection mutations reject disabled rows with
+`UIA_E_ELEMENTNOTENABLED`. In Single mode, `AddToSelection()` rejects replacing another selected
+row with `UIA_E_INVALIDOPERATION`; `Select()` may replace it.
 
 # API Details
 
@@ -1000,7 +1612,6 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
     {
         None = 0,
         Leading = 1,
-        Trailing = 2,
     };
 
     [MUX_PREVIEW, webhosthidden, flags]
@@ -1022,8 +1633,8 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
     [MUX_PREVIEW, webhosthidden]
     enum TableViewDensity
     {
-        Compact = 0,
-        Standard = 1,
+        Standard = 0,
+        Compact = 1,
         Comfortable = 2,
     };
 
@@ -1133,12 +1744,14 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Microsoft.UI.Xaml.Controls.Tabular.TableViewFrozenEdge FrozenEdge;
         Microsoft.UI.Xaml.Visibility Visibility;
 
-        Microsoft.UI.Xaml.FrameworkElement GenerateElement(Object dataItem);
         overridable Microsoft.UI.Xaml.FrameworkElement GenerateElementCore(Object dataItem);
+        protected void NotifyCellContentChanged();
 
         Boolean IsReadOnly;
         Microsoft.UI.Xaml.DataTemplate CellEditingTemplate;
         Microsoft.UI.Xaml.Data.Binding CellToolTipBinding;
+        Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase CellContextFlyout;
+        Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase HeaderContextFlyout;
 
         static Microsoft.UI.Xaml.DependencyProperty HeaderProperty { get; };
         static Microsoft.UI.Xaml.DependencyProperty HeaderTemplateProperty { get; };
@@ -1152,6 +1765,8 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         static Microsoft.UI.Xaml.DependencyProperty VisibilityProperty { get; };
         static Microsoft.UI.Xaml.DependencyProperty IsReadOnlyProperty { get; };
         static Microsoft.UI.Xaml.DependencyProperty CellEditingTemplateProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty CellContextFlyoutProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty HeaderContextFlyoutProperty { get; };
     };
 
     [MUX_PREVIEW, webhosthidden]
@@ -1271,9 +1886,7 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
         Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider
     {
-        TableViewColumnHeaderAutomationPeer(
-            Microsoft.UI.Xaml.Controls.Tabular.TableView owner,
-            Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn column);
+        TableViewColumnHeaderAutomationPeer(Microsoft.UI.Xaml.Controls.Tabular.TableViewColumnHeader owner);
     };
 
     [MUX_PREVIEW, webhosthidden]
@@ -1292,11 +1905,7 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Microsoft.UI.Xaml.Automation.Provider.ITableItemProvider,
         Microsoft.UI.Xaml.Automation.Provider.IValueProvider
     {
-        TableViewCellAutomationPeer(
-            Microsoft.UI.Xaml.FrameworkElement cell,
-            Microsoft.UI.Xaml.Controls.Tabular.TableViewRow row,
-            Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn column,
-            Int32 columnIndex);
+        TableViewCellAutomationPeer(Microsoft.UI.Xaml.FrameworkElement owner);
     };
 }
 ```
@@ -1315,7 +1924,7 @@ Added here:
 - Vetoable events `BeginningEdit` and `CellEditEnding`. `CellEditEnding` is synchronous, so handlers must set `Cancel` before returning.
 - Rollback for a cancelled cell edit by using `UpdateSourceTrigger=Explicit`; the source is unchanged until commit, so cancelling discards the editor and re-displays the original value.
 - Validation via `INotifyDataErrorInfo`, scoped to the property the column edits. The edited property is derived from the column's `Binding` rather than authored separately, so it stays one concept with the base column's `SortMemberPath`.
-- Gestures: double-click/double-tap, `F2`, `Enter`, `Esc`, and commit on focus loss. The pointer gesture is handled by `TableViewRow`, which owns its cells and can therefore resolve which cell a press landed on; the control keeps the edit state machine.
+- Gestures: double-click/double-tap, `F2`, `Enter`, `Esc`, `Tab` / `Shift+Tab` (commit and edit the next / previous editable cell), and commit when focus leaves the editor and its owned flyouts/popups. Focus-loss commit is re-evaluated after an editor-owned flyout/popup closes. The pointer gesture is handled by `TableViewRow`, which owns its cells and can therefore resolve which cell a press landed on; the control keeps the edit state machine.
 
 ### Editing is cell-scoped in this release
 
@@ -1365,7 +1974,7 @@ The display-only base delivered previously:
 These ship additively in a later change — they are part of v1, not non-goals:
 
 - Row selection: multiple/extended (Ctrl/Shift range selection). **Single selection ships here.**
-- Column resize and reorder.
+- Column reorder by the user: proposed in [Reordering columns](#reordering-columns), pending API review. Column resize has shipped.
 
 ## Non-goals (out of scope for v1)
 

@@ -30,11 +30,15 @@ public:
 
     // Measured (unconstrained) width for this column from the last MeasureOverride pass (0 if absent).
     double MeasuredWidthForColumn(winrt::TableViewColumn const& column) const;
+    void InvalidateMeasuredWidths();
 
     // Pins the contiguous leading-frozen prefix of a cell host (header or row) against the horizontal
     // scroll offset and clips the scrolled cells beneath it. Shared by the header host and every row's
     // cell host (both are TableViewCellsPanel).
     static void ApplyFrozenColumnLayout(const winrt::Panel& host, double horizontalOffset, double leadingFrozenWidth);
+    // Frozen cells paint above scrolled ones, and a reorder-dragged header above both.
+    static constexpr int32_t c_frozenZIndex = 1;
+    static constexpr int32_t c_reorderDragZIndex = 2;
 
     // Returns the first cell in host whose Tag is the given column (or null). Cells are Tagged with
     // their owning TableViewColumn; this is the inverse of ColumnForCell, shared by the header/row
@@ -82,6 +86,7 @@ private:
     // columns measured this pass, so entries for removed/collapsed columns are pruned automatically
     // (bounding growth and limiting the void*-reuse window the per-pass cache note describes).
     std::unordered_map<void*, double> m_lastMeasuredWidthsByColumn;
+    bool m_editingWidthInvalidated{ false };
 
     // The row that owns this panel, or null for the header host. Weak: the row owns the panel.
     winrt::weak_ref<winrt::TableViewRow> m_owningRow{ nullptr };

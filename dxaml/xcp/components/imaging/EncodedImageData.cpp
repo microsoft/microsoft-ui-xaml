@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <cmath>
 #include <memory>
 #include <wincodec.h>
 #include <d2d1_3.h>
@@ -9,6 +10,7 @@
 #include <windowrendertarget.h>
 #include <windowsgraphicsdevicemanager.h>
 #include <d3d11device.h>
+#include <D2DAccelerated.h>
 #include "D3D11SharedDeviceGuard.h"
 #include <GraphicsUtility.h>
 #include "RawData.h"
@@ -74,15 +76,52 @@ _Check_return_ HRESULT EncodedImageData::Parse(_In_opt_ CD3D11Device* graphicsDe
 
             XRECT maxBounds = { 0, 0, static_cast<int>(round(maxRootSize.Width)), static_cast<int>(round(maxRootSize.Height)) };
 
-            IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(graphicsDevice->EnsureD2DResources());
+            HRESULT hr = graphicsDevice->EnsureD2DResources();
+            if (!GraphicsUtility::IsDeviceLostError(hr))
+            {
+                IFCFAILFAST(hr);
 
-            CD3D11SharedDeviceGuard guard;
-            IFC_RETURN(graphicsDevice->TakeLockAndCheckDeviceLost(&guard));
-            auto d2dDeviceContextNoRef = graphicsDevice->GetD2DDeviceContext(&guard);
-            ctl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
-            IFCFAILFAST(ctl::do_query_interface(d2dDeviceContext5, d2dDeviceContextNoRef));
+                CD3D11SharedDeviceGuard guard;
+                hr = graphicsDevice->TakeLockAndCheckDeviceLost(&guard);
+                if (SUCCEEDED(hr))
+                {
+                    auto d2dDeviceContextNoRef = graphicsDevice->GetD2DDeviceContext(&guard);
+                    ctl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
+                    IFCFAILFAST(ctl::do_query_interface(d2dDeviceContext5, d2dDeviceContextNoRef));
 
-            IFC_RETURN(ParseSvg(d2dDeviceContext5.Get(), maxBounds));
+                    hr = ParseSvg(d2dDeviceContext5.Get(), maxBounds);
+                    if (!GraphicsUtility::IsDeviceLostError(hr))
+                    {
+                        IFC_RETURN(hr);
+                    }
+                }
+            }
+
+            if (FAILED(hr))
+            {
+                // The device is lost, e.g. while the display driver is locked. A failed parse is never retried, so read
+                // the SVG on a software target instead, as SvgImageDecoder::DecodeFrame does. EnsureD2DResources has
+                // already created the factory, and the decode recovers from the lost device.
+                wrl::ComPtr<IWICBitmap> wicBitmap;
+                IFC_RETURN(WicService::GetInstance().GetFactory()->CreateBitmap(
+                    1,
+                    1,
+                    GUID_WICPixelFormat32bppPBGRA,
+                    WICBitmapCreateCacheOption::WICBitmapCacheOnDemand,
+                    wicBitmap.ReleaseAndGetAddressOf()));
+
+                const auto renderTargetProperties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE);
+                wrl::ComPtr<ID2D1RenderTarget> renderTarget;
+                IFC_RETURN(graphicsDevice->GetD2DFactory()->GetFactory()->CreateWicBitmapRenderTarget(
+                    wicBitmap.Get(),
+                    &renderTargetProperties,
+                    renderTarget.ReleaseAndGetAddressOf()));
+
+                wrl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
+                IFC_RETURN(renderTarget.As(&d2dDeviceContext5));
+
+                IFC_RETURN(ParseSvg(d2dDeviceContext5.Get(), maxBounds));
+            }
         }
     }
     else
@@ -224,6 +263,21 @@ _Check_return_ HRESULT EncodedImageData::ParseSvg(
     {
         m_imageMetadata.height = static_cast<uint32_t>(maxHeight);
         m_imageMetadata.width = static_cast<uint32_t>(maxHeight * (documentWidth / documentHeight));
+    }
+
+    // An absolute width and height on the root element are the SVG's intrinsic size, in DIPs since SVG user units are
+    // 96 DPI. Report that as the natural size. Sizes that aren't whole positive numbers, or that exceed the box above,
+    // keep the box. Rounding a fractional size would change the aspect ratio.
+    if (widthSpecified && heightSpecified &&
+        (widthUnits == D2D1_SVG_LENGTH_UNITS_NUMBER) && (heightUnits == D2D1_SVG_LENGTH_UNITS_NUMBER) &&
+        (rootWidth.value > 0.0f) && (rootHeight.value > 0.0f) &&
+        (rootWidth.value == std::floor(rootWidth.value)) && (rootHeight.value == std::floor(rootHeight.value)) &&
+        (rootWidth.value <= static_cast<float>(m_imageMetadata.width)) &&
+        (rootHeight.value <= static_cast<float>(m_imageMetadata.height)))
+    {
+        m_imageMetadata.width = static_cast<uint32_t>(rootWidth.value);
+        m_imageMetadata.height = static_cast<uint32_t>(rootHeight.value);
+        m_imageMetadata.hasIntrinsicSize = true;
     }
 
     m_isParsed = true;

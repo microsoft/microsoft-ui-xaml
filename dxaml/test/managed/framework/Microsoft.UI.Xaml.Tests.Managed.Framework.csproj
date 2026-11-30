@@ -8,6 +8,13 @@
     <Compile Remove="dataValidation\*.cs" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(UseCsWinRT3)' == 'true'">
+    <!-- The sweep reads CsWinRT 2.x projection metadata (WinRT.* attributes, GuidGenerator) to enumerate
+         Microsoft.UI.Xaml.dll's ABI surface. That surface doesn't depend on the projection, so the
+         CsWinRT 2.x test pass covers it. -->
+    <Compile Remove="apiSurface\*.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <BinplaceItem Include="$(MSBuildThisFileDirectory)\componentConnector\MainPage.xaml">
       <Destination>$(TestBinplaceResourcesDestinationPath)\managed\framework\componentconnector</Destination>

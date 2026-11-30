@@ -23,7 +23,13 @@ Param(
 
     [bool]$RunIgnoredTests = $false,
 
-    [string]$TaefExePath
+    [string]$TaefExePath,
+
+    [switch]$FailOnTaefDiscoveryError,
+
+    [hashtable]$ExcludedTestsByWorkItem,
+
+    [switch]$AllowMissingExcludedTests
 )
 
 Class TestCollection
@@ -135,7 +141,8 @@ function Parse-TestInfo([string]$taefOutput)
         }
     }
 
-    [string[]]$lines = $taefOutput.Split(@([Environment]::NewLine, "`n"), [StringSplitOptions]::RemoveEmptyEntries)
+    [string[]]$lineSeparators = @([Environment]::NewLine, "`n")
+    [string[]]$lines = $taefOutput.Split($lineSeparators, [StringSplitOptions]::RemoveEmptyEntries)
     [System.Collections.Generic.List[TestModule]]$testModules = @()
 
     [TestModule]$currentTestModule = $null
@@ -148,6 +155,7 @@ function Parse-TestInfo([string]$taefOutput)
     {
         [LineType]$lineType = (Get-LineType $rawLine)
 
+        # We don't need the whitespace around the line anymore, so we'll discard it to make things easier.
         [string]$line = $rawLine.Trim()
 
         if ($lineType -eq [LineType]::TestModule)
@@ -259,11 +267,141 @@ function Combine-TaefQuery([string]$baseQuery, [string]$newClause)
     }
 }
 
+function Get-WorkItemSelection
+{
+    param(
+        [Parameter(Mandatory)]
+        [string]$WorkItemName,
+
+        [AllowEmptyString()]
+        [AllowNull()]
+        [string]$BaseQuery,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [object[]]$Tests
+    )
+
+    $testNames = @(
+        $Tests |
+            ForEach-Object { [string]$_.Name } |
+            Sort-Object -Unique
+    )
+
+    if ($null -eq $ExcludedTestsByWorkItem -or
+        -not $ExcludedTestsByWorkItem.ContainsKey($WorkItemName))
+    {
+        return [pscustomobject]@{
+            Include = $true
+            Query = $BaseQuery
+        }
+    }
+
+    $excludedTestNames = @(
+        $ExcludedTestsByWorkItem[$WorkItemName] |
+            ForEach-Object { [string]$_ } |
+            Sort-Object -Unique
+    )
+    foreach ($excludedTestName in $excludedTestNames)
+    {
+        if ($excludedTestName.Contains("'"))
+        {
+            throw (
+                "Excluded test '$excludedTestName' in work item '$WorkItemName' " +
+                "cannot be represented in a TAEF query.")
+        }
+    }
+
+    $applicableExcludedTestNames = @(
+        $excludedTestNames |
+            Where-Object { $testNames -ccontains $_ }
+    )
+    $missingTestNames = @(
+        $excludedTestNames |
+            Where-Object { $testNames -cnotcontains $_ }
+    )
+    if ($missingTestNames.Count -ne 0 -and
+        -not $AllowMissingExcludedTests.IsPresent)
+    {
+        throw (
+            "Work item '$WorkItemName' does not contain excluded test(s): " +
+            "$($missingTestNames -join ', ').")
+    }
+    if ($missingTestNames.Count -ne 0)
+    {
+        Write-Host (
+            "Work item '$WorkItemName' does not select $($missingTestNames.Count) " +
+            "excluded test(s) under the current base query; they will not be applied: " +
+            "$($missingTestNames -join ', ').")
+    }
+
+    foreach ($excludedTestName in $applicableExcludedTestNames)
+    {
+        [void]$script:matchedExcludedTests.Add(
+            "$WorkItemName`t$excludedTestName")
+    }
+
+    $remainingTestNames = @(
+        $testNames |
+            Where-Object { $applicableExcludedTestNames -cnotcontains $_ }
+    )
+    if ($remainingTestNames.Count -eq 0)
+    {
+        return [pscustomobject]@{
+            Include = $false
+            Query = $BaseQuery
+        }
+    }
+    if ($applicableExcludedTestNames.Count -eq 0)
+    {
+        return [pscustomobject]@{
+            Include = $true
+            Query = $BaseQuery
+        }
+    }
+
+    $exclusionClause = (
+        'NOT(' +
+        (@(
+            $applicableExcludedTestNames |
+                ForEach-Object { "@Name='$_'" }
+        ) -join ' OR ') +
+        ')')
+    $negativeQuery = Combine-TaefQuery $BaseQuery $exclusionClause
+    $selectedQuery = $negativeQuery
+
+    $unrepresentableRemainingTestNames = @(
+        $remainingTestNames |
+            Where-Object { $_.Contains("'") }
+    )
+    if ($unrepresentableRemainingTestNames.Count -eq 0)
+    {
+        $inclusionClause = (
+            '(' +
+            (@(
+                $remainingTestNames |
+                    ForEach-Object { "@Name='$_'" }
+            ) -join ' OR ') +
+            ')')
+        $positiveQuery = Combine-TaefQuery $BaseQuery $inclusionClause
+        if ($positiveQuery.Length -lt $negativeQuery.Length)
+        {
+            $selectedQuery = $positiveQuery
+        }
+    }
+
+    return [pscustomobject]@{
+        Include = $true
+        Query = $selectedQuery
+    }
+}
+
 
 $patternFileName = [System.IO.Path]::GetFileName($testFilePattern)
 $patternSubDir = [System.IO.Path]::GetDirectoryName($testFilePattern)
+$patternHasWildcardDir = $patternSubDir -and ($patternSubDir.Contains('*') -or $patternSubDir.Contains('?'))
 
-$TaefSelectStatement = "/select:`"$TaefBaseQuery`""
+$taefDiscoverySelectStatement = "/select:`"$TaefBaseQuery`""
 
 $runIgnoredTestsStr = if ($RunIgnoredTests) { "/runIgnoredTests" } else { "" }
 $taefParameters = "/taefParameters $TaefExtraParameters $runIgnoredTestsStr"
@@ -285,10 +423,11 @@ if($TaefExePath)
 }
 Write-Host "Using te.exe from $taefExePathToUse"
 
+
 # Expand wildcard directories for isolated test modules; TAEF reports only filenames,
 # so work items need each module's concrete directory.
 [System.Collections.Generic.List[object]]$searchSpecs = @()
-if ($patternSubDir -and ($patternSubDir.Contains('*') -or $patternSubDir.Contains('?')))
+if ($patternHasWildcardDir)
 {
     $wildcardParent = [System.IO.Path]::GetDirectoryName($patternSubDir)
     $wildcardLeaf = [System.IO.Path]::GetFileName($patternSubDir)
@@ -316,16 +455,19 @@ else
     $searchSpecs.Add([pscustomobject]@{ SubDir = $patternSubDir; FullPattern = "$($TestBinaryDirectoryPath)\$testFilePattern" })
 }
 
+# Retain discovery output for diagnostics when no work items are generated.
+$global:taefOutputs = New-Object System.Collections.Generic.List[string]
+
+$script:matchedExcludedTests = [System.Collections.Generic.HashSet[string]]::new(
+    [StringComparer]::Ordinal)
+$script:generatedWorkItemCount = 0
+$script:skippedWorkItemCount = 0
 
 
 $global:projFileContent = @"
 <Project>
   <ItemGroup>
 "@
-
-$global:workItemCount = 0
-# Retain discovery output for diagnostics when no work items are generated.
-$global:taefOutputs = New-Object System.Collections.Generic.List[string]
 
 function Add-HelixWorkItemToOutput
 {
@@ -348,7 +490,7 @@ function Add-HelixWorkItemToOutputImpl
 {
     Param ([string]$workItemName, [string]$commandArgs)
 
-    $global:workItemCount++
+    $script:generatedWorkItemCount++
     $global:projFileContent = $global:projFileContent + @"
 
     <HelixWorkItem Include="$($workItemName)" >
@@ -363,34 +505,40 @@ foreach ($spec in $searchSpecs)
 {
     $testDllSubDir = $spec.SubDir
 
-    $taefListPropertiesCommand = "$taefExePathToUse /listproperties $runIgnoredTestsStr $TaefSelectStatement $($spec.FullPattern)".Replace("`"", "`"`"`"")
+    $taefListPropertiesCommand = "$taefExePathToUse /listproperties $runIgnoredTestsStr $taefDiscoverySelectStatement $($spec.FullPattern)".Replace("`"", "`"`"`"")
     Write-Host "Running TAEF command: $taefListPropertiesCommand"
     [string]$taefOutput = Invoke-Expression "$taefListPropertiesCommand" | Out-String
     $taefExitCode = $global:LASTEXITCODE
     $global:taefOutputs.Add("---- $($spec.FullPattern) ----`n$taefOutput")
-    [System.Collections.Generic.List[TestModule]]$testModules = (Parse-TestInfo $taefOutput)
     if ($taefExitCode -ne 0)
     {
         # Ignore no-match errors for individual wildcard folders, but propagate load failures.
-        if ($patternSubDir -and ($patternSubDir.Contains('*') -or $patternSubDir.Contains('?')) -and
-            $taefOutput -match '(?i)no tests (were )?(found|selected|matched)')
+        if ($patternHasWildcardDir -and $taefOutput -match '(?i)no tests (were )?(found|selected|matched)')
         {
             $global:LASTEXITCODE = 0
             continue
         }
+        if ($FailOnTaefDiscoveryError.IsPresent)
+        {
+            throw "TAEF /listproperties failed with exit code $taefExitCode for '$($spec.FullPattern)'."
+        }
         Write-Error "TAEF enumeration failed for '$($spec.FullPattern)' (exit $taefExitCode):`n$taefOutput"
         exit $taefExitCode
     }
+    [System.Collections.Generic.List[TestModule]]$testModules = (Parse-TestInfo $taefOutput)
 
-    foreach ($testModule in $testModules)
+foreach ($testModule in $testModules)
+{
+    $testFileName = [System.IO.Path]::GetFileName($testModule.Name)
+    if ($testDllSubDir)
     {
-        $testFileName = [System.IO.Path]::GetFileName($testModule.Name)
-        if ($testDllSubDir)
-        {
-            $testFileName = Join-Path $testDllSubDir $testFileName
-        }
+        $testFileName = Join-Path $testDllSubDir $testFileName
+    }
 
-        # Default to module-level work items unless a module or class requests per-class items.
+    # We can create a WorkItem per module or per test class
+    # We default to per-module
+    # If a module or any test class in the module defines HelixWorkItemCreation="CreateWorkItemPerTestClass" we 
+    # switch to per-testclass
 
     $CreateWorkItemPerModule = $true
     if ($testModule.Properties["HelixWorkItemCreation"] -eq "CreateWorkItemPerTestClass")
@@ -417,10 +565,28 @@ foreach ($spec in $searchSpecs)
             $workItemName = "$WorkItemPrefix-$workItemName"
         }
 
-
-        $commandArgs = [System.Web.HttpUtility]::HtmlEncode("$testFileName /taefQuery $taefSelectStatement $taefParameters")
-
-        Add-HelixWorkItemToOutput $workItemName $commandArgs
+        $workItemTests = @(
+            $testModule.TestClasses |
+                ForEach-Object { $_.Tests }
+        )
+        $selection = Get-WorkItemSelection `
+            -WorkItemName $workItemName `
+            -BaseQuery $TaefBaseQuery `
+            -Tests $workItemTests
+        if ($selection.Include)
+        {
+            $taefSelectStatement = "/select:`"$($selection.Query)`""
+            $commandArgs = [System.Web.HttpUtility]::HtmlEncode(
+                "$testFileName /taefQuery $taefSelectStatement $taefParameters")
+            Add-HelixWorkItemToOutput $workItemName $commandArgs
+        }
+        else
+        {
+            $script:skippedWorkItemCount++
+            Write-Host (
+                "Skipping Helix work item '$workItemName' because every discovered " +
+                "test is excluded.")
+        }
     }
     else
     {
@@ -485,22 +651,64 @@ foreach ($spec in $searchSpecs)
                     $taefSuitelessFullQuery = (Combine-TaefQuery $taefSuitelessFullQuery "NOT @TestSuite='*'" )
                 }
 
-                $commandArgs = [System.Web.HttpUtility]::HtmlEncode("$testFileName /taefQuery /select:`"$taefSuitelessFullQuery`" $taefParameters")
-
-                Add-HelixWorkItemToOutput $workItemName $commandArgs
+                $suitelessTests = @(
+                    $testClass.Tests |
+                        Where-Object {
+                            -not $_.Properties.ContainsKey("TestSuite")
+                        }
+                )
+                $selection = Get-WorkItemSelection `
+                    -WorkItemName $workItemName `
+                    -BaseQuery $taefSuitelessFullQuery `
+                    -Tests $suitelessTests
+                if ($selection.Include)
+                {
+                    $commandArgs = [System.Web.HttpUtility]::HtmlEncode(
+                        "$testFileName /taefQuery /select:`"$($selection.Query)`" $taefParameters")
+                    Add-HelixWorkItemToOutput $workItemName $commandArgs
+                }
+                else
+                {
+                    $script:skippedWorkItemCount++
+                    Write-Host (
+                        "Skipping Helix work item '$workItemName' because every " +
+                        "discovered test is excluded.")
+                }
             }
             
             foreach ($testSuiteName in $testSuiteNames)
             {
                 $taefSuiteQuery = (Combine-TaefQuery $TaefBaseQuery "$testNameQuery AND @TestSuite='$testSuiteName'")
 
-                $commandArgs = [System.Web.HttpUtility]::HtmlEncode("$testFileName /taefQuery /select:`"$taefSuiteQuery`" $taefParameters")
-
-                Add-HelixWorkItemToOutput "$($workItemName)-$testSuiteName" $commandArgs
+                $suiteWorkItemName = "$($workItemName)-$testSuiteName"
+                $suiteTests = @(
+                    $testClass.Tests |
+                        Where-Object {
+                            $_.Properties.ContainsKey("TestSuite") -and
+                            $_.Properties["TestSuite"] -eq $testSuiteName
+                        }
+                )
+                $selection = Get-WorkItemSelection `
+                    -WorkItemName $suiteWorkItemName `
+                    -BaseQuery $taefSuiteQuery `
+                    -Tests $suiteTests
+                if ($selection.Include)
+                {
+                    $commandArgs = [System.Web.HttpUtility]::HtmlEncode(
+                        "$testFileName /taefQuery /select:`"$($selection.Query)`" $taefParameters")
+                    Add-HelixWorkItemToOutput $suiteWorkItemName $commandArgs
+                }
+                else
+                {
+                    $script:skippedWorkItemCount++
+                    Write-Host (
+                        "Skipping Helix work item '$suiteWorkItemName' because every " +
+                        "discovered test is excluded.")
+                }
             }
         }
     }
-    }
+}
 }
 
 $global:projFileContent += @"
@@ -519,7 +727,7 @@ if (-not (Test-Path $outputDir))
 
 Set-Content $OutputProjFile $global:projFileContent -NoNewline -Encoding UTF8
 
-if ($global:workItemCount -eq 0)
+if ($script:generatedWorkItemCount -eq 0)
 {
     Write-Host "##[warning]No test work items were generated. All tests may have been filtered out by the TAEF query (e.g. MinOSVer > TargetOSVersion=$TargetOSVersion)."
     Write-Host "----- te.exe /listproperties output (for diagnosis) -----"
@@ -531,5 +739,17 @@ if ($global:workItemCount -eq 0)
 }
 else
 {
-    Write-Host "Generated $($global:workItemCount) work item(s) in $OutputProjFile"
+    Write-Host "Generated $($script:generatedWorkItemCount) work item(s) in $OutputProjFile"
+}
+
+if ($null -ne $ExcludedTestsByWorkItem)
+{
+    [pscustomobject]@{
+        MatchedExcludedTests = @(
+            $script:matchedExcludedTests |
+                Sort-Object
+        )
+        GeneratedWorkItemCount = $script:generatedWorkItemCount
+        SkippedWorkItemCount = $script:skippedWorkItemCount
+    }
 }

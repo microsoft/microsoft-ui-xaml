@@ -105,6 +105,14 @@ bool TableViewCellsPanel::RecordAndDetectMeasuredWidthChange(
     return hadPrevious && std::abs(measuredWidth - previous) > c_columnMeasureChangeThreshold;
 }
 
+void TableViewCellsPanel::InvalidateMeasuredWidths()
+{
+    m_measuredWidthsByColumn.clear();
+    m_lastMeasuredWidthsByColumn.clear();
+    m_editingWidthInvalidated = true;
+    InvalidateMeasure();
+}
+
 winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSize)
 {
     const float infinity = std::numeric_limits<float>::infinity();
@@ -180,9 +188,10 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
                 // width when the editor opened before this panel ever measured the cell.
                 auto const key = winrt::get_self<TableViewColumn>(column);
                 auto const previous = m_lastMeasuredWidthsByColumn.find(key);
+                // A density-font change must not reintroduce the old display width through the editor.
                 const double carried = (previous != m_lastMeasuredWidthsByColumn.end())
                     ? previous->second
-                    : static_cast<double>(columnWidth);
+                    : m_editingWidthInvalidated ? 0.0 : static_cast<double>(columnWidth);
 
                 newLastMeasured[key] = carried;
                 CacheMeasuredWidthForColumn(column, carried);
@@ -242,6 +251,7 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
     // Adopt this pass's measured widths as the baseline for the next pass (prunes removed/collapsed
     // columns since only columns measured above were recorded).
     m_lastMeasuredWidthsByColumn = std::move(newLastMeasured);
+    m_editingWidthInvalidated = false;
 
     // Deferred (not during this measure) so it runs after the current layout pass; TableView debounces
     // so repeated change signals collapse to a single re-resolve.
@@ -334,7 +344,7 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
             // Translation X/Y has no visual effect unless enabled on the element first.
             winrt::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
             element.Translation({ static_cast<float>(horizontalOffset), 0.0f, 0.0f });
-            winrt::Canvas::SetZIndex(element, 1);
+            winrt::Canvas::SetZIndex(element, c_frozenZIndex);
             element.Clip(nullptr);
         }
         else

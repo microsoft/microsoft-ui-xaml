@@ -26,37 +26,83 @@ namespace
         return column ? winrt::get_self<TableViewColumn>(column)->AutomationIdentity() : 0;
     }
 
-    winrt::TableView OwnerForPublicConstructor(winrt::TableView const& table, winrt::TableViewColumn const& column)
+    winrt::TableViewColumn ColumnOfHeader(winrt::TableViewColumnHeader const& header)
     {
-        if (table && column &&
-            winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == table)
-        {
-            return table;
-        }
-
-        throw winrt::hresult_invalid_argument();
+        return header ? winrt::get_self<TableViewColumnHeader>(header)->Column() : nullptr;
     }
+
+    winrt::TableView TableOfHeader(winrt::TableViewColumnHeader const& header)
+    {
+        return header ? winrt::get_self<TableViewColumnHeader>(header)->GetOwningTableView() : nullptr;
+    }
+
+    winrt::TableViewColumnHeader HeaderForPublicConstructor(winrt::TableViewColumnHeader const& header)
+    {
+        if (!TableViewColumnHeaderAutomationPeer::DescribesColumnHeader(header))
+        {
+            throw winrt::hresult_invalid_argument();
+        }
+        return header;
+    }
+
+    template <typename T>
+    winrt::weak_ref<T> WeakOrNull(T const& value)
+    {
+        return value ? winrt::make_weak(value) : winrt::weak_ref<T>{ nullptr };
+    }
+
+    // The format supplies its own separator; a first part written as a sentence would otherwise read "..".
+    winrt::hstring JoinHelpText(const winrt::hstring& first, const winrt::hstring& second)
+    {
+        auto const format = TryGetLocalizedString(SR_TableViewColumnHeaderHelpTextFormat);
+        if (format.empty())
+        {
+            return first;
+        }
+        std::wstring_view trimmed{ first };
+        while (!trimmed.empty() && (trimmed.back() == L'.' || trimmed.back() == L'\u3002' || std::iswspace(trimmed.back())))
+        {
+            trimmed.remove_suffix(1);
+        }
+        if (trimmed.empty())
+        {
+            return second;
+        }
+        return StringUtil::FormatString(format, std::wstring{ trimmed }.c_str(), second.c_str());
+    }
+}
+
+TableViewColumnHeaderAutomationPeer::TableViewColumnHeaderAutomationPeer(winrt::TableViewColumnHeader const& owner)
+    : ReferenceTracker(HeaderForPublicConstructor(owner))
+    , m_column(WeakOrNull(ColumnOfHeader(owner)))
+    , m_table(WeakOrNull(TableOfHeader(owner)))
+    , m_columnAutomationIdentity(AutomationIdentityForColumn(ColumnOfHeader(owner)))
+{
 }
 
 TableViewColumnHeaderAutomationPeer::TableViewColumnHeaderAutomationPeer(
     winrt::TableView const& owner,
     winrt::TableViewColumn const& column)
-    : ReferenceTracker(OwnerForPublicConstructor(owner, column))
-    , m_column(winrt::make_weak(column))
-    , m_table(winrt::make_weak(owner))
+    : ReferenceTracker(owner)
+    , m_column(WeakOrNull(column))
+    , m_table(WeakOrNull(owner))
     , m_columnAutomationIdentity(AutomationIdentityForColumn(column))
 {
 }
 
-TableViewColumnHeaderAutomationPeer::TableViewColumnHeaderAutomationPeer(
-    winrt::FrameworkElement const& header,
-    winrt::TableView const& table,
-    winrt::TableViewColumn const& column)
-    : ReferenceTracker(header)
-    , m_column(winrt::make_weak(column))
-    , m_table(winrt::make_weak(table))
-    , m_columnAutomationIdentity(AutomationIdentityForColumn(column))
+bool TableViewColumnHeaderAutomationPeer::DescribesColumnHeader(winrt::TableViewColumnHeader const& header)
 {
+    auto const column = ColumnOfHeader(header);
+    auto const table = TableOfHeader(header);
+    uint32_t index = 0;
+    if (!column || !table || winrt::get_self<TableViewColumn>(column)->GetOwningTableView() != table ||
+        !table.Columns().IndexOf(column, index))
+    {
+        return false;
+    }
+    // A header being built is not in the host yet; one the host has replaced is stale.
+    auto const current = TableViewCellsPanel::CellForColumn(winrt::get_self<TableView>(table)->GetHeaderHostInternal(), column);
+    return !current || current == header;
 }
 
 hstring TableViewColumnHeaderAutomationPeer::GetClassNameCore()
@@ -125,6 +171,24 @@ hstring TableViewColumnHeaderAutomationPeer::GetAutomationIdCore()
 
 hstring TableViewColumnHeaderAutomationPeer::GetHelpTextCore()
 {
+    auto const table = m_table.get();
+    auto const column = m_column.get();
+    return HelpTextForInternal(table && column && winrt::get_self<TableView>(table)->CanUserMoveColumnInternal(column));
+}
+
+hstring TableViewColumnHeaderAutomationPeer::HelpTextForInternal(bool movable)
+{
+    auto const helpText = GetSortAndToolTipHelpText();
+    if (!movable)
+    {
+        return helpText;
+    }
+    auto const moveText = TryGetLocalizedString(SR_TableViewColumnMoveHelpText);
+    return helpText.empty() ? moveText : moveText.empty() ? helpText : JoinHelpText(helpText, moveText);
+}
+
+hstring TableViewColumnHeaderAutomationPeer::GetSortAndToolTipHelpText()
+{
     auto const column = m_column.get();
     if (!column)
     {
@@ -176,29 +240,16 @@ hstring TableViewColumnHeaderAutomationPeer::GetHelpTextCore()
     }
 
     // A sighted user gets both at a glance, so neither is dropped.
-    auto const format = TryGetLocalizedString(SR_TableViewColumnHeaderHelpTextFormat);
-    if (format.empty())
-    {
-        return toolTipText;
-    }
-
-    // The format supplies its own separator; a tooltip written as a sentence would otherwise read "..".
-    std::wstring_view trimmedToolTip{ toolTipText };
-    while (!trimmedToolTip.empty() &&
-        (trimmedToolTip.back() == L'.' || trimmedToolTip.back() == L'\u3002' || std::iswspace(trimmedToolTip.back())))
-    {
-        trimmedToolTip.remove_suffix(1);
-    }
-    if (trimmedToolTip.empty())
-    {
-        return sortText;
-    }
-
-    return StringUtil::FormatString(format, std::wstring{ trimmedToolTip }.c_str(), sortText.c_str());
+    return JoinHelpText(toolTipText, sortText);
 }
 
 winrt::IInspectable TableViewColumnHeaderAutomationPeer::GetPatternCore(winrt::PatternInterface patternInterface)
 {
+    if (IsHeaderReplaced())
+    {
+        return __super::GetPatternCore(patternInterface);
+    }
+
     if (patternInterface == winrt::PatternInterface::Invoke && IsSortableColumn())
     {
         return *this;
@@ -239,8 +290,32 @@ bool TableViewColumnHeaderAutomationPeer::IsEnabledCore()
     return true;
 }
 
+bool TableViewColumnHeaderAutomationPeer::IsKeyboardFocusableCore()
+{
+    auto const owner = m_table.get();
+    auto const header = GetHeaderElement();
+    return owner && header && winrt::get_self<TableView>(owner)->IsHeaderCellActionableInternal(header);
+}
+
+// Only an actionable header takes focus; a lagging inactive stamp is dropped first.
+void TableViewColumnHeaderAutomationPeer::SetFocusCore()
+{
+    auto const owner = m_table.get();
+    auto const header = GetHeaderElement();
+    if (!owner || !header || !winrt::get_self<TableView>(owner)->IsHeaderCellActionableInternal(header))
+    {
+        throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
+    }
+    winrt::get_self<TableView>(owner)->ClearHeaderTabStopStampInternal(header);
+    if (!header.Focus(winrt::FocusState::Programmatic) || header.FocusState() == winrt::FocusState::Unfocused)
+    {
+        throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
+    }
+}
+
 void TableViewColumnHeaderAutomationPeer::Invoke()
 {
+    ThrowIfHeaderReplaced();
     if (!IsEnabled())
     {
         throw winrt::hresult_error(UIA_E_ELEMENTNOTENABLED);
@@ -268,7 +343,7 @@ bool TableViewColumnHeaderAutomationPeer::CanMove()
 
 bool TableViewColumnHeaderAutomationPeer::CanResize()
 {
-    if (!IsResizableColumn())
+    if (!IsResizableColumn() || IsHeaderReplaced())
     {
         return false;
     }
@@ -289,6 +364,7 @@ void TableViewColumnHeaderAutomationPeer::Move(double, double)
 
 void TableViewColumnHeaderAutomationPeer::Resize(double width, double)
 {
+    ThrowIfHeaderReplaced();
     if (!IsEnabled())
     {
         throw winrt::hresult_error(UIA_E_ELEMENTNOTENABLED);
@@ -381,14 +457,21 @@ bool TableViewColumnHeaderAutomationPeer::IsOffscreenCore()
 
 void TableViewColumnHeaderAutomationPeer::ShowContextMenuCore()
 {
+    // A collapsed column's header has no menu, whichever peer is asked: raising the request on the
+    // collapsed header element would bubble to the table and open its menu instead.
+    auto const column = m_column.get();
+    if (column && !IsVisibleColumn(column))
+    {
+        return;
+    }
+
     if (!IsTableViewOwned())
     {
         __super::ShowContextMenuCore();
         return;
     }
 
-    auto const column = m_column.get();
-    if (!column || !IsVisibleColumn(column))
+    if (!column)
     {
         return;
     }
@@ -402,6 +485,20 @@ void TableViewColumnHeaderAutomationPeer::ShowContextMenuCore()
     }
 }
 
+// A header-owned peer whose header the table has replaced acts on nothing.
+bool TableViewColumnHeaderAutomationPeer::IsHeaderReplaced()
+{
+    return !IsTableViewOwned() && !GetHeaderElement();
+}
+
+void TableViewColumnHeaderAutomationPeer::ThrowIfHeaderReplaced()
+{
+    if (IsHeaderReplaced())
+    {
+        throw winrt::hresult_error(UIA_E_ELEMENTNOTAVAILABLE);
+    }
+}
+
 bool TableViewColumnHeaderAutomationPeer::IsTableViewOwned()
 {
     return Owner().try_as<winrt::TableView>() != nullptr;
@@ -410,20 +507,21 @@ bool TableViewColumnHeaderAutomationPeer::IsTableViewOwned()
 bool TableViewColumnHeaderAutomationPeer::IsSortableColumn()
 {
     auto const column = m_column.get();
-    if (!column || !column.CanSort() || !IsVisibleColumn(column))
+    if (!column || !IsVisibleColumn(column))
     {
         return false;
     }
 
+    // A column without a sort key cannot sort, so it does not advertise Invoke.
     auto const owner = m_table.get();
-    return owner && owner.IsLoaded() && owner.CanUserSortColumns();
+    return owner && owner.IsLoaded() && winrt::get_self<TableView>(owner)->IsColumnUserSortableInternal(column);
 }
 
 // The static opt-in only; whether the gripper is usable right now is CanResize's job.
 bool TableViewColumnHeaderAutomationPeer::IsResizableColumn()
 {
     auto const column = m_column.get();
-    if (!column || !column.CanResize() || !IsVisibleColumn(column))
+    if (!column || !column.CanUserResize() || !IsVisibleColumn(column))
     {
         return false;
     }
@@ -488,20 +586,7 @@ int32_t TableViewColumnHeaderAutomationPeer::GetColumnIndex()
     {
         if (auto const col = m_column.get())
         {
-            if (!IsVisibleColumn(col))
-            {
-                return -1;
-            }
-
-            if (auto const columns = owner.Columns())
-            {
-                int32_t logicalIndex = 0;
-                for (auto const& c : columns)
-                {
-                    if (c == col) { return logicalIndex; }
-                    if (IsVisibleColumn(c)) { ++logicalIndex; }
-                }
-            }
+            return VisibleColumnIndexOf(owner.Columns(), col);
         }
     }
     return -1;

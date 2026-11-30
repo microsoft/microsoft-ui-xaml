@@ -136,6 +136,11 @@ extends:
           testPayloadArtifactName: 'TestPayload_CsWinRT3'
           runArtifactNamespace: 'RunTestsStage_CsWinRT3'
 
+    - template: AzurePipelinesTemplates\WinUI-RunSystemCompositionEngineTests-Stage.yml
+      parameters:
+        pipelineKind: Nightly
+        MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
+
     - template: AzurePipelinesTemplates\WinUI-RunStaticTests-Stage.yml
       parameters:
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}

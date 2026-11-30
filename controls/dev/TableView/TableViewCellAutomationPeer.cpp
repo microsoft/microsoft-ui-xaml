@@ -9,6 +9,7 @@
 #include "TableViewAutomationPeer.h"
 #include "TableViewColumnHeaderAutomationPeer.h"
 #include "TableViewCellAutomationPeer.h"
+#include "TableViewCell.h"
 #include "TableViewAutomationHelpers.h"
 #include "TableViewToolTipHelpers.h"
 #include "ResourceAccessor.h"
@@ -22,39 +23,46 @@
 #include <tuple>
 #include <vector>
 
-namespace
+TableViewCellAutomationPeer::CellOwner TableViewCellAutomationPeer::CellOwnerForPublicConstructor(winrt::FrameworkElement const& owner)
 {
-    winrt::FrameworkElement CellForPublicConstructor(
-        winrt::FrameworkElement const& cell,
-        winrt::TableViewRow const& row,
-        winrt::TableViewColumn const& column,
-        int32_t columnIndex)
+    auto const access = owner ? owner.try_as<ITableViewCellAutomationPeerAccess>() : nullptr;
+    if (!access)
     {
-        if (!cell || !row || !column || columnIndex < 0)
+        throw winrt::hresult_invalid_argument();
+    }
+
+    winrt::IInspectable row{ nullptr };
+    winrt::IInspectable column{ nullptr };
+    TableViewCellAutomationPeer::CellOwner result;
+    winrt::check_hresult(access->GetCellOwner(
+        reinterpret_cast<::IInspectable**>(winrt::put_abi(row)),
+        reinterpret_cast<::IInspectable**>(winrt::put_abi(column)),
+        &result.ColumnIndex));
+    result.Row = row.try_as<winrt::TableViewRow>();
+    result.Column = column.try_as<winrt::TableViewColumn>();
+    if (!result.Row || !result.Column || result.ColumnIndex < 0)
+    {
+        throw winrt::hresult_invalid_argument();
+    }
+    // A row not yet owned by a TableView has no column set to check against.
+    if (auto const table = winrt::get_self<TableViewRow>(result.Row)->GetOwningTableView())
+    {
+        if (winrt::get_self<TableViewColumn>(result.Column)->GetOwningTableView() != table ||
+            static_cast<uint32_t>(result.ColumnIndex) >= table.Columns().Size())
         {
             throw winrt::hresult_invalid_argument();
         }
-
-        // A row not yet owned by a TableView has no column set to check against.
-        if (auto const table = winrt::get_self<TableViewRow>(row)->GetOwningTableView())
-        {
-            if (winrt::get_self<TableViewColumn>(column)->GetOwningTableView() != table ||
-                static_cast<uint32_t>(columnIndex) >= table.Columns().Size())
-            {
-                throw winrt::hresult_invalid_argument();
-            }
-        }
-
-        return cell;
     }
+    return result;
 }
 
-TableViewCellAutomationPeer::TableViewCellAutomationPeer(
-    winrt::FrameworkElement const& cell,
-    winrt::TableViewRow const& row,
-    winrt::TableViewColumn const& column,
-    int32_t columnIndex)
-    : TableViewCellAutomationPeer(TrustedOwnerTag{}, CellForPublicConstructor(cell, row, column, columnIndex), row, column, columnIndex)
+TableViewCellAutomationPeer::TableViewCellAutomationPeer(winrt::FrameworkElement const& owner)
+    : TableViewCellAutomationPeer(owner, CellOwnerForPublicConstructor(owner))
+{
+}
+
+TableViewCellAutomationPeer::TableViewCellAutomationPeer(winrt::FrameworkElement const& owner, CellOwner const& cell)
+    : TableViewCellAutomationPeer(TrustedOwnerTag{}, owner, cell.Row, cell.Column, cell.ColumnIndex)
 {
 }
 
@@ -146,7 +154,7 @@ hstring TableViewCellAutomationPeer::GetLocalizedControlTypeCore()
 }
 
 // UIA focusability is not Tab reachability: row-level cells still need SetFocus and
-// IsKeyboardFocusable to succeed when enabled and visible.
+// IsKeyboardFocusable to succeed when enabled, visible and actionable.
 bool TableViewCellAutomationPeer::IsKeyboardFocusableCore()
 {
     auto const cell = Owner().try_as<winrt::FrameworkElement>();
@@ -161,7 +169,7 @@ bool TableViewCellAutomationPeer::IsKeyboardFocusableCore()
     {
         return false;
     }
-    return !row || row.IsEnabled();
+    return !row || (row.IsEnabled() && winrt::get_self<TableViewRow>(row)->IsCellActionableInternal(cell));
 }
 
 void TableViewCellAutomationPeer::SetFocusCore()
@@ -176,13 +184,22 @@ void TableViewCellAutomationPeer::SetFocusCore()
 
     if (row && cell)
     {
-        // Drill the row in first, exactly as Right does: the cell is not focusable at all while the
-        // row is at row level, so a bare Focus() here would silently do nothing.
-        winrt::get_self<TableViewRow>(row)->SetCellLevelInternal(true);
-        if (cell.Focus(winrt::FocusState::Programmatic))
+        // Only an actionable cell takes focus; never leave the row armed with no focusable level.
+        auto const rowImpl = winrt::get_self<TableViewRow>(row);
+        const int32_t column = rowImpl->GetVisibleCellIndexInternal(cell);
+        if (column < 0 || !rowImpl->IsCellActionableInternal(cell))
         {
-            return;
+            throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
         }
+        // The exact cell or nothing: no fallback to the row, and a refused cell restores the level.
+        const bool wasCellLevel = rowImpl->IsCellLevelInternal();
+        rowImpl->SetCellLevelInternal(true);
+        if (!cell.Focus(winrt::FocusState::Programmatic) || cell.FocusState() == winrt::FocusState::Unfocused)
+        {
+            rowImpl->SetCellLevelInternal(wasCellLevel);
+            throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
+        }
+        return;
     }
 
     __super::SetFocusCore();
@@ -724,7 +741,7 @@ void TableViewCellAutomationPeer::ResetAutomationContentViewCache() noexcept
 {
     m_hasInteractiveAutomationContent.reset();
     m_automationContent = nullptr;
-    m_automationContentItem.Track(nullptr);
+    m_automationContentItem.Reset();
     m_automationContentPropertyChangedRevokers.clear();
 }
 
@@ -887,7 +904,9 @@ void TableViewCellAutomationPeer::RealizeCore()
 
     if (auto const row = element.try_as<winrt::TableViewRow>())
     {
-        if (!IsTrackedRow(row, tableView))
+        // The peer is bound to its own cell element; if the repeater realized the item into another
+        // row, this provider cannot describe it, so fail rather than report a realized element.
+        if (!IsTrackedRow(row, tableView) || row != m_row.get() || !IsOwnerCurrentCellOfRow(row))
         {
             ThrowElementNotAvailable();
         }

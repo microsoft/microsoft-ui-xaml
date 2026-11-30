@@ -60,7 +60,7 @@ TableViewColumn::TableViewColumn()
     // Defaults let initial ActualWidth equal Width without clamping.
 }
 
-winrt::FrameworkElement TableViewColumn::GenerateElement(const winrt::IInspectable& dataItem)
+winrt::FrameworkElement TableViewColumn::GenerateDisplayElement(const winrt::IInspectable& dataItem)
 {
     // Forward to the overridable display-cell factory.
     return overridable().GenerateElementCore(dataItem);
@@ -302,6 +302,23 @@ winrt::TableView TableViewColumn::GetOwningTableView()
     return m_owningTableView.get();
 }
 
+// A local MinWidth equal to the default still changes a 0* column's minimum, but the property system
+// raises no change for it.
+void TableViewColumn::MinWidth(double value)
+{
+    const bool wasLocal = ReadLocalValue(s_MinWidthProperty) != winrt::DependencyProperty::UnsetValue();
+    const double before = TableViewColumnProperties::MinWidth();
+    TableViewColumnProperties::MinWidth(value);
+    if (!wasLocal && before == value)
+    {
+        if (auto const owner = GetOwningTableView())
+        {
+            winrt::get_self<TableView>(owner)->ExpireLockedColumnHolds();
+            winrt::get_self<TableView>(owner)->OnColumnWidthChanged(*this);
+        }
+    }
+}
+
 uint32_t TableViewColumn::AutomationIdentity()
 {
     if (m_automationIdentity == 0)
@@ -319,8 +336,9 @@ void TableViewColumn::OnPropertyChanged(const winrt::DependencyPropertyChangedEv
         property == s_MinWidthProperty ||
         property == s_MaxWidthProperty)
     {
-        // Only an app-driven assignment replaces the authored width; a user resize does not.
-        if (property == s_WidthProperty && !m_inUserResize)
+        // Only an app-driven assignment replaces the authored width and ends the holds; a user resize does neither.
+        const bool appChange = property != s_WidthProperty || !m_inUserResize;
+        if (appChange && property == s_WidthProperty)
         {
             m_authoredWidth = ValueHelper<winrt::GridLength>::CastOrUnbox(args.NewValue());
         }
@@ -328,6 +346,10 @@ void TableViewColumn::OnPropertyChanged(const winrt::DependencyPropertyChangedEv
         UpdateActualWidth();
         if (auto owner = GetOwningTableView())
         {
+            if (appChange)
+            {
+                winrt::get_self<TableView>(owner)->ExpireLockedColumnHolds();
+            }
             winrt::get_self<TableView>(owner)->OnColumnWidthChanged(*this);
         }
     }
@@ -345,7 +367,7 @@ void TableViewColumn::OnPropertyChanged(const winrt::DependencyPropertyChangedEv
     {
         // Realized editors were generated from the previous template. An editor does not change
         // what the cell displays, so the Auto width keeps its history.
-        NotifyCellContentChanged(false /* resetAutoWidth */);
+        NotifyCellContentChangedInternal(false /* resetAutoWidth */);
     }
     else if (property == s_HeaderTemplateProperty ||
              property == s_HeaderTemplateSelectorProperty ||
@@ -379,11 +401,12 @@ void TableViewColumn::OnPropertyChanged(const winrt::DependencyPropertyChangedEv
             winrt::get_self<TableView>(owner)->OnColumnFrozenEdgeChanged(*this);
         }
     }
-    else if (property == s_CanResizeProperty)
+    else if (property == s_CanUserResizeProperty)
     {
         // Adds or removes this column's gripper, so the header band has to be rebuilt.
         if (auto owner = GetOwningTableView())
         {
+            winrt::get_self<TableView>(owner)->ExpireLockedColumnHolds();
             winrt::get_self<TableView>(owner)->QueueRebuildHeaders();
         }
     }
@@ -391,6 +414,7 @@ void TableViewColumn::OnPropertyChanged(const winrt::DependencyPropertyChangedEv
     {
         if (auto owner = GetOwningTableView())
         {
+            winrt::get_self<TableView>(owner)->ExpireLockedColumnHolds();
             winrt::get_self<TableView>(owner)->OnColumnVisibilityChanged(*this);
         }
     }
@@ -413,6 +437,10 @@ void TableViewColumn::CustomSortComparer(winrt::ITableViewSortComparer const& va
     }
 
     m_customSortComparer = value;
+    if (auto owner = GetOwningTableView())
+    {
+        winrt::get_self<TableView>(owner)->RefreshHeaderTabStopsInternal();
+    }
 
     // Swapping the comparer invalidates the order the column is currently sorted in, so re-apply
     // the active direction rather than leaving the rows in the old comparer's order.
@@ -452,11 +480,21 @@ void TableViewColumn::SetSortStateInternal(winrt::SortDirection direction)
 // column would then have no way to invalidate its cells without editing this file. This mirrors
 // WPF, where DataGridColumn owns the notification and each derived column routes its own property
 // callbacks into it.
-void TableViewColumn::NotifyCellContentChanged(bool resetAutoWidth)
+void TableViewColumn::NotifyCellContentChanged()
+{
+    NotifyCellContentChangedInternal(true /* resetAutoWidth */);
+}
+
+void TableViewColumn::NotifyCellContentChangedInternal(bool resetAutoWidth)
 {
     if (auto owner = GetOwningTableView())
     {
         winrt::get_self<TableView>(owner)->OnColumnCellTemplateChanged(*this, resetAutoWidth);
+    }
+    else if (m_hasBeenOwned)
+    {
+        // Rows of a table it left may keep its cells; the next live owner regenerates them.
+        QueueCellContentChangeInternal(resetAutoWidth);
     }
 }
 
@@ -471,7 +509,7 @@ void TableViewColumn::CellToolTipBinding(const winrt::Microsoft::UI::Xaml::Data:
 
     // Realized cells carry the previous binding. A tooltip does not change what the cell displays,
     // so the Auto width keeps its history.
-    NotifyCellContentChanged(false /* resetAutoWidth */);
+    NotifyCellContentChangedInternal(false /* resetAutoWidth */);
 }
 
 bool TableViewColumn::SetOwningTableViewInternal(winrt::TableView const& owner)
@@ -488,11 +526,41 @@ bool TableViewColumn::SetOwningTableViewInternal(winrt::TableView const& owner)
             return false;
         }
         m_owningTableView = winrt::make_weak(owner);
+        m_hasBeenOwned = true;
+        // These have no generated change callback: a menu makes cells actionable, a sort key the header.
+        if (!m_cellContextFlyoutToken)
+        {
+            m_cellContextFlyoutToken = RegisterPropertyChangedCallback(s_CellContextFlyoutProperty,
+                [weakThis = get_weak()](winrt::DependencyObject const&, winrt::DependencyProperty const&)
+                {
+                    auto const strongThis = weakThis.get();
+                    if (auto const owner = strongThis ? strongThis->GetOwningTableView() : nullptr)
+                    {
+                        winrt::get_self<TableView>(owner)->RefreshCellFocusLevelsInternal();
+                    }
+                });
+            for (winrt::DependencyProperty const& property : std::initializer_list<winrt::DependencyProperty>{ s_SortMemberPathProperty, s_HeaderContextFlyoutProperty })
+            {
+                RegisterPropertyChangedCallback(property,
+                    [weakThis = get_weak()](winrt::DependencyObject const&, winrt::DependencyProperty const&)
+                    {
+                        auto const strongThis = weakThis.get();
+                        if (auto const owner = strongThis ? strongThis->GetOwningTableView() : nullptr)
+                        {
+                            winrt::get_self<TableView>(owner)->RefreshHeaderTabStopsInternal();
+                        }
+                    });
+            }
+        }
+        // A change still pending when the column left is rescheduled by the new owner once it has
+        // updated its column tracking (TableView::ScheduleReattachedColumnCellRegeneration).
         return true;
     }
     else
     {
         m_owningTableView = nullptr;
+        // The old owner's post must not run; the change stays pending for the next owner.
+        InvalidateCellContentChangePostInternal();
         return true;
     }
 }

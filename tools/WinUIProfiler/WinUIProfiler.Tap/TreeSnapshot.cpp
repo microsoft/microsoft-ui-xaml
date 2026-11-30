@@ -1,5 +1,6 @@
 #include "TreeSnapshot.h"
 #include "TreeSnapshotJson.h"
+#include "ResourceSnapshot.h"
 #include "Tap.h"
 #include <xamlom.h>
 #include <wrl.h>
@@ -54,6 +55,7 @@ namespace WinUIProfiler::Tap
             const auto converted = std::to_chars(buffer + 2, buffer + sizeof(buffer), value, 16);
             return { buffer, converted.ptr };
         }
+        // TODO: Use a JSON library instead of manual escaping and string concatenation, preserving 64-bit integer precision.
         std::string Quote(const std::string& value)
         {
             if (value.size() > MaxBytes / 6) Fail(HRESULT_FROM_WIN32(ERROR_BUFFER_OVERFLOW));
@@ -75,6 +77,35 @@ namespace WinUIProfiler::Tap
         {
             if (value.size() > MaxBytes / 6) Fail(HRESULT_FROM_WIN32(ERROR_BUFFER_OVERFLOW));
             return Quote(winrt::to_string(value));
+        }
+        std::string ResourceJson(HRESULT status, const ResourceSnapshotAbi::Snapshot& snapshot,
+            int64_t start, int64_t end)
+        {
+            std::string json = "{\"status\":" + Quote(SUCCEEDED(status) ? "available" :
+                status == E_NOINTERFACE ? "unavailable" : "failed") +
+                ",\"hResult\":" + std::to_string(static_cast<int32_t>(status)) +
+                ",\"startQpc\":" + std::to_string(start) + ",\"endQpc\":" + std::to_string(end) +
+                ",\"values\":";
+            if (FAILED(status)) return json + "null}";
+            json += "{\"allocCount\":" + std::to_string(snapshot.AllocCount) +
+                ",\"allocSize\":" + std::to_string(snapshot.AllocSize) +
+                ",\"allocatedMemory\":" + std::to_string(snapshot.AllocatedMemory) +
+                ",\"outstandingAllocCount\":" + std::to_string(snapshot.OutstandingAllocCount) +
+                ",\"outstandingAllocSize\":" + std::to_string(snapshot.OutstandingAllocSize) +
+                ",\"resources\":[";
+            bool first = true;
+            for (size_t index = 0; index < std::size(snapshot.Resources); ++index)
+            {
+                const auto& resource = snapshot.Resources[index];
+                if (!resource.TotalCreated && !resource.TotalDestroyed && !resource.LiveCount) continue;
+                if (!first) json += ',';
+                first = false;
+                json += "{\"index\":" + std::to_string(index) +
+                    ",\"totalCreated\":" + std::to_string(resource.TotalCreated) +
+                    ",\"totalDestroyed\":" + std::to_string(resource.TotalDestroyed) +
+                    ",\"liveCount\":" + std::to_string(resource.LiveCount) + "}";
+            }
+            return json + "]}}";
         }
         std::string Number(double value)
         {
@@ -245,6 +276,8 @@ namespace WinUIProfiler::Tap
         struct Job
         {
             ComPtr<IXamlDiagnostics> Diagnostics;
+            ComPtr<ResourceSnapshotAbi::DiagnosticsPrivate> PrivateDiagnostics;
+            bool HasPrivateDiagnostics{};
             Handle Stop;
             Handle Done{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
             const ULONGLONG Deadline = GetTickCount64() + DeadlineMs;
@@ -320,6 +353,7 @@ namespace WinUIProfiler::Tap
             std::unordered_map<uintptr_t, uint64_t> xamlIds;
             std::vector<Identity> xamlIdentities;
             std::vector<std::pair<uint64_t, C::Visual>> handouts;
+            std::vector<std::pair<uint64_t, C::Visual>> mappings;
             std::vector<X::DependencyObject> xamlKeepAlive;
             while (!pending.empty())
             {
@@ -379,13 +413,6 @@ namespace WinUIProfiler::Tap
                         });
                         properties.Read("foreground", [&] { return text.Foreground(); });
                     }
-                    properties.Read("elementVisualAvailable", [&]
-                    {
-                        auto visual = X::Hosting::ElementCompositionPreview::GetElementVisual(element);
-                        if (!visual) Fail(E_NOINTERFACE);
-                        handouts.emplace_back(item.Id, std::move(visual));
-                        return true;
-                    });
                 }
                 InstanceHandle handle{};
                 const auto handleHr = job.Diagnostics->GetHandleFromIInspectable(
@@ -393,6 +420,30 @@ namespace WinUIProfiler::Tap
                 std::string diagnostic = SUCCEEDED(handleHr) && handle ? Quote(Hex(handle)) : "null";
                 if (FAILED(handleHr))
                     properties.Read("diagnosticsHandle", [&]() -> bool { Fail(handleHr); });
+                if (element && (job.PrivateDiagnostics || !item.ParentId))
+                    properties.Read("elementVisualAvailable", [&]
+                    {
+                        C::Visual visual{ nullptr };
+                        if (job.PrivateDiagnostics)
+                        {
+                            if (FAILED(handleHr)) Fail(handleHr);
+                            if (!handle) Fail(E_UNEXPECTED);
+                            Inspectable existing{ nullptr };
+                            winrt::check_hresult(job.PrivateDiagnostics->TryGetExistingElementVisual(
+                                handle, reinterpret_cast<IInspectable**>(winrt::put_abi(existing))));
+                            if (existing) visual = existing.as<C::Visual>();
+                        }
+                        // Only roots may acquire a handout; descendant lookups must remain read-only.
+                        if (!visual && !item.ParentId)
+                            visual = X::Hosting::ElementCompositionPreview::GetElementVisual(element);
+                        if (visual)
+                        {
+                            mappings.emplace_back(item.Id, visual);
+                            if (!item.ParentId) handouts.emplace_back(item.Id, std::move(visual));
+                            return true;
+                        }
+                        return false;
+                    });
                 job.Add(job.Xaml, "{\"id\":" + std::to_string(item.Id) + ",\"rootId\":" +
                     std::to_string(rootId) + ",\"parentId\":" + Parent(item.ParentId) +
                     ",\"childIndex\":" + std::to_string(item.Index) + ",\"type\":" +
@@ -485,11 +536,12 @@ namespace WinUIProfiler::Tap
                 }
             }
             if (visualIds.empty()) Fail(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
-            for (const auto& pair : handouts)
+            for (const auto& pair : mappings)
             {
                 job.Entry();
                 const auto found = visualIds.find(Identity(pair.second).Address());
-                if (found == visualIds.end()) Fail(E_UNEXPECTED);
+                // Existing peers outside the captured root hierarchy are not snapshot nodes.
+                if (found == visualIds.end()) continue;
                 job.Add(job.Correlations, "{\"xamlNodeId\":" + std::to_string(pair.first) +
                     ",\"visualNodeId\":" + std::to_string(found->second) + "}");
             }
@@ -602,6 +654,7 @@ namespace WinUIProfiler::Tap
                             "Standard IVisualTreeService is unavailable (no private bridge fallback)." :
                             "Standard tree discovery/subscription failed or produced no realized roots.";
                     job->Diagnostics.Reset();
+                    job->PrivateDiagnostics.Reset();
                 }
                 callback.Reset();
                 service.Reset();
@@ -637,9 +690,19 @@ namespace WinUIProfiler::Tap
             if (Running.exchange(true))
             { failure = "A previous tree subscription is still running or awaiting UI dispatch."; return HRESULT_FROM_WIN32(ERROR_BUSY); }
             ownsRunning = true;
+            LARGE_INTEGER frequency{};
+            if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0) Fail(E_UNEXPECTED);
+            const int64_t start = Qpc();
+            const int64_t resourceStart = Qpc();
+            ResourceSnapshotAbi::Snapshot resources{};
+            const HRESULT resourceStatus = ResourceSnapshotAbi::Read(diagnostics, resources);
+            const int64_t resourceEnd = Qpc();
             auto job = std::make_shared<Job>();
             if (!job->Done.Get()) Fail(HRESULT_FROM_WIN32(GetLastError()));
             job->Diagnostics = diagnostics;
+            const auto mappingStatus = diagnostics->QueryInterface(IID_PPV_ARGS(&job->PrivateDiagnostics));
+            if (FAILED(mappingStatus) && mappingStatus != E_NOINTERFACE) Fail(mappingStatus);
+            job->HasPrivateDiagnostics = job->PrivateDiagnostics != nullptr;
             if (stop)
             {
                 HANDLE duplicate{};
@@ -647,9 +710,6 @@ namespace WinUIProfiler::Tap
                     SYNCHRONIZE, FALSE, 0)) Fail(HRESULT_FROM_WIN32(GetLastError()));
                 job->Stop.Reset(duplicate);
             }
-            LARGE_INTEGER frequency{};
-            if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0) Fail(E_UNEXPECTED);
-            const int64_t start = Qpc();
             if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                 reinterpret_cast<LPCWSTR>(&Worker), &module)) Fail(HRESULT_FROM_WIN32(GetLastError()));
             auto args = std::make_unique<WorkerArgs>();
@@ -682,19 +742,24 @@ namespace WinUIProfiler::Tap
             job->Check();
             const auto guid = SnapshotJson::CaptureIdText(captureId);
             if (guid.empty()) Fail(E_UNEXPECTED);
-            result.Json = "{\"schemaVersion\":1,\"captureId\":" + String(winrt::hstring(guid)) +
+            result.Json = "{\"schemaVersion\":4,\"captureId\":" + String(winrt::hstring(guid)) +
                 ",\"processId\":" + std::to_string(GetCurrentProcessId()) +
                 ",\"creationTimeFileTime\":" + std::to_string(actualCreation) +
                 ",\"qpcFrequency\":" + std::to_string(frequency.QuadPart) +
                 ",\"startQpc\":" + std::to_string(start) + ",\"endQpc\":" + std::to_string(Qpc()) +
+                ",\"resourceSnapshot\":" + ResourceJson(resourceStatus, resources, resourceStart, resourceEnd) +
                 ",\"roots\":[" + job->Roots.Json + "],\"xamlNodes\":[" + job->Xaml.Json +
                 "],\"compositionNodes\":[" + job->Composition.Json + "],\"correlations\":[" +
                 job->Correlations.Json + "],\"limitations\":["
                 "\"Public realized visual-tree scope only; unrealized and nonvisual logical objects are excluded.\","
                 "\"Each root is sampled on its owning UI thread over its recorded interval; roots are not globally atomic.\","
+                "\"XAML resources are sampled before tree enumeration, not atomically with the trees. Allocator counters are tracked in DBG builds or while profiling is enabled; -1 means unavailable. Transition-spanning allocations/frees can be unbalanced. AllocatedMemory is the independent GC heuristic, not process heap size. All-zero graphics resource slots are not measurements.\","
                 "\"Open popup children are separate visual subtrees, without fabricated logical parent links.\","
-                "\"GetElementVisual can materialize public handout visuals; no adorners or visual mutations are requested.\","
-                "\"Composition includes all descendants exposed by ContainerVisual.Children and public ancestors of handout visuals, not private compositor trees.\","
+                "\"GetElementVisual is requested only for XamlRoot content and open popup roots without an existing peer visual, never descendants. It may materialize root handout visuals; no adorners are requested.\","
+                "\"Composition includes descendants exposed by ContainerVisual.Children and public ancestors of root handouts, not disconnected descendant handouts or private compositor trees.\","
+                + Quote(job->HasPrivateDiagnostics ?
+                    "Existing XAML composition peers are correlated to their primary visuals when reachable in the captured composition hierarchy. Elements without peers and additional visuals without a direct primary-visual mapping remain unlinked." :
+                    "Read-only descendant correlation is unavailable: the target runtime does not support the matching IXamlDiagnosticsPrivate contract. Correlations are root-only; no descendant handouts are created.") + ","
                 "\"No core/HWCompNode or lifetime-ID mapping is exposed; addresses are debugger metadata only.\","
                 "\"Property errors and unsupported values are recorded explicitly inside properties.\","
                 "\"XAML properties are allow-listed SDK getters, not every dependency or app-defined property; TextBlock text over 4096 UTF-16 code units is recorded as an error.\","
