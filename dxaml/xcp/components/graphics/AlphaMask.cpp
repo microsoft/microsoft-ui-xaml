@@ -350,8 +350,8 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
     {
         0,
         0,
-        surface->GetWidthWithoutGutters(),
-        surface->GetHeightWithoutGutters(),
+        static_cast<XINT32>(surface->GetWidthWithoutGutters()),
+        static_cast<XINT32>(surface->GetHeightWithoutGutters()),
     };
 
     XPOINT beginDrawOffset = {};
