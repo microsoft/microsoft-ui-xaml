@@ -159,9 +159,9 @@ public sealed partial class LatencyView : UserControl
 
     private void ClearResult()
     {
-        CpuSummary.Text = "";
-        CpuNote.Text = "";
-        CpaNote.Text = "";
+        SetEvidenceText(CpuSummary, null);
+        SetEvidenceText(CpuNote, null);
+        SetEvidenceText(CpaNote, null);
         Segments.ItemsSource = null;
         DependencyTree.RootNodes.Clear();
         StackDetails.Text = "";
@@ -180,6 +180,12 @@ public sealed partial class LatencyView : UserControl
         }
         ClearSelection();
         UpdateAnalyzeButton();
+    }
+
+    private static void SetEvidenceText(TextBlock block, string? text)
+    {
+        block.Text = text ?? "";
+        block.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateAnalyzeButton()
@@ -210,9 +216,9 @@ public sealed partial class LatencyView : UserControl
             if (current != version || owned.IsCancellationRequested) return;
             result = analyzed;
             var cpu = analyzed.CpuPrecise;
-            CpuSummary.Text = Format("LatencyCpuFormat", Text("LatencyAvailability" + cpu.Availability), cpu.RunningMilliseconds,
-                cpu.ReadyMilliseconds, cpu.WaitingMilliseconds, cpu.UnknownMilliseconds);
-            CpuNote.Text = cpu.Note ?? "";
+            SetEvidenceText(CpuSummary, Format("LatencyCpuFormat", Text("LatencyAvailability" + cpu.Availability), cpu.RunningMilliseconds,
+                cpu.ReadyMilliseconds, cpu.WaitingMilliseconds, cpu.UnknownMilliseconds));
+            SetEvidenceText(CpuNote, cpu.Note);
             var times = new[] { cpu.RunningMilliseconds, cpu.ReadyMilliseconds, cpu.WaitingMilliseconds, cpu.UnknownMilliseconds };
             var index = 0;
             foreach (var (value, share, bar) in Metrics())
@@ -223,8 +229,8 @@ public sealed partial class LatencyView : UserControl
                 bar.Value = percent;
             }
             ShowSegments();
-            CpaNote.Text = Format("LatencyCpaFormat", Text("LatencyAvailability" + analyzed.CriticalPath.Availability)) +
-                (analyzed.CriticalPath.Note is { } note ? " | " + note : "");
+            SetEvidenceText(CpaNote, Format("LatencyCpaFormat", Text("LatencyAvailability" + analyzed.CriticalPath.Availability)) +
+                (analyzed.CriticalPath.Note is { } note ? " | " + note : ""));
             QualityNotice.IsOpen = cpu.Availability != LatencyAvailability.Available ||
                 analyzed.CriticalPath.Availability != LatencyAvailability.Available;
             ShowDependencies();
@@ -235,7 +241,7 @@ public sealed partial class LatencyView : UserControl
         }
         catch (OperationCanceledException) when (owned.IsCancellationRequested)
         {
-            if (current == version) CpuNote.Text = Text("LatencyCancelled");
+            if (current == version) SetEvidenceText(CpuNote, Text("LatencyCancelled"));
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

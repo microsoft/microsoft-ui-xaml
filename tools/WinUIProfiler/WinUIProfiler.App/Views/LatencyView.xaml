@@ -191,16 +191,23 @@
                         <Button x:Uid="LatencyEvidenceCommand">
                             <Button.Flyout>
                                 <Flyout>
-                                    <ScrollViewer MaxWidth="640" MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
-                                        <StackPanel Spacing="8">
-                                            <TextBlock x:Name="CpuSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                            <TextBlock x:Name="CpuNote" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                            <TextBlock x:Name="CpaNote" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                            <TextBlock x:Uid="LatencyScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                                            <TextBlock x:Uid="LatencyStackNotice" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                                            <TextBlock x:Uid="LatencyStorageNotice" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                                        </StackPanel>
-                                    </ScrollViewer>
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter">
+                                            <Setter Property="MaxWidth" Value="640" />
+                                            <Setter Property="MaxHeight" Value="480" />
+                                            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+                                    <StackPanel Spacing="8">
+                                        <TextBlock x:Name="CpuSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock x:Name="CpuNote" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock x:Name="CpaNote" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        <TextBlock x:Uid="LatencyScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <TextBlock x:Uid="LatencyStackNotice" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <TextBlock x:Uid="LatencyStorageNotice" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
