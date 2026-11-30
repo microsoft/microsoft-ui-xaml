@@ -372,6 +372,13 @@ namespace UnitTests
             DiffCodegen(@"Basic\CSharp\ConsoleExe\generated");
         }
 
+        // A WinExe app that also sets AppContainerApplication=true must keep its STA Main (#11028).
+        [TestMethod]
+        public void Codegen_BasicCSWinExeAppContainerTrue()
+        {
+            DiffCodegen(@"Basic\CSharp\WinExeAppContainerTrue\generated");
+        }
+
         [TestMethod]
         public void Codegen_EventHandlingCppWinRT()
         {
