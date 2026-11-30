@@ -60,6 +60,9 @@ Timeline::OnInheritanceContextChanged()
             ObjectKeyFrame>(this);
         IFC(xr);
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

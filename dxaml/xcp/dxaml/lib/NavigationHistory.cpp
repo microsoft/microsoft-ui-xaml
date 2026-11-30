@@ -351,6 +351,10 @@ NavigationHistory::CommitNavigation()
 
             IFC( m_tpForwardStack->RemoveAtEndInternal() );
             break;
+
+        case N::NavigationMode_Refresh:
+            IFC(E_UNEXPECTED);
+            break;
     }
 
     nCount = 0;

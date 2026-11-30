@@ -123,8 +123,6 @@ namespace PLM
             pHandler->m_pAppEnteredBackgroundHandlers = std::unique_ptr<IEventSource<xaml::IEnteredBackgroundEventHandler, xaml::IApplication, wa::IEnteredBackgroundEventArgs>>(new
                 MTAEventSource<xaml::IEnteredBackgroundEventHandler, xaml::IApplication, wa::IEnteredBackgroundEventArgs>());
         }
-        pHandler->m_pAppEnteredBackgroundHandlers;
-
         // Register for PLM callbacks.
         IFC(pHandler->RegisterWithPLM());
 
@@ -475,7 +473,7 @@ namespace PLM
         if (NULL == hModule)
         {
             //  We're doing a suspension run.  Call each loaded extension
-            for (int ii = 0; ii < ARRAYSIZE(apfnSendTelemetry); ii++)
+            for (size_t ii = 0; ii < ARRAYSIZE(apfnSendTelemetry); ii++)
             {
                 if (nullptr != apfnSendTelemetry[ii])
                 {
@@ -486,7 +484,7 @@ namespace PLM
         else
         {
             //  Sanity check the module name...
-            for (int ii = 0; ii < ARRAYSIZE(apfnSendTelemetry); ii++)
+            for (size_t ii = 0; ii < ARRAYSIZE(apfnSendTelemetry); ii++)
             {
                 if (0 == lstrcmpiW(s_pWUXExtensions[ii], modulename))
                 {
