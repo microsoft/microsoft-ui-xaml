@@ -335,6 +335,35 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void XamlRewrite_StripsCompletePlatformConditionalElements()
+        {
+            const string xaml = @"<Page x:Class='MyNamespace.MyClass'
+                xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                xmlns:android='using:Microsoft.UI.Xaml.Controls?TargetPlatform(Android)'>
+                <StackPanel>
+                    <android:TextBlock Text='a > b'/>
+                    <android:TextBlock Text=""a
+                        /> b""/>
+                    <TextBlock/><android:StackPanel><Button/></android:StackPanel><Button/>
+                </StackPanel>
+            </Page>";
+            var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            var root = _testHelper.LoadXamlDom(xaml, schema);
+            var classInfo = _testHelper.HarvestClassCodeInfo(".", root, false, false);
+            var fileInfo = _testHelper.HarvestFileCodeInfo(".", false, classInfo, root);
+            classInfo.AddXamlFileInfo(fileInfo);
+            var rewriter = new XamlConnectionIdRewriter();
+            var document = new XmlDocument();
+            document.LoadXml(rewriter.Parse(xaml, classInfo, fileInfo));
+            Assert.AreEqual(0, rewriter.Errors.Count);
+            XmlNode panel = document.DocumentElement.FirstChild;
+            Assert.AreEqual(2, panel.ChildNodes.Count, panel.InnerXml);
+            Assert.AreEqual("TextBlock", panel.FirstChild.Name);
+            Assert.AreEqual("Button", panel.LastChild.Name);
+        }
+
+        [TestMethod]
         public void XamlRewrite_TextBlockOpeningTagBoundaries()
         {
             string[] textBlocks =

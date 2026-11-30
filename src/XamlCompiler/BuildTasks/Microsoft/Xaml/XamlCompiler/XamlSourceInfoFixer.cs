@@ -3,8 +3,6 @@
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
-    using System;
-
     internal static class XamlSourceInfoFixer
     {
         public static string ReadMarkup(SourcePos start, SourcePos end, string[] xamlLines)
@@ -55,14 +53,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             int startColumn = lineNumberInfo.StartLinePosition - 2; // Take an additional one off the column info to include the opening '<' in what we strip out
 
             int endLine = lineNumberInfo.EndLineNumber - 1;
-            int endColumn = lineNumberInfo.EndLinePosition - 1;
-
-            // HACK: our end source info is inconsistent and differs on whether the object uses an opening and closing tag, or just one self-closing tag.
-            // For a self-closing tag, the end source info is actually for the start of the NEXT object/tag.  So we need to determine whether the current
-            // object has an opening and closing tag or just a self-closing tag to determine what we need to strip out.
-
-            bool determinedSelfClosing = false;
-            bool selfClosing = false;
 
             FixedSourceInfo retInfo = new FixedSourceInfo();
 
@@ -71,78 +61,38 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             retInfo.StartOpeningTag.Row = lineNumberInfo.StartLineNumber;
             retInfo.StartOpeningTag.Col = lineNumberInfo.StartLinePosition - 1;
 
-            bool foundStartClosingTag = false;
-
-            for (int curLine = startLine; curLine <= endLine; curLine++)
+            // A self-closing element's end location can point to the next node.
+            // Examine its own opening tag, ignoring delimiters inside quoted attribute values.
+            char quote = '\0';
+            for (int row = startLine; row <= endLine && retInfo.StartClosingTag.Row == 0; row++)
             {
-                int curStartCol = 0;
-                int curEndCol = xamlLines[curLine].Length - 1;
-                string line = xamlLines[curLine];
-
-                if (curLine == startLine)
+                string line = xamlLines[row];
+                for (int col = row == startLine ? startColumn + 1 : 0; col < line.Length; col++)
                 {
-                    curStartCol = startColumn;
-                }
-
-                if (curLine == endLine)
-                {
-                    curEndCol = endColumn;
-                }
-
-                // Look for the first instance of a '>' character, which indicates the closing of the opening tag
-                if (!foundStartClosingTag)
-                {
-                    int startClosingTagPos = line.IndexOf('>', curStartCol);
-                    if (startClosingTagPos != -1)
+                    char c = line[col];
+                    if (quote != '\0')
                     {
-                        foundStartClosingTag = true;
-
-                        // Add 1 to account for the different indexing between our 0-indexed array-lookups and the line info
-                        retInfo.StartClosingTag.Row = curLine + 1;
-                        retInfo.StartClosingTag.Col = startClosingTagPos + 1;
-                    }
-                }
-
-                if (!determinedSelfClosing)
-                {
-                    // If we see an opening '<' before we see a '/>', we know the original object didn't have a self-closing tag (since we found the start of a new element or the start of the closing tag)
-                    // Also when searching the first start line, the column will be at the original object's opening '<' tag, so we want to increment the column by 1
-                    // to avoid finding it
-
-                    int openTagSearchStart = curStartCol;
-                    if (curLine == startLine)
-                    {
-                        openTagSearchStart++;
-                    }
-
-                    int foundOpeningTag = line.IndexOf('<', openTagSearchStart);
-
-                    int foundClosingTag = line.IndexOf("/>", StringComparison.OrdinalIgnoreCase);
-
-                    if (foundOpeningTag != -1)
-                    {
-                        // If we found an opening tag on this line (signaling a new object definition), whether or not the original object was closed depends on
-                        // whether the original object had a closing tag before the new opening tag
-                        determinedSelfClosing = true;
-                        selfClosing = (foundClosingTag != -1 && foundClosingTag < foundOpeningTag);
-                        break;
-                    }
-                    else
-                    {
-                        if (foundClosingTag != -1)
+                        if (c == quote)
                         {
-                            determinedSelfClosing = true;
-                            selfClosing = true;
-                            break;
+                            quote = '\0';
                         }
+                    }
+                    else if (c == '"' || c == '\'')
+                    {
+                        quote = c;
+                    }
+                    else if (c == '>')
+                    {
+                        retInfo.StartClosingTag.Row = row + 1;
+                        retInfo.StartClosingTag.Col = col + 1;
+                        retInfo.SelfClosing = col > 0 && line[col - 1] == '/';
+                        break;
                     }
                 }
             }
 
-            System.Diagnostics.Debug.Assert(determinedSelfClosing);
-            retInfo.SelfClosing = selfClosing;
-
-            if (selfClosing)
+            System.Diagnostics.Debug.Assert(retInfo.StartClosingTag.Row != 0);
+            if (retInfo.SelfClosing)
             {
                 retInfo.EndOpeningTag = retInfo.StartOpeningTag;
                 retInfo.EndClosingTag = retInfo.StartClosingTag;
