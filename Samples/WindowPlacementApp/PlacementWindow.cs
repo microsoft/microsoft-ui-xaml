@@ -155,16 +155,9 @@ namespace WindowPlacementApp
                 PlacementId = m_options.Id;
             }
 
-            if (m_options.Restart)
+            if (!m_options.KeepMinimized)
             {
-                // Spec example 2 (session restore). Allow minimized restoration too.
-                // WinUI still does not restore full screen.
-                AppWindow.PlacementRestorationBehavior = PlacementRestorationBehavior.All;
-            }
-            else if (m_options.KeepMinimized)
-            {
-                // A saved minimized window stays minimized. Works in every mode.
-                AppWindow.PlacementRestorationBehavior |= AllowShowMinimized;
+                AppWindow.PlacementRestorationBehavior &= ~AllowShowMinimized;
             }
 
             if (m_options.FixedSize)
@@ -184,8 +177,18 @@ namespace WindowPlacementApp
             IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             bool visibleBeforeActivate = IsWindowVisible(hwnd);
             AppWindowPresenterKind presenterBeforeActivate = AppWindow.Presenter.Kind;
-            Activate();
-            Log.Write($"{Title}: Activate() done. Before Activate: visible={visibleBeforeActivate} presenter={presenterBeforeActivate}. {StatusLine()}");
+            if (PlacementMode == WindowPlacementMode.RestoreAndSave && !m_options.LaunchFullScreen &&
+                m_options.Setup != PlacementSetup.AppStorage)
+            {
+                PlacementReason reason = m_isMain ? PlacementReason.AppLaunch : PlacementReason.Normal;
+                Activate(reason);
+                Log.Write($"{Title}: Activate({reason}) done. Before Activate: visible={visibleBeforeActivate} presenter={presenterBeforeActivate}. {StatusLine()}");
+            }
+            else
+            {
+                Activate();
+                Log.Write($"{Title}: Activate() does not reapply placement; Windows presentation policy still applies. {StatusLine()}");
+            }
             if (m_options.LaunchFullScreen && visibleBeforeActivate)
             {
                 Log.Write($"{Title}: FAIL: the window was visible before Activate, so it can flash at its normal size.");
@@ -205,8 +208,8 @@ namespace WindowPlacementApp
             PlacementMode = WindowPlacementMode.SaveOnClose;
             Log.Write($"{Title}: Example 4. PlacementMode = SaveOnClose (Setup {m_options.Setup} is ignored on this path).");
 
-            // The default behavior (A7) doesn't include AllowShowFullScreen, and SetCurrentPlacement
-            // honors it (A4). Without this line, SetCurrentPlacement drops PlacementInfo.FullScreen
+            // The default behavior (A7) doesn't include AllowShowFullScreen, and ApplyPlacement
+            // honors it (A4). Without this line, ApplyPlacement ignores the FullScreen presenter
             // and the window opens normal. The spec example adds it only when the window was full
             // screen; adding it every time has the same effect.
             AppWindow.PlacementRestorationBehavior |= PlacementRestorationBehavior.AllowShowFullScreen;
@@ -221,27 +224,26 @@ namespace WindowPlacementApp
 
             try
             {
-                AppWindowPlacementDetails saved = TryLoadPlacementDetails();
+                AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(PlacementId);
                 Log.Write($"{Title}: TryLoad -> {Describe(saved)}");
                 if (saved != null)
                 {
                     if (settings[wasFullScreenKey] is true)
                     {
-                        saved = AppWindowPlacementDetails.Create(
-                            saved.NormalRect, saved.WorkArea, saved.Dpi, saved.ShowCmd,
-                            saved.ArrangeRect, saved.Flags | PlacementInfo.FullScreen, saved.DeviceName);
-                        Log.Write($"{Title}: settings[\"{wasFullScreenKey}\"] is true. Added PlacementInfo.FullScreen -> {Describe(saved)}");
+                        saved.PresenterKind = AppWindowPresenterKind.FullScreen;
+                        Log.Write($"{Title}: settings[\"{wasFullScreenKey}\"] is true. Selected FullScreen -> {Describe(saved)}");
                     }
                     else
                     {
                         Log.Write($"{Title}: settings[\"{wasFullScreenKey}\"] = {settings[wasFullScreenKey] ?? "null"}. Not adding full screen. " +
                             "It wasn't full screen when it last closed. To test example 4: Full screen, close, then open it again.");
                     }
-                    bool applied = AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
-                    Log.Write($"{Title}: SetCurrentPlacement(saved, isFirstWindow:true) -> {applied}. presenter={AppWindow.Presenter.Kind}");
+                    bool applied = AppWindow.ApplyPlacement(saved, PlacementReason.AppLaunch);
+                    Log.Write($"{Title}: ApplyPlacement(saved, AppLaunch) -> {applied}. presenter={AppWindow.Presenter.Kind}");
                 }
                 else
                 {
+                    AppWindow.ApplyPlacement(null, m_isMain ? PlacementReason.AppLaunch : PlacementReason.Normal);
                     Log.Write($"{Title}: Nothing saved yet. Opening normal. To test example 4: Full screen, close, then open it again.");
                 }
             }
@@ -253,10 +255,8 @@ namespace WindowPlacementApp
 
         private void ApplySetup()
         {
-            // When the app applies placement itself, it passes isFirstWindow. The main window is
-            // this process's first window, so it honors STARTUPINFO. RestoreAndSave always
-            // passes false, because WinUI can't know which window is the app's first.
-            bool isFirstWindow = m_isMain;
+            // The app chooses AppLaunch for its main window and Normal for additional windows.
+            PlacementReason reason = m_isMain ? PlacementReason.AppLaunch : PlacementReason.Normal;
 
             switch (m_options.Setup)
             {
@@ -267,20 +267,17 @@ namespace WindowPlacementApp
                     // SaveOnClose: WinUI saves on close. Manual (spec example 7): only the Save
                     // button saves.
                     PlacementMode = m_options.Setup == PlacementSetup.SaveOnClose ? WindowPlacementMode.SaveOnClose : WindowPlacementMode.Manual;
-                    AppWindowPlacementDetails saved = TryLoadPlacementDetails();
+                    AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(PlacementId);
                     Log.Write($"{Title}: {PlacementMode}. TryLoad -> {Describe(saved)}");
-                    if (saved != null)
-                    {
-                        bool applied = AppWindow.SetCurrentPlacement(saved, isFirstWindow);
-                        Log.Write($"{Title}: SetCurrentPlacement(saved, isFirstWindow:{isFirstWindow}) -> {applied}");
-                    }
+                    bool applied = AppWindow.ApplyPlacement(saved, reason);
+                    Log.Write($"{Title}: ApplyPlacement(saved or null, {reason}) -> {applied}");
                     break;
                 }
                 case PlacementSetup.ManualSaveInClosed:
                 {
                     // Overview "Manual placement" sample. Same calls as the doc, plus logging.
                     PlacementMode = WindowPlacementMode.Manual;
-                    AppWindowPlacementDetails saved = TryLoadPlacementDetails();
+                    AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(PlacementId);
                     Log.Write($"{Title}: Manual. TryLoad -> {Describe(saved)}");
                     if (saved != null)
                     {
@@ -294,15 +291,15 @@ namespace WindowPlacementApp
                         Log.Write($"{Title}: TryGetDisplayArea() -> {Describe(savedDisplay)}");
                         if (savedDisplay == null)
                         {
-                            saved = saved.MoveToDisplayArea(DisplayArea.Primary);
+                            saved.MoveToDisplayArea(DisplayArea.Primary);
                             Log.Write($"{Title}: MoveToDisplayArea(DisplayArea.Primary) -> {Describe(saved)}");
                         }
 #else
                         Log.Write($"{Title}: Skipped the display check. TryGetDisplayArea and MoveToDisplayArea need a build with IxpProjectionPath.");
 #endif
-                        bool applied = AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
-                        Log.Write($"{Title}: SetCurrentPlacement(saved, isFirstWindow:true) -> {applied}");
                     }
+                    bool applied = AppWindow.ApplyPlacement(saved, reason);
+                    Log.Write($"{Title}: ApplyPlacement(saved or null, {reason}) -> {applied}");
                     Closed += (s, e) =>
                     {
                         SavePlacementDetails();
@@ -314,7 +311,7 @@ namespace WindowPlacementApp
                 {
                     // Spec example 3.
                     PlacementMode = WindowPlacementMode.SaveOnClose;
-                    AppWindowPlacementDetails saved = TryLoadPlacementDetails();
+                    AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(PlacementId);
                     Log.Write($"{Title}: SaveOnClose. TryLoad -> {Describe(saved)}");
                     if (saved != null)
                     {
@@ -322,15 +319,14 @@ namespace WindowPlacementApp
                         RectInt32 r = saved.NormalRect;
                         r.X = work.X + (work.Width - r.Width) / 2;
                         r.Y = work.Y + (work.Height - r.Height) / 2;
-                        var centered = AppWindowPlacementDetails.Create(
-                            r, saved.WorkArea, saved.Dpi, saved.ShowCmd,
-                            saved.ArrangeRect, saved.Flags, saved.DeviceName);
-                        bool applied = AppWindow.SetCurrentPlacement(centered, isFirstWindow);
-                        Log.Write($"{Title}: SetCurrentPlacement(centered, isFirstWindow:{isFirstWindow}) -> {applied}");
+                        saved.NormalRect = r;
+                        bool applied = AppWindow.ApplyPlacement(saved, reason);
+                        Log.Write($"{Title}: ApplyPlacement(centered, {reason}) -> {applied}");
                     }
                     else
                     {
                         AppWindow.Resize(new SizeInt32(1200, 800));
+                        AppWindow.ApplyPlacement(null, reason);
                         Log.Write($"{Title}: Nothing saved. Resize(1200x800).");
                     }
                     break;
@@ -340,11 +336,8 @@ namespace WindowPlacementApp
                     // Spec example 5. No PlacementId, so WinUI does nothing extra.
                     AppWindowPlacementDetails saved = MyStore.Load(m_options.Id);
                     Log.Write($"{Title}: AppStorage. MyStore.Load -> {Describe(saved)}");
-                    if (saved != null)
-                    {
-                        bool applied = AppWindow.SetCurrentPlacement(saved, isFirstWindow);
-                        Log.Write($"{Title}: SetCurrentPlacement(saved, isFirstWindow:{isFirstWindow}) -> {applied}");
-                    }
+                    bool applied = AppWindow.ApplyPlacement(saved, reason);
+                    Log.Write($"{Title}: ApplyPlacement(saved or null, {reason}) -> {applied}");
                     Closed += (s, e) => SaveToMyStore();
                     break;
                 }
@@ -353,6 +346,7 @@ namespace WindowPlacementApp
                     PlacementMode = WindowPlacementMode.SaveOnClose;
                     Log.Write($"{Title}: SaveOnClose. Ignoring saved data. MoveAndResize to a fixed rect.");
                     AppWindow.MoveAndResize(new RectInt32(200, 200, 800, 600));
+                    AppWindow.ApplyPlacement(null, reason);
                     break;
                 }
                 default:
@@ -371,7 +365,7 @@ namespace WindowPlacementApp
             m_newId = new TextBox { Header = "PlacementId", Text = "Doc", Width = 120 };
             AutomationProperties.SetAutomationId(m_newId, "NewIdBox");
             m_newSetup = EnumCombo<PlacementSetup>("Setup", "NewSetupCombo", PlacementSetup.RestoreAndSave);
-            m_newKeepMinimized = new CheckBox { Content = "Keep minimized", IsChecked = false, VerticalAlignment = VerticalAlignment.Bottom };
+            m_newKeepMinimized = new CheckBox { Content = "Allow startup minimization", IsChecked = m_options.KeepMinimized, VerticalAlignment = VerticalAlignment.Bottom };
             AutomationProperties.SetAutomationId(m_newKeepMinimized, "NewKeepMinimizedCheck");
             m_newFixedSize = new CheckBox { Content = "Not resizable", IsChecked = false, VerticalAlignment = VerticalAlignment.Bottom };
             AutomationProperties.SetAutomationId(m_newFixedSize, "NewFixedSizeCheck");
@@ -420,14 +414,14 @@ namespace WindowPlacementApp
             "Relaunch and Restart close every window here (WinUI saves each one), then start a new process with the main window's options.\n" +
             "1. Move or resize, then Relaunch. Same rect.\n" +
             "2. Maximize, then Relaunch. Maximized.\n" +
-            "3. Minimize + relaunch. Restored and active (default behavior drops minimized).\n" +
-            "4. Minimize + restart. Minimized and not active (--restart sets PlacementRestorationBehavior = All).\n" +
+            "3. Minimize + relaunch. Restored and active: Normal/AppLaunch restore a saved minimized baseline.\n" +
+            "4. Minimize + restart. Also restored. AppRestart policy is deferred; these buttons only relaunch the process.\n" +
             "5. Maximize, Full screen, then Relaunch. Maximized, not full screen (TryLoad strips FullScreen).\n" +
-            "6. Full screen, then Copy to new window. The copy uses GetCurrentPlacement (keeps FullScreen) and behavior All. " +
-            "The log shows it stayed hidden and inactive during SetCurrentPlacement. It opens full screen. Try it from maximized too.\n" +
+            "6. Full screen, then Copy to new window. The copy uses GetCurrentPlacement (keeps FullScreen) and all four named permissions. " +
+            "The log shows it stayed hidden and inactive during ApplyPlacement. It opens full screen. Try it from maximized too.\n" +
             "7. Setup SaveOnCloseCentered / SaveOnCloseFixedRect: Open window. Centered saved size / (200,200) 800x600. WinUI still saves on close.\n" +
             "8. Not resizable: Oversize, Save, then Open window with Not resizable. Fits the screen: WinUI lets AppWindow shrink it, or Windows keeps its pre-Activate size. Without Not resizable: shrunk to fit.\n" +
-            "9. Open process min with Setup SaveOnClose: main window honors STARTUPINFO (minimized). With RestoreAndSave: not minimized.\n" +
+            "9. Open process min: the main window uses AppLaunch, including in RestoreAndSave with no record. Startup minimization obeys the checkbox permission.\n" +
             "9b. Setup Manual: Open window, move it, Close, Open window again. Old rect (no save on close). Save button saves.\n" +
             "10. Setup None: no PlacementId, nothing saved or restored.\n" +
             "11. Clear all data, then Relaunch. OS default position.\n" +
@@ -437,12 +431,11 @@ namespace WindowPlacementApp
             "\n" +
             "Spec examples (window-placement-spec.md, \"Examples\"). Each runs the same calls as the doc:\n" +
             "Ex1 RestoreAndSave: Setup RestoreAndSave. Move, then Relaunch. Same rect.\n" +
-            "Ex2 Session restore: Minimize + restart. --restart sets PlacementRestorationBehavior = All. Comes back minimized. " +
-            "Full screen + Restart app: comes back Overlapped (WinUI doesn't restore full screen).\n" +
+            "Ex2 Session restore: deferred. Restart currently means ordinary process relaunch, not AppRestart placement policy.\n" +
             "Ex3 SaveOnClose, adjust, apply: Setup SaveOnCloseCentered. Open window. Centered saved size. " +
             "After Clear all data: Resize(1200x800).\n" +
             "Ex4 Full screen if it was: check Full screen if it was last time, Open process. Uses SaveOnClose. It opens normal the first time. " +
-            "In it: Full screen, then Relaunch. It first appears already full screen, on the same display, with no normal-size flash. Overlapped goes back to the normal or maximized state from before full screen. " +
+            "In it: Full screen, then Relaunch. Apply prepares full screen while hidden; Windows startup and Shell policy still govern presentation. Overlapped goes back to the normal or maximized state from before full screen. " +
             "Leave full screen, Relaunch again: opens Overlapped. Open window works the same way inside one process.\n" +
             "Ex5 App's own storage: Setup AppStorage. Open window, move, Close, Open window. Same rect. " +
             "No PlacementId. Saved record panel shows MyStore.\n" +
@@ -472,7 +465,7 @@ namespace WindowPlacementApp
                 return;
             }
             SavePlacementDetails();
-            Log.Write($"{Title}: SavePlacementDetails(). Stored: {Describe(TryLoadPlacementDetails())}");
+            Log.Write($"{Title}: SavePlacementDetails(). Stored: {Describe(Window.TryLoadPlacementDetails(PlacementId))}");
         }
 
         // Spec example 5: the app saves GetCurrentPlacement in its own store.
@@ -485,7 +478,7 @@ namespace WindowPlacementApp
 
         private void TryLoad()
         {
-            AppWindowPlacementDetails details = TryLoadPlacementDetails();
+            AppWindowPlacementDetails details = Window.TryLoadPlacementDetails(PlacementId);
             m_details.Text = "TryLoadPlacementDetails:\n" + Describe(details, multiline: true);
             Log.Write($"{Title}: TryLoad -> {Describe(details)}");
         }
@@ -499,18 +492,18 @@ namespace WindowPlacementApp
 
         private void ApplySaved()
         {
-            AppWindowPlacementDetails details = TryLoadPlacementDetails();
+            AppWindowPlacementDetails details = Window.TryLoadPlacementDetails(PlacementId);
             if (details == null)
             {
                 Log.Write($"{Title}: Apply saved: nothing saved.");
                 return;
             }
-            bool applied = AppWindow.SetCurrentPlacement(details, false);
-            Log.Write($"{Title}: SetCurrentPlacement(saved, isFirstWindow:false) -> {applied}. {StatusLine()}");
+            bool applied = AppWindow.ApplyPlacement(details, PlacementReason.Normal);
+            Log.Write($"{Title}: ApplyPlacement(saved, Normal) -> {applied}. {StatusLine()}");
         }
 
         // App-owned store path. GetCurrentPlacement keeps FullScreen (TryLoad strips it). The copy
-        // is hidden until Activate, so SetCurrentPlacement must keep it hidden and inactive.
+        // is hidden until Activate, so ApplyPlacement must keep it hidden and inactive.
         private void CopyToNewWindow()
         {
             AppWindowPlacementDetails details = AppWindow.GetCurrentPlacement();
@@ -518,13 +511,17 @@ namespace WindowPlacementApp
             var options = m_options.Clone();
             options.Setup = PlacementSetup.None;
             var copy = new PlacementWindow(options, isMain: false);
-            copy.AppWindow.PlacementRestorationBehavior = PlacementRestorationBehavior.All;
+            copy.AppWindow.PlacementRestorationBehavior =
+                PlacementRestorationBehavior.AllowShowMaximized |
+                PlacementRestorationBehavior.AllowShowFullScreen |
+                PlacementRestorationBehavior.AllowShowSnapped |
+                PlacementRestorationBehavior.AllowShowMinimized;
             IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(copy);
             bool visibleBefore = IsWindowVisible(hwnd);
-            bool applied = copy.AppWindow.SetCurrentPlacement(details, false);
+            bool applied = copy.AppWindow.ApplyPlacement(details, PlacementReason.Normal);
             bool visibleAfter = IsWindowVisible(hwnd);
             bool foregroundAfter = GetForegroundWindow() == hwnd;
-            Log.Write($"{copy.Title}: SetCurrentPlacement(copy, All) -> {applied}. Visible before={visibleBefore} after={visibleAfter} foreground={foregroundAfter} " +
+            Log.Write($"{copy.Title}: ApplyPlacement(copy, Normal) -> {applied}. Visible before={visibleBefore} after={visibleAfter} foreground={foregroundAfter} " +
                 $"presenter={copy.AppWindow.Presenter.Kind}. {(visibleAfter || foregroundAfter ? "FAIL: hidden contract broken" : "PASS: stayed hidden and inactive")}");
             copy.Activate();
             Log.Write($"{copy.Title}: Activate() done. {copy.StatusLine()}");
@@ -554,11 +551,11 @@ namespace WindowPlacementApp
                 WindowStyle = minimized ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal,
             };
             Process.Start(info);
-            Log.Write($"Started process: {args}{(minimized ? " (SW_SHOWMINNOACTIVE)" : "")}");
+            Log.Write($"Started process: {args}{(minimized ? " (minimized startup)" : "")}");
         }
 
         // Closes every window here so WinUI saves each one's placement, then starts a new process
-        // with the main window's options. restart adds --restart (keeps a minimized window minimized).
+        // with the main window's options. restart adds --restart but uses the same AppLaunch policy.
         private async Task Relaunch(bool minimizeFirst, bool restart)
         {
             if (minimizeFirst)
@@ -675,10 +672,10 @@ namespace WindowPlacementApp
             return string.Join(sep,
                 $"NormalRect=({d.NormalRect.X},{d.NormalRect.Y} {d.NormalRect.Width}x{d.NormalRect.Height})",
                 $"WorkArea=({d.WorkArea.X},{d.WorkArea.Y} {d.WorkArea.Width}x{d.WorkArea.Height})",
-                $"ArrangeRect=({d.ArrangeRect.X},{d.ArrangeRect.Y} {d.ArrangeRect.Width}x{d.ArrangeRect.Height})",
+                $"SnappedRect=({d.SnappedRect.X},{d.SnappedRect.Y} {d.SnappedRect.Width}x{d.SnappedRect.Height})",
                 $"Dpi={d.Dpi}",
-                $"ShowCmd={d.ShowCmd}",
-                $"Flags={d.Flags}",
+                $"State={d.State}",
+                $"PresenterKind={d.PresenterKind}",
                 $"Device={d.DeviceName}");
         }
 
@@ -697,14 +694,16 @@ namespace WindowPlacementApp
         {
             int dx = d.WorkArea.Width;
             RectInt32 Shift(RectInt32 r) => (r.Width == 0 && r.Height == 0) ? r : new RectInt32(r.X + dx, r.Y, r.Width, r.Height);
-            return AppWindowPlacementDetails.Create(
-                Shift(d.NormalRect),
-                Shift(d.WorkArea),
-                d.Dpi,
-                d.ShowCmd,
-                Shift(d.ArrangeRect),
-                d.Flags,
-                @"\\.\FAKEDISPLAY9");
+            RectInt32 normalRect = Shift(d.NormalRect);
+            var details = AppWindowPlacementDetails.Create(normalRect);
+            details.NormalRect = normalRect;
+            details.WorkArea = Shift(d.WorkArea);
+            details.Dpi = d.Dpi;
+            details.State = d.State;
+            details.PresenterKind = d.PresenterKind;
+            details.SnappedRect = Shift(d.SnappedRect);
+            details.DeviceName = @"\\.\FAKEDISPLAY9";
+            return details;
         }
 
         private static TextBlock MonoText(string automationId)

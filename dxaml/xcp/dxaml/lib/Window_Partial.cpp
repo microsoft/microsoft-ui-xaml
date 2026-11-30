@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "Window.g.h"
+#include "WindowPlacement.h"
 #include <DependencyLocator.h>
 #include <RuntimeEnabledFeatures.h>
 #include "ScrollViewer.g.h"
@@ -223,14 +224,26 @@ _Check_return_ HRESULT Window::put_PlacementModeImpl(xaml::WindowPlacementMode v
     return S_OK;
 }
 
-_Check_return_ HRESULT Window::TryLoadPlacementDetailsImpl(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** value)
+_Check_return_ HRESULT WindowFactory::TryLoadPlacementDetailsImpl(
+    _In_opt_ HSTRING placementId,
+    _Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** value)
 {
+    IFCPTR_RETURN(value);
     *value = nullptr;
     if (!WindowImpl::AreNewWindowingApisEnabled())
     {
         IFC_RETURN(E_NOTIMPL);
     }
-    IFC_RETURN(m_spWindowImpl->TryLoadPlacementDetailsImpl(value));
+    WindowPlacement placement;
+    IFC_RETURN(placement.SetId(placementId));
+    WindowPlacement::PlacementResult result = WindowPlacement::PlacementResult::None;
+    ctl::ComPtr<ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails> details;
+    const HRESULT hr = placement.TryLoad(&details, &result);
+    WindowPlacement::ReportPlacementError(hr, result, false /* saving */);
+    if (SUCCEEDED(hr))
+    {
+        *value = details.Detach();
+    }
     return S_OK;
 }
 
@@ -314,6 +327,21 @@ void Window::UnPeg()
 
 _Check_return_ HRESULT Window::ActivateImpl()
 {
+    IFC_RETURN(ActivateWithPlacementReason(ixp::PlacementReason_Normal));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::ActivateWithReasonImpl(ixp::PlacementReason reason)
+{
+    IFCEXPECTRC_RETURN(reason == ixp::PlacementReason_Normal ||
+        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart, E_INVALIDARG);
+    IFCEXPECTRC_RETURN(WindowImpl::AreNewWindowingApisEnabled(), E_NOTIMPL);
+    IFC_RETURN(ActivateWithPlacementReason(reason));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::ActivateWithPlacementReason(ixp::PlacementReason reason)
+{
     // We peg only DesktopWindow, that's also only once on first Activate call. Pegging will keep window alive.
     // DesktopWindow will be unpegged when it's closing by calling UnPeg.
     if (!m_peggedForHWNDLifetime &&
@@ -322,7 +350,7 @@ _Check_return_ HRESULT Window::ActivateImpl()
         this->UpdatePeg(true);
         m_peggedForHWNDLifetime = true;
     }
-    IFC_RETURN(m_spWindowImpl->ActivateImpl());
+    IFC_RETURN(m_spWindowImpl->ActivateWithReasonImpl(reason));
 
     return S_OK;
 }

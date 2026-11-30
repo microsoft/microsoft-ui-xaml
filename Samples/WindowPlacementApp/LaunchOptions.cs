@@ -11,13 +11,12 @@ namespace WindowPlacementApp
     // How a window sets up its placement before the first Activate().
     public enum PlacementSetup
     {
-        // PlacementId + Activate(). PlacementMode is RestoreAndSave (the default), so WinUI
-        // cascades or loads saved placement, applies it, and saves on close. WinUI passes false, so STARTUPINFO
-        // (for example, a shortcut set to "Run: Minimized") is ignored.
+        // PlacementId + Activate(reason). WinUI cascades or loads, then prepares and applies.
+        // This sample chooses AppLaunch for the main window and Normal for additional windows.
         RestoreAndSave,
-        // PlacementMode = SaveOnClose. TryLoadPlacementDetails(), then
-        // AppWindow.SetCurrentPlacement(details, isFirstWindow), then Activate().
-        // WinUI still saves on close. The main window passes isFirstWindow = true, so it
+        // PlacementMode = SaveOnClose. Window.TryLoadPlacementDetails(PlacementId), then
+        // AppWindow.ApplyPlacement(details, reason), then Activate().
+        // WinUI still saves on close. The main window uses AppLaunch, so it
         // honors STARTUPINFO. This saved-data path does not discover live cascade sources.
         SaveOnClose,
         // Spec example 3. Like SaveOnClose, but center the saved rect on its work area before
@@ -32,7 +31,7 @@ namespace WindowPlacementApp
         // No PlacementId. WinUI does nothing.
         None,
         // Spec example 5. No PlacementId. The app loads its own saved details (MyStore) and calls
-        // AppWindow.SetCurrentPlacement before Activate. It saves GetCurrentPlacement in Closed.
+        // AppWindow.ApplyPlacement before Activate. It saves GetCurrentPlacement in Closed.
         AppStorage,
         // Overview "Manual placement" sample. Like Manual, plus the sample's display check
         // (TryGetDisplayArea, then MoveToDisplayArea(DisplayArea.Primary) if the display is gone),
@@ -50,13 +49,10 @@ namespace WindowPlacementApp
         public PlacementSetup Setup { get; set; } = PlacementSetup.RestoreAndSave;
 
 
-        // Restart behavior: add AllowShowMinimized to AppWindow.PlacementRestorationBehavior,
-        // so a saved minimized window stays minimized.
-        public bool KeepMinimized { get; set; }
+        // Permit startup minimization. Saved minimized baselines still restore under either reason.
+        public bool KeepMinimized { get; set; } = true;
 
-        // This process was started by a "Restart app" button. Spec example 2: sets
-        // AppWindow.PlacementRestorationBehavior to All, so a saved minimized window stays
-        // minimized. Only for this process. It isn't passed on to later relaunches.
+        // Indicates the restart button relaunched this process. No AppRestart placement policy.
         public bool Restart { get; set; }
 
         // OverlappedPresenter.IsResizable = false before the first Activate. WinUI still lets
@@ -64,8 +60,8 @@ namespace WindowPlacementApp
         public bool FixedSize { get; set; }
 
         // Spec example 4. Uses SaveOnClose, whatever Setup says. Saves whether the window was full
-        // screen when it closed. If it was, adds PlacementInfo.FullScreen to the saved details
-        // before Activate, so the window first appears full screen.
+        // screen when it closed. If it was, selects the FullScreen presenter in the saved details
+        // before Activate. Windows startup and Shell policy still govern presentation.
         public bool LaunchFullScreen { get; set; }
 
         // ManualSaveInClosed only. Before the overview sample's display check, replace the loaded
@@ -79,9 +75,7 @@ namespace WindowPlacementApp
 
         // Command line: [--id=X] [--setup=RestoreAndSave|SaveOnClose|SaveOnCloseCentered|SaveOnCloseFixedRect|Manual|None|AppStorage|ManualSaveInClosed]
         //               [--keep-minimized] [--restart] [--fixed-size] [--launch-fullscreen] [--fake-missing-display]
-        // --restart sets PlacementRestorationBehavior to All (spec example 2), so a saved minimized
-        // window stays minimized. It isn't passed on to later relaunches. The "Restart app"
-        // buttons pass it.
+        // --restart marks a process relaunch only. AppRestart placement policy is deferred.
         // Anything not on the command line comes from the saved startup settings.
         public static LaunchOptions FromCommandLine(string[] args)
         {
@@ -95,6 +89,10 @@ namespace WindowPlacementApp
                 else if (arg == "--keep-minimized")
                 {
                     options.KeepMinimized = true;
+                }
+                else if (arg == "--disallow-minimized")
+                {
+                    options.KeepMinimized = false;
                 }
 
                 else if (arg == "--fixed-size")
@@ -131,6 +129,10 @@ namespace WindowPlacementApp
             if (KeepMinimized)
             {
                 parts.Add("--keep-minimized");
+            }
+            else
+            {
+                parts.Add("--disallow-minimized");
             }
 
             if (FixedSize)

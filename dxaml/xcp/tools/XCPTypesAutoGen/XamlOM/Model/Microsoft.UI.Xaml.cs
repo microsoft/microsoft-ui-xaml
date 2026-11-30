@@ -3516,6 +3516,14 @@ namespace Microsoft.UI.Xaml
         {
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DXamlName("ActivateWithReason")]
+        [DXamlOverloadName("Activate")]
+        public void Activate(Microsoft.UI.Windowing.PlacementReason reason)
+        {
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public void Close()
         {
@@ -3595,7 +3603,7 @@ namespace Microsoft.UI.Xaml
 
         [VelocityFeature("Feature_ExperimentalApi")]
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
-        public Microsoft.UI.Windowing.AppWindowPlacementDetails TryLoadPlacementDetails()
+        public static Microsoft.UI.Windowing.AppWindowPlacementDetails TryLoadPlacementDetails([Optional] string placementId)
         {
             return default(Microsoft.UI.Windowing.AppWindowPlacementDetails);
         }

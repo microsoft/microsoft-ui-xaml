@@ -40,7 +40,6 @@ namespace DirectUI
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PlacementModeImpl(_Out_ xaml::WindowPlacementMode* value) override;
         _Check_return_ HRESULT put_PlacementModeImpl(xaml::WindowPlacementMode value) override;
-        _Check_return_ HRESULT TryLoadPlacementDetailsImpl(_Outptr_result_maybenull_ ixp::IAppWindowPlacementDetails** value) override;
         _Check_return_ HRESULT SavePlacementDetailsImpl() override;
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
@@ -92,6 +91,7 @@ namespace DirectUI
         _Check_return_ HRESULT get_TransparentBackgroundImpl(_Out_ BOOLEAN* pValue) override;
         _Check_return_ HRESULT put_TransparentBackgroundImpl(_In_ BOOLEAN value) override;
         _Check_return_ HRESULT ShowImpl() override;
+        _Check_return_ HRESULT ActivateWithReasonImpl(ixp::PlacementReason reason) override;
         _Check_return_ HRESULT HideImpl() override;
         _Check_return_ HRESULT MoveWindowImpl(_In_ INT x, _In_ INT y, _In_ INT width, _In_ INT height) override;
         _Check_return_ HRESULT SetAtlasSizeHintImpl(UINT width, UINT height) override;
@@ -142,7 +142,7 @@ namespace DirectUI
 
     private:
         _Check_return_ HRESULT ApplyInitialWindowPlacement();
-        void TryApplySavedWindowPlacement();
+        _Check_return_ HRESULT TryApplySavedWindowPlacement();
         // Reads the live presenter kind. Apps can switch presenters between activation and close.
         bool TryGetPresenterKind(_Out_ ixp::AppWindowPresenterKind* kind);
         bool HasOverlappedPresenter();
@@ -155,8 +155,8 @@ namespace DirectUI
         // Gets the placement to save from AppWindow.GetCurrentPlacement. In FullScreen, AppWindow returns
         // the overlapped placement underneath it (normal, maximized, or snapped). WinUI doesn't save full screen.
         _Check_return_ HRESULT GetPlacementToSave(_Outptr_result_maybenull_ ixp::IAppWindowPlacementDetails** details);
-        // Applies details with AppWindow.SetCurrentPlacement, using the AppWindow's PlacementRestorationBehavior.
-        _Check_return_ HRESULT ApplyPlacementDetails(_In_ ixp::IAppWindowPlacementDetails* details, _Out_ bool* applied);
+        // Prepares and applies a detached copy using the activation reason and final policy.
+        _Check_return_ HRESULT ApplyPlacementDetails(_In_opt_ ixp::IAppWindowPlacementDetails* details, _Out_ bool* applied);
         void MarkPlacementSaved();
 
         LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
@@ -246,6 +246,8 @@ namespace DirectUI
         const wrl::WeakRef m_weakDispatcherQueue;
         bool m_bMinimizedOrHidden = false;
         bool m_bInitialWindowActivation = true;
+        ixp::PlacementReason m_initialPlacementReason = ixp::PlacementReason_Normal;
+        bool m_initialPlacementApplied = false;
 
         // Tracks initial placement progress, presenter eligibility, and whether the close-time save happened.
         // This is separate from native activation and normal/maximized window state.

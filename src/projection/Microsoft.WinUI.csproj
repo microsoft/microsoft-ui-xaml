@@ -24,6 +24,10 @@
       <HintPath>$(LiftedMRTLibPath)\$(WindowsAppSdkTargetFrameworkMoniker)\Microsoft.Windows.ApplicationModel.Resources.Projection.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="Microsoft.InteractiveExperiences.Projection.dll" Condition="'$(IxpProjectionPath)' != ''">
+      <HintPath>$(IxpProjectionPath)\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
   <PropertyGroup>

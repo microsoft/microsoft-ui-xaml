@@ -872,6 +872,7 @@ namespace Microsoft.UI.Xaml
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.IWindowStaticsFeature_ExperimentalApi")]
         [interface_name("Microsoft.UI.Xaml.IWindowFeature_ExperimentalApi")]
         {
             Double Width;
@@ -882,8 +883,9 @@ namespace Microsoft.UI.Xaml
             Double MaxHeight;
             String PlacementId;
             Microsoft.UI.Xaml.WindowPlacementMode PlacementMode;
-            Microsoft.UI.Windowing.AppWindowPlacementDetails TryLoadPlacementDetails();
+            [method_name("ActivateWithReason")] void Activate(Microsoft.UI.Windowing.PlacementReason reason);
             void SavePlacementDetails();
+            static Microsoft.UI.Windowing.AppWindowPlacementDetails TryLoadPlacementDetails(String placementId);
         }
     };
     midl_pragma warning(default: 5135)

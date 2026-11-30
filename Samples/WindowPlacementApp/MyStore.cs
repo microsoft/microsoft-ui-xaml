@@ -18,13 +18,13 @@ namespace WindowPlacementApp
             var value = new ApplicationDataCompositeValue
             {
                 ["Dpi"] = details.Dpi,
-                ["ShowCmd"] = details.ShowCmd,
-                ["Flags"] = Convert.ToInt64(details.Flags),
+                ["State"] = (int)details.State,
+                ["PresenterKind"] = (int)details.PresenterKind,
                 ["DeviceName"] = details.DeviceName ?? "",
             };
             PutRect(value, "Normal", details.NormalRect);
             PutRect(value, "Work", details.WorkArea);
-            PutRect(value, "Arrange", details.ArrangeRect);
+            PutRect(value, "Arrange", details.SnappedRect);
             ApplicationData.Current.LocalSettings.CreateContainer(Container, ApplicationDataCreateDisposition.Always).Values[id] = value;
         }
 
@@ -36,10 +36,36 @@ namespace WindowPlacementApp
             {
                 return null;
             }
-            return AppWindowPlacementDetails.Create(
-                GetRect(value, "Normal"), GetRect(value, "Work"), (int)value["Dpi"], (int)value["ShowCmd"],
-                GetRect(value, "Arrange"), (PlacementInfo)Enum.ToObject(typeof(PlacementInfo), (long)value["Flags"]),
-                (string)value["DeviceName"]);
+            AppWindowPlacementState state;
+            AppWindowPresenterKind presenter;
+            if (value.ContainsKey("State"))
+            {
+                state = (AppWindowPlacementState)(int)value["State"];
+                presenter = (AppWindowPresenterKind)(int)value["PresenterKind"];
+            }
+            else
+            {
+                // Read records from the earlier flags-based prototype.
+                int show = (int)value["ShowCmd"];
+                long flags = (long)value["Flags"];
+                bool minimized = show is 2 or 6 or 7 or 11;
+                state = minimized
+                    ? ((flags & 2) != 0 ? AppWindowPlacementState.MinimizedFromMaximized :
+                        (flags & 8) != 0 ? AppWindowPlacementState.MinimizedFromSnapped : AppWindowPlacementState.Minimized)
+                    : show == 3 ? AppWindowPlacementState.Maximized :
+                        (flags & 16) != 0 ? AppWindowPlacementState.Snapped : AppWindowPlacementState.Normal;
+                presenter = (flags & 64) != 0 ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped;
+            }
+            RectInt32 normalRect = GetRect(value, "Normal");
+            var details = AppWindowPlacementDetails.Create(normalRect);
+            details.NormalRect = normalRect;
+            details.WorkArea = GetRect(value, "Work");
+            details.Dpi = (int)value["Dpi"];
+            details.State = state;
+            details.PresenterKind = presenter;
+            details.SnappedRect = GetRect(value, "Arrange");
+            details.DeviceName = (string)value["DeviceName"];
+            return details;
         }
 
         private static void PutRect(ApplicationDataCompositeValue value, string name, RectInt32 r)

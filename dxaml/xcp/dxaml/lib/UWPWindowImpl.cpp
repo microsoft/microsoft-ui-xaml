@@ -458,12 +458,6 @@ _Check_return_ HRESULT UWPWindowImpl::put_PlacementModeImpl(xaml::WindowPlacemen
     return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);
 }
 
-_Check_return_ HRESULT UWPWindowImpl::TryLoadPlacementDetailsImpl(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** value)
-{
-    *value = nullptr;
-    return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);
-}
-
 _Check_return_ HRESULT UWPWindowImpl::SavePlacementDetailsImpl()
 {
     return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);

@@ -23,8 +23,8 @@ namespace WindowPlacementApp
             PlacementWindow.Open(options, isMain: true);
         }
 
-        // A window placed with isFirstWindow = true honors STARTUPINFO, so log what the launcher passed.
-        // Only the SaveOnClose and Manual setups pass true (for the main window). RestoreAndSave always passes false.
+        // AppLaunch honors the STARTUPINFO show-state policy, so log what the launcher passed.
+        // The sample chooses AppLaunch for its main window, including automatic placement.
         private static string DescribeStartupInfo()
         {
             var si = new STARTUPINFOW { cb = System.Runtime.InteropServices.Marshal.SizeOf<STARTUPINFOW>() };

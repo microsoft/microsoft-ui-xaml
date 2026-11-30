@@ -1447,6 +1447,14 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(PatternInterface);
 
+    enum class PlacementReason : uint8_t
+    {
+        Normal = 0,
+        AppLaunch = 1,
+        AppRestart = 2,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(PlacementReason);
+
     enum class PointerDeviceType : uint8_t
     {
         Touch = 0,

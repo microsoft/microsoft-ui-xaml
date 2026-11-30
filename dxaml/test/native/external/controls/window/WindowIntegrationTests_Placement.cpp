@@ -83,6 +83,23 @@ namespace
         return hwnd;
     }
 
+    ::Microsoft::UI::Windowing::AppWindowPlacementDetails^ CreatePlacementSnapshot(
+        ::Windows::Graphics::RectInt32 normalRect, ::Windows::Graphics::RectInt32 workArea, int dpi,
+        ::Microsoft::UI::Windowing::AppWindowPlacementState state,
+        ::Microsoft::UI::Windowing::AppWindowPresenterKind presenterKind,
+        ::Windows::Graphics::RectInt32 snappedRect, Platform::String^ deviceName)
+    {
+        auto details = ::Microsoft::UI::Windowing::AppWindowPlacementDetails::Create(normalRect);
+        details->NormalRect = normalRect;
+        details->WorkArea = workArea;
+        details->Dpi = dpi;
+        details->State = state;
+        details->PresenterKind = presenterKind;
+        details->SnappedRect = snappedRect;
+        details->DeviceName = deviceName;
+        return details;
+    }
+
     Platform::String^ CreateUniquePlacementId()
     {
         GUID id{};
@@ -460,14 +477,7 @@ namespace
         window->Close();
         auto record = data.ReadRecord();
         VERIFY_ARE_EQUAL(1u, record->fields.version);
-        VERIFY_IS_TRUE(IsEqualGUID(GUID_NULL, record->fields.virtualDesktopId));
         return bounds;
-    }
-
-    bool HasPlacementFlag(::Microsoft::UI::Windowing::AppWindowPlacementDetails^ details,
-        ::Microsoft::UI::Windowing::PlacementInfo flag)
-    {
-        return (static_cast<unsigned int>(details->Flags) & static_cast<unsigned int>(flag)) != 0;
     }
 
     void VerifyDetailsNormalRect(const RECT& expected, ::Microsoft::UI::Windowing::AppWindowPlacementDetails^ details)
@@ -809,12 +819,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
                 const RECT before = GetWindowBounds(source.get());
                 const HWND foreground = GetForegroundWindow();
-                auto details = Details::CreateCascadedFrom(source->AppWindow->Id);
+                auto details = Details::TryCreateCascadedFrom(source->AppWindow->Id);
+                VERIFY_IS_NOT_NULL(details);
                 VerifyDetailsNormalRect(GetExpectedCascade(source.get()), details);
-                VERIFY_ARE_EQUAL(static_cast<int>(SW_SHOWNORMAL), details->ShowCmd);
-                VERIFY_ARE_EQUAL(static_cast<unsigned int>(::Microsoft::UI::Windowing::PlacementInfo::Resizable),
-                    static_cast<unsigned int>(details->Flags));
-                VERIFY_ARE_EQUAL(0, details->ArrangeRect.Width);
+                VERIFY_IS_TRUE(details->State == ::Microsoft::UI::Windowing::AppWindowPlacementState::Normal);
+                VERIFY_IS_TRUE(details->PresenterKind == ::Microsoft::UI::Windowing::AppWindowPresenterKind::Overlapped);
+                VERIFY_ARE_EQUAL(0, details->SnappedRect.Width);
                 VerifyBoundsEqual(before, GetWindowBounds(source.get()));
                 VERIFY_IS_TRUE(foreground == GetForegroundWindow());
                 VERIFY_IS_TRUE(!!IsZoomed(hwnd) == (state == 1));
@@ -825,34 +835,44 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(!!GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor));
             VERIFY_IS_TRUE(!!SetWindowPos(hwnd, nullptr, monitor.rcWork.right - 420,
                 monitor.rcWork.bottom - 300, 420, 300, SWP_NOZORDER | SWP_NOACTIVATE));
-            auto wrapped = Details::CreateCascadedFrom(source->AppWindow->Id);
+            auto wrapped = Details::TryCreateCascadedFrom(source->AppWindow->Id);
+            VERIFY_IS_NOT_NULL(wrapped);
             VERIFY_ARE_EQUAL(monitor.rcWork.left, wrapped->NormalRect.X);
             VERIFY_ARE_EQUAL(monitor.rcWork.top, wrapped->NormalRect.Y);
 
-            auto expectFailure = [&](::Microsoft::UI::WindowId id)
+            auto expectUnavailable = [&](::Microsoft::UI::WindowId id)
             {
-                bool failed = false;
-                try { Details::CreateCascadedFrom(id); }
-                catch (Platform::Exception^ error)
-                {
-                    failed = true;
-                    VERIFY_IS_TRUE(FAILED(error->HResult));
-                }
-                VERIFY_IS_TRUE(failed, L"An unavailable or ineligible cascade source must throw.");
+                VERIFY_IS_NULL(Details::TryCreateCascadedFrom(id),
+                    L"An unavailable or ineligible cascade source returns null.");
             };
+            const HWND child = CreateWindowExW(0, L"STATIC", L"Cascade child", WS_CHILD | WS_VISIBLE,
+                0, 0, 100, 100, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+            VERIFY_IS_NOT_NULL(child);
+            ::Microsoft::UI::WindowId childId{};
+            childId.Value = reinterpret_cast<UINT_PTR>(child);
+            expectUnavailable(childId);
+            VERIFY_IS_TRUE(!!DestroyWindow(child));
+            expectUnavailable(childId);
             ::Microsoft::UI::WindowId invalid{};
-            expectFailure(invalid);
+            bool invalidArgument = false;
+            try { Details::TryCreateCascadedFrom(invalid); }
+            catch (Platform::Exception^ error)
+            {
+                invalidArgument = true;
+                VERIFY_ARE_EQUAL(E_INVALIDARG, error->HResult);
+            }
+            VERIFY_IS_TRUE(invalidArgument, L"A zero source ID remains invalid usage.");
             source->AppWindow->Hide();
-            expectFailure(source->AppWindow->Id);
+            expectUnavailable(source->AppWindow->Id);
             source->Activate();
             ShowWindow(hwnd, SW_MINIMIZE);
-            expectFailure(source->AppWindow->Id);
+            expectUnavailable(source->AppWindow->Id);
             ShowWindow(hwnd, SW_RESTORE);
             source->AppWindow->SetPresenter(::Microsoft::UI::Windowing::AppWindowPresenterKind::FullScreen);
-            expectFailure(source->AppWindow->Id);
+            expectUnavailable(source->AppWindow->Id);
             auto closedId = source->AppWindow->Id;
             source->Close();
-            expectFailure(closedId);
+            expectUnavailable(closedId);
         });
     }
 
@@ -1265,8 +1285,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(record->id == std::wstring(id->Data(), id->Length()));
                 VERIFY_IS_TRUE(CompareFileTime(&before, &record->fields.savedAt) <= 0);
                 VERIFY_IS_TRUE(CompareFileTime(&record->fields.savedAt, &after) <= 0);
-                VERIFY_IS_TRUE(IsEqualGUID(GUID_NULL, record->fields.virtualDesktopId));
-
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
@@ -1428,7 +1446,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 window->Activate();
                 RECT actual{};
                 VERIFY_IS_TRUE(!!GetWindowRect(GetHwnd(window.get()), &actual));
-                // Reading must leave reserved metadata and unsupported records unchanged in storage.
+                // Reading must leave desktop metadata and unsupported records unchanged in storage.
                 if (scenario.kind == RecordKind::ReservedMetadata)
                 {
                     VerifyBoundsEqual(saved, actual);
@@ -1452,7 +1470,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 window->Close();
                 record = data.ReadRecord();
                 VERIFY_ARE_EQUAL(1u, record->fields.version);
-                VERIFY_IS_TRUE(IsEqualGUID(GUID_NULL, record->fields.virtualDesktopId));
                 VERIFY_IS_TRUE(record->fields.savedAt.dwLowDateTime != 0 || record->fields.savedAt.dwHighDateTime != 0);
                 VerifyBoundsEqual(actual, ReadSavedNormalBounds(data));
             }
@@ -2760,38 +2777,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         RunOnUIThread([&]()
         {
-            using ::Microsoft::UI::Windowing::PlacementInfo;
+            using ::Microsoft::UI::Windowing::AppWindowPlacementState;
+            using ::Microsoft::UI::Windowing::AppWindowPresenterKind;
 
-            LOG_OUTPUT(L"No PlacementId returns null.");
+            LOG_OUTPUT(L"Create(normalRect) derives a detached Normal placement without a Window.");
             {
-                WindowAutoCloser window;
-                window.Attach(ref new xaml::Window());
-                VERIFY_IS_NULL(window->TryLoadPlacementDetails());
+                using Details = ::Microsoft::UI::Windowing::AppWindowPlacementDetails;
+                const auto work = ::Microsoft::UI::Windowing::DisplayArea::Primary->WorkArea;
+                const ::Windows::Graphics::RectInt32 bounds{ work.X + 20, work.Y + 20, 200, 120 };
+                auto details = Details::Create(bounds);
+                const RECT expected{ bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height };
+                VerifyDetailsNormalRect(expected, details);
+                VERIFY_IS_TRUE(details->WorkArea.X == work.X && details->WorkArea.Y == work.Y &&
+                    details->WorkArea.Width == work.Width && details->WorkArea.Height == work.Height);
+                VERIFY_IS_TRUE(details->Dpi >= 96);
+                VERIFY_IS_TRUE(details->DeviceName->Length() > 0);
+                VERIFY_IS_TRUE(details->State == AppWindowPlacementState::Normal);
+                VERIFY_IS_TRUE(details->PresenterKind == AppWindowPresenterKind::Overlapped);
+                VERIFY_IS_TRUE(details->SnappedRect.X == 0 && details->SnappedRect.Y == 0 &&
+                    details->SnappedRect.Width == 0 && details->SnappedRect.Height == 0);
+                for (const auto invalid : { ::Windows::Graphics::RectInt32{ 0, 0, 0, 1 },
+                    ::Windows::Graphics::RectInt32{ 0, 0, 1, -1 },
+                    ::Windows::Graphics::RectInt32{ INT_MAX, 0, 1, 1 },
+                    ::Windows::Graphics::RectInt32{ 0, INT_MAX, 1, 1 } })
+                {
+                    VERIFY_THROWS_SPECIFIC_WINRT(Details::Create(invalid), Platform::Exception^,
+                        [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                }
+                if (GetSystemMetrics(SM_CMONITORS) == 1)
+                {
+                    auto touching = bounds;
+                    touching.X = work.X + work.Width;
+                    VERIFY_IS_TRUE(Details::Create(touching)->NormalRect.X < touching.X);
+                    auto overlap = touching;
+                    --overlap.X;
+                    const RECT overlapBounds{ overlap.X, overlap.Y, overlap.X + overlap.Width, overlap.Y + overlap.Height };
+                    VerifyDetailsNormalRect(overlapBounds, Details::Create(overlap));
+                    for (const auto detached : {
+                        ::Windows::Graphics::RectInt32{ work.X + work.Width + 1000, work.Y + work.Height + 1000, 100, 100 },
+                        ::Windows::Graphics::RectInt32{ INT_MIN, work.Y, 100, 100 },
+                        ::Windows::Graphics::RectInt32{ work.X, INT_MIN, 100, 100 } })
+                    {
+                        const auto fitted = Details::Create(detached)->NormalRect;
+                        VERIFY_IS_TRUE(fitted.X >= work.X && fitted.Y >= work.Y &&
+                            fitted.X + fitted.Width <= work.X + work.Width &&
+                            fitted.Y + fitted.Height <= work.Y + work.Height);
+                        VERIFY_IS_TRUE(fitted.Width == detached.Width && fitted.Height == detached.Height);
+                    }
+                }
+            }
+            LOG_OUTPUT(L"Null and empty IDs return null without a Window instance.");
+            {
+                VERIFY_IS_NULL(xaml::Window::TryLoadPlacementDetails(nullptr));
+                VERIFY_IS_NULL(xaml::Window::TryLoadPlacementDetails(L""));
+                VERIFY_THROWS_SPECIFIC_WINRT(xaml::Window::TryLoadPlacementDetails(
+                    ref new Platform::String(std::wstring(MAX_PATH + 1, L'x').c_str())), Platform::Exception^,
+                    [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
             }
 
             LOG_OUTPUT(L"No saved record returns null.");
             {
                 PlacementData data;
-                WindowAutoCloser window;
-                window.Attach(ref new xaml::Window());
-                window->PlacementId = data.id;
-                VERIFY_IS_NULL(window->TryLoadPlacementDetails());
+                VERIFY_IS_NULL(xaml::Window::TryLoadPlacementDetails(data.id));
             }
 
             LOG_OUTPUT(L"A normal record returns its details.");
             {
                 PlacementData data;
                 const RECT savedBounds = SavePlacementFromNewWindow(data);
+                auto details = xaml::Window::TryLoadPlacementDetails(data.id);
+                VERIFY_IS_NOT_NULL(details);
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
-                auto details = window->TryLoadPlacementDetails();
                 VERIFY_IS_NOT_NULL(details);
                 VerifyDetailsNormalRect(savedBounds, details);
                 VERIFY_IS_TRUE(details->Dpi >= 96);
-                VERIFY_ARE_EQUAL(static_cast<int>(SW_SHOWNORMAL), static_cast<int>(details->ShowCmd));
-                VERIFY_IS_FALSE(HasPlacementFlag(details, PlacementInfo::RestoreToMaximized));
-                VERIFY_IS_FALSE(HasPlacementFlag(details, PlacementInfo::FullScreen));
+                VERIFY_IS_TRUE(details->State == AppWindowPlacementState::Normal);
+                VERIFY_IS_TRUE(details->PresenterKind == AppWindowPresenterKind::Overlapped);
 
                 // The device name matches the record, without the record buffer's padding nulls.
                 const auto record = data.ReadRecord();
@@ -2802,13 +2865,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
                 // Calling it again after activation returns the same record.
                 window->Activate();
-                details = window->TryLoadPlacementDetails();
+                details = xaml::Window::TryLoadPlacementDetails(data.id);
                 VERIFY_IS_NOT_NULL(details);
                 VerifyDetailsNormalRect(savedBounds, details);
 
                 window->Close();
-                VERIFY_THROWS_SPECIFIC_WINRT(window->TryLoadPlacementDetails(), Platform::Exception^,
-                    [](Platform::Exception^) { return true; });
+                details = xaml::Window::TryLoadPlacementDetails(data.id);
+                VERIFY_IS_NOT_NULL(details);
+                VerifyDetailsNormalRect(savedBounds, details);
             }
 
             LOG_OUTPUT(L"Maximized and minimized-from-maximized records.");
@@ -2819,18 +2883,345 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
-                auto details = window->TryLoadPlacementDetails();
+                auto details = xaml::Window::TryLoadPlacementDetails(data.id);
                 VERIFY_IS_NOT_NULL(details);
                 VerifyDetailsNormalRect(savedBounds, details);
                 if (state == SavedWindowState::Maximized)
                 {
-                    VERIFY_ARE_EQUAL(static_cast<int>(SW_SHOWMAXIMIZED), static_cast<int>(details->ShowCmd));
+                    VERIFY_IS_TRUE(details->State == AppWindowPlacementState::Maximized);
                 }
                 else
                 {
-                    VERIFY_ARE_EQUAL(static_cast<int>(SW_SHOWMINIMIZED), static_cast<int>(details->ShowCmd));
-                    VERIFY_IS_TRUE(HasPlacementFlag(details, PlacementInfo::RestoreToMaximized));
+                    VERIFY_IS_TRUE(details->State == AppWindowPlacementState::MinimizedFromMaximized);
                 }
+            }
+
+            LOG_OUTPUT(L"All typed states survive load, factory copy and display retargeting; the reserved GUID is ignored.");
+            {
+                PlacementData data;
+                SavePlacementFromNewWindow(data);
+                WindowAutoCloser window;
+                window.Attach(ref new xaml::Window());
+                window->PlacementId = data.id;
+                auto record = data.ReadRecord();
+                VERIFY_IS_TRUE(IsEqualGUID(record->fields.virtualDesktopId, GUID_NULL));
+                GUID desktop{};
+                VERIFY_SUCCEEDED(CoCreateGuid(&desktop));
+                record->fields.virtualDesktopId = desktop;
+                using Details = ::Microsoft::UI::Windowing::AppWindowPlacementDetails;
+                for (int state = 0; state <= 5; ++state)
+                {
+                    record->fields.state = static_cast<uint32_t>(state);
+                    record->fields.snapRect = (state == 3 || state == 5) ? record->fields.workArea : RECT{};
+                    data.WriteRecord(record);
+                    auto loaded = xaml::Window::TryLoadPlacementDetails(data.id);
+                    VERIFY_IS_TRUE(loaded->State == static_cast<AppWindowPlacementState>(state));
+                    VERIFY_IS_TRUE(loaded->PresenterKind == AppWindowPresenterKind::Overlapped);
+                    auto copy = CreatePlacementSnapshot(loaded->NormalRect, loaded->WorkArea, loaded->Dpi,
+                        loaded->State, AppWindowPresenterKind::FullScreen, loaded->SnappedRect, loaded->DeviceName);
+                    auto area = loaded->TryGetDisplayArea();
+                    VERIFY_IS_NOT_NULL(area);
+                    copy->MoveToDisplayArea(area);
+                    VERIFY_IS_TRUE(copy->State == loaded->State);
+                    VERIFY_IS_TRUE(copy->PresenterKind == AppWindowPresenterKind::FullScreen);
+                }
+                record->fields.state = 0;
+                record->fields.snapRect = {};
+                record->fields.virtualDesktopId = GUID_NULL;
+                data.WriteRecord(record);
+                auto loaded = xaml::Window::TryLoadPlacementDetails(data.id);
+                for (auto presenter : { AppWindowPresenterKind::Default, AppWindowPresenterKind::CompactOverlay,
+                    static_cast<AppWindowPresenterKind>(99) })
+                {
+                    VERIFY_THROWS_SPECIFIC_WINRT(CreatePlacementSnapshot(loaded->NormalRect, loaded->WorkArea, loaded->Dpi,
+                        loaded->State, presenter, loaded->SnappedRect, loaded->DeviceName), Platform::Exception^,
+                        [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                }
+                VERIFY_THROWS_SPECIFIC_WINRT(CreatePlacementSnapshot(loaded->NormalRect, loaded->WorkArea, loaded->Dpi,
+                    static_cast<AppWindowPlacementState>(99), AppWindowPresenterKind::Overlapped,
+                    loaded->SnappedRect, loaded->DeviceName), Platform::Exception^,
+                    [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                window->AppWindow->SetPresenter(AppWindowPresenterKind::CompactOverlay);
+                VERIFY_THROWS_SPECIFIC_WINRT(window->AppWindow->GetCurrentPlacement(), Platform::Exception^,
+                    [](Platform::Exception^ error) { return error->HResult == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED); });
+            }
+
+            LOG_OUTPUT(L"Leaving fullscreen applies the requested state and bounds after presenter attachment.");
+            {
+                using ::Microsoft::UI::Windowing::PlacementReason;
+                using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
+                using Details = ::Microsoft::UI::Windowing::AppWindowPlacementDetails;
+                for (auto reason : { PlacementReason::Normal, PlacementReason::AppLaunch, PlacementReason::AppRestart })
+                {
+                    WindowAutoCloser window;
+                    window.Attach(ref new xaml::Window());
+                    window->Activate();
+                    auto appWindow = window->AppWindow;
+                    auto captured = appWindow->GetCurrentPlacement();
+                    appWindow->PlacementRestorationBehavior =
+                        PlacementRestorationBehavior::AllowShowMaximized |
+                        PlacementRestorationBehavior::AllowShowFullScreen |
+                        PlacementRestorationBehavior::AllowShowSnapped |
+                        PlacementRestorationBehavior::AllowShowMinimized;
+                    auto bounds = captured->NormalRect;
+                    bounds.X = captured->WorkArea.X + 40;
+                    bounds.Y = captured->WorkArea.Y + 40;
+                    bounds.Width = 420;
+                    bounds.Height = 300;
+                    for (auto state : { AppWindowPlacementState::Maximized,
+                        AppWindowPlacementState::MinimizedFromMaximized, AppWindowPlacementState::MinimizedFromSnapped })
+                    {
+                        auto fullscreen = CreatePlacementSnapshot(bounds, captured->WorkArea, captured->Dpi,
+                            state, AppWindowPresenterKind::FullScreen, captured->WorkArea, captured->DeviceName);
+                        VERIFY_IS_TRUE(appWindow->ApplyPlacement(fullscreen, reason));
+                        const auto expected = reason == PlacementReason::AppRestart ? state :
+                            state == AppWindowPlacementState::MinimizedFromSnapped ?
+                            AppWindowPlacementState::Snapped : AppWindowPlacementState::Maximized;
+                        VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == expected);
+                    }
+                    auto normal = CreatePlacementSnapshot(bounds, captured->WorkArea, captured->Dpi,
+                        AppWindowPlacementState::Normal, AppWindowPresenterKind::Overlapped, {},
+                        captured->DeviceName);
+                    WindowAutoCloser foreground;
+                    foreground.Attach(ref new xaml::Window());
+                    foreground->Activate();
+                    const HWND foregroundHwnd = GetHwnd(foreground.get());
+                    VERIFY_IS_TRUE(GetForegroundWindow() == foregroundHwnd);
+                    VERIFY_IS_TRUE(appWindow->ApplyPlacement(normal, reason));
+                    VERIFY_IS_TRUE(GetForegroundWindow() == foregroundHwnd);
+                    VERIFY_IS_TRUE(!!IsWindowVisible(GetHwnd(window.get())));
+                    VERIFY_IS_TRUE(appWindow->Presenter->Kind == AppWindowPresenterKind::Overlapped);
+                    VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Normal);
+                    const RECT expected{ bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height };
+                    VerifyBoundsEqual(expected, GetWindowBounds(window.get()));
+                }
+            }
+
+            LOG_OUTPUT(L"AppRestart preserves minimized snapshots and applies the same final permissions.");
+            for (auto state : { AppWindowPlacementState::Minimized,
+                AppWindowPlacementState::MinimizedFromMaximized, AppWindowPlacementState::MinimizedFromSnapped })
+            {
+                using ::Microsoft::UI::Windowing::PlacementReason;
+                using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
+                WindowAutoCloser window;
+                window.Attach(ref new xaml::Window());
+                window->PlacementMode = xaml::WindowPlacementMode::Manual;
+                auto appWindow = window->AppWindow;
+                auto details = appWindow->GetCurrentPlacement();
+                details->State = state;
+                details->SnappedRect = details->WorkArea;
+                auto snap = details->SnappedRect;
+                snap.Width /= 2;
+                details->SnappedRect = snap;
+                const HWND foreground = GetForegroundWindow();
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::AppRestart));
+                auto capturedState = appWindow->GetCurrentPlacement()->State;
+                VERIFY_IS_TRUE(capturedState == state ||
+                    (state == AppWindowPlacementState::MinimizedFromSnapped &&
+                     capturedState == AppWindowPlacementState::Minimized && IsIconic(GetHwnd(window.get()))));
+                VERIFY_IS_TRUE(details->State == state);
+                VERIFY_IS_FALSE(IsWindowVisible(GetHwnd(window.get())));
+                VERIFY_IS_TRUE(GetForegroundWindow() == foreground);
+                if (state == AppWindowPlacementState::MinimizedFromSnapped)
+                {
+                    ShowWindow(GetHwnd(window.get()), SW_RESTORE);
+                    auto restored = appWindow->GetCurrentPlacement();
+                    VERIFY_IS_TRUE(restored->State == AppWindowPlacementState::Snapped);
+                    const auto actual = restored->SnappedRect;
+                    const RECT expectedBounds{ snap.X, snap.Y, snap.X + snap.Width, snap.Y + snap.Height };
+                    const RECT actualBounds{ actual.X, actual.Y, actual.X + actual.Width, actual.Y + actual.Height };
+                    VerifyBoundsEqual(expectedBounds, actualBounds);
+                    appWindow->Hide();
+                    VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::AppRestart));
+                    capturedState = appWindow->GetCurrentPlacement()->State;
+                }
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(nullptr, PlacementReason::AppRestart));
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == capturedState);
+
+                appWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowMinimized;
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::AppRestart));
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Minimized);
+                appWindow->PlacementRestorationBehavior =
+                    PlacementRestorationBehavior::AllowShowMaximized | PlacementRestorationBehavior::AllowShowSnapped;
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::AppRestart));
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State ==
+                    (state == AppWindowPlacementState::MinimizedFromMaximized ? AppWindowPlacementState::Maximized :
+                     state == AppWindowPlacementState::MinimizedFromSnapped ? AppWindowPlacementState::Snapped :
+                     AppWindowPlacementState::Normal));
+                appWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::None;
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::AppRestart));
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Normal);
+            }
+            LOG_OUTPUT(L"Undefined placement reasons fail before geometry or presenter changes.");
+            {
+                WindowAutoCloser window;
+                window.Attach(ref new xaml::Window());
+                window->Activate();
+                auto appWindow = window->AppWindow;
+                auto captured = appWindow->GetCurrentPlacement();
+                using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
+                appWindow->PlacementRestorationBehavior =
+                    PlacementRestorationBehavior::AllowShowMaximized |
+                    PlacementRestorationBehavior::AllowShowFullScreen |
+                    PlacementRestorationBehavior::AllowShowSnapped |
+                    PlacementRestorationBehavior::AllowShowMinimized;
+                auto bounds = captured->NormalRect;
+                bounds.X += 40;
+                using Details = ::Microsoft::UI::Windowing::AppWindowPlacementDetails;
+                auto requested = CreatePlacementSnapshot(bounds, captured->WorkArea, captured->Dpi,
+                    AppWindowPlacementState::Normal, AppWindowPresenterKind::FullScreen, captured->SnappedRect,
+                    captured->DeviceName);
+                const RECT before = GetWindowBounds(window.get());
+                for (int reason : { -1, 3, 99 })
+                {
+                    VERIFY_THROWS_SPECIFIC_WINRT(appWindow->ApplyPlacement(requested,
+                        static_cast<::Microsoft::UI::Windowing::PlacementReason>(reason)), Platform::Exception^,
+                        [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                    VerifyBoundsEqual(before, GetWindowBounds(window.get()));
+                    VERIFY_IS_TRUE(appWindow->Presenter->Kind == AppWindowPresenterKind::Overlapped);
+                }
+            }
+            LOG_OUTPUT(L"Fullscreen exit freezes entry data before synchronous caller edits.");
+            {
+                using ::Microsoft::UI::Windowing::AppWindowPlacementDetails;
+                using ::Microsoft::UI::Windowing::PlacementReason;
+                using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
+                WindowAutoCloser window;
+                window.Attach(ref new xaml::Window());
+                window->PlacementMode = xaml::WindowPlacementMode::Manual;
+                window->Activate();
+                auto appWindow = window->AppWindow;
+                appWindow->PlacementRestorationBehavior =
+                    PlacementRestorationBehavior::AllowShowMaximized |
+                    PlacementRestorationBehavior::AllowShowFullScreen |
+                    PlacementRestorationBehavior::AllowShowSnapped |
+                    PlacementRestorationBehavior::AllowShowMinimized;
+                auto details = appWindow->GetCurrentPlacement();
+                details->PresenterKind = AppWindowPresenterKind::FullScreen;
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::Normal));
+                details->PresenterKind = AppWindowPresenterKind::Overlapped;
+                auto bounds = details->NormalRect;
+                bounds.X += 40;
+                details->NormalRect = bounds;
+                struct CallerEdit
+                {
+                    AppWindowPlacementDetails^ details;
+                    ::Windows::Graphics::RectInt32 replacement;
+                    bool edited;
+                    HRESULT status;
+                } edit{ details, bounds, false, S_OK };
+                edit.replacement.X += 40;
+                edit.replacement.Width += 20;
+                auto editCaller = [](HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                    UINT_PTR, DWORD_PTR context) -> LRESULT
+                {
+                    auto& edit = *reinterpret_cast<CallerEdit*>(context);
+                    if (message == WM_WINDOWPOSCHANGED && !edit.edited)
+                    {
+                        edit.edited = true;
+                        try
+                        {
+                            edit.details->NormalRect = edit.replacement;
+                            edit.details->State = AppWindowPlacementState::Maximized;
+                            edit.details->Dpi = 0;
+                        }
+                        catch (Platform::Exception^ error)
+                        {
+                            edit.status = error->HResult;
+                        }
+                    }
+                    return DefSubclassProc(hwnd, message, wParam, lParam);
+                };
+                const HWND hwnd = GetHwnd(window.get());
+                VERIFY_IS_TRUE(!!SetWindowSubclass(hwnd, editCaller, 0, reinterpret_cast<DWORD_PTR>(&edit)));
+                auto removeSubclass = wil::scope_exit([&]() { RemoveWindowSubclass(hwnd, editCaller, 0); });
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::Normal));
+                VERIFY_IS_TRUE(edit.edited);
+                VERIFY_SUCCEEDED(edit.status);
+                VERIFY_IS_TRUE(appWindow->Presenter->Kind == AppWindowPresenterKind::Overlapped);
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Normal);
+                const RECT expected{ bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height };
+                VerifyBoundsEqual(expected, GetWindowBounds(window.get()));
+                VERIFY_ARE_EQUAL(edit.replacement.X, details->NormalRect.X);
+                VERIFY_ARE_EQUAL(edit.replacement.Width, details->NormalRect.Width);
+                VERIFY_ARE_EQUAL(0, details->Dpi);
+                VERIFY_IS_TRUE(details->State == AppWindowPlacementState::Maximized);
+            }
+            LOG_OUTPUT(L"Mutable details stay detached; null application and final permissions use the same contract.");
+            {
+                using ::Microsoft::UI::Windowing::PlacementReason;
+                using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
+                WindowAutoCloser window;
+                window.Attach(ref new xaml::Window());
+                window->PlacementMode = xaml::WindowPlacementMode::Manual;
+                auto appWindow = window->AppWindow;
+                VERIFY_IS_TRUE((static_cast<uint32_t>(appWindow->PlacementRestorationBehavior) & 0x10) != 0);
+                auto details = appWindow->GetCurrentPlacement();
+                auto bounds = details->NormalRect;
+                bounds.X += 20;
+                const RECT original = GetWindowBounds(window.get());
+                details->NormalRect = bounds;
+                details->WorkArea = details->WorkArea;
+                details->Dpi = details->Dpi;
+                details->SnappedRect = {};
+                details->DeviceName = details->DeviceName;
+                details->PresenterKind = AppWindowPresenterKind::Overlapped;
+                details->State = AppWindowPlacementState::MinimizedFromMaximized;
+                VerifyBoundsEqual(original, GetWindowBounds(window.get()));
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(details, PlacementReason::Normal));
+                VERIFY_IS_TRUE(details->State == AppWindowPlacementState::MinimizedFromMaximized);
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Maximized);
+                VERIFY_IS_FALSE(IsWindowVisible(GetHwnd(window.get())));
+
+                appWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowMinimized;
+                VERIFY_IS_TRUE(appWindow->ApplyPlacement(nullptr, PlacementReason::Normal));
+                VERIFY_IS_TRUE(appWindow->GetCurrentPlacement()->State == AppWindowPlacementState::Normal);
+                const RECT beforeInvalid = GetWindowBounds(window.get());
+                const int dpi = details->Dpi;
+                for (int invalidDpi : { -1, 0, 95, 9601, INT_MAX })
+                {
+                    details->Dpi = invalidDpi;
+                    VERIFY_THROWS_SPECIFIC_WINRT(appWindow->ApplyPlacement(details, PlacementReason::Normal),
+                        Platform::Exception^, [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                    VerifyBoundsEqual(beforeInvalid, GetWindowBounds(window.get()));
+                }
+                details->Dpi = dpi;
+                if (::Microsoft::UI::Windowing::DisplayArea::Primary->OuterBounds.Width > 0 &&
+                    GetDpiForWindow(GetHwnd(window.get())) == 96)
+                {
+                    auto tiny = CreatePlacementSnapshot(
+                        ::Windows::Graphics::RectInt32{ details->WorkArea.X, details->WorkArea.Y, 1, 1 },
+                        details->WorkArea, 9600, AppWindowPlacementState::Normal,
+                        AppWindowPresenterKind::Overlapped, {}, details->DeviceName);
+                    VERIFY_THROWS_SPECIFIC_WINRT(tiny->MoveToDisplayArea(
+                        ::Microsoft::UI::Windowing::DisplayArea::Primary), Platform::Exception^,
+                        [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                    VERIFY_ARE_EQUAL(9600, tiny->Dpi);
+                    VERIFY_ARE_EQUAL(1, tiny->NormalRect.Width);
+                    VERIFY_ARE_EQUAL(1, tiny->NormalRect.Height);
+                }
+                auto invalidBounds = bounds;
+                invalidBounds.X = INT_MAX;
+                invalidBounds.Width = 2;
+                details->NormalRect = invalidBounds;
+                VERIFY_THROWS_SPECIFIC_WINRT(appWindow->ApplyPlacement(details, PlacementReason::Normal),
+                    Platform::Exception^, [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                invalidBounds.X = INT_MIN;
+                invalidBounds.Width = -1;
+                details->NormalRect = invalidBounds;
+                VERIFY_THROWS_SPECIFIC_WINRT(details->MoveToDisplayArea(
+                    ::Microsoft::UI::Windowing::DisplayArea::Primary), Platform::Exception^,
+                    [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                VerifyBoundsEqual(beforeInvalid, GetWindowBounds(window.get()));
+                for (int reason : { -1, 3, 99 })
+                {
+                    VERIFY_THROWS_SPECIFIC_WINRT(window->Activate(
+                        static_cast<PlacementReason>(reason)), Platform::Exception^,
+                        [](Platform::Exception^ error) { return error->HResult == E_INVALIDARG; });
+                    VERIFY_IS_FALSE(IsWindowVisible(GetHwnd(window.get())));
+                }
+                window->Activate(PlacementReason::Normal);
+                VERIFY_IS_TRUE(IsWindowVisible(GetHwnd(window.get())));
             }
         });
     }
@@ -2901,7 +3292,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VerifyBoundsEqual(explicitBounds, ReadSavedNormalBounds(data));
             }
 
-            LOG_OUTPUT(L"Manual: the app applies the details with AppWindow.SetCurrentPlacement.");
+            LOG_OUTPUT(L"Manual: the app applies the details with AppWindow.ApplyPlacement.");
             {
                 PlacementData data;
                 const RECT savedBounds = SavePlacementFromNewWindow(data);
@@ -2909,9 +3300,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
                 window->PlacementMode = xaml::WindowPlacementMode::Manual;
-                auto details = window->TryLoadPlacementDetails();
+                auto details = xaml::Window::TryLoadPlacementDetails(data.id);
                 VERIFY_IS_NOT_NULL(details);
-                VERIFY_IS_TRUE(window->AppWindow->SetCurrentPlacement(details, false));
+                VERIFY_IS_TRUE(window->AppWindow->ApplyPlacement(details, ::Microsoft::UI::Windowing::PlacementReason::Normal));
                 window->Activate();
                 VerifyBoundsEqual(savedBounds, GetWindowBounds(window.get()));
             }
@@ -2923,7 +3314,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
-                VERIFY_IS_NOT_NULL(window->TryLoadPlacementDetails());
+                VERIFY_IS_NOT_NULL(xaml::Window::TryLoadPlacementDetails(data.id));
                 MoveAndResizeWindow(window.get(), { 100, 100 }, { 460, 340 });
                 window->Activate();
                 VerifyBoundsEqual(savedBounds, GetWindowBounds(window.get()));
@@ -2963,7 +3354,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         for (bool maximized : { false, true })
         {
             using ::Microsoft::UI::Windowing::AppWindowPresenterKind;
-            using ::Microsoft::UI::Windowing::PlacementInfo;
             using ::Microsoft::UI::Windowing::PlacementRestorationBehavior;
             LOG_OUTPUT(L"Manual: full-screen details (%s underneath) keep a hidden window hidden until Activate.",
                 maximized ? L"maximized" : L"normal");
@@ -2987,7 +3377,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 RunOnUIThread([&]()
                 {
                     details = source->AppWindow->GetCurrentPlacement();
-                    VERIFY_IS_TRUE(HasPlacementFlag(details, PlacementInfo::FullScreen));
+                    VERIFY_IS_TRUE(details->PresenterKind == AppWindowPresenterKind::FullScreen);
                     source->Close();
                 });
             }
@@ -2998,10 +3388,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 window.Attach(ref new xaml::Window());
                 window->PlacementMode = xaml::WindowPlacementMode::Manual;
-                window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::All;
+                window->AppWindow->PlacementRestorationBehavior =
+                    PlacementRestorationBehavior::AllowShowMaximized |
+                    PlacementRestorationBehavior::AllowShowFullScreen |
+                    PlacementRestorationBehavior::AllowShowSnapped |
+                    PlacementRestorationBehavior::AllowShowMinimized;
                 hwnd = GetHwnd(window.get());
                 VERIFY_IS_FALSE(!!IsWindowVisible(hwnd));
-                VERIFY_IS_TRUE(window->AppWindow->SetCurrentPlacement(details, false));
+                VERIFY_IS_TRUE(window->AppWindow->ApplyPlacement(details, ::Microsoft::UI::Windowing::PlacementReason::Normal));
                 VERIFY_IS_FALSE(!!IsWindowVisible(hwnd));
                 VERIFY_IS_TRUE(GetForegroundWindow() != hwnd);
                 VERIFY_IS_TRUE(window->AppWindow->Presenter->Kind == AppWindowPresenterKind::FullScreen);
@@ -3102,15 +3496,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VerifyBoundsEqual(savedBounds, GetWindowBounds(window.get()));
             }
 
-            LOG_OUTPUT(L"Restart: with PlacementRestorationBehavior.All, a minimized record stays minimized and inactive.");
+            LOG_OUTPUT(L"AppRestart with AllowShowMinimized preserves the minimized record in this host's ordinary presentation.");
             {
                 PlacementData data;
                 const RECT savedBounds = SavePlacementFromNewWindow(data, SavedWindowState::MinimizedFromNormal);
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
-                window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::All;
-                window->Activate();
+                window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowMinimized;
+                window->Activate(::Microsoft::UI::Windowing::PlacementReason::AppRestart);
                 const auto hwnd = GetHwnd(window.get());
                 VERIFY_IS_TRUE(!!IsIconic(hwnd));
                 VERIFY_IS_TRUE(!!IsWindowVisible(hwnd));
@@ -3127,7 +3521,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 WindowAutoCloser window;
                 window.Attach(ref new xaml::Window());
                 window->PlacementId = data.id;
-                window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowArranged;
+                window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowSnapped;
                 window->Activate();
                 const auto hwnd = GetHwnd(window.get());
                 VERIFY_IS_FALSE(!!IsZoomed(hwnd));
@@ -3136,7 +3530,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             for (bool restart : { false, true })
             {
-                LOG_OUTPUT(L"%s restores a maximized window maximized.", restart ? L"All" : L"The default");
+                LOG_OUTPUT(L"%s restores a maximized window maximized.", restart ? L"AppRestart" : L"Normal");
                 PlacementData data;
                 SavePlacementFromNewWindow(data, SavedWindowState::Maximized);
                 WindowAutoCloser window;
@@ -3144,9 +3538,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 window->PlacementId = data.id;
                 if (restart)
                 {
-                    window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::All;
+                    window->AppWindow->PlacementRestorationBehavior = PlacementRestorationBehavior::AllowShowMaximized;
                 }
-                window->Activate();
+                window->Activate(restart ? ::Microsoft::UI::Windowing::PlacementReason::AppRestart :
+                    ::Microsoft::UI::Windowing::PlacementReason::Normal);
                 const auto hwnd = GetHwnd(window.get());
                 VERIFY_IS_TRUE(!!IsZoomed(hwnd));
                 VERIFY_IS_FALSE(!!IsIconic(hwnd));

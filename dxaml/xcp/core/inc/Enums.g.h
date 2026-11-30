@@ -768,6 +768,12 @@ public:
     static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
 };
 
+class CPlacementReason final : public CEnumerated
+{
+public:
+    static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
+};
+
 class CPointerDeviceType final : public CEnumerated
 {
 public:

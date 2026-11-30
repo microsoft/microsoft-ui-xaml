@@ -1902,6 +1902,10 @@ HRESULT OnCoreCreatePlacementMode(_Outptr_ CDependencyObject **ppObject, _In_ CR
 {
     RRETURN(CPlacementMode::Create(ppObject, pCreate));
 }
+HRESULT OnCoreCreatePlacementReason(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CPlacementReason::Create(ppObject, pCreate));
+}
 HRESULT OnCoreCreatePointerDeviceType(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CPointerDeviceType::Create(ppObject, pCreate));

@@ -642,6 +642,11 @@ _Check_return_ HRESULT CPlacementMode::Create(_Outptr_ CDependencyObject** ppObj
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satPlacementMode), satPlacementMode, KnownTypeIndex::PlacementMode, /* IsFlagsEnumeration */ false);
 }
 
+_Check_return_ HRESULT CPlacementReason::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satPlacementReason), satPlacementReason, KnownTypeIndex::PlacementReason, /* IsFlagsEnumeration */ false);
+}
+
 _Check_return_ HRESULT CPointerDeviceType::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satPointerDeviceType), satPointerDeviceType, KnownTypeIndex::PointerDeviceType, /* IsFlagsEnumeration */ false);

@@ -32,7 +32,6 @@ namespace DirectUI
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value);
         _Check_return_ HRESULT get_PlacementModeImpl(_Out_ xaml::WindowPlacementMode* value);
         _Check_return_ HRESULT put_PlacementModeImpl(xaml::WindowPlacementMode value);
-        _Check_return_ HRESULT TryLoadPlacementDetailsImpl(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** value);
         _Check_return_ HRESULT SavePlacementDetailsImpl();
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
@@ -43,6 +42,8 @@ namespace DirectUI
         IFACEMETHOD(add_VisibilityChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_VisibilityChanged)(EventRegistrationToken tToken) override;
         _Check_return_ HRESULT ActivateImpl();
+        _Check_return_ HRESULT ActivateWithReasonImpl(ixp::PlacementReason reason);
+        _Check_return_ HRESULT ActivateWithPlacementReason(ixp::PlacementReason reason);
         _Check_return_ HRESULT CloseImpl();
 
         _Check_return_ HRESULT get_ExtendsContentIntoTitleBarImpl(_Out_ BOOLEAN* pValue);

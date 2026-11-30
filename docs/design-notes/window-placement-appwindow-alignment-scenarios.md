@@ -7,6 +7,190 @@ This document describes prototype behavior and proposed APIs, not released suppo
 Running the complete prototype requires both the WinUI implementation and a matching
 AppWindow prototype build; a released AppWindow package alone is not sufficient.
 
+The examples retain A14: mutable detached Details, ApplyPlacement with required reason and null
+support, and reason-aware Activate. The prototype
+projection is required: the stock experimental projection does not have this surface.
+Historical coverage references remain below; fresh A18-A21 checks are recorded separately.
+Neither proves execution of every revised example or the complete scenario table.
+
+A15 (selected 2026-11-29) retains ordinary Win32/WinUI presentation. Apply prepares
+placement without showing or activating the window; Behavior restricts that operation.
+Subsequent Show/Activate may honor Windows startup or Shell policy and override the
+prepared state. Normal ignores launch hints during Apply, not during Windows first Show.
+Remove the A14 prepared-placement HWND marker and SW_SHOWNA bridge, including the
+marker-driven WinUI call to AppWindow.Show. Do not add post-show correction.
+The [ADR](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-adr.md)
+records the accepted decision. Bridge removal and feasible fresh validation are complete;
+the coverage limits below remain.
+A22 below revises presentation specifically for Activate(AppRestart); the A15 evidence
+does not validate that new exception.
+Changes remain uncommitted and unpushed.
+
+A16 selects nullable-return TryCreateCascadedFrom (2026-11-29), replacing the throwing
+factory for normal source races/ineligibility. Implementation and feasible fresh validation
+are complete: 50 packaged assertions (11 new A16 assertions) and 14 rebuilt-original-sample
+lifecycle/cross-process checks pass. The native run passes 140 parent checks, including
+retained regressions. See the [A16 evidence and coverage limits](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md#fresh-a16-implementation-and-validation).
+Invalid arguments and unexpected failures remain errors. This does not select
+serialization or an immutable Details redesign, and does not change A15 presentation.
+
+A17 selects no saved PresenterKind = CompactOverlay and no CompactOverlay target in
+ApplyPlacement (2026-11-29). Saving a cached underlying Overlapped placement while the
+live window uses CompactOverlay is distinct from persisting that mode; that capture
+path is not implemented. The final Apply error contract remains an
+[open design issue](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-api-spec.md#63-open-questions).
+Current prototype exceptions do not settle False versus exceptions or another result.
+
+A18 removes All from the proposed public PlacementRestorationBehavior enum (2026-11-29),
+without a replacement aggregate alias. Callers combine named permissions. Defaults and
+private legacy masks are unchanged; the matched prototype implements this surface. Removing
+the name does not prevent numeric all-bits masks, so future flags still need compatibility review.
+
+A19 selects PlacementReason.AppRestart = 2 (2026-11-29), preserving snapshot state,
+including minimization, without startup adjustment. Final Behavior and display adaptation
+still apply. Defaults remain Max/Snapped/Minimized, not FullScreen. A19 originally
+excluded a fourth reason; A23 below supersedes that exclusion. Orchestration remains
+deferred. A19 did not select desktop/presentation
+changes; A22 below now does, without changing source discovery.
+A18/A19 implementation and focused fresh native/packaged checks pass. Capture fidelity
+limits remain: null cannot recover snapped restore intent omitted from a capture.
+
+A20 selects static Window.TryLoadPlacementDetails(placementId) (2026-11-29), replacing
+the parameterless instance method. It needs no Window instance and does not change modes;
+automatic restore loads by the window's ID. Preserve app-scoped storage keys, record
+layout, package-identity requirements and load results. There is no closed-window load
+failure. The prototype retains ordinary Window factory activation checks: use initialized
+WinUI UI-thread context, before any Window or after close. It does not promise any-thread
+or before-Application.Start access. Focused packaged checks pass; genuine unpackaged
+initialization is blocked before static load, so unpackaged null is not fresh runtime coverage.
+Historical instance load tests do not establish A20 coverage. A20 itself left the Details factory unchanged;
+A21 below selects its new shape.
+
+A21 historically selected Create(normalRect) with physical screen coordinates, Normal/
+Overlapped/empty snapped defaults, and SDK-derived current monitor metadata. Bounds with
+no intersection with the selected work area are fitted as detached data; other bounds are
+retained for later Apply adaptation. No window is moved/shown by creation.
+Capture and static load preserve their captured/stored data under the existing policies,
+including WinUI's record format and Overlapped normalization; they must not substitute
+today's factory DPI/work area/device name or lose NormalRect during reconstruction.
+The matched implementation and focused native/packaged checks pass; no
+constructor/clone/serializer was added in that revision. A24 below replaces this public
+factory with parameterless construction. Earlier A21 evidence and remaining limits are in the
+[implementation notes](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md).
+
+A22 selects optional desktop identity and non-activating restart presentation
+(2026-11-30). Implementation and fresh verification are pending; earlier passing runs
+do not establish this contract:
+
+- Details adds mutable Windows.Foundation.IReference<Guid> VirtualDesktopId (`Guid?` in C#).
+  Guid.Empty normalizes to null; A24 default construction initializes null. Copies and display
+  retargeting preserve it.
+- Capture/save/load retain the ID when available. Failed desktop-ID capture saves null,
+  even over an old known ID. The existing version-1 GUID slot is used; zero loads as null.
+  Load does not query today's desktops or replace historical fields.
+- AppRestart and A23 NoReasonAdjustment honor a non-null ID; Normal/AppLaunch ignore it without editing
+  Details/storage. No permission flag is added. A failed/missing desktop move is best
+  effort, not failure of the overall placement solely for that move; retain geometry/state
+  and the supplied ID without rollback.
+- Apply does not show or request activation/foreground. Direct AppWindow restart callers
+  follow ApplyPlacement(details, AppRestart) with Show(false). WinUI callers use
+  Activate(AppRestart), which presents without requesting activation/foreground on
+  every such call, including no-data/no-ID and all placement modes. Later calls do not
+  replay placement; already-active windows are not explicitly deactivated. Ordinary
+  later Activate() retains ordinary behavior.
+- Current-desktop cascade eligibility and cascade-first discovery remain unchanged.
+  Process/session restart orchestration and the broader A17 error policy remain open.
+  Hidden-before-first-show movement and both PlacementEx paths need fresh verification.
+
+A23 selects PlacementReason.NoReasonAdjustment = 3 (2026-11-30), not the default.
+Normal remains 0 and is supplied by parameterless Activate(). NoReasonAdjustment
+preserves snapshot state, ignores startup hints and honors the optional ID, like
+AppRestart during Apply. Validation, final Behavior restrictions, display/DPI fitting and
+capture fidelity limits still apply. WinUI Activate(NoReasonAdjustment) instead retains
+ordinary presentation/activation. Existing first-automatic-placement eligibility remains;
+it adds no automatic load/cascade in Manual/SaveOnClose or AppLaunch-style explicit
+baseline preparation, and later calls do not replay Apply. Implementation/verification
+are pending; old numeric-3 rejection results describe the earlier enum.
+
+A24 selects mutable Details with only public AppWindowPlacementDetails() (2026-11-30).
+Remove Create(normalRect), not the nullable cascade factory or capture/load. Construction
+queries no displays, desktop membership or window and fits no bounds. Initial values
+are Normal/Overlapped, zero rectangles/DPI, empty DeviceName and null VirtualDesktopId.
+These are literal incomplete data, not a default-resolution marker. Populate consistent
+fields before Apply/retarget validation; copies assign all eight fields without current
+monitor queries. Immutability/editing helpers are not selected. Implementation and fresh
+verification are pending; A21 factory tests do not establish A24.
+
+Fresh A18-A21 packaged coverage passes 166 general assertions and 9 in a separate
+before-first-Window process. Twelve retained brokered startup cases pass 101 assertions,
+but use ordinary SW_SHOW, not genuine min/max injection. The rebuilt original sample
+passes 14 lifecycle/cross-process checks with matching current modules; restoration and VM
+release are confirmed. Native genuine-startup coverage remains separate. Controls test
+source compiles, but canonical test bodies, genuine unpackaged storage-null, genuine
+WinUI startup min/max, and physical high-DPI/multi-monitor coverage remain blocked or
+unverified. MinimizedFromSnapped capture fidelity and A17's final error policy remain open.
+
+Historical A13 validation includes 32 packaged WinUI assertions and
+14 packaged cross-process sample checks. Native placement/reason probes also passed.
+The persistent regression assembly built, but the focused TAEF attempt was blocked by
+dependency loading (0x8007007E), before test execution. No fresh monitor-hint runtime or
+multi-monitor topology coverage was added. These counts are not A14 validation.
+
+A14 validation before the A15 decision includes a rebuilt API, 104 parent-run checks, and eight real
+startup first-presentation children. The expanded children verify normal restoration
+after startup minimization when maximization is disallowed, for saved and null baselines.
+Legacy startup behavior also matches preserved A13 binaries in four numeric-policy cases
+with saved Normal records. Twelve additional old/new children with saved-Min records and
+no STARTF_USESHOWWINDOW override restore Normal across six policies, including roundtrip
+and read-modify-write.
+Synchronous caller edits during fullscreen exit do not change the in-flight entry snapshot
+or get overwritten by application.
+This is native SDK evidence, not execution of the WinUI scenario table below. Current
+WinUI core, projections, controls regression DLL, merged metadata, component package, and
+sample MSIX have been rebuilt. A fresh packaged general probe passes 39 assertions for
+mutable retargeting, invalid reasons/DPI, null/current-max, and fullscreen state/geometry/focus
+with hash-matched current native/WinUI components. This is probe-harness coverage, not
+runtime use of the restored original sample. Separate original-sample lifecycle/cascade
+checks now pass all 14 assertions with distinct process IDs and loaded current DLL hashes;
+this is not execution of the complete scenario table.
+Twelve brokered first-activation children also pass 113 assertions, but all receive
+SW_SHOW, not injected min/max. They cover reason/mode/prepared/null and later activation
+behavior, not end-to-end WinUI startup minimization/maximization. Those injected-startup
+harnesses currently block before the Application.Start callback.
+Native TAEF test-body execution remains package-registration blocked by missing canonical
+host resources.pri (0x80073CF9, extended 0x80070002, before MRTDataPopulated). Its refreshed
+attempt reports one Blocked test and zero Passed/Failed. The host EXE links, but the full
+host project fails later in controls packaging with WMC1007; compilation and hosting
+attempts are not test-body passes.
+The changed native OneTest Functional placement sources also pass a focused compile;
+the complete Functional project remains dependency-blocked, and this is not runtime coverage.
+Retargeting near-Int32Max geometry to a physically higher-DPI monitor remains untested;
+the available monitor DPI is 96.
+All counts above describe the earlier implementation, including its presentation bridge;
+they must not be reused as A15 post-Show coverage.
+
+Fresh A15 builds pass for the native SDK, WinUI core, controls DLL, component package,
+and original sample. The marker, special presentation helper, ShowCommon redirect,
+and marker-driven WinUI call to AppWindow.Show are removed; ordinary show-command
+selection and activation conditions remain.
+
+Fresh artifacts record 104 native parent-run checks, eight genuine native startup
+children, 39 packaged general WinUI assertions, 101 brokered first-activation assertions
+across twelve children, and 14 original-sample lifecycle/cascade checks. These are new
+A15 runs, not relabeled A14 evidence. Native before/after records capture startup flags=1,
+show=2 or 3, and ordinary SW_SHOW (5). Prepared Normal can remain Normal in these runs:
+Windows policy may override preparation, but is not required to do so. Apply-time
+restrictions remain checked separately from post-Show state consistency.
+
+All brokered WinUI children still receive SW_SHOW, not injected min/max. Genuine WinUI
+startup, native TAEF bodies, full Functional, and physical higher-DPI retarget coverage
+remain limited as described above. The full scenario table is not newly validated.
+The original sample is restored, current payload hashes are recorded, no backup or
+sample processes remain, and VM ownership is released. Fresh result files are named
+`a15-native-final-results.json`, `a15-native-first-final-results.json`,
+`a15-winui-general-results.json`, `a15-winui-brokered-results.json`,
+`a15-original-sample-results.json`, and `a15-final-vm-hashes.json`.
+
 The WinUI prototype implementation, tests, `Samples\WindowPlacementApp`, and this
 scenario document live together on `user/jessecol/window-placement-prototype`.
 The examples and expected behavior below are self-contained and do not require
@@ -16,19 +200,52 @@ Three modes, set with `Window.PlacementMode`:
 
 | Mode | First `Activate` | Close |
 |---|---|---|
-| `RestoreAndSave` (default) | Cascades from an eligible matching live window, or loads saved placement, then applies details with `AppWindow.SetCurrentPlacement`. | WinUI saves. |
-| `SaveOnClose` | Applies nothing. The app calls `TryLoadPlacementDetails` and `AppWindow.SetCurrentPlacement` itself. | WinUI saves. |
-| `Manual` | Applies nothing, same as `SaveOnClose`. | WinUI doesn't save. The app calls `SavePlacementDetails`. |
+| `RestoreAndSave` (default) | Cascades from an eligible matching live window, or loads saved placement, then applies details with `AppWindow.ApplyPlacement`. | WinUI saves. |
+| `SaveOnClose` | No automatic load/cascade. Ordinary activation does not reapply placement; explicit AppLaunch processes current placement. Windows presentation policy may override the result. | WinUI saves. |
+| `Manual` | Same first-activation behavior as SaveOnClose. | WinUI doesn't save. The app calls `SavePlacementDetails`. |
 
-Restart behavior comes from `AppWindow.PlacementRestorationBehavior`.
+Normal and AppLaunch first un-minimize the snapshot baseline. AppLaunch then incorporates
+startup hints; Behavior restricts the result last. The default permits maximized, snapped,
+and minimized Apply results, not full screen. AllowShowMinimized permits startup minimization during Apply,
+not saved minimization under those two reasons. AppRestart and A23 NoReasonAdjustment
+preserve snapshot state when Behavior permits it. A22/A23 add desktop movement for those reasons without a permission
+flag; Normal/AppLaunch ignore the optional ID. Process/session orchestration remains deferred.
+
+The default raw mask is 0x1d. It includes unnamed reserved 0x8 for private legacy
+startup handling; ApplyPlacement ignores that bit. AppLaunch alone selects startup
+adjustment. Untouched legacy policy keeps 0x0d. Assignments write the raw value to both
+policies, so roundtrip/read-modify-write of the new default enables the legacy Min bit.
+Legacy initialization removes saved minimization before applying policy; the numeric
+difference alone does not establish a restoration behavior change.
 
 Terms used below:
 
-- **STARTUPINFO** is the launch state Windows passes to a new process. For example, a shortcut
-  set to "Run: Minimized" puts `SW_SHOWMINNOACTIVE` there.
-- **`isFirstWindow`** is a parameter of `AppWindow.SetCurrentPlacement`. `true` means "this is the
-  first window this process shows, so honor STARTUPINFO." Only the app knows that, so only the
-  app passes `true`.
+- **STARTUPINFO** contains process-launch hints, including a show state and a possible
+  monitor hint. For example, a shortcut can request a minimized start.
+- **PlacementReason** is required by AppWindow.ApplyPlacement.
+  Normal = 0 un-minimizes the baseline without launch hints. AppLaunch = 1 does that, then
+  incorporates existing startup show-state and valid monitor hints. AppRestart = 2
+  and NoReasonAdjustment = 3 preserve snapshot state without startup adjustment and
+  honor the optional desktop ID. Only Activate(AppRestart) selects non-activating
+  WinUI presentation. Activate() supplies
+  Normal for automatic placement; Activate(AppLaunch) forwards explicit launch context.
+  There is no public startup gate. A valid HMONITOR in STARTUPINFO.hStdOutput retargets
+  placement to that monitor. Undefined reasons fail with E_INVALIDARG before mutation.
+  These are preparation rules. Later Windows presentation policy is not constrained.
+  After first activation completes, later activation does not replay placement or startup
+  adjustment. An incomplete first attempt can retry if the window remains open, without
+  rolling back partial changes. A22's non-activating Activate(AppRestart) presentation
+  applies even on later calls and when automatic placement is ineligible.
+- **Typed snapshot** has six windowed states: Normal, Maximized, Minimized, Snapped,
+  MinimizedFromMaximized, and MinimizedFromSnapped. PresenterKind supports Overlapped and
+  FullScreen. State and rectangles describe the underlying windowed placement for a
+  FullScreen snapshot. SnappedRect and AllowShowSnapped are the public snapped names.
+- **Detached mutable data** means property edits and in-place MoveToDisplayArea do not move a
+  window or save anything. ApplyPlacement prepares a working copy, validates complete input
+  before live mutation, and does not modify the object. Use one owning thread or external
+  synchronization, not concurrent reads/edits.
+- **Null placement** means use this target's current placement as the baseline. It is not
+  a skipped operation, a cleared record, or a request for new Windows-default bounds.
 - **Work-area offset** is the window's position relative to the top-left corner of its display's
   work area. The work area is the display minus the taskbar.
 - **Released AppWindow** means the AppWindow in a released WinAppSDK, without the prototype
@@ -37,14 +254,14 @@ Terms used below:
   different design, fork this doc and keep the names, so the two docs compare scenario by
   scenario. Adding new scenarios is fine.
 
-Cascading is included in the release proposal. See [Cascade](#cascade). Earlier results in this
-document do not validate the new 2026-11-25 cascading implementation.
+Cascading is included in the release proposal. See [Cascade](#cascade). Packaged A13
+cross-process checks and other prior results below are historical evidence, not A14 runs.
 
 Status key:
 
 | Status | Meaning |
 |---|---|
-| Supported | Demonstrated with the prototype DLLs by a test or a manual sample-app check. Does not mean released support. |
+| Supported | Historically demonstrated before A14 by a test or manual sample check. Not released support or a new A14 pass. |
 | App-managed | The app does the work with public APIs, including the proposed ones. WinUI doesn't test it. |
 | Open | We want it, but it doesn't work yet, or the behavior isn't decided. |
 | Deferred | Not planned for phase 2. |
@@ -63,7 +280,7 @@ window.Activate();
 
 ## Summary
 
-| Scenario | Status | Covered by |
+| Scenario | Status | Prior evidence (not A14 execution) |
 |---|---|---|
 | `first-launch-no-data` | Supported | `WindowPlacementFallbackWithoutSavedPlacement`, manual check |
 | `restore-normal` | Supported | `WindowPlacementRestoreNormal`, `WindowPlacementPersistMovedBounds`, manual check |
@@ -72,24 +289,26 @@ window.Activate();
 | `no-placement-id` | Supported | `WindowPlacementClearingIdDisablesSaving` |
 | `save-on-every-close-path` | Supported | `WindowPlacementSavesOnlyConfirmedSessionEnd`, `WindowPlacementSavesFinalCloseHandlerChanges`, `WindowPlacementSavesOnDestroy`, `WindowPlacementSavesDuringNativeDestruction`, `WindowPlacementSavesDuringSentMessages` |
 | `bad-saved-data` | Supported | `WindowPlacementRejectsInvalidRecords`, `WindowPlacementRecordCompatibility`, `WindowPlacementReportsHashCollision` |
-| `restore-minimized-default` | Supported | `WindowPlacementRestoreMinimizedNormal`, `WindowPlacementRestoreMinimizedMaximized`, manual check |
-| `restart-keep-minimized` | Supported | `WindowPlacementRestorationBehavior`, manual check |
-| `startupinfo-minimized` | Supported (`SaveOnClose` or `Manual` mode only) | Manual check |
-| `startupinfo-minimized-no-data` | Open | Not tested |
+| `restore-minimized-default` | Supported (historical un-minimization) | `WindowPlacementRestoreMinimizedNormal`, `WindowPlacementRestoreMinimizedMaximized`, manual check |
+| `restart-keep-minimized` | A19 preparation implemented; A22 presentation pending | Preserve supplied/captured intent subject to Behavior and capture fidelity; revised example uses non-activating Activate(AppRestart) |
+| `startupinfo-minimized` | AppLaunch prepares allowed minimization; A15 retains Windows presentation policy | Older bridge passes do not establish A15 post-Show behavior |
+| `startupinfo-minimized-no-data` | Selected via null/current baseline | A14 runtime coverage required |
 | `startupinfo-maximized` | Open | Not tested |
-| `restart-same-virtual-desktop` | Deferred | Not tested |
+| `restart-same-virtual-desktop` | Selected A22; implementation pending | Fresh desktop-ID roundtrip, hidden movement, fallback and restart presentation checks required |
+| `neutral-placement-context` | Selected A23; implementation pending | Same placement rules as AppRestart, including optional desktop movement and final restrictions, but ordinary WinUI presentation; Normal stays default |
 | `fullscreen-not-restored` | Supported | `WindowPlacementDoesNotRestoreFullScreen`, manual check |
 | `maximized-then-fullscreen` | Supported | `WindowPlacementDoesNotRestoreFullScreen`, manual check |
 | `fullscreen-before-first-activate` | Supported | `WindowPlacementSkipsUnsupportedPresenters` |
 | `app-restores-fullscreen` | App-managed | Sample app (`--launch-fullscreen`). A manual check covers the hidden full-screen apply. |
 | `restore-snapped` | Supported | `WindowPlacementRestoreSnapped` |
 | `restore-minimized-snapped` | Open | `WindowPlacementDocumentsMinimizedSnappedCaptureLimitations`, `WindowPlacementRestoreMinimizedSnapped` |
-| `cascade-same-process` | Open (implementation added; validation pending) | `WindowPlacementCascadesForSharedId`, `WindowPlacementCascadeFactory` |
-| `cascade-new-process` | Open (implementation added; validation pending) | VM cross-process check required |
+| `cascade-same-process` | Open (persistent tests compiled; execution blocked) | Native factory checks passed; automatic same-process discovery needs separate coverage |
+| `cascade-new-process` | Supported by historical packaged sample checks | A13: 14 checks including source precedence, topmost selection, shared groups and concurrent initialization |
 | `no-cascade-by-default` | App-managed (automatic behavior changed) | `WindowPlacementCascadeEligibility`: opt out with `SaveOnClose` or `Manual` |
 | `multiple-ids` | Supported | `WindowPlacementSavesUsingCurrentId`, `WindowPlacementIdsAreCaseSensitive` |
 | `app-loads-and-applies` | Supported | `WindowPlacementModes`, manual check |
-| `app-reads-after-activate` | Supported | `WindowPlacementTryLoadPlacementDetails` |
+| `app-reads-after-activate` | Implemented A20; focused packaged checks | Explicit IDs, before-first-Window and after-close loading, initialized WinUI UI-thread context; compiled controls tests are not body execution |
+| `app-creates-placement` | Selected A24; implementation pending | Query-free parameterless construction, incomplete-data validation and all-field copying; historical A21 factory checks do not establish this contract |
 | `app-saves-now` | Supported | `WindowPlacementSavePlacementDetails` |
 | `app-overrides-size` | Supported | `WindowPlacementActivatedCanOverrideSize`, `WindowPlacementSizeChangedCanOverrideRestoredSize` |
 | `app-own-storage` | App-managed | Not tested |
@@ -102,7 +321,7 @@ window.Activate();
 | `fallback-to-primary-display` | App-managed | Sample app only: a faked `DeviceName` on one display, and a real second display removed. No integration test. |
 | `no-flash-on-apply` | Open | Manual check (stays hidden only) |
 | `restore-z-order` | App-managed | Not tested |
-| `compact-overlay` | Open | `WindowPlacementSkipsUnsupportedPresenters` |
+| `compact-overlay` | Exclusion selected (A17); underlying capture and error reporting open | `WindowPlacementSkipsUnsupportedPresenters` covers the existing skip behavior, not underlying-placement capture. |
 | `unpackaged-app` | Deferred | None |
 | `intentionally-off-screen` | Deferred | None |
 
@@ -121,6 +340,10 @@ The first time an app runs on a machine, there's no saved data. That's normal, n
 
 Scenario `restore-normal`
 
+Unless stated otherwise, restore-state scenarios below assume no conflicting Windows
+startup or Shell presentation policy. Their expected shown state is not a guarantee
+that PlacementRestorationBehavior overrides Windows.
+
 1. Open window, move and resize it fully inside the work area, then close it
 2. Re-open window
 3. Assert: Window is normal, with the bounds from (1)
@@ -136,10 +359,11 @@ WinUI keeps the maximized state and the normal bounds separately.
 5. Restore window
 6. Assert: Window bounds are the bounds from (1)
 
-> **STARTUPINFO.** Only a `SaveOnClose` or `Manual` app that passes `isFirstWindow: true` uses
-> STARTUPINFO. Released AppWindow then lets `SW_SHOW` override a saved maximized state, so the
-> window comes back normal. The prototype keeps the saved state for neutral show commands such
-> as `SW_SHOW`.
+> **STARTUPINFO.** Pass AppLaunch to the first Activate for automatic placement, or to
+> ApplyPlacement for manual placement. Startup hints are subject to Behavior during Apply.
+> Neutral commands such as SW_SHOW keep the baseline during preparation. Under A15,
+> ordinary Windows first-show or Shell policy may still change the prepared state.
+> Restore-state scenarios assume no conflicting presentation policy unless stated otherwise.
 
 Scenario `restore-only-on-first-activate`
 
@@ -156,6 +380,8 @@ Scenario `no-placement-id`
 
 A window with no `PlacementId` gets no save and no restore. Clearing the id before close turns off
 saving for that window.
+Default Activate performs no new placement operation without an ID. The new first
+Activate(AppLaunch) can still prepare the current-window baseline without storage.
 
 1. Save a placement for id "main"
 2. Open a window with id "main", move it
@@ -211,110 +437,142 @@ A user who closed a minimized window still expects to see it on the next launch.
 
 Scenario `restart-keep-minimized`
 
-After a restart (for example, after an update or a reboot), the desktop should look the way the
-user left it. That includes minimized windows.
+Implemented A19, with focused native/packaged checks and retained capture limits. Normal and AppLaunch
+un-minimize saved input; AppRestart preserves it, subject to final Behavior. The default
+permits minimization. The following checks concern preparation, not process/session
+restart orchestration or a promise that later Windows presentation cannot change state:
 
 1. Open window, move and resize it
 2. Minimize window, then close it without restoring it
-3. Re-open window. Before `Activate`, the app sets `AppWindow.PlacementRestorationBehavior` = `All`
-4. Assert: Window is minimized and not activated
-5. Restore window
-6. Assert: Window bounds are the bounds from (1)
+3. Create a hidden window in SaveOnClose or Manual mode; load the saved Details
+4. Call ApplyPlacement(details, PlacementReason.AppRestart)
+5. Assert before presentation: It remains hidden and inactive, with the saved minimized
+   state and underlying restore intent prepared
+6. Repeat for Minimized, MinimizedFromMaximized, and MinimizedFromSnapped; disable
+   AllowShowMinimized and verify normalization to the permitted underlying state.
+   Use valid supplied snapshots for these checks; minimized-from-snapped capture
+   remains unreliable
+7. With minimization allowed but underlying Max/Snapped disallowed, assert Minimized
+   with Normal underlying restore intent
+8. Supply genuine startup hints and verify AppRestart ignores them during Apply
+9. Call Activate(AppRestart); assert it does not request activation/foreground.
+   This A22 presentation step is pending, not covered by the earlier A19 passes.
 
-The app decides that this is a restart, and sets the behavior before the first `Activate` only on
-those launches. WinUI can't tell on its own. This works in all three modes. (In `Manual` mode, the
-app saves in step 2 itself.)
-Instead of `All`, the app can add only the proposed `AllowShowMinimized` flag (value 16).
+Do not use state permissions as a restart switch. They do not change reason normalization.
 
-```cs
-var window = new MainWindow();
-window.PlacementId = "Main";
-window.AppWindow.PlacementRestorationBehavior = PlacementRestorationBehavior.All;
-window.Activate();
-```
+Scenario `neutral-placement-context` (A23; implementation and fresh verification pending)
+
+1. Construct/populate or load valid Details with a minimized state and known desktop ID.
+2. ApplyPlacement(details, PlacementReason.NoReasonAdjustment). Assert input is unchanged,
+   startup hints are ignored and state is preserved subject to final Behavior restrictions.
+3. Verify the optional desktop ID is honored with the same best-effort failure behavior as
+   AppRestart. This is not a promise of exact pixels or successful desktop arrival.
+4. Repeat with ApplyPlacement(details, AppRestart); assert the same placement rules.
+5. In eligible RestoreAndSave first activation, forward NoReasonAdjustment through Apply.
+   In Manual/SaveOnClose, explicitly Apply then use ordinary Activate().
+6. Verify Activate(NoReasonAdjustment) retains ordinary presentation/activation rather than
+   AppRestart suppression. On later calls, do not replay Apply.
+7. Verify parameterless Activate() still supplies Normal, and undefined reasons such as
+   4/-1/99 fail rather than treating the new valid value 3 as undefined.
 
 Scenario `startupinfo-minimized`
 
 A launcher (like a shortcut set to "Run: Minimized") can ask for a minimized start. That request
-wins over the saved state only in `SaveOnClose` or `Manual` mode, when the app passes
-`isFirstWindow: true`. `RestoreAndSave` always passes false: WinUI cannot know whether an
-earlier window used another framework or applied its own placement.
+overrides the prepared saved state when the app supplies AppLaunch, in any mode.
+AllowShowMinimized must permit the request during Apply. Subsequent presentation uses
+ordinary Windows behavior and can minimize independently of that flag or PlacementReason.
+The app chooses its launch window; WinUI does not detect it.
 
 1. Open window, move and resize it, close it
 2. Launch the process minimized (STARTUPINFO `wShowWindow` = `SW_SHOWMINNOACTIVE`)
-3. Open window
+3. Open window with Activate(AppLaunch), or ApplyPlacement(details, AppLaunch) then Activate()
 4. Assert: Window is minimized
 5. Restore window
 6. Assert: Window bounds are the bounds from (1)
 
-The default `PlacementRestorationBehavior` includes `UseStartupInfoForFirstWindow`, so the app only
-needs to pass `true` for its first window:
+The default Behavior allows startup minimization. Pass AppLaunch for the launch window:
 
 ```cs
 var window = new MainWindow();
 window.PlacementId = "Main";
-window.PlacementMode = WindowPlacementMode.SaveOnClose;
-var saved = window.TryLoadPlacementDetails();
-if (saved != null)
-{
-    window.AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
-}
-window.Activate();
+window.Activate(PlacementReason.AppLaunch);
 ```
+
+For app-controlled placement, use ApplyPlacement(details, AppLaunch) followed by Activate().
+Combining it with first Activate(AppLaunch) requests a second startup preparation from
+current placement; the calls are not deduplicated. Later Activate does not replay initial
+placement or startup adjustment.
 
 Scenario `startupinfo-maximized`
 
-> **Open.** Not tested. Same rule as `startupinfo-minimized`: it works only in `SaveOnClose` or
-> `Manual` mode, when the app passes `isFirstWindow: true`. The default
+> Same context rule as startupinfo-minimized, in all modes. The default
 > `PlacementRestorationBehavior` includes `AllowShowMaximized`, so we expect the window to open
-> maximized. If the app removes `AllowShowMaximized`, AppWindow drops the STARTUPINFO maximize too.
-> Whether STARTUPINFO should win in that case is an open question.
+> maximized when normal Windows presentation honors that request. If the app removes
+> AllowShowMaximized, Apply rejects the maximize request before Show. Under A15, Windows
+> can still maximize during presentation. Test pre-Show Apply state separately from
+> post-Show Windows policy; the flag is not a final presentation guarantee.
 
 1. Open window, move and resize it, close it normal
 2. Launch the process maximized (STARTUPINFO `wShowWindow` = `SW_SHOWMAXIMIZED`)
-3. Open window in `SaveOnClose` mode, applying the saved details with `isFirstWindow: true`
+3. Open window in SaveOnClose mode, applying the saved details with PlacementReason.AppLaunch
 4. Expected: Window is maximized
 5. Restore window
 6. Expected: Window bounds are the bounds from (1)
 
 Scenario `restart-same-virtual-desktop`
 
-> **Deferred.** WinUI's record reserves room for a virtual desktop id, but WinUI doesn't fill or
-> restore it. `AppWindowPlacementDetails` has no virtual desktop field. Plan: add an optional
-> virtual desktop id to the details, plus a `PlacementRestorationBehavior` flag (off by default)
-> to honor it.
+> **Selected A22; implementation and fresh verification pending.** No new restoration
+> flag is added. AppRestart and A23 NoReasonAdjustment honor the optional ID;
+> Normal/AppLaunch ignore it.
 
-1. Move window to virtual desktop 2, then close it
-2. Re-open window with `PlacementRestorationBehavior` = `All`
-3. Expected: Window opens on virtual desktop 2
+1. Move a window to desktop 2. Capture/save; assert the ID is retained through close and static load.
+2. With the user on desktop 1 and no eligible live cascade source, create a hidden window.
+   Call Activate(AppRestart) in RestoreAndSave mode with the saved PlacementId.
+3. If desktop movement succeeds, assert membership is desktop 2, geometry/state is restored,
+   and presentation does not request activation/foreground or bring the user to desktop 2.
+   Record membership separately from Apply's result; success does not guarantee a desktop move.
+4. Repeat with Manual/SaveOnClose: load and ApplyPlacement(details, AppRestart), then
+   Activate(AppRestart). Verify there is no second automatic placement.
+5. Repeat with direct AppWindow: ApplyPlacement(details, AppRestart), then Show(false).
+6. With Normal/AppLaunch, assert no desktop move and no change to the supplied/stored ID.
+7. With a deleted target or a failed move, retain geometry/state and the supplied ID,
+   without rollback or overall failure solely for the desktop move.
+8. Verify null/Guid.Empty semantics, old zero-GUID records, and failed desktop-ID capture
+   saving null over an old ID. Copies/private reconstruction/retargeting preserve a known ID.
+9. Verify Activate(AppRestart) does not request activation/foreground on the current
+   desktop, without any ID/data, in every mode, and on later calls without replaying Apply.
+   It does not explicitly deactivate an already-active window; ordinary later Activate()
+   retains ordinary behavior.
+
+Hidden-before-first-show movement must be verified, not assumed from the earlier
+visible/nonforeground RS5 result. Cover both modern and fallback PlacementEx paths.
+Do not treat prior A12 desktop tests as A22 coverage.
 
 Scenario `startupinfo-minimized-no-data`
 
-> **Open.** With no saved data, WinUI has nothing to apply, so this bypasses the placement logic.
-> Plain `Activate` doesn't apply the STARTUPINFO show command. Windows may already apply it on the
-> process's first show. That hasn't been checked.
+> Selected: Activate(AppLaunch) uses the current-window baseline when no saved record exists.
+> Manual callers can use ApplyPlacement(null, AppLaunch). Actual Show/Activate state, not
+> only pre-show capture, is the required runtime check.
 
 1. Clear saved data
 2. Launch the process minimized
-3. Open window
+3. Open window with Activate(AppLaunch)
 4. Expected: Window is minimized
 
-An app may be able to handle this today (untested). With no saved data, it applies the hidden
-window's own placement with `isFirstWindow: true`. AppWindow then applies STARTUPINFO, including
-a minimize or a display hint (`launch-on-display-hint`), and keeps the window hidden.
+Manual callers need not capture a throwaway snapshot. Null privately captures the target's
+current placement. Startup minimization and a valid monitor hint can adjust that baseline,
+subject to Behavior, while ApplyPlacement preserves visibility and activation.
 
 ```cs
 window.PlacementId = "Main";
 window.PlacementMode = WindowPlacementMode.SaveOnClose;
 
-var details = window.TryLoadPlacementDetails()
-           ?? window.AppWindow.GetCurrentPlacement(); // No saved data: use the current bounds.
-window.AppWindow.SetCurrentPlacement(details, isFirstWindow: true);
+var details = Window.TryLoadPlacementDetails(window.PlacementId); // May be null.
+window.AppWindow.ApplyPlacement(details, PlacementReason.AppLaunch);
 window.Activate();
 ```
 
-A cleaner AppWindow API for this is an open question. The leading option: `SetCurrentPlacement` accepts
-null, so the app passes `TryLoadPlacementDetails()` directly.
+No CreateDefault marker object or required preparation helper is added.
 
 ## Full screen
 
@@ -325,7 +583,7 @@ Scenario `fullscreen-not-restored`
 1. Open window, move and resize it
 2. Switch to the FullScreen presenter, then close the window
 3. Re-open window. WinUI restores it, or the app applies `TryLoadPlacementDetails`. Any
-   `PlacementRestorationBehavior`, including `All`.
+   `PlacementRestorationBehavior`, even with every current state permission enabled.
 4. Assert: Window uses the Overlapped presenter and is normal, with the bounds from (1)
 
 Scenario `maximized-then-fullscreen`
@@ -343,15 +601,16 @@ If the app wants the window to come back full screen, see `app-restores-fullscre
 
 Scenario `app-restores-fullscreen`
 
-An app that wants full screen back stores that bit itself. Before `Activate`, it adds
-`PlacementInfo.FullScreen` to the saved details and applies them. `SetCurrentPlacement` keeps the
-window hidden, so the window first appears already full screen. The Overlapped state sits
-underneath, so leaving full screen goes back to it.
+An app that wants full screen back stores that choice itself. Before Activate, it edits
+the saved details with PresenterKind = FullScreen and enables AllowShowFullScreen.
+ApplyPlacement prepares full-screen placement while keeping the window hidden.
+Absent conflicting Windows presentation policy, the window first appears full screen.
+The saved Overlapped placement supplies the underlying restore state.
 
 1. Open window, move and resize it, maximize it
 2. Switch to the FullScreen presenter, then close the window
-3. Re-open window. The app applies the saved details with `FullScreen` added, then calls `Activate`.
-4. Expected: Window first appears full screen. It never shows Overlapped first.
+3. Re-open window. The app applies a FullScreen snapshot with AllowShowFullScreen enabled, then calls Activate.
+4. Expected with no conflicting Windows presentation policy: Window first appears full screen, without showing Overlapped first.
 5. Switch to the Overlapped presenter
 6. Expected: Window is maximized. Restore gives the bounds from (1).
 
@@ -366,20 +625,18 @@ window.Closed += (s, e) =>
         window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 };
 
-AppWindowPlacementDetails saved = window.TryLoadPlacementDetails();
+AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(window.PlacementId);
 if (saved != null)
 {
     if (settings["Video.WasFullScreen"] is true)
     {
-        saved = AppWindowPlacementDetails.Create(
-            saved.NormalRect, saved.WorkArea, saved.Dpi, saved.ShowCmd,
-            saved.ArrangeRect, saved.Flags | PlacementInfo.FullScreen, saved.DeviceName);
+        saved.PresenterKind = AppWindowPresenterKind.FullScreen;
         // The default behavior doesn't apply full screen.
         window.AppWindow.PlacementRestorationBehavior |=
             PlacementRestorationBehavior.AllowShowFullScreen;
     }
-    window.AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
 }
+window.AppWindow.ApplyPlacement(saved, PlacementReason.AppLaunch);
 window.Activate();
 ```
 
@@ -434,12 +691,14 @@ The source must be visible, not cloaked or minimized, on the current virtual des
 using an Overlapped presenter. Maximized and snapped sources supply normal bounds.
 Full-screen and CompactOverlay windows are not advertised as eligible sources.
 
-`AppWindowPlacementDetails.CreateCascadedFrom(sourceWindow)` returns normal, unsnapped
+`AppWindowPlacementDetails.TryCreateCascadedFrom(sourceWindow)` returns normal, unsnapped
 details with the source's normal size and display information. PlacementEx offsets the
 normal bounds using DPI-aware caption metrics and wraps at the right/bottom work-area edges.
-The factory moves no window. It throws if the source is invalid, hidden, cloaked, minimized,
-full screen, or cannot be captured. An app in `SaveOnClose` or `Manual` can select its own
-source, call the factory, and apply the result before `Activate`.
+The factory moves no window. It returns null for a nonzero source ID whose window has
+closed, or for a child, hidden, cloaked, minimized, full-screen, or otherwise unusable source.
+A zero ID is invalid usage; unexpected failures remain errors. An app in `SaveOnClose`
+or `Manual` can select its own source, handle a null result with another source or saved
+placement, and apply the result before `Activate`.
 
 WinUI stores a random GUID per store and ID, initialized under a framework-wide per-user,
 session-local mutex. A GUID-named HWND property with a marker value advertises membership;
@@ -447,8 +706,9 @@ it contains no pointer. Eligible windows advertise after first activation in eve
 ID and presenter changes update the tag; destruction removes it. A future unpackaged storage
 API need not expose an app identity. Unpackaged support remains unimplemented.
 
-Discovery and placement are best-effort. Failed capture falls back to another source or saved
-placement. Simultaneous launches may overlap. Storage deletion can split existing tags from
+Discovery and placement are best-effort. A null factory result triggers another source or
+saved placement. Unexpected platform failures remain explicit errors, not ordinary null results.
+Simultaneous launches may overlap. Storage deletion can split existing tags from
 new group membership. Tags are not a security boundary. Cascading replaces pre-activation
 Width/Height just as saved placement does; callback size changes still win.
 
@@ -476,7 +736,8 @@ Scenario `no-cascade-by-default`
 
 Additional checks:
 
-- Invalid, destroyed, hidden, minimized and full-screen sources make the factory throw.
+- Nonzero stale IDs and child, hidden, cloaked, minimized, full-screen or unusable sources return null.
+- A zero source ID fails with E_INVALIDARG; unexpected platform failures remain explicit.
 - The factory leaves source bounds, state, visibility and foreground activation unchanged.
 - Offset past the right or bottom work-area edge wraps to the corresponding left or top edge.
 - Hidden, cloaked, minimized, other-desktop and unsupported-presenter windows are not chosen.
@@ -511,7 +772,7 @@ The app sets `PlacementMode` = `SaveOnClose`, so WinUI stays out of the way on `
 1. Save a placement for the id
 2. Open a new window with the same id. Set `PlacementMode` = `SaveOnClose`, then call
    `TryLoadPlacementDetails` before the first `Activate`
-3. Place the window itself. Either call `AppWindow.SetCurrentPlacement` with the details (optionally
+3. Place the window itself. Either call `AppWindow.ApplyPlacement` with the details (optionally
    changed), or ignore them and call `MoveAndResize`
 4. Call `Activate`
 5. Assert: Window has the app's placement from (3). WinUI doesn't apply the saved record.
@@ -530,7 +791,7 @@ var window = new MainWindow();
 window.PlacementId = "Main";
 window.PlacementMode = WindowPlacementMode.SaveOnClose;
 
-AppWindowPlacementDetails saved = window.TryLoadPlacementDetails();
+AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(window.PlacementId);
 if (saved != null)
 {
     RectInt32 work = saved.WorkArea;
@@ -538,17 +799,13 @@ if (saved != null)
     r.X = work.X + (work.Width - r.Width) / 2;
     r.Y = work.Y + (work.Height - r.Height) / 2;
 
-    var centered = AppWindowPlacementDetails.Create(
-        r, saved.WorkArea, saved.Dpi, saved.ShowCmd,
-        saved.ArrangeRect, saved.Flags, saved.DeviceName);
-
-    // Pass true only for the app's first window.
-    window.AppWindow.SetCurrentPlacement(centered, isFirstWindow: true);
+    saved.NormalRect = r;
 }
 else
 {
     window.AppWindow.Resize(new SizeInt32(1200, 800));
 }
+window.AppWindow.ApplyPlacement(saved, PlacementReason.AppLaunch);
 window.Activate();
 ```
 
@@ -556,9 +813,30 @@ Scenario `app-reads-after-activate`
 
 1. Save a placement for the id
 2. Open window with the same id and call `Activate`
-3. Call `TryLoadPlacementDetails`
+3. Call `Window.TryLoadPlacementDetails(window.PlacementId)`
 4. Assert: It returns the saved details
-5. Assert: Calling it after the window closes throws `E_INVALID_OPERATION`
+5. Close the window, then load the same ID statically; assert the saved record is still available
+6. Load a saved ID before creating any Window; assert no activation or placement-mode side effect
+7. Verify null/empty ID, missing/invalid record and unpackaged storage return null;
+   overlength IDs follow existing argument validation, and case-different IDs remain distinct
+
+Scenario `app-creates-placement` (A24; implementation and fresh verification pending)
+
+1. Call new AppWindowPlacementDetails() without creating a Window. Assert Normal state,
+   Overlapped presenter, zero rectangles/DPI, empty DeviceName and null VirtualDesktopId.
+2. Verify construction performs no display/desktop/window query or fitting, including
+   under monitor-query failure. Assert no public Create overload remains.
+3. Apply or retarget the initial incomplete object; verify rejection before live changes.
+   Populate consistent fields and verify ordinary validation/use. Empty fields must not
+   silently request Windows defaults; Apply(null, reason) remains a separate baseline path.
+4. Rebuild/copy a stored snapshot by assigning all eight properties after default
+   construction. Assert historical work area/DPI/device name/bounds and optional ID are
+   preserved without current-monitor dependencies or construction-time fitting.
+5. Load that valid stored snapshot statically before Window creation and after close in
+   initialized WinUI UI-thread context. Assert no live-monitor/desktop query during
+   reconstruction. Invalid records retain the null-result contract.
+
+The earlier A21 factory fitting/default/error checks remain historical evidence only.
 
 Scenario `app-saves-now`
 
@@ -598,12 +876,12 @@ window.Activate();
 Scenario `app-own-storage`
 
 An app can keep placement in its own storage (a file, the cloud, a profile) and skip
-`PlacementId`. There's no serialize API. The app stores the seven `AppWindowPlacementDetails`
+`PlacementId`. There's no serialize API. The app stores all eight `AppWindowPlacementDetails`
 properties itself.
 
 1. Open window without an id, move it
 2. Before close, call `AppWindow.GetCurrentPlacement` and store the result
-3. Open a new window, call `AppWindow.SetCurrentPlacement` with the stored details, then `Activate`
+3. Open a new window, call `AppWindow.ApplyPlacement` with the stored details, then `Activate`
 4. Expected: Window has the bounds from (1). WinUI does nothing extra.
 
 `MyStore` below represents the app's own serialization and storage code.
@@ -614,10 +892,8 @@ MyStore.Save("Main", current);
 
 var newWindow = new MainWindow();
 AppWindowPlacementDetails saved = MyStore.Load("Main");
-if (saved != null)
-{
-    newWindow.AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
-}
+// Use AppLaunch instead when this is the process's launch window.
+newWindow.AppWindow.ApplyPlacement(saved, PlacementReason.Normal);
 newWindow.Activate();
 ```
 
@@ -656,11 +932,8 @@ A terminal or grid app wants a client size that is a whole number of cells.
 // SaveOnClose mode, so Activate() doesn't apply the saved placement again and undo the rounding.
 window.PlacementMode = WindowPlacementMode.SaveOnClose;
 
-AppWindowPlacementDetails saved = window.TryLoadPlacementDetails();
-if (saved != null)
-{
-    window.AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
-}
+AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(window.PlacementId);
+window.AppWindow.ApplyPlacement(saved, PlacementReason.AppLaunch);
 if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
 {
     SizeInt32 c = window.AppWindow.ClientSize;
@@ -670,7 +943,7 @@ if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresent
 window.Activate();
 ```
 
-> In the prototype, `SetCurrentPlacement` keeps a hidden window hidden, so the user doesn't
+> In the prototype, `ApplyPlacement` keeps a hidden window hidden, so the user doesn't
 > see the resize. Released AppWindow shows the window during the call.
 
 ## Displays
@@ -693,9 +966,9 @@ Scenario `fixed-size-window`
    `Activate`, or applies the shrunk saved size. The test accepts either.
 6. Assert: The title bar is inside the work area, so the user can move the window
 
-> WinUI's saved record doesn't store resizability. WinUI sets `Resizable` on every placement it
-> loads, so AppWindow may shrink a fixed-size window to fit. Fixed-size windows rarely save
-> placement, so this is accepted.
+> WinUI's saved record doesn't store resizability. Public typed snapshot conversion always
+> enables internal resize-to-fit, so AppWindow may shrink a fixed-size window. This does
+> not change OverlappedPresenter.IsResizable. There is no public resize policy in this revision.
 
 Scenario `display-changes`
 
@@ -709,21 +982,20 @@ Same rules as phase 1. AppWindow's PlacementEx now does this work.
 | No display near the saved bounds | Window opens on the nearest display, not always the primary |
 | Work area changed (taskbar moved or resized) | Window keeps its work-area offset. Works for normal, maximized, snapped, and minimized-from-snapped. |
 
-> **Known limitation.** The prototype's `SetCurrentPlacement` fits the window to the monitor.
+> **Known limitation.** The prototype's `ApplyPlacement` fits the window to the monitor.
 > Released AppWindow didn't. Apps that rely on off-monitor or oversized windows will see a change.
 > See `intentionally-off-screen`.
 
 Scenario `launch-on-display-hint`
 
-> **Open.** Not tested. A launcher can say which display to use (STARTUPINFO `hStdOutput` monitor
-> hint, for example from the taskbar on a second display). `RestoreAndSave` mode never honors
-> STARTUPINFO. In the other modes, the app passes `isFirstWindow: true`, and AppWindow moves the
-> saved placement to the hint display. With no saved data there's nothing to apply, so this
-> depends on what Windows does for a plain first show (same gap as `startupinfo-minimized-no-data`).
+> A launcher can supply a valid HMONITOR in STARTUPINFO.hStdOutput. AppLaunch incorporates it
+> through automatic Activate or manual ApplyPlacement, including a null/current baseline.
+> An invalid handle has no effect. Fresh runtime monitor/topology coverage is distinct from
+> merely verifying the source path or launch show-state.
 
 1. Save a placement on display 1, then close the app
 2. Launch the app from the taskbar on display 2
-3. Open window in `SaveOnClose` mode, applying the saved details with `isFirstWindow: true`
+3. Open window in SaveOnClose mode, applying the saved details with PlacementReason.AppLaunch
 4. Expected: Window opens on display 2, at the same work-area offset
 
 Scenario `fallback-to-primary-display`
@@ -743,8 +1015,8 @@ gone, and can't redo the work-area and DPI math itself.
 > **Coverage.** WindowPlacementApp runs this code with Setup `ManualSaveInClosed`. It passed for
 > normal and snapped windows in two setups: one display with "Fake missing display" (a fake
 > `DeviceName`), and a real second display that was removed, with the primary at 96 and then
-> 144 DPI. Not verified yet: a maximized record through `MoveToDisplayArea`, and an integration
-> test.
+> 144 DPI. Fresh probes cover typed retargeting, including Maximized, but do not rerun
+> replacement-display topology. Persistent integration cases compiled but did not execute.
 
 ```cs
 var window = new MainWindow();
@@ -753,18 +1025,18 @@ window.PlacementId = "Main";
 // SaveOnClose mode, so Activate() doesn't apply the saved placement again on the nearest display.
 window.PlacementMode = WindowPlacementMode.SaveOnClose;
 
-AppWindowPlacementDetails saved = window.TryLoadPlacementDetails();
+AppWindowPlacementDetails saved = Window.TryLoadPlacementDetails(window.PlacementId);
 if (saved != null)
 {
     // Experimental API. Null if the saved display is not connected.
     if (saved.TryGetDisplayArea() == null)
     {
-        // Experimental API. Returns new details fitted to that display.
-        saved = saved.MoveToDisplayArea(DisplayArea.Primary);
+        // Experimental API. Edits these detached details in place.
+        saved.MoveToDisplayArea(DisplayArea.Primary);
     }
-    window.AppWindow.SetCurrentPlacement(saved, isFirstWindow: true);
 }
 
+window.AppWindow.ApplyPlacement(saved, PlacementReason.AppLaunch);
 window.Activate(); // Shows only. SaveOnClose mode.
 ```
 
@@ -772,23 +1044,24 @@ window.Activate(); // Shows only. SaveOnClose mode.
 
 Scenario `no-flash-on-apply`
 
-> **Open.** Released AppWindow's `SetCurrentPlacement` shows and activates the window before
+> **Open.** The earlier experimental AppWindow SetCurrentPlacement showed and activated the window before
 > WinUI's own show code runs. The prototype changes the call to keep the window hidden and
 > inactive. A manual check confirms the window stays hidden and inactive during the call. We haven't tested
 > for a visible flash with frame recording.
 >
-> On older Windows builds without `ApplyWindowAction`, applying a maximized state still shows and
-> activates the window briefly, while it's cloaked, then hides it again. The user doesn't see it,
-> but the app can get extra show, activate, and hide messages, and focus can move.
+> Earlier older-Windows probes observed extra show/activate/hide messages during maximized
+> placement. Those observations do not establish behavior of the current revised API.
+> The current placement-only contract preserves visibility and activation; frame-by-frame
+> flash coverage remains separate from checking the final hidden and inactive state.
 
-1. Open window with saved data
-2. Expected: The window appears once, at its final bounds, with no visible move
+1. Open a window with saved data and no conflicting Windows startup or Shell presentation policy.
+2. Expected under that assumption: The window appears once at the prepared bounds, with no visible move. Frame-recording validation remains open.
 
 Smaller scenarios:
 
 | Scenario | Status | Notes |
 |---|---|---|
 | `restore-z-order` | App-managed | WinUI doesn't save z-order between windows. An app that cares sets it after it opens its windows, for example `docB.AppWindow.MoveInZOrderBelow(docA.AppWindow.Id)`. |
-| `compact-overlay` | Open | WinUI doesn't save placement while the window uses the CompactOverlay presenter. AppWindow doesn't remember the pre-CompactOverlay rect. |
+| `compact-overlay` | Exclusion selected (A17); underlying capture open | Never persist or apply a CompactOverlay target kind. The prototype skips saves in this mode; exposing/capturing the underlying Overlapped placement for persistence is not implemented. Final Apply error reporting remains open. |
 | `unpackaged-app` | Deferred | Same as phase 1. Without package identity, `TryLoadPlacementDetails` returns null and saving does nothing. The window still opens normally. |
 | `intentionally-off-screen` | Deferred | WinUI and AppWindow always fit the window on screen. An app that wants a window off screen moves it after `Activate`. |

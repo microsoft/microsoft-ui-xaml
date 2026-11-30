@@ -26,6 +26,7 @@
 #include "Microsoft.UI.Windowing.h"
 #include <FrameworkUdk/Theming.h>
 #include <Microsoft.UI.Interop.h>
+#include <shobjidl.h>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -555,50 +556,6 @@ namespace
 {
     using PlacementResult = WindowPlacement::PlacementResult;
 
-    // Placement is best effort. Notify the debugger, then clear the WinRT error details.
-    void ReportPlacementError(HRESULT hr, PlacementResult result, bool saving)
-    {
-        const bool collision = (result & PlacementResult::HashCollision) != PlacementResult::None;
-        if (SUCCEEDED(hr) && !collision)
-        {
-            return;
-        }
-
-        HRESULT diagnosticResult = hr;
-        PCWSTR message = saving ?
-            L"WinUI could not save the window placement." :
-            L"WinUI could not restore the saved window placement.";
-        if (collision)
-        {
-            diagnosticResult = HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
-            message = saving ?
-                L"WinUI detected a window placement ID hash collision. The saved placement for another ID was replaced." :
-                L"WinUI detected a window placement ID hash collision. The saved placement for another ID was not restored.";
-        }
-        ::RoOriginateError(diagnosticResult, wrl_wrappers::HStringReference(message).Get());
-        ::RoClearError();
-    }
-}
-
-_Check_return_ HRESULT DesktopWindowImpl::TryLoadPlacementDetailsImpl(_Outptr_result_maybenull_ ixp::IAppWindowPlacementDetails** value)
-{
-    ASSERT(AreNewWindowingApisEnabled());
-
-    IFCPTR_RETURN(value);
-    *value = nullptr;
-    IFC_RETURN(CheckIsWindowClosed());
-
-    // A missing, unreadable, or mismatched record returns null. Only report details to the debugger.
-    PlacementResult result = PlacementResult::None;
-    ctl::ComPtr<ixp::IAppWindowPlacementDetails> details;
-    const HRESULT hr = m_windowPlacement.TryLoad(&details, &result);
-    ReportPlacementError(hr, result, false /* saving */);
-    if (SUCCEEDED(hr))
-    {
-        *value = details.Detach();
-    }
-
-    return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::SavePlacementDetailsImpl()
@@ -671,7 +628,7 @@ _Check_return_ HRESULT DesktopWindowImpl::ApplyInitialWindowPlacement()
     // Initial placement precedence:
     // 1. PlacementMode is SaveOnClose or Manual: the app owns initial placement. WinUI doesn't apply anything.
     // 2. Live cascading, then saved placement (RestoreAndSave).
-    TryApplySavedWindowPlacement();
+    IFC_RETURN(TryApplySavedWindowPlacement());
     if (m_bIsClosed)
     {
         return S_OK;
@@ -693,26 +650,25 @@ _Check_return_ HRESULT DesktopWindowImpl::ApplyInitialWindowPlacement()
     return S_OK;
 }
 
-_Check_return_ HRESULT DesktopWindowImpl::ApplyPlacementDetails(_In_ ixp::IAppWindowPlacementDetails* details, _Out_ bool* applied)
+_Check_return_ HRESULT DesktopWindowImpl::ApplyPlacementDetails(_In_opt_ ixp::IAppWindowPlacementDetails* details, _Out_ bool* applied)
 {
     *applied = false;
 
     ctl::ComPtr<ixp::IAppWindowExperimental> appWindow;
     IFC_RETURN(m_appWindowForChangedEvent.As(&appWindow));
 
-    // AppWindow.PlacementRestorationBehavior (set by the app, or AppWindow's default) decides which
-    // saved states are restored.
-    // WinUI can't tell which window is the app's first: it might restore its own placement or use another
-    // framework. So WinUI never applies the launcher's STARTUPINFO. Apps that want it use SaveOnClose or
-    // Manual mode and pass isFirstWindow = true themselves.
     boolean result = false;
-    IFC_RETURN(appWindow->SetCurrentPlacement(details, false /* isFirstWindow */, &result));
+    IFC_RETURN(appWindow->ApplyPlacement(details, m_initialPlacementReason, &result));
     *applied = !!result;
+    if (*applied && m_placementState == PlacementState::ApplyingInitialPlacement)
+    {
+        m_initialPlacementApplied = true;
+    }
 
     return S_OK;
 }
 
-void DesktopWindowImpl::TryApplySavedWindowPlacement()
+_Check_return_ HRESULT DesktopWindowImpl::TryApplySavedWindowPlacement()
 {
     // Automatic placement runs only during the first Window.Activate.
     ASSERT(m_placementState == PlacementState::ApplyingInitialPlacement);
@@ -721,7 +677,13 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
         !m_windowPlacement.HasId() ||
         !HasOverlappedPresenter())
     {
-        return;
+        if (m_initialPlacementReason == ixp::PlacementReason_AppLaunch)
+        {
+            bool applied = false;
+            IFC_RETURN(ApplyPlacementDetails(nullptr, &applied));
+            IFCEXPECTRC_RETURN(applied, HRESULT_FROM_WIN32(ERROR_GEN_FAILURE));
+        }
+        return S_OK;
     }
 
     // Saved placement overrides Width/Height set before activation. Clear the pending size first, so
@@ -735,15 +697,15 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
     PlacementResult result = PlacementResult::None;
     ctl::ComPtr<ixp::IAppWindowPlacementDetails> details;
     HRESULT hr = m_windowPlacement.TryCreateCascadedPlacement(m_hwnd.get(), &details);
-    ReportPlacementError(hr, result, false /* saving */);
+    WindowPlacement::ReportPlacementError(hr, result, false /* saving */);
     TRACE_HR_NORETURN(hr);
     bool applied = false;
     if (SUCCEEDED(hr) && details)
     {
         hr = ApplyPlacementDetails(details.Get(), &applied);
+        WindowPlacement::ReportPlacementError(hr, result, false /* saving */);
+        TRACE_HR_NORETURN(hr);
     }
-    ReportPlacementError(hr, result, false /* saving */);
-    TRACE_HR_NORETURN(hr);
 
     if (!applied && !m_bIsClosed && HasOverlappedPresenter())
     {
@@ -753,13 +715,13 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
         {
             hr = ApplyPlacementDetails(details.Get(), &applied);
         }
-        ReportPlacementError(hr, result, false /* saving */);
+        WindowPlacement::ReportPlacementError(hr, result, false /* saving */);
         TRACE_HR_NORETURN(hr);
     }
 
     if (m_bIsClosed)
     {
-        return;
+        return S_OK;
     }
 
     if (!applied)
@@ -774,12 +736,14 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
             m_pendingClientHeightDips = height;
         }
 
-        return;
+        IFC_RETURN(ApplyPlacementDetails(nullptr, &applied));
+        IFCEXPECTRC_RETURN(applied, HRESULT_FROM_WIN32(ERROR_GEN_FAILURE));
     }
 
     m_hasNormalBoundsToSave = true;
 
     TrackRestoredChrome();
+    return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::GetPlacementToSave(_Outptr_result_maybenull_ ixp::IAppWindowPlacementDetails** details)
@@ -848,7 +812,7 @@ _Check_return_ HRESULT DesktopWindowImpl::SaveCurrentPlacement()
     {
         hr = m_windowPlacement.Save(details.Get(), &result);
     }
-    ReportPlacementError(hr, result, true /* saving */);
+    WindowPlacement::ReportPlacementError(hr, result, true /* saving */);
     IFC_RETURN(hr);
 
     return S_OK;
@@ -874,11 +838,24 @@ void DesktopWindowImpl::MarkPlacementSaved()
 
 _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
 {
+    IFC_RETURN(ActivateWithReasonImpl(ixp::PlacementReason_Normal));
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ActivateWithReasonImpl(ixp::PlacementReason reason)
+{
+    IFCEXPECTRC_RETURN(reason == ixp::PlacementReason_Normal ||
+        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart, E_INVALIDARG);
     IFC_RETURN(CheckIsWindowClosed());
 
     const bool applyInitialPlacement =
         AreNewWindowingApisEnabled() &&
         m_placementState == PlacementState::NotStarted;
+    if (applyInitialPlacement)
+    {
+        m_initialPlacementReason = reason;
+        m_initialPlacementApplied = false;
+    }
     auto initialPlacementGuard = wil::scope_exit([&]()
     {
         if (applyInitialPlacement &&
@@ -914,14 +891,10 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
     }
     else if (IsIconic(m_hwnd.get()))
     {
-        // With a PlacementId, the first Activate keeps a minimized state that placement set. AppWindow
-        // only leaves a placement minimized when PlacementRestorationBehavior or STARTUPINFO asks for it.
-        // In SaveOnClose and Manual modes, the app's own SetCurrentPlacement call made the same choice.
-        const bool keepMinimizedFromPlacement = applyInitialPlacement && m_windowPlacement.HasId();
+        const bool keepMinimizedFromPlacement = applyInitialPlacement && m_initialPlacementApplied;
         nCmdShow = keepMinimizedFromPlacement ? SW_SHOWMINNOACTIVE : SW_RESTORE;
     }
     const bool keepMinimized = nCmdShow == SW_SHOWMINNOACTIVE;
-
     ::ShowWindow(m_hwnd.get(), nCmdShow);
     if (AreNewWindowingApisEnabled() && m_bIsClosed)
     {

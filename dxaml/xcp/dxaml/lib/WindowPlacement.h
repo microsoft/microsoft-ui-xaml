@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Microsoft.UI.Windowing.h"
+#include "Microsoft.UI.Windowing.Internal.h"
 
 // See docs\design-notes\window-placement.md for the private storage format and
 // docs\design-notes\window-placement-appwindow-alignment-scenarios.md for prototype behavior.
@@ -20,6 +21,8 @@ namespace DirectUI
             Found = 0x1,            // TryLoad found a valid saved placement.
             HashCollision = 0x2,    // A record with a colliding hash was detected
         };
+
+        static void ReportPlacementError(HRESULT hr, PlacementResult result, bool saving);
 
         _Check_return_ HRESULT GetId(_Out_ HSTRING* value);
         _Check_return_ HRESULT SetId(_In_opt_ HSTRING value);

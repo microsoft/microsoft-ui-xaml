@@ -1002,6 +1002,7 @@ namespace Parser
         KnownTypeIndex::SeekSliderAutomationPeer,
         KnownTypeIndex::SplitMenuFlyoutItemAutomationPeer,
         KnownTypeIndex::SplitMenuFlyoutItem,
+        KnownTypeIndex::PlacementReason,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1946,6 +1947,7 @@ namespace Parser
         StableXbfTypeIndex::PenLineCap,
         StableXbfTypeIndex::PenLineJoin,
         StableXbfTypeIndex::PlacementMode,
+        StableXbfTypeIndex::PlacementReason,
         StableXbfTypeIndex::PointerDeviceType,
         StableXbfTypeIndex::PointerDirection,
         StableXbfTypeIndex::PopupPlacementMode,

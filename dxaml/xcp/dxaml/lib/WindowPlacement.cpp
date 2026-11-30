@@ -78,7 +78,7 @@ namespace
     {
         uint32_t version;
         FILETIME savedAt;       // 8 bytes
-        GUID virtualDesktopId;  // 16 bytes
+        GUID virtualDesktopId; // Reserved in version 1; ignored.  // 16 bytes
         RECT normalRect;
         RECT workArea;
         RECT snapRect;
@@ -154,21 +154,17 @@ namespace
         return { rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top };
     }
 
-    // WinUI's copy of PlacementEx and AppWindow's PlacementInfo use different flag values.
-    // Flags without an equivalent (KeepHidden, NoActivate, AllowPartiallyOffScreen, ...) are dropped.
-    struct FlagMapping
+    SavedWindowState GetSavedState(const PlacementEx& placement)
     {
-        PlacementFlags placementEx;
-        windowing::PlacementInfo appWindow;
-    };
-    constexpr FlagMapping c_flagMappings[] =
-    {
-        { PlacementFlags::RestoreToMaximized, windowing::PlacementInfo_RestoreToMaximized },
-        { PlacementFlags::RestoreToArranged, windowing::PlacementInfo_RestoreToArranged },
-        { PlacementFlags::Arranged, windowing::PlacementInfo_Arranged },
-        { PlacementFlags::AllowSizing, windowing::PlacementInfo_Resizable },
-        { PlacementFlags::FullScreen, windowing::PlacementInfo_FullScreen },
-    };
+        if (PlacementEx::IsMinimizeShowCmd(placement.showCmd))
+        {
+            if (placement.HasFlag(PlacementFlags::RestoreToMaximized)) return SavedWindowState::MinimizedFromMaximized;
+            if (placement.HasFlag(PlacementFlags::RestoreToArranged)) return SavedWindowState::MinimizedFromSnapped;
+            return SavedWindowState::MinimizedFromNormal;
+        }
+        if (placement.showCmd == SW_MAXIMIZE) return SavedWindowState::Maximized;
+        return placement.HasFlag(PlacementFlags::Arranged) ? SavedWindowState::Snapped : SavedWindowState::Normal;
+    }
 
     HRESULT ToPlacementEx(_In_ PlacementDetails* details, _Out_ PlacementEx& placement)
     {
@@ -176,34 +172,33 @@ namespace
 
         ABI::Windows::Graphics::RectInt32 normalRect{}, workArea{}, arrangeRect{};
         INT32 dpi = 0;
-        INT32 showCmd = 0;
-        windowing::PlacementInfo info{};
+        windowing::AppWindowPlacementState state{};
+        windowing::AppWindowPresenterKind presenter{};
         wrl_wrappers::HString deviceName;
         IFC_RETURN(details->get_NormalRect(&normalRect));
         IFC_RETURN(details->get_WorkArea(&workArea));
-        IFC_RETURN(details->get_ArrangeRect(&arrangeRect));
+        IFC_RETURN(details->get_SnappedRect(&arrangeRect));
         IFC_RETURN(details->get_Dpi(&dpi));
-        IFC_RETURN(details->get_ShowCmd(&showCmd));
-        IFC_RETURN(details->get_Flags(&info));
+        IFC_RETURN(details->get_State(&state));
+        IFC_RETURN(details->get_PresenterKind(&presenter));
         IFC_RETURN(details->get_DeviceName(deviceName.GetAddressOf()));
 
-        // AppWindowPlacementDetails.Create doesn't validate. Reject values that can't be a placement.
         IFCEXPECTRC_RETURN(dpi >= 96 && static_cast<uint32_t>(dpi) <= c_maxDpi, E_INVALIDARG);
-        IFCEXPECTRC_RETURN(showCmd >= 0 && showCmd <= SW_MAX, E_INVALIDARG);
+        IFCEXPECTRC_RETURN(state >= windowing::AppWindowPlacementState_Normal &&
+            state <= windowing::AppWindowPlacementState_MinimizedFromSnapped, E_INVALIDARG);
+        IFCEXPECTRC_RETURN(presenter == windowing::AppWindowPresenterKind_Overlapped ||
+            presenter == windowing::AppWindowPresenterKind_FullScreen, E_INVALIDARG);
 
         placement.normalRect = ToRect(normalRect);
         placement.workArea = ToRect(workArea);
         placement.arrangeRect = ToRect(arrangeRect);
         placement.dpi = static_cast<UINT>(dpi);
-        placement.showCmd = static_cast<UINT>(showCmd);
-        for (const auto& mapping : c_flagMappings)
-        {
-            if ((static_cast<uint32_t>(info) & static_cast<uint32_t>(mapping.appWindow)) != 0)
-            {
-                placement.flags |= mapping.placementEx;
-            }
-        }
-
+        placement.showCmd = GetShowCommand(static_cast<SavedWindowState>(state));
+        placement.flags = PlacementFlags::AllowSizing;
+        if (state == windowing::AppWindowPlacementState_Snapped) placement.flags |= PlacementFlags::Arranged;
+        if (state == windowing::AppWindowPlacementState_MinimizedFromMaximized) placement.flags |= PlacementFlags::RestoreToMaximized;
+        if (state == windowing::AppWindowPlacementState_MinimizedFromSnapped) placement.flags |= PlacementFlags::RestoreToArranged;
+        if (presenter == windowing::AppWindowPresenterKind_FullScreen) placement.flags |= PlacementFlags::FullScreen;
         IFC_RETURN(StringCchCopyW(placement.deviceName, ARRAYSIZE(placement.deviceName),
             WindowsGetStringRawBuffer(deviceName.Get(), nullptr)));
 
@@ -214,31 +209,22 @@ namespace
     {
         *details = nullptr;
 
-        wrl::ComPtr<windowing::IAppWindowPlacementDetailsStatics> statics;
+        wrl::ComPtr<windowing::Internal::IAppWindowPlacementDetailsStaticsInternal> statics;
         IFC_RETURN(wf::GetActivationFactory(
             wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Windowing_AppWindowPlacementDetails).Get(),
             &statics));
-
-        uint32_t info = 0;
-        for (const auto& mapping : c_flagMappings)
-        {
-            if (placement.HasFlag(mapping.placementEx))
-            {
-                info |= static_cast<uint32_t>(mapping.appWindow);
-            }
-        }
 
         // Use the string length, not the buffer size, so the HSTRING has no padding nulls.
         const size_t deviceNameLength = wcsnlen(placement.deviceName, ARRAYSIZE(placement.deviceName));
         IFCEXPECTRC_RETURN(deviceNameLength < ARRAYSIZE(placement.deviceName), E_INVALIDARG);
 
-        IFC_RETURN(statics->Create(
+        IFC_RETURN(statics->CreateFromFields(
             ToRectInt32(placement.normalRect),
             ToRectInt32(placement.workArea),
             static_cast<INT32>(placement.dpi),
-            static_cast<INT32>(placement.showCmd),
+            static_cast<windowing::AppWindowPlacementState>(GetSavedState(placement)),
+            placement.IsFullScreen() ? windowing::AppWindowPresenterKind_FullScreen : windowing::AppWindowPresenterKind_Overlapped,
             ToRectInt32(placement.arrangeRect),
-            static_cast<windowing::PlacementInfo>(info),
             wrl_wrappers::HStringReference(placement.deviceName, static_cast<unsigned int>(deviceNameLength)).Get(),
             details));
 
@@ -332,8 +318,6 @@ namespace
         static_assert(sizeof(placement.deviceName) == sizeof(record.deviceName), "Device name size mismatch");
         memcpy(placement.deviceName, record.deviceName, sizeof(record.deviceName));
 
-        // savedAt is metadata only. virtualDesktopId is reserved and is not restored yet.
-
         IFCEXPECTRC_RETURN(placement.IsValid(), HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
 
         return S_OK;
@@ -360,6 +344,30 @@ namespace
         IGNOREHR(ReadPlacement(existing.Get(), placementId, placement, result));
         return (result & PlacementResult::HashCollision) != PlacementResult::None;
     }
+}
+
+// Placement is best effort. Notify the debugger, then clear the WinRT error details.
+void WindowPlacement::ReportPlacementError(HRESULT hr, PlacementResult result, bool saving)
+{
+    const bool collision = (result & PlacementResult::HashCollision) != PlacementResult::None;
+    if (SUCCEEDED(hr) && !collision)
+    {
+        return;
+    }
+
+    HRESULT diagnosticResult = hr;
+    PCWSTR message = saving ?
+        L"WinUI could not save the window placement." :
+        L"WinUI could not restore the saved window placement.";
+    if (collision)
+    {
+        diagnosticResult = HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
+        message = saving ?
+            L"WinUI detected a window placement ID hash collision. The saved placement for another ID was replaced." :
+            L"WinUI detected a window placement ID hash collision. The saved placement for another ID was not restored.";
+    }
+    ::RoOriginateError(diagnosticResult, wrl_wrappers::HStringReference(message).Get());
+    ::RoClearError();
 }
 
 HRESULT WindowPlacement::GetId(_Out_ HSTRING* value)
@@ -554,14 +562,12 @@ HRESULT WindowPlacement::TryCreateCascadedPlacement(HWND destination, _Outptr_re
             continue;
         }
         wrl::ComPtr<PlacementDetails> captured;
-        const HRESULT capture = statics->CreateCascadedFrom(id, &captured);
-        TRACE_HR_NORETURN(capture);
-        if (SUCCEEDED(capture) && captured)
+        IFC_RETURN(statics->TryCreateCascadedFrom(id, &captured));
+        if (captured)
         {
             *details = captured.Detach();
             return S_OK;
         }
-        RoClearError();
     }
     return S_OK;
 }
@@ -699,26 +705,9 @@ HRESULT WindowPlacement::Save(_In_ PlacementDetails* details, _Out_ PlacementRes
     // The record has no full screen state, so any FullScreen flag in the details is not stored.
     // In full screen, AppWindow reports the overlapped placement underneath it (normal, maximized,
     // or snapped). The app decides whether to enter full screen again after a restart.
-    const bool minimized = PlacementEx::IsMinimizeShowCmd(placement.showCmd);
     const bool arranged = placement.HasFlag(PlacementFlags::Arranged) ||
                           placement.HasFlag(PlacementFlags::RestoreToArranged);
-    SavedWindowState state;
-    if (minimized && placement.HasFlag(PlacementFlags::RestoreToMaximized))
-    {
-        state = SavedWindowState::MinimizedFromMaximized;
-    }
-    else if (minimized)
-    {
-        state = arranged ? SavedWindowState::MinimizedFromSnapped : SavedWindowState::MinimizedFromNormal;
-    }
-    else if (placement.showCmd == SW_MAXIMIZE)
-    {
-        state = SavedWindowState::Maximized;
-    }
-    else
-    {
-        state = arranged ? SavedWindowState::Snapped : SavedWindowState::Normal;
-    }
+    const SavedWindowState state = GetSavedState(placement);
 
     // Reject invalid snap bounds or bounds that do not overlap the saved work area.
     // Keep the earlier record; a minimized snapped window can report offscreen frame bounds.

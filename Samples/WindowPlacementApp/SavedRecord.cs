@@ -52,7 +52,7 @@ namespace WindowPlacementApp
             sb.AppendLine($"key={key} size={bytes.Length}");
             sb.AppendLine($"version={BitConverter.ToUInt32(bytes, 0)}");
             sb.AppendLine($"savedAt={DateTime.FromFileTimeUtc(BitConverter.ToInt64(bytes, 4)).ToLocalTime():yyyy-MM-dd HH:mm:ss.fff}");
-            sb.AppendLine($"virtualDesktopId={new Guid(bytes.AsSpan(12, 16))}");
+            sb.AppendLine($"reservedGuid={new Guid(bytes.AsSpan(12, 16))} (unused)");
             sb.AppendLine($"normalRect={Rect(bytes, 28)}");
             sb.AppendLine($"workArea={Rect(bytes, 44)}");
             sb.AppendLine($"snapRect={Rect(bytes, 60)}");

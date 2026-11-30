@@ -52,8 +52,8 @@ namespace ctl
         IFACEMETHOD(put_PlacementMode)(ABI::Microsoft::UI::Xaml::WindowPlacementMode value) override { return This()->put_PlacementMode(value); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(ActivateWithReason)(ABI::Microsoft::UI::Windowing::PlacementReason reason) override { return This()->ActivateWithReason(reason); }
         IFACEMETHOD(SavePlacementDetails)() override { return This()->SavePlacementDetails(); }
-        IFACEMETHOD(TryLoadPlacementDetails)(_Outptr_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** ppReturnValue) override { return This()->TryLoadPlacementDetails(ppReturnValue); }
     };
 }
 #pragma endregion
@@ -151,6 +151,9 @@ namespace DirectUI
 
         // Methods.
         IFACEMETHOD(Activate)() override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ActivateWithReason(ABI::Microsoft::UI::Windowing::PlacementReason reason);
+#endif
         IFACEMETHOD(Close)() override;
         IFACEMETHOD(GetWindowContentBoundsForElement)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Windows::Foundation::Rect* pResult) override;
         IFACEMETHOD(Hide)() override;
@@ -163,9 +166,6 @@ namespace DirectUI
         IFACEMETHOD(SetAtlasSizeHint)(UINT width, UINT height) override;
         IFACEMETHOD(SetTitleBar)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pTitleBar) override;
         IFACEMETHOD(Show)() override;
-#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
-        _Check_return_ HRESULT STDMETHODCALLTYPE TryLoadPlacementDetails(_Outptr_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** ppReturnValue);
-#endif
 
 
     protected:
@@ -191,10 +191,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::IWindowFactory
         , public ABI::Microsoft::UI::Xaml::IWindowStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::IWindowStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(WindowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowFactory)
             INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(WindowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -220,6 +226,7 @@ namespace DirectUI
         // Attached properties.
 
         // Static methods.
+        IFACEMETHOD(TryLoadPlacementDetails)(_In_opt_ HSTRING placementId, _Outptr_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** ppReturnValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Static events.
 
@@ -238,5 +245,6 @@ namespace DirectUI
          _Check_return_ HRESULT get_CurrentImpl(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IWindow** ppValue); 
 
         // Customized static  methods.
+         _Check_return_ HRESULT TryLoadPlacementDetailsImpl(_In_opt_ HSTRING placementId, _Outptr_ ABI::Microsoft::UI::Windowing::IAppWindowPlacementDetails** ppReturnValue);
     };
 }

@@ -3,8 +3,38 @@
 This document retains the phase-1 design and storage format. For the current cross-layer
 prototype, including best-effort cascading, use
 [the phase-2 scenarios](window-placement-appwindow-alignment-scenarios.md#cascade).
-WinUI now discovers live sources; AppWindow's proposed `CreateCascadedFrom(WindowId)` owns
+WinUI now discovers live sources; AppWindow's `TryCreateCascadedFrom(WindowId)` owns
 cascade geometry. Phase-1 statements below about absent cascading describe that earlier phase.
+The current scenarios also record A22-A24: optional VirtualDesktopId capture/storage,
+best-effort movement for AppRestart/NoReasonAdjustment, non-activating presentation only
+for Activate(AppRestart), and mutable query-free parameterless construction replacing
+Create(normalRect). These selected extensions are not yet implemented; phase-1 text
+and earlier passing runs do not establish them.
+
+## Paired prototype builds
+
+Build the native SDK first and regenerate the WinUI model sources before building WinUI.
+In the initialized WinUI build environment, supply both metadata inputs and the managed
+projection from that same SDK build:
+
+```powershell
+$published = 'D:\proto\WinAppSDK\Src\Components\LiftedIXP\bin\x64\Release\Published'
+msbuild dxaml\xcp\dxaml\dllsrv\winrt\native\Microsoft.ui.xaml.vcxproj /p:WinUIVersion=3.0.0-dev `
+    "/p:LiftedIXPWinmdPath=$published\Metadata\Experimental\uap10.0.17763" `
+    "/p:LiftedIXPPlacementDetailsWinmdPath=$published\Metadata\Private\Microsoft.UI.winmd" `
+    "/p:IxpProjectionPath=$published\CSharp\Experimental\net6.0-windows10.0.17763.0"
+```
+
+The second input generates only the private placement-reconstruction ABI header.
+It is not merged into public Xaml metadata and does not replace the approved private dependency.
+The build rejects a missing input. Canonical SDK transport of this support header remains a
+prerequisite for builds that do not use the explicit local SDK input; do not add the entire
+Private WinMD to the public SDK payload for this prototype.
+Pass the same three SDK inputs when building controls tests. Use `IxpProjectionPath` when
+building the sample, and stage the matched native SDK DLLs before deployment.
+Before `pack.component.cmd`, also build `src\projection\Microsoft.WinUI.csproj` with the
+three SDK inputs. The native core and controls builds alone do not refresh the public
+managed projection used by the sample.
 
 Automatic window placement (also called "persistence") is WinUI feature that lets the app author
 easily configure the WinUI window so that it opens where the user left it.
