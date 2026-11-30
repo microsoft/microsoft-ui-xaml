@@ -232,6 +232,8 @@ _Check_return_ HRESULT XamlManagedRuntime::SetValue(
 
                     break;
                 }
+            default:
+                break;
         }
     }
     else
