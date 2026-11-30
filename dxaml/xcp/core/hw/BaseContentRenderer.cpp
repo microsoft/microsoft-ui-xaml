@@ -1001,8 +1001,8 @@ BaseContentRenderer::BorderHWRenderHelper(
 
         // Without a nine grid the border thickness covers the whole element, so there's no hollow center and the
         // border is a solid rectangle (see CFrameworkElement::CreateBorderGeometriesAndBrushClipsCommon). Layout round
-        // it like that geometry, keeping the unrounded brush bounds. An element with no area draws nothing, like an
-        // empty mask.
+        // it like that geometry, and use it for the brush bounds too, like the background above. An element with no
+        // area draws nothing, like an empty mask.
         XRECTF borderRect = bounds;
         if (!canDrawWithNinegrid && pFrameworkElement->GetUseLayoutRounding())
         {
@@ -1015,7 +1015,7 @@ BaseContentRenderer::BorderHWRenderHelper(
             BrushParams emptyBrushParams;
             IFC_RETURN(GeneralImageRenderContent(
                 borderRect,
-                bounds,
+                borderRect,
                 borderBrush,
                 emptyBrushParams,
                 pFrameworkElement,
