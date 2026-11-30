@@ -92,9 +92,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.AreEqual(0, repeater.GetElementIndex(anchor));
                     Verify.AreSame(anchor, repeater.TryGetElement(0));
                     var bounds = LayoutInformation.GetLayoutSlot((FrameworkElement)anchor);
-                    Verify.IsGreaterThan(bounds.Width, 0.0);
-                    Verify.IsGreaterThan(bounds.Height, 0.0);
-                    Verify.IsLessThan(Math.Abs(bounds.Y), 1.0, "The anchor must be arranged at the first row, not parked offscreen.");
+                    Verify.IsGreaterThan((double)bounds.Width, 0.0);
+                    Verify.IsGreaterThan((double)bounds.Height, 0.0);
+                    Verify.IsLessThan(Math.Abs((double)bounds.Y), 1.0, "The anchor must be arranged at the first row, not parked offscreen.");
                 });
             }
         }
@@ -166,9 +166,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                     Verify.AreEqual(1, containersForFirstItem, "Only one container may represent item zero.");
                     var bounds = LayoutInformation.GetLayoutSlot(anchor);
-                    Verify.IsGreaterThan(bounds.Width, 0.0);
-                    Verify.IsGreaterThan(bounds.Height, 0.0);
-                    Verify.IsLessThan(Math.Abs(bounds.Y), 1.0, "The focused anchor must be arranged in the first row.");
+                    Verify.IsGreaterThan((double)bounds.Width, 0.0);
+                    Verify.IsGreaterThan((double)bounds.Height, 0.0);
+                    Verify.IsLessThan(Math.Abs((double)bounds.Y), 1.0, "The focused anchor must be arranged in the first row.");
                 }
             });
         }

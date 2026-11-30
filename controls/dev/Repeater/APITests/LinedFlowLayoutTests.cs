@@ -801,7 +801,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     ((Border)items[5]).Width = 220.0;
                     repeater.InvalidateMeasure();
                     Content.UpdateLayout();
-                    Verify.IsGreaterThanOrEqual(items[5].DesiredSize.Width, 200.0, "Item 5 is measured during zero-viewport relayout.");
+                    Verify.IsGreaterThanOrEqual((double)items[5].DesiredSize.Width, 200.0, "Item 5 is measured during zero-viewport relayout.");
 
                     // 2. Mutate the first realized item while scrollViewport == 0.0.
                     ((Border)items[0]).Width = 180.0;
@@ -822,8 +822,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     var slot0 = LayoutInformation.GetLayoutSlot((FrameworkElement)items[0]);
                     var slot5 = LayoutInformation.GetLayoutSlot((FrameworkElement)items[5]);
-                    Verify.IsGreaterThanOrEqual(slot0.Width, 180.0 - 0.5, "Item 0 layout slot reflects its updated width.");
-                    Verify.IsGreaterThanOrEqual(slot5.Width, 200.0, "Item 5 layout slot reflects its updated width.");
+                    Verify.IsGreaterThanOrEqual((double)slot0.Width, 180.0 - 0.5, "Item 0 layout slot reflects its updated width.");
+                    Verify.IsGreaterThanOrEqual((double)slot5.Width, 200.0, "Item 5 layout slot reflects its updated width.");
 
                     for (int i = 0; i < items.Count; i++)
                     {
@@ -831,8 +831,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Verify.IsLessThan(Math.Abs(element.ActualHeight - c_lineHeight), 0.5, $"Item {i} ActualHeight matches LineHeight.");
                         var offset = GetOffset(element, repeater);
                         Verify.IsFalse(double.IsNaN(offset.X) || double.IsNaN(offset.Y), $"Item {i} has finite layout slot.");
-                        Verify.IsGreaterThanOrEqual(offset.X, -0.5, $"Item {i} X is non-negative.");
-                        Verify.IsGreaterThanOrEqual(offset.Y, -0.5, $"Item {i} Y is non-negative.");
+                        Verify.IsGreaterThanOrEqual((double)offset.X, -0.5, $"Item {i} X is non-negative.");
+                        Verify.IsGreaterThanOrEqual((double)offset.Y, -0.5, $"Item {i} Y is non-negative.");
                     }
                 });
             }
@@ -1000,7 +1000,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     Verify.AreSame(repeater, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(mutatedItem), "Mutated item is realized in the restored viewport.");
                     var slot = LayoutInformation.GetLayoutSlot(mutatedItem);
-                    Verify.IsGreaterThanOrEqual(slot.Width, 200.0, "Mutated scrolled item layout slot reflects updated width.");
+                    Verify.IsGreaterThanOrEqual((double)slot.Width, 200.0, "Mutated scrolled item layout slot reflects updated width.");
                     Verify.IsLessThan(Math.Abs(slot.Height - c_lineHeight), 0.5, "Mutated scrolled item slot height matches LineHeight.");
                 });
             }

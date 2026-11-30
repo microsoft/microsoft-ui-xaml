@@ -527,12 +527,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Log.Comment($"{context}: row height={row.ActualHeight}, editor={editorBounds}, line={line}.");
                     Verify.IsLessThanOrEqual(Math.Abs(editor.ActualHeight - row.ActualHeight), tolerance,
                         $"{context}: the editor must fill the row without growing it.");
-                    Verify.IsGreaterThan(line.Height, 0.0, context);
-                    Verify.IsGreaterThanOrEqual(editorBounds.Top, -tolerance, context);
-                    Verify.IsLessThanOrEqual(editorBounds.Bottom, row.ActualHeight + tolerance, context);
-                    Verify.IsGreaterThanOrEqual(line.Top, editorBounds.Top - tolerance,
+                    Verify.IsGreaterThan((double)line.Height, 0.0, context);
+                    Verify.IsGreaterThanOrEqual((double)editorBounds.Top, -tolerance, context);
+                    Verify.IsLessThanOrEqual((double)editorBounds.Bottom, row.ActualHeight + tolerance, context);
+                    Verify.IsGreaterThanOrEqual((double)line.Top, editorBounds.Top - tolerance,
                         $"{context}: the editor's text line must not be clipped at the top.");
-                    Verify.IsLessThanOrEqual(line.Bottom, editorBounds.Bottom + tolerance,
+                    Verify.IsLessThanOrEqual((double)line.Bottom, editorBounds.Bottom + tolerance,
                         $"{context}: the editor's text line must not be clipped at the bottom.");
                     return line;
                 }
@@ -571,7 +571,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Editor text must retain the display cell's horizontal inset.");
                     var line = VerifyEditorLayout(row, editor, testCase.Density.ToString());
                     // TextBlock and TextBox line metrics differ across OS versions; retain the shared start edge.
-                    Verify.IsLessThanOrEqual(Math.Abs(displayLine.Left - line.Left),
+                    Verify.IsLessThanOrEqual(Math.Abs((double)displayLine.Left - line.Left),
                         1 / row.XamlRoot.RasterizationScale + 0.001, "Opening the editor must preserve the text's start edge.");
                     tableView.Density = nextCase.Density;
                 });
@@ -601,7 +601,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Restoring display text must restore its optical padding without changing editor padding.");
                     var restoredLine = TableViewEditorAlignmentTests.GetDisplayLine(row,
                         TableViewThemingTestHelpers.RequireFirstCellTextBlock(tableView));
-                    Verify.IsLessThanOrEqual(Math.Abs(restoredLine.Left - editorLine.Left),
+                    Verify.IsLessThanOrEqual(Math.Abs((double)restoredLine.Left - editorLine.Left),
                         1 / row.XamlRoot.RasterizationScale + 0.001, "Closing the editor must preserve the text's start edge.");
                 });
             }

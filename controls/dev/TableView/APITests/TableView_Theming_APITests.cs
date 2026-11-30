@@ -594,7 +594,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNotNull(inner, "The default template exposes its arranged inner frame.");
                     var innerBounds = inner.TransformToVisual(table).TransformBounds(
                         new Rect(0, 0, inner.ActualWidth, inner.ActualHeight));
-                    Verify.IsLessThanOrEqual(Math.Abs(innerBounds.Bottom - rowBounds.Bottom),
+                    Verify.IsLessThanOrEqual(Math.Abs((double)innerBounds.Bottom - rowBounds.Bottom),
                         1.03125 / table.XamlRoot.RasterizationScale,
                         "Precondition: the final row must meet the frame within scroll rounding.");
                     var separator = (Border)lastRow.FindVisualChildByName("PART_GridLineBorder");
@@ -2072,7 +2072,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var rowBounds = rowPlate.TransformToVisual(rowChrome).TransformBounds(
                                 new Rect(0, 0, rowPlate.ActualWidth, rowPlate.ActualHeight));
                             var tolerance = 1.0 / table.XamlRoot.RasterizationScale;
-                            Verify.IsLessThanOrEqual(Math.Abs(sectionBounds.Top - rowBounds.Top), tolerance,
+                            Verify.IsLessThanOrEqual(Math.Abs((double)sectionBounds.Top - rowBounds.Top), tolerance,
                                 $"Section and row hover plates must have the same top gap inside their separator-free chrome: {context}");
                             Verify.IsLessThanOrEqual(Math.Abs(sectionChrome.ActualHeight - sectionBounds.Bottom
                                 - rowChrome.ActualHeight + rowBounds.Bottom), tolerance,
@@ -3257,7 +3257,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     foreach (var text in FindVisualChildrenByType<TextBlock>(presenter))
                     {
                         var top = text.TransformToVisual(header).TransformPoint(new Point()).Y;
-                        Verify.IsGreaterThanOrEqual(top, 0.0, "The complete line box starts inside the section.");
+                        Verify.IsGreaterThanOrEqual((double)top, 0.0, "The complete line box starts inside the section.");
                         Verify.IsLessThanOrEqual(top + text.ActualHeight, header.ActualHeight,
                             "Larger section text keeps its complete line box inside the section.");
                     }
@@ -3808,11 +3808,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 text.ActualHeight - text.Padding.Top - text.Padding.Bottom));
                             var tolerance = 1 / target.XamlRoot.RasterizationScale + 0.001;
                             Log.Comment($"{context}: text={bounds}, interior={interiorTop}..{interiorBottom}.");
-                            Verify.IsGreaterThan(bounds.Width, 0.0, context);
-                            Verify.IsGreaterThan(bounds.Height, 0.0, context);
-                            Verify.IsGreaterThanOrEqual(bounds.Top, interiorTop - tolerance,
+                            Verify.IsGreaterThan((double)bounds.Width, 0.0, context);
+                            Verify.IsGreaterThan((double)bounds.Height, 0.0, context);
+                            Verify.IsGreaterThanOrEqual((double)bounds.Top, interiorTop - tolerance,
                                 $"The full text layout must fit below the top separator ({context}).");
-                            Verify.IsLessThanOrEqual(bounds.Bottom, interiorBottom + tolerance,
+                            Verify.IsLessThanOrEqual((double)bounds.Bottom, interiorBottom + tolerance,
                                 $"The full text layout must fit inside the separator bounds ({context}).");
                         }
                     });
@@ -3922,10 +3922,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var bounds = text.TransformToVisual(header).TransformBounds(
                             new Rect(0, 0, text.ActualWidth, text.ActualHeight));
                         var tolerance = 1 / header.XamlRoot.RasterizationScale + 0.001;
-                        Verify.IsGreaterThan(bounds.Width, 0.0, context);
-                        Verify.IsGreaterThan(bounds.Height, 0.0, context);
-                        Verify.IsGreaterThanOrEqual(bounds.Top, -tolerance, context);
-                        Verify.IsLessThanOrEqual(bounds.Bottom, header.ActualHeight + tolerance, context);
+                        Verify.IsGreaterThan((double)bounds.Width, 0.0, context);
+                        Verify.IsGreaterThan((double)bounds.Height, 0.0, context);
+                        Verify.IsGreaterThanOrEqual((double)bounds.Top, -tolerance, context);
+                        Verify.IsLessThanOrEqual((double)bounds.Bottom, header.ActualHeight + tolerance, context);
                     });
                 }
             }
@@ -3969,8 +3969,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsTrue(text.IsTextScaleFactorEnabled);
                         Verify.IsGreaterThan(header.ActualHeight, density.RowMinHeight, "Large text must still grow the header.");
                         var bounds = text.TransformToVisual(header).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight));
-                        Verify.IsGreaterThanOrEqual(bounds.Top, 0.0, "The complete line box must remain inside the header.");
-                        Verify.IsLessThanOrEqual(bounds.Bottom, header.ActualHeight, "Do not clip accents or descenders to optically center the label.");
+                        Verify.IsGreaterThanOrEqual((double)bounds.Top, 0.0, "The complete line box must remain inside the header.");
+                        Verify.IsLessThanOrEqual((double)bounds.Bottom, header.ActualHeight, "Do not clip accents or descenders to optically center the label.");
                         Verify.AreEqual(appContent, RequireColumnHeader(table, 1).Content);
                         Verify.AreSame(appTransform, appContent.RenderTransform, "App-owned header content must retain its authored positioning.");
                         Verify.AreEqual(3.0, appTransform.Y);
@@ -6604,16 +6604,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         {
                             var actualPoint = glyphTransform.TransformPoint(geometry.Figures[i].StartPoint);
                             var expectedX = flow == FlowDirection.LeftToRight ? expectedPoints[i].X : 16 - expectedPoints[i].X;
-                            Verify.IsLessThan(Math.Abs(actualPoint.X - expectedX), 0.01,
+                            Verify.IsLessThan(Math.Abs((double)actualPoint.X - expectedX), 0.01,
                                 $"Preserve figure {i}'s horizontal position ({context}).");
-                            Verify.IsLessThan(Math.Abs(actualPoint.Y - expectedPoints[i].Y), 0.01,
+                            Verify.IsLessThan(Math.Abs((double)actualPoint.Y - expectedPoints[i].Y), 0.01,
                                 $"Preserve figure {i}'s direction and vertical position ({context}).");
                         }
 
                         var bounds = indicator.TransformToVisual(header).TransformBounds(
                             new Rect(0, 0, indicator.ActualWidth, indicator.ActualHeight));
-                        Verify.IsLessThan(Math.Abs(bounds.Width - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
-                        Verify.IsLessThan(Math.Abs(bounds.Height - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
+                        Verify.IsLessThan(Math.Abs((double)bounds.Width - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
+                        Verify.IsLessThan(Math.Abs((double)bounds.Height - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
                         var physicalBounds = indicator.TransformToVisual(root).TransformBounds(
                             new Rect(0, 0, indicator.ActualWidth, indicator.ActualHeight));
                         var headerBounds = header.TransformToVisual(root).TransformBounds(

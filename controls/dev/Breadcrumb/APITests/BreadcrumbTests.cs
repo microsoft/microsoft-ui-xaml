@@ -209,7 +209,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     var ellipsisSlot = LayoutInformation.GetLayoutSlot(ellipsis);
                     var lastSlot = LayoutInformation.GetLayoutSlot(lastItem);
-                    Verify.IsGreaterThan(ellipsisSlot.Width, 0.0);
+                    Verify.IsGreaterThan((double)ellipsisSlot.Width, 0.0);
                     Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(1)).Width);
                     Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(2)).Width);
                     Verify.IsTrue(lastSlot.Width <= breadcrumb.ActualWidth - ellipsisSlot.Width + 1);
@@ -223,7 +223,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot(ellipsis).Width);
                     Verify.AreEqual(naturalWidth, lastItem.DesiredSize.Width);
                     Verify.IsFalse(text.IsTextTrimmed);
-                    Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(1)).Width, 0.0);
+                    Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(1)).Width, 0.0);
 
                     breadcrumb.Width = 200;
                     Content.UpdateLayout();
@@ -263,7 +263,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 breadcrumb.Width = ellipsis.DesiredSize.Width + parentWidth + lastWidth + 1;
                 Content.UpdateLayout();
 
-                Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
+                Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
                 Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(1)).Width);
                 Verify.AreEqual(parentWidth, LayoutInformation.GetLayoutSlot(parentItem).Width);
                 Verify.AreEqual(lastWidth, LayoutInformation.GetLayoutSlot(lastItem).Width);
@@ -379,7 +379,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 breadcrumb.Width = 200;
                 Content.UpdateLayout();
 
-                Verify.IsGreaterThan(lastItem.DesiredSize.Height, naturalHeight);
+                Verify.IsGreaterThan((double)lastItem.DesiredSize.Height, naturalHeight);
                 Verify.IsTrue(breadcrumb.DesiredSize.Height >= lastItem.DesiredSize.Height);
             });
         }
@@ -653,10 +653,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(double.IsNaN(ancestor.Width));
                     Verify.AreEqual(double.PositiveInfinity, lastItem.MaxWidth);
                     Verify.IsGreaterThan(ancestor.DesiredSize.Width, ellipsis.DesiredSize.Width);
-                    Verify.IsGreaterThan(lastItem.DesiredSize.Width, inlineWidth);
+                    Verify.IsGreaterThan((double)lastItem.DesiredSize.Width, inlineWidth);
                     Verify.IsTrue(lastItem.DesiredSize.Width <= overflowWidth,
                         "The current item must be constrained to the space after overflow.");
-                    Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
+                    Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
                     Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot(ancestor).Width,
                         "A wider parent must give way to overflow when the current item needs the space.");
                     Verify.IsTrue(text.IsTextTrimmed);
@@ -683,7 +683,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     lastItem.MaxWidth = double.PositiveInfinity;
                     Content.UpdateLayout();
 
-                    Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
+                    Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0);
                     Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot(ancestor).Width);
                     Verify.AreEqual(uncappedTextWidth, text.ActualWidth,
                         "Removing the explicit cap must restore all the space available after overflow.");
@@ -771,7 +771,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(200.0, breadcrumb.ActualWidth);
                 Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot(ellipsis).Width,
                     "Overflow should disappear without resizing the bar or explicitly invalidating its measure.");
-                Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ancestor).Width, 0.0);
+                Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot(ancestor).Width, 0.0);
 
                 if (change != "MaxWidth")
                 {
@@ -897,7 +897,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(ancestor.DesiredSize.Width + lastItem.DesiredSize.Width <= 200,
                     "The final measured sizes must fit even though the natural content does not.");
                 Verify.AreEqual(0.0, LayoutInformation.GetLayoutSlot((FrameworkElement)repeater.TryGetElement(0)).Width);
-                Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ancestor).Width, 0.0);
+                Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot(ancestor).Width, 0.0);
 
                 content.NaturalWidth = measuredWidth;
                 Content.UpdateLayout();

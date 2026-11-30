@@ -964,7 +964,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return top >= -0.5 && top + element.ActualHeight <= scroller.ViewportHeight + 0.5;
         }
 
-        private sealed class PlainPerson
+#if CSWINRT3_0
+        [global::WindowsRuntime.Xaml.GeneratedCustomPropertyProvider]
+#endif
+        private sealed partial class PlainPerson
         {
             public string Name { get; set; }
 
@@ -2118,7 +2121,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public IRawElementProviderSimple ToProvider(AutomationPeer peer) => ProviderFromPeer(peer);
         }
 
-        private sealed class NamedPerson
+#if CSWINRT3_0
+        [global::WindowsRuntime.Xaml.GeneratedCustomPropertyProvider]
+#endif
+        private sealed partial class NamedPerson
         {
             public string Name { get; set; }
 
@@ -2450,7 +2456,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        public sealed class SizedPerson
+#if CSWINRT3_0
+        [global::WindowsRuntime.Xaml.GeneratedCustomPropertyProvider]
+#endif
+        public sealed partial class SizedPerson
         {
             public string Name { get; set; }
 
