@@ -10,7 +10,7 @@ class PagerControlSelectedIndexChangedEventArgs :
 {
 public:
     PagerControlSelectedIndexChangedEventArgs(const int previousIndex,const int newIndex) :
-        m_previousPageIndex(previousIndex), m_newPageIndex(newIndex) {};
+        m_newPageIndex(newIndex), m_previousPageIndex(previousIndex) {};
 
     int NewPageIndex() { return m_newPageIndex; };
     int PreviousPageIndex() { return m_previousPageIndex; };
