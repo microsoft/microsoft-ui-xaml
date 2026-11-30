@@ -198,7 +198,7 @@ void RadioButtonsProperties::OnSelectedItemPropertyChanged(
 
 void RadioButtonsProperties::Header(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_HeaderProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -211,7 +211,7 @@ winrt::IInspectable RadioButtonsProperties::Header()
 
 void RadioButtonsProperties::HeaderTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_HeaderTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -224,7 +224,7 @@ winrt::DataTemplate RadioButtonsProperties::HeaderTemplate()
 
 void RadioButtonsProperties::Items(winrt::IVector<winrt::IInspectable> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_ItemsProperty, ValueHelper<winrt::IVector<winrt::IInspectable>>::BoxValueIfNecessary(value));
     }
@@ -237,7 +237,7 @@ winrt::IVector<winrt::IInspectable> RadioButtonsProperties::Items()
 
 void RadioButtonsProperties::ItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_ItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -250,7 +250,7 @@ winrt::IInspectable RadioButtonsProperties::ItemsSource()
 
 void RadioButtonsProperties::ItemTemplate(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_ItemTemplateProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -263,7 +263,7 @@ winrt::IInspectable RadioButtonsProperties::ItemTemplate()
 
 void RadioButtonsProperties::MaxColumns(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_MaxColumnsProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -276,7 +276,7 @@ int RadioButtonsProperties::MaxColumns()
 
 void RadioButtonsProperties::SelectedIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_SelectedIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -289,7 +289,7 @@ int RadioButtonsProperties::SelectedIndex()
 
 void RadioButtonsProperties::SelectedItem(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RadioButtons*>(this)->SetValue(s_SelectedItemProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }

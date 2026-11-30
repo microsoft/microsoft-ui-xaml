@@ -50,7 +50,7 @@ void MapIconProperties::OnLocationPropertyChanged(
 
 void MapIconProperties::Location(winrt::Geopoint const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapIcon*>(this)->SetValue(s_LocationProperty, ValueHelper<winrt::Geopoint>::BoxValueIfNecessary(value));
     }

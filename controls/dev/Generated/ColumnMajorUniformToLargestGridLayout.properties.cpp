@@ -102,7 +102,7 @@ void ColumnMajorUniformToLargestGridLayoutProperties::OnRowSpacingPropertyChange
 
 void ColumnMajorUniformToLargestGridLayoutProperties::ColumnSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColumnMajorUniformToLargestGridLayout*>(this)->SetValue(s_ColumnSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -115,7 +115,7 @@ double ColumnMajorUniformToLargestGridLayoutProperties::ColumnSpacing()
 
 void ColumnMajorUniformToLargestGridLayoutProperties::MaxColumns(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     int coercedValue = value;
     static_cast<ColumnMajorUniformToLargestGridLayout*>(this)->ValidateGreaterThanZero(coercedValue);
@@ -130,7 +130,7 @@ int ColumnMajorUniformToLargestGridLayoutProperties::MaxColumns()
 
 void ColumnMajorUniformToLargestGridLayoutProperties::RowSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColumnMajorUniformToLargestGridLayout*>(this)->SetValue(s_RowSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

@@ -170,7 +170,7 @@ void TreeViewItemProperties::OnItemsSourcePropertyChanged(
 
 void TreeViewItemProperties::CollapsedGlyph(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_CollapsedGlyphProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -183,7 +183,7 @@ winrt::hstring TreeViewItemProperties::CollapsedGlyph()
 
 void TreeViewItemProperties::ExpandedGlyph(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_ExpandedGlyphProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -196,7 +196,7 @@ winrt::hstring TreeViewItemProperties::ExpandedGlyph()
 
 void TreeViewItemProperties::GlyphBrush(winrt::Brush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_GlyphBrushProperty, ValueHelper<winrt::Brush>::BoxValueIfNecessary(value));
     }
@@ -209,7 +209,7 @@ winrt::Brush TreeViewItemProperties::GlyphBrush()
 
 void TreeViewItemProperties::GlyphOpacity(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_GlyphOpacityProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -222,7 +222,7 @@ double TreeViewItemProperties::GlyphOpacity()
 
 void TreeViewItemProperties::GlyphSize(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_GlyphSizeProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -235,7 +235,7 @@ double TreeViewItemProperties::GlyphSize()
 
 void TreeViewItemProperties::HasUnrealizedChildren(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_HasUnrealizedChildrenProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -248,7 +248,7 @@ bool TreeViewItemProperties::HasUnrealizedChildren()
 
 void TreeViewItemProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -261,7 +261,7 @@ bool TreeViewItemProperties::IsExpanded()
 
 void TreeViewItemProperties::ItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_ItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -274,7 +274,7 @@ winrt::IInspectable TreeViewItemProperties::ItemsSource()
 
 void TreeViewItemProperties::TreeViewItemTemplateSettings(winrt::TreeViewItemTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewItem*>(this)->SetValue(s_TreeViewItemTemplateSettingsProperty, ValueHelper<winrt::TreeViewItemTemplateSettings>::BoxValueIfNecessary(value));
     }

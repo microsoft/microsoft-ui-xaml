@@ -81,7 +81,7 @@ void TableViewRowProperties::ClearProperties()
 
 void TableViewRowProperties::IsExpandable(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewRow*>(this)->SetValue(s_IsExpandableProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -94,7 +94,7 @@ bool TableViewRowProperties::IsExpandable()
 
 void TableViewRowProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewRow*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -107,7 +107,7 @@ bool TableViewRowProperties::IsExpanded()
 
 void TableViewRowProperties::IsSelected(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewRow*>(this)->SetValue(s_IsSelectedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -120,7 +120,7 @@ bool TableViewRowProperties::IsSelected()
 
 void TableViewRowProperties::Level(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewRow*>(this)->SetValue(s_LevelProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }

@@ -159,7 +159,7 @@ void NavigationViewTemplateSettingsProperties::ClearProperties()
 
 void NavigationViewTemplateSettingsProperties::BackButtonVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_BackButtonVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -172,7 +172,7 @@ winrt::Visibility NavigationViewTemplateSettingsProperties::BackButtonVisibility
 
 void NavigationViewTemplateSettingsProperties::LeftPaneVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_LeftPaneVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -185,7 +185,7 @@ winrt::Visibility NavigationViewTemplateSettingsProperties::LeftPaneVisibility()
 
 void NavigationViewTemplateSettingsProperties::OpenPaneLength(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_OpenPaneLengthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -198,7 +198,7 @@ double NavigationViewTemplateSettingsProperties::OpenPaneLength()
 
 void NavigationViewTemplateSettingsProperties::OverflowButtonVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_OverflowButtonVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -211,7 +211,7 @@ winrt::Visibility NavigationViewTemplateSettingsProperties::OverflowButtonVisibi
 
 void NavigationViewTemplateSettingsProperties::PaneToggleButtonVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_PaneToggleButtonVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -224,7 +224,7 @@ winrt::Visibility NavigationViewTemplateSettingsProperties::PaneToggleButtonVisi
 
 void NavigationViewTemplateSettingsProperties::PaneToggleButtonWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_PaneToggleButtonWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -237,7 +237,7 @@ double NavigationViewTemplateSettingsProperties::PaneToggleButtonWidth()
 
 void NavigationViewTemplateSettingsProperties::SingleSelectionFollowsFocus(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_SingleSelectionFollowsFocusProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -250,7 +250,7 @@ bool NavigationViewTemplateSettingsProperties::SingleSelectionFollowsFocus()
 
 void NavigationViewTemplateSettingsProperties::SmallerPaneToggleButtonWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_SmallerPaneToggleButtonWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -263,7 +263,7 @@ double NavigationViewTemplateSettingsProperties::SmallerPaneToggleButtonWidth()
 
 void NavigationViewTemplateSettingsProperties::TopPadding(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_TopPaddingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -276,7 +276,7 @@ double NavigationViewTemplateSettingsProperties::TopPadding()
 
 void NavigationViewTemplateSettingsProperties::TopPaneVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewTemplateSettings*>(this)->SetValue(s_TopPaneVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }

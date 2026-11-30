@@ -97,7 +97,7 @@ void TreeViewNodeProperties::OnIsExpandedPropertyChanged(
 
 void TreeViewNodeProperties::Content(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewNode*>(this)->SetValue(s_ContentProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -110,7 +110,7 @@ winrt::IInspectable TreeViewNodeProperties::Content()
 
 void TreeViewNodeProperties::Depth(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewNode*>(this)->SetValue(s_DepthProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -123,7 +123,7 @@ int TreeViewNodeProperties::Depth()
 
 void TreeViewNodeProperties::HasChildren(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewNode*>(this)->SetValue(s_HasChildrenProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -136,7 +136,7 @@ bool TreeViewNodeProperties::HasChildren()
 
 void TreeViewNodeProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TreeViewNode*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
