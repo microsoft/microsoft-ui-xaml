@@ -89,8 +89,9 @@ XamlBinaryFormatWriter::SaveNodeType(
     XamlNodeType nodeType
     )
 {
-    ASSERT(nodeType < 256);
-    XBYTE nodeTypeByte = static_cast<XBYTE>(nodeType);
+    const XUINT32 nodeTypeValue = static_cast<XUINT32>(nodeType);
+    ASSERT(nodeTypeValue < 256);
+    XBYTE nodeTypeByte = static_cast<XBYTE>(nodeTypeValue);
 
     RRETURN(m_spNodeStreamStream->Write(&nodeTypeByte, sizeof(XBYTE), 0, NULL));
 }
@@ -100,8 +101,9 @@ XamlBinaryFormatWriter::SaveValueNodeType(
     PersistedXamlValueNode::PersistedXamlValueNodeType nodeType
     )
 {
-    ASSERT(nodeType < 256);
-    XBYTE nodeTypeByte = static_cast<XBYTE>(nodeType);
+    const XUINT32 nodeTypeValue = static_cast<XUINT32>(nodeType);
+    ASSERT(nodeTypeValue < 256);
+    XBYTE nodeTypeByte = static_cast<XBYTE>(nodeTypeValue);
 
     RRETURN(m_spNodeStreamStream->Write(&nodeTypeByte, sizeof(XBYTE), 0, NULL));
 }

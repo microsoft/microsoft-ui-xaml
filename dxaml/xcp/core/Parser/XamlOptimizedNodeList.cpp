@@ -618,14 +618,16 @@ void XamlOptimizedNodeList::Close()
 //------------------------------------------------------------------------
 void XamlOptimizedNodeList::AddNodeType(XamlNodeType nodeType)
 {
-    ASSERT(nodeType < 256);
-    WriteByte(static_cast<XBYTE>(nodeType));
+    const XUINT32 nodeTypeValue = static_cast<XUINT32>(nodeType);
+    ASSERT(nodeTypeValue < 256);
+    WriteByte(static_cast<XBYTE>(nodeTypeValue));
 }
 
 void XamlOptimizedNodeList::AddFlags(XamlOptimizedNodeList::NodeListFlags flags)
 {
-    ASSERT(flags < 256);
-    WriteByte(static_cast<XBYTE>(flags));
+    const XUINT32 flagsValue = static_cast<XUINT32>(flags);
+    ASSERT(flagsValue < 256);
+    WriteByte(static_cast<XBYTE>(flagsValue));
 }
 
 void XamlOptimizedNodeList::AddProperty(const std::shared_ptr<XamlProperty>& spXamlProperty)
