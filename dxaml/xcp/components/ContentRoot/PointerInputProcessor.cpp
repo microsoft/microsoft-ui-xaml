@@ -52,8 +52,7 @@ using namespace ContentRootInput;
 static const XUINT32 sc_Mouse_Pointer_Id = 1;
 
 PointerInputProcessor::PointerInputProcessor(_In_ CInputManager& inputManager)
-    : m_inputManager(inputManager),
-      m_iPrimaryPointerId(-1)
+    : m_inputManager(inputManager)
 {
 }
 
@@ -98,12 +97,13 @@ _Check_return_ HRESULT PointerInputProcessor::TryGetPrimaryPointerLastPosition(_
         pLastPosition->x = 0;
         pLastPosition->y = 0;
 
-        if (m_iPrimaryPointerId >= 0)
+        if (m_primaryPointerId.has_value())
         {
             auto& mapPointerState = m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
+            const XUINT32 pointerId = m_primaryPointerId.value();
 
-            ASSERT(mapPointerState.ContainsKey(m_iPrimaryPointerId));
-            IFC_RETURN(mapPointerState.Get(m_iPrimaryPointerId, pointerState));
+            ASSERT(mapPointerState.ContainsKey(pointerId));
+            IFC_RETURN(mapPointerState.Get(pointerId, pointerState));
 
             *pLastPosition = pointerState->GetLastPosition();
             *pSucceeded = true;
@@ -339,13 +339,12 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     // Set the source with the contact element
     if (pMsg->m_msgID == XCP_POINTERDOWN)
     {
-        // Always update the m_iPrimaryPointerId to be the most-recent pointer down.
+        // Always update the primary pointer ID to be the most-recent pointer down.
         // NOTE: Even when we catch another pointer during a PointerDownThemeAnimation,
         // this will not cause undesired behavior (ie. changing the pivot to the new, secondary pointer).
         // Since PointerAnimationUsingKeyFrames caches the pointer in ComputeLocalProgressAndTime(),
         // it will not update its pivot point mid-animation.
-        m_iPrimaryPointerId = static_cast<XINT32>(pointerId);
-        ASSERT(m_iPrimaryPointerId != -1);
+        m_primaryPointerId = pointerId;
 
         // Removing the previous pointerId's interaction element if it still exists.
         // WinSimulator doesn't generate PointerEnter/Leave with touch simulation,
@@ -770,11 +769,13 @@ Cleanup:
     // a given pointer-up message corresponds to a right button.
     if (pMsg->m_msgID == XCP_POINTERDOWN && pMsg->m_pointerInfo.m_bRightButtonPressed)
     {
-        m_iRightButtonPointerId = static_cast<XINT32>(pointerId);
+        m_rightButtonPointerId = pointerId;
     }
-    else if (pMsg->m_msgID == XCP_POINTERUP && m_iRightButtonPointerId == pointerId)
+    else if (pMsg->m_msgID == XCP_POINTERUP &&
+        m_rightButtonPointerId.has_value() &&
+        m_rightButtonPointerId.value() == pointerId)
     {
-        m_iRightButtonPointerId = -1;
+        m_rightButtonPointerId.reset();
     }
 
     m_messageBeingProcessed = previousMessageBeingProcessed;
@@ -931,7 +932,8 @@ bool PointerInputProcessor::ShouldEventAlwaysPassThroughPopupLightDismissLayer(_
             // A pointer-info object should always accompany a pointer-down event.
             ASSERT(pointerInfo != nullptr);
 
-            return pointerInfo->m_bRightButtonPressed || m_iRightButtonPointerId == pointerInfo->m_pointerId;
+            return pointerInfo->m_bRightButtonPressed ||
+                (m_rightButtonPointerId.has_value() && m_rightButtonPointerId.value() == pointerInfo->m_pointerId);
 
         case XCP_DRAGENTER:
         case XCP_DRAGLEAVE:
@@ -1193,9 +1195,9 @@ _Check_return_ HRESULT PointerInputProcessor::HitTestWithLightDismissAwareness(
     return S_OK;
 }
 
-_Check_return_ HRESULT PointerInputProcessor::ProcessPointerExitedState(_In_ XINT32 pointerId, _In_ CPointerEventArgs* pPointerEventArgs)
+_Check_return_ HRESULT PointerInputProcessor::ProcessPointerExitedState(_In_ XUINT32 pointerId, _In_ CPointerEventArgs* pPointerEventArgs)
 {
-    XINT32 pointerIdFromPointerExitedState = 0;
+    XUINT32 pointerIdFromPointerExitedState = 0;
     CPointerExitedState* pPointerExitedState = nullptr;
     CDependencyObject* pNewPointerEnteredDO = nullptr;
     CDependencyObject* pPointerExitedDO = nullptr;
@@ -1796,7 +1798,7 @@ _Check_return_ HRESULT PointerInputProcessor::ReleaseAllPointerCaptures(
     return S_OK;
 }
 
-_Check_return_ HRESULT PointerInputProcessor::ReleasePointerCaptureById(_In_ XINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint)
+_Check_return_ HRESULT PointerInputProcessor::ReleasePointerCaptureById(_In_ XUINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint)
 {
     std::shared_ptr<CPointerState> pointerState;
     CDependencyObject* pPointerCaptureDO = NULL;

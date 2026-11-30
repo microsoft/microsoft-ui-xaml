@@ -5,5 +5,7 @@
 
 struct ITextSelectionNotify
 {
+    virtual ~ITextSelectionNotify() = default;
+
     virtual void OnSelectionChanged() = 0;
 };

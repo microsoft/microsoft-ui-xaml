@@ -331,7 +331,7 @@ CInputServices::DestroyPointerObjects()
 
     for (const xref_ptr<CContentRoot>& contentRoot: m_pCoreService->GetContentRootCoordinator()->GetContentRoots())
     {
-        contentRoot->GetInputManager().GetPointerInputProcessor().SetPrimaryPointerId(-1);
+        contentRoot->GetInputManager().GetPointerInputProcessor().ClearPrimaryPointerId();
 
         // Unregister InputPane that clean InputPane handler, interaction and root SV.
         contentRoot->GetInputManager().DestroyInputPaneHandler();
@@ -1017,6 +1017,8 @@ CInputServices::SetCursor(MouseCursor eMouseCursor,
 
         switch (eMouseCursor)
         {
+        case MouseCursorUnset:
+            return S_OK;
         case MouseCursorArrow:
             m_inputSystemCursorStatics->Create(mui::InputSystemCursorShape_Arrow, &pCursor);
             break;
@@ -1047,6 +1049,8 @@ CInputServices::SetCursor(MouseCursor eMouseCursor,
         case MouseCursorPerson:
             m_inputSystemCursorStatics->Create(mui::InputSystemCursorShape_Person, &pCursor);
             break;
+        case MouseCursorStylus:
+        case MouseCursorEraser:
         case MouseCursorNone:
             pCursor = nullptr;
             break;
@@ -1689,9 +1693,10 @@ CInputServices::CleanPointerProcessingState(
 
     if (pMsg->m_msgID == XCP_POINTERLEAVE || pMsg->m_msgID == XCP_POINTERCAPTURECHANGED || pMsg->m_msgID == XCP_POINTERSUSPENDED)
     {
-        if (pointerInputProcessor.GetPrimaryPointerId() == pointerId)
+        const auto primaryPointerId = pointerInputProcessor.GetPrimaryPointerId();
+        if (primaryPointerId.has_value() && primaryPointerId.value() == pointerId)
         {
-            pointerInputProcessor.SetPrimaryPointerId(-1);
+            pointerInputProcessor.ClearPrimaryPointerId();
         }
         if (m_mapPointerState.ContainsKey(pointerId))
         {
@@ -1738,7 +1743,7 @@ CInputServices::CleanPointerProcessingState(
             CDependencyObject* pPointerEnterDO = pointerState->GetCaptureDO();
             if (pPointerCaptureDO && pMsg->m_pointerInfo.m_pointerInputType == XcpPointerInputTypeMouse)
             {
-                if (pPointerCaptureDO != pPointerEnterDO  && pPointerEnterDO == NULL || !HasPointerEnter(pPointerEnterDO, pointerId))
+                if ((pPointerCaptureDO != pPointerEnterDO && pPointerEnterDO == NULL) || !HasPointerEnter(pPointerEnterDO, pointerId))
                 {
                     pointerState->SetEnterDO(pPointerCaptureDO);
                     IFC(pointerInputProcessor.ProcessPointerEnterLeave(pDOContact, pPointerCaptureDO, pointerId, pendingPointerEventArgs, TRUE /* bSkipLeave */,  FALSE /* bForceRaisePointerEntered*/));
@@ -2181,6 +2186,7 @@ CInputServices::RaiseManipulationInertiaStartingEvent(
     CManipulationDelta *pDelta = NULL;
     CManipulationDelta *pCumulative = NULL;
     CManipulationVelocities *pVelocities = NULL;
+    float scale;
     CREATEPARAMETERS cp(m_pCoreService);
 
     CCoreServices *pCoreService = m_pCoreService;
@@ -2211,7 +2217,7 @@ CInputServices::RaiseManipulationInertiaStartingEvent(
         pManipulationArgs->m_pManipulationContainer->AddRef();
     }
 
-    const auto scale = RootScale::GetRasterizationScaleForElement(pElement);
+    scale = RootScale::GetRasterizationScaleForElement(pElement);
 
     // Create pInertiaExpansion object and set on inertia expansion behavior
     IFC(CInertiaExpansionBehavior::Create((CDependencyObject**)&pInertiaExpansion, &cp));
@@ -2370,6 +2376,7 @@ CInputServices::ProcessGestureInput(
     CInputPointEventArgs *pArgs = NULL;
     CREATEPARAMETERS cp(m_pCoreService);
     CUIElement* pGestureElement = NULL;
+    CContentRoot* contentRoot = NULL;
 
     CCoreServices *pCoreService = m_pCoreService;
     IFCPTR(pCoreService);
@@ -2378,7 +2385,7 @@ CInputServices::ProcessGestureInput(
     IFCPTR(pElement);
     IFCPTR(pMsg);
 
-    CContentRoot* contentRoot = VisualTree::GetContentRootForElement(pElement);
+    contentRoot = VisualTree::GetContentRootForElement(pElement);
 
     pGestureElement = static_cast<CUIElement*>(pElement);
 
@@ -2603,66 +2610,69 @@ CInputServices::RaiseDelayedPointerUpEvent(
     HRESULT hr = S_OK;
     std::shared_ptr<CPointerState> pointerState;
     CDependencyObject* pPointerCaptureDO = NULL;
+    CContentRoot* contentRoot = NULL;
     CCoreServices *pCoreService = m_pCoreService;
     IFCPTR(pCoreService);
     pCoreService->AddRef();
 
-    CContentRoot* contentRoot = VisualTree::GetContentRootForElement(pElement);
+    contentRoot = VisualTree::GetContentRootForElement(pElement);
 
     IFCPTR(pElement);
 
-    // Gesture recognition engine can notify the gesture result at WM_POINTERUPDATE after
-    // fired WM_POINTERUP in case of touch inject simulation.
-    xref_ptr<CPointerEventArgs>& pendingPointerEventArgs = contentRoot->GetInputManager().GetPointerInputProcessor().GetPendingPointerEventArgs();
-
-    if (pendingPointerEventArgs)
     {
-        if (pendingPointerEventArgs->m_pPointer &&
-            m_mapPointerState.ContainsKey(pendingPointerEventArgs->m_pPointer->m_uiPointerId))
-        {
-            IFC(m_mapPointerState.Get(pendingPointerEventArgs->m_pPointer->m_uiPointerId, pointerState))
-            if (pointerState)
-            {
-                pPointerCaptureDO = pointerState->GetCaptureDO();
-            }
-        }
-        else
-        {
-            goto Cleanup;
-        }
+        // Gesture recognition engine can notify the gesture result at WM_POINTERUPDATE after
+        // fired WM_POINTERUP in case of touch inject simulation.
+        xref_ptr<CPointerEventArgs>& pendingPointerEventArgs = contentRoot->GetInputManager().GetPointerInputProcessor().GetPendingPointerEventArgs();
 
-        if (pMsgGesture)
+        if (pendingPointerEventArgs)
         {
-            // Set GestureFollowing property.
-            if (pMsgGesture->m_msgID == XCP_GESTURETAP)
+            if (pendingPointerEventArgs->m_pPointer &&
+                m_mapPointerState.ContainsKey(pendingPointerEventArgs->m_pPointer->m_uiPointerId))
             {
-                pendingPointerEventArgs->m_uiGestureFollowing = DirectUI::GestureModes::Tapped;
-            }
-            else if (pMsgGesture->m_msgID == XCP_GESTURERIGHTTAP)
-            {
-                pendingPointerEventArgs->m_uiGestureFollowing = DirectUI::GestureModes::RightTapped;
+                IFC(m_mapPointerState.Get(pendingPointerEventArgs->m_pPointer->m_uiPointerId, pointerState))
+                if (pointerState)
+                {
+                    pPointerCaptureDO = pointerState->GetCaptureDO();
+                }
             }
             else
             {
-                ASSERT(FALSE);
+                goto Cleanup;
             }
+
+            if (pMsgGesture)
+            {
+                // Set GestureFollowing property.
+                if (pMsgGesture->m_msgID == XCP_GESTURETAP)
+                {
+                    pendingPointerEventArgs->m_uiGestureFollowing = DirectUI::GestureModes::Tapped;
+                }
+                else if (pMsgGesture->m_msgID == XCP_GESTURERIGHTTAP)
+                {
+                    pendingPointerEventArgs->m_uiGestureFollowing = DirectUI::GestureModes::RightTapped;
+                }
+                else
+                {
+                    ASSERT(FALSE);
+                }
+            }
+
+            // Set m_bFiredDelayedPointerUp to TRUE just before raising PointerReleased event
+            // since someone (Win32, RichEdit, SpellCheck or ContextMenu) can pump the message and
+            // cause pendingPointerEventArgs to be cleaned up.
+            pendingPointerEventArgs->m_bFiredDelayedPointerUp = TRUE;
+
+            // SYNC_CALL_TO_APP - This is a synchronous callout to application code that allows the application to re-enter
+            // XAML. The application could change state and release objects, so protect against reentrancy by ensuring that
+            // objects are alive and state is re-validated after return.
+            m_pEventManager->RaiseRoutedEvent(
+                EventHandle(KnownEventIndex::UIElement_PointerReleased),
+                pPointerCaptureDO ? pPointerCaptureDO : static_cast<CDependencyObject *>(pElement),
+                pendingPointerEventArgs,
+                FALSE /* bIgnoreVisibility */,
+                TRUE /* fRaiseSync */,
+                TRUE /* fInputEvent */);
         }
-
-        // Set m_bFiredDelayedPointerUp to TRUE just before raising PointerReleased event
-        // since someone (Win32, RichEdit, SpellCheck or ContextMenu) can pump the message and
-        // cause pendingPointerEventArgs to be cleaned up.
-        pendingPointerEventArgs->m_bFiredDelayedPointerUp = TRUE;
-
-        // SYNC_CALL_TO_APP - This is a synchronous callout to application code that allows the application to re-enter
-        // XAML. The application could change state and release objects, so protect against reentrancy by ensuring that
-        // objects are alive and state is re-validated after return.
-        m_pEventManager->RaiseRoutedEvent(
-            EventHandle(KnownEventIndex::UIElement_PointerReleased),
-            pPointerCaptureDO ? pPointerCaptureDO : static_cast<CDependencyObject *>(pElement),
-            pendingPointerEventArgs,
-            FALSE /* bIgnoreVisibility */,
-            TRUE /* fRaiseSync */,
-            TRUE /* fInputEvent */);
     }
 
 Cleanup:
@@ -2742,6 +2752,7 @@ CInputServices::ProcessManipulationStartedInput(
     CManipulationStartedEventArgs *pManipulationArgs = NULL;
     CUIElement *pManipulationContainer = NULL;
     CManipulationDelta *pCumulative = NULL;
+    float scale;
     CREATEPARAMETERS cp(m_pCoreService);
 
     CCoreServices *pCoreService = m_pCoreService;
@@ -2781,7 +2792,7 @@ CInputServices::ProcessManipulationStartedInput(
 
     // Cumulative
     IFC(CManipulationDelta::Create((CDependencyObject**)&pCumulative, &cp));
-    const auto scale = RootScale::GetRasterizationScaleForElement(pElement);
+    scale = RootScale::GetRasterizationScaleForElement(pElement);
 
     pCumulative->m_ptTranslation.x = ConvertPixelsToDips(scale, pMsg->m_cumulative.m_pointTranslation.x);
     pCumulative->m_ptTranslation.y = ConvertPixelsToDips(scale, pMsg->m_cumulative.m_pointTranslation.y);
@@ -2835,6 +2846,7 @@ CInputServices::ProcessManipulationDeltaInput(
     CManipulationDelta *pCumulative = NULL;
     CManipulationVelocities *pVelocities = NULL;
     CUIElement *pManipulationContainer = NULL;
+    float scale;
     CREATEPARAMETERS cp(m_pCoreService);
 
     CCoreServices *pCoreService = m_pCoreService;
@@ -2845,7 +2857,7 @@ CInputServices::ProcessManipulationDeltaInput(
     IFCPTR(pMsg);
 
     pManipulationArgs = new CManipulationDeltaEventArgs(pCoreService);
-    const auto scale = RootScale::GetRasterizationScaleForElement(pElement);
+    scale = RootScale::GetRasterizationScaleForElement(pElement);
 
     // Set the original source element
     IFC(pManipulationArgs->put_Source(pElement));
@@ -2964,6 +2976,7 @@ CInputServices::ProcessManipulationCompletedInput(
     CManipulationDelta *pManipulationTotal = NULL;
     CManipulationVelocities *pVelocitiesFinal = NULL;
     CUIElement *pManipulationContainer = NULL;
+    float scale;
     CREATEPARAMETERS cp(m_pCoreService);
 
     CCoreServices *pCoreService = m_pCoreService;
@@ -3000,7 +3013,7 @@ CInputServices::ProcessManipulationCompletedInput(
 
     // Cumulative
     IFC(CManipulationDelta::Create((CDependencyObject**)&pManipulationTotal, &cp));
-    const auto scale = RootScale::GetRasterizationScaleForElement(pElement);
+    scale = RootScale::GetRasterizationScaleForElement(pElement);
 
     pManipulationTotal->m_ptTranslation.x = ConvertPixelsToDips(scale, pMsg->m_cumulative.m_pointTranslation.x);
     pManipulationTotal->m_ptTranslation.y = ConvertPixelsToDips(scale, pMsg->m_cumulative.m_pointTranslation.y);
@@ -5455,6 +5468,7 @@ CInputServices::SetDirectManipulationCrossSlideContainer(
     XUINT32 cContactIds = 0;
     CDMCrossSlideViewport* pNewCrossSlideViewport = NULL;
     CDMCrossSlideViewport* pCrossSlideViewport = NULL;
+    IPALDirectManipulationService* pDMCrossSlideService = NULL;
 
     TraceDmSetCrossSlideContainerBegin();
 
@@ -5471,7 +5485,7 @@ CInputServices::SetDirectManipulationCrossSlideContainer(
     IFCPTR(pfContactFailure);
     *pfContactFailure = FALSE;
 
-    auto* pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pDMCrossSlideContainer);
+    pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pDMCrossSlideContainer);
     if (pDMCrossSlideService)
     {
         // Check if a DM cross-slide viewport was already created for this element
@@ -5595,6 +5609,7 @@ CInputServices::AddCrossSlideViewportContactId(
     _Out_ bool* pfContactFailure)
 {
     HRESULT hr = S_OK;
+    IPALDirectManipulationService* pDMCrossSlideService = NULL;
 
 #ifdef DM_DEBUG
     if (m_fIsDMInfoTracingEnabled)
@@ -5608,7 +5623,7 @@ CInputServices::AddCrossSlideViewportContactId(
     IFCPTR(pfContactFailure);
     *pfContactFailure = FALSE;
 
-    auto* pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pCrossSlideViewport->GetDMContainerNoRef());
+    pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pCrossSlideViewport->GetDMContainerNoRef());
     ASSERT(pDMCrossSlideService);
 
     IFC(pDMCrossSlideService->SetContact(pCrossSlideViewport, pointerId, pfContactFailure));
@@ -6615,6 +6630,8 @@ CInputServices::InitializeDirectManipulationViewportValues(
                 // Use provided values for instance for edge scrolling scenarios.
                 switch (pContent->GetContentType())
                 {
+                case XcpDMContentTypePrimary:
+                    break;
                 case XcpDMContentTypeTopLeftHeader:
                     translationX = 0.0f;
                     translationY = 0.0f;
@@ -6676,6 +6693,8 @@ CInputServices::InitializeDirectManipulationViewportValues(
                 // Use provided values for instance for edge scrolling scenarios.
                 switch (pContent->GetContentType())
                 {
+                case XcpDMContentTypePrimary:
+                    break;
                 case XcpDMContentTypeTopLeftHeader:
                     translationX = 0.0f;
                     translationY = 0.0f;
@@ -6799,7 +6818,14 @@ CInputServices::ProcessInputMessageWithDirectManipulation(
                 // Do not forward message to DM when a touch-based manipulation is in progress
                 goto Cleanup;
             }
+            break;
         }
+        case ManipulationNone:
+        case ManipulationLastDelta:
+        case ManipulationCompleted:
+        case ConstantVelocityScrollStarted:
+        case ConstantVelocityScrollStopped:
+            break;
         }
 
         IFC(pDirectManipulationService->GetViewportStatus(pViewport, status));
@@ -6936,6 +6962,12 @@ CInputServices::ProcessInputMessageWithDirectManipulation(
                     FALSE /*fIsBringIntoViewportConfigurationActivated*/));
                 break;
             }
+            case ManipulationStarting:
+            case ManipulationStarted:
+            case ManipulationDelta:
+            case ManipulationLastDelta:
+            case ConstantVelocityScrollStarted:
+                break;
             }
 
             // In the case of a mouse scroll, we want to replay the most recent pointer update after the DM inertia is done.
@@ -7455,6 +7487,7 @@ CInputServices::ProcessDirectManipulationViewportStatusUpdate(
     XDMViewportStatus previousStatus = XcpDMViewportBuilding;
     XDMViewportStatus currentStatus = XcpDMViewportBuilding;
     IObject* pDragDropViewportHandle = nullptr;
+    IPALDirectManipulationService* pDMCrossSlideService = NULL;
 
     IFCPTR(m_pCoreService);
     IFCPTR(pViewport);
@@ -7476,7 +7509,7 @@ CInputServices::ProcessDirectManipulationViewportStatusUpdate(
     }
 #endif // DM_DEBUG
 
-    auto* pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pViewport->GetDMContainerNoRef());
+    pDMCrossSlideService = GetDMCrossSlideServiceNoRefForUIElement(pViewport->GetDMContainerNoRef());
     if (pDMCrossSlideService)
     {
         IFC(pDMCrossSlideService->GetDragDropViewport(&pDragDropViewportHandle));
@@ -7846,6 +7879,12 @@ CInputServices::ProcessDirectManipulationViewportInteractionTypeUpdate(
             }
             break;
         }
+        case XcpDMViewportInteractionManipulation:
+        case XcpDMViewportInteractionGestureTap:
+        case XcpDMViewportInteractionGestureHold:
+        case XcpDMViewportInteractionGestureCrossSlide:
+        case XcpDMViewportInteractionGesturePinchZoom:
+            break;
         case XcpDMViewportInteractionEnd:
         {
             // Only handle manipulation completion for touch-based interactions.
@@ -8884,6 +8923,8 @@ CInputServices::ProcessDirectManipulationSecondaryContentsUpdate(
                     newTranslationX, newTranslationY, newUncompressedZoomFactor, newZoomFactorX, newZoomFactorY);
                 switch (pContent->GetContentType())
                 {
+                case XcpDMContentTypePrimary:
+                    break;
                 case XcpDMContentTypeTopLeftHeader:
                     newTranslationX = newTranslationY = 0.0f;
                     break;
@@ -8968,6 +9009,8 @@ CInputServices::ProcessDirectManipulationSecondaryContentsUpdate(
                     newTranslationX, newTranslationY, newUncompressedZoomFactor, newZoomFactorX, newZoomFactorY);
                 switch (pContent->GetContentType())
                 {
+                case XcpDMContentTypePrimary:
+                    break;
                 case XcpDMContentTypeTopLeftHeader:
                     newTranslationX = newTranslationY = 0.0f;
                     break;
@@ -10407,6 +10450,11 @@ CInputServices::NotifySecondaryContentAdded(
 
     switch (contentType)
     {
+    case XcpDMContentTypePrimary:
+    case XcpDMContentTypeCustom:
+    case XcpDMContentTypeDescendant:
+        break;
+
     case XcpDMContentTypeTopLeftHeader:
         cDefinitions = 2;
         break;
@@ -10649,6 +10697,8 @@ CInputServices::NotifySecondaryContentAdded(
 
                 switch (pContent->GetContentType())
                 {
+                case XcpDMContentTypePrimary:
+                    break;
                 case XcpDMContentTypeTopLeftHeader:
                 case XcpDMContentTypeCustom:
                 case XcpDMContentTypeDescendant:
@@ -11896,8 +11946,6 @@ CInputServices::UpdateManipulationPrimaryContentTransform(
     XFLOAT translationX = 0.0f;
     XFLOAT translationY = 0.0f;
     XFLOAT uncompressedZoomFactor = 1.0f;
-    XFLOAT zoomFactorX = 1.0f;
-    XFLOAT zoomFactorY = 1.0f;
     XFLOAT currentTranslationX = 0.0f;
     XFLOAT currentTranslationY = 0.0f;
     XFLOAT currentUncompressedZoomFactor = 1.0f;
@@ -11945,7 +11993,6 @@ CInputServices::UpdateManipulationPrimaryContentTransform(
             fUpdateZoomFactor ? &uncompressedZoomFactor : NULL));
 
         ASSERT(uncompressedZoomFactor > 0.0f);
-        zoomFactorX = zoomFactorY = uncompressedZoomFactor;
 
         IFC(GetViewport(pDMContainer, pManipulatedElement, &pViewport));
 
@@ -12575,7 +12622,6 @@ CInputServices::BringIntoViewport(
     bool fCanManipulateElementsWithBringIntoViewport = false;
     bool fWasTouchConfigurationActivated = false;
     bool fWasNonTouchConfigurationActivated = false;
-    bool fWasPrimaryContentLayoutRefreshedAfterCompletion = false;
     bool fContentOffsetChanged = false;
     XDMViewportStatus currentStatus = XcpDMViewportBuilding;
     XDMViewportStatus newStatus = XcpDMViewportBuilding;
@@ -12686,11 +12732,6 @@ CInputServices::BringIntoViewport(
             fWasTouchConfigurationActivated = pViewport->GetIsTouchConfigurationActivated();
             fWasNonTouchConfigurationActivated = pViewport->GetIsNonTouchConfigurationActivated();
         }
-
-        // IsPrimaryContentLayoutRefreshedAfterCompletion needs to be evaluated here, before a potential call to
-        // CUIDMContainer.GetManipulationPrimaryContent which may cause a re-layout of the manipulated element.
-        // That would require an update of the translation adjustments for the compositor's consumption.
-        fWasPrimaryContentLayoutRefreshedAfterCompletion = false;
 
         bool cancelOperation = false;
 
@@ -13022,6 +13063,9 @@ CInputServices::BringIntoViewport(
                     pViewport->SetIsCompletedStateSkipped(TRUE);
                     break;
                 }
+                case ManipulationStarted:
+                case ConstantVelocityScrollStarted:
+                    break;
                 }
             }
 
@@ -14320,6 +14364,7 @@ CInputServices::UpdateManipulationOverpanModes(
     CUIElement* pManipulatedElement = NULL;
     CUIDMContainer* pDirectManipulationContainer = NULL;
     CUIElement* pDMContainer = NULL;
+    float scale;
 
     ASSERT(pViewport);
 
@@ -14344,7 +14389,7 @@ CInputServices::UpdateManipulationOverpanModes(
         &horizontalOverpanMode /*pHorizontalOverpanMode*/,
         &verticalOverpanMode /*pVerticalOverpanMode*/));
 
-    const auto scale = RootScale::GetRasterizationScaleForElement(pManipulatedElement);
+    scale = RootScale::GetRasterizationScaleForElement(pManipulatedElement);
     IFC(pDirectManipulationService->ApplyOverpanModes(
         pViewport,
         horizontalOverpanMode,
