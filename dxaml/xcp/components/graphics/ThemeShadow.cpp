@@ -109,6 +109,9 @@ _Check_return_ HRESULT CThemeShadow::SetValue(_In_ const SetValueParams& args)
             weakCollection->DisallowAncestorsInCollection();
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(CShadow::SetValue(args));
