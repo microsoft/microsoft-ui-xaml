@@ -87,6 +87,26 @@ internal static class GraphicsCaptureIntegration
             Expect(otherEvents == 0 && unrelatedIds == 0, "Composition capture must exclude other processes and unrelated event IDs.");
             Expect(OfflineEtlSource.ListProcesses(path).Processes.Count == 0,
                 "Composition-only processes must not be advertised as XAML applications.");
+            foreach (var json in new[] { false, true })
+            {
+                using var processOutput = new StringWriter();
+                using var processError = new StringWriter();
+                string[] command = json ? ["processes", path, "--json"] : ["processes", path];
+                Expect(CliApplication.Run(command, processOutput, processError, CancellationToken.None) == 0,
+                    $"The CLI must read the composition-only trace: {processError}");
+                if (json)
+                {
+                    using var document = System.Text.Json.JsonDocument.Parse(processOutput.ToString());
+                    Expect(document.RootElement.GetProperty("Processes").GetArrayLength() == 0,
+                        "CLI JSON must not list composition-only processes as XAML processes.");
+                }
+                else
+                {
+                    Expect(!processOutput.ToString().Split('\n').Any(line =>
+                        int.TryParse(line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), out _)),
+                        "The CLI must not list composition-only processes as XAML processes.");
+                }
+            }
 
             using (var writer = SessionWriter.Create(storedPath,
                 new(Environment.ProcessId, "CompositionCaptureIntegration", null, Stopwatch.Frequency, null, SessionCoverage.Trace)))

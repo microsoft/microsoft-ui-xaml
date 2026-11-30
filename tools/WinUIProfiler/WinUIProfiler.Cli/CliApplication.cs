@@ -483,7 +483,8 @@ internal static partial class CliApplication
         var launcherProcessId = options.IsSessionFile ? SessionFile.ReadInfo(options.InputPath).LauncherProcessId : null;
         var selected = counts
             .Where(entry => options.IsSessionFile || entry.Value.Sum() > entry.Value[(int)XamlProvider.DxgKrnl] +
-                entry.Value[(int)XamlProvider.Direct3D11] + entry.Value[(int)XamlProvider.Win32k] + entry.Value[(int)XamlProvider.Marker])
+                entry.Value[(int)XamlProvider.Direct3D11] + entry.Value[(int)XamlProvider.DirectComposition] +
+                entry.Value[(int)XamlProvider.Win32k] + entry.Value[(int)XamlProvider.Marker])
             .OrderByDescending(entry => entry.Value.Sum()).ToList();
         if (options.Json)
         {

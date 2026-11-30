@@ -83,6 +83,7 @@ internal static class SessionSchema
         CREATE INDEX FrameContents ON FrameEvents (FrameId);
         -- The events the InterestingRows view reads, found by type instead of a scan of every event.
         CREATE INDEX EventsByType ON Events (TypeId);
+        CREATE INDEX EventsByThreadTime ON Events (ThreadId, Qpc, Seq);
         CREATE TABLE GraphicsObjects (
             GraphicsObjectId INTEGER PRIMARY KEY,
             Kind TEXT NOT NULL,        -- Device, Buffer, Texture1D/2D/3D, DeviceAllocation, AdapterAllocation or CompositionResource
@@ -523,21 +524,20 @@ internal static class SessionSchema
             SELECT *, LAG(Qpc) OVER (PARTITION BY ThreadId ORDER BY Qpc, Seq) AS PreviousQpc,
                 LAG(Seq) OVER (PARTITION BY ThreadId ORDER BY Qpc, Seq) AS PreviousSeq
             FROM WinUICompositionCreations),
-        Native AS MATERIALIZED (
-            SELECT g.GraphicsObjectId, e.Seq, e.Qpc, e.ThreadId, g.EndQpc
-            FROM GraphicsObjects g JOIN GraphicsObjectEvents ge ON ge.GraphicsObjectId = g.GraphicsObjectId
-                AND ge.Role = 'Start'
-            JOIN Events e ON e.Seq = ge.Seq
-            WHERE g.Kind = 'CompositionResource'),
         Candidates AS (
-            SELECT w.Seq AS WinUISeq, n.GraphicsObjectId AS NativeResourceId, n.Seq AS NativeCreationSeq, n.Qpc AS NativeCreationQpc,
+            SELECT w.Seq AS WinUISeq, g.GraphicsObjectId AS NativeResourceId, n.Seq AS NativeCreationSeq, n.Qpc AS NativeCreationQpc,
                 (w.Qpc - n.Qpc) * 1000.0 / s.QpcFrequency AS GapMs
-            FROM WinUI w JOIN Native n ON n.ThreadId = w.ThreadId CROSS JOIN SessionInfo s
+            -- CROSS JOIN keeps the indexed thread/time seek ahead of native identity lookup.
+            FROM WinUI w CROSS JOIN SessionInfo s
+            CROSS JOIN Events n ON n.ThreadId = w.ThreadId
+                AND n.Qpc BETWEEN w.Qpc - s.QpcFrequency / 1000 AND w.Qpc
+            CROSS JOIN GraphicsObjectEvents ge ON ge.Seq = n.Seq AND ge.Role = 'Start'
+            CROSS JOIN GraphicsObjects g ON g.GraphicsObjectId = ge.GraphicsObjectId AND g.Kind = 'CompositionResource'
             WHERE (n.Qpc < w.Qpc OR (n.Qpc = w.Qpc AND n.Seq < w.Seq))
                 AND (w.PreviousQpc IS NULL OR n.Qpc > w.PreviousQpc OR
                     (n.Qpc = w.PreviousQpc AND n.Seq > w.PreviousSeq))
                 AND (w.Qpc - n.Qpc) * 1000.0 / s.QpcFrequency <= 1.0
-                AND (n.EndQpc IS NULL OR w.Qpc <= n.EndQpc))
+                AND (g.EndQpc IS NULL OR w.Qpc <= g.EndQpc))
         SELECT *, ROW_NUMBER() OVER (PARTITION BY WinUISeq ORDER BY NativeCreationQpc DESC, NativeCreationSeq DESC) AS CandidateRank,
             COUNT(*) OVER (PARTITION BY WinUISeq) AS CandidateCount
         FROM Candidates;

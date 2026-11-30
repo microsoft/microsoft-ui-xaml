@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
@@ -54,6 +55,8 @@ internal static class GraphicsIndexTests
     {
         CompositionLifetimes();
         CompositionSequenceCandidates();
+        CompositionCandidateBoundaries();
+        CompositionCandidateScaling();
         CompositionRetention();
         CompositionSnapshots();
     }
@@ -1871,6 +1874,70 @@ internal static class GraphicsIndexTests
                 "Sequence candidates use event-clock order, not an assumption that provider arrivals were already ordered.");
         });
         Console.WriteLine("Passed: WinUI/native sequence attribution distinguishes inferred, ambiguous and unattributed observations.");
+    }
+
+    private static void CompositionCandidateBoundaries()
+    {
+        foreach (var frequency in new[] { 1_000_000L, 1_000_999L })
+        {
+            WithRecording(
+            [
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device, 1, 2) with { TimestampQpc = 10_000 },
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 1, 2, 2) with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 2, 3, 2) with { TimestampQpc = 9_999 },
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 3, 4, 2) with { TimestampQpc = 11_000 },
+                WinUIComposition() with { TimestampQpc = 12_000 },
+                NativeComposition(1, Device + 4, 5, 2) with { TimestampQpc = 12_999 },
+                WinUIComposition() with { TimestampQpc = 14_000 }
+            ], connection =>
+            {
+                Sql.Execute(connection, "UPDATE SessionInfo SET QpcFrequency = $frequency", null, ("$frequency", frequency));
+                Expect(SessionFile.ReadComposition(connection.DataSource).WinUICreations is
+                [
+                    { Correlation: "InferredSequence", CreationSeq: 5 },
+                    { Correlation: "InferredSequence", CreationSeq: 2 },
+                    { Correlation: "InferredSequence", CreationSeq: 4 },
+                    { Correlation: "InferredSequence", CreationSeq: 7 },
+                    { Correlation: "Unattributed" }
+                ], "Candidate time bounds must preserve same-QPC sequence ordering and the inclusive 1 ms window, without rounding it up.");
+            });
+        }
+        Console.WriteLine("Passed: composition candidate range boundaries preserve timestamp ties and fractional QPC frequencies.");
+    }
+
+    private static void CompositionCandidateScaling()
+    {
+        const int creations = 10_000;
+        var events = new List<ProfilerEvent>(creations * 2);
+        for (var index = 0; index < creations; index++)
+        {
+            var qpc = 1_000L + index * 2_000L;
+            events.Add(NativeComposition(1, Device + (ulong)index, (uint)index + 1, 2) with { TimestampQpc = qpc });
+            events.Add(WinUIComposition() with { TimestampQpc = qpc + 100 });
+        }
+        WithRecording(events, connection =>
+        {
+            var watch = Stopwatch.StartNew();
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            watch.Stop();
+            Expect(recording.NativeLifetimes.Count == creations && recording.WinUICreations.Count == creations &&
+                recording.WinUICreations.All(row => row is { Correlation: "InferredSequence", CandidateCount: 1 } &&
+                    row.CreationSeq == row.WinUISeq - 1),
+                "A large same-thread recording must preserve each counter's unique native creation.");
+            Console.WriteLine($"Composition read: {creations * 2:N0} events in {watch.Elapsed.TotalMilliseconds:N0} ms.");
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "EXPLAIN QUERY PLAN SELECT * FROM WinUICompositionLifetimes";
+            using var reader = command.ExecuteReader();
+            var plan = new List<string>();
+            while (reader.Read()) plan.Add(reader.GetString(3));
+            Expect(plan.Any(detail => detail.Contains("ThreadId=? AND Qpc>? AND Qpc<?", StringComparison.Ordinal)),
+                "Composition candidates must seek both timestamp bounds, not compare every same-thread pair: " + string.Join("; ", plan));
+        });
+        Console.WriteLine("Passed: composition candidate lookup seeks the same-thread timestamp window in a 20,000-event recording.");
     }
 
     private static void CompositionRetention()
