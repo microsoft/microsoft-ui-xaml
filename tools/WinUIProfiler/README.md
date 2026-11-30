@@ -72,6 +72,10 @@ Tools) with MSBuild and the x64 and ARM64 C++ build tools, Windows SDK
 standalone build boundary and does not require a WinUI product build or product
 initialization.
 
+On Windows, profiler projects use your existing `%APPDATA%\NuGet\NuGet.Config`, including
+configured proxy feeds, when that file is present. CI and internal builds can
+override it with `-p:RestoreConfigFile=<path>`.
+
 `scripts\Install-Prerequisites.ps1` checks these and lists the missing ones.
 When you approve, it installs them all and asks for administrator rights once:
 the .NET SDK and Git with winget, and the C++ build tools and Windows SDK with
