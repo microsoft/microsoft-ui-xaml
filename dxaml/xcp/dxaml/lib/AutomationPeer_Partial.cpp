@@ -1797,7 +1797,6 @@ _Check_return_ HRESULT AutomationPeer::UIATextRangeInvoke(
     xaml_automation::Provider::IIRawElementProviderSimple* pRawElementProvider = NULL;
     DependencyObject* pPatternObject = NULL;
     wrl_wrappers::HString strValue;
-    LPCWSTR psTextTemp = NULL;
     XUINT32 pcTextTemp = 0;
     XINT32 iAttributeValue = -1;
     DOUBLE* pDoubleArray = NULL;
@@ -2192,7 +2191,7 @@ _Check_return_ HRESULT AutomationPeer::UIATextRangeInvoke(
                     IFC(ErrorHelper::OriginateError(AgError(UIA_GETTEXT_OUTOFRANGE_LENGTH)));
                 }
                 IFC(pTextRangeProvider->GetText(pValueParams[0].m_iValue, strValue.GetAddressOf()));
-                psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                 if(pValueParams[0].m_iValue != -1)
                 {
                     pcTextTemp = MIN(static_cast<UINT>(pValueParams[0].m_iValue), pcTextTemp);
@@ -2312,7 +2311,6 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
     INT iValue = 0;
     DOUBLE dValue = 0.0;
     BOOLEAN bValue = FALSE;
-    LPCWSTR psTextTemp = NULL;
     XUINT32 pcTextTemp = 0;
     UINT nLength = 0;
     INT* pIntArray = NULL;
@@ -2392,7 +2390,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
     // Assign CValue parameters
     pValueParams = (Automation::CValue*)pvParams;
 
-    switch (ePatternInterface)
+    switch (static_cast<xaml_automation_peers::PatternInterface>(ePatternInterface))
     {
         case xaml_automation_peers::PatternInterface_Invoke:
             IFC(ctl::do_query_interface(pInvokeProvider, pTargetAsIInspectable));
@@ -2461,7 +2459,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
                         break;
                     case 2:
                         IFC(pValueProvider->get_Value(strValue.GetAddressOf()));
-                        psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                        static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                         IFC(BoxValueHelper(pReturnVal, (INT)pcTextTemp));
                         break;
                     case 3:
@@ -2569,7 +2567,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
                         break;
                     case 3:
                         IFC(pMultipleViewProvider->GetViewName((&pValueParams[0])->m_iValue, strValue.GetAddressOf()));
-                        psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                        static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                         IFC(BoxValueHelper(pReturnVal, (INT)pcTextTemp));
                         break;
                     case 4:
@@ -3252,7 +3250,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
                         break;
                     case 1:
                         IFC(pAnnotationProvider->get_AnnotationTypeName(strValue.GetAddressOf()));
-                        psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                        static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                         IFC(BoxValueHelper(pReturnVal, (INT)pcTextTemp));
                         break;
                     case 2:
@@ -3261,7 +3259,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
                         break;
                     case 3:
                         IFC(pAnnotationProvider->get_Author(strValue.GetAddressOf()));
-                        psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                        static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                         IFC(BoxValueHelper(pReturnVal, (INT)pcTextTemp));
                         break;
                     case 4:
@@ -3270,7 +3268,7 @@ _Check_return_ HRESULT AutomationPeer::UIAPatternInvoke(
                         break;
                     case 5:
                         IFC(pAnnotationProvider->get_DateTime(strValue.GetAddressOf()));
-                        psTextTemp = strValue.GetRawBuffer(&pcTextTemp);
+                        static_cast<void>(strValue.GetRawBuffer(&pcTextTemp));
                         IFC(BoxValueHelper(pReturnVal, (INT)pcTextTemp));
                         break;
                     case 6:
@@ -3833,6 +3831,8 @@ _Check_return_ HRESULT AutomationPeer::GetPropertyValueFromCValue(_In_ UIAXcp::A
         case AutomationPropertiesEnum::IsSelectedProperty:
             IFC(DirectUI::PropertyValue::CreateFromBoolean(!!value.m_nValue, &pInspectable));
             break;
+        default:
+            break;
     }
     *ppInspectable = pInspectable;
     pInspectable = NULL;
@@ -4079,6 +4079,8 @@ _Check_return_ HRESULT AutomationPeer::GetAutomationPeerDOValueFromIterable(
             break;
         case UIAXcp::APFlowsFromProperty:
             IFC_RETURN(spTargetAsAutomationPeer->GetFlowsFromCoreProtected(&spAutomationPeerIterable));
+            break;
+        default:
             break;
     }
 
