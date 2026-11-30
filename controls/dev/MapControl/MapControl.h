@@ -25,7 +25,7 @@ public:
     void OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
 
     winrt::IAsyncAction LayerElementsChanged(const winrt::MapElementsLayer& layer, winrt::IVector<winrt::MapElement> elements, const winrt::Collections::IVectorChangedEventArgs& args, winrt::hstring elementId);
-    winrt::fire_and_forget MapControl::UpdateMapIcon(winrt::Geopoint mapIconPoint, winrt::hstring pointId, winrt::hstring layerId);
+    winrt::fire_and_forget UpdateMapIcon(winrt::Geopoint mapIconPoint, winrt::hstring pointId, winrt::hstring layerId);
 
 private:
 
@@ -35,7 +35,7 @@ private:
     winrt::fire_and_forget SetUpWebView();
     winrt::fire_and_forget OnLayerAdded(const winrt::MapElementsLayer layer);
     winrt::IAsyncOperation<winrt::hstring> AddMapIcon(winrt::MapIcon mapIcon, winrt::hstring layerId);
-    winrt::IAsyncOperation<winrt::CoreWebView2> MapControl::GetCoreWebView2();
+    winrt::IAsyncOperation<winrt::CoreWebView2> GetCoreWebView2();
     winrt::fire_and_forget RemoveMapIcon(winrt::hstring pointId, winrt::hstring layerId);
     winrt::fire_and_forget ClearLayer(winrt::hstring layerId);
     winrt::fire_and_forget ResetLayerCollection();
