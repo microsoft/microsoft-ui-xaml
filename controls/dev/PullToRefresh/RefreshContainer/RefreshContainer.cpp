@@ -122,7 +122,7 @@ void RefreshContainer::OnPropertyChanged(const winrt::DependencyPropertyChangedE
 
 void RefreshContainer::OnRefreshVisualizerChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(*this, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(*this, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, winrt::get_abi(args.OldValue()), winrt::get_abi(args.NewValue()));
     if (m_refreshVisualizer && m_refreshVisualizerSizeChangedToken.value != 0)
     {
         m_refreshVisualizer.get().SizeChanged(m_refreshVisualizerSizeChangedToken);
@@ -153,7 +153,13 @@ void RefreshContainer::OnRefreshVisualizerChangedImpl()
 
 void RefreshContainer::OnPullDirectionChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(*this, TRACE_MSG_METH_INT_INT, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(
+        *this,
+        TRACE_MSG_METH_INT_INT,
+        METH_NAME,
+        this,
+        winrt::unbox_value<winrt::RefreshPullDirection>(args.OldValue()),
+        winrt::unbox_value<winrt::RefreshPullDirection>(args.NewValue()));
     m_refreshPullDirection = PullDirection();
     OnPullDirectionChangedImpl();
 }
@@ -367,7 +373,7 @@ winrt::IRefreshInfoProviderAdapter RefreshContainer::RefreshInfoProviderAdapter(
 
 void RefreshContainer::RefreshInfoProviderAdapter(winrt::IRefreshInfoProviderAdapter const& value)
 {
-    PTR_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    PTR_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
     m_refreshInfoProviderAdapter.set(value);
     m_hasDefaultRefreshInfoProviderAdapter = false;
     OnRefreshInfoProviderAdapterChanged();
