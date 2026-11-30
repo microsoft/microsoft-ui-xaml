@@ -21,6 +21,7 @@ This type of crash might manifest as a crash in your app, usually with a functio
 
 In [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/), use
 `.dump /ma <filename>` to save a full memory dump to the specified file when the crash happens.
+
 * If the crash happens sometime after app launch, then you can launch the app, attach to the app with WinDbg, and then do the repro steps to hit the crash.
 * If the crash happens on launch, then WinDbg is recommended, since it contains a "Launch app package"
   option in "Start Debugging" which can launch and debug UWP and packaged apps from launch.
@@ -86,22 +87,20 @@ If you hit any issues, try running these commands and then re-run the commands a
 the command-line debugger, `cdb.exe`.
 
 `!xamltriage` prints the HRESULT and saved callstack for each stowed exception, and the error
-message and nested exception information when available.  For managed exceptions, it can also show
-the original managed callstack through the debugger's SOS extension.  For example, an unhandled
+message and nested exception information when available. For managed exceptions, it can also show
+the original managed callstack through the debugger's SOS extension. For example, an unhandled
 `InvalidOperationException` in a WinUI `DispatcherTimer.Tick` handler can report HRESULT
 `0x80131509`, the exception message, and the handler's name, even though the direct crash stack
-ends in XAML's fail-fast handling.  An HRESULT may be shown as `<Unable to get error code text>`;
+ends in XAML's fail-fast handling. An HRESULT may be shown as `<Unable to get error code text>`;
 the numeric code, message, and callstack are still useful.
 
 The extension automatically prints the stacks only on the first invocation. Run `!xamltriage 5` to
 print up to five stacks again (or choose another count).
 
 If the extension reports that `combase.dll` symbols are unavailable, check `.sympath` and run
-`.reload /f combase.dll`.  Matching Windows symbols are required to read the stowed-exception
-structures; matching XAML symbols enable additional XAML details.  Some prerelease Windows builds
-do not have symbols on the public server, so use a Windows build with publicly available symbols
-when reproducing the crash.  If the exception memory is unavailable, collect a full memory dump
-and retry.
+`.reload /f combase.dll`. Matching Windows symbols are required to read the stowed-exception
+structures; matching XAML symbols enable additional XAML details. If the exception memory is
+unavailable, collect a full memory dump and retry.
 
 Frequently there will be multiple stowed exceptions, with some at the end which got handled/ignored.
 Most commonly, the first stowed exception is the interesting one.
@@ -113,6 +112,7 @@ The error code shown with each stowed exception is also valuable, since that pro
 The `!xamltriage` command is primarily useful for stowed exception crashes. Here are some additional
 commands provided by the WinUI debugger extension which can be useful for any crash or even to
 provide more context on unexpected behavior in an app:
+
 * `!xamlstowed`: Similar to `!xamltriage`, this dumps the HRESULT and saved callstack for each
   exception XAML observed and stowed on the thread.
 * `!xamlthreads`: This shows all of the XAML threads in the debugged dump or process, which can be
