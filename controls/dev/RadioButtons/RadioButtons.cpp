@@ -181,6 +181,9 @@ void RadioButtons::OnChildPreviewKeyDown(const winrt::IInspectable&, const winrt
         }
         args.Handled(HandleEdgeCaseFocus(true, args.OriginalSource()));
         break;
+
+    default:
+        break;
     }
 }
 
