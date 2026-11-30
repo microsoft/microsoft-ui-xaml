@@ -16,9 +16,6 @@
 #include "TextDrawingContext.h"
 #include "D2DTextDrawingContext.h"
 
-template class CD2DRenderTarget<IPALPrintTarget>;
-template class CD2DRenderTarget<IPALAcceleratedRenderTarget>;
-
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -1466,3 +1463,6 @@ CClipLayerStack::Rect(
 
     return m_stack[index];
 }
+
+template class CD2DRenderTarget<IPALPrintTarget>;
+template class CD2DRenderTarget<IPALAcceleratedRenderTarget>;
