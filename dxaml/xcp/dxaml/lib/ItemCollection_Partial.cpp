@@ -147,13 +147,13 @@ ItemCollection::SetAt(
     _In_ IInspectable* item)
 {
     HRESULT hr = S_OK;
+    UINT size = 0;
 
     IFC(CheckReentrancy());
     //TODO: Report Error ItemCollection_NotSupportedReadOnlyCollection
     // Bug#95997
     IFCEXPECT(!ItemsSourceActive());
 
-    UINT size = 0;
     IFC(get_Size(&size));
     IFCEXPECTRC(index < size, E_BOUNDS);
 
@@ -198,13 +198,13 @@ IFACEMETHODIMP
 ItemCollection::RemoveAt(UINT index)
 {
     HRESULT hr = S_OK;
+    UINT size = 0;
 
     IFC(CheckReentrancy());
     //TODO: Report Error ItemCollection_NotSupportedReadOnlyCollection
     // Bug#95997
     IFCEXPECT(!ItemsSourceActive());
 
-    UINT size = 0;
     IFC(get_Size(&size));
     IFCEXPECTRC(index < size, E_BOUNDS);
 

@@ -184,6 +184,8 @@ _Check_return_ HRESULT ItemsPresenter::OnPropertyChanged2(_In_ const PropertyCha
             }
         }
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -759,6 +761,8 @@ IFACEMETHODIMP ItemsPresenter::OnApplyTemplate()
             hr = E_FAIL;
         }
         break;
+    default:
+        break;
     }
 
     if (E_FAIL == hr)
@@ -838,7 +842,6 @@ _Check_return_ HRESULT ItemsPresenter::CalculateArrangeRect(
 
     wf::Size startingSize = {};
     wf::Size sizeOfFirstVisibleChild = {};
-
     xaml::Thickness padding = {};
 
     DOUBLE offset = 0.0;
@@ -935,6 +938,7 @@ _Check_return_ HRESULT ItemsPresenter::CalculateArrangeRect(
         firstVisibleItemSize = isHorizontal ? sizeOfFirstVisibleChild.Width : sizeOfFirstVisibleChild.Height;
         offsetForTrailingPadding = -1 * DoubleUtil::Min(1, offset - innerPanelOffset - 2) * firstVisibleItemSize;
     }
+    (void)offsetForTrailingPadding;
 
     // see comment above on the modern panels.
     pPanelArrangeRect->Height = isPixelBasedPanel && !isHorizontal ? pFooterArrangeRect->Y - pPanelArrangeRect->Y : availableSize.Height;
