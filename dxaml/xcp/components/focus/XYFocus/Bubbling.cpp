@@ -194,6 +194,10 @@ KnownPropertyIndex XYFocusPrivate::GetXYFocusNavigationStrategyPropertyIndex(
             if (element->OfTypeByIndex<KnownTypeIndex::UIElement>()) { prop = KnownPropertyIndex::UIElement_XYFocusDownNavigationStrategy; }
             else if (IFocusable* ifocusable = CFocusableHelper::GetIFocusableForDO(element)) { prop = ifocusable->GetXYFocusDownNavigationStrategyPropertyIndex(); }
             break;
+        case DirectUI::FocusNavigationDirection::Next:
+        case DirectUI::FocusNavigationDirection::Previous:
+        case DirectUI::FocusNavigationDirection::None:
+            break;
     }
 
     return prop;

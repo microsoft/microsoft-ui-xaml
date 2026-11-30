@@ -32,6 +32,8 @@ DirectUI::FocusNavigationDirection FocusSelection::GetNavigationDirection(_In_ w
     case wsy::VirtualKey_Right:
         direction = DirectUI::FocusNavigationDirection::Right;
         break;
+    default:
+        break;
     }
 
     return direction;
