@@ -102,8 +102,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 retInfo.EndOpeningTag.Row = lineNumberInfo.EndLineNumber;
                 retInfo.EndOpeningTag.Col = lineNumberInfo.EndLinePosition - 2;
 
-                retInfo.EndClosingTag.Row = lineNumberInfo.EndLineNumber;
-                retInfo.EndClosingTag.Col = xamlLines[retInfo.EndClosingTag.Row - 1].IndexOf('>', retInfo.EndOpeningTag.Col - 1) + 1;
+                // XML permits whitespace, including newlines, between the end tag name and '>'.
+                for (int row = endLine; row < xamlLines.Length; row++)
+                {
+                    int col = xamlLines[row].IndexOf('>', row == endLine ? retInfo.EndOpeningTag.Col - 1 : 0);
+                    if (col >= 0)
+                    {
+                        retInfo.EndClosingTag.Row = row + 1;
+                        retInfo.EndClosingTag.Col = col + 1;
+                        break;
+                    }
+                }
+                System.Diagnostics.Debug.Assert(retInfo.EndClosingTag.Row != 0);
             }
             return retInfo;
         }

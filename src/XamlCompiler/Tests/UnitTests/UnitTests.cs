@@ -345,7 +345,8 @@ namespace UnitTests
                     <android:TextBlock Text='a > b'/>
                     <android:TextBlock Text=""a
                         /> b""/>
-                    <TextBlock/><android:StackPanel><Button/></android:StackPanel><Button/>
+                    <android:StackPanel><Button/></android:StackPanel
+                        ><TextBlock/><android:StackPanel><Button/></android:StackPanel><Button/>
                 </StackPanel>
             </Page>";
             var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
