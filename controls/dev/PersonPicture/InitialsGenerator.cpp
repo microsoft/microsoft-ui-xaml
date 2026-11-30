@@ -246,17 +246,43 @@ CharacterType InitialsGenerator::GetCharacterType(const wstring_view &str)
     // we don't need to count it as such because we won't be changing meaning
     // by truncating to one or two.
     CharacterType result = CharacterType::Other;
+    size_t codeUnitIndex = 0;
 
-    for (int i = 0; i < 3; i++)
+    for (int codePointIndex = 0; codePointIndex < 3 && codeUnitIndex < str.size(); codePointIndex++)
     {
         // Break on null character. 0xFEFF is a terminating character which appears as null.
-        if ((str.data()[i] == '\0') || (str.data()[i] == 0xFEFF))
+        std::uint32_t codePoint = str[codeUnitIndex++];
+        if ((codePoint == '\0') || (codePoint == 0xFEFF))
         {
             break;
         }
 
-        const wchar_t character = str.data()[i];
-        const CharacterType evaluationResult = GetCharacterType(character);
+        if ((codePoint >= 0xD800) && (codePoint <= 0xDBFF))
+        {
+            if (codeUnitIndex < str.size())
+            {
+                const std::uint32_t trailingSurrogate = str[codeUnitIndex];
+                if ((trailingSurrogate >= 0xDC00) && (trailingSurrogate <= 0xDFFF))
+                {
+                    codeUnitIndex++;
+                    codePoint = ((codePoint - 0xD800) << 10) + (trailingSurrogate - 0xDC00) + 0x10000;
+                }
+                else
+                {
+                    codePoint = 0;
+                }
+            }
+            else
+            {
+                codePoint = 0;
+            }
+        }
+        else if ((codePoint >= 0xDC00) && (codePoint <= 0xDFFF))
+        {
+            codePoint = 0;
+        }
+
+        const CharacterType evaluationResult = GetCharacterType(codePoint);
 
         // In mix-match scenarios, we'll want to follow this order of precedence:
         // Glyph > Symbolic > Roman
@@ -289,7 +315,7 @@ CharacterType InitialsGenerator::GetCharacterType(const wstring_view &str)
     return result;
 }
 
-CharacterType InitialsGenerator::GetCharacterType(wchar_t character)
+CharacterType InitialsGenerator::GetCharacterType(std::uint32_t codePoint)
 {
     // To ensure predictable behavior, we're currently operating on an allowed list of character sets.
     //
@@ -301,115 +327,115 @@ CharacterType InitialsGenerator::GetCharacterType(wchar_t character)
     // GLYPH
     //
     // IPA Extensions
-    if ((character >= 0x0250) && (character <= 0x02AF))
+    if ((codePoint >= 0x0250) && (codePoint <= 0x02AF))
     {
         return CharacterType::Glyph;
     }
 
     // Arabic
-    if ((character >= 0x0600) && (character <= 0x06FF))
+    if ((codePoint >= 0x0600) && (codePoint <= 0x06FF))
     {
         return CharacterType::Glyph;
     }
 
     // Arabic Supplement
-    if ((character >= 0x0750) && (character <= 0x077F))
+    if ((codePoint >= 0x0750) && (codePoint <= 0x077F))
     {
         return CharacterType::Glyph;
     }
 
     // Arabic Extended-A
-    if ((character >= 0x08A0) && (character <= 0x08FF))
+    if ((codePoint >= 0x08A0) && (codePoint <= 0x08FF))
     {
         return CharacterType::Glyph;
     }
 
     // Arabic Presentation Forms-A
-    if ((character >= 0xFB50) && (character <= 0xFDFF))
+    if ((codePoint >= 0xFB50) && (codePoint <= 0xFDFF))
     {
         return CharacterType::Glyph;
     }
 
     // Arabic Presentation Forms-B
-    if ((character >= 0xFE70) && (character <= 0xFEFF))
+    if ((codePoint >= 0xFE70) && (codePoint <= 0xFEFF))
     {
         return CharacterType::Glyph;
     }
 
     // Devanagari
-    if ((character >= 0x0900) && (character <= 0x097F))
+    if ((codePoint >= 0x0900) && (codePoint <= 0x097F))
     {
         return CharacterType::Glyph;
     }
 
     // Devanagari Extended
-    if ((character >= 0xA8E0) && (character <= 0xA8FF))
+    if ((codePoint >= 0xA8E0) && (codePoint <= 0xA8FF))
     {
         return CharacterType::Glyph;
     }
 
     // Bangla
-    if ((character >= 0x0980) && (character <= 0x09FF))
+    if ((codePoint >= 0x0980) && (codePoint <= 0x09FF))
     {
         return CharacterType::Glyph;
     }
 
     // Gurmukhi
-    if ((character >= 0x0A00) && (character <= 0x0A7F))
+    if ((codePoint >= 0x0A00) && (codePoint <= 0x0A7F))
     {
         return CharacterType::Glyph;
     }
 
     // Gujarati
-    if ((character >= 0x0A80) && (character <= 0x0AFF))
+    if ((codePoint >= 0x0A80) && (codePoint <= 0x0AFF))
     {
         return CharacterType::Glyph;
     }
 
     // Odia
-    if ((character >= 0x0B00) && (character <= 0x0B7F))
+    if ((codePoint >= 0x0B00) && (codePoint <= 0x0B7F))
     {
         return CharacterType::Glyph;
     }
 
     // Tamil
-    if ((character >= 0x0B80) && (character <= 0x0BFF))
+    if ((codePoint >= 0x0B80) && (codePoint <= 0x0BFF))
     {
         return CharacterType::Glyph;
     }
 
     // Telugu
-    if ((character >= 0x0C00) && (character <= 0x0C7F))
+    if ((codePoint >= 0x0C00) && (codePoint <= 0x0C7F))
     {
         return CharacterType::Glyph;
     }
 
     // Kannada
-    if ((character >= 0x0C80) && (character <= 0x0CFF))
+    if ((codePoint >= 0x0C80) && (codePoint <= 0x0CFF))
     {
         return CharacterType::Glyph;
     }
 
     // Malayalam
-    if ((character >= 0x0D00) && (character <= 0x0D7F))
+    if ((codePoint >= 0x0D00) && (codePoint <= 0x0D7F))
     {
         return CharacterType::Glyph;
     }
 
     // Sinhala
-    if ((character >= 0x0D80) && (character <= 0x0DFF))
+    if ((codePoint >= 0x0D80) && (codePoint <= 0x0DFF))
     {
         return CharacterType::Glyph;
     }
 
     // Thai
-    if ((character >= 0x0E00) && (character <= 0x0E7F))
+    if ((codePoint >= 0x0E00) && (codePoint <= 0x0E7F))
     {
         return CharacterType::Glyph;
     }
 
     // Lao
-    if ((character >= 0x0E80) && (character <= 0x0EFF))
+    if ((codePoint >= 0x0E80) && (codePoint <= 0x0EFF))
     {
         return CharacterType::Glyph;
     }
@@ -417,97 +443,97 @@ CharacterType InitialsGenerator::GetCharacterType(wchar_t character)
     // SYMBOLIC
     //
     // CJK Unified Ideographs
-    if ((character >= 0x4E00) && (character <= 0x9FFF))
+    if ((codePoint >= 0x4E00) && (codePoint <= 0x9FFF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Unified Ideographs Extension 
-    if ((character >= 0x3400) && (character <= 0x4DBF))
+    if ((codePoint >= 0x3400) && (codePoint <= 0x4DBF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Unified Ideographs Extension B
-    if ((character >= 0x20000) && (character <= 0x2A6DF))
+    if ((codePoint >= 0x20000) && (codePoint <= 0x2A6DF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Unified Ideographs Extension C
-    if ((character >= 0x2A700) && (character <= 0x2B73F))
+    if ((codePoint >= 0x2A700) && (codePoint <= 0x2B73F))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Unified Ideographs Extension D
-    if ((character >= 0x2B740) && (character <= 0x2B81F))
+    if ((codePoint >= 0x2B740) && (codePoint <= 0x2B81F))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Radicals Supplement
-    if ((character >= 0x2E80) && (character <= 0x2EFF))
+    if ((codePoint >= 0x2E80) && (codePoint <= 0x2EFF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Symbols and Punctuation
-    if ((character >= 0x3000) && (character <= 0x303F))
+    if ((codePoint >= 0x3000) && (codePoint <= 0x303F))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Strokes
-    if ((character >= 0x31C0) && (character <= 0x31EF))
+    if ((codePoint >= 0x31C0) && (codePoint <= 0x31EF))
     {
         return CharacterType::Symbolic;
     }
 
     // Enclosed CJK Letters and Months
-    if ((character >= 0x3200) && (character <= 0x32FF))
+    if ((codePoint >= 0x3200) && (codePoint <= 0x32FF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Compatibility
-    if ((character >= 0x3300) && (character <= 0x33FF))
+    if ((codePoint >= 0x3300) && (codePoint <= 0x33FF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Compatibility Ideographs
-    if ((character >= 0xF900) && (character <= 0xFAFF))
+    if ((codePoint >= 0xF900) && (codePoint <= 0xFAFF))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Compatibility Forms
-    if ((character >= 0xFE30) && (character <= 0xFE4F))
+    if ((codePoint >= 0xFE30) && (codePoint <= 0xFE4F))
     {
         return CharacterType::Symbolic;
     }
 
     // CJK Compatibility Ideographs Supplement
-    if ((character >= 0x2F800) && (character <= 0x2FA1F))
+    if ((codePoint >= 0x2F800) && (codePoint <= 0x2FA1F))
     {
         return CharacterType::Symbolic;
     }
 
     // Greek and Coptic
-    if ((character >= 0x0370) && (character <= 0x03FF))
+    if ((codePoint >= 0x0370) && (codePoint <= 0x03FF))
     {
         return CharacterType::Symbolic;
     }
 
     // Hebrew
-    if ((character >= 0x0590) && (character <= 0x05FF))
+    if ((codePoint >= 0x0590) && (codePoint <= 0x05FF))
     {
         return CharacterType::Symbolic;
     }
 
     // Armenian
-    if ((character >= 0x0530) && (character <= 0x058F))
+    if ((codePoint >= 0x0530) && (codePoint <= 0x058F))
     {
         return CharacterType::Symbolic;
     }
@@ -515,67 +541,67 @@ CharacterType InitialsGenerator::GetCharacterType(wchar_t character)
     // LATIN
     //
     // Basic Latin
-    if ((character > 0x0000) && (character <= 0x007F))
+    if ((codePoint > 0x0000) && (codePoint <= 0x007F))
     {
         return CharacterType::Standard;
     }
 
     // Latin-1 Supplement
-    if ((character >= 0x0080) && (character <= 0x00FF))
+    if ((codePoint >= 0x0080) && (codePoint <= 0x00FF))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended-A
-    if ((character >= 0x0100) && (character <= 0x017F))
+    if ((codePoint >= 0x0100) && (codePoint <= 0x017F))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended-B
-    if ((character >= 0x0180) && (character <= 0x024F))
+    if ((codePoint >= 0x0180) && (codePoint <= 0x024F))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended-C
-    if ((character >= 0x2C60) && (character <= 0x2C7F))
+    if ((codePoint >= 0x2C60) && (codePoint <= 0x2C7F))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended-D
-    if ((character >= 0xA720) && (character <= 0xA7FF))
+    if ((codePoint >= 0xA720) && (codePoint <= 0xA7FF))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended-E
-    if ((character >= 0xAB30) && (character <= 0xAB6F))
+    if ((codePoint >= 0xAB30) && (codePoint <= 0xAB6F))
     {
         return CharacterType::Standard;
     }
 
     // Latin Extended Additional
-    if ((character >= 0x1E00) && (character <= 0x1EFF))
+    if ((codePoint >= 0x1E00) && (codePoint <= 0x1EFF))
     {
         return CharacterType::Standard;
     }
 
     // Cyrillic
-    if ((character >= 0x0400) && (character <= 0x04FF))
+    if ((codePoint >= 0x0400) && (codePoint <= 0x04FF))
     {
         return CharacterType::Standard;
     }
 
     // Cyrillic Supplement
-    if ((character >= 0x0500) && (character <= 0x052F))
+    if ((codePoint >= 0x0500) && (codePoint <= 0x052F))
     {
         return CharacterType::Standard;
     }
 
     // Combining Diacritical Marks
-    if ((character >= 0x0300) && (character <= 0x036F))
+    if ((codePoint >= 0x0300) && (codePoint <= 0x036F))
     {
         return CharacterType::Standard;
     }

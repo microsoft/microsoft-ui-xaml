@@ -81,7 +81,7 @@ private:
         std::shared_ptr<winrt::IRandomAccessStreamReference> thumbStreamReference,
         std::function<void(winrt::BitmapImage)> completedFunction);
 
-    winrt::hstring PersonPicture::GetLocalizedPluralBadgeItemStringResource(unsigned int numericValue);
+    winrt::hstring GetLocalizedPluralBadgeItemStringResource(unsigned int numericValue);
 
     /// <summary>
     /// XAML Element for the first TextBlock matching x:Name of InitialsTextBlock.
