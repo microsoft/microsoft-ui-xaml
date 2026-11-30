@@ -676,7 +676,8 @@ namespace WindowPlacementApp
                 $"Dpi={d.Dpi}",
                 $"State={d.State}",
                 $"PresenterKind={d.PresenterKind}",
-                $"Device={d.DeviceName}");
+                $"Device={d.DeviceName}",
+                $"VirtualDesktopId={d.VirtualDesktopId}");
         }
 
         private static string Describe(DisplayArea area)
@@ -695,7 +696,7 @@ namespace WindowPlacementApp
             int dx = d.WorkArea.Width;
             RectInt32 Shift(RectInt32 r) => (r.Width == 0 && r.Height == 0) ? r : new RectInt32(r.X + dx, r.Y, r.Width, r.Height);
             RectInt32 normalRect = Shift(d.NormalRect);
-            var details = AppWindowPlacementDetails.Create(normalRect);
+            var details = new AppWindowPlacementDetails();
             details.NormalRect = normalRect;
             details.WorkArea = Shift(d.WorkArea);
             details.Dpi = d.Dpi;
@@ -703,6 +704,7 @@ namespace WindowPlacementApp
             details.PresenterKind = d.PresenterKind;
             details.SnappedRect = Shift(d.SnappedRect);
             details.DeviceName = @"\\.\FAKEDISPLAY9";
+            details.VirtualDesktopId = d.VirtualDesktopId;
             return details;
         }
 

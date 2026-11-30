@@ -10,8 +10,8 @@ AppWindow prototype build; a released AppWindow package alone is not sufficient.
 The examples retain A14: mutable detached Details, ApplyPlacement with required reason and null
 support, and reason-aware Activate. The prototype
 projection is required: the stock experimental projection does not have this surface.
-Historical coverage references remain below; fresh A18-A21 checks are recorded separately.
-Neither proves execution of every revised example or the complete scenario table.
+Historical coverage references remain below; fresh A22-A24 checks are recorded separately.
+Focused coverage does not prove execution of every revised example or the complete scenario table.
 
 A15 (selected 2026-11-29) retains ordinary Win32/WinUI presentation. Apply prepares
 placement without showing or activating the window; Behavior restricts that operation.
@@ -24,7 +24,6 @@ records the accepted decision. Bridge removal and feasible fresh validation are 
 the coverage limits below remain.
 A22 below revises presentation specifically for Activate(AppRestart); the A15 evidence
 does not validate that new exception.
-Changes remain uncommitted and unpushed.
 
 A16 selects nullable-return TryCreateCascadedFrom (2026-11-29), replacing the throwing
 factory for normal source races/ineligibility. Implementation and feasible fresh validation
@@ -79,8 +78,8 @@ factory with parameterless construction. Earlier A21 evidence and remaining limi
 [implementation notes](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md).
 
 A22 selects optional desktop identity and non-activating restart presentation
-(2026-11-30). Implementation and fresh verification are pending; earlier passing runs
-do not establish this contract:
+(2026-11-30). Matched implementation and focused native/packaged checks pass; earlier
+runs do not establish this contract:
 
 - Details adds mutable Windows.Foundation.IReference<Guid> VirtualDesktopId (`Guid?` in C#).
   Guid.Empty normalizes to null; A24 default construction initializes null. Copies and display
@@ -100,7 +99,8 @@ do not establish this contract:
   later Activate() retains ordinary behavior.
 - Current-desktop cascade eligibility and cascade-first discovery remain unchanged.
   Process/session restart orchestration and the broader A17 error policy remain open.
-  Hidden-before-first-show movement and both PlacementEx paths need fresh verification.
+  Fresh fallback Windows 17763 checks verify pre-show desktop requests after first
+  presentation. Hidden membership readback and modern geometry-path coverage are not established.
 
 A23 selects PlacementReason.NoReasonAdjustment = 3 (2026-11-30), not the default.
 Normal remains 0 and is supplied by parameterless Activate(). NoReasonAdjustment
@@ -109,8 +109,8 @@ AppRestart during Apply. Validation, final Behavior restrictions, display/DPI fi
 capture fidelity limits still apply. WinUI Activate(NoReasonAdjustment) instead retains
 ordinary presentation/activation. Existing first-automatic-placement eligibility remains;
 it adds no automatic load/cascade in Manual/SaveOnClose or AppLaunch-style explicit
-baseline preparation, and later calls do not replay Apply. Implementation/verification
-are pending; old numeric-3 rejection results describe the earlier enum.
+baseline preparation, and later calls do not replay Apply. Implementation and focused
+checks pass; old numeric-3 rejection results describe the earlier enum.
 
 A24 selects mutable Details with only public AppWindowPlacementDetails() (2026-11-30).
 Remove Create(normalRect), not the nullable cascade factory or capture/load. Construction
@@ -118,10 +118,28 @@ queries no displays, desktop membership or window and fits no bounds. Initial va
 are Normal/Overlapped, zero rectangles/DPI, empty DeviceName and null VirtualDesktopId.
 These are literal incomplete data, not a default-resolution marker. Populate consistent
 fields before Apply/retarget validation; copies assign all eight fields without current
-monitor queries. Immutability/editing helpers are not selected. Implementation and fresh
-verification are pending; A21 factory tests do not establish A24.
+monitor queries. Immutability/editing helpers are not selected. Implementation and focused
+construction/reconstruction checks pass; A21 factory tests do not establish A24.
 
-Fresh A18-A21 packaged coverage passes 166 general assertions and 9 in a separate
+Fresh A22-A24 packaged coverage passes 291 checks plus 10 initialized-apartment/pre-Window
+static checks. It covers actual desktop destinations after first presentation for all four
+reasons, restart foreground preservation, mode/no-ID/later/already-active paths, failed-ID
+capture/null overwrite, historical load, and the actual sample MyStore.cs eight-field
+roundtrip under monitor/desktop-query failure. Native coverage passes 413 parent checks,
+32 genuine STARTUPINFO child summaries and 14 separate hidden-request desktop checks.
+The 32 children include retained presentation cases and all six states with min/max hints
+for both AppRestart and NoReasonAdjustment. Fresh retained brokered cases pass 12 cases/101
+checks, but are not genuine WinUI startup-hint coverage. The rebuilt original sample passes
+14 cross-process cascade/fallback cases with loaded-binary hash verification. The original
+sample was restored, installed hashes checked, temporary desktop/fixtures removed and VM
+released. See the [fresh evidence and limits](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md#fresh-a22-a24-implementation-and-validation).
+
+Runtime coverage uses fallback Windows 17763 with one 96-DPI display. Modern geometry
+path, physical multi-monitor/high-DPI behavior, TAEF execution, genuine WinUI min-startup
+callbacks and unpackaged Application.Start coverage remain unverified or previously
+blocked before callback. MinimizedFromSnapped capture fidelity and A17's error policy remain open.
+
+Historical A18-A21 packaged coverage passed 166 general assertions and 9 in a separate
 before-first-Window process. Twelve retained brokered startup cases pass 101 assertions,
 but use ordinary SW_SHOW, not genuine min/max injection. The rebuilt original sample
 passes 14 lifecycle/cross-process checks with matching current modules; restoration and VM
@@ -290,12 +308,12 @@ window.Activate();
 | `save-on-every-close-path` | Supported | `WindowPlacementSavesOnlyConfirmedSessionEnd`, `WindowPlacementSavesFinalCloseHandlerChanges`, `WindowPlacementSavesOnDestroy`, `WindowPlacementSavesDuringNativeDestruction`, `WindowPlacementSavesDuringSentMessages` |
 | `bad-saved-data` | Supported | `WindowPlacementRejectsInvalidRecords`, `WindowPlacementRecordCompatibility`, `WindowPlacementReportsHashCollision` |
 | `restore-minimized-default` | Supported (historical un-minimization) | `WindowPlacementRestoreMinimizedNormal`, `WindowPlacementRestoreMinimizedMaximized`, manual check |
-| `restart-keep-minimized` | A19 preparation implemented; A22 presentation pending | Preserve supplied/captured intent subject to Behavior and capture fidelity; revised example uses non-activating Activate(AppRestart) |
+| `restart-keep-minimized` | Implemented; focused native/packaged checks pass | Preserve supplied/captured intent subject to Behavior and capture fidelity; non-activating Activate(AppRestart) covered |
 | `startupinfo-minimized` | AppLaunch prepares allowed minimization; A15 retains Windows presentation policy | Older bridge passes do not establish A15 post-Show behavior |
 | `startupinfo-minimized-no-data` | Selected via null/current baseline | A14 runtime coverage required |
 | `startupinfo-maximized` | Open | Not tested |
-| `restart-same-virtual-desktop` | Selected A22; implementation pending | Fresh desktop-ID roundtrip, hidden movement, fallback and restart presentation checks required |
-| `neutral-placement-context` | Selected A23; implementation pending | Same placement rules as AppRestart, including optional desktop movement and final restrictions, but ordinary WinUI presentation; Normal stays default |
+| `restart-same-virtual-desktop` | Implemented; focused fallback-17763 checks pass | ID roundtrip, pre-show request verified after presentation, failure fallback and restart presentation covered; hidden membership readback/modern geometry path not established |
+| `neutral-placement-context` | Implemented; focused native/packaged checks pass | Same Apply rules as AppRestart, with ordinary WinUI presentation; public-entry reason forwarding and unchanged default covered |
 | `fullscreen-not-restored` | Supported | `WindowPlacementDoesNotRestoreFullScreen`, manual check |
 | `maximized-then-fullscreen` | Supported | `WindowPlacementDoesNotRestoreFullScreen`, manual check |
 | `fullscreen-before-first-activate` | Supported | `WindowPlacementSkipsUnsupportedPresenters` |
@@ -308,7 +326,7 @@ window.Activate();
 | `multiple-ids` | Supported | `WindowPlacementSavesUsingCurrentId`, `WindowPlacementIdsAreCaseSensitive` |
 | `app-loads-and-applies` | Supported | `WindowPlacementModes`, manual check |
 | `app-reads-after-activate` | Implemented A20; focused packaged checks | Explicit IDs, before-first-Window and after-close loading, initialized WinUI UI-thread context; compiled controls tests are not body execution |
-| `app-creates-placement` | Selected A24; implementation pending | Query-free parameterless construction, incomplete-data validation and all-field copying; historical A21 factory checks do not establish this contract |
+| `app-creates-placement` | Implemented; focused native/packaged checks pass | Query-free constructor, literal defaults, incomplete rejection and eight-field copying/reconstruction under monitor/desktop-query failure |
 | `app-saves-now` | Supported | `WindowPlacementSavePlacementDetails` |
 | `app-overrides-size` | Supported | `WindowPlacementActivatedCanOverrideSize`, `WindowPlacementSizeChangedCanOverrideRestoredSize` |
 | `app-own-storage` | App-managed | Not tested |
@@ -456,11 +474,11 @@ restart orchestration or a promise that later Windows presentation cannot change
    with Normal underlying restore intent
 8. Supply genuine startup hints and verify AppRestart ignores them during Apply
 9. Call Activate(AppRestart); assert it does not request activation/foreground.
-   This A22 presentation step is pending, not covered by the earlier A19 passes.
+   Fresh A22-A24 packaged checks cover this presentation step; earlier A19 passes do not.
 
 Do not use state permissions as a restart switch. They do not change reason normalization.
 
-Scenario `neutral-placement-context` (A23; implementation and fresh verification pending)
+Scenario `neutral-placement-context` (A23; implemented with focused fresh checks)
 
 1. Construct/populate or load valid Details with a minimized state and known desktop ID.
 2. ApplyPlacement(details, PlacementReason.NoReasonAdjustment). Assert input is unchanged,
@@ -521,7 +539,7 @@ Scenario `startupinfo-maximized`
 
 Scenario `restart-same-virtual-desktop`
 
-> **Selected A22; implementation and fresh verification pending.** No new restoration
+> **Selected A22; implemented with focused fresh checks on fallback Windows 17763.** No new restoration
 > flag is added. AppRestart and A23 NoReasonAdjustment honor the optional ID;
 > Normal/AppLaunch ignore it.
 
@@ -544,9 +562,11 @@ Scenario `restart-same-virtual-desktop`
    It does not explicitly deactivate an already-active window; ordinary later Activate()
    retains ordinary behavior.
 
-Hidden-before-first-show movement must be verified, not assumed from the earlier
-visible/nonforeground RS5 result. Cover both modern and fallback PlacementEx paths.
-Do not treat prior A12 desktop tests as A22 coverage.
+Fresh native/packaged checks verify that the pre-show request survives first presentation.
+On this target, hidden membership readback is unavailable even after a successful move;
+pump boundedly for a nonzero post-presentation ID before asserting the destination.
+Modern geometry-path coverage remains unverified. Prior A12 visible/nonforeground tests
+are historical evidence, not the proof of this hidden-request path.
 
 Scenario `startupinfo-minimized-no-data`
 
@@ -820,7 +840,7 @@ Scenario `app-reads-after-activate`
 7. Verify null/empty ID, missing/invalid record and unpackaged storage return null;
    overlength IDs follow existing argument validation, and case-different IDs remain distinct
 
-Scenario `app-creates-placement` (A24; implementation and fresh verification pending)
+Scenario `app-creates-placement` (A24; implemented with focused fresh checks)
 
 1. Call new AppWindowPlacementDetails() without creating a Window. Assert Normal state,
    Overlapped presenter, zero rectangles/DPI, empty DeviceName and null VirtualDesktopId.

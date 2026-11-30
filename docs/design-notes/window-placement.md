@@ -8,8 +8,9 @@ cascade geometry. Phase-1 statements below about absent cascading describe that 
 The current scenarios also record A22-A24: optional VirtualDesktopId capture/storage,
 best-effort movement for AppRestart/NoReasonAdjustment, non-activating presentation only
 for Activate(AppRestart), and mutable query-free parameterless construction replacing
-Create(normalRect). These selected extensions are not yet implemented; phase-1 text
-and earlier passing runs do not establish them.
+Create(normalRect). The matched implementation and focused native/packaged checks pass;
+see the [fresh evidence and coverage limits](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md#fresh-a22-a24-implementation-and-validation).
+Phase-1 text and earlier passing runs do not establish these extensions.
 
 ## Paired prototype builds
 
@@ -35,6 +36,12 @@ building the sample, and stage the matched native SDK DLLs before deployment.
 Before `pack.component.cmd`, also build `src\projection\Microsoft.WinUI.csproj` with the
 three SDK inputs. The native core and controls builds alone do not refresh the public
 managed projection used by the sample.
+
+The current Details API uses `new AppWindowPlacementDetails()`, not `Create(normalRect)`.
+Construction is query-free and leaves incomplete literal data. App-owned reconstruction
+must assign all eight properties, including `VirtualDesktopId`; Apply validates complete
+geometry and metadata. The version-1 GUID slot now stores the optional desktop ID, with
+zero representing null. See the phase-2 scenarios for reason and presentation policy.
 
 Automatic window placement (also called "persistence") is WinUI feature that lets the app author
 easily configure the WinUI window so that it opens where the user left it.

@@ -25,5 +25,6 @@ namespace Microsoft.UI.Windowing
         Normal = 0,
         AppLaunch = 1,
         AppRestart = 2,
+        NoReasonAdjustment = 3,
     }
 }

@@ -1452,6 +1452,7 @@ namespace DirectUI
         Normal = 0,
         AppLaunch = 1,
         AppRestart = 2,
+        NoReasonAdjustment = 3,
     };
     DEFINE_ENUM_FLAG_OPERATORS(PlacementReason);
 

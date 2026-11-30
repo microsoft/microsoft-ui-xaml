@@ -845,7 +845,8 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
 _Check_return_ HRESULT DesktopWindowImpl::ActivateWithReasonImpl(ixp::PlacementReason reason)
 {
     IFCEXPECTRC_RETURN(reason == ixp::PlacementReason_Normal ||
-        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart, E_INVALIDARG);
+        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart ||
+        reason == ixp::PlacementReason_NoReasonAdjustment, E_INVALIDARG);
     IFC_RETURN(CheckIsWindowClosed());
 
     const bool applyInitialPlacement =
@@ -894,6 +895,11 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateWithReasonImpl(ixp::PlacementR
         const bool keepMinimizedFromPlacement = applyInitialPlacement && m_initialPlacementApplied;
         nCmdShow = keepMinimizedFromPlacement ? SW_SHOWMINNOACTIVE : SW_RESTORE;
     }
+    const bool restart = reason == ixp::PlacementReason_AppRestart;
+    if (restart)
+    {
+        nCmdShow = IsIconic(m_hwnd.get()) ? SW_SHOWMINNOACTIVE : SW_SHOWNA;
+    }
     const bool keepMinimized = nCmdShow == SW_SHOWMINNOACTIVE;
     ::ShowWindow(m_hwnd.get(), nCmdShow);
     if (AreNewWindowingApisEnabled() && m_bIsClosed)
@@ -903,7 +909,7 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateWithReasonImpl(ixp::PlacementR
 
     ::UpdateWindow(m_hwnd.get());
 
-    if (!keepMinimized)
+    if (!keepMinimized && !restart)
     {
         // It is necessary to set the top-level win32 window as the active window after
         // attaching DesktopWindowXamlSource.

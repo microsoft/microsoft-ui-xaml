@@ -21,6 +21,7 @@ namespace WindowPlacementApp
                 ["State"] = (int)details.State,
                 ["PresenterKind"] = (int)details.PresenterKind,
                 ["DeviceName"] = details.DeviceName ?? "",
+                ["VirtualDesktopId"] = details.VirtualDesktopId ?? Guid.Empty,
             };
             PutRect(value, "Normal", details.NormalRect);
             PutRect(value, "Work", details.WorkArea);
@@ -57,7 +58,7 @@ namespace WindowPlacementApp
                 presenter = (flags & 64) != 0 ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped;
             }
             RectInt32 normalRect = GetRect(value, "Normal");
-            var details = AppWindowPlacementDetails.Create(normalRect);
+            var details = new AppWindowPlacementDetails();
             details.NormalRect = normalRect;
             details.WorkArea = GetRect(value, "Work");
             details.Dpi = (int)value["Dpi"];
@@ -65,6 +66,8 @@ namespace WindowPlacementApp
             details.PresenterKind = presenter;
             details.SnappedRect = GetRect(value, "Arrange");
             details.DeviceName = (string)value["DeviceName"];
+            details.VirtualDesktopId = value.TryGetValue("VirtualDesktopId", out object desktopId)
+                ? (Guid)desktopId : null;
             return details;
         }
 

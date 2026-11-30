@@ -334,7 +334,8 @@ _Check_return_ HRESULT Window::ActivateImpl()
 _Check_return_ HRESULT Window::ActivateWithReasonImpl(ixp::PlacementReason reason)
 {
     IFCEXPECTRC_RETURN(reason == ixp::PlacementReason_Normal ||
-        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart, E_INVALIDARG);
+        reason == ixp::PlacementReason_AppLaunch || reason == ixp::PlacementReason_AppRestart ||
+        reason == ixp::PlacementReason_NoReasonAdjustment, E_INVALIDARG);
     IFCEXPECTRC_RETURN(WindowImpl::AreNewWindowingApisEnabled(), E_NOTIMPL);
     IFC_RETURN(ActivateWithPlacementReason(reason));
     return S_OK;

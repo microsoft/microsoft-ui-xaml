@@ -78,7 +78,7 @@ namespace
     {
         uint32_t version;
         FILETIME savedAt;       // 8 bytes
-        GUID virtualDesktopId; // Reserved in version 1; ignored.  // 16 bytes
+        GUID virtualDesktopId; // Zero means no captured desktop identity.  // 16 bytes
         RECT normalRect;
         RECT workArea;
         RECT snapRect;
@@ -166,8 +166,10 @@ namespace
         return placement.HasFlag(PlacementFlags::Arranged) ? SavedWindowState::Snapped : SavedWindowState::Normal;
     }
 
-    HRESULT ToPlacementEx(_In_ PlacementDetails* details, _Out_ PlacementEx& placement)
+    // Keep desktop identity separate from legacy PlacementEx action flags.
+    HRESULT ToPlacementEx(_In_ PlacementDetails* details, _Out_ PlacementEx& placement, _Out_ GUID& desktopId)
     {
+        desktopId = GUID_NULL;
         placement.Clear();
 
         ABI::Windows::Graphics::RectInt32 normalRect{}, workArea{}, arrangeRect{};
@@ -182,6 +184,12 @@ namespace
         IFC_RETURN(details->get_State(&state));
         IFC_RETURN(details->get_PresenterKind(&presenter));
         IFC_RETURN(details->get_DeviceName(deviceName.GetAddressOf()));
+        wrl::ComPtr<wf::IReference<GUID>> desktop;
+        IFC_RETURN(details->get_VirtualDesktopId(&desktop));
+        if (desktop)
+        {
+            IFC_RETURN(desktop->get_Value(&desktopId));
+        }
 
         IFCEXPECTRC_RETURN(dpi >= 96 && static_cast<uint32_t>(dpi) <= c_maxDpi, E_INVALIDARG);
         IFCEXPECTRC_RETURN(state >= windowing::AppWindowPlacementState_Normal &&
@@ -205,7 +213,7 @@ namespace
         return S_OK;
     }
 
-    HRESULT FromPlacementEx(const PlacementEx& placement, _COM_Outptr_ PlacementDetails** details)
+    HRESULT FromPlacementEx(const PlacementEx& placement, const GUID& desktopId, _COM_Outptr_ PlacementDetails** details)
     {
         *details = nullptr;
 
@@ -217,6 +225,13 @@ namespace
         // Use the string length, not the buffer size, so the HSTRING has no padding nulls.
         const size_t deviceNameLength = wcsnlen(placement.deviceName, ARRAYSIZE(placement.deviceName));
         IFCEXPECTRC_RETURN(deviceNameLength < ARRAYSIZE(placement.deviceName), E_INVALIDARG);
+        wrl::ComPtr<wf::IReference<GUID>> desktop;
+        if (desktopId != GUID_NULL)
+        {
+            wrl::ComPtr<IInspectable> boxed;
+            IFC_RETURN(StaticStore::GetPropertyValueStaticsNoRef()->CreateGuid(desktopId, &boxed));
+            IFC_RETURN(boxed.As(&desktop));
+        }
 
         IFC_RETURN(statics->CreateFromFields(
             ToRectInt32(placement.normalRect),
@@ -226,6 +241,7 @@ namespace
             placement.IsFullScreen() ? windowing::AppWindowPresenterKind_FullScreen : windowing::AppWindowPresenterKind_Overlapped,
             ToRectInt32(placement.arrangeRect),
             wrl_wrappers::HStringReference(placement.deviceName, static_cast<unsigned int>(deviceNameLength)).Get(),
+            desktop.Get(),
             details));
 
         return S_OK;
@@ -235,8 +251,10 @@ namespace
         IInspectable* boxed,
         HSTRING placementId,
         _Inout_ PlacementEx& placement,
+        _Out_ GUID& desktopId,
         _Inout_ WindowPlacement::PlacementResult& result)
     {
+        desktopId = GUID_NULL;
         wrl::ComPtr<wf::IPropertyValue> value;
         IFC_RETURN(boxed->QueryInterface(IID_PPV_ARGS(&value)));
 
@@ -283,6 +301,7 @@ namespace
         }
 
         placement.normalRect = record.normalRect;
+        desktopId = record.virtualDesktopId;
         placement.workArea = record.workArea;
         placement.dpi = record.dpi;
         const auto state = record.state;
@@ -341,7 +360,8 @@ namespace
         using PlacementResult = WindowPlacement::PlacementResult;
         PlacementResult result = PlacementResult::None;
         PlacementEx placement;
-        IGNOREHR(ReadPlacement(existing.Get(), placementId, placement, result));
+        GUID desktopId{};
+        IGNOREHR(ReadPlacement(existing.Get(), placementId, placement, desktopId, result));
         return (result & PlacementResult::HashCollision) != PlacementResult::None;
     }
 }
@@ -639,6 +659,7 @@ HRESULT WindowPlacement::TryLoad(_Outptr_result_maybenull_ PlacementDetails** de
 
     wrl::ComPtr<IInspectable> record;
     PlacementEx placement;
+    GUID desktopId{};
     wchar_t key[19]{};
     GetPlacementKey(m_id.Get(), key);
 
@@ -660,7 +681,7 @@ HRESULT WindowPlacement::TryLoad(_Outptr_result_maybenull_ PlacementDetails** de
 
     IFC_RETURN(lookupResult);
     IFCEXPECTRC_RETURN(record.Get(), HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
-    IFC_RETURN(ReadPlacement(record.Get(), m_id.Get(), placement, *result));
+    IFC_RETURN(ReadPlacement(record.Get(), m_id.Get(), placement, desktopId, *result));
 
     // WinUI never restores full screen, in either mode. Strip the flag so AppWindow doesn't switch
     // presenters. The app can enter full screen itself.
@@ -669,7 +690,7 @@ HRESULT WindowPlacement::TryLoad(_Outptr_result_maybenull_ PlacementDetails** de
     // The record doesn't store resizability. Always allow AppWindow to shrink the window to fit
     // a smaller screen, even if the app made the window fixed size.
     placement.flags |= PlacementFlags::AllowSizing;
-    IFC_RETURN(FromPlacementEx(placement, details));
+    IFC_RETURN(FromPlacementEx(placement, desktopId, details));
 
     *result |= PlacementResult::Found;
 
@@ -696,8 +717,9 @@ HRESULT WindowPlacement::Save(_In_ PlacementDetails* details, _Out_ PlacementRes
     }
 
     PlacementEx placement;
+    GUID desktopId{};
     // Keep the earlier record if the details have bounds/DPI that the reader would reject.
-    IFC_RETURN(ToPlacementEx(details, placement));
+    IFC_RETURN(ToPlacementEx(details, placement, desktopId));
     IFCEXPECTRC_RETURN(placement.IsValid(), HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
     IFCEXPECTRC_RETURN(IsValidRect(placement.normalRect), HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
     IFCEXPECTRC_RETURN(IsValidRect(placement.workArea), HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
@@ -729,6 +751,7 @@ HRESULT WindowPlacement::Save(_In_ PlacementDetails* details, _Out_ PlacementRes
     record.version = c_recordVersion;
     record.idLength = idLength;
     GetSystemTimeAsFileTime(&record.savedAt);
+    record.virtualDesktopId = desktopId;
     record.normalRect = placement.normalRect;
     record.workArea = placement.workArea;
     record.snapRect = arranged ? placement.arrangeRect : RECT{};
