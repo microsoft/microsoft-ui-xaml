@@ -19,6 +19,8 @@ set _nomock=
 set _restore=
 set _graph=
 set _cache=
+set _cmake=
+set _clang=
 :: The /m flag to msbuild.exe controls how many instances of msbuild.exe are spawned.
 :: The default of 4 was found to be a reasonable number to ensure good build times
 :: without hitting out of memory issues.
@@ -37,6 +39,11 @@ set _solutionTimingCount=0
 :parseArgs
 if "%1"=="/c" (
     set _clean=1
+) else if "%1"=="/cmake" (
+    set _cmake=1
+) else if "%1"=="/clang" (
+    set _cmake=1
+    set _clang=1
 ) else if "%1"=="prodtest" (
     set _targetProdTest=1
 ) else if "%1"=="product" (
@@ -104,9 +111,13 @@ set _versionOption=/p:WinUIVersion=%_version%
 
 set BUILDCMDSTARTTIME=%time%
 
-rem If no targets specified, default to prodtest
+rem CMake defaults to product; MSBuild defaults to prodtest.
 if "%_targetProduct%%_targetProdTest%%_targetSamples%%_targetMux%%_targetTest%" == "" (
-    set _targetProdTest=1
+    if "%_cmake%"=="1" (
+        set _targetProduct=1
+    ) else (
+        set _targetProdTest=1
+    )
 )
 
 if "%_targetProdTest%" == "1" if "%_targetProduct%" == "1" (
@@ -144,6 +155,24 @@ if not "%_initFlavor%" == "" (
 ) else if "%EnvironmentInitialized%" == "" (
     echo Please run init.cmd or use /i ^<flavor^> to initialize the build environment
     set _exitCode=1
+    goto:showDurationAndExit
+)
+
+if "%_cmake%"=="1" (
+    rem One tree per toolchain; the multi-config tree builds both chk and fre.
+    set _cmakeDir=BuildOutput\cmake
+    set _cmakeTarget=Product
+    if "%_nomock%"=="1" set _cmakeTarget=ProductLayout
+    if "%_targetMux%"=="1" set _cmakeTarget=Mux
+    set _cmakeOptions=
+    if "%_clang%"=="1" (
+        rem Clang cannot consume the MSVC PGO database.
+        set _cmakeDir=BuildOutput\cmake-clang
+        set _cmakeOptions=-D CMAKE_TOOLCHAIN_FILE=build\cmake\Clang.cmake -D WINUI_ENABLE_PGO=OFF
+    )
+    call :callScript cmake -S . -B !_cmakeDir! -G "Ninja Multi-Config" !_cmakeOptions!
+    if ERRORLEVEL 1 goto:showDurationAndExit
+    call :callScript cmake --build !_cmakeDir! --config %_BuildType% --target !_cmakeTarget!
     goto:showDurationAndExit
 )
 
@@ -405,6 +434,9 @@ echo        samples             Builds sample apps
 echo        all                 Builds the world
 echo.
 echo    Options:
+echo        /cmake          Build through CMake (Ninja Multi-Config) in BuildOutput\cmake, using init's chk/fre.
+echo                        Supports product ^(default^), mux, /i, /fake and /nomock.
+echo        /clang          Like /cmake, with the Clang toolchain in BuildOutput\cmake-clang ^(PGO off^).
 echo        /q              Quiet mode. Errors, stage names, result, and elapsed time.
 echo        /i [flavor]     Initialize build environment inline (e.g. /i amd64chk, /i arm64fre).
 echo                        Runs init.cmd with /envcheck so no restore is performed. Use when
