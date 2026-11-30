@@ -693,7 +693,7 @@ winrt::CoreApplicationView SharedHelpers::TryGetCurrentCoreApplicationView()
     if (winrt::CoreWindow::GetForCurrentThread())
     {
         auto coreApplication = winrt::get_activation_factory<winrt::CoreApplication, ABI::Windows::ApplicationModel::Core::ICoreApplication>();
-        auto ignorehr = coreApplication->GetCurrentView(winrt::put_abi(view));
+        static_cast<void>(coreApplication->GetCurrentView(winrt::put_abi(view)));
     }
 
     return view;
