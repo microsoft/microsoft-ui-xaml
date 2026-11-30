@@ -148,6 +148,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     collected = !tracked["TableView"].IsAlive;
                 }
 
+                // The second collection queues more finalizers (CsWinRT's event source and object references hold the
+                // table too); until they run, the table is still referenced, not released.
+                GC.WaitForPendingFinalizers();
+
                 if (collected)
                 {
                     try
