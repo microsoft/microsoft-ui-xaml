@@ -3202,25 +3202,25 @@ _Check_return_ HRESULT UIElement::get_LightsImpl(
     return S_OK;
 }
 
-_Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_PreviewKeyDown(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
+IFACEMETHODIMP UIElement::add_PreviewKeyDown(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(UIElementGenerated::add_PreviewKeyDown(pValue, pToken));
     return S_OK;
 }
 
-_Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_PreviewKeyUp(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
+IFACEMETHODIMP UIElement::add_PreviewKeyUp(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(UIElementGenerated::add_PreviewKeyUp(pValue, pToken));
     return S_OK;
 }
 
-_Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_PreviewKeyDown(EventRegistrationToken token)
+IFACEMETHODIMP UIElement::remove_PreviewKeyDown(EventRegistrationToken token)
 {
     IFC_RETURN(UIElementGenerated::remove_PreviewKeyDown(token));
     return S_OK;
 }
 
-_Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_PreviewKeyUp(EventRegistrationToken token)
+IFACEMETHODIMP UIElement::remove_PreviewKeyUp(EventRegistrationToken token)
 {
     IFC_RETURN(UIElementGenerated::remove_PreviewKeyUp(token));
     return S_OK;
