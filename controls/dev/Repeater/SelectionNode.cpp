@@ -409,35 +409,23 @@ void SelectionNode::AddRange(const IndexRange& addRange, bool raiseOnSelectionCh
 
 void SelectionNode::RemoveRange(const IndexRange& removeRange, bool raiseOnSelectionChanged)
 {
-    const int64_t removeBegin = removeRange.Begin();
-    const int64_t removeEnd = removeRange.End();
+    const int removeBegin = removeRange.Begin();
+    const int removeEnd = removeRange.End();
+    const auto first = std::lower_bound(
+        m_selected.begin(),
+        m_selected.end(),
+        removeBegin,
+        [](const IndexRange& range, int begin)
+        {
+            return range.End() < begin;
+        });
+    auto last = first;
     int64_t removedCount = 0;
-    std::vector<IndexRange> remaining;
-    remaining.reserve(m_selected.size() + 1);
 
-    for (const auto& range : m_selected)
+    while (last != m_selected.end() && last->Begin() <= removeEnd)
     {
-        const int64_t rangeBegin = range.Begin();
-        const int64_t rangeEnd = range.End();
-        if (rangeEnd < removeBegin || rangeBegin > removeEnd)
-        {
-            AppendRangeAndMerge(remaining, rangeBegin, rangeEnd);
-            continue;
-        }
-
-        const int64_t overlapBegin = std::max(rangeBegin, removeBegin);
-        const int64_t overlapEnd = std::min(rangeEnd, removeEnd);
-        removedCount += overlapEnd - overlapBegin + 1;
-
-        if (rangeBegin < removeBegin)
-        {
-            AppendRangeAndMerge(remaining, rangeBegin, removeBegin - 1);
-        }
-
-        if (rangeEnd > removeEnd)
-        {
-            AppendRangeAndMerge(remaining, removeEnd + 1, rangeEnd);
-        }
+        removedCount += static_cast<int64_t>(std::min(last->End(), removeEnd)) - std::max(last->Begin(), removeBegin) + 1;
+        ++last;
     }
 
     if (removedCount == 0)
@@ -445,7 +433,32 @@ void SelectionNode::RemoveRange(const IndexRange& removeRange, bool raiseOnSelec
         return;
     }
 
-    m_selected.swap(remaining);
+    // Only the first and last affected ranges can keep a piece outside the removed range.
+    IndexRange pieces[2];
+    int pieceCount = 0;
+    if (first->Begin() < removeBegin)
+    {
+        pieces[pieceCount++] = IndexRange(first->Begin(), removeBegin - 1);
+    }
+
+    const int lastEnd = std::prev(last)->End();
+    if (lastEnd > removeEnd)
+    {
+        pieces[pieceCount++] = IndexRange(removeEnd + 1, lastEnd);
+    }
+
+    if (pieceCount <= std::distance(first, last))
+    {
+        const auto piecesEnd = std::copy(pieces, pieces + pieceCount, first);
+        m_selected.erase(piecesEnd, last);
+    }
+    else
+    {
+        // A single range was split in two.
+        *first = pieces[1];
+        m_selected.insert(first, pieces[0]);
+    }
+
     m_selectedCount -= static_cast<int>(removedCount);
 
     if (raiseOnSelectionChanged)
