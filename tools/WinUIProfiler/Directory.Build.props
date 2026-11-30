@@ -9,8 +9,6 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestorePackagesPath>$(MSBuildThisFileDirectory).packages</RestorePackagesPath>
-    <!-- The product feed configuration clears inherited sources; use the developer's configured feeds for this standalone tool. -->
-    <RestoreConfigFile Condition="'$(RestoreConfigFile)' == '' and '$(APPDATA)' != '' and Exists('$(APPDATA)\NuGet\NuGet.Config')">$(APPDATA)\NuGet\NuGet.Config</RestoreConfigFile>
     <NuGetAudit>true</NuGetAudit>
     <ProfilerInternalBuild Condition="'$(ProfilerInternalBuild)' == ''">false</ProfilerInternalBuild>
     <DefineConstants Condition="'$(ProfilerInternalBuild)' == 'true'">$(DefineConstants);PROFILER_INTERNAL_CPA</DefineConstants>
@@ -18,5 +16,11 @@
     <BaseIntermediateOutputPath Condition="'$(ProfilerInternalBuild)' == 'true'">obj\internal\</BaseIntermediateOutputPath>
     <DefaultItemExcludes Condition="'$(ProfilerInternalBuild)' == 'true'">$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
     <NuGetLockFilePath Condition="'$(ProfilerInternalBuild)' == 'true'">$(MSBuildProjectDirectory)\obj\internal\packages.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <!-- The product feed configuration clears inherited sources; use the developer's configured feeds for this standalone tool. -->
+  <PropertyGroup Condition="'$(RestoreConfigFile)' == '' and '$(APPDATA)' != '' and Exists('$(APPDATA)\NuGet\NuGet.Config')">
+    <RestoreConfigFile>$(APPDATA)\NuGet\NuGet.Config</RestoreConfigFile>
+    <!-- Keep the source-mapping advisory visible for developer-managed feeds. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1507</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

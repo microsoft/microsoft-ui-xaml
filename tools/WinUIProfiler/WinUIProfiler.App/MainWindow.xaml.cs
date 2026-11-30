@@ -505,9 +505,10 @@ public sealed partial class MainWindow : Window
             }
 
             var (cpuText, cpuDetails) = CpuLine();
-            RecordingDetailsPanel.Visibility = model.TracePath is not null || model.EtwError is not null ||
-                model.RecordingError is not null || cpuText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             CpuSummary.Visibility = cpuText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            RecordingDetailsPanel.Visibility = EtwSummary.Visibility == Visibility.Visible ||
+                RecordingSummary.Visibility == Visibility.Visible || CpuSummary.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
             SetLine(CpuSummary, cpuText, cpuDetails);
 
             // The CPU tab names a recording's functions from the symbol path while it records, and reads the session file

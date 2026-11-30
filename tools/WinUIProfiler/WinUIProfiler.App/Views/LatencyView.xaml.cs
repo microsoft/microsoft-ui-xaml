@@ -55,7 +55,10 @@ public sealed partial class LatencyView : UserControl
     {
         InitializeComponent();
         ClearResult();
-        Loaded += (_, _) => _ = RefreshAsync();
+        Loaded += (_, _) =>
+        {
+            if (catalog is null) _ = RefreshAsync();
+        };
     }
 
     public string? SymbolPath { get; set; }
@@ -75,6 +78,7 @@ public sealed partial class LatencyView : UserControl
     public Task StopAsync()
     {
         stopped = true;
+        UpdateAnalyzeButton();
         if (source is not null) source.Changed -= Source_Changed;
         cancellation?.Cancel();
         version++;
@@ -199,7 +203,7 @@ public sealed partial class LatencyView : UserControl
 
     private async Task AnalyzeAsync()
     {
-        if (catalog is not { } selectedCatalog || Intervals.SelectedItem is not LatencyIntervalItem selected) return;
+        if (stopped || catalog is not { } selectedCatalog || Intervals.SelectedItem is not LatencyIntervalItem selected) return;
         var current = ++version;
         using var owned = new CancellationTokenSource();
         cancellation = owned;
@@ -417,6 +421,7 @@ public sealed partial class LatencyView : UserControl
     private void Segments_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (Segments.SelectedItem is not LatencySegmentItem item) return;
+        DependencyTree.SelectedNodes.Clear();
         var context = SegmentContext(item.Segment);
         ShowSelection(item.State, Format("LatencySegmentSelectionFormat", item.Timing, item.Duration) +
             (context.Length == 0 ? "" : "\n" + context),
@@ -426,9 +431,12 @@ public sealed partial class LatencyView : UserControl
     private void DependencyTree_SelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
         if (args.AddedItems.FirstOrDefault() is TreeViewNode { Content: LatencyTreeItem item })
+        {
+            Segments.SelectedItem = null;
             ShowSelection(item.Label, Format("LatencyDependencySelectionFormat",
                 Format("LatencyTimingFormat", item.Node.StartMilliseconds, item.Node.EndMilliseconds), item.Duration, item.Share, item.Owner),
                 item.Node.Stack, null, true);
+        }
     }
 
     private void Metric_Click(object sender, RoutedEventArgs args)
@@ -448,7 +456,7 @@ public sealed partial class LatencyView : UserControl
 
     private async Task FindCpaAsync()
     {
-        if (result is not { } analyzed) return;
+        if (stopped || result is not { } analyzed) return;
         var current = ++searchVersion;
         var query = CpaSearch.Text.Trim();
         try
