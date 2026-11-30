@@ -399,15 +399,27 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         // "DeclaringType.Member:operation" where operation is one of the SweepOperation constants.
         public static readonly IReadOnlyDictionary<string, ExpectedFailure> ExpectedFailures = BuildExpectedFailures();
 
+#if CSWINRT3_0
+        // CsWinRT 3.0 wraps native objects in WinRT.Runtime's WindowsRuntimeInspectable, or in the NativeObject type
+        // its interop generator emits into WinRT.Interop.dll for each projected generic interface.
+        private const string OpaqueObjectWrapperType = "WindowsRuntime.WindowsRuntimeInspectable";
+        private const string PageStackEntryListWrapperType = "ABI.System.Collections.Generic.<#corlib>IList'1<<Microsoft-UI-Xaml>Microsoft-UI-Xaml-Navigation-PageStackEntry>NativeObject";
+        private const string SingleListWrapperType = "ABI.System.Collections.Generic.<#corlib>IList'1<float>NativeObject";
+#else
+        private const string OpaqueObjectWrapperType = "WinRT.IInspectable";
+        private const string PageStackEntryListWrapperType = "System.Collections.Generic.IListImpl`1[Microsoft.UI.Xaml.Navigation.PageStackEntry]";
+        private const string SingleListWrapperType = "System.Collections.Generic.IListImpl`1[System.Single]";
+#endif
+
         // Keyed by "<declaring type full name>.<property>". Observed on WinUiTestVM1 (validation attempt 8b) on
         // default-constructed, detached instances.
         public static readonly IReadOnlyDictionary<string, KnownGetterStoreDivergence> KnownGetterStoreDivergences = new Dictionary<string, KnownGetterStoreDivergence>
         {
-            ["Microsoft.UI.Xaml.Printing.PrintDocument.DocumentSource"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, "WinRT.IInspectable"),
+            ["Microsoft.UI.Xaml.Printing.PrintDocument.DocumentSource"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, OpaqueObjectWrapperType),
             ["Microsoft.UI.Xaml.UIElement.RenderTransform"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, "Microsoft.UI.Xaml.Media.MatrixTransform"),
-            ["Microsoft.UI.Xaml.Controls.Frame.BackStack"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, "System.Collections.Generic.IListImpl`1[Microsoft.UI.Xaml.Navigation.PageStackEntry]"),
-            ["Microsoft.UI.Xaml.Controls.Frame.ForwardStack"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, "System.Collections.Generic.IListImpl`1[Microsoft.UI.Xaml.Navigation.PageStackEntry]"),
-            ["Microsoft.UI.Xaml.Controls.ScrollViewer.ZoomSnapPoints"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, "System.Collections.Generic.IListImpl`1[System.Single]"),
+            ["Microsoft.UI.Xaml.Controls.Frame.BackStack"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, PageStackEntryListWrapperType),
+            ["Microsoft.UI.Xaml.Controls.Frame.ForwardStack"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, PageStackEntryListWrapperType),
+            ["Microsoft.UI.Xaml.Controls.ScrollViewer.ZoomSnapPoints"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.EmptyStore, SingleListWrapperType),
             ["Microsoft.UI.Xaml.Controls.FontIconSource.FontFamily"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.FreshInstanceSameType, "Microsoft.UI.Xaml.Media.FontFamily"),
             ["Microsoft.UI.Xaml.Media.Brush.Transform"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.FreshInstanceSameType, "Microsoft.UI.Xaml.Media.MatrixTransform"),
             ["Microsoft.UI.Xaml.Media.Brush.RelativeTransform"] = new KnownGetterStoreDivergence(GetterStoreDivergenceKind.FreshInstanceSameType, "Microsoft.UI.Xaml.Media.MatrixTransform"),

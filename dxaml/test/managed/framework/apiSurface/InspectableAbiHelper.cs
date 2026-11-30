@@ -2,7 +2,11 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 using System;
 using System.Runtime.InteropServices;
+#if CSWINRT3_0
+using WindowsRuntime.InteropServices;
+#else
 using WinRT;
+#endif
 
 namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 {
@@ -213,6 +217,22 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         // Returns an AddRef'd IInspectable pointer for a projected WinRT object; throws for a non-WinRT object.
         public static IntPtr GetInspectable(object projected)
         {
+#if CSWINRT3_0
+            IntPtr nativeObject = GetNativeObject(projected);
+            if (nativeObject == IntPtr.Zero)
+            {
+                throw new ArgumentException($"{projected?.GetType().FullName ?? "null"} is not a projected WinRT object.");
+            }
+            try
+            {
+                return QueryInterfaceOrThrow(nativeObject, IID_IInspectable);
+            }
+            finally
+            {
+                Release(nativeObject);
+                GC.KeepAlive(projected);
+            }
+#else
             if (!(projected is IWinRTObject winrtObject) || winrtObject.NativeObject == null)
             {
                 throw new ArgumentException($"{projected?.GetType().FullName ?? "null"} is not a projected WinRT object.");
@@ -220,12 +240,30 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             IntPtr inspectable = QueryInterfaceOrThrow(winrtObject.NativeObject.ThisPtr, IID_IInspectable);
             GC.KeepAlive(projected);
             return inspectable;
+#endif
         }
 
         // COM identity (canonical IUnknown) of a projected object, or IntPtr.Zero for a purely managed object.
         // The pointer value is only meaningful while 'projected' is alive.
         public static IntPtr GetIdentity(object projected)
         {
+#if CSWINRT3_0
+            IntPtr nativeObject = GetNativeObject(projected);
+            if (nativeObject != IntPtr.Zero)
+            {
+                try
+                {
+                    IntPtr unknown = QueryInterfaceOrThrow(nativeObject, IID_IUnknown);
+                    Release(unknown);
+                    return unknown;
+                }
+                finally
+                {
+                    Release(nativeObject);
+                    GC.KeepAlive(projected);
+                }
+            }
+#else
             if (projected is IWinRTObject winrtObject && winrtObject.NativeObject != null)
             {
                 IntPtr unknown = QueryInterfaceOrThrow(winrtObject.NativeObject.ThisPtr, IID_IUnknown);
@@ -233,7 +271,18 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 GC.KeepAlive(projected);
                 return unknown;
             }
+#endif
             return IntPtr.Zero;
         }
+
+#if CSWINRT3_0
+        // AddRef'd native object wrapped by a projected object, or IntPtr.Zero for a purely managed object.
+        private static unsafe IntPtr GetNativeObject(object projected)
+        {
+            return projected != null && WindowsRuntimeMarshal.TryGetNativeObject(projected, out void* nativeObject)
+                ? (IntPtr)nativeObject
+                : IntPtr.Zero;
+        }
+#endif
     }
 }

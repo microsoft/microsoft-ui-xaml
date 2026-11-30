@@ -60,6 +60,9 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         #region Test methods
 
+#if !CSWINRT3_0
+        // These three sweeps only call Microsoft.UI.Xaml.dll's IInspectable ABI and DllGetActivationFactory, which don't
+        // depend on the projection, so the CsWinRT 2.x pass covers them.
         [TestMethod]
         [Description("Every default-activatable public Microsoft.UI.Xaml.dll class reports its runtime class name, returns non-empty IIDs that include the WinRT IID of its default interface, and rejects an unknown IID.")]
         public void VerifyInstanceInspectableSurface()
@@ -292,6 +295,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             Log.Comment($"Known GetIids/QueryInterface product defects confirmed: {evaluated.Count} of {ApiSurfaceAllowList.KnownProductDefects.Count}.");
             result.Report(minimumPassed: 3000);
         }
+#endif
 
         [TestMethod]
         [Description("Every public static DependencyProperty identifier is non-null, returns the same object on every read and is distinct from the other identifiers of its owner type.")]
@@ -843,6 +847,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 {
                     return;
                 }
+#if !CSWINRT3_0
                 if (defaultInterface != null)
                 {
                     // Generic default interfaces (IList`1 -> IVector<T>) need the WinRT parameterized IID, not Type.GUID.
@@ -861,6 +866,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 {
                     result.Fail($"{label}: default interface not found in projection metadata");
                 }
+#endif
                 if (verifyIidsQueryable)
                 {
                     VerifyEachIidIsQueryable(inspectable, iids, result, label, failedQueryClearsOutPointer: failedQueryClearsOutPointer);
@@ -1804,7 +1810,17 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         // Reflection catalog over the projection assembly, filtered to classes Microsoft.UI.Xaml.dll serves.
         private static class Catalog
         {
+#if CSWINRT3_0
+            // CsWinRT 3.0's Microsoft.WinUI.dll only forwards types, so the public members come from its reference projection.
+            private const string PublicProjectionRelativePath = @"PrivateAPITests\ref\Microsoft.WinUI.dll";
+            private const string WindowsRuntimeTypeAttributeName = "WindowsRuntime.WindowsRuntimeTypeAttribute";
+
+            private static readonly Lazy<WinmdInterfaceCatalog> s_winmd = new Lazy<WinmdInterfaceCatalog>(() =>
+                WinmdInterfaceCatalog.Load(Path.Combine(Path.GetDirectoryName(typeof(GeneratedApiSurfaceSweepTests).Assembly.Location), "Microsoft.UI.Xaml.winmd")));
+#else
             private const string PublicProjectionRelativePath = @"PrivateAPITests\Microsoft.WinUI.dll";
+            private const string WindowsRuntimeTypeAttributeName = "WinRT.WindowsRuntimeTypeAttribute";
+#endif
             private const string ClassRegistrationManifestFileName = "AppXManifest.xml";
 
             private static readonly Lazy<Type[]> s_projectedTypes = new Lazy<Type[]>(LoadProjectedTypes);
@@ -1861,7 +1877,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             {
                 return type.IsClass && type.IsPublic && !type.IsGenericType && !typeof(Delegate).IsAssignableFrom(type) &&
                        type.Namespace != null && type.Namespace.StartsWith("Microsoft.UI.Xaml", StringComparison.Ordinal) &&
-                       type.CustomAttributes.Any(a => a.AttributeType.FullName == "WinRT.WindowsRuntimeTypeAttribute") &&
+                       type.CustomAttributes.Any(a => a.AttributeType.FullName == WindowsRuntimeTypeAttributeName) &&
                        s_publicSurface.Value.ContainsKey(type.FullName);
             }
 
@@ -1872,10 +1888,12 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                        !GetFeatureGatedMembers(type).Contains(memberName);
             }
 
+#if !CSWINRT3_0
             // WinRT IID, including parameterized IIDs for generic interfaces such as IList`1 (IVector<T>).
             public static Guid GetWinRTIid(Type interfaceType) => interfaceType.IsGenericType
                 ? global::WinRT.GuidGenerator.CreateIID(interfaceType)
                 : global::WinRT.GuidGenerator.GetIID(interfaceType);
+#endif
 
             private static HashSet<string> GetFeatureGatedMembers(Type type)
             {
@@ -1884,6 +1902,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     if (!s_featureGatedMembers.TryGetValue(type, out HashSet<string> members))
                     {
                         var pattern = new Regex("^I" + Regex.Escape(type.Name) + "(Statics|Factory|Overrides|Protected)?[0-9]*Feature_");
+#if CSWINRT3_0
+                        // CsWinRT 3.0 doesn't project exclusive feature interfaces.
+                        members = s_winmd.Value.GetMemberNames(type.Namespace, pattern);
+#else
                         members = new HashSet<string>(StringComparer.Ordinal);
                         foreach (Type featureInterface in s_projectedTypes.Value.Where(t => t.IsInterface && t.Namespace == type.Namespace && pattern.IsMatch(t.Name)))
                         {
@@ -1892,6 +1914,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                                 members.Add(member.Name);
                             }
                         }
+#endif
                         s_featureGatedMembers.Add(type, members);
                     }
                     return members;
@@ -1910,6 +1933,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
             public static bool IsXamlElementNameUnique(Type type) => !s_ambiguousNames.Value.Contains(type.Name);
 
+#if !CSWINRT3_0
             public static Type GetDefaultInterface(Type type)
             {
                 CustomAttributeData attribute = type.CustomAttributes.FirstOrDefault(a => a.AttributeType.FullName == "WinRT.ProjectedRuntimeClassAttribute");
@@ -1922,6 +1946,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 return s_projectedTypes.Value.Where(t => t.IsInterface && t.Namespace == type.Namespace && pattern.IsMatch(t.Name) &&
                                                          t.IsDefined(typeof(global::System.Runtime.InteropServices.GuidAttribute), false));
             }
+#endif
 
             public static IEnumerable<PropertyInfo> GetInstanceProperties(Type declaringType)
             {

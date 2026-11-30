@@ -62,4 +62,15 @@
   <ItemGroup Condition="$(_IsCsWinRTv3)">
     <PackageContent Include="$(OutDir)ref\$(TargetName).dll" PackageLocation="$(CSWinRTRefAssemblyPackageLocation)" />
   </ItemGroup>
+
+  <!-- The CsWinRT 3.0 Microsoft.WinUI.dll only forwards types, so the managed API surface sweep reads the
+       public members from the reference projection. -->
+  <Target Name="AddReferenceProjectionBinplaceItem"
+          AfterTargets="AddBinplaceItems"
+          BeforeTargets="Binplace"
+          Condition="$(_IsCsWinRTv3) and '$(BinplaceOutputAssemblies)' != 'false'">
+    <ItemGroup>
+      <BinplaceItem Include="$(OutDir)ref\$(TargetName).dll" Destination="$(TestBinplaceDestinationPath)\PublicReferenceProjection" />
+    </ItemGroup>
+  </Target>
 </Project>

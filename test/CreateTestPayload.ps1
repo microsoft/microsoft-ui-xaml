@@ -280,6 +280,8 @@ if ($Mode -eq "DevTestSuite")
     Publish-Item "$binpath\Test\GenericXaml\split\*" "$outpath\Test\GenXbfValidation\"
     Publish-Item "$genxbfPath\genxbf.dll" "$outpath\Test\GenXbfValidation\"
     Publish-Item "$binpath\product\Microsoft.WinUI.dll" "$outpath\Test\PrivateAPITests\"
+    # CsWinRT 3.0 builds only: the public members the managed API surface sweep reads from the reference projection.
+    Publish-Item "$binpath\test\PublicReferenceProjection\Microsoft.WinUI.dll" "$outpath\Test\PrivateAPITests\ref\" -IfExists
     Publish-Item "$binpath\test\private\Microsoft.WinUI.dll" "$outpath\Test\"
     Publish-Item "$binpath\test\private\Microsoft.WinUI.dll" "$outpath\"
 
