@@ -566,6 +566,8 @@ GroupedDataCollectionView::NotifyOfItemChange(
             m_nNumberOfItemsInAllGroups--;
         }
         break;
+    case wfc::CollectionChange_ItemChanged:
+        break;
     case wfc::CollectionChange_Reset:
         m_nNumberOfItemsInAllGroups = cNumberOfItemsNotCached;    // need to do a slow calc next time we request it
         break;
