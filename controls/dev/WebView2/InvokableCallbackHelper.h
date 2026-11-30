@@ -12,8 +12,8 @@ namespace details
     struct CallbackTraits<HRESULT(STDMETHODCALLTYPE TDelegateInterface::*)(TArgs...)>
     {
 
-        template<typename TDelegateInterface>
-        struct InvokeCallback : winrt::implements<InvokeCallback<TDelegateInterface>, TDelegateInterface>
+        template<typename TCallbackInterface>
+        struct InvokeCallback : winrt::implements<InvokeCallback<TCallbackInterface>, TCallbackInterface>
         {
         private:
             std::function<HRESULT STDMETHODCALLTYPE(TArgs...)> m_invokeFunction;
