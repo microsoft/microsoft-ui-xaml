@@ -71,8 +71,9 @@ public:
             case InteractionTrackerAsyncOperationType::TryUpdatePositionBy:
             case InteractionTrackerAsyncOperationType::TryUpdateScale:
                 return false;
+            default:
+                return true;
         }
-        return true;
     }
 
     bool IsCanceled() const
@@ -231,7 +232,7 @@ public:
 
     void SetRequiredOperation(std::shared_ptr<InteractionTrackerAsyncOperation> requiredOperation)
     {
-        SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, requiredOperation);
+        SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, requiredOperation.get());
 
         m_requiredOperation = requiredOperation;
     }
