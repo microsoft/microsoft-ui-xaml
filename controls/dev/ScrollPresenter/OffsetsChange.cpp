@@ -12,9 +12,9 @@ OffsetsChange::OffsetsChange(
     double zoomedVerticalOffset,
     ScrollPresenterViewKind offsetsKind,
     winrt::IInspectable const& options) :
+        ViewChange(offsetsKind, options),
         m_zoomedHorizontalOffset(zoomedHorizontalOffset),
-        m_zoomedVerticalOffset(zoomedVerticalOffset),
-        ViewChange(offsetsKind, options)
+        m_zoomedVerticalOffset(zoomedVerticalOffset)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_DBL_DBL, METH_NAME, this,
         zoomedHorizontalOffset, zoomedVerticalOffset);

@@ -14,7 +14,7 @@ ViewChange::ViewChange(
     , m_options(options)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR_STR, METH_NAME, this,
-        options,
+        winrt::get_abi(options),
         TypeLogging::ScrollPresenterViewKindToString(viewKind).c_str());
 }
 
