@@ -35,6 +35,8 @@ _Check_return_ HRESULT CInputValidationCommand::OnPropertyChanged(_In_ const Pro
             UpdateAllVisuals();
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
