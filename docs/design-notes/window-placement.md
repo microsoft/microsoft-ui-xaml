@@ -11,6 +11,32 @@ for Activate(AppRestart), and mutable query-free parameterless construction repl
 Create(normalRect). The matched implementation and focused native/packaged checks pass;
 see the [fresh evidence and coverage limits](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md#fresh-a22-a24-implementation-and-validation).
 Phase-1 text and earlier passing runs do not establish these extensions.
+A25 replaces Details.PresenterKind with Boolean IsFullScreen and selects capture/save of
+the underlying Overlapped placement while CompactOverlay is active, not the overlay's
+rectangle or mode. Restoring CompactOverlay itself would need its own rectangle and
+remains deferred. A25 implementation and fresh validation are pending; the phase-1
+save exclusions below and A22-A24 evidence do not describe that selected change.
+A26 selects static Window.TryGetCascadedPlacementDetails(placementId), returning detached
+cascaded details through WinUI's shared live-source query, independently of a destination
+Window. It requires initialized WinUI UI-thread context, has no destination exclusion,
+and does not load saved placement, apply or show anything. Implementation and fresh
+validation are pending; the historical phase-1 API list below does not include it.
+A27 renames the proposed SaveOnClose mode to SaveOnly with value 1 and behavior unchanged.
+The code rename is pending; historical names below describe earlier revisions.
+A28 renames proposed Manual to None with value 2 unchanged. It means no automatic
+load/cascade/save, not that the app must manage placement. Explicit helpers and source
+advertisement remain available. Code still uses Manual; the rename is pending.
+A29 removes proposed AllowShowMinimized. PlacementReason determines minimization without
+a separate permission check; Behavior still restricts underlying maximized/snapped intent.
+The default raw mask becomes 0x0d, retaining reserved legacy 0x8; removed 0x10 stays reserved.
+Private legacy handling and persisted encodings are unchanged. Implementation and fresh
+validation are pending; historical prototype results below do not validate A29.
+A30 preserves IsFullScreen in WinUI explicit save, eligible save on close and static load.
+AllowShowFullScreen remains off by default and controls restoration, not capture or storage.
+Apps can enable it before Activate to honor saved intent without custom storage or snapshot
+edits. Cascade-first discovery and windowed cascade results remain unchanged; older records
+without intent load false. Implementation and fresh storage compatibility validation are
+pending; historical phase-1 exclusions and prototype tests below do not validate A30.
 
 ## Paired prototype builds
 
