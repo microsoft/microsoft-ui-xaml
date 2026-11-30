@@ -51,6 +51,8 @@ _Check_return_ HRESULT VariableSizedWrapGrid::OnPropertyChanged2(_In_ const Prop
             IFC(InvalidateMeasure());
             break;
         }
+        default:
+            break;
     }
 
 Cleanup:
