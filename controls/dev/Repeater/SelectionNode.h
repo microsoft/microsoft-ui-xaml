@@ -40,7 +40,7 @@ public:
     bool IsSelected(int index);
     int SelectedIndex();
     void SelectedIndex(int value);
-    std::vector<int> SelectedIndices();
+    const std::vector<int>& SelectedIndices();
     bool Select(int index, bool select);
     bool ToggleSelect(int index);
     void SelectAll();
@@ -62,6 +62,8 @@ private:
     bool OnItemsAdded(int index, int count);
     bool OnItemsRemoved(int index, int count);
     void OnSelectionChanged();
+    static int64_t RangeLength(const IndexRange& range);
+    static void AppendRangeAndMerge(std::vector<IndexRange>& ranges, int64_t begin, int64_t end);
 
     SelectionModel* m_manager;
 
@@ -73,7 +75,8 @@ private:
     // Don't take a ref.
     SelectionNode* m_parent { nullptr };
 
-    // For parents of leaf nodes (any node whose children are not data sources)
+    // For parents of leaf nodes (any node whose children are not data sources).
+    // Kept sorted by Begin, with no overlaps or adjacent ranges.
     std::vector<IndexRange> m_selected;
     
     tracker_ref<winrt::IInspectable> m_source;
