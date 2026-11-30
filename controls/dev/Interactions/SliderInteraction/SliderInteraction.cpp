@@ -173,6 +173,9 @@ void SliderInteraction::OnKeyDown(winrt::UIElement const& sender, winrt::KeyRout
     case winrt::VirtualKey::End:
         UpdatePosition(m_maximum - m_position);
         break;
+
+    default:
+        break;
     }
 }
 
