@@ -133,7 +133,7 @@ class ValueBoxer
     template<class T>
         static _Check_return_ HRESULT CreatePropertyValue(_In_ T value, _Outptr_ IInspectable** ppPropertyValue)
         {
-            // Specialize this templated method for every supported value type.
+            // Overload this method for every supported value type.
             // The default implementation assumes it's an enum or struct.
             // (see VALUEBOXER_METHOD macro).
             RRETURN(CreateReference<T>(value, ppPropertyValue));
@@ -153,7 +153,6 @@ class ValueBoxer
             if (SUCCEEDED(hr)) { hr = spStatics->boxingMethod(value, boxedValue); } \
         return hr; \
     } \
-    template<> \
     static _Check_return_ HRESULT CreatePropertyValue(_In_ type value, _Outptr_ IInspectable** ppPropertyValue) \
         { \
             return boxingMethod(value, ppPropertyValue); \
