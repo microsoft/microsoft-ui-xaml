@@ -531,7 +531,7 @@ void RevealHoverLight::GotoLightStateHelper(LightStates target, bool skipAnimati
         }
         else
         {
-            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_AnimToOff], &m_cancelCurrentPressStateContinuation, [=]
+            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_AnimToOff], &m_cancelCurrentPressStateContinuation, [this]
                 {
                     GotoLightState(LightEvents::AnimationComplete);
                 });
@@ -556,7 +556,7 @@ void RevealHoverLight::GotoLightStateHelper(LightStates target, bool skipAnimati
         }
         else
         {
-            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_AnimToHover], &m_cancelCurrentPressStateContinuation, [=]
+            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_AnimToHover], &m_cancelCurrentPressStateContinuation, [this]
                 {
                     GotoLightState(LightEvents::AnimationComplete);
                 });
@@ -612,7 +612,7 @@ void RevealHoverLight::GotoLightStateHelper(LightStates target, bool skipAnimati
         }
         else
         {
-            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_Pressing], &m_cancelCurrentPressStateContinuation, [=]
+            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_Pressing], &m_cancelCurrentPressStateContinuation, [this]
                 {
                     GotoLightState(LightEvents::AnimationComplete);
                 });
@@ -631,7 +631,7 @@ void RevealHoverLight::GotoLightStateHelper(LightStates target, bool skipAnimati
         }
         else
         {
-            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_FastRelease], &m_cancelCurrentPressStateContinuation, [=]
+            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_FastRelease], &m_cancelCurrentPressStateContinuation, [this]
                 {
                     GotoLightState(LightEvents::AnimationComplete);
                 });
@@ -650,7 +650,7 @@ void RevealHoverLight::GotoLightStateHelper(LightStates target, bool skipAnimati
         }
         else
         {
-            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_SlowRelease], &m_cancelCurrentPressStateContinuation, [=]
+            PlaySpotLightStateAnimation(m_compositionSpotLight, m_colorsProxy, m_offsetProps, m_spotLightStates[RevealHoverSpotlightState_SlowRelease], &m_cancelCurrentPressStateContinuation, [this]
                 {
                     GotoLightState(LightEvents::AnimationComplete);
                 });
