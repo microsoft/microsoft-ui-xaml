@@ -625,6 +625,7 @@ _Check_return_ HRESULT CJupiterWindow::AcceleratorKeyActivated(
 {
     HRESULT hr = S_OK;
     bool fProcessTabKey = false;
+    CDependencyObject* focusedObject = nullptr;
 
     IXcpBrowserHost *pBrowerHost = m_pControl->GetBrowserHost();
     CCoreServices* pCoreService = pBrowerHost->GetContextInterface();
@@ -675,7 +676,7 @@ _Check_return_ HRESULT CJupiterWindow::AcceleratorKeyActivated(
     // but rather let it flow down into the hosted hwnd.
     // Currently, the only instance of this is WebView2, where we want the tab to be handled by
     // the CoreWebView2 rather than Xaml.
-    CDependencyObject* focusedObject = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
+    focusedObject = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
     // WebView2 derives from Panel, scope to QI only on Panel elements
     if (focusedObject && focusedObject->GetTypeIndex() == KnownTypeIndex::Panel)
     {
@@ -910,6 +911,9 @@ _Check_return_ HRESULT CJupiterWindow::ProcessCopyAndPaste(_In_ wsy::VirtualKey 
             case KnownTypeIndex::PasswordBox:
                 IFC_RETURN(do_pointer_cast<CTextBoxBase>(pDOFocusElem)->Copy());
                 break;
+
+            default:
+                break;
         }
     }
     else // VK_PASTE == wParam
@@ -921,6 +925,9 @@ _Check_return_ HRESULT CJupiterWindow::ProcessCopyAndPaste(_In_ wsy::VirtualKey 
             case KnownTypeIndex::TextBox:
             case KnownTypeIndex::PasswordBox:
                 IFC_RETURN(do_pointer_cast<CTextBoxBase>(pDOFocusElem)->Paste());
+                break;
+
+            default:
                 break;
         }
     }
@@ -2028,4 +2035,6 @@ void CJupiterWindow::ReplayPointerUpdate()
             ASSERT(!pointerUpdateReplayed);
         }
     }
+
+    UNREFERENCED_PARAMETER(pointerUpdateReplayed);
 }
