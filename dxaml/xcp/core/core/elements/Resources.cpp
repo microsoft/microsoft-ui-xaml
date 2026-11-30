@@ -144,6 +144,8 @@ CResourceDictionary::SetValue(_In_ const SetValueParams& args)
                 }
                 break;
             }
+        default:
+            break;
         }
     }
 
@@ -753,6 +755,9 @@ _Check_return_ HRESULT CResourceDictionary::EnsureActiveThemeDictionary()
 
                     case Theme::HighContrastCustom:
                         IFC_RETURN(m_pThemeDictionaries->GetKeyNoRef(XSTRING_PTR_EPHEMERAL(L"HighContrastCustom"), LookupScope::LocalOnly, &pDOResources));
+                        break;
+
+                    default:
                         break;
                 }
             }

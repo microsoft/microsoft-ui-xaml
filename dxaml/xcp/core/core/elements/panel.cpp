@@ -94,6 +94,8 @@ _Check_return_ HRESULT CPanel::SetValue(_In_ const SetValueParams& args)
 
             break;
         }
+        default:
+            break;
     }
 
     IFC_RETURN(CFrameworkElement::SetValue(args));

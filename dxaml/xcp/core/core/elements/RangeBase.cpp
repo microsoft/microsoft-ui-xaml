@@ -173,6 +173,9 @@ _Check_return_ HRESULT CRangeBase::SetValue(_In_ const SetValueParams& args)
                     wasHandled = true;
                 }
                 break;
+
+            default:
+                break;
         }
     }
 

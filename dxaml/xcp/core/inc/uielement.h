@@ -670,7 +670,7 @@ public:
 
     virtual _Check_return_ HRESULT RaiseIsEnabledChangedEvent(_In_ CValue *pValue)
     {
-        (pValue); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pValue);
         return S_OK;
     }
 

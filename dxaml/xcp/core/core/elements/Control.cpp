@@ -102,6 +102,9 @@ CControl::SetValue(_In_ const SetValueParams& args)
                 }
                 break;
             }
+
+            default:
+                break;
         }
     }
 
@@ -1362,6 +1365,9 @@ CUserControl::SetValue(_In_ const SetValueParams& args)
                 IFC_RETURN(SetAndOriginateError(E_NER_INVALID_OPERATION, ManagedError, AG_E_USER_CONTROL_OP_UNSUPPORTED));
                 break;
             }
+
+            default:
+                break;
         }
     }
 

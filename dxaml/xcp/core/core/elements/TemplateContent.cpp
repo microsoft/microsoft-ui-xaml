@@ -291,6 +291,18 @@ CTemplateContent::ResolveAndSaveResource(
                 --depth;
             }
             break;
+
+            case XamlNodeType::xntNone:
+            case XamlNodeType::xntText:
+            case XamlNodeType::xntValue:
+            case XamlNodeType::xntNamespace:
+            case XamlNodeType::xntEndOfAttributes:
+            case XamlNodeType::xntEndOfStream:
+            case XamlNodeType::xntLineInfo:
+            case XamlNodeType::xntLineInfoAbsolute:
+            case XamlNodeType::xntStartConditionalScope:
+            case XamlNodeType::xntEndConditionalScope:
+                break;
         }
         ASSERT(hr != S_FALSE);
     }
@@ -1069,6 +1081,8 @@ CTemplateContent::WriteToMatchingEnd(
                 --nodeDepth;
                 break;
             }
+            default:
+                break;
         }
 
         IFC(spWriter->WriteNode(currentNode));

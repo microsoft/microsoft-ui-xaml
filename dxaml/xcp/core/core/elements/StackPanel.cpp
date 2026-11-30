@@ -634,7 +634,7 @@ CStackPanel::NotifySnapPointsChanges(const CUIElementCollectionWrapper& children
             if (!m_bAreScrollSnapPointsRegular)
             {
                 IFC(GetIrregularSnapPointKeys(children, &pSnapPointKeys, &cSnapPointKeys, &lowerMarginSnapPointKey, &upperMarginSnapPointKey));
-                if (static_cast<uint32_t>(m_cIrregularSnapPointKeys) != cSnapPointKeys ||
+                if (static_cast<XINT32>(m_cIrregularSnapPointKeys) != cSnapPointKeys ||
                     m_lowerMarginSnapPointKey != lowerMarginSnapPointKey ||
                     m_upperMarginSnapPointKey != upperMarginSnapPointKey)
                 {
@@ -887,6 +887,8 @@ CStackPanel::SetValue(_In_ const SetValueParams& args)
     {
     case KnownPropertyIndex::StackPanel_AreScrollSnapPointsRegular:
         IFC_RETURN(OnAreScrollSnapPointsRegularChanged());
+        break;
+    default:
         break;
     }
 

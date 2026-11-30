@@ -345,6 +345,8 @@ CPopup::OnPropertyChanged(_In_ const PropertyChangedParams& args)
             IFC_RETURN(ReevaluateIsOverlayVisible());
         }
         break;
+        default:
+            break;
     }
 
     return S_OK;
@@ -5616,7 +5618,7 @@ _Check_return_ HRESULT CPopupRoot::EffectiveViewportWalkToChild(
     //
     xref_ptr<CPopup> popup;
     IFC_RETURN(GetOpenPopupForElement(child, popup.ReleaseAndGetAddressOf()));
-    if (popup & popup->IsWindowed())
+    if (popup && popup->IsWindowed())
     {
         if (horizontalViewports.size() == 1)
         {
