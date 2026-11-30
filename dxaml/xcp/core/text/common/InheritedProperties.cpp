@@ -664,6 +664,8 @@ _Check_return_ HRESULT InheritedProperties::CopyNonLocallySetProperties(
         case KnownPropertyIndex::UIElement_HighContrastAdjustment:
             if (pdo->OfTypeByIndex<KnownTypeIndex::UIElement>()) { propertyIndex = KnownPropertyIndex::UIElement_HighContrastAdjustment; }
             break;
+        default:
+            break;
     }
 
 

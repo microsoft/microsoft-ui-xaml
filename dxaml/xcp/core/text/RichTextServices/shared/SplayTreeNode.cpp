@@ -465,11 +465,11 @@ void SplayTreeNode::Splay(_In_ XUINT32 index)
         {
             // ZIG: Parent is the local root.
             //
-            //      Y             X         
-            //     / \           / \        
-            //    X   c   ==>   a   Y  
-            //   / \               / \    
-            //  a   b             b   c  
+            //      Y             X
+            //     / \           / \
+            //    X   c   ==>   a   Y
+            //   / \               / \
+            //  a   b             b   c
             //
             if (isLeftChild)
             {
@@ -590,11 +590,11 @@ void SplayTreeNode::OnChildRotatedLeft(_In_ XUINT32 index)
 //      Called after this node is rotated right.
 //
 //          |             |         
-//          X             Y         
-//         / \           / \        
-//        Y   c   ==>   a   X  
-//       / \               / \    
-//      a   b             b   c  
+//          X             Y
+//         / \           / \
+//        Y   c   ==>   a   X
+//       / \               / \
+//      a   b             b   c
 //
 //---------------------------------------------------------------------------
 void SplayTreeNode::OnRotatedRight(_In_ XUINT32 index)
@@ -752,12 +752,12 @@ void SplayTreeNode::RotateLeft(_In_ XUINT32 index)
 //
 //      this == Y below:
 //
-//            |             |         
-//            Y             X         
-//           / \           / \        
-//          X   c   ==>   a   Y  
-//         / \               / \    
-//        a   b             b   c  
+//            |             |
+//            Y             X
+//           / \           / \
+//          X   c   ==>   a   Y
+//         / \               / \
+//        a   b             b   c
 //
 //---------------------------------------------------------------------------
 void SplayTreeNode::RotateRight(_In_ XUINT32 index)

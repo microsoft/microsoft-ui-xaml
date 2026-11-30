@@ -152,6 +152,9 @@ _Check_return_ HRESULT CTextElement::SetValue(_In_ const SetValueParams& args)
             }
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(CDependencyObject::SetValue(args));
@@ -166,6 +169,9 @@ _Check_return_ HRESULT CTextElement::SetValue(_In_ const SetValueParams& args)
             IFC_RETURN(m_pTextFormatting->ResolveLanguageListString(core));
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(MarkDirty(args.m_pDP));
@@ -565,6 +571,9 @@ _Check_return_ HRESULT CTextElement::OnPropertyChanged(_In_ const PropertyChange
 
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;

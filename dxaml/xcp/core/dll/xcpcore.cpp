@@ -4908,15 +4908,15 @@ CCoreServices::HitTestLinkFromTextControl(
 
     if (CTextBlock *pTextBlock = do_pointer_cast<CTextBlock>(pLinkContainer))
     {
-        IFC_RETURN(pTextBlock->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pTextBlock->HitTestLink(ptHit, &pLink));
     }
     else if (CRichTextBlock *pRichTextBlock = do_pointer_cast<CRichTextBlock>(pLinkContainer))
     {
-        IFC_RETURN(pRichTextBlock->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pRichTextBlock->HitTestLink(ptHit, &pLink));
     }
     else if (CRichTextBlockOverflow *pRichTextBlockOverflow = do_pointer_cast<CRichTextBlockOverflow>(pLinkContainer))
     {
-        IFC_RETURN(pRichTextBlockOverflow->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pRichTextBlockOverflow->HitTestLink(ptHit, &pLink));
     }
 
     if (pLink)
@@ -6780,6 +6780,9 @@ CCoreServices::NWDrawTree(
             case InitializationType::BackgroundTask:
             case InitializationType::IslandsOnly:
                 IFC(dcompTreeHost->UpdateExplicitAtlasHint());
+                break;
+
+            default:
                 break;
         }
 
