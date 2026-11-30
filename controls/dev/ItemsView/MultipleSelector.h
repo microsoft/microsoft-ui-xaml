@@ -9,7 +9,7 @@ class MultipleSelector : public SelectorBase
 {
 public:
     MultipleSelector();
-    ~MultipleSelector();
+    ~MultipleSelector() override;
     
     void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift) override;
     void OnFocusedAction(winrt::IndexPath const& index, bool ctrl, bool shift) override;

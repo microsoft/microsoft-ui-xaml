@@ -9,7 +9,7 @@ class SingleSelector : public SelectorBase
 {
 public:
     SingleSelector();
-    ~SingleSelector();
+    ~SingleSelector() override;
 
     void FollowFocus(bool followFocus);
 

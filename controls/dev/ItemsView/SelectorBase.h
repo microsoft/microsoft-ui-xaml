@@ -9,7 +9,7 @@ class SelectorBase
 {
 public:
     SelectorBase();
-    ~SelectorBase();
+    virtual ~SelectorBase();
 
     void SetSelectionModel(winrt::SelectionModel const& selectionModel);
     void DeselectWithAnchorPreservation(int index);
