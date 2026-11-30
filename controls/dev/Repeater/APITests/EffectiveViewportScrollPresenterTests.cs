@@ -264,6 +264,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: a virtualizing layout whose extent is as wide as the viewport, then one that fits in the viewport and
+        //           later grows past it, as when items are appended.
+        // Expected: the cache buffer grows only where the extent goes on: vertically to its full size and not sideways
+        //           in the first case, not at all in the second until the extent grows, then vertically to full size.
+        // A failure means: ItemsRepeater runs layout passes, one per frame, that realize nothing, or never caches items
+        //           appended to a list that used to fit.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the cache buffer does not grow past the layout extent, and grows again when the extent does.")]
+        public void CacheBufferDoesNotGrowPastLayoutExtent()
+        {
+            foreach (var extent in new[] { new Size(400, 2000), new Size(300, 300) })
+            {
+                ScrollPresenter scrollPresenter = null;
+                ItemsRepeater repeater = null;
+                var currentExtent = extent;
+                var measureRealizationRects = new List<Rect>();
+                var fullHeightEvent = new ManualResetEvent(initialState: false);
+                var framesEvent = new ManualResetEvent(initialState: false);
+                int frames = 0;
+
+                // The buffer grows by one step per frame. 60 frames leave time for the 10 steps to a full buffer, so an
+                // extent that fits in the viewport would show growth if there were any.
+                EventHandler<object> onRendering = (sender, args) =>
+                {
+                    if (++frames == 60)
+                    {
+                        framesEvent.Set();
+                    }
+                };
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Layout extent {extent}, viewport 400 x 400.");
+                    scrollPresenter = new ScrollPresenter { Width = 400, Height = 400 };
+                    repeater = new ItemsRepeater()
+                    {
+                        Layout = new MockVirtualizingLayout
+                        {
+                            MeasureLayoutFunc = (availableSize, context) =>
+                            {
+                                measureRealizationRects.Add(((VirtualizingLayoutContext)context).RealizationRect);
+                                return currentExtent;
+                            },
+                            ArrangeLayoutFunc = (finalSize, context) =>
+                            {
+                                if (((VirtualizingLayoutContext)context).RealizationRect.Height == scrollPresenter.Height * (repeater.VerticalCacheLength + 1))
+                                {
+                                    fullHeightEvent.Set();
+                                }
+
+                                return finalSize;
+                            }
+                        }
+                    };
+
+                    scrollPresenter.Content = repeater;
+                    Content = scrollPresenter;
+                    CompositionTarget.Rendering += onRendering;
+                });
+
+                if (extent.Height > 400 && !fullHeightEvent.WaitOne(500000)) Verify.Fail("Cache full height never reached.");
+                if (!framesEvent.WaitOne(500000)) Verify.Fail("Frames never rendered.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    CompositionTarget.Rendering -= onRendering;
+                    Log.Comment($"Measure passes: {measureRealizationRects.Count}, last realization window: {measureRealizationRects.Last()}");
+                    if (extent.Height > scrollPresenter.Height)
+                    {
+                        var cacheLength = repeater.VerticalCacheLength;
+                        Verify.AreEqual(
+                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            measureRealizationRects.Last(),
+                            "The window grows to its full height and not sideways.");
+                        Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");
+                    }
+                    else
+                    {
+                        Verify.AreEqual(new Rect(0, 0, scrollPresenter.Width, scrollPresenter.Height), measureRealizationRects.Last(),
+                            "The window stays the viewport: the extent fits in it.");
+                        Verify.IsLessThanOrEqual(measureRealizationRects.Count, 3, "No growth passes.");
+
+                        Log.Comment("Grow the extent past the viewport, as when items are appended.");
+                        currentExtent = new Size(extent.Width, 2000);
+                        repeater.InvalidateMeasure();
+                    }
+                });
+
+                if (extent.Height <= 400)
+                {
+                    if (!fullHeightEvent.WaitOne(500000)) Verify.Fail("Cache full height never reached after the extent grew.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment($"Measure passes: {measureRealizationRects.Count}, last realization window: {measureRealizationRects.Last()}");
+                        var cacheLength = repeater.VerticalCacheLength;
+                        Verify.AreEqual(
+                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            measureRealizationRects.Last(),
+                            "The window grows again to its full height and not sideways.");
+                        Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");
+                    });
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
         [TestMethod]
         public void CanBringIntoViewElements()
         {
