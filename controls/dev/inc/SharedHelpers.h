@@ -112,7 +112,7 @@ public:
             {
                 return (element.try_as<ElementType>() != nullptr);
             });
-        return element.as<ElementType>();
+        return element.template as<ElementType>();
     }
 
     static winrt::FrameworkElement FindInVisualTree(winrt::FrameworkElement const& parent, std::function<bool(winrt::FrameworkElement element)> const& isMatch)
@@ -165,7 +165,7 @@ public:
 
         if (matchedAncestor)
         {
-            return matchedAncestor.as<AncestorType>();
+            return matchedAncestor.template as<AncestorType>();
         }
         else
         {
