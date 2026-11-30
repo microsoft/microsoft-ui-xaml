@@ -585,6 +585,16 @@ void ViewportManager::OnOwnerArranged()
                 // we need to register work even if we just reached cache potential.
                 RegisterCacheBuildWork();
             }
+            else if (!m_requestedAnchorRegistrationPass &&
+                !m_preparedAndArrangedElements.empty() &&
+                (m_horizontalCacheBufferPerSide < maximumHorizontalCacheBufferPerSide ||
+                 m_verticalCacheBufferPerSide < maximumVerticalCacheBufferPerSide))
+            {
+                // Arranged elements become scroll anchor candidates at the start of the next measure pass. A cache buffer
+                // below its configured size used to cause that pass by growing, so request it once per cache buffer reset.
+                m_requestedAnchorRegistrationPass = true;
+                RegisterCacheBuildWork();
+            }
         }
     }
 }
@@ -1070,6 +1080,7 @@ void ViewportManager::ResetCacheBuffer(bool registerCacheBuildWork)
 
     m_horizontalCacheBufferPerSide = 0.0;
     m_verticalCacheBufferPerSide = 0.0;
+    m_requestedAnchorRegistrationPass = false;
 
     if (!m_managingViewportDisabled && registerCacheBuildWork)
     {

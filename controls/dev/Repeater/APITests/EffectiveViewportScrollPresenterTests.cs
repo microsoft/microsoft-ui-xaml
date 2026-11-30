@@ -378,6 +378,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
+        // Scenario: an ItemsRepeater whose items fit in its ScrollPresenter, loaded and then given a new ItemsSource of the
+        //           same size, so its cache buffer never grows.
+        // Expected: every realized item becomes a scroll anchor candidate after each step.
+        // A failure means: a list that fits in its viewport has no scroll anchor candidates until unrelated layout work.
+        [TestMethod]
+        [TestProperty("Description", "Verifies arranged items become scroll anchor candidates when the cache buffer does not grow.")]
+        public void ArrangedItemsBecomeScrollAnchorCandidatesWithoutCacheGrowth()
+        {
+            const int itemCount = 5;
+            ItemsRepeater repeater = null;
+            var framesEvent = new ManualResetEvent(initialState: false);
+            int frames = 0;
+
+            // Waits enough frames for any layout pass the repeater schedules after a change.
+            EventHandler<object> onRendering = (sender, args) =>
+            {
+                if (++frames == 60)
+                {
+                    framesEvent.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}' Height='40'/>
+                          </DataTemplate>")
+                };
+
+                Content = new ScrollPresenter { Width = 400, Height = 400, Content = repeater };
+                CompositionTarget.Rendering += onRendering;
+            });
+
+            foreach (var step in new[] { "After loading", "After a same-sized ItemsSource replacement" })
+            {
+                if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var elements = Enumerable.Range(0, itemCount).Select(i => repeater.TryGetElement(i)).ToList();
+                    Log.Comment($"{step}: {elements.Count(e => e != null)} realized, {elements.Count(e => e != null && e.CanBeScrollAnchor)} anchor candidates.");
+                    Verify.IsTrue(elements.All(e => e != null && e.CanBeScrollAnchor), $"{step}, every item is a scroll anchor candidate.");
+
+                    if (step == "After loading")
+                    {
+                        frames = 0;
+                        framesEvent.Reset();
+                        repeater.ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"New item {i}").ToList();
+                    }
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                CompositionTarget.Rendering -= onRendering;
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         [TestMethod]
         public void CanBringIntoViewElements()
         {

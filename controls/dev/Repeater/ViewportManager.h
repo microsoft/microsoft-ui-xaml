@@ -137,6 +137,9 @@ private:
     double m_maximumVerticalCacheLength{ 2.0 };
     double m_horizontalCacheBufferPerSide{};
     double m_verticalCacheBufferPerSide{};
+    // Set once a layout pass was requested only to register arranged elements as scroll anchor candidates, until the
+    // cache buffer is reset.
+    bool m_requestedAnchorRegistrationPass{};
 
     bool m_isBringIntoViewInProgress{ false };
     // For non-virtualizing layouts, we do not need to keep
