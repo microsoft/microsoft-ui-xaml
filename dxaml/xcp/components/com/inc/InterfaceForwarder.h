@@ -65,8 +65,8 @@ namespace ctl
     class interface_forwarder_base : public interface_type
     {
         // impl_cast_helper calls This_helper(), so give it access
-        template<typename impl_type, typename interface_type>
-        friend impl_type* details::impl_cast_helper(interface_type* pInterface, details::interface_forwarded_tag);
+        template<typename impl_type, typename forwarded_interface_type>
+        friend impl_type* details::impl_cast_helper(forwarded_interface_type* pInterface, details::interface_forwarded_tag);
 
     protected:
         template<typename impl_type>
@@ -78,11 +78,19 @@ namespace ctl
 
             // Obtain a pointer to the forwarder's holder, which is a base class of the implementation, so we
             // can then safely static_cast it down to impl_type
-#if !defined(EXP_CLANG)
-            static constexpr std::size_t member_offset = offsetof(holder_type, m_forwarder);
-#else
+#if defined(__clang__)
+            // The embedded polymorphic adapter makes its holder non-standard-layout.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+#if defined(__clang__)
             static const std::size_t member_offset = offsetof(holder_type, m_forwarder);
-#endif // EXP_CLANG
+#else
+            static constexpr std::size_t member_offset = offsetof(holder_type, m_forwarder);
+#endif
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
             // Just to be extra paranoid. Cast this into the exact type of forwarder used by the holder.
             auto pForwarder = static_cast<typename holder_type::forwarder_type*>(this);
