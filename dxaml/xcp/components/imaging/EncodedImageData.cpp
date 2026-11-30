@@ -75,38 +75,35 @@ _Check_return_ HRESULT EncodedImageData::Parse(_In_opt_ CD3D11Device* graphicsDe
                 m_enabled_testHook_ForceDeviceLostOnMetadataParse = false;
             }
 
-            IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(graphicsDevice->EnsureD2DResources());
+            HRESULT hr = graphicsDevice->EnsureD2DResources();
+            if (!GraphicsUtility::IsDeviceLostError(hr))
+            {
+                IFCFAILFAST(hr);
 
-            CD3D11SharedDeviceGuard guard;
-            IFC_RETURN(graphicsDevice->TakeLockAndCheckDeviceLost(&guard));
-            auto d2dDeviceContextNoRef = graphicsDevice->GetD2DDeviceContext(&guard);
-            ctl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
-            IFCFAILFAST(ctl::do_query_interface(d2dDeviceContext5, d2dDeviceContextNoRef));
+                CD3D11SharedDeviceGuard guard;
+                hr = graphicsDevice->TakeLockAndCheckDeviceLost(&guard);
+                if (SUCCEEDED(hr))
+                {
+                    auto d2dDeviceContextNoRef = graphicsDevice->GetD2DDeviceContext(&guard);
+                    ctl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
+                    IFCFAILFAST(ctl::do_query_interface(d2dDeviceContext5, d2dDeviceContextNoRef));
 
-            IFC_RETURN(ParseSvg(d2dDeviceContext5.Get(), maxBounds));
+                    hr = ParseSvg(d2dDeviceContext5.Get(), maxBounds);
+                    if (!GraphicsUtility::IsDeviceLostError(hr))
+                    {
+                        IFC_RETURN(hr);
+                    }
+                }
+            }
+
+            if (FAILED(hr))
+            {
+                IFC_RETURN(ParseSvgWithSoftwareTarget(maxBounds));
+            }
         }
         else
         {
-            // Metadata only needs an SVG document. Reuse the decoder's software target when the device is absent.
-            wrl::ComPtr<IWICBitmap> wicBitmap;
-            IFC_RETURN(WicService::GetInstance().GetFactory()->CreateBitmap(
-                1,
-                1,
-                GUID_WICPixelFormat32bppPBGRA,
-                WICBitmapCreateCacheOption::WICBitmapCacheOnDemand,
-                wicBitmap.ReleaseAndGetAddressOf()));
-
-            const auto renderTargetProperties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE);
-            wrl::ComPtr<ID2D1RenderTarget> renderTarget;
-            IFC_RETURN(WicService::GetInstance().GetD2DFactory()->CreateWicBitmapRenderTarget(
-                wicBitmap.Get(),
-                &renderTargetProperties,
-                renderTarget.ReleaseAndGetAddressOf()));
-
-            wrl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
-            IFC_RETURN(renderTarget.As(&d2dDeviceContext5));
-
-            IFC_RETURN(ParseSvg(d2dDeviceContext5.Get(), maxBounds));
+            IFC_RETURN(ParseSvgWithSoftwareTarget(maxBounds));
         }
     }
     else
@@ -114,6 +111,31 @@ _Check_return_ HRESULT EncodedImageData::Parse(_In_opt_ CD3D11Device* graphicsDe
         IFC_RETURN(ParseWic());
     }
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT EncodedImageData::ParseSvgWithSoftwareTarget(XRECT maxBounds)
+{
+    // Metadata only needs an SVG document, even when the graphics device is lost or absent.
+    wrl::ComPtr<IWICBitmap> wicBitmap;
+    IFC_RETURN(WicService::GetInstance().GetFactory()->CreateBitmap(
+        1,
+        1,
+        GUID_WICPixelFormat32bppPBGRA,
+        WICBitmapCreateCacheOption::WICBitmapCacheOnDemand,
+        wicBitmap.ReleaseAndGetAddressOf()));
+
+    const auto renderTargetProperties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE);
+    wrl::ComPtr<ID2D1RenderTarget> renderTarget;
+    IFC_RETURN(WicService::GetInstance().GetD2DFactory()->CreateWicBitmapRenderTarget(
+        wicBitmap.Get(),
+        &renderTargetProperties,
+        renderTarget.ReleaseAndGetAddressOf()));
+
+    wrl::ComPtr<ID2D1DeviceContext5> d2dDeviceContext5;
+    IFC_RETURN(renderTarget.As(&d2dDeviceContext5));
+
+    IFC_RETURN(ParseSvg(d2dDeviceContext5.Get(), maxBounds));
     return S_OK;
 }
 
