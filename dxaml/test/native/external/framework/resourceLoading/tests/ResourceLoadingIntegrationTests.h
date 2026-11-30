@@ -91,6 +91,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verify that MRT memory buffers expose embedded bytes directly from a read-only PRI mapping")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CustomResourceTypedValuesRoundTripThroughObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies that Int64, UInt64, Matrix and Matrix3D values provided by a CustomXamlResourceLoader are converted by XAML and read back from an Object-typed property")
+        END_TEST_METHOD()
     private:
     };
 } } } } } }

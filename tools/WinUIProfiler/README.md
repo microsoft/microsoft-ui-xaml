@@ -51,7 +51,7 @@ units, missing-value sentinels and busiest-engine validation remain enforced.
 Native compile-time size assertions protect the x64 and ARM64 layouts.
 
 This is the executable/connection/metrics baseline, not the full profiler.
-While connected, the app saves the target's XAML and Direct3D11 ETW events, and
+While connected, the app saves the target's XAML, Direct3D11 and DirectComposition ETW events, and
 the kernel's GPU memory, allocation and window focus events for it, to a session file. It can also read
 them from a recorded trace (`.etl`) into a session file. The Launch tab shows
 the launch's milestones, including an app's own (see
@@ -97,6 +97,22 @@ the launcher with git (see `WinUIProfiler.Launcher\README.md`). The host's nativ
 is staged beside the executable. Distribute the complete output directory,
 not the executable alone.
 
+The **Dlls** tab lists image loads observed during a live launch or attach, or in an
+imported ETL. It reads the session SQLite file's `DllLoads` view. `LoadTimeMs` is
+the image mapping timestamp relative to the recording start, not a load duration.
+`FaultCount` counts retained hard page faults within that mapping's address range
+and observed lifetime. Live hard-fault capture requires administrator rights; an
+ETL must include kernel hard-fault events. A live recording with hard-fault capture
+enabled shows zero when no faults were observed for a DLL. A dash means capture
+was unavailable or could not be confirmed. DLLs already loaded before capture are not listed.
+The writer indexes image events in `DllImageEvents` and hard faults in `HardFaults`,
+so the view reads in time proportional to the matching rows. When an image is seen
+from both the Kernel-Process and classic kernel image sources, the classic row is
+kept for that mapping; mappings seen by only one source are kept as they are. A hard
+fault whose thread's process is not yet known is held until the thread is identified.
+Kernel image, process and memory events are excluded from region event lists.
+The CLI's `record` command also stores DLL loads for the selected process from an ETL.
+
 Run the event compatibility, DirectX capture/storage and snapshot resource regression checks from this directory:
 
 ```powershell
@@ -136,6 +152,76 @@ phases, processed lifetimes and kernel-allocation links.
 It owns and stops only its unique test ETW session
 and deletes its temporary recording.
 
+For existing native composition creation/release capture, run:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --composition-integration
+```
+
+This opt-in test needs ETW permissions. It creates and releases real system
+DirectComposition visuals, verifies live and recorded event decoding, preserves
+the native payloads, and checks process filtering and XAML-only process discovery.
+It stops only its own ETW sessions and removes its temporary recordings.
+
+The profiler enables `Microsoft-Windows-DirectComposition`
+(`c44219d0-f344-11df-a5e2-b307dfd72085`) at Verbose level, keyword `0x1`, for
+resource creation (event ID 1) and release (event ID 30). These client-side events
+are captured for the selected application process, not by selecting `dwm.exe`.
+Both native creation call sites use ID 1; every observation is retained alongside
+WinUI events with its original PID, TID, QPC, event identity and payload.
+No compositor changes or new per-composition-object tracking fields are required.
+
+Native releases are matched to creation generations by the process-local
+`resourcePointer` and `resourceHandle` pair. The creation's `channelHandle`
+is a channel ID; the release's is a channel pointer representation. Both are
+retained separately, not equated. Reuse creates a new `NativeResourceId`
+(a graphics-index surrogate, not a public COM or XAML ID). A native resource/proxy
+release is not proof of final COM destruction or GPU retirement. A missing release
+remains `EndNotObserved`, including when reuse bounds the old generation.
+
+`WinUICompositionLifetimes` associates creation-only WinUI Composition counters
+with native creation observations. It looks backward on the same thread, after
+the preceding WinUI Composition counter, within a conservative 1 ms window.
+A single candidate is `InferredSequence`, **not confirmed ownership**. Multiple
+candidates are `Ambiguous`, with no selected native ID; all candidates remain in
+`WinUICompositionCandidates`. No candidate is `Unattributed`. Already-ended
+generations and trimmed raw creations are not borrowed. The WinRT and proxy-slot
+creation paths do not guarantee three events for one object, and this inference
+does not map native resources to XAML tree elements.
+
+Inspect both sides with the CLI:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- composition capture.sqlite --count 20
+dotnet run --project .\WinUIProfiler.Cli -- composition capture.sqlite --view native --count 20 --json
+dotnet run --project .\WinUIProfiler.Cli -- composition capture.sqlite --resource <NativeResourceId> --json
+```
+
+Counts describe retained creation/release observations, not live objects or leaks.
+Open native identity metadata survives rolling retention and is marked `Trimmed`;
+closed history leaves with its evidence. Sessions written before this index remain
+readable by existing commands; re-import the original ETL to use `composition`.
+The focused, non-elevated correlation regressions run with `--composition-tests`;
+the opt-in `--composition-integration` test additionally verifies real native matches.
+
+In the app, open a **particular snapshot** from its history, then expand
+**Resources > Composition lifetimes (recorded ETW)**. The native and WinUI lists,
+creation/release counts, and **Released by snapshot** filter include only evidence
+through that snapshot's end QPC. Later releases and pointer reuse do not appear as
+already observed in an earlier snapshot. Select a row to see original pointer/handle
+values, separate creation/release channels, event sequence numbers and confidence.
+Search by name, native ID, pointer, handle or evidence state.
+
+This is process-wide recording evidence at the selected snapshot, not an
+automatic ownership join to the selected XAML or Composition tree node. The reader
+requires the snapshot's associated live recording, matching process ID **and
+creation time**, QPC frequency, and retained history. Missing or older recordings,
+trace-clock mismatch and trimmed snapshot history remain unavailable rather than
+substituting newer state or inventing zero objects. **Refresh** incorporates newly
+flushed observations but keeps the same snapshot timestamp cutoff. The main window
+does not acquire another tab; snapshot comparisons keep their existing resources
+and textures rather than pretending native IDs across recordings are comparable.
+
 To validate the opt-in surface-to-texture producer against real app captures, start
 recording before launching the same WinUI workload twice, with Direct3D11 and the
 default XAML provider enabled. Enable `Microsoft-Windows-XAML-Profiler` at Verbose level only for the first capture:
@@ -149,6 +235,17 @@ to join surface-initialization and Direct3D11 resource events, and checks the ac
 control without the opt-in provider. Offsets identify the gutter-excluded content origin.
 Observations describe transient update textures, not exclusive surface or element GPU bytes.
 The test reads existing ETLs and does not require elevated capture permissions.
+
+Fresh `VisualSurfaceChanged` events carry `VisualId`, `SurfaceId`, `Role`, and
+`UIElementId`, in that order. The element ID is the core UI element pointer
+already held by the renderer, not its WinRT identity. Role 0 is the brush and
+role 1 is the mask. A zero surface clears that role while retaining the current
+element; unlinking a primitive clears both roles with zero surface and element
+IDs. Reused primitives report their new element with their new bindings.
+The producer does not walk the XAML, visual, or composition tree to obtain this
+identity, and adds no separate ownership event. The integration check now needs
+fresh captures containing this four-field contract; it does not infer owners
+for older captures.
 
 Select a mode and target, optionally arguments/working directory and diagnostics
 endpoint, then connect. The target settings include a note that connecting
@@ -303,7 +400,9 @@ The validated JSON is saved atomically under `%LOCALAPPDATA%\WinUIProfiler\Snaps
 the UI shows the node counts and saved path. Repeated captures are independent.
 Each successful capture appears in **Snapshot history**, newest first. Select an
 entry to open its viewer: expandable XAML and Composition trees, selected-node
-properties, and direct object-to-visual mapping/highlighting. The same snapshot
+properties, and direct object-to-visual mapping/highlighting for existing peers
+when supported by the target runtime (otherwise root-only links). Descendant XAML
+elements are not forced to have dedicated Composition visuals merely to create links. The same snapshot
 reuses its open viewer; different snapshots can be compared in separate windows.
 Tree labels include the XAML object's COM identity address or the Composition
 visual's IVisual interface address. Each tree has Expand all and Collapse all
@@ -457,8 +556,27 @@ threads; traversal uses `VisualTreeHelper`, `ElementCompositionPreview` and
 Composition APIs. Captures are bounded to 20 seconds, 64 MiB and 131,072 records.
 Roots have individual capture intervals, not a globally atomic timestamp.
 Unrealized/logical objects, internal HWCompNodes and private compositor trees
-are not exposed. `GetElementVisual` may materialize handout visuals. Property
-errors and scope limitations are included in the JSON rather than fabricated values.
+are not exposed. `GetElementVisual` is requested only for each XamlRoot's content
+and open popup roots, never their descendants. It may materialize a root handout;
+for non-perturbing visual-count comparisons, expose the same measurement root in
+both variants before waiting for steady state. Composition enumeration then uses
+the public ancestors and `ContainerVisual.Children`, without manufacturing
+descendant peers or counting disconnected descendant handouts. When the runtime
+supports the matching `IXamlDiagnosticsPrivate` contract, the profiler calls
+`TryGetExistingElementVisual` on each element's owning UI thread to correlate
+existing composition peers to their primary visuals in the captured hierarchy.
+The lookup never creates a visual or changes composition requirements; elements
+without peers and additional visuals without direct primary-visual ownership
+remain unlinked. The private interface is extended directly, with an updated IID
+shared by the runtime and TAP so that an older vtable cannot be called accidentally.
+Older runtimes retain root-only correlations and report that read-only descendant
+mapping is unavailable in the saved snapshot limitations. Resource snapshots
+remain readable through the previous private resource-only contract. Older snapshots
+that acquired every element's handout can contain
+capture-induced visuals and are not comparable to root-only counts. Restart such
+targets before measuring: disconnecting the profiler does not remove their
+cached handouts. Property errors and scope limitations are included in the JSON
+rather than fabricated values.
 
 ## XAML events
 
@@ -656,9 +774,10 @@ recorded-ETL replay remains supported as before.
 | `ObjectEvents` | One row per mention: `Seq`, `ObjectId`, and the index of the event's field that holds the object's address. An event can mention several objects, such as `ChildAdded`'s parent and child. `-1 - i` marks a visual whose parent, in field `i`, had its children cleared |
 | `Frames` | One row per tick on a UI thread: thread, frame number, start and end (see below) |
 | `FrameEvents` | One row per UI-thread event: `Seq`, the `FrameId` of its tick, and its bucket: `Xaml`, `Composition` or `Other` |
-| `GraphicsObjects` | Process-local device, buffer, texture and allocation lifetimes: surrogate `GraphicsObjectId`, kind, original handle/qualifier, observations, nullable Start/Stop, end bound/reason and `Trimmed`. Also holds kind-specific device/resource/allocation handles, optional owning `DeviceId`, and exact unsigned decimal-text `SizeBytes` |
+| `GraphicsObjects` | Process-local device, buffer, texture, allocation and native Composition resource/proxy lifetimes: surrogate `GraphicsObjectId`, kind, original handle/qualifier, observations, nullable Start/Stop, end bound/reason and `Trimmed`. Also holds kind-specific handles/metadata, optional owning `DeviceId`, and exact unsigned decimal-text `SizeBytes` |
 | `GraphicsObjectEvents` | Raw-event evidence for each graphics lifetime: `Seq`, `GraphicsObjectId`, and Start/Stop/Rundown/Reference role |
 | `GraphicsLinks` | Resource-to-device-allocation and device-allocation-to-adapter-allocation relationships, their original bridge handle/qualifier, observed interval `[StartSeq, EndSeq)`, end reason and `Trimmed` |
+| `WinUICompositionCreations` | Retained creation-only WinUI Composition counters, their original Seq/QPC/thread and resource kind/name; these carry no native identity |
 
 JSON has no Infinity or NaN, so those values are stored as the strings
 `"Infinity"`, `"-Infinity"` and `"NaN"`; the field type restores the number.
@@ -698,7 +817,8 @@ The relationship view leaves an unobserved adapter allocation's bridge fields
 null; the latest declared kernel handles remain in `GraphicsObjects`,
 separate from historical correlation intervals.
 
-Only actual Start/Stop events establish creation/destruction times.
+Only actual Start/Stop events establish creation/destruction times for DirectX;
+CompositionResource's Stop instead means native resource/proxy release.
 Rundown identifies an existing object, a resource can establish a
 reference-only device, and a Stop without a Start has unknown creation.
 `FirstSeq`/`FirstQpc` retain the first-arrival observation, while
@@ -793,6 +913,9 @@ SELECT sql FROM cpu.sqlite_master WHERE type = 'view';
 | `CpuFrames` | Every node of the sampled call stacks, with its frame and its caller's node | `cpu`, agents |
 | `GraphicsLifetimes` | Process-local graphics lifetimes, observed/unknown endpoints, reuse bounds, trimming and capture-loss counts | SQLite analysis |
 | `GraphicsResourceAllocations` | Resource → device allocation → optional adapter allocation, restricted to overlapping observed link intervals | SQLite analysis |
+| `CompositionLifetimes` | Native resource/proxy generations, observed releases, unknown ends, separate channel representations and capture completeness | `composition --view native`, SQLite analysis |
+| `WinUICompositionCandidates` | All bounded same-thread WinUI/native creation candidates, ranked by proximity; not confirmed ownership | SQLite analysis |
+| `WinUICompositionLifetimes` | One row per WinUI Composition creation counter, its inference confidence and a selected native generation only for a single candidate | `composition`, SQLite analysis |
 | `QueryCatalog` | The views and an example query each | Agents |
 
 ```sql

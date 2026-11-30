@@ -3591,8 +3591,21 @@ void TableView::RebuildHeadersCore()
     removingFocused = focusedAtTeardown && winrt::VisualTreeHelper::GetParent(focusedAtTeardown) != host;
     ReleaseHeaderCells(host);
     removingFocused = true;
+    std::vector<winrt::TableViewColumnHeader> discardedHeaders;
+    for (auto const& child : host.Children())
+    {
+        if (auto const header = child.try_as<winrt::TableViewColumnHeader>())
+        {
+            discardedHeaders.push_back(header);
+        }
+    }
     host.Children().Clear();
     removingFocused = false;
+    // A peer may outlive its header; detached, it can no longer act on the column.
+    for (auto const& header : discardedHeaders)
+    {
+        winrt::get_self<TableViewColumnHeader>(header)->SetOwnerInternal(nullptr, nullptr);
+    }
 
     m_rebuildingHeaders = true;
     auto const rebuildingGuard = wil::scope_exit([this]() noexcept { m_rebuildingHeaders = false; });
@@ -3661,7 +3674,7 @@ void TableView::RebuildHeadersCore()
                 header.Style(headerStyle);
             }
 
-            const bool headerIsResizable = CanUserResizeColumns() && column.CanResize();
+            const bool headerIsResizable = CanUserResizeColumns() && column.CanUserResize();
             const bool headerIsSortable = canUserSortColumns && column.CanSort();
             if (!styleSetsCornerRadius)
             {
@@ -4451,7 +4464,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     double gripperWidth,
     const winrt::hstring& headerText)
 {
-    auto weakThis = get_weak();
+    // TableView is unsealed, so take the weak reference through the outer object, not get_weak() (cppwinrt #1431).
+    auto const weakThis = winrt::make_weak(static_cast<winrt::TableView>(*this));
     winrt::ResizeGripper gripperVisual;
     gripperVisual.DragOrientation(winrt::Orientation::Horizontal);
     // Pointer affordance only here: the header cell owns keyboard focus, and one tab stop per
@@ -4468,7 +4482,15 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
     // Deltas must be measured against the TableView: its frame does not move while a column
     // resizes, and unlike the XamlRoot it is below any scale an app applies above the control.
-    gripperVisual.ManipulationContainer(*this);
+    // Hand the TableView to each gesture through a weak capture. Storing it in the gripper's ManipulationContainer
+    // property kept the TableView alive, because the TableView owns the gripper through its header.
+    gripperVisual.ManipulationStarting([weakThis](auto const&, winrt::ManipulationStartingRoutedEventArgs const& args)
+    {
+        if (auto const table = weakThis.get())
+        {
+            args.Container(table);
+        }
+    });
 
     auto weakHeaderCell = winrt::make_weak(headerCell);
     gripperVisual.PointerEntered([weakHeaderCell](auto const&, auto const&)
@@ -4494,7 +4516,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     gripperVisual.DragStarted(
         [weakColumn, weakThis, state](winrt::IInspectable const& sender, winrt::IInspectable const&)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Before the guard below: a stale didWrite would revert to the previous drag's start width.
         state->didWrite = false;
@@ -4550,7 +4573,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
         }
 
         state->didDelta = true;
-        ApplyColumnResizeDrag(weakThis.get().get(), col, *state, vargs.TotalDelta());
+        auto const table = weakThis.get();
+        ApplyColumnResizeDrag(table ? winrt::get_self<TableView>(table) : nullptr, col, *state, vargs.TotalDelta());
     });
 
     // Canceled means the gesture was torn down rather than released (Escape, palm rejection, the
@@ -4558,7 +4582,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     gripperVisual.DragCompleted(
         [weakColumn, weakThis, weakHeaderCell, state](winrt::ResizeGripper const&, winrt::ResizeGripperDragCompletedEventArgs const& cargs)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Cleared first: reverting the width below can rebuild the headers, and a stale pointer
         // here would let Escape end a gesture that no longer exists.
@@ -4650,10 +4675,10 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
         if (isDoubleClick)
         {
-            auto const strongThis = weakThis.get();
-            if (auto const col = weakColumn.get(); strongThis && col)
+            auto const table = weakThis.get();
+            if (auto const col = weakColumn.get(); table && col)
             {
-                strongThis->AutoFitColumn(col);
+                winrt::get_self<TableView>(table)->AutoFitColumn(col);
             }
         }
     })),
@@ -4796,7 +4821,7 @@ bool TableView::IsColumnResizeAllowed(const winrt::TableViewColumn& column)
 {
     return column &&
         CanUserResizeColumns() &&
-        column.CanResize() &&
+        column.CanUserResize() &&
         column.Visibility() == winrt::Visibility::Visible &&
         winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this;
 }
@@ -4899,6 +4924,6 @@ void TableView::OnCanUserResizeColumnsPropertyChanged(const winrt::DependencyPro
         return;
     }
 
-    ExpireLockedColumnHolds();
+    // Gates user input only: resize holds and authored shares survive the toggle.
     RebuildHeaders();
 }
