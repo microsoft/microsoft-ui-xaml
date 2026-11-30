@@ -189,7 +189,7 @@ void ItemCollectionTransitionProvider::StartNewKeepAliveTimer()
     auto timerDuration = 5s;
     const auto keepAliveTimer = winrt::DispatcherTimer();
 
-    keepAliveTimer.Interval(winrt::TimeSpan::duration(timerDuration));
+    keepAliveTimer.Interval(winrt::TimeSpan(timerDuration));
     keepAliveTimer.Tick({ this, &ItemCollectionTransitionProvider::OnKeepAliveTimerTick });
     keepAliveTimer.Start();
 
