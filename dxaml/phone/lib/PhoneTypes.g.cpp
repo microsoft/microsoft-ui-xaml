@@ -12,20 +12,35 @@
 #include "precomp.h"
 
 #if DBG
+template<>
 const LPCWSTR DatePickedEventArgsRuntimeClass::s_typeName = L"DatePickedEventArgs";
+template<>
 const LPCWSTR DatePickerFlyoutRuntimeClass::s_typeName = L"DatePickerFlyout";
+template<>
 const LPCWSTR DatePickerFlyoutItemRuntimeClass::s_typeName = L"DatePickerFlyoutItem";
+template<>
 const LPCWSTR DatePickerFlyoutPresenterRuntimeClass::s_typeName = L"DatePickerFlyoutPresenter";
+template<>
 const LPCWSTR ItemsPickedEventArgsRuntimeClass::s_typeName = L"ItemsPickedEventArgs";
+template<>
 const LPCWSTR ListPickerFlyoutRuntimeClass::s_typeName = L"ListPickerFlyout";
+template<>
 const LPCWSTR ListPickerFlyoutPresenterRuntimeClass::s_typeName = L"ListPickerFlyoutPresenter";
+template<>
 const LPCWSTR PickerConfirmedEventArgsRuntimeClass::s_typeName = L"PickerConfirmedEventArgs";
+template<>
 const LPCWSTR PickerFlyoutRuntimeClass::s_typeName = L"PickerFlyout";
+template<>
 const LPCWSTR PickerFlyoutPresenterRuntimeClass::s_typeName = L"PickerFlyoutPresenter";
+template<>
 const LPCWSTR PivotRuntimeClass::s_typeName = L"Pivot";
+template<>
 const LPCWSTR PivotItemRuntimeClass::s_typeName = L"PivotItem";
+template<>
 const LPCWSTR TimePickedEventArgsRuntimeClass::s_typeName = L"TimePickedEventArgs";
+template<>
 const LPCWSTR TimePickerFlyoutRuntimeClass::s_typeName = L"TimePickerFlyout";
+template<>
 const LPCWSTR TimePickerFlyoutPresenterRuntimeClass::s_typeName = L"TimePickerFlyoutPresenter";
 #endif
 
@@ -11364,14 +11379,23 @@ Cleanup:
 }}}}
 
 #if DBG
+template<>
 const LPCWSTR JumpListItemBackgroundConverterRuntimeClass::s_typeName = L"JumpListItemBackgroundConverter";
+template<>
 const LPCWSTR JumpListItemForegroundConverterRuntimeClass::s_typeName = L"JumpListItemForegroundConverter";
+template<>
 const LPCWSTR LoopingSelectorRuntimeClass::s_typeName = L"LoopingSelector";
+template<>
 const LPCWSTR LoopingSelectorItemRuntimeClass::s_typeName = L"LoopingSelectorItem";
+template<>
 const LPCWSTR LoopingSelectorPanelRuntimeClass::s_typeName = L"LoopingSelectorPanel";
+template<>
 const LPCWSTR PickerFlyoutBaseRuntimeClass::s_typeName = L"PickerFlyoutBase";
+template<>
 const LPCWSTR PivotHeaderItemRuntimeClass::s_typeName = L"PivotHeaderItem";
+template<>
 const LPCWSTR PivotHeaderPanelRuntimeClass::s_typeName = L"PivotHeaderPanel";
+template<>
 const LPCWSTR PivotPanelRuntimeClass::s_typeName = L"PivotPanel";
 #endif
 
@@ -16958,15 +16982,25 @@ Cleanup:
 }}}}}
 
 #if DBG
+template<>
 const LPCWSTR DatePickerFlyoutPresenterAutomationPeerRuntimeClass::s_typeName = L"DatePickerFlyoutPresenterAutomationPeer";
+template<>
 const LPCWSTR ListPickerFlyoutPresenterAutomationPeerRuntimeClass::s_typeName = L"ListPickerFlyoutPresenterAutomationPeer";
+template<>
 const LPCWSTR LoopingSelectorAutomationPeerRuntimeClass::s_typeName = L"LoopingSelectorAutomationPeer";
+template<>
 const LPCWSTR LoopingSelectorItemAutomationPeerRuntimeClass::s_typeName = L"LoopingSelectorItemAutomationPeer";
+template<>
 const LPCWSTR LoopingSelectorItemDataAutomationPeerRuntimeClass::s_typeName = L"LoopingSelectorItemDataAutomationPeer";
+template<>
 const LPCWSTR PickerFlyoutPresenterAutomationPeerRuntimeClass::s_typeName = L"PickerFlyoutPresenterAutomationPeer";
+template<>
 const LPCWSTR PivotAutomationPeerRuntimeClass::s_typeName = L"PivotAutomationPeer";
+template<>
 const LPCWSTR PivotItemAutomationPeerRuntimeClass::s_typeName = L"PivotItemAutomationPeer";
+template<>
 const LPCWSTR PivotItemDataAutomationPeerRuntimeClass::s_typeName = L"PivotItemDataAutomationPeer";
+template<>
 const LPCWSTR TimePickerFlyoutPresenterAutomationPeerRuntimeClass::s_typeName = L"TimePickerFlyoutPresenterAutomationPeer";
 #endif
 
