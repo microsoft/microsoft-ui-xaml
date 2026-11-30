@@ -44,11 +44,11 @@ namespace Diagnostics {
         static constexpr const wchar_t* c_accessorsStart[] = {
             L"[", L"['", L"[{x:Type "
         };
-        static_assert(_countof(c_accessorsStart) == AccessorType::Last, L"");
+        static_assert(_countof(c_accessorsStart) == AccessorType::Last, "");
         static constexpr const wchar_t* c_accessorsEnd[] = {
             L"]", L"']", L"}]"
         };
-        static_assert(_countof(c_accessorsEnd) == AccessorType::Last, L"");
+        static_assert(_countof(c_accessorsEnd) == AccessorType::Last, "");
     public:
 
         ElementStateChangedBuilder(_In_ CDependencyObject* invalidObj, _In_ const CDependencyProperty* invalidProperty);

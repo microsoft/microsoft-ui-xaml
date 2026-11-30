@@ -34,7 +34,7 @@ namespace Diagnostics
     {
         SetterCollectionUnsealer(_In_ CSetterBaseCollection* setterCollection);
         ~SetterCollectionUnsealer() override;
-        SetterCollectionUnsealer(SetterCollectionUnsealer&& rhs) = default;
+        SetterCollectionUnsealer(SetterCollectionUnsealer&& rhs) = delete;
     };
 
     struct SetterUnsealer final : ObjectUnsealer
@@ -42,7 +42,7 @@ namespace Diagnostics
         SetterUnsealer(_In_ CSetterBase* setter);
         ~SetterUnsealer() override;
 
-        SetterUnsealer(SetterUnsealer&& rhs) = default;
+        SetterUnsealer(SetterUnsealer&& rhs) = delete;
     };
 
     struct StyleUnsealer final : ObjectUnsealer
@@ -50,7 +50,7 @@ namespace Diagnostics
         StyleUnsealer(_In_ CStyle* style);
         ~StyleUnsealer() override;
 
-        StyleUnsealer(StyleUnsealer&& rhs) = default;
+        StyleUnsealer(StyleUnsealer&& rhs) = delete;
 
     private:
         std::unique_ptr<SetterCollectionUnsealer> m_basedOnSettersResealer;

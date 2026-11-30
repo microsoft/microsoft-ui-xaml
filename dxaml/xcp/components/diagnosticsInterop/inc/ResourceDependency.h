@@ -4,11 +4,10 @@
 #pragma once
 
 #include <base\inc\weakref_ptr.h>
+#include "XamlOM.WinUI.h"
 
 enum class KnownPropertyIndex : UINT16;
 enum class KnownTypeIndex : UINT16;
-enum ResourceType;
-enum VisualElementState;
 class xstring_ptr;
 class CResourceDictionary;
 class CDependencyProperty;
