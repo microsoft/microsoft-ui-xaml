@@ -1243,7 +1243,7 @@ _Check_return_ HRESULT
     {
         nothingPrevious = TRUE;
     }
-    if ((nCount - 1 == nSelectedIndex) || (nCount <= 1))
+    if ((nCount <= 1) || (nSelectedIndex >= 0 && nCount - 1 == static_cast<XUINT32>(nSelectedIndex)))
     {
         nothingNext = TRUE;
     }
@@ -1611,6 +1611,8 @@ _Check_return_
             IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
             IFC(OnSelectedIndexChanged(spOldValue.Get(), spNewValue.Get()));
         }
+        break;
+    default:
         break;
     }
 
