@@ -638,9 +638,9 @@ _Ret_notnull_ _Post_writable_byte_size_(cSize) XCP_FORCEINLINE __declspec(alloca
 
 #pragma warning(push)
 #pragma warning(disable:26021 28301)
-XCP_FORCEINLINE void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress);
+XCP_FORCEINLINE void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress) noexcept;
 
-XCP_FORCEINLINE void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress);
+XCP_FORCEINLINE void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress) noexcept;
 #pragma warning(pop)
 
 #endif
