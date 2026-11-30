@@ -174,7 +174,7 @@ private:
     bool   m_isHideAnimation        : 1;
     bool   m_isStartGripper         : 1;
     XINT32  m_StrokeColor;
-    XINT32  m_uiCapturePointerId;
+    XUINT32 m_uiCapturePointerId;
 
     static XFLOAT ConvertToPixels(_In_ XFLOAT distanceInMillimeters);
     static XFLOAT HiMetricsPerPixel();

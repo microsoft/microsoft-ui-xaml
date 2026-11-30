@@ -25,9 +25,9 @@ public:
     _Check_return_ HRESULT OnRightTapped(_In_ CEventArgs* pEventArgs) override;
     _Check_return_ HRESULT OnDoubleTapped(_In_ CEventArgs* pEventArgs) override;
     _Check_return_ HRESULT OnHolding(_In_ CEventArgs* pEventArgs) override;
-    _Check_return_ HRESULT ReleaseTouchRectPointerCapture(_Out_opt_ bool *pbReleased, _Out_opt_ XINT32 *pPointerId);
+    _Check_return_ HRESULT ReleaseTouchRectPointerCapture(_Out_opt_ bool *pbReleased, _Out_opt_ XUINT32 *pPointerId);
     _Check_return_ HRESULT GetPointerCaptured(_Out_opt_ bool *pbCaptured);
-    _Check_return_ HRESULT DoFinalManipulation(_In_ XPOINT ptGlobal, _In_ bool captureReleased, _In_ INT32 pointerId);
+    _Check_return_ HRESULT DoFinalManipulation(_In_ XPOINT ptGlobal, _In_ bool captureReleased, _In_ XUINT32 pointerId);
 
 protected:
 
@@ -37,7 +37,7 @@ protected:
     }
 
     XPOINT m_ptGlobLast{};
-    XINT32  m_uiCapturePointerId = -1;
+    XUINT32 m_uiCapturePointerId = 0;
     bool m_hasPointerCapture = false;
     CEventArgs* m_pPendingDoubleTapArgs = nullptr;
     CEventArgs* m_pPendingTapArgs = nullptr;
