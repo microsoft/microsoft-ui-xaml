@@ -71,7 +71,7 @@ EnsurePlatformResourceModuleHandle()
     }
 
     // Acquire the lock to safely initialize the resources handle
-    static SRWLOCK s_resourceModuleInitLock {SRWLOCK_INIT };
+    static SRWLOCK s_resourceModuleInitLock = SRWLOCK_INIT;
     auto guard = wil::AcquireSRWLockExclusive(&s_resourceModuleInitLock);
 
     // After taking the lock, we need to recheck the resources handle isn't created yet in case the last lock holder
