@@ -24,8 +24,6 @@ static constexpr auto c_TitleTextBlockCollapsedStateName = L"CollapseTitleTextBl
 static constexpr auto c_SubtitleTextBlockVisibleStateName = L"ShowSubtitleTextBlock"sv;
 static constexpr auto c_SubtitleTextBlockCollapsedStateName = L"CollapseSubtitleTextBlock"sv;
 
-static constexpr auto c_OverlayCornerRadiusName = L"OverlayCornerRadius"sv;
-
 TeachingTip::TeachingTip()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_TeachingTip);
@@ -316,7 +314,7 @@ bool TeachingTip::UpdateTail()
     auto const height = nullableTailOcclusionGrid ? static_cast<float>(nullableTailOcclusionGrid.ActualHeight()) : 0;
     auto const width = nullableTailOcclusionGrid ? static_cast<float>(nullableTailOcclusionGrid.ActualWidth()) : 0;
 
-    auto const [firstColumnWidth, secondColumnWidth, nextToLastColumnWidth, lastColumnWidth] = [this, nullableTailOcclusionGrid]()
+    auto const [firstColumnWidth, secondColumnWidth, nextToLastColumnWidth, lastColumnWidth] = [nullableTailOcclusionGrid]()
     {
         if (auto const columnDefinitions = nullableTailOcclusionGrid ? nullableTailOcclusionGrid.ColumnDefinitions() : nullptr)
         {
@@ -330,7 +328,7 @@ bool TeachingTip::UpdateTail()
         return std::make_tuple(0.0f, 0.0f, 0.0f, 0.0f);
     }();
 
-    auto const [firstRowHeight, secondRowHeight, nextToLastRowHeight, lastRowHeight] = [this, nullableTailOcclusionGrid]()
+    auto const [firstRowHeight, secondRowHeight, nextToLastRowHeight, lastRowHeight] = [nullableTailOcclusionGrid]()
     {
         if (auto const rowDefinitions = nullableTailOcclusionGrid ? nullableTailOcclusionGrid.RowDefinitions() : nullptr)
         {
@@ -1919,6 +1917,8 @@ std::tuple<winrt::TeachingTipPlacementMode, bool> TeachingTip::DetermineEffectiv
 
         switch (HeroContentPlacement())
         {
+        case winrt::TeachingTipHeroContentPlacementMode::Auto:
+            break;
         case winrt::TeachingTipHeroContentPlacementMode::Bottom:
             availability[winrt::TeachingTipPlacementMode::Top] = false;
             availability[winrt::TeachingTipPlacementMode::TopRight] = false;
@@ -2110,8 +2110,6 @@ std::tuple<winrt::TeachingTipPlacementMode, bool> TeachingTip::DetermineEffectiv
 
 std::tuple<winrt::Thickness, winrt::Thickness> TeachingTip::DetermineSpaceAroundTarget()
 {
-    auto const shouldConstrainToRootBounds = ShouldConstrainToRootBounds();
-
     auto const [windowBoundsInCoreWindowSpace, screenBoundsInCoreWindowSpace] = [this]()
     {
         auto const windowBounds = GetWindowBounds();
