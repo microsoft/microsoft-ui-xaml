@@ -327,6 +327,155 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [TestProperty("TestSuite", "A")]
+        [TestProperty("Description", "Verifies that in Extended mode, a LeftClick without modifier keys on an already selected item clears the other selected items.")]
+        public void ItemsViewExtendedSelectionModeClickOnSelectedItemClearsOtherItems()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpItemsViewForSelectionTests("Extended");
+
+                Log.Comment("Retrieving PART_ScrollPresenter");
+                var scrollPresenter = FindElement.ById("PART_ScrollPresenter");
+                Verify.IsNotNull(scrollPresenter, "Verifying that PART_ScrollPresenter was found");
+                Verify.AreEqual("ItemContainer", scrollPresenter.Children[0].Name);
+
+                Log.Comment("Select three items via LeftClick and Ctrl + LeftClick.");
+                InputHelper.LeftClick(scrollPresenter.Children[8]);
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Control, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[10]);
+                InputHelper.LeftClick(scrollPresenter.Children[12]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Control, true, false);
+
+                var strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (1): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "8 - Lorem, 10 - Lore, 12 - Lore, ");
+
+                Log.Comment("LeftClick an already selected item without modifier keys.");
+                InputHelper.LeftClick(scrollPresenter.Children[10]);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (2): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "10 - Lore, ", "Only the clicked item should remain selected.");
+
+                Log.Comment("Select a range of items via LeftClick and Shift + LeftClick.");
+                InputHelper.LeftClick(scrollPresenter.Children[13]);
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Shift, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[18]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Shift, true, false);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (3): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "13 - Lore, 14 - Lore, 15 - Lore, 16 - Lore, 17 - Lore, 18 - Lore, ");
+
+                Log.Comment("Add a second, disjoint range via Ctrl + LeftClick.");
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Control, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[2]);
+                InputHelper.LeftClick(scrollPresenter.Children[3]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Control, true, false);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (4): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "2 - Lorem, 3 - Lorem, 13 - Lore, 14 - Lore, 15 - Lore, 16 - Lore, 17 - Lore, 18 - Lore, ");
+
+                Log.Comment("LeftClick an item inside one of the selected ranges without modifier keys.");
+                InputHelper.LeftClick(scrollPresenter.Children[15]);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (5): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "15 - Lore, ", "Only the clicked item should remain selected.");
+
+                Log.Comment("Verify the clicked item became the anchor via Shift + LeftClick.");
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Shift, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[17]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Shift, true, false);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (6): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "15 - Lore, 16 - Lore, 17 - Lore, ");
+
+                ResetItemsView(cmbItemsSource: null, cmbLayout: null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("Description", "Verifies that in Extended mode, a LeftClick without modifier keys on the only selected item keeps it selected.")]
+        public void ItemsViewExtendedSelectionModeClickOnOnlySelectedItemKeepsSelection()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpItemsViewForSelectionTests("Extended");
+
+                Log.Comment("Retrieving PART_ScrollPresenter");
+                var scrollPresenter = FindElement.ById("PART_ScrollPresenter");
+                Verify.IsNotNull(scrollPresenter, "Verifying that PART_ScrollPresenter was found");
+                Verify.AreEqual("ItemContainer", scrollPresenter.Children[0].Name);
+
+                Log.Comment("Select single item via LeftClick.");
+                InputHelper.LeftClick(scrollPresenter.Children[8]);
+
+                var strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (1): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "8 - Lorem, ");
+
+                Log.Comment("LeftClick the same item again without modifier keys.");
+                InputHelper.LeftClick(scrollPresenter.Children[8]);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (2): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "8 - Lorem, ", "The clicked item should remain selected.");
+
+                ResetItemsView(cmbItemsSource: null, cmbLayout: null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("Description", "Verifies that in Extended mode, a LeftClick without modifier keys on the only selected item makes it the anchor for Shift + LeftClick.")]
+        public void ItemsViewExtendedSelectionModeClickOnOnlySelectedItemUpdatesAnchor()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpItemsViewForSelectionTests("Extended");
+
+                Log.Comment("Retrieving PART_ScrollPresenter");
+                var scrollPresenter = FindElement.ById("PART_ScrollPresenter");
+                Verify.IsNotNull(scrollPresenter, "Verifying that PART_ScrollPresenter was found");
+                Verify.AreEqual("ItemContainer", scrollPresenter.Children[0].Name);
+
+                Log.Comment("Select an item via LeftClick, then select and deselect another item via Ctrl + LeftClick, which moves the anchor to it.");
+                InputHelper.LeftClick(scrollPresenter.Children[5]);
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Control, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[9]);
+                InputHelper.LeftClick(scrollPresenter.Children[9]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Control, true, false);
+
+                var strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (1): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "5 - Lorem, ");
+
+                Log.Comment("LeftClick the only selected item without modifier keys.");
+                InputHelper.LeftClick(scrollPresenter.Children[5]);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (2): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "5 - Lorem, ");
+
+                Log.Comment("Shift + LeftClick a following item: the range must start at the clicked item.");
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Shift, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[7]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Shift, true, false);
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (3): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "5 - Lorem, 6 - Lorem, 7 - Lorem, ", "The range should be anchored at the last clicked item.");
+
+                ResetItemsView(cmbItemsSource: null, cmbLayout: null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
         [TestProperty("Description", "Listens to the ItemsView.ItemInvoked event with ItemContainer and SelectionMode=None.")]
         [TestProperty("Ignore", "True")] // Bug 45295321
         public void VerifyItemsViewIsItemInvokedEnabledWithItemContainerAndNoSelection()
