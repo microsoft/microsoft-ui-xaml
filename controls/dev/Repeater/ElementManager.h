@@ -45,7 +45,7 @@ public:
     
     // we do not want copies of this type
     ElementManager(const ElementManager& that) = delete;
-    ElementManager& ElementManager::operator=(const ElementManager& other) = delete;
+    ElementManager& operator=(const ElementManager& other) = delete;
 
     int GetElementDataIndex(const winrt::UIElement& suggestedAnchor) const;
     int GetDataIndexFromRealizedRangeIndex(int rangeIndex) const;
