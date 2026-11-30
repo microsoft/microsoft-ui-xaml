@@ -2772,7 +2772,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 finally
                 {
-                    ReorderInput.LeftUp();
+                    ReleaseDrag(tableView);
                 }
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
@@ -2826,7 +2826,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 finally
                 {
-                    ReorderInput.LeftUp();
+                    ReleaseDrag(tableView);
                 }
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() => VerifyOrder(tableView, "Name,A,B,C,D,E", "after the canceled drag"));
@@ -2870,7 +2870,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 finally
                 {
-                    ReorderInput.LeftUp();
+                    ReleaseDrag(tableView);
                 }
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() => VerifyOrder(tableView, "Name,Role,City", "after the canceled drag"));
@@ -2981,7 +2981,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             finally
             {
-                ReorderInput.LeftUp();
+                ReleaseDrag(tableView);
             }
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyOrder(tableView, "Role,Name,Team", "after the drag"));
@@ -3002,7 +3002,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             finally
             {
-                ReorderInput.LeftUp();
+                ReleaseDrag(tableView);
             }
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
@@ -3053,7 +3053,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 finally
                 {
-                    ReorderInput.LeftUp();
+                    ReleaseDrag(tableView);
                 }
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
@@ -3217,8 +3217,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             finally
             {
-                ReorderInput.LeftUp();
+                ReleaseDrag(tableView);
             }
+        }
+
+        // Releases the button pressed for a header drag and waits until the drag has ended: the drop commits on
+        // ManipulationCompleted, which can run after the release has been dispatched.
+        private static void ReleaseDrag(TableView tableView)
+        {
+            ReorderInput.LeftUp();
+            ReorderInput.WaitFor(() =>
+            {
+                bool dragging = true;
+                RunOnUIThread.Execute(() => dragging = TableViewTestHooks.IsColumnReorderDragging(tableView));
+                return !dragging;
+            }, "the release to end the reorder drag");
         }
 
         // These tests drive real input. Some CI agents never deliver synthetic input to the test window; there the
@@ -3434,11 +3447,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Data = new InputUnion { Mouse = new MouseInput { Dx = dx, Dy = dy, Flags = flags } },
         };
 
-        private static void SendAll(params NativeInput[] inputs)
+        private static void SendAll(params NativeInput[] inputs) => SendAll(null, inputs);
+
+        // processed, when given, tells when the raw input thread has taken the input in.
+        private static void SendAll(Func<bool> processed, params NativeInput[] inputs)
         {
             Verify.AreEqual((uint)inputs.Length, SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeInput>()),
                 "SendInput must inject all of the input; the test window has to be in the foreground.");
+            WaitForInputDispatched(processed);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern uint GetQueueStatus(uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vk);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out PointInt32 point);
+
+        // QS_KEY | QS_MOUSEMOVE | QS_MOUSEBUTTON | QS_RAWINPUT | QS_TOUCH | QS_POINTER.
+        private const uint QsInput = 0x1C07;
+        private const int VkLeftButton = 0x01;
+
+        // SendInput returns once the raw input thread has the input; it reaches the UI thread's queue later, and work
+        // RunOnUIThread and IdleSynchronizer post is dispatched ahead of queued input. So IdleSynchronizer alone can
+        // report idle while a button release still waits in the queue (a drop then commits after the test checked it).
+        // Waits until the raw input thread has processed the input and the UI thread has dispatched all queued input,
+        // then for the work that input started.
+        private static void WaitForInputDispatched(Func<bool> processed = null)
+        {
+            WaitFor(() => processed == null || processed(), "the raw input thread to process the injected input");
+            bool queued = true;
+            WaitFor(() =>
+            {
+                RunOnUIThread.Execute(() => queued = (GetQueueStatus(QsInput) >> 16) != 0);
+                return !queued;
+            }, "the UI thread to dispatch the injected input");
             IdleSynchronizer.Wait();
+        }
+
+        // Waits, a bounded time and letting the UI thread run in between, until condition holds. Returns whether it did.
+        internal static bool WaitFor(Func<bool> condition, string what)
+        {
+            var timeout = global::System.Diagnostics.Stopwatch.StartNew();
+            while (!condition())
+            {
+                if (timeout.Elapsed > TimeSpan.FromSeconds(5))
+                {
+                    Log.Warning($"Timed out waiting for {what}.");
+                    return false;
+                }
+                IdleSynchronizer.Wait();
+            }
+            return true;
         }
 
         [DllImport("user32.dll")]
@@ -3490,7 +3552,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 SendInput((uint)modifiers.Length, Enumerable.Reverse(modifiers).Select(modifier => Key(modifier, true)).ToArray(), Marshal.SizeOf<NativeInput>());
-                IdleSynchronizer.Wait();
+                WaitForInputDispatched();
             }
         }
 
@@ -3499,7 +3561,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var ups = new[] { VkControl, VkShift, VkMenu }.Select(vk => Key(vk, true)).ToArray();
             SendInput((uint)ups.Length, ups, Marshal.SizeOf<NativeInput>());
-            IdleSynchronizer.Wait();
+            WaitForInputDispatched();
         }
 
         // A point in element coordinates as a screen pixel. Call on the UI thread.
@@ -3513,14 +3575,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             int top = GetSystemMetrics(SmYVirtualScreen);
             int width = Math.Max(2, GetSystemMetrics(SmCxVirtualScreen));
             int height = Math.Max(2, GetSystemMetrics(SmCyVirtualScreen));
-            SendAll(Mouse(MouseEventMove | MouseEventAbsolute | MouseEventVirtualDesk,
+            SendAll(() => GetCursorPos(out var cursor) && Math.Abs(cursor.X - point.X) <= 1 && Math.Abs(cursor.Y - point.Y) <= 1,
+                Mouse(MouseEventMove | MouseEventAbsolute | MouseEventVirtualDesk,
                 (int)((point.X - left) * 65535L / (width - 1)),
                 (int)((point.Y - top) * 65535L / (height - 1))));
         }
 
-        internal static void LeftDown() => SendAll(Mouse(MouseEventLeftDown));
+        internal static void LeftDown() => SendAll(() => (GetAsyncKeyState(VkLeftButton) & 0x8000) != 0, Mouse(MouseEventLeftDown));
 
-        internal static void LeftUp() => SendAll(Mouse(MouseEventLeftUp));
+        internal static void LeftUp() => SendAll(() => (GetAsyncKeyState(VkLeftButton) & 0x8000) == 0, Mouse(MouseEventLeftUp));
 
         // Presses at from and moves to to in steps, leaving the button down.
         internal static void PressAndDrag(PointInt32 from, PointInt32 to, int steps = 4)
