@@ -23,7 +23,7 @@ XINT32 ExtensibleQualifier::Score(_In_ QualifierFlags flags)
 
 void ExtensibleQualifier::Evaluate(_In_ QualifierContext* qualifierContext)
 {
-    (qualifierContext);
+    (void)qualifierContext;
 };
 
 QualifierFlags ExtensibleQualifier::Flags() { return QualifierFlags::Extensible; };
