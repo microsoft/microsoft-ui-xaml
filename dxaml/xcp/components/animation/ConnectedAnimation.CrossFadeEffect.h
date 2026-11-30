@@ -15,7 +15,7 @@ namespace ConnectedAnimationHelpers
 {
     // Base class for Win2D-like effect descriptions
     template<typename TEffectInterface>
-    class EffectBase abstract : public ::Microsoft::WRL::RuntimeClass<
+    class EffectBase : public ::Microsoft::WRL::RuntimeClass<
         ::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::WinRtClassicComMix>,
         XAML_ABI_PARAMETER(Windows::Graphics::Effects::IGraphicsEffect),
         XAML_ABI_PARAMETER(Windows::Graphics::Effects::IGraphicsEffectSource),

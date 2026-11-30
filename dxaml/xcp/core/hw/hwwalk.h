@@ -39,7 +39,7 @@ class CWindowRenderTarget;
 class CFrameworkElement;
 class CImageBrush;
 enum class CalendarViewBaseItemChromeLayerPosition;
-enum ListViewBaseItemChromeLayerPosition;
+enum ListViewBaseItemChromeLayerPosition : int;
 
 class HWTexture;
 class HWCompNode;
@@ -65,7 +65,7 @@ class DCompTreeHost;
 
 class CompositorTreeHost;
 
-enum HWTextureFlags
+enum HWTextureFlags : int32_t
 {
     HWTextureFlags_None               = 0,
     HWTextureFlags_IncludePadding     = 0x1,
