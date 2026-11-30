@@ -99,6 +99,8 @@ namespace Jupiter {
         {
             switch(m_tag)
             {
+                case Tag::Empty:
+                    break;
                 case Tag::StrongRef:
                 {
                     AsXRef().~xref_ptr<CDependencyObject>();
@@ -123,6 +125,8 @@ namespace Jupiter {
             ASSERT(m_tag == Tag::Empty);
             switch (tag)
             {
+                case Tag::Empty:
+                    break;
                 case Tag::StrongRef:
                 {
                     new (m_storage)xref_ptr<CDependencyObject>();
@@ -147,6 +151,8 @@ namespace Jupiter {
             SetTagAndConstructResources(other.m_tag);
             switch (other.m_tag)
             {
+                case Tag::Empty:
+                    break;
                 case Tag::StrongRef:
                 {
                     AsXRef() = std::move(other.AsXRef());
@@ -170,6 +176,8 @@ namespace Jupiter {
             SetTagAndConstructResources(other.m_tag);
             switch (other.m_tag)
             {
+                case Tag::Empty:
+                    break;
                 case Tag::StrongRef:
                 {
                     AsXRef() = other.AsXRef();
