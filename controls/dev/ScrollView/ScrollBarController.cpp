@@ -460,6 +460,8 @@ void ScrollBarController::OnScroll(
             case winrt::ScrollEventType::SmallIncrement:
                 offsetChange = min(m_scrollBar.Maximum() - m_lastScrollBarValue, m_scrollBar.SmallChange());
                 break;
+            default:
+                break;
             }
 
             // When the requested Value is near the Mininum or Maximum, include a little additional velocity

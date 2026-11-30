@@ -7,7 +7,7 @@
 
 ScrollViewBringIntoViewOperation::ScrollViewBringIntoViewOperation(winrt::UIElement const& targetElement, bool cancelBringIntoView)
 {
-    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, targetElement);
+    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(targetElement));
 
     m_targetElement = winrt::make_weak(targetElement);
     m_cancelBringIntoView = cancelBringIntoView;
@@ -15,7 +15,7 @@ ScrollViewBringIntoViewOperation::ScrollViewBringIntoViewOperation(winrt::UIElem
 
 ScrollViewBringIntoViewOperation::~ScrollViewBringIntoViewOperation()
 {
-    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, m_targetElement.get(), m_ticksCount);
+    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(m_targetElement.get()), m_ticksCount);
 }
 
 bool ScrollViewBringIntoViewOperation::HasMaxTicksCount() const
@@ -37,7 +37,7 @@ int8_t ScrollViewBringIntoViewOperation::TicksCount() const
 
 int8_t ScrollViewBringIntoViewOperation::TickOperation()
 {
-    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, m_targetElement.get(), m_ticksCount);
+    SCROLLVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(m_targetElement.get()), m_ticksCount);
 
     MUX_ASSERT(m_ticksCount < s_maxTicksCount);
 
