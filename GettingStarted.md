@@ -271,6 +271,6 @@ command at the root of the repo:
 
 ### Other notes
 
-* `OneTimeSetup.cmd -Install MSBuild` installs Visual Studio 2022 Build Tools or modifies and
+* `OneTimeSetup.cmd -Install MSBuild` installs Visual Studio 2022 Build Tools or modifies an
 existing Visual Studio install by importing the approprate `.vsconfig` file into that installation.
 * `init.cmd` sets up the build environment and can install or update build tools when required.
