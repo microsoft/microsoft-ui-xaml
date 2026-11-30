@@ -509,6 +509,8 @@ MenuFlyoutItem::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             m_ownsKeyboardAcceleratorTextOverride = false;
         }
         break;
+    default:
+        break;
     }
 
 Cleanup:

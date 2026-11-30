@@ -236,6 +236,9 @@ CommandBar::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::UIElement_AccessKey:
         IFC_RETURN(SetAccessKeyAutomationPropertyOnExpandButton());
         break;
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -711,6 +714,9 @@ CommandBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
                 // Do not support focus wrapping for gamepad navigation because it can
                 // trap the user which makes navigation difficult.
                 IFC_RETURN(OnUpDownKeyDown(key == wsy::VirtualKey_Up, !isGamepadNavigationEvent, &wasHandled));
+                break;
+
+            default:
                 break;
         }
 
@@ -2062,6 +2068,9 @@ CommandBar::OnOverflowContentKeyDown(IInspectable* /*pSender*/, xaml_input::IKey
             IFC_RETURN(HandleTabKeyPressedInOverflow((modifierKeys & wsy::VirtualKeyModifiers_Shift) != 0, &wasHandledLocally));
             break;
         }
+
+        default:
+            break;
     }
 
     if (wasHandledLocally)
