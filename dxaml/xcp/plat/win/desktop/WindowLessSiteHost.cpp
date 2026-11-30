@@ -151,7 +151,7 @@ HRESULT STDMETHODCALLTYPE CWindowlessSiteHost::GetRuntimeIdPrefix(
     *ppRetVal = NULL;
 
     // using 0 as the unique identifier since we're the root element
-    int rId[] = { UiaAppendRuntimeId, m_uRuntimeId };
+    int rId[] = { UiaAppendRuntimeId, static_cast<int>(m_uRuntimeId) };
     SAFEARRAY *psa = SafeArrayCreateVector(VT_I4, 0, 2);
     IFCOOMFAILFAST(psa);
     for (LONG i = 0; i < 2; i++)

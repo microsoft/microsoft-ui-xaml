@@ -135,8 +135,6 @@ public:
     // Native Windowless host overrides
     IPALWindowlessHost* CreateWindowlessHost(_In_ IXcpHostSite* pHostSite, _In_ CDependencyObject* pParentEditBox, _In_ XUINT32 uRuntimeId) override;
 
-#ifdef ENABLE_UIAUTOMATION
-
     // UIAutomation Functions
     _Check_return_ HRESULT UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents eAutomationEvent) override;
     _Check_return_ HRESULT UIARaiseAutomationEvent(_In_ CAutomationPeer *pAP,
@@ -155,8 +153,6 @@ public:
         UIAXcp::AutomationNotificationProcessing notificationProcessing,
         _In_ xstring_ptr displayString,
         _In_ xstring_ptr activityId) override;
-
-#endif
 
     _Check_return_ HRESULT FireExecuteOnUIThreadMessage(_In_ IPALExecuteOnUIThread* pExecuter, const ReentrancyBehavior reentrancyBehavior) override;
 
