@@ -10,8 +10,8 @@
 
 TopNavigationViewDataProvider::TopNavigationViewDataProvider(const ITrackerHandleManager* m_owner)
     :SplitDataSourceT()
-    , m_rawDataSource(m_owner)
     , m_dataSource(m_owner)
+    , m_rawDataSource(m_owner)
 {
     auto lambda = [this](const winrt::IInspectable& value)
     {
@@ -295,6 +295,9 @@ void TopNavigationViewDataProvider::OnDataSourceChanged(const winrt::IInspectabl
             OnInsertAt(args.NewStartingIndex(), args.NewItems().Size());
             break;
         }
+
+        case winrt::NotifyCollectionChangedAction::Move:
+            break;
     }
     if (m_dataChangeCallback)
     {

@@ -38,12 +38,10 @@ static constexpr auto c_paneTitleFrameworkElement = L"PaneTitleTextBlock"sv;
 static constexpr auto c_rootSplitViewName = L"RootSplitView"sv;
 static constexpr auto c_menuItemsHost = L"MenuItemsHost"sv;
 static constexpr auto c_footerMenuItemsHost = L"FooterMenuItemsHost"sv;
-static constexpr auto c_selectionIndicatorName = L"SelectionIndicator"sv;
 static constexpr auto c_paneContentGridName = L"PaneContentGrid"sv;
 static constexpr auto c_rootGridName = L"RootGrid"sv;
 static constexpr auto c_contentGridName = L"ContentGrid"sv;
 static constexpr auto c_searchButtonName = L"PaneAutoSuggestButton"sv;
-static constexpr auto c_paneToggleButtonIconGridColumnName = L"PaneToggleButtonIconWidthColumn"sv;
 static constexpr auto c_togglePaneTopPadding = L"TogglePaneTopPadding"sv;
 static constexpr auto c_contentPaneTopPadding = L"ContentPaneTopPadding"sv;
 static constexpr auto c_contentLeftPadding = L"ContentLeftPadding"sv;
@@ -51,7 +49,6 @@ static constexpr auto c_navViewBackButton = L"NavigationViewBackButton"sv;
 static constexpr auto c_navViewBackButtonToolTip = L"NavigationViewBackButtonToolTip"sv;
 static constexpr auto c_navViewCloseButton = L"NavigationViewCloseButton"sv;
 static constexpr auto c_navViewCloseButtonToolTip = L"NavigationViewCloseButtonToolTip"sv;
-static constexpr auto c_paneShadowReceiverCanvas = L"PaneShadowReceiver"sv;
 static constexpr auto c_flyoutRootGrid = L"FlyoutRootGrid"sv;
 static constexpr auto c_settingsItemTag = L"Settings"sv;
 
@@ -93,7 +90,6 @@ static constexpr int c_paneToggleButtonHeight = 40;
 static constexpr int c_paneToggleButtonWidth = 40;
 static constexpr int c_toggleButtonHeightWithNoBackButton = 56;
 static constexpr int c_backButtonRowDefinition = 1;
-static constexpr float c_paneElevationTranslationZ = 32;
 static constexpr double c_paneOverlayShadowDepth = 16.0;
 
 static constexpr int c_mainMenuBlockIndex = 0;
@@ -233,7 +229,7 @@ NavigationView::NavigationView()
 
     m_navigationViewItemsFactory = winrt::make_self<NavigationViewItemsFactory>();
 
-    static const auto s_NavigationViewItemBaseRevokersPropertyInit = []()
+    [[maybe_unused]] static const auto s_NavigationViewItemBaseRevokersPropertyInit = []()
     {
         s_NavigationViewItemBaseRevokersProperty =
             InitializeDependencyProperty(
@@ -1759,7 +1755,7 @@ void NavigationView::UpdatePaneLayout()
                     {
                         if (const auto& menuItems = m_leftNavRepeater.get())
                         {
-                            const auto footersDesiredHeight = [this, footerItemsRepeater]() {
+                            const auto footersDesiredHeight = [footerItemsRepeater]() {
                                 double footerItemsRepeaterTopBottomMargin = 0.0;
                                 if (footerItemsRepeater.Visibility() == winrt::Visibility::Visible)
                                 {
@@ -1790,7 +1786,7 @@ void NavigationView::UpdatePaneLayout()
 
                             // This is what the height ended up being, so will be the value that is used to calculate the partition
                             // between menuItems and footerGroup.
-                            const auto menuItemsActualHeight = [this, menuItems]() {
+                            const auto menuItemsActualHeight = [menuItems]() {
                                 double menuItemsTopBottomMargin = 0.0;
                                 if (menuItems.Visibility() == winrt::Visibility::Visible)
                                 {
@@ -2560,7 +2556,7 @@ void NavigationView::RaiseSelectionChangedEvent(winrt::IInspectable const& nextI
         {
             eventArgs->SelectedItemContainer(container);
         }
-        else if (container = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), false /* lastVisible */, true /* forceRealize */))
+        else if ((container = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), false /* lastVisible */, true /* forceRealize */)))
         {
             // A deferred notification (CompletePendingSelectionChange) can run after the item's containers were torn down
             // (the NavigationView was unloaded); only report a container that still presents nextItem.
@@ -3285,6 +3281,9 @@ void NavigationView::HandleKeyEventForNavigationViewItem(const winrt::Navigation
     case winrt::VirtualKey::Up:
         FocusNextUpItem(nvi, args);
         break;
+
+    default:
+        break;
     }
 }
 
@@ -3657,6 +3656,7 @@ void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
         m_TabKeyPrecedesFocusChange = true;
         break;
     case winrt::VirtualKey::Left:
+    {
         const auto altState = winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu);
         const bool isAltPressed = (altState & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
 
@@ -3665,6 +3665,10 @@ void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
             handled = AttemptClosePaneLightly();
         }
 
+        break;
+    }
+
+    default:
         break;
     }
 
@@ -4101,7 +4105,7 @@ void NavigationView::SetNavigationViewItemRevokers(const winrt::NavigationViewIt
 {
     if (auto const revokers = nvi.GetValue(s_NavigationViewItemBaseRevokersProperty))
     {
-        if (auto const revokersAsNVIBR = revokers.try_as<NavigationViewItemBaseRevokers>()) 
+        if (auto const revokersAsNVIBR = TryGetSelf<NavigationViewItemBaseRevokers>(revokers))
         {
             revokersAsNVIBR->keyDownRevoker = nvi.KeyDown(winrt::auto_revoke, { this, &NavigationView::OnNavigationViewItemKeyDown });
             revokersAsNVIBR->gotFocusRevoker = nvi.GotFocus(winrt::auto_revoke, { this, &NavigationView::OnNavigationViewItemOnGotFocus });
@@ -4150,7 +4154,7 @@ void NavigationView::RevokeNavigationViewItemBaseRevokers(const winrt::Navigatio
     winrt::IInspectable value = nullptr;
     if (TryGetDependencyPropertyValue(nvib, s_NavigationViewItemBaseRevokersProperty, value) && value)
     {
-        if (auto const revokersAsNVIBR = value.try_as<NavigationViewItemBaseRevokers>())
+        if (auto const revokersAsNVIBR = TryGetSelf<NavigationViewItemBaseRevokers>(value))
         {
             revokersAsNVIBR->RevokeAll();
         }
@@ -4313,18 +4317,6 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
         // This assert triggers on the InfoBadge page, however it seems to recover fine, disabling the assert for now.
         // Github issue: https://github.com/microsoft/microsoft-ui-xaml/issues/5771
         // MUX_ASSERT(desiredWidth <= actualWidth);
-
-        // Calculate selected item size
-        auto selectedItemIndex = s_itemNotFound;
-        auto selectedItemWidth = 0.f;
-        if (auto selectedItem = SelectedItem())
-        {
-            selectedItemIndex = m_topDataProvider.IndexOf(selectedItem);
-            if (selectedItemIndex != s_itemNotFound)
-            {
-                selectedItemWidth = m_topDataProvider.GetWidthForItem(selectedItemIndex);
-            }
-        }
 
         const auto widthAtLeastToBeRemoved = desiredWidth + selectedOverflowItemWidth - actualWidth;
 
@@ -4697,7 +4689,7 @@ void NavigationView::OnPropertyChanged(const winrt::DependencyPropertyChangedEve
         if (g_IsTelemetryProviderEnabled && IsBackButtonVisible() == winrt::NavigationViewBackButtonVisible::Collapsed)
         {
             //  Explicitly disabling BackUI on NavigationView
-            [[gsl::suppress(con.4)]] TraceLoggingWrite(
+            [[gsl::suppress("con.4")]] TraceLoggingWrite(
                 g_hTelemetryProvider,
                 "NavigationView_DisableBackUI",
                 TraceLoggingDescription("Developer explicitly disables the BackUI on NavigationView"));
