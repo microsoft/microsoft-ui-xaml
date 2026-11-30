@@ -388,7 +388,7 @@ TableViewRowInfo RowMetadataProvider::GetRowInfo(int32_t index)
     }
     }
 
-    TableViewRowInfo info{ kind, groupLevel, isExpandable, isExpanded, childCount };
+    TableViewRowInfo info{ kind, groupLevel, isExpandable, isExpanded, childCount, {} };
     if (node)
     {
         // Depth is 0-based; Level (and UIA AutomationProperties.Level) is 1-based.
