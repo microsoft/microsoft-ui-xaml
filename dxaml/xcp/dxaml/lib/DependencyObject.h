@@ -15,7 +15,7 @@
 struct PropertyChangedParams;
 enum class KnownPropertyIndex : UINT16;
 enum class KnownTypeIndex : UINT16;
-enum ValueOperation;
+enum ValueOperation : int;
 enum class DeferredElementStateChange;
 namespace Theming {
     enum class Theme : uint8_t;
