@@ -365,6 +365,15 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
     HRESULT hr = S_OK;
     BOOLEAN isHandled = false;
+    wsy::VirtualKey key = wsy::VirtualKey_None;
+    bool isLeftKey = false;
+    bool isRightKey = false;
+    bool isUpKey = false;
+    bool isDownKey = false;
+    bool primaryHasFocus = false;
+    bool secondaryHasFocus = false;
+    BOOLEAN shouldHandleEvent = false;
+
     IFC(args->get_Handled(&isHandled));
 
     if(isHandled)
@@ -372,17 +381,14 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
         goto Cleanup;
     }
 
-    wsy::VirtualKey key = wsy::VirtualKey_None;
     IFC(args->get_Key(&key));
 
-    const bool isLeftKey = (key == wsy::VirtualKey_Left || key == wsy::VirtualKey_GamepadDPadLeft || key == wsy::VirtualKey_GamepadLeftThumbstickLeft);
-    const bool isRightKey = (key == wsy::VirtualKey_Right || key == wsy::VirtualKey_GamepadDPadRight || key == wsy::VirtualKey_GamepadLeftThumbstickRight);
-    const bool isUpKey = (key == wsy::VirtualKey_Up || key == wsy::VirtualKey_GamepadDPadUp || key == wsy::VirtualKey_GamepadLeftThumbstickUp);
-    const bool isDownKey = (key == wsy::VirtualKey_Down || key == wsy::VirtualKey_GamepadDPadDown || key == wsy::VirtualKey_GamepadLeftThumbstickDown);
+    isLeftKey = (key == wsy::VirtualKey_Left || key == wsy::VirtualKey_GamepadDPadLeft || key == wsy::VirtualKey_GamepadLeftThumbstickLeft);
+    isRightKey = (key == wsy::VirtualKey_Right || key == wsy::VirtualKey_GamepadDPadRight || key == wsy::VirtualKey_GamepadLeftThumbstickRight);
+    isUpKey = (key == wsy::VirtualKey_Up || key == wsy::VirtualKey_GamepadDPadUp || key == wsy::VirtualKey_GamepadLeftThumbstickUp);
+    isDownKey = (key == wsy::VirtualKey_Down || key == wsy::VirtualKey_GamepadDPadDown || key == wsy::VirtualKey_GamepadLeftThumbstickDown);
 
     // Internal navigation between primary and secondary buttons logic
-    bool primaryHasFocus = false;
-    bool secondaryHasFocus = false;
     IFC(HasPrimaryButtonFocus(&primaryHasFocus));
     IFC(HasSecondaryButtonFocus(&secondaryHasFocus));
     
@@ -400,7 +406,6 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
     }
     
     // Forward to external navigation logic if not handled internally
-    BOOLEAN shouldHandleEvent = false;
     hr = KeyPress::MenuFlyout::KeyDown<SplitMenuFlyoutItem, MenuFlyoutPresenter>(key, this, &shouldHandleEvent);
     IFC(hr);
 
@@ -418,6 +423,9 @@ SplitMenuFlyoutItem::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
     HRESULT hr = S_OK;
     BOOLEAN isHandled = false;
+    wsy::VirtualKey key = wsy::VirtualKey_None;
+    BOOLEAN shouldHandleEvent = false;
+
     IFC(args->get_Handled(&isHandled));
     
     if(isHandled)
@@ -425,7 +433,6 @@ SplitMenuFlyoutItem::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
         goto Cleanup;
     }
 
-    wsy::VirtualKey key = wsy::VirtualKey_None;
     IFC(args->get_Key(&key));
 
     if (key == wsy::VirtualKey_Enter || 
@@ -456,7 +463,6 @@ SplitMenuFlyoutItem::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
 
     // Forward to parent handler ( this method is called by MenuFlyoutItem )
     // We are using it here directly to prevent setting the event as handled.
-    BOOLEAN shouldHandleEvent = false;
     IFC(KeyPress::MenuFlyout::KeyUp<SplitMenuFlyoutItem>(key, this, &shouldHandleEvent));
 
     // Similar to KeyDown, allow MenuHelper to process the event even if the control
@@ -503,13 +509,12 @@ SplitMenuFlyoutItem::ChangeVisualState(
     BOOLEAN bIsPopupOpened = FALSE;
     BOOLEAN bIsDelayCloseTimerRunning = FALSE;
     bool showSubMenuOpenedState = false;
+    BOOLEAN isPrimaryButtonPointerOver = FALSE;
+    BOOLEAN isSecondaryButtonPointerOver = FALSE;
 
     IFC(get_IsEnabled(&bIsEnabled));
     IFC(get_FocusState(&focusState));
     IFC(GetShouldBeNarrow(&shouldBeNarrow));
-
-    BOOLEAN isPrimaryButtonPointerOver = FALSE;
-    BOOLEAN isSecondaryButtonPointerOver = FALSE;
 
     if (m_tpPrimaryButton)
     {

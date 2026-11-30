@@ -330,6 +330,8 @@ _Check_return_ HRESULT Popup::OnPropertyChanged2(_In_ const PropertyChangedParam
             }
         }
         break;
+    default:
+        break;
     }
 
     return S_OK;
@@ -1100,6 +1102,8 @@ _Check_return_ HRESULT Popup::SetPositionFromPlacement(float xPlacementTargetAdj
                 // Ensure that the major placement mode and the justification are on orthogonal axes.
                 switch (majorPlacement)
                 {
+                case Popup::MajorPlacementMode::Auto:
+                    break;
                 case Popup::MajorPlacementMode::Top:
                 case Popup::MajorPlacementMode::Bottom:
                     ASSERT(justification == Popup::PreferredJustification::HorizontalCenter ||
@@ -1341,6 +1345,8 @@ _Check_return_ HRESULT Popup::SetPositionFromPlacement(float xPlacementTargetAdj
 {
     switch (majorPlacement)
     {
+    case Popup::MajorPlacementMode::Auto:
+        break;
     case Popup::MajorPlacementMode::Top:
         position->Y = targetBounds.Y - childSize.Height;
         break;
@@ -1357,6 +1363,8 @@ _Check_return_ HRESULT Popup::SetPositionFromPlacement(float xPlacementTargetAdj
 
     switch (justification)
     {
+    case Popup::PreferredJustification::Auto:
+        break;
     case Popup::PreferredJustification::HorizontalCenter:
         position->X = targetBounds.X + targetBounds.Width / 2 - childSize.Width / 2;
         break;

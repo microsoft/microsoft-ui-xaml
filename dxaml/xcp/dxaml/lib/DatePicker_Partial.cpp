@@ -193,6 +193,7 @@ DatePicker::OnApplyTemplate()
     wrl_wrappers::HString strAutomationName;
     wrl_wrappers::HString strParentAutomationName;
     wrl_wrappers::HString strComboAutomationName;
+    Window* window = nullptr;
 
     //Clean up existing parts
     if (m_tpDayPicker.Get())
@@ -360,7 +361,6 @@ DatePicker::OnApplyTemplate()
         IFC(RefreshFlyoutButtonAutomationName());
     }
 
-    Window* window = nullptr;
     // Setting onlyForDesktopWindowXamlSource here to avoid the failfast described in the function's impl.
     VERIFYHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
     if (window)
@@ -1081,6 +1081,8 @@ Cleanup:
         case KnownPropertyIndex::DatePicker_YearFormat:
             VERIFYHR(put_YearFormat(strOldValue));
             break;
+        default:
+            break;
         }
     }
     RRETURN(hr);
@@ -1337,6 +1339,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             }
         }
         break;
+    default:
+        break;
     }
 
     // Except for the interaction between Date and SelectedDate, every other property change can wait
@@ -1394,6 +1398,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+        default:
+            break;
         }
     }
 
