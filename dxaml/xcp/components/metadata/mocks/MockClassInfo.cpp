@@ -7,7 +7,7 @@
 
 using namespace Microsoft::UI::Xaml::Tests::Metadata;
 
-const CREATEPFN CClassInfo::GetCoreConstructor() const
+CREATEPFN CClassInfo::GetCoreConstructor() const
 {
     auto mock = TlsProvider<ClassInfoCallbacks>::GetWrappedObject();
     return mock ? mock->GetCoreConstructor(this) : nullptr;

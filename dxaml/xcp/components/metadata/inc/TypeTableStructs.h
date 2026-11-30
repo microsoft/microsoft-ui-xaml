@@ -198,8 +198,8 @@ public:
         return reinterpret_cast<const CCustomClassInfo*>(this);
     }
 
-    const CREATEPFN GetCoreConstructor() const;
-    const CREATEPFNFX GetFrameworkConstructor() const;
+    CREATEPFN GetCoreConstructor() const;
+    CREATEPFNFX GetFrameworkConstructor() const;
 
     const CClassInfo* GetBaseType() const;
 
