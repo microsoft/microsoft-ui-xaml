@@ -1424,7 +1424,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 string _userProvidedModifier;
                 XamlDomMember fieldModifierMember = domObject.GetMemberNode(XamlLanguage.FieldModifier);
 
-                _userProvidedModifier = DomHelper.GetStringValueOfProperty(fieldModifierMember).ToLower();
+                _userProvidedModifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
 
                 if (!IsValidModifier(_userProvidedModifier))
                 {

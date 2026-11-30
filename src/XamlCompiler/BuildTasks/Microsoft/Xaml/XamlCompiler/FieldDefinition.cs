@@ -42,17 +42,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
-            XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
-            if (fieldModifierMember != null)
-            {
-                string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
-                _fieldModifier = new LanguageSpecificString(
-                    () => modifier.ToLower(),
-                    () => modifier.ToLower(),
-                    () => modifier.ToLower(),
-                    () => modifier.ToTitleCase()
-                    );
-            }
+            SetFieldModifier(namedObject);
         }
 
         private void InitFromType(DirectUIXamlType xamlType)
@@ -77,12 +67,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
-            XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
+            SetFieldModifier(namedObject);
+        }
 
+        private void SetFieldModifier(XamlDomObject namedObject)
+        {
+            XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
             if (fieldModifierMember != null)
             {
-                string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
-                _fieldModifier = new LanguageSpecificString(() => modifier);
+                string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember).ToLowerInvariant();
+                _fieldModifier = new LanguageSpecificString(
+                    () => modifier,
+                    () => modifier,
+                    () => modifier,
+                    () => modifier.ToTitleCase());
             }
         }
 

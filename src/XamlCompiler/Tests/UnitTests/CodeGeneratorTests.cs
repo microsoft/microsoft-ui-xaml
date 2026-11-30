@@ -149,6 +149,36 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_FieldModifierUsesInvariantCasing()
+        {
+            var previousCulture = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                const string xaml = @"<Page
+                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                    x:Class='MyNamespace.MyClass'>
+                    <Button x:Name='button' x:FieldModifier='PRIVATE' />
+                </Page>";
+                var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "FieldModifierCasing")
+                {
+                    IsPass1 = true
+                };
+                var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+                var inputs = new List<string> { xaml };
+                var csharp = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.CSharp);
+                StringAssert.Contains(csharp.Single().Contents, "private global::Microsoft.UI.Xaml.Controls.Button button;");
+                var visualBasic = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.VisualBasic);
+                StringAssert.Contains(visualBasic.Single().Contents, "Private WithEvents button As ");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
             string xaml = @"
