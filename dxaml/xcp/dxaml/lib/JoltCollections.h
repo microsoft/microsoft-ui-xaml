@@ -34,25 +34,25 @@ namespace DirectUI
 XAML_ABI_NAMESPACE_BEGIN namespace Windows {
     namespace Foundation {
         namespace Collections {
-            template <> struct __declspec(uuid("d942ae18-8c98-4226-a495-0d437714f974")) wfc::IIterator<DirectUI::ParametricCurve*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("e89608f7-3d4e-4e82-b5d8-19e550976705")) wfc::IIterable<DirectUI::ParametricCurve*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("852b656f-4e8a-495b-96b9-7fe9ed5f2934")) wfc::IVector<DirectUI::ParametricCurve*> : IVector_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("ef1cab62-8115-4bb3-86df-71d98d3b7af0")) wfc::IVectorView<DirectUI::ParametricCurve*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("d942ae18-8c98-4226-a495-0d437714f974")) IIterator<DirectUI::ParametricCurve*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("e89608f7-3d4e-4e82-b5d8-19e550976705")) IIterable<DirectUI::ParametricCurve*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("852b656f-4e8a-495b-96b9-7fe9ed5f2934")) IVector<DirectUI::ParametricCurve*> : IVector_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("ef1cab62-8115-4bb3-86df-71d98d3b7af0")) IVectorView<DirectUI::ParametricCurve*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::ParametricCurve*, xaml::IDependencyObject*>>{};
 
-            template <> struct __declspec(uuid("41164128-aa45-469c-92c9-b2c8c2f3b30b")) wfc::IIterator<DirectUI::ParametricCurveSegment*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("cea6ffea-78a3-45a0-b30a-6a0b0ccd6359")) wfc::IIterable<DirectUI::ParametricCurveSegment*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("bd6681c2-837c-4352-b510-2ac082281e0a")) wfc::IVector<DirectUI::ParametricCurveSegment*> : IVector_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("2c43b768-5365-4122-8429-fa922d1d5654")) wfc::IVectorView<DirectUI::ParametricCurveSegment*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("41164128-aa45-469c-92c9-b2c8c2f3b30b")) IIterator<DirectUI::ParametricCurveSegment*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("cea6ffea-78a3-45a0-b30a-6a0b0ccd6359")) IIterable<DirectUI::ParametricCurveSegment*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("bd6681c2-837c-4352-b510-2ac082281e0a")) IVector<DirectUI::ParametricCurveSegment*> : IVector_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("2c43b768-5365-4122-8429-fa922d1d5654")) IVectorView<DirectUI::ParametricCurveSegment*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::ParametricCurveSegment*, xaml::IDependencyObject*>>{};
 
-            template <> struct __declspec(uuid("02a8a3df-51e0-484f-aa37-b079c37b9591")) wfc::IIterator<DirectUI::PointerKeyFrame*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("c5c39ebe-95f7-4364-900e-bbd21069ce97")) wfc::IIterable<DirectUI::PointerKeyFrame*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("23cdcc52-6b38-447a-b06b-fa514feddc8f")) wfc::IVector<DirectUI::PointerKeyFrame*> : IVector_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
-            template <> struct __declspec(uuid("1068d4e7-0e8f-42e2-adcb-9270207cfc0c")) wfc::IVectorView<DirectUI::PointerKeyFrame*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("02a8a3df-51e0-484f-aa37-b079c37b9591")) IIterator<DirectUI::PointerKeyFrame*> : IIterator_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("c5c39ebe-95f7-4364-900e-bbd21069ce97")) IIterable<DirectUI::PointerKeyFrame*> : IIterable_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("23cdcc52-6b38-447a-b06b-fa514feddc8f")) IVector<DirectUI::PointerKeyFrame*> : IVector_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
+            template <> struct __declspec(uuid("1068d4e7-0e8f-42e2-adcb-9270207cfc0c")) IVectorView<DirectUI::PointerKeyFrame*> : IVectorView_impl<wf::Internal::AggregateType<DirectUI::PointerKeyFrame*, xaml::IDependencyObject*>>{};
 
-            template <> struct __declspec(uuid("e6c3bd6f-5331-4b5e-a64f-766c7068bfc6")) wfc::IIterator<xaml::Internal::SecondaryContentRelationship*> : IIterator_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
-            template <> struct __declspec(uuid("b9a03a27-c9d6-459d-a8f7-49dc603e1d30")) wfc::IIterable<xaml::Internal::SecondaryContentRelationship*> : IIterable_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
-            template <> struct __declspec(uuid("dda0c481-23cb-43b8-9d47-d26cc14f4273")) wfc::IVector<xaml::Internal::SecondaryContentRelationship*> : IVector_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
-            template <> struct __declspec(uuid("b4dfa332-2be4-4346-9c5b-5f06cf699fcd")) wfc::IVectorView<xaml::Internal::SecondaryContentRelationship*> : IVectorView_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
+            template <> struct __declspec(uuid("e6c3bd6f-5331-4b5e-a64f-766c7068bfc6")) IIterator<xaml::Internal::SecondaryContentRelationship*> : IIterator_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
+            template <> struct __declspec(uuid("b9a03a27-c9d6-459d-a8f7-49dc603e1d30")) IIterable<xaml::Internal::SecondaryContentRelationship*> : IIterable_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
+            template <> struct __declspec(uuid("dda0c481-23cb-43b8-9d47-d26cc14f4273")) IVector<xaml::Internal::SecondaryContentRelationship*> : IVector_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
+            template <> struct __declspec(uuid("b4dfa332-2be4-4346-9c5b-5f06cf699fcd")) IVectorView<xaml::Internal::SecondaryContentRelationship*> : IVectorView_impl<wf::Internal::AggregateType<xaml::Internal::SecondaryContentRelationship*, xaml::Internal::ISecondaryContentRelationship*>>{};
         }
 
         inline bool operator==(const DateTime& lhs, const DateTime& rhs)
@@ -775,10 +775,11 @@ namespace DirectUI
             CValue boxedValue;
             BoxerBuffer buffer;
             DependencyObject* pMOR = NULL;
+            UINT size;
 
             IFC(this->CheckThread());
 
-            UINT size = 0;
+            size = 0;
             IFC(this->get_Size(&size));
             IFCEXPECTRC(index <= size, E_BOUNDS);
 
@@ -794,7 +795,7 @@ namespace DirectUI
             RRETURN(hr);
         }
 
-        IFACEMETHODIMP UntypedAppend(_In_ IInspectable* pItem) override
+        IFACEMETHOD(UntypedAppend)(_In_ IInspectable* pItem) override
         {
             HRESULT hr = S_OK;
             T_abi pTypedItem = NULL;
@@ -808,14 +809,14 @@ namespace DirectUI
             RRETURN(hr);
         }
 
-        IFACEMETHODIMP UntypedGetSize(
+        IFACEMETHOD(UntypedGetSize)(
             _Out_ unsigned int* pSize) override
         {
             IFC_RETURN(this->CheckThread());
             return this->get_Size(pSize);
         }
 
-        IFACEMETHODIMP UntypedGetAt(
+        IFACEMETHOD(UntypedGetAt)(
             _In_ unsigned int index,
             _COM_Outptr_ IInspectable** ppItem) override
         {
@@ -829,7 +830,7 @@ namespace DirectUI
             return S_OK;
         }
 
-        IFACEMETHODIMP UntypedInsertAt(_In_ unsigned int index, _In_ IInspectable* pItem) override
+        IFACEMETHOD(UntypedInsertAt)(_In_ unsigned int index, _In_ IInspectable* pItem) override
         {
             wrl::ComPtr<IInspectable> spItem (pItem);
             wrl::ComPtr<typename std::remove_pointer<T_abi>::type> spTypedItem;
@@ -841,7 +842,7 @@ namespace DirectUI
             return S_OK;
         }
 
-        IFACEMETHODIMP UntypedRemoveAt(_In_ unsigned int index) override
+        IFACEMETHOD(UntypedRemoveAt)(_In_ unsigned int index) override
         {
             IFC_RETURN(this->CheckThread());
             IFC_RETURN(this->RemoveAt(index));
@@ -849,7 +850,7 @@ namespace DirectUI
             return S_OK;
         }
 
-        IFACEMETHODIMP UntypedClear() override
+        IFACEMETHOD(UntypedClear)() override
         {
             IFC_RETURN(this->CheckThread());
             IFC_RETURN(this->Clear());
@@ -1088,10 +1089,11 @@ namespace DirectUI
             CValue boxedValue;
             BoxerBuffer buffer;
             DependencyObject* pMOR = NULL;
+            UINT size;
 
             IFC(this->CheckThread());
 
-            UINT size = 0;
+            size = 0;
             IFC(this->get_Size(&size));
             IFCEXPECTRC(index <= size, E_BOUNDS);
 
