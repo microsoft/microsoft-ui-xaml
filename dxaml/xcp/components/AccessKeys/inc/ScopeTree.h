@@ -15,11 +15,11 @@
 
 namespace AccessKeys {
     template <
-        class Scope=AKScope,
-        class ScopeBuilder=AKScopeBuilder,
+        class Scope=AKScope<>,
+        class ScopeBuilder=AKScopeBuilder<>,
         class ModeContainer=AKModeContainer,
         class Element=CDependencyObject,
-        class TreeAnalyzer=AKTreeAnalyzer,
+        class TreeAnalyzer=AKTreeAnalyzer<>,
         class CFocusManager=CFocusManager>
     class AKScopeTree
     {

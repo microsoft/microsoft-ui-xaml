@@ -4,13 +4,16 @@
 #pragma once
 
 #include "AKCommon.h"
+#include "ModeContainer.h"
+#include "ScopeTree.h"
+#include "TreeAnalyzer.h"
 
 #include "paltypes.h"
 #include <DependencyLocator.h>
 
 namespace AccessKeys {
 
-    template<class ModeContainer=AKModeContainer, class ScopeTree=AKScopeTree, class TreeAnalyzer=AKTreeAnalyzer>
+    template<class ModeContainer=AKModeContainer, class ScopeTree=AKScopeTree<>, class TreeAnalyzer=AKTreeAnalyzer<>>
 
     class AKInputInterceptor
     {
