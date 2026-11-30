@@ -869,10 +869,13 @@ HRESULT ItemsPresenter::RefreshRegularSnapPointKeys()
     DOUBLE trailingMarginSnapPointKey = 0.0;
     BOOLEAN isHorizontal = FALSE;
 
+#ifdef DBG
+    BOOLEAN areScrollSnapPointsRegular = FALSE;
+#endif
+
     IFC(IsHorizontal(isHorizontal));
 
 #ifdef DBG
-    BOOLEAN areScrollSnapPointsRegular = FALSE;
     IFC(AreScrollSnapPointsRegular(isHorizontal, &areScrollSnapPointsRegular));
     ASSERT(areScrollSnapPointsRegular);
 #endif
@@ -916,10 +919,13 @@ HRESULT ItemsPresenter::RefreshIrregularSnapPointKeys()
     DOUBLE trailingMarginSnapPointKey = 0.0;
     BOOLEAN isHorizontal = FALSE;
 
+#ifdef DBG
+    BOOLEAN areScrollSnapPointsRegular = FALSE;
+#endif
+
     IFC(IsHorizontal(isHorizontal));
 
 #ifdef DBG
-    BOOLEAN areScrollSnapPointsRegular = FALSE;
     IFC(AreScrollSnapPointsRegular(isHorizontal, &areScrollSnapPointsRegular));
     ASSERT(!areScrollSnapPointsRegular);
 #endif

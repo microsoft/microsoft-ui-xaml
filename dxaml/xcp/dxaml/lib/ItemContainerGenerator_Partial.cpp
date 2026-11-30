@@ -2434,7 +2434,7 @@ _Check_return_
 HRESULT
 ItemContainerGenerator::OnItemRemoved(_In_ UINT nIndex)
 {
-    xaml_primitives::GeneratorPosition position = {nIndex, 0};
+    xaml_primitives::GeneratorPosition position = {};
     ctl::ComPtr<xaml::IDependencyObject> spContainer;    // the corresponding container
     int containerCount = 0;
 
@@ -2491,7 +2491,7 @@ _Check_return_
 HRESULT
 ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
 {
-    xaml_primitives::GeneratorPosition position = {nIndex, 0};
+    xaml_primitives::GeneratorPosition position = {};
 
     // search for the replaced item
     ItemBlock* pBlock = nullptr;
