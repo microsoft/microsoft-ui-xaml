@@ -266,8 +266,6 @@ public:
     _Check_return_ HRESULT RunClassConstructorIfNecessary();
 };
 
-#if !defined(EXP_CLANG)
-
 // Make sure that the binary layout of CClassInfo doesn't change for compatibility reasons with SDK tools.
 static_assert(offsetof(CClassInfo, m_nIndex) == 0, "Sadly, you cannot change the binary layout of CClassInfo!");
 static_assert(offsetof(CClassInfo, m_nBaseTypeIndex) == sizeof(KnownTypeIndex), "Sadly, you cannot change the binary layout of CClassInfo!");
@@ -277,8 +275,6 @@ static_assert(offsetof(CClassInfo, m_flags) == (offsetof(CClassInfo, m_nBaseType
 // If this won't cause compat issues, or if the tooling can be updated to accommodate this change, then update this static_assert along with your change.
 // This value should always be offsetof(lastMember) + sizeof(lastMember).
 static_assert(sizeof(CClassInfo) == (offsetof(CClassInfo, m_flags) + sizeof(MetaDataTypeInfoFlags)), "Please see owners of any XAML tools shipped in SDK to makes sure that this change won't break compatibility");
-
-#endif // EXP_CLANG
 
 // These static asserts are for the sizes of the members of CClassInfo. These are necessary because if these were to change, the above static asserts would pass and that would be undesired.
 static_assert(sizeof(KnownTypeIndex) == sizeof(unsigned short), "Please see owners of any XAML tools shipped in SDK to makes sure that this change won't break compatibility");
