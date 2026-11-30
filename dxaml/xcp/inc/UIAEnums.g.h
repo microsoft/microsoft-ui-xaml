@@ -16,7 +16,7 @@
 //  Enum:  APAutomationProperties
 //
 //------------------------------------------------------------------------
-enum APAutomationProperties
+enum APAutomationProperties : int32_t
 {
     APAcceleratorKeyProperty,
     APAccessKeyProperty,
@@ -141,7 +141,7 @@ enum APAutomationProperties
 //  Enum:  APAutomationControlType
 //
 //------------------------------------------------------------------------
-enum APAutomationControlType
+enum APAutomationControlType : int32_t
 {
     ACTButton,
     ACTCalendar,
@@ -192,7 +192,7 @@ enum APAutomationControlType
 //  Enum:  APAutomationEvents
 //
 //------------------------------------------------------------------------
-enum APAutomationEvents
+enum APAutomationEvents : int32_t
 {
     AEToolTipOpened,
     AEToolTipClosed,
@@ -232,7 +232,7 @@ enum APAutomationEvents
 //  Enum:  APPatternInterface
 //
 //------------------------------------------------------------------------
-enum APPatternInterface
+enum APPatternInterface : int32_t
 {
     PIInvoke,
     PISelection,
