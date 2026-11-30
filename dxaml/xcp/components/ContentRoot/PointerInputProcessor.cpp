@@ -179,6 +179,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     CUIElement* pContactElement = nullptr;
     XUINT32 pointerId = 0;
     std::shared_ptr<CPointerState> pointerState;
+    xchainedmap<XUINT32, std::shared_ptr<CPointerState>>* pMapPointerState = nullptr;
     xref_ptr<CDependencyObject> pPointerEnterDO;
     xref_ptr<CDependencyObject> pPointerCaptureDO;
 
@@ -209,10 +210,10 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     IFC(m_inputManager.m_coreServices.SetPointerInputEvent());
 
     pointerId = pMsg->m_pointerInfo.m_pointerId;
-    auto& mapPointerState = m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
-    if (mapPointerState.ContainsKey(pointerId))
+    pMapPointerState = &m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
+    if (pMapPointerState->ContainsKey(pointerId))
     {
-        IFC(mapPointerState.Get(pointerId, pointerState));
+        IFC(pMapPointerState->Get(pointerId, pointerState));
     }
 
     // Set the last input device type.  If this is a replay message, don't set the last input
@@ -257,7 +258,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     if (!pointerState)
     {
         pointerState = std::make_shared<CPointerState>(pMsg->m_hWindow, pointerId, pMsg->m_pointerInfo.m_pointerInputType);
-        IFC(mapPointerState.Add(pointerId, pointerState));
+        IFC(pMapPointerState->Add(pointerId, pointerState));
 
         if (pMsg->m_msgID == XCP_POINTERUPDATE && (pMsg->m_pointerInfo).m_bInContact && !pointerState->IsPointerDown())
         {
@@ -272,7 +273,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     if (pPointerEnterDO == nullptr && pMsg->m_msgID == XCP_POINTERENTER)
     {
         std::shared_ptr<CPointerState> mousePointerState;
-        IFC(mapPointerState.Get(sc_Mouse_Pointer_Id, mousePointerState));
+        IFC(pMapPointerState->Get(sc_Mouse_Pointer_Id, mousePointerState));
         if (mousePointerState)
         {
             pPointerEnterDO = mousePointerState->GetEnterDO();
@@ -639,7 +640,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
             IFC(ProcessPointerLeave(pPointerEnterDO ? pPointerEnterDO : spDOContact, pointerId, pPointerArgs));
         }
 
-        if (mapPointerState.ContainsKey(pointerId) && pPointerCaptureDO)
+        if (pMapPointerState->ContainsKey(pointerId) && pPointerCaptureDO)
         {
             IFC(ReleasePointerCapture(pPointerCaptureDO, pPointerArgs->m_pPointer, pMsg->m_pPointerPointNoRef));
         }
@@ -727,30 +728,32 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
         }
     }
 
-    CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
-    const bool isPointerDownOnFocusableIsland = pMsg->m_msgID == XCP_POINTERDOWN && xamlIslandRoot;
-    if (isPointerDownOnFocusableIsland)
     {
-        // When running in DesktopWindowXamlSource, we don't get any notification that we've been "activated", since we're
-        // not running in a top-level window.  (When we're running in a CoreWindow or AppWindow, we get an activated
-        // notification and we understand that we should be active for TextBox input, for example).
-        // Most of the time, when a user clicks on a DesktopWindowXamlSource, we'll go through CFocusManager::UpdateFocus
-        // and set focus to our island when that focus change succeeds.  However, some elements (like TextBox) skip setting
-        // focus on themselves when they notice they already have focus (see CTextBoxBase::OnPointerPressed).  So here,
-        // we handle this case.  If we see that the hit-tested element is within the focused element and that the FocusManager
-        // tells us the island is still not focused, go ahead and take focus.  Note that when the user clicks on non-focusable
-        // elements, like a TextBlock, we don't want to steal focus in this case.
-
-        const bool islandHasFocus = contentRoot->GetFocusManagerNoRef()->IsPluginFocused() && contentRoot->GetVisualTreeNoRef()->GetActiveRootVisual() == xamlIslandRoot->GetPublicRootVisual();
-        if (!islandHasFocus && Focus::FocusSelection::GetAllowFocusOnInteraction(spDOContact.get()))
+        CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
+        const bool isPointerDownOnFocusableIsland = pMsg->m_msgID == XCP_POINTERDOWN && xamlIslandRoot;
+        if (isPointerDownOnFocusableIsland)
         {
-            CDependencyObject* focusedElement = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
-            const bool focusedElementContainsHitElement = focusedElement && (spDOContact.get() == focusedElement || focusedElement->IsAncestorOf(spDOContact));
-            if (focusedElementContainsHitElement)
+            // When running in DesktopWindowXamlSource, we don't get any notification that we've been "activated", since we're
+            // not running in a top-level window.  (When we're running in a CoreWindow or AppWindow, we get an activated
+            // notification and we understand that we should be active for TextBox input, for example).
+            // Most of the time, when a user clicks on a DesktopWindowXamlSource, we'll go through CFocusManager::UpdateFocus
+            // and set focus to our island when that focus change succeeds.  However, some elements (like TextBox) skip setting
+            // focus on themselves when they notice they already have focus (see CTextBoxBase::OnPointerPressed).  So here,
+            // we handle this case.  If we see that the hit-tested element is within the focused element and that the FocusManager
+            // tells us the island is still not focused, go ahead and take focus.  Note that when the user clicks on non-focusable
+            // elements, like a TextBlock, we don't want to steal focus in this case.
+
+            const bool islandHasFocus = contentRoot->GetFocusManagerNoRef()->IsPluginFocused() && contentRoot->GetVisualTreeNoRef()->GetActiveRootVisual() == xamlIslandRoot->GetPublicRootVisual();
+            if (!islandHasFocus && Focus::FocusSelection::GetAllowFocusOnInteraction(spDOContact.get()))
             {
-                boolean success = false;
-                VERIFYHR(xamlIslandRoot->TrySetFocus(&success));
-                ASSERT(success, L"Moving focus to xaml island root failed");
+                CDependencyObject* focusedElement = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
+                const bool focusedElementContainsHitElement = focusedElement && (spDOContact.get() == focusedElement || focusedElement->IsAncestorOf(spDOContact));
+                if (focusedElementContainsHitElement)
+                {
+                    boolean success = false;
+                    VERIFYHR(xamlIslandRoot->TrySetFocus(&success));
+                    ASSERT(success, L"Moving focus to xaml island root failed");
+                }
             }
         }
     }
