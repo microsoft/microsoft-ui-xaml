@@ -139,6 +139,9 @@ RepeatButton::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                 IFC(OnIntervalPropertyChanged(spNewValue.Get())); 
             }
             break;
+
+        default:
+            break;
     }
 
 Cleanup:
@@ -554,12 +557,14 @@ _Check_return_ HRESULT RepeatButton::TickCallback()
     BOOLEAN bIsPointerOver = FALSE;
 
     INT interval = 0;
+    UINT32 timerInterval = 0;
 
     IFC(get_Interval(&interval));
+    timerInterval = static_cast<UINT32>(interval);
 
-    if (m_tpTimer->get_Interval() != interval)
+    if (m_tpTimer->get_Interval() != timerInterval)
     {
-        IFC(m_tpTimer->put_Interval(interval));
+        IFC(m_tpTimer->put_Interval(timerInterval));
     }
 
     IFC(get_IsPressed(&bIsPressed));

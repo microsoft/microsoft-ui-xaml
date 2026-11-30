@@ -175,6 +175,8 @@ _Check_return_ HRESULT ContentControl::OnPropertyChanged2(_In_ const PropertyCha
         IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
         IFC(OnContentTemplateSelectorChanged(spOldValue.Get(), spNewValue.Get()));
         break;
+    default:
+        break;
     }
 
 Cleanup:
