@@ -594,8 +594,6 @@ void LinedFlowLayout::ArrangeConstrainedLines(
     const auto itemsJustification = ItemsJustification();
 
 #ifdef DBG
-    const int sizedItemCountDbg = LineItemsCountTotal(m_firstSizedItemIndex == -1 ? 0 : m_lastSizedItemIndex - m_firstSizedItemIndex + 1);
-
     if (UsesFastPathLayout())
     {
         MUX_ASSERT(m_unsizedNearLineCount == -1);
@@ -783,7 +781,7 @@ void LinedFlowLayout::ArrangeConstrainedLines(
                     if (sizedItemIndex == LogItemIndexDbg())
                     {
                         LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"logItemIndexDbg", LogItemIndexDbg());
-                        LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, element, L"Arrange element");
+                        LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(element), L"Arrange element");
                         LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"Arrange line", lineIndex);
                     }
 
@@ -895,6 +893,11 @@ void LinedFlowLayout::ArrangeUnconstrainedLine(
             break;
         case winrt::LinedFlowLayoutItemsJustification::SpaceAround:
             cumulatedOffset = minItemSpacing / 2.0f;
+            break;
+        case winrt::LinedFlowLayoutItemsJustification::Start:
+        case winrt::LinedFlowLayoutItemsJustification::Center:
+        case winrt::LinedFlowLayoutItemsJustification::End:
+        case winrt::LinedFlowLayoutItemsJustification::SpaceBetween:
             break;
         }
     }
@@ -2111,8 +2114,6 @@ void LinedFlowLayout::ComputeItemsLayoutRegularPath(
     MUX_ASSERT(m_isVirtualizingContext == (scrollViewport != std::numeric_limits<double>::infinity()));
 
     const int sizedItemCountDbg = m_lastSizedItemIndex - m_firstSizedItemIndex + 1;
-    const int realizedItemCountDbg = m_elementManager.GetRealizedElementCount();
-    const int unrealizedNearItemCountDbg = m_isVirtualizingContext ? m_elementManager.GetFirstRealizedDataIndex() : 0;
 
     MUX_ASSERT(!(beginSizedLineIndex < endSizedLineIndex && beginSizedItemIndex >= endSizedItemIndex));
     MUX_ASSERT(!(beginSizedLineIndex > endSizedLineIndex && beginSizedItemIndex <= endSizedItemIndex));
@@ -2546,7 +2547,7 @@ double LinedFlowLayout::ComputeLineExpandFactor(
                 {
                     MUX_ASSERT(m_elementManager.IsDataIndexRealized(sizedItemIndexTmp));
 
-                    if (element = m_elementManager.GetRealizedElement(sizedItemIndexTmp /*dataIndex*/))
+                    if ((element = m_elementManager.GetRealizedElement(sizedItemIndexTmp /*dataIndex*/)))
                     {
                         if (const auto frameworkElement = element.try_as<winrt::FrameworkElement>())
                         {
@@ -3085,11 +3086,10 @@ void LinedFlowLayout::EnsureItemRangeFastPath(
     MUX_ASSERT(actualLineHeight > 0.0);
     MUX_ASSERT(m_itemCount > 0);
 
-    const double scrollViewport{ context.VisibleRect().Height };
     int newFirstRealizedItemIndex{ 0 };
     int newLastRealizedItemIndex{ 0 };
 
-    MUX_ASSERT(m_isVirtualizingContext == (scrollViewport != std::numeric_limits<double>::infinity()));
+    MUX_ASSERT(m_isVirtualizingContext == (context.VisibleRect().Height != std::numeric_limits<double>::infinity()));
 
     if (m_isVirtualizingContext)
     {
@@ -5044,7 +5044,6 @@ float LinedFlowLayout::GetRealizationRectHeightDeficit(
     constexpr float minimumCacheLength = 2.0f;
     constexpr float minimumCacheLineCount = 4.0f; // At least 4 x (minimumCacheLength + 1) = 12 lines worth of items.
     const float realizationRectHeight = context.RealizationRect().Height;
-    const float nearRealizationRect = GetRoundedFloat(context.RealizationRect().Y);
     const float lineHeight = static_cast<float>(actualLineHeight + lineSpacing);
     const float scrollViewport = context.VisibleRect().Height;
 
@@ -5249,7 +5248,7 @@ void LinedFlowLayout::InvalidateMeasureTimerStart(
     LINEDFLOWLAYOUT_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"tickCount", tickCount);
     LINEDFLOWLAYOUT_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"timerInterval", timerInterval);
 
-    m_invalidateMeasureTimer.Interval(winrt::TimeSpan::duration(timerInterval));
+    m_invalidateMeasureTimer.Interval(winrt::TimeSpan(timerInterval));
     m_invalidateMeasureTimer.Start();
 }
 
@@ -6851,8 +6850,6 @@ int LinedFlowLayout::MeasureConstrainedLines(
         lastStillSizedItemIndex);
 
 #ifdef DBG
-    const int sizedItemCountDbg = LineItemsCountTotal(m_lastSizedItemIndex - m_firstSizedItemIndex + 1);
-
     VerifyLockedItemsDbg();
 #endif
 
@@ -7574,7 +7571,7 @@ bool LinedFlowLayout::UpdateActualLineHeight(
                 // The element for the first item is not realized or has no recorded measurement size, so generate a new element and let it be recycled.
                 // Since LineHeight is NaN, this element is not meant to have a height based on content asynchronously loaded.
                 // That would lead to a temporary incorrect ActualLineHeight and potentially numerous item realizations.
-                if (element = context.GetOrCreateElementAt(0 /*dataIndex*/, winrt::ElementRealizationOptions::ForceCreate))
+                if ((element = context.GetOrCreateElementAt(0 /*dataIndex*/, winrt::ElementRealizationOptions::ForceCreate)))
                 {
                     element.Measure(availableSize);
                     newActualLineHeight = element.DesiredSize().Height;

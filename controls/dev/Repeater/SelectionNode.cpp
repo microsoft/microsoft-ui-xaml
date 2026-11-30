@@ -542,6 +542,9 @@ void SelectionNode::OnSourceListChanged(const winrt::IInspectable& dataSource, c
             selectionInvalidated |= OnItemsAdded(args.NewStartingIndex(), args.NewItems().Size());
             break;
         }
+
+        case winrt::NotifyCollectionChangedAction::Move:
+            break;
     }
 
     if (selectionInvalidated)

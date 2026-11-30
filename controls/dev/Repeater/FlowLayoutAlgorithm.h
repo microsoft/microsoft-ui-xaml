@@ -22,7 +22,6 @@ public:
     };
 
     FlowLayoutAlgorithm(const ITrackerHandleManager* owner) :
-        m_owner(owner),
         m_elementManager(owner),
         m_context(owner)
     { }
@@ -136,7 +135,6 @@ private:
 #pragma endregion
 
     // Fields
-    const ITrackerHandleManager* m_owner;
     ::ElementManager m_elementManager;
     winrt::Size m_lastAvailableSize{};
     double m_lastItemSpacing{};

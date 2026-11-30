@@ -54,7 +54,7 @@ winrt::UIElement ViewportManager::SuggestedAnchor() const
                 parent = CachedVisualTreeHelpers::GetParent(parent).as<winrt::UIElement>();
             }
 
-            ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"SuggestedAnchor returns IScrollAnchorProvider.CurrentAnchor.", suggestedAnchor);
+            ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"SuggestedAnchor returns IScrollAnchorProvider.CurrentAnchor.", winrt::get_abi(suggestedAnchor));
         }
 #ifdef DBG
         else
@@ -67,7 +67,7 @@ winrt::UIElement ViewportManager::SuggestedAnchor() const
     else
     {
         // Since we have an anchor element, we do not want the scroll anchor provider to start anchoring some other element.
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"SuggestedAnchor returns non-null m_makeAnchorElement.", m_makeAnchorElement);
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"SuggestedAnchor returns non-null m_makeAnchorElement.", winrt::get_abi(m_makeAnchorElement.get()));
     }
 #endif // DBG
     return suggestedAnchor;
@@ -407,7 +407,7 @@ void ViewportManager::OnLayoutChanged(bool isVirtualizing)
 
 void ViewportManager::OnElementPrepared(const winrt::UIElement& element)
 {
-    ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, element);
+    ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(element));
 
     // The newly prepared element is not registered as an anchor candidate right away. It first needs to be arranged at least once so its position
     // tracked by the scroller is valid.
@@ -424,7 +424,7 @@ void ViewportManager::OnElementPrepared(const winrt::UIElement& element)
 
 void ViewportManager::OnElementCleared(const winrt::UIElement& element)
 {
-    ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, element);
+    ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(element));
 
     // Remove the element from the prepared and prepared+arranged lists so it no longer gets registered as an anchor candidate for the scroller
     // after the next arrange pass.
@@ -641,11 +641,11 @@ void ViewportManager::OnMakeAnchor(const winrt::UIElement& anchor, const bool is
 #ifdef DBG
     if (anchor == nullptr)
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Resets m_makeAnchorElement.", m_makeAnchorElement);
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Resets m_makeAnchorElement.", winrt::get_abi(m_makeAnchorElement.get()));
     }
     else
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Sets m_makeAnchorElement.", anchor);
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Sets m_makeAnchorElement.", winrt::get_abi(anchor));
     }
 #endif // DBG
 
@@ -711,7 +711,7 @@ winrt::UIElement ViewportManager::GetImmediateChildOfRepeater(winrt::UIElement c
 
 void ViewportManager::OnCompositionTargetRendering(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
-    ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Resets m_makeAnchorElement.", m_makeAnchorElement);
+    ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_PTR, METH_NAME, this, GetLayoutId().data(), L"Resets m_makeAnchorElement.", winrt::get_abi(m_makeAnchorElement.get()));
 
     MUX_ASSERT(!m_managingViewportDisabled);
 

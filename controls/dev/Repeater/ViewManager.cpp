@@ -86,7 +86,7 @@ winrt::UIElement ViewManager::GetElement(int index, bool forceCreate, bool suppr
 #ifdef DBG
     if (VirtualizationInfo::GetLogItemIndex() == index)
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, element, VirtualizationInfo::GetLogItemIndex());
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(element), VirtualizationInfo::GetLogItemIndex());
     }
 #endif // DBG
 
@@ -562,6 +562,9 @@ void ViewManager::OnItemsSourceChanged(const winrt::IInspectable&, const winrt::
         InvalidateRealizedIndicesHeldByLayout();
 
         break;
+
+    case winrt::NotifyCollectionChangedAction::Move:
+        break;
     }
 }
 
@@ -676,7 +679,7 @@ winrt::UIElement ViewManager::GetElementFromUniqueIdResetPool(int index)
 #ifdef DBG
     if (VirtualizationInfo::GetLogItemIndex() == index)
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, element, VirtualizationInfo::GetLogItemIndex());
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(element), VirtualizationInfo::GetLogItemIndex());
     }
 #endif // DBG
 
@@ -714,7 +717,7 @@ winrt::UIElement ViewManager::GetElementFromPinnedElements(int index)
 #ifdef DBG
     if (VirtualizationInfo::GetLogItemIndex() == index)
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, element, index);
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(element), index);
     }
 #endif // DBG
 
@@ -824,7 +827,7 @@ winrt::UIElement ViewManager::GetElementFromElementFactory(int index)
             // If the passed in data is a UIElement and is different from the element returned by 
             // the template factory then we need to propagate the DataContext.
             // Otherwise just set the DataContext on the element as the data.
-            auto const elementDataContext = [this, data]()
+            auto const elementDataContext = [data]()
             {
                 if (auto const dataAsElement = data.try_as<winrt::FrameworkElement>())
                 {
@@ -878,7 +881,7 @@ winrt::UIElement ViewManager::GetElementFromElementFactory(int index)
 #ifdef DBG
     if (VirtualizationInfo::GetLogItemIndex() == index)
     {
-        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, element, index);
+        ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(element), index);
     }
 #endif // DBG
 
