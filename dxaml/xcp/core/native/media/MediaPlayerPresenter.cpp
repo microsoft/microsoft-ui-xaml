@@ -137,8 +137,8 @@ _Check_return_ HRESULT CMediaPlayerPresenter::CalculateDCompParameters()
         XRECTF_RB normalizedSourceRect = { };
         CWindowRenderTarget *pRenderTargetNoRef = GetContext()->NWGetWindowRenderTarget();
         XSIZE windowSize = {
-            pRenderTargetNoRef->GetWidth(),
-            pRenderTargetNoRef->GetHeight() };
+            static_cast<XINT32>(pRenderTargetNoRef->GetWidth()),
+            static_cast<XINT32>(pRenderTargetNoRef->GetHeight()) };
 
         IFC_RETURN(HWWalk::CalculateMediaEngineAndDCompParameters(
             this,

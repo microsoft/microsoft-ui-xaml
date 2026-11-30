@@ -23,6 +23,10 @@ uint32_t GetPixelPlaneBitStride(PixelFormat pixelFormat)
 
     switch (pixelFormat)
     {
+    case pixelUnknown:
+    case PixelFormatDWORDALIGN:
+        break;
+
     case pixelGray1bpp:
         pixelPlaneBitStride = 1;
         break;

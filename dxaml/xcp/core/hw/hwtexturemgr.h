@@ -22,7 +22,7 @@ class DCompSurfaceFactory;
 class CD3D11Device;
 class HWTextureManager;
 class CWindowRenderTarget;
-enum HWTextureFlags;
+enum HWTextureFlags : int32_t;
 
 // The amount of padding needed between texture allocations to prevent samples from other textures bleeding in due to bilinear filtering.
 #define BILINEAR_FILTER_EDGE 2
