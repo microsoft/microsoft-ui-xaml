@@ -19,10 +19,11 @@ This type of crash might manifest as a crash in your app, usually with a functio
 
 ### Using WinDbg
 
-In [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugger-download-tools), use `.dump /ma <filename>` to save a full memory dump to the specified file when the crash happens.
+In [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/), use
+`.dump /ma <filename>` to save a full memory dump to the specified file when the crash happens.
 * If the crash happens sometime after app launch, then you can launch the app, attach to the app with WinDbg, and then do the repro steps to hit the crash.
-* If the crash happens on launch, then [WinDbg Preview](https://www.microsoft.com/store/p/windbg/9pgjgd53tn86) is recommended, since it contains a "Launch app package" option in
-"Start Debugging" which can launch and debug UWP and packaged apps from launch.
+* If the crash happens on launch, then WinDbg is recommended, since it contains a "Launch app package"
+  option in "Start Debugging" which can launch and debug UWP and packaged apps from launch.
 
 ### Other options
 
@@ -43,6 +44,10 @@ The script will set up automatic crash dump collection for your app, download th
 At this point you can launch the app (e.g. from Start menu if you've already deployed it to the local device). When the app crashes, it will generate a crash dump (`.dmp` file). You can then press enter to resume execution of the script, and the script will use `cdb` to automatically analyze the crash dump, and output the results to a file `analyze.log`.
 
 The script will then copy the contents of the log to the clipboard, open the log file in notepad, and launch the browser to file an issue in the WinUI repo, where you can paste the stack trace into the bug template.
+
+Before sharing crash dumps or analysis logs, review them for sensitive information. Full memory
+dumps can contain credentials, personal data, and application content. Do not attach sensitive dumps
+or logs to public issues.
 
 ## How to get a good callstack for crashes
 
@@ -108,13 +113,13 @@ The error code shown with each stowed exception is also valuable, since that pro
 The `!xamltriage` command is primarily useful for stowed exception crashes. Here are some additional
 commands provided by the WinUI debugger extension which can be useful for any crash or even to
 provide more context on unexpected behavior in an app:
-- `!xamlstowed`: Similar to `!xamltriage`, this dumps the HRESULT and saved callstack for each
+* `!xamlstowed`: Similar to `!xamltriage`, this dumps the HRESULT and saved callstack for each
   exception XAML observed and stowed on the thread.
-- `!xamlthreads`: This shows all of the XAML threads in the debugged dump or process, which can be
+* `!xamlthreads`: This shows all of the XAML threads in the debugged dump or process, which can be
   helpful for getting to the right thread if the crash happened on a background thread.
-- `dx @$curthread.UI.Xaml`: This shows some of the key XAML objects and stowed exceptions for the
+* `dx @$curthread.UI.Xaml`: This shows some of the key XAML objects and stowed exceptions for the
   current thread.
-- `!xamltools().ShowHelp()`: This shows some help output of some useful commands, including those
+* `!xamltools().ShowHelp()`: This shows some help output of some useful commands, including those
   mentioned above.
 
 [winui-dbgext.js]:
