@@ -21,7 +21,7 @@ template<typename T, typename SplitVectorID>
 class SplitVector
 {
 public:
-    SplitVector(const ITrackerHandleManager* owner, typename SplitVectorID id, std::function<int(typename T const& value)> indexOfFunction) 
+    SplitVector(const ITrackerHandleManager* owner, SplitVectorID id, std::function<int(T const& value)> indexOfFunction)
         :m_vectorID(id)
         , m_vector(owner)
     {
@@ -55,7 +55,7 @@ public:
 
     }
 
-    void OnRawDataInsert(int preferIndex, int indexInOriginalVector, typename T const& value, SplitVectorID vectorID)
+    void OnRawDataInsert(int preferIndex, int indexInOriginalVector, T const& value, SplitVectorID vectorID)
     {
         for (auto& v : m_indexesInOriginalVector)
         {
@@ -71,7 +71,7 @@ public:
         }
     }
 
-    void InsertAt(int preferIndex, int indexInOriginalVector, typename T const& value)
+    void InsertAt(int preferIndex, int indexInOriginalVector, T const& value)
     {
         MUX_ASSERT(preferIndex >= 0);
         MUX_ASSERT(indexInOriginalVector >= 0);
@@ -79,7 +79,7 @@ public:
         m_indexesInOriginalVector.insert(m_indexesInOriginalVector.begin()+preferIndex, indexInOriginalVector);
     }
 
-    void Replace(int indexInOriginalVector, typename T const& value)
+    void Replace(int indexInOriginalVector, T const& value)
     {
         MUX_ASSERT(indexInOriginalVector >= 0);
 
@@ -104,7 +104,7 @@ public:
         m_indexesInOriginalVector.erase(m_indexesInOriginalVector.begin() + index);
     }
 
-    int IndexOf(const typename T& value)
+    int IndexOf(const T& value)
     {
         const int indexInOriginalVector = m_indexFunctionFromDataSource(value);
         return IndexFromIndexInOriginalVector(indexInOriginalVector);
@@ -130,29 +130,29 @@ private:
 
 private:
     SplitVectorID m_vectorID;
-    tracker_ref<winrt::IVector<typename T>> m_vector;
+    tracker_ref<winrt::IVector<T>> m_vector;
     std::vector<int> m_indexesInOriginalVector{ };
-    std::function<int(typename T const& value)> m_indexFunctionFromDataSource{ };
+    std::function<int(T const& value)> m_indexFunctionFromDataSource{ };
 };
 
 template<typename T, typename SplitVectorID, typename AttachedDataType, int SplitVectorSize = static_cast<int>(SplitVectorID::Size)>
 class SplitDataSourceBase
 {
-    using SplitVectorType = SplitVector<typename T, typename SplitVectorID>;
+    using SplitVectorType = SplitVector<T, SplitVectorID>;
 public:  
-    typename SplitVectorID GetVectorIDForItem(int index)
+    SplitVectorID GetVectorIDForItem(int index)
     {
         MUX_ASSERT(index >= 0 && index < RawDataSize());
         return m_flags[index];
     }
 
-    typename AttachedDataType AttachedData(int index)
+    AttachedDataType AttachedData(int index)
     {
         MUX_ASSERT(index >= 0 && index < RawDataSize());
         return m_attachedData[index];
     }
 
-    void AttachedData(int index, typename AttachedDataType attachedData)
+    void AttachedData(int index, AttachedDataType attachedData)
     {
         MUX_ASSERT(index >= 0 && index < RawDataSize());
         m_attachedData[index] = attachedData;
@@ -163,7 +163,7 @@ public:
         ResetAttachedData(DefaultAttachedData());
     }
 
-    void ResetAttachedData(typename AttachedDataType attachedData)
+    void ResetAttachedData(AttachedDataType attachedData)
     {
         for (int i = 0; i < RawDataSize(); i++)
         {
@@ -180,12 +180,12 @@ public:
         return nullptr;
     }
 
-    void MoveItemsToVector(typename SplitVectorID newVectorID)
+    void MoveItemsToVector(SplitVectorID newVectorID)
     {
         MoveItemsToVector(0, RawDataSize(), newVectorID);
     }
 
-    void MoveItemsToVector(int start, int end, typename SplitVectorID newVectorID)
+    void MoveItemsToVector(int start, int end, SplitVectorID newVectorID)
     {
         MUX_ASSERT(start >= 0 && end <= RawDataSize());
         for (int i = start; i < end; i++)
@@ -194,7 +194,7 @@ public:
         }
     }
 
-    void MoveItemToVector(int index, typename SplitVectorID newVectorID)
+    void MoveItemToVector(int index, SplitVectorID newVectorID)
     {
         MUX_ASSERT(index >= 0 && index < RawDataSize());
 
@@ -221,13 +221,13 @@ public:
     }
 
 protected:
-    virtual int IndexOf(const typename T& value) = 0;
-    virtual typename T GetAt(int index) = 0;
+    virtual int IndexOf(const T& value) = 0;
+    virtual T GetAt(int index) = 0;
     virtual int Size() = 0;
     virtual SplitVectorID DefaultVectorIDOnInsert() = 0;
     virtual AttachedDataType DefaultAttachedData() = 0;
 
-    int IndexOfImpl(const typename T& value, typename SplitVectorID vectorID)
+    int IndexOfImpl(const T& value, SplitVectorID vectorID)
     {
         const int indexInOriginalVector = IndexOf(value);
         int index = -1;
@@ -292,7 +292,7 @@ protected:
         return static_cast<int>(m_flags.size());
     }
 
-    void SyncAndInitVectorFlagsWithID(SplitVectorID defaultID, typename AttachedDataType defaultAttachedData)
+    void SyncAndInitVectorFlagsWithID(SplitVectorID defaultID, AttachedDataType defaultAttachedData)
     {
         // Initialize the flags
         for (int i = 0; i < Size(); i++)
@@ -373,7 +373,7 @@ private:
     }
 private:
     // length is the same as data source, and used to identify which SplitVector it belongs to.
-    std::vector<typename SplitVectorID> m_flags{ };
-    std::vector<typename AttachedDataType> m_attachedData{ };
+    std::vector<SplitVectorID> m_flags{ };
+    std::vector<AttachedDataType> m_attachedData{ };
     std::array<std::shared_ptr<SplitVectorType>, SplitVectorSize> m_splitVectors{};
 };
