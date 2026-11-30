@@ -70,6 +70,9 @@ _Check_return_ HRESULT ListViewBase::OnSelectionModeChanged(
             }
             break;
         }
+        case xaml_controls::ListViewSelectionMode_Multiple:
+        case xaml_controls::ListViewSelectionMode_Extended:
+            break;
         case xaml_controls::ListViewSelectionMode_Single:
         {
             // Restrict selection to a single item when we're changing to Single
@@ -264,7 +267,7 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
 
             // Cancel the drag if the dragged item was removed/changed, or if the dragged item is no longer
             // recognized by the ICG
-            allowCancelDrag = (draggedItemIndex == -1) || (draggedItemIndex == index);
+            allowCancelDrag = (draggedItemIndex == -1) || (static_cast<UINT>(draggedItemIndex) == index);
         }
 
         if (allowCancelDrag)

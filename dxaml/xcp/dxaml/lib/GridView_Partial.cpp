@@ -61,6 +61,9 @@ _Check_return_ HRESULT GridView::GetCurrentTransitionContext(
     case ThemeTransitionContext::MultipleReorderList:
         *returnValue = ThemeTransitionContext::MultipleReorderGrid;
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

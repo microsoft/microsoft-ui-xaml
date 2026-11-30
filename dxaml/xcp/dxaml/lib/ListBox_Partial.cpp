@@ -36,6 +36,8 @@ _Check_return_ HRESULT ListBox::OnPropertyChanged2(_In_ const PropertyChangedPar
         case KnownPropertyIndex::Selector_IsSelectionActive:
             IFC(OnIsSelectionActiveChanged());
             break;
+        default:
+            break;
     }
 
 Cleanup:
