@@ -138,7 +138,7 @@ IFACEMETHODIMP CarouselPanel::ArrangeOverride(
     IFC_RETURN(m_tpOrderedChildrenList->get_Size(&nCount));
     for (UINT i = 0; i < nCount; )
     {
-        if (m_bShouldCarousel && !bNullItemArranged && m_iNullItemPosition == i)
+        if (m_bShouldCarousel && !bNullItemArranged && static_cast<UINT>(m_iNullItemPosition) == i)
         {
             bNullItemArranged = TRUE;
             if (i == 0) // For the case Separator item is 1st to be arranged.
@@ -923,9 +923,9 @@ _Check_return_ HRESULT CarouselPanel::CleanupContainers(
         performCleanup = TRUE;
 
         if (IsOutOfVisibleRange(itemIndex) &&
-            childIndex != focusedChild &&
-            childIndex != previousFocusable &&
-            childIndex != nextFocusable)
+            childIndex != static_cast<UINT>(focusedChild) &&
+            childIndex != static_cast<UINT>(previousFocusable) &&
+            childIndex != static_cast<UINT>(nextFocusable))
         {
             ctl::ComPtr<IInspectable> spItem;
 
@@ -1824,6 +1824,7 @@ _Check_return_ HRESULT CarouselPanel::ComputeUnrealizedChildrenEstimatedDimensio
     HRESULT hr = S_OK;
     UINT nCount = 0;
     FLOAT cumulatedChildDim = 0.0;
+    INT numOfUnrealizedChildren = 0;
 
     dimension = 0.0;
 
@@ -1834,7 +1835,7 @@ _Check_return_ HRESULT CarouselPanel::ComputeUnrealizedChildrenEstimatedDimensio
 #endif
 
     // m_iVisibleStart - m_iBeforeTrail is the number of actual unrealized children ahead of realized ones.
-    INT numOfUnrealizedChildren = m_iVisibleStart - m_iBeforeTrail;
+    numOfUnrealizedChildren = m_iVisibleStart - m_iBeforeTrail;
     if (numOfUnrealizedChildren > 0)
     {
         IFC(ComputeTotalRealizedChildDimension(cumulatedChildDim, nCount));
@@ -1943,11 +1944,11 @@ _Check_return_ HRESULT CarouselPanel::debug_CheckRealizedChildrenCount()
 {
     HRESULT hr = S_OK;
     UINT nCount = 0;
+    UINT oCount = 0;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
     IFC(get_RealizedChildren(&spRealizedChildren));
     IFC(spRealizedChildren->get_Size(&nCount));
 
-    UINT oCount = 0;
     IFC(m_tpOrderedChildrenList->get_Size(&oCount));
 
 Cleanup:
