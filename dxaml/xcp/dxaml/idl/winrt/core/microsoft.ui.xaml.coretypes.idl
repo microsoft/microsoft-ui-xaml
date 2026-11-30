@@ -2555,6 +2555,9 @@ namespace Microsoft.UI.Xaml
         [feature(Feature_ExperimentalApi)]
         [interface_name("Microsoft.UI.Xaml.IFrameworkElementFeature_ExperimentalApi")]
         {
+            Boolean IsLoaded2{ get; };
+            event Microsoft.UI.Xaml.RoutedEventHandler Loaded2;
+            event Microsoft.UI.Xaml.RoutedEventHandler Unloaded2;
             void SetThemeResourceBinding(Microsoft.UI.Xaml.DependencyProperty property, String resourceKey);
         }
     };

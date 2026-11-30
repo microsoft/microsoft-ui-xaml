@@ -4152,6 +4152,8 @@ enum class KnownEventIndex: UINT16
     FrameworkApplication_ResourceManagerRequested,
     FrameworkElement_Loaded,
     FrameworkElement_Unloaded,
+    FrameworkElement_Loaded2,
+    FrameworkElement_Unloaded2,
     FrameworkElement_DataContextChanged,
     FrameworkElement_SizeChanged,
     FrameworkElement_LayoutUpdated,

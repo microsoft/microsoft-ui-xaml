@@ -6,6 +6,7 @@
 #include <wex.common.h>
 #include <wextestclass.h>
 #include <Versioning.h>
+#include "FeatureFlags.h"
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace Lifetime {
@@ -44,5 +45,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(ReproWeakRefCrash)
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // The main validation for this test is that it doesn't crash.
         END_TEST_METHOD()
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        TEST_METHOD(VerifyLoaded2Unloaded2AreDeferred)
+        TEST_METHOD(VerifyLoaded2Unloaded2ForSameFrameAttachAndDetach)
+        TEST_METHOD(VerifyLoaded2Unloaded2ForReparenting)
+        TEST_METHOD(VerifyLoaded2Unloaded2FromHandlers)
+        TEST_METHOD(VerifyLoaded2Unloaded2ForCollapsedElement)
+        TEST_METHOD(VerifyUnloaded2RequestsFrameWhenIdle)
+        TEST_METHOD(VerifyLoaded2Unloaded2ForSubtree)
+        TEST_METHOD(VerifyLoaded2FromLayoutInSameFrame)
+        TEST_METHOD(VerifyUnloaded2AfterPopupTransitionCanReopen)
+#endif
     };
 } } } } } }

@@ -1722,6 +1722,12 @@ _Check_return_ HRESULT FrameworkElement::get_IsLoadedImpl(_Out_ BOOLEAN* pValue)
     return S_OK;
 }
 
+_Check_return_ HRESULT FrameworkElement::get_IsLoaded2Impl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = GetHandle()->IsActive();
+    return S_OK;
+}
+
 _Check_return_ HRESULT FrameworkElementFactory::DeferTreeImpl(
     _In_ xaml::IDependencyObject* element)
 {

@@ -6790,6 +6790,8 @@ namespace Parser
         KnownEventIndex::UnknownType_UnknownEvent,
         KnownEventIndex::FrameworkApplication_ResourceManagerRequested,
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
+        KnownEventIndex::FrameworkElement_Loaded2,
+        KnownEventIndex::FrameworkElement_Unloaded2,
     };
 
     // Map known event indexes to stable event indexes
@@ -6815,6 +6817,8 @@ namespace Parser
         StableEventIndex::FrameworkApplication_ResourceManagerRequested,
         StableEventIndex::FrameworkElement_Loaded,
         StableEventIndex::FrameworkElement_Unloaded,
+        StableEventIndex::FrameworkElement_Loaded2,
+        StableEventIndex::FrameworkElement_Unloaded2,
         StableEventIndex::FrameworkElement_DataContextChanged,
         StableEventIndex::FrameworkElement_SizeChanged,
         StableEventIndex::FrameworkElement_LayoutUpdated,

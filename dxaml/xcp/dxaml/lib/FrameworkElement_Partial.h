@@ -222,6 +222,7 @@ namespace DirectUI
         _Check_return_ HRESULT put_FocusVisualSecondaryBrushImpl(_In_opt_ xaml_media::IBrush* pValue);
 
         _Check_return_ HRESULT get_IsLoadedImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT get_IsLoaded2Impl(_Out_ BOOLEAN* pValue);
     protected:
         _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
 

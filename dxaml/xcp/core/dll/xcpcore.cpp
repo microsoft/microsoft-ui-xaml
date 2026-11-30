@@ -6598,12 +6598,15 @@ CCoreServices::NWDrawTree(
 
         auto raisePendingLifecycleEvents = [&]() -> HRESULT
         {
+            HRESULT hr = S_OK;
             while (m_pEventManager && m_pEventManager->ShouldRaiseLifecycleEvents())
             {
-                IFC_RETURN(m_pEventManager->RaiseLifecycleEvents());
-                IFC_RETURN(pLayoutManager->UpdateLayout(uLayoutWidth, uLayoutHeight));
+                IFC(m_pEventManager->RaiseLifecycleEvents());
+                IFC(pLayoutManager->UpdateLayout(uLayoutWidth, uLayoutHeight));
             }
-            return S_OK;
+
+        Cleanup:
+            return hr;
         };
 
         IFC(raisePendingLifecycleEvents());
