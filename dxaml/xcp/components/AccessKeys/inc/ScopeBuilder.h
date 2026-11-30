@@ -12,7 +12,7 @@
 
 namespace AccessKeys {
 
-    template<class TreeAnalyzer=AKTreeAnalyzer, class Parser=AKParser, class Element=CDependencyObject, class Scope=AKScope>
+    template<class TreeAnalyzer=AKTreeAnalyzer<>, class Parser=AKParser, class Element=CDependencyObject, class Scope=AKScope<>>
     class AKScopeBuilder
     {
     public:
