@@ -54,6 +54,9 @@ GroupStyle::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::GroupStyle_HidesIfEmpty:
         IFC(OnPropertyChanged(STR_LEN_PAIR(L"HidesIfEmpty")));
         break;
+
+    default:
+        break;
     }
 
 Cleanup:
