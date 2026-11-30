@@ -4481,7 +4481,15 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
     // Deltas must be measured against the TableView: its frame does not move while a column
     // resizes, and unlike the XamlRoot it is below any scale an app applies above the control.
-    gripperVisual.ManipulationContainer(*this);
+    // Hand the TableView to each gesture through a weak capture. Storing it in the gripper's ManipulationContainer
+    // property kept the TableView alive, because the TableView owns the gripper through its header.
+    gripperVisual.ManipulationStarting([weakThis](auto const&, winrt::ManipulationStartingRoutedEventArgs const& args)
+    {
+        if (auto const strongThis = weakThis.get())
+        {
+            args.Container(*strongThis);
+        }
+    });
 
     auto weakHeaderCell = winrt::make_weak(headerCell);
     gripperVisual.PointerEntered([weakHeaderCell](auto const&, auto const&)
