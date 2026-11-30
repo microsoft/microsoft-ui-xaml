@@ -93,7 +93,7 @@ winrt::IRefreshInfoProvider RefreshVisualizer::InfoProvider()
 
 void RefreshVisualizer::InfoProvider(winrt::IRefreshInfoProvider const& value)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
     SetValue(s_InfoProviderProperty, value);
 }
 
@@ -129,7 +129,7 @@ void RefreshVisualizer::OnPropertyChanged(const winrt::DependencyPropertyChanged
 
 void RefreshVisualizer::OnRefreshInfoProviderChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, winrt::get_abi(args.OldValue()), winrt::get_abi(args.NewValue()));
     if (m_refreshInfoProvider)
     {
         m_refreshInfoProvider.get().IsInteractingForRefreshChanged(m_RefreshInfoProvider_InteractingForRefreshChangedToken);
@@ -156,7 +156,13 @@ void RefreshVisualizer::OnRefreshInfoProviderChanged(const winrt::DependencyProp
 
 void RefreshVisualizer::OnOrientationChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(
+        nullptr,
+        TRACE_MSG_METH_INT_INT,
+        METH_NAME,
+        this,
+        winrt::unbox_value<winrt::RefreshVisualizerOrientation>(args.OldValue()),
+        winrt::unbox_value<winrt::RefreshVisualizerOrientation>(args.NewValue()));
     m_orientation = Orientation();
     OnOrientationChangedImpl();
     UpdateContent();
@@ -197,7 +203,13 @@ void RefreshVisualizer::OnOrientationChangedImpl()
 
 void RefreshVisualizer::OnStateChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(
+        nullptr,
+        TRACE_MSG_METH_INT_INT,
+        METH_NAME,
+        this,
+        winrt::unbox_value<winrt::RefreshVisualizerState>(args.OldValue()),
+        winrt::unbox_value<winrt::RefreshVisualizerState>(args.NewValue()));
     const winrt::RefreshVisualizerState oldstate = m_state;
     m_state = State();
     UpdateContent();
@@ -207,7 +219,7 @@ void RefreshVisualizer::OnStateChanged(const winrt::DependencyPropertyChangedEve
 
 void RefreshVisualizer::OnContentChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, winrt::get_abi(args.OldValue()), winrt::get_abi(args.NewValue()));
     m_content.set(Content());
     OnContentChangedImpl();
     UpdateContent();
