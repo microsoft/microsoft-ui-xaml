@@ -22,7 +22,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IBitmapIconSource, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IBitmapIconSource, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_ShowAsMonochrome)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowAsMonochrome(pValue); }
         IFACEMETHOD(put_ShowAsMonochrome)(BOOLEAN value) override { return This()->put_ShowAsMonochrome(value); }
         IFACEMETHOD(get_UriSource)(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue) override { return This()->get_UriSource(ppValue); }

@@ -34,7 +34,7 @@ namespace XamlGen.Templates.Code.Framework.Headers
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullInterfaceName)));
             this.Write(", impl_type> final\r\n    : public ctl::iinspectable_forwarder_base< ");
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullInterfaceName)));
-            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->This_helper<impl_type>(); }" +
+            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->template This_helper<impl_type>(); }" +
                     "\r\n");
      foreach (PropertyDefinition prop in Model.IdlClassInfo.PublicInstanceProperties.OrderBy(prop => prop.Name)) {
             if(!prop.VersionedAccessors || prop.GetterVersion == Model.Version){
@@ -69,7 +69,7 @@ namespace XamlGen.Templates.Code.Framework.Headers
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullProtectedMembersInterfaceName)));
             this.Write(", impl_type> final\r\n    : public ctl::iinspectable_forwarder_base< ");
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullProtectedMembersInterfaceName)));
-            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->This_helper<impl_type>(); }" +
+            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->template This_helper<impl_type>(); }" +
                     "\r\n");
      foreach (PropertyDefinition prop in Model.IdlClassInfo.ProtectedProperties.OrderBy(prop => prop.Name)) {
            MethodDefinition getter = prop.GetGetMethod(); 
@@ -102,7 +102,7 @@ namespace XamlGen.Templates.Code.Framework.Headers
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullVirtualMembersInterfaceName)));
             this.Write(", impl_type> final\r\n    : public ctl::iinspectable_forwarder_base< ");
             this.Write(this.ToStringHelper.ToStringWithCulture(AsCppType(Model.IdlClassInfo.FullVirtualMembersInterfaceName)));
-            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->This_helper<impl_type>(); }" +
+            this.Write(", impl_type>\r\n{\r\n    impl_type* This() { return this->template This_helper<impl_type>(); }" +
                     "\r\n");
      foreach (PropertyDefinition prop in Model.IdlClassInfo.VirtualProperties.OrderBy(prop => prop.Name)) {
            MethodDefinition getter = prop.GetGetMethod(); 

@@ -22,7 +22,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerPresenter, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerPresenter, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_IsFullWindow)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFullWindow(pValue); }
         IFACEMETHOD(put_IsFullWindow)(BOOLEAN value) override { return This()->put_IsFullWindow(value); }
         IFACEMETHOD(get_MediaPlayer)(_Outptr_result_maybenull_ ABI::Windows::Media::Playback::IMediaPlayer** ppValue) override { return This()->get_MediaPlayer(ppValue); }

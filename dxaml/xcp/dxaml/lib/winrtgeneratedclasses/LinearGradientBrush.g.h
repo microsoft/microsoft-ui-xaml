@@ -27,7 +27,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Media::ILinearGradientBrushFeature_XamlMotionSystemHoldbacks, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Media::ILinearGradientBrushFeature_XamlMotionSystemHoldbacks, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_CenterPoint)(_Out_ ABI::Windows::Foundation::Numerics::Vector2* pValue) override { return This()->get_CenterPoint(pValue); }
         IFACEMETHOD(put_CenterPoint)(ABI::Windows::Foundation::Numerics::Vector2 value) override { return This()->put_CenterPoint(value); }
         IFACEMETHOD(get_Rotation)(_Out_ DOUBLE* pValue) override { return This()->get_Rotation(pValue); }

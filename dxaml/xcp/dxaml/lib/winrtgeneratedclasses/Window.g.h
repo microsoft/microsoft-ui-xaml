@@ -26,7 +26,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IWindow2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindow2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_AppWindow)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindow** ppValue) override { return This()->get_AppWindow(ppValue); }
         IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override { return This()->get_SystemBackdrop(ppValue); }
         IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override { return This()->put_SystemBackdrop(pValue); }
@@ -35,7 +35,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override { return This()->get_Height(pValue); }
         IFACEMETHOD(put_Height)(DOUBLE value) override { return This()->put_Height(value); }
         IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MaxHeight(pValue); }

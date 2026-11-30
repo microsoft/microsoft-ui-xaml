@@ -26,7 +26,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IApplication2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IApplication2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(add_ResourceManagerRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::ResourceManagerRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_ResourceManagerRequested(pValue, pToken); }
         IFACEMETHOD(remove_ResourceManagerRequested)(EventRegistrationToken token) override { return This()->remove_ResourceManagerRequested(token); }
     };
@@ -34,7 +34,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IApplication3, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IApplication3, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_DispatcherShutdownMode)(_Out_ ABI::Microsoft::UI::Xaml::DispatcherShutdownMode* pValue) override { return This()->get_DispatcherShutdownMode(pValue); }
         IFACEMETHOD(put_DispatcherShutdownMode)(ABI::Microsoft::UI::Xaml::DispatcherShutdownMode value) override { return This()->put_DispatcherShutdownMode(value); }
     };
