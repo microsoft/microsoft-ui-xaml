@@ -17,7 +17,7 @@ SelectorBase::~SelectorBase()
 
 void SelectorBase::SetSelectionModel(winrt::SelectionModel const& selectionModel)
 {
-    ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, selectionModel);
+    ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(selectionModel));
 
     m_selectionModel = selectionModel;
 }
