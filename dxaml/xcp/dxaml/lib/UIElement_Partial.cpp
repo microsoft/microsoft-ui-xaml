@@ -1779,11 +1779,12 @@ _Check_return_ HRESULT UIElement::CancelDirectManipulationsImpl(
 {
     HRESULT hr = S_OK;
     bool fHandled = false;
+    CInputServices* inputServices = nullptr;
 
     IFCPTR(pReturnValue);
     *pReturnValue = FALSE;
 
-    CInputServices* inputServices = GetHandle()->GetContext()->GetInputServices();
+    inputServices = GetHandle()->GetContext()->GetInputServices();
     IFC(inputServices->CancelDirectManipulations(static_cast<CUIElement*>(GetHandle()), &fHandled));
 
     *pReturnValue = static_cast<BOOLEAN>(fHandled);
