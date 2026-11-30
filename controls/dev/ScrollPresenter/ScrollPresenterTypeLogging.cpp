@@ -194,7 +194,7 @@ winrt::hstring ScrollOptionsToString(const winrt::ScrollingScrollOptions& option
     if (options)
     {
         return StringUtil::FormatString(L"ScrollingScrollOptions[0x%1!p!]: AnimationMode: %2!s!, SnapPointsMode: %3!s!",
-            options,
+            winrt::get_abi(options),
             AnimationModeToString(options.AnimationMode()).c_str(),
             SnapPointsModeToString(options.SnapPointsMode()).c_str());
     }
@@ -209,7 +209,7 @@ winrt::hstring ZoomOptionsToString(const winrt::ScrollingZoomOptions& options)
     if (options)
     {
         return StringUtil::FormatString(L"ScrollingZoomOptions[0x%1!p!]: AnimationMode: %2!s!, SnapPointsMode: %3!s!",
-            options,
+            winrt::get_abi(options),
             AnimationModeToString(options.AnimationMode()).c_str(),
             SnapPointsModeToString(options.SnapPointsMode()).c_str());
     }

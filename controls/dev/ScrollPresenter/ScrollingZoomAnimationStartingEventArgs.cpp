@@ -29,7 +29,7 @@ winrt::CompositionAnimation ScrollingZoomAnimationStartingEventArgs::Animation()
 
 void ScrollingZoomAnimationStartingEventArgs::Animation(winrt::CompositionAnimation const& value)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
     if (!value)
     {
         throw winrt::hresult_invalid_argument(L"Animation cannot be set to null.");

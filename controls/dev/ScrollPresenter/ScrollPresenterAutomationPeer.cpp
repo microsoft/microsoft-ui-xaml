@@ -19,7 +19,7 @@ double ScrollPresenterAutomationPeer::s_noScroll{ -1.0 };
 ScrollPresenterAutomationPeer::ScrollPresenterAutomationPeer(winrt::ScrollPresenter const& owner)
     : ReferenceTracker(owner)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(owner, TRACE_MSG_METH_PTR, METH_NAME, this, owner);
+    SCROLLPRESENTER_TRACE_VERBOSE(owner, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(owner));
 }
 
 // IAutomationPeerOverrides implementation
