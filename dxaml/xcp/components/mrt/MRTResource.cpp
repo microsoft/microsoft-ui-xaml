@@ -83,6 +83,9 @@ const WCHAR* CMRTResource::ToString()
 {
     switch (m_kind)
     {
+        case mwar::ResourceCandidateKind::ResourceCandidateKind_Unknown:
+        case mwar::ResourceCandidateKind::ResourceCandidateKind_String:
+            break;
         case mwar::ResourceCandidateKind::ResourceCandidateKind_EmbeddedData:
             return L"EmbeddedData";
         case mwar::ResourceCandidateKind::ResourceCandidateKind_FilePath:
