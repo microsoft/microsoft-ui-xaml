@@ -170,6 +170,10 @@ void ColorSpectrum::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
         minBound = MinValue();
         maxBound = MaxValue();
         break;
+
+    case winrt::ColorPickerHsvChannel::Alpha:
+        MUX_ASSERT(false);
+        return;
     }
 
     // The order of saturation and value in the spectrum is reversed - the max value is at the bottom while the min value is at the top -
@@ -1010,7 +1014,7 @@ void ColorSpectrum::CreateBitmapsAndColorMap()
     m_createImageBitmapAction = winrt::ThreadPool::RunAsync(workItemHandler);
     auto strongThis = get_strong();
     m_createImageBitmapAction.Completed(winrt::AsyncActionCompletedHandler(
-        [strongThis, minDimension, components, bgraMinPixelData, bgraMiddle1PixelData, bgraMiddle2PixelData, bgraMiddle3PixelData, bgraMiddle4PixelData, bgraMaxPixelData, newHsvValues]
+        [strongThis, minDimension, bgraMinPixelData, bgraMiddle1PixelData, bgraMiddle2PixelData, bgraMiddle3PixelData, bgraMiddle4PixelData, bgraMaxPixelData, newHsvValues]
     (winrt::IAsyncAction asyncInfo, winrt::AsyncStatus asyncStatus)
     {
         if (asyncStatus != winrt::AsyncStatus::Completed)
