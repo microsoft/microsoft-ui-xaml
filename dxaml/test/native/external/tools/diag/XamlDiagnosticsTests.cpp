@@ -282,6 +282,91 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(yellowRectangle.Handle, verifiedYellowRectangle);
         }
 
+        void XamlDiagnosticsTests::TestGetExistingElementVisual()
+        {
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"<Rectangle x:Name='Plain' Width='20' Height='20' Fill='Red'/>"
+                L"<Rectangle x:Name='Composed' Width='20' Height='20' Fill='Blue'>"
+                L"<Rectangle.Projection><PlaneProjection RotationY='30'/></Rectangle.Projection>"
+                L"</Rectangle></Grid>", callback);
+            test_infra::TestServices::WindowHelper->WaitForIdle();
+            const auto plain = callback->GetElementByName(L"Plain").Handle;
+            const auto composed = callback->GetElementByName(L"Composed").Handle;
+
+            RunOnUIThread([&]
+            {
+                VERIFY_ARE_EQUAL(E_POINTER, m_tap->TryGetExistingElementVisual(composed, nullptr));
+                wrl::ComPtr<IInspectable> visual;
+                VERIFY_ARE_EQUAL(E_NOTFOUND, m_tap->TryGetExistingElementVisual(0, &visual));
+                VERIFY_IS_NULL(visual.Get());
+            });
+            for (int attempt = 0; attempt < 2; ++attempt)
+            {
+                RunOnUIThread([&]
+                {
+                    wrl::ComPtr<IInspectable> visual;
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(plain, &visual));
+                    VERIFY_IS_NULL(visual.Get());
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(composed, &visual));
+                    VERIFY_IS_NOT_NULL(visual.Get());
+                    wrl::ComPtr<IInspectable> repeated;
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(composed, &repeated));
+                    wrl::ComPtr<IUnknown> identity;
+                    wrl::ComPtr<IUnknown> repeatedIdentity;
+                    VERIFY_SUCCEEDED(visual.As(&identity));
+                    VERIFY_SUCCEEDED(repeated.As(&repeatedIdentity));
+                    VERIFY_ARE_EQUAL(identity.Get(), repeatedIdentity.Get());
+                });
+                test_infra::TestServices::WindowHelper->WaitForIdle();
+            }
+            wrl::ComPtr<IInspectable> visual;
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(composed, &visual));
+            VERIFY_IS_NULL(visual.Get());
+        }
+
+        void XamlDiagnosticsTests::TestGetExistingElementVisualOwnerThread()
+        {
+            auto cleanup = XamlDiagnosticsTestHelpers::SetupGridAndWait();
+
+            InstanceHandle rectangleHandle = 0;
+            InstanceHandle rowHandle = 0;
+            auto unregister = wil::scope_exit([&]
+            {
+                if (rectangleHandle != 0u) m_tap->UnregisterInstance(rectangleHandle);
+                if (rowHandle != 0u) m_tap->UnregisterInstance(rowHandle);
+            });
+
+            xaml_shapes::Rectangle^ rectangle = nullptr;
+            RowDefinition^ row = nullptr;
+            RunOnUIThread([&]
+            {
+                rectangle = ref new xaml_shapes::Rectangle();
+                row = ref new RowDefinition();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Registered from the test thread, but owned by the UI thread.
+            VERIFY_SUCCEEDED(m_tap->RegisterInstance(reinterpret_cast<IInspectable*>(rectangle), &rectangleHandle));
+            VERIFY_SUCCEEDED(m_tap->RegisterInstance(reinterpret_cast<IInspectable*>(row), &rowHandle));
+
+            RunOnUIThread([&]
+            {
+                wrl::ComPtr<IInspectable> visual;
+                VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(rectangleHandle, &visual));
+                VERIFY_IS_NULL(visual.Get());
+                VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(rowHandle, &visual));
+                VERIFY_IS_NULL(visual.Get());
+            });
+
+            wrl::ComPtr<IInspectable> visual;
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(rectangleHandle, &visual));
+            VERIFY_IS_NULL(visual.Get());
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(rowHandle, &visual));
+            VERIFY_IS_NULL(visual.Get());
+        }
+
         void XamlDiagnosticsTests::TestHitTest()
         {
             // We need to reset the window content here so this test is reliable. The tree is in a weird state where there
@@ -2028,6 +2113,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 SetProperty(timePicker.Handle, newValue, L"Microsoft.UI.Xaml.FrameworkElement.Height");
                 VERIFY_ARE_EQUAL(GetProperty<Platform::IBox<double>>(timePicker.Handle, L"Microsoft.UI.Xaml.FrameworkElement.Height")->Value, 456.0);
             }
+        }
+
+        void XamlDiagnosticsTests::TestColorValuesUseKnownColorNames()
+        {
+            auto xamlText = ref new Platform::String(
+                L"<StackPanel x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Border x:Name='black' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF000000'/></Border.Background></Border>"
+                L"    <Border x:Name='aqua' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF00FFFF'/></Border.Background></Border>"
+                L"    <Border x:Name='fuchsia' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FFFF00FF'/></Border.Background></Border>"
+                L"    <Border x:Name='transparent' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#00FFFFFF'/></Border.Background></Border>"
+                L"    <Border x:Name='unnamed' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#80123456'/></Border.Background></Border>"
+                L"    <Border x:Name='almostBlack' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF000001'/></Border.Background></Border>"
+                L"</StackPanel>");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(xamlText, callback);
+
+            auto verifyColorValue = [&](const wchar_t* elementName, const wchar_t* expectedValue)
+            {
+                auto border = callback->GetElementByName(elementName);
+                auto background = GetPropertyChainValue(border.Handle, L"Background", BaseValueSourceLocal);
+                auto color = GetPropertyChainValue(std::stoll(background.Value), L"Color", BaseValueSourceLocal);
+                const std::wstring actualValue = color.Value ? std::wstring(color.Value) : std::wstring(L"<null>");
+                LOG_OUTPUT(L"%s: Color value '%s' (expected '%s')", elementName, actualValue.c_str(), expectedValue);
+                VERIFY_ARE_EQUAL(std::wstring(expectedValue), actualValue);
+            };
+
+            // Known colors are reported by name. When several names share a value (Aqua/Cyan, Fuchsia/Magenta), the first
+            // name in alphabetical order is used.
+            verifyColorValue(L"black", L"Black");
+            verifyColorValue(L"aqua", L"Aqua");
+            verifyColorValue(L"fuchsia", L"Fuchsia");
+            verifyColorValue(L"transparent", L"Transparent");
+
+            // Colors without a name are reported as #AARRGGBB.
+            verifyColorValue(L"unnamed", L"#80123456");
+            verifyColorValue(L"almostBlack", L"#FF000001");
         }
 
         void XamlDiagnosticsTests::VerifyMutationEvents()
