@@ -11,8 +11,7 @@
 
 #include "pch.h"
 #include "common.h"
-
-class InkToolbar;
+#include "InkToolbar.h"
 
 // Manages buttons: those added to the InkToolbar's Children collection, and any that are
 // auto-populated. Tracks buttons, provides query services over the collection, and manages pointer

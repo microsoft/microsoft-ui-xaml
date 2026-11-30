@@ -21,9 +21,10 @@
 #include "InkToolbar.g.h"
 #include "InkToolbar.properties.h"
 
-#include "ButtonManager.h"
 #include "InkToolbarMenuButton.h"   // InkToolbarMenuButtonCheckedState
 #include "InkTelemetry.h"
+
+class ButtonManager;
 
 class InkToolbar :
     public ReferenceTracker<InkToolbar, winrt::implementation::InkToolbarT>,
