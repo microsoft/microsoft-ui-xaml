@@ -1200,6 +1200,10 @@ void XcpFindAndDumpTopLevelLeaksV2()
         void** srcPtrScan = (void**)(srcIter+1);
         while (remainingSize >= sizeof(void*))
         {
+            XUINT32 minIndex;
+            XUINT32 maxIndex;
+            DebugMemoryCheckBlock* dstIter;
+            InboundLink* inboundLink;
             XUINT64 targetLoc = (XUINT64)*srcPtrScan;
 
             if (targetLoc < minAddress)
@@ -1213,8 +1217,8 @@ void XcpFindAndDumpTopLevelLeaksV2()
             }
 
             // binary search
-            XUINT32 minIndex = 0;
-            XUINT32 maxIndex = count - 1;
+            minIndex = 0;
+            maxIndex = count - 1;
             XUINT32 curIndex;
             do
             {
@@ -1246,7 +1250,7 @@ void XcpFindAndDumpTopLevelLeaksV2()
             }
             ASSERT(minIndex <= maxIndex);
 
-            DebugMemoryCheckBlock* dstIter = g_SortedArray[curIndex];
+            dstIter = g_SortedArray[curIndex];
 
             if (dstIter == srcIter)
             {
@@ -1294,7 +1298,7 @@ void XcpFindAndDumpTopLevelLeaksV2()
 
             // These are leaked.  Avoid using "new" here to keep the layers separate, though no big reason "new" couldn't work if
             // we marked the block AllocationIgnoreLeak (still, easier to think about this way).
-            InboundLink* inboundLink = (InboundLink*)XcpAllocation::OSMemoryAllocateFailFast(sizeof(InboundLink));
+            inboundLink = (InboundLink*)XcpAllocation::OSMemoryAllocateFailFast(sizeof(InboundLink));
 
             inboundLink->headerOfLinkSource = srcIter;
             inboundLink->strength = linkStrength;
