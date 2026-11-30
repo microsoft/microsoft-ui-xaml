@@ -8,7 +8,6 @@
 
 namespace DirectUI
 {
-    enum DMManipulationState;
     class CalendarView;
     class CalendarViewBaseItem;
     class CalendarPanel;

@@ -12,10 +12,10 @@
 
 #pragma once
 
+#include "DirectManipulationTypes.h"
+
 namespace DirectUI
 {
-    enum DMManipulationState;
-
     class DirectManipulationStateChangeHandler
     {
     public:

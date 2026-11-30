@@ -6,8 +6,8 @@
 namespace DirectUI
 {
     class AppBar;
-    enum AppBarMode;
-    enum AppBarTabPriority;
+    enum AppBarMode : int;
+    enum AppBarTabPriority : int;
 
     interface __declspec(uuid("8d279331-de11-4267-abb8-911099ddc5c4")) IApplicationBarService : public IUnknown
     {
