@@ -530,7 +530,7 @@ MediaTransportControls::UpdateAudioSelectionFlyoutFromMPE()
             strLocalizedLanguageName.Set(audioTags.at(i).Get());
 
             // Mark active stream with "on" suffix
-            if (activeAudioStreamIndex == i)
+            if (activeAudioStreamIndex >= 0 && static_cast<UINT>(activeAudioStreamIndex) == i)
             {
                 IFC(MarkLanguageSelection(strLocalizedLanguageName.Get(), strProcessedLanguageName.ReleaseAndGetAddressOf()));
             }
@@ -1680,6 +1680,9 @@ MediaTransportControls::OnMediaPropertyChanged(_In_ MediaPlayer_Property propert
                 break;
             }
 
+            case MediaPlayer_Property::MediaPlayer_MediaFailed:
+                break;
+
             case MediaPlayer_Property::MediaPlayer_Position:
             case MediaPlayer_Property::MediaPlayer_MediaBreak_Position:
             {
@@ -1762,7 +1765,7 @@ MediaTransportControls::OnMediaPropertyChanged(_In_ MediaPlayer_Property propert
 
                     if ((previousIsPlaying != m_isPlaying || previousIsBuffering != m_isBuffering) && !m_isInScrubMode)
                     {
-                        if ((m_isPlaying && !m_isBuffering || m_shouldDismissControlPanel) && !m_isthruScrubber)
+                        if (((m_isPlaying && !m_isBuffering) || m_shouldDismissControlPanel) && !m_isthruScrubber)
                         {
                             m_shouldDismissControlPanel = TRUE;
                             IFC(HideControlPanel());
@@ -2005,6 +2008,8 @@ MediaTransportControls::OnOwnerMPEPropertyChanged(_In_ KnownPropertyIndex proper
             }
             break;
         }
+        default:
+            break;
     }
 Cleanup:
     return hr;
@@ -2651,7 +2656,7 @@ MediaTransportControls::ConcatFields(_Inout_ wrl_wrappers::HString* base, _In_ w
             IFC_RETURN(base->Concat(separator, *base));
             IFC_RETURN(base->Concat(input, *base));
         }
-        *fieldCount++;
+        (*fieldCount)++;
     }
 
     return S_OK;
