@@ -63,7 +63,7 @@ public:
     winrt::IInspectable GetAt(uint32_t index);
     bool IndexOf(winrt::IInspectable const& value, uint32_t& index);
     uint32_t GetMany(uint32_t const startIndex, winrt::array_view<winrt::IInspectable> values);
-    winrt::IVectorView<winrt::IInspectable> ViewModel::GetView();
+    winrt::IVectorView<winrt::IInspectable> GetView();
     void SetAt(uint32_t index, winrt::IInspectable const& value);
     void InsertAt(uint32_t index, winrt::IInspectable const& value);
     void RemoveAt(uint32_t index);
@@ -160,7 +160,7 @@ private:
 // i.e. the node is already gone when we get to ItemRemoved callback.
 #pragma region SelectedTreeNodeVector
 
-typedef typename VectorOptionsFromFlag<winrt::TreeViewNode, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> SelectedTreeNodeVectorOptions;
+typedef VectorOptionsFromFlag<winrt::TreeViewNode, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> SelectedTreeNodeVectorOptions;
 
 class SelectedTreeNodeVector :
     public ReferenceTracker<
@@ -203,7 +203,7 @@ public:
 // we can't use vector change events because the event already happened when event hander gets called.
 #pragma region SelectedItemsVector
 
-typedef typename VectorOptionsFromFlag<winrt::IInspectable, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> SelectedItemsVectorOptions;
+typedef VectorOptionsFromFlag<winrt::IInspectable, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> SelectedItemsVectorOptions;
 
 class SelectedItemsVector :
     public ReferenceTracker<

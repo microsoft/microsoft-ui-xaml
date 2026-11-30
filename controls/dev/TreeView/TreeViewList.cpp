@@ -133,7 +133,6 @@ void TreeViewList::OnDrop(winrt::DragEventArgs const& e)
                 // Multiselect drag and drop. In the selected items, find all the selected subtrees 
                 // and move each of those subtrees.
                 const auto selectedRootNodes = GetRootsOfSelectedSubtrees();
-                const auto selectionSize = selectedRootNodes.size();
 
                 // Loop through in reverse order because we are inserting above the previous item to get the order correct.
                 for (int i = static_cast<int>(selectedRootNodes.size()) - 1; i >= 0; --i)
@@ -439,7 +438,7 @@ void TreeViewList::UpdateDropTargetDropEffect(bool forceUpdate, bool isLeaving, 
         dragItemPeer = winrt::FrameworkElementAutomationPeer::FromElement(dragItem);
         if (dragItemPeer)
         {
-            dragItemString = dragItemPeer.GetNameCore();
+            dragItemString = dragItemPeer.as<winrt::IAutomationPeerOverrides>().GetNameCore();
         }
 
         if (dragItemString.empty())
@@ -451,7 +450,7 @@ void TreeViewList::UpdateDropTargetDropEffect(bool forceUpdate, bool isLeaving, 
         {
             m_dropTargetDropEffectString = StringUtil::FormatString(
                 ResourceAccessor::GetLocalizedStringResource(SR_CancelDraggingString),
-                dragItemString);
+                dragItemString.c_str());
         }
         else
         {
@@ -463,7 +462,7 @@ void TreeViewList::UpdateDropTargetDropEffect(bool forceUpdate, bool isLeaving, 
                 winrt::AutomationPeer draggedOverItemPeer = winrt::FrameworkElementAutomationPeer::FromElement(m_draggedOverItem.get());
                 if (draggedOverItemPeer)
                 {
-                    draggedOverString = draggedOverItemPeer.GetNameCore();
+                    draggedOverString = draggedOverItemPeer.as<winrt::IAutomationPeerOverrides>().GetNameCore();
                 }
             }
             else
@@ -613,7 +612,7 @@ hstring TreeViewList::GetAutomationName(int index) const
         winrt::AutomationPeer itemPeer = winrt::FrameworkElementAutomationPeer::FromElement(item);
         if (itemPeer)
         {
-            automationName = itemPeer.GetNameCore();
+            automationName = itemPeer.as<winrt::IAutomationPeerOverrides>().GetNameCore();
         }
     }
 

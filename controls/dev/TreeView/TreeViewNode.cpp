@@ -213,6 +213,9 @@ void TreeViewNode::OnItemsSourceChanged(const winrt::IInspectable& sender, const
             AddToChildrenNodes(args.NewStartingIndex(), args.NewItems().Size());
             break;
         }
+
+        case winrt::NotifyCollectionChangedAction::Move:
+            break;
         }
     }
 }

@@ -1232,7 +1232,7 @@ winrt::TreeViewNode ViewModel::GetAssociatedNode(winrt::IInspectable item)
 
     if(auto treeView = m_TreeView.get())
     {
-        if(auto treeViewImpl = winrt::get_self<TreeView>(treeView))
+        if(auto treeViewImpl = TryGetSelf<TreeView>(treeView))
         {
             return treeViewImpl->GetAssociatedNode(item);
         }
@@ -1374,7 +1374,7 @@ void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, win
         if (changingNodeParent.IsExpanded())
         {
             auto removedNode = GetRemovedChildTreeViewNodeByIndex(changingNodeParent, index);
-            [[gsl::suppress(con)]]
+            [[gsl::suppress("con")]]
             {
                 unsigned int removedNodeIndex = 0;
                 MUX_ASSERT(IndexOfNode(removedNode, removedNodeIndex));
