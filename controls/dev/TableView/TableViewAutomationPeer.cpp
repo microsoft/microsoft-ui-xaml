@@ -586,11 +586,11 @@ static int32_t VisibleColumnToChildIndex(TChildren const& children, int32_t visi
     const auto count = children.Size();
     for (uint32_t i = 0; i < count; ++i)
     {
-        auto const cellElement = children.GetAt(i).try_as<winrt::FrameworkElement>();
+        auto const cellElement = children.GetAt(i).template try_as<winrt::FrameworkElement>();
         winrt::TableViewColumn column{ nullptr };
         if (cellElement)
         {
-            column = cellElement.Tag().try_as<winrt::TableViewColumn>();
+            column = cellElement.Tag().template try_as<winrt::TableViewColumn>();
         }
         if (!IsVisibleColumn(column))
         {

@@ -212,7 +212,7 @@ private:
             auto peers = winrt::single_threaded_vector<winrt::AutomationPeer>();
             for (auto const& element : elements)
             {
-                if (auto const uiElement = element.try_as<winrt::UIElement>())
+                if (auto const uiElement = element.template try_as<winrt::UIElement>())
                 {
                     if (auto const peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(uiElement))
                     {
