@@ -165,7 +165,7 @@ void TextCommandBarFlyout::UpdateButtons()
             if ((buttonsToAdd & buttonType) != TextControlButtons::None)
             {
                 auto richEditBoxTarget = Target().try_as<winrt::RichEditBox>();
-                auto toggleButton{ GetButton(buttonType).as<winrt::AppBarToggleButton>() };
+                auto toggleButton{ GetButton(buttonType).template as<winrt::AppBarToggleButton>() };
                 auto selection{ SharedHelpers::GetRichTextSelection(richEditBoxTarget) };
 
                 if (selection)
@@ -215,7 +215,7 @@ void TextCommandBarFlyout::UpdateButtons()
                 // If we have an open animation that we'll be executing, we'll postpone showing
                 // the proofing menu until it's given a chance to get underway.
                 // Otherwise, we'll just show the proofing menu immediately.
-                if (auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+                if (auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
                 {
                     auto strongThis = get_strong();
                     auto openProofingMenuAction = [strongThis]()
@@ -226,7 +226,7 @@ void TextCommandBarFlyout::UpdateButtons()
                         // to occur in the future.
                         if (strongThis->m_proofingButton)
                         {
-                            auto peer = strongThis->m_proofingButton.OnCreateAutomationPeer().as<winrt::ButtonAutomationPeer>();
+                            auto peer = strongThis->m_proofingButton.as<winrt::IUIElementOverrides>().OnCreateAutomationPeer().as<winrt::ButtonAutomationPeer>();
                             peer.Invoke();
                         }
                     };
@@ -561,7 +561,7 @@ void TextCommandBarFlyout::ExecuteCopyCommand()
     try
     {
         const auto executeRichTextBlockCopyCommand =
-            [this](winrt::RichTextBlock const& richTextBlockTarget)
+            [](winrt::RichTextBlock const& richTextBlockTarget)
         {
             richTextBlockTarget.CopySelectionToClipboard();
         };
