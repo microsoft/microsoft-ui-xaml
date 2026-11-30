@@ -32,14 +32,14 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IUIElementFeature_Xaml2018, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IUIElementFeature_Xaml2018, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Interactions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::InteractionBase*>** ppValue) override { return This()->get_Interactions(ppValue); }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IUIElementFeature_XamlMotionSystemHoldbacks, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IUIElementFeature_XamlMotionSystemHoldbacks, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(add_CenterPointChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_CenterPointChanged(pValue, pToken); }
         IFACEMETHOD(remove_CenterPointChanged)(EventRegistrationToken token) override { return This()->remove_CenterPointChanged(token); }
         IFACEMETHOD(add_Hidden)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Hidden(pValue, pToken); }

@@ -21,21 +21,21 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IXamlRoot2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IXamlRoot2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_ContentIslandEnvironment)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IContentIslandEnvironment** ppValue) override { return This()->get_ContentIslandEnvironment(ppValue); }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IXamlRoot3, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IXamlRoot3, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_CoordinateConverter)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IContentCoordinateConverter** ppValue) override { return This()->get_CoordinateConverter(ppValue); }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IXamlRoot4, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IXamlRoot4, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_ContentIsland)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IContentIsland** ppValue) override { return This()->get_ContentIsland(ppValue); }
     };
 }
