@@ -338,8 +338,8 @@ private:
 #pragma endregion
 
 #pragma region StateMachineCallbacks
-    bool IPivotStateMachineCallbacks::IsHeaderItemsCarouselEnabled() const override { return m_isHeaderItemsCarouselEnabled; }
-    unsigned IPivotStateMachineCallbacks::GetPivotPanelMultiplier() const override { return GetPivotPanelMultiplierImpl(); }
+    bool IsHeaderItemsCarouselEnabled() const override { return m_isHeaderItemsCarouselEnabled; }
+    unsigned GetPivotPanelMultiplier() const override { return GetPivotPanelMultiplierImpl(); }
     _Check_return_ HRESULT SetPivotSectionOffset(_In_ DOUBLE offset) override;
     _Check_return_ HRESULT SetViewportOffset(_In_ DOUBLE offset, _In_ BOOLEAN animate, _Out_ bool *success) override;
     _Check_return_ HRESULT SetPivotSectionWidth(_In_ FLOAT width) override;
@@ -363,8 +363,6 @@ private:
 public:
     _Check_return_ HRESULT OnHeaderItemTapped(_In_ INT newSelectedIndex, _In_ bool shouldPlaySound) override;
 private:
-    bool IPivotHeaderManagerCallbacks::IsHeaderItemsCarouselEnabled() const override { return m_isHeaderItemsCarouselEnabled; }
-    unsigned IPivotHeaderManagerCallbacks::GetPivotPanelMultiplier() const override { return GetPivotPanelMultiplierImpl(); }
     _Check_return_ HRESULT GetHeaderTemplate(_Outptr_result_maybenull_ xaml::IDataTemplate** ppTemplate) override;
     _Check_return_ HRESULT OnHeaderPanelMeasure(float viewportSize) override;
 #pragma endregion
