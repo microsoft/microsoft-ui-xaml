@@ -134,6 +134,8 @@ _Check_return_ HRESULT RadioButton::OnPropertyChanged2(_In_ const PropertyChange
                 }
             }
             break;
+        default:
+            break;
     }
 
 Cleanup:
@@ -591,6 +593,8 @@ RadioButton::OnKeyDown(
         case wsy::VirtualKey_Left:
             IFC_RETURN(FocusNextElementInGroup(/* moveForward */ false, &wasFocused));
             handled = TRUE;
+            break;
+        default:
             break;
         }
         IFC_RETURN(pArgs->put_Handled(handled));
