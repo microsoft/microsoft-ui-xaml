@@ -111,7 +111,7 @@ void TableView::EnsureSelectionModel()
         winrt::auto_revoke,
         [weakThis](winrt::SelectionModel const& sender, winrt::SelectionModelSelectionChangedEventArgs const& args)
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
             {
                 strongThis->OnSelectionModelSelectionChanged(sender, args);
             }
@@ -619,7 +619,7 @@ void TableView::UpdateSelectionCollectionChangedSubscription()
     if (view)
     {
         m_selectionCollectionChangedRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnSelectionItemsSourceCollectionChanged });
+            winrt::auto_revoke, { get_weak(), &TableView::OnSelectionItemsSourceCollectionChanged });
         m_selectionCollectionChangedView = view;
     }
 }
@@ -644,7 +644,7 @@ void TableView::UpdateSelectionResetDetectorSubscription()
     if (view)
     {
         m_selectionResetDetectorRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnSelectionSourceReset });
+            winrt::auto_revoke, { get_weak(), &TableView::OnSelectionSourceReset });
         m_selectionResetDetectorView = view;
     }
 }
@@ -653,6 +653,11 @@ void TableView::OnSelectionSourceReset(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     // Only a Reset drops the model's indices wholesale (an Add/Remove shifts the selected index and
     // SelectionModel reconciles it in place, so selection survives without help). This must run
     // FIRST, before the model reconciles the same Reset - else the app sees a spurious
@@ -687,6 +692,11 @@ void TableView::OnSelectionItemsSourceCollectionChanged(
     const winrt::IInspectable& /*sender*/,
     const winrt::IInspectable& /*args*/)
 {
+    if (IsCollected())
+    {
+        return;
+    }
+
     if (m_resetSelectionRestorePending)
     {
         // The model has now reconciled the Reset (this handler is subscribed after it), so the view
