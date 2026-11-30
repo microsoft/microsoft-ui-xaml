@@ -3002,6 +3002,9 @@ _Check_return_ HRESULT CTextBoxBase::SetValue(_In_ const SetValueParams& args)
             OnGotFocus(nullptr); // call OnGotFocus, this step was skipped earlier due to disabled and AllowFocusWhenDisabled was true
         }
         break;
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -4635,6 +4638,9 @@ _Check_return_ HRESULT CTextBoxBase::OnPropertyChanged(_In_ const PropertyChange
             }
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;
