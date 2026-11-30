@@ -98,6 +98,10 @@ CTimedTextSource::OnTimedMetadataTracksChanged(_In_ wfc::IVectorChangedEventArgs
                 m_tokensList.remove(deadItem);
             }
             break;
+
+            case wfc::CollectionChange_Reset:
+            case wfc::CollectionChange_ItemChanged:
+                break;
         }
     }
     return S_OK;
