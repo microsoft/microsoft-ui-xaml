@@ -31,6 +31,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)ScrollView.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ScrollViewBringIntoViewOperation.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ScrollViewTrace.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)UISettingsAutoHideScrollBars.h" />
     <ClInclude Condition="'$(Configuration)'=='Debug'" Include="$(MSBuildThisFileDirectory)ScrollViewTestHooks.h" />
     <ClInclude Condition="'$(Configuration)'=='Debug'" Include="$(MSBuildThisFileDirectory)ScrollViewTestHooksFactory.h" />
   </ItemGroup>
