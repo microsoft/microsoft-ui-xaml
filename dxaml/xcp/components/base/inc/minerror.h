@@ -85,7 +85,7 @@ void __stdcall FailFastWithStowedExceptions(HRESULT hrError, ULONG cStowedExcept
         MICROSOFT_TELEMETRY_ASSERT_DISABLED(SUCCEEDED(_hr_)); \
     }
 #else
-#define MICROSOFT_TELEMETRY_ASSERT_HR(x) (x)
+#define MICROSOFT_TELEMETRY_ASSERT_HR(x) ((void)(x))
 #endif
 
 // This macro is used to fail-fast without generating a new error context at the
@@ -207,7 +207,7 @@ namespace Details
             ::Details::ifc_goto_type>::value,  \
             "Don't mix goto/return IFCs!");    \
     }                                          \
-    typedef ::Details::ifc_goto_type active_ifc_pattern;
+    typedef ::Details::ifc_goto_type active_ifc_pattern [[maybe_unused]];
 
 #define CHECK_MISMATCH_RETURN                    \
     __if_exists(active_ifc_pattern) {            \
@@ -216,7 +216,7 @@ namespace Details
             ::Details::ifc_return_type>::value,  \
             "Don't mix goto/return IFCs!");      \
     }                                            \
-    typedef ::Details::ifc_return_type active_ifc_pattern;
+    typedef ::Details::ifc_return_type active_ifc_pattern [[maybe_unused]];
 
 #define IFC(x) \
     { \
