@@ -358,8 +358,8 @@ LoopingSelectorAutomationPeer::FindItemByPropertyImpl(
                     wrl::ComPtr<IInspectable> spItem;
                     IFC((static_cast<LoopingSelectorItemDataAutomationPeer*>(spItemDataAP.Get()))->GetItem(&spItem));
 
-                    if (isSelected && spSelectedItem.Get() == spItem.Get() ||
-                        !isSelected && spSelectedItem.Get() != spItem.Get())
+                    if ((isSelected && spSelectedItem.Get() == spItem.Get()) ||
+                        (!isSelected && spSelectedItem.Get() != spItem.Get()))
                     {
                         breakOnPeer = true;
                     }
