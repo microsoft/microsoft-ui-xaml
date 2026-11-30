@@ -218,8 +218,7 @@ winrt::IReference<double> NumberBoxParser::ComputePostfixExpression(const std::v
                 case L'/':
                     if (op1 == 0)
                     {
-                        // divide by zero
-                        return std::numeric_limits<double>::quiet_NaN();
+                        return nullptr;
                     }
                     else
                     {
