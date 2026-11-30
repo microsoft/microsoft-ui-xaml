@@ -487,12 +487,12 @@ const WCHAR *FormatHResult(_In_ HRESULT hr)
     case S_OK:                  return L"OK";
     case E_NOTIMPL:             return L"Not implemented";
     case E_INVALIDARG:          return L"Invalid argument";
-    case 0x80070002L:           return L"File not found";
+    case static_cast<HRESULT>(0x80070002L): return L"File not found";
     case E_OUTOFMEMORY:         return L"Out of memory";
     case E_UNEXPECTED:          return L"Unexpected";
     case E_ACCESSDENIED:        return L"Access denied";
     case E_ABORT:               return L"Abort";
-    case 0x80070216:            return L"Arithmetic overflow";
+    case static_cast<HRESULT>(0x80070216): return L"Arithmetic overflow";
     case E_FAIL:                return L"Fail";
     case E_HANDLE:              return L"Bad handle";
     case E_NOINTERFACE:         return L"No interface";

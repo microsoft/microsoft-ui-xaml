@@ -83,7 +83,8 @@ bool IsHrIgnoredForErrorContext(HRESULT hr)
     // UIA uses these errors extensively. Instead of making them ignored
     // everywhere we propagate them, we ignore them centrally here.
 
-    return UIA_E_ELEMENTNOTENABLED == hr || UIA_E_ELEMENTNOTAVAILABLE == hr;
+    return static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED) == hr ||
+        static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE) == hr;
 }
 
 // Zeros out an ErrorContext. To be used after allocating a new ErrorContext,
