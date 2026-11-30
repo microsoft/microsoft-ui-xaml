@@ -491,6 +491,7 @@ CSecondaryContentRelationship::UpdateDependencyProperties(_In_ bool bManipulatio
 
     HRESULT hr = S_OK;
     CParametricCurve *pCurve = nullptr;
+    CDependencyObject* pAuxiliaryDependencyPropertyHolder = nullptr;
 
     // With DManip-on-DComp, there is some special case handling of when to actually apply
     // parametric curves to DP's:
@@ -532,7 +533,7 @@ CSecondaryContentRelationship::UpdateDependencyProperties(_In_ bool bManipulatio
         }
     }
 
-    CDependencyObject* pAuxiliaryDependencyPropertyHolder = GetAuxiliaryDependencyPropertyHolder();
+    pAuxiliaryDependencyPropertyHolder = GetAuxiliaryDependencyPropertyHolder();
     if (pAuxiliaryDependencyPropertyHolder != nullptr)
     {
         for (XUINT32 i = 0; i < m_pCurves->GetCount(); i++)
