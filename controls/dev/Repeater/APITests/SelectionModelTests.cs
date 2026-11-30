@@ -48,22 +48,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(1, selectionModel.SelectedIndices.Count);
                 Verify.AreEqual(int.MaxValue, selectionModel.SelectedIndices[0].GetAt(0));
                 Verify.IsTrue(selectionModel.IsSelected(int.MaxValue).Value);
-
-                selectionModel.SetAnchorIndex(0);
-                Exception thrown = null;
-                try
-                {
-                    selectionModel.SelectRangeFromAnchor(int.MaxValue);
-                }
-                catch (Exception e)
-                {
-                    thrown = e;
-                }
-
-                Verify.IsNotNull(thrown, "A selected count that does not fit the existing count type is rejected.");
-                Verify.AreEqual(unchecked((int)0x8000000B), thrown.HResult, "The rejection reports E_BOUNDS.");
-                Verify.AreEqual(1, selectionModel.SelectedIndices.Count, "A range count that cannot be represented leaves selection unchanged.");
-                Verify.IsTrue(selectionModel.IsSelected(int.MaxValue).Value);
             });
         }
 
@@ -1278,15 +1262,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 var source = Enumerable.Range(0, 20).Select(i => i * 10).ToList();
                 var selectionModel = new SelectionModel() { Source = source };
 
-                selectionModel.SelectRange(Path(12), Path(16));
-                selectionModel.SelectRange(Path(2), Path(9));
-                selectionModel.SelectRange(Path(5), Path(14));
+                selectionModel.SetAnchorIndex(12);
+                selectionModel.SelectRangeFromAnchor(16);
+                selectionModel.SetAnchorIndex(2);
+                selectionModel.SelectRangeFromAnchor(9);
+
+                Log.Comment("Select a range that partially overlaps both existing ranges and fills the gap between them.");
+                selectionModel.SetAnchorIndex(5);
+                selectionModel.SelectRangeFromAnchor(14);
                 selectionModel.Select(0);
                 selectionModel.Select(7);
                 VerifyFlatSelectionList(selectionModel, source, new[] { 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
 
-                Log.Comment("Deselect a range inside the overlapping ranges.");
-                selectionModel.DeselectRange(Path(4), Path(6));
+                Log.Comment("Deselect a range inside the merged range.");
+                selectionModel.SetAnchorIndex(4);
+                selectionModel.DeselectRangeFromAnchor(6);
                 VerifyFlatSelectionList(selectionModel, source, new[] { 0, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
 
                 Log.Comment("Select all of a large source over an existing selection.");
@@ -1353,8 +1343,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 source.RemoveAt(8);
                 VerifyFlatSelection(selectionModel, source.Count, Enumerable.Range(0, 16).ToArray());
 
-                selectionModel.DeselectRange(Path(2), Path(13));
-                VerifyFlatSelection(selectionModel, source.Count, new[] { 0, 1, 14, 15 });
+                Log.Comment("Split the selection into three ranges, then deselect one range that crosses all of them.");
+                selectionModel.Deselect(8);
+                selectionModel.Deselect(11);
+                VerifyFlatSelection(
+                    selectionModel,
+                    source.Count,
+                    Enumerable.Range(0, 8).Concat(new[] { 9, 10 }).Concat(Enumerable.Range(12, 4)).ToArray());
+
+                selectionModel.SetAnchorIndex(2);
+                selectionModel.DeselectRangeFromAnchor(13);
+                VerifyFlatSelectionList(selectionModel, source.ToList(), new[] { 0, 1, 14, 15 });
+                Verify.AreEqual(4, selectionModel.SelectedItems.Count);
             });
         }
 

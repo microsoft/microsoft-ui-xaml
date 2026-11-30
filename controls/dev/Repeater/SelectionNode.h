@@ -62,6 +62,8 @@ private:
     bool OnItemsAdded(int index, int count);
     bool OnItemsRemoved(int index, int count);
     void OnSelectionChanged();
+    static int64_t RangeLength(const IndexRange& range);
+    static void AppendRangeAndMerge(std::vector<IndexRange>& ranges, int64_t begin, int64_t end);
 
     SelectionModel* m_manager;
 

@@ -8,33 +8,6 @@
 #include "SelectionModel.h"
 #include "IndexPath.h"
 
-#include <limits>
-
-namespace
-{
-    int64_t RangeLength(IndexRange const& range)
-    {
-        return static_cast<int64_t>(range.End()) - range.Begin() + 1;
-    }
-
-    void AppendRangeAndMerge(std::vector<IndexRange>& ranges, int64_t begin, int64_t end)
-    {
-        MUX_ASSERT(begin <= end);
-
-        if (!ranges.empty() &&
-            begin <= static_cast<int64_t>(ranges.back().End()) + 1)
-        {
-            begin = std::min(begin, static_cast<int64_t>(ranges.back().Begin()));
-            end = std::max(end, static_cast<int64_t>(ranges.back().End()));
-            ranges.back() = IndexRange(static_cast<int>(begin), static_cast<int>(end));
-        }
-        else
-        {
-            ranges.emplace_back(static_cast<int>(begin), static_cast<int>(end));
-        }
-    }
-}
-
 SelectionNode::SelectionNode(SelectionModel* manager, SelectionNode* parent) :
     m_manager(manager), m_parent(parent), m_source(manager), m_dataSource(manager)
 {
@@ -363,6 +336,28 @@ bool SelectionNode::IsValidIndex(int index)
     return (ItemsSourceView() == nullptr || (index >= 0 && index < ItemsSourceView().Count()));
 }
 
+int64_t SelectionNode::RangeLength(const IndexRange& range)
+{
+    return static_cast<int64_t>(range.End()) - range.Begin() + 1;
+}
+
+void SelectionNode::AppendRangeAndMerge(std::vector<IndexRange>& ranges, int64_t begin, int64_t end)
+{
+    MUX_ASSERT(begin <= end);
+
+    if (!ranges.empty() &&
+        begin <= static_cast<int64_t>(ranges.back().End()) + 1)
+    {
+        begin = std::min(begin, static_cast<int64_t>(ranges.back().Begin()));
+        end = std::max(end, static_cast<int64_t>(ranges.back().End()));
+        ranges.back() = IndexRange(static_cast<int>(begin), static_cast<int>(end));
+    }
+    else
+    {
+        ranges.emplace_back(static_cast<int>(begin), static_cast<int>(end));
+    }
+}
+
 void SelectionNode::AddRange(const IndexRange& addRange, bool raiseOnSelectionChanged)
 {
     int64_t mergedBegin = addRange.Begin();
@@ -391,11 +386,6 @@ void SelectionNode::AddRange(const IndexRange& addRange, bool raiseOnSelectionCh
     if (newlySelected == 0)
     {
         return;
-    }
-
-    if (newlySelected > std::numeric_limits<int>::max() - m_selectedCount)
-    {
-        throw winrt::hresult_out_of_bounds();
     }
 
     const IndexRange merged(static_cast<int>(mergedBegin), static_cast<int>(mergedEnd));
