@@ -12,7 +12,7 @@
 extern __declspec(selectany) const XTABLE <#= type.ValueTableArrayName #>[] =
 {
 <#     foreach (var value in type.Values) { #>
-    { <#= AsStringStorage(value.Name) #>, <#= (type.XamlEnumFlags.AreValuesFlags ? string.Format("0x{0:X}", value.Value) : value.Value.ToString()) #> },
+    { <#= AsStringStorage(value.Name) #>, <#= (type.XamlEnumFlags.AreValuesFlags && value.Value >= 0 ? string.Format("0x{0:X}", value.Value) : value.Value == int.MinValue ? "(-2147483647 - 1)" : value.Value.ToString()) #> },
 <#     } #>
 };
 
