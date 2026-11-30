@@ -123,6 +123,8 @@ CGlyphs::SetValue(_In_ const SetValueParams& args)
         m_fGlyphsDirty = TRUE;
         InvalidateMeasure();
         break;
+    default:
+        break;
     }
 
     return S_OK;

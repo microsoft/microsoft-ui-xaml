@@ -64,6 +64,8 @@ CSwapChainPanel::SetValue(_In_ const SetValueParams& args)
                 AG_E_SWAPCHAINPANEL_ERROR_SETUNSUPPORTEDPROPERTY,
                 args.m_pDP->GetName()));
             break;
+        default:
+            break;
         }
     }
 

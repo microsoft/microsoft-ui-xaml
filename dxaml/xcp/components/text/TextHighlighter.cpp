@@ -62,6 +62,8 @@ CTextHighlighter::SetValue(
             }
         }
         break;
+    default:
+        break;
     }
 
     return __super::SetValue(args);

@@ -124,8 +124,8 @@ static _Check_return_ HRESULT Create( \
     _In_ CREATEPARAMETERS * pCreate\
     ) \
 { \
-    UNREFERENCED_PARAMETER(ppObject); \
-    static bool dummy = pCreate->m_value.OwnsValue();\
+    (void)ppObject; \
+    [[maybe_unused]] static bool dummy = pCreate->m_value.OwnsValue();\
 \
     /* This function should *never* be called. */ \
     RRETURN(RETCODE); \
