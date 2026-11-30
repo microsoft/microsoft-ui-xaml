@@ -69,10 +69,11 @@ _Check_return_ HRESULT DirectUI::DragEventArgs::get_ModifiersImpl(_Out_ wadt::Dr
 
     HRESULT hr = S_OK;
     ctl::ComPtr<mui::DragDrop::IDragInfo> spDragInfo;
+    mui::DragDrop::DragDropModifiers modifiers;
 
     IFC(GetWinRtDragInfo(&spDragInfo));
 
-    auto modifiers = mui::DragDrop::DragDropModifiers::DragDropModifiers_None;
+    modifiers = mui::DragDrop::DragDropModifiers::DragDropModifiers_None;
     if (spDragInfo != nullptr)
     {
         IFC(spDragInfo->get_Modifiers(&modifiers));

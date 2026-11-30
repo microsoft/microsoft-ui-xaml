@@ -195,12 +195,11 @@ _Check_return_ HRESULT KeyboardAccelerator::ConcatVirtualKey(_In_ wsy::VirtualKe
 
 XUINT32 GetResourceStringIdFromVirtualKey(_In_ wsy::VirtualKey key)
 {
-    switch (key)
+    switch (static_cast<UINT>(key))
     {
         case wsy::VirtualKey_A: return TEXT_VK_A;
         case wsy::VirtualKey_Accept: return TEXT_VK_ACCEPT;
         case wsy::VirtualKey_Add:
-        #pragma warning(suppress : 4063)
         case VK_OEM_PLUS: return TEXT_VK_ADD;
         case wsy::VirtualKey_Application: return TEXT_VK_APPLICATION;
         case wsy::VirtualKey_B: return TEXT_VK_B;
@@ -282,9 +281,7 @@ XUINT32 GetResourceStringIdFromVirtualKey(_In_ wsy::VirtualKey key)
         case wsy::VirtualKey_Help: return TEXT_VK_HELP;
         case wsy::VirtualKey_Home: return TEXT_VK_HOME;
         case wsy::VirtualKey_I: return TEXT_VK_I;
-        #pragma warning(suppress : 4063)
         case VK_IME_ON: return TEXT_VK_IMEON;
-        #pragma warning(suppress : 4063)
         case VK_IME_OFF: return TEXT_VK_IMEOFF;
         case wsy::VirtualKey_Insert: return TEXT_VK_INSERT;
         case wsy::VirtualKey_J: return TEXT_VK_J;

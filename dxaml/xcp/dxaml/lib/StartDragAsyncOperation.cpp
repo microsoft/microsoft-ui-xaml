@@ -126,6 +126,9 @@ StartDragAsyncOperation::StartIfNeededImpl(_In_opt_ CDependencyObject* anchorEle
 
             switch (status)
             {
+                case wf::AsyncStatus::Started:
+                    break;
+
                 case wf::AsyncStatus::Completed:
                     {
                         ctl::ComPtr<UIElement> spUIElement = m_wrUIElement.AsOrNull<UIElement>();
@@ -251,6 +254,10 @@ StartDragAsyncOperation::OnRenderCompleted(_In_opt_ wf::IAsyncAction*, wf::Async
     {
         switch (status)
         {
+        case wf::AsyncStatus::Started:
+        case wf::AsyncStatus::Completed:
+            break;
+
         case wf::AsyncStatus::Canceled:
             Cancel();
             break;
