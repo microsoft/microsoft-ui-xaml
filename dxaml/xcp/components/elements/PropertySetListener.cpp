@@ -142,6 +142,8 @@ void PropertySetListener::PopulateAnimatedPropertyWithCurrentValue(KnownProperty
             m_pUIElementNoRef,
             SimpleProperty::Property::id<KnownPropertyIndex::UIElement_CenterPoint>::Get(m_pUIElementNoRef));
         break;
+    default:
+        break;
     }
 }
 
@@ -156,6 +158,8 @@ IFACEMETHODIMP PropertySetListener::NotifySinglePropertyChanged(
     {
     case KnownPropertyIndex::UIElement_Rotation:
         SimpleProperty::Property::id<KnownPropertyIndex::UIElement_AnimatedRotation>::Set(m_pUIElementNoRef, value);
+        break;
+    default:
         break;
     }
     m_pUIElementNoRef->GetContext()->DecrementPendingAnimatedFacadePropertyChangeCount();
@@ -195,6 +199,8 @@ IFACEMETHODIMP PropertySetListener::NotifyVector3PropertyChanged(
         break;
     case KnownPropertyIndex::UIElement_RotationAxis:
         SimpleProperty::Property::id<KnownPropertyIndex::UIElement_AnimatedRotationAxis>::Set(m_pUIElementNoRef, value);
+        break;
+    default:
         break;
     }
     m_pUIElementNoRef->GetContext()->DecrementPendingAnimatedFacadePropertyChangeCount();
@@ -243,6 +249,8 @@ IFACEMETHODIMP PropertySetListener::NotifyMatrix4x4PropertyChanged(
     case KnownPropertyIndex::UIElement_TransformMatrix:
         SimpleProperty::Property::id<KnownPropertyIndex::UIElement_AnimatedTransformMatrix>::Set(m_pUIElementNoRef, valueMatrix4x4);
         m_pUIElementNoRef->OnTransformMatrixForHitTestingChanged(valueMatrix4x4);
+        break;
+    default:
         break;
     }
     m_pUIElementNoRef->GetContext()->DecrementPendingAnimatedFacadePropertyChangeCount();

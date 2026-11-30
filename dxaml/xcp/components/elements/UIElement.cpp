@@ -2815,6 +2815,8 @@ _Check_return_ HRESULT CUIElement::PullFacadePropertyValueFromCompositionObject(
         // from the current one before starting an animation.
         IFCFAILFAST(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Opacity, opacity));
         break;
+    default:
+        break;
     }
 
     UpdateHas3DDepth();
@@ -2897,6 +2899,8 @@ void CUIElement::PopulateBackingCompositionObjectWithFacade(_In_ WUComp::ICompos
         break;
     case KnownPropertyIndex::UIElement_ActualSize:
         IFCFAILFAST(backingPS->InsertVector2(wrl_wrappers::HStringReference(FacadeProperty_ActualSize).Get(), GetActualSize()));
+        break;
+    default:
         break;
     }
 }
@@ -3525,6 +3529,8 @@ bool CUIElement::AllowsHandlerWhenNotLive(XINT32 iListenerType, KnownEventIndex 
         case KnownEventIndex::UIElement_Hidden:
         case KnownEventIndex::UIElement_PointerExited:
             return true;
+        default:
+            break;
     }
 
     return false;

@@ -224,6 +224,7 @@ KnownPropertyIndex CAnimation::MapToDCompAnimationProperty(KnownPropertyIndex xa
 
         // This maps to all of A/R/G/B, but since either all are animated or none are animated, we can just use the A channel when checking for existing animations.
         case KnownPropertyIndex::SolidColorBrush_Color: { return KnownPropertyIndex::SolidColorBrush_ColorAAnimation; }
+        default: break;
     }
 
     return KnownPropertyIndex::UnknownType_UnknownProperty;

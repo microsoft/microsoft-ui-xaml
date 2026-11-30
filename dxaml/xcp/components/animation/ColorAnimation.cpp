@@ -97,6 +97,8 @@ void CColorAnimation::ApplyDCompAnimationInstanceToTarget(_In_opt_ IUnknown* dco
                     CSolidColorBrush::NWSetRenderDirty(pBrush, DirtyFlags::Render);
                     break;
                 }
+                default:
+                    break;
             }
         }
     }

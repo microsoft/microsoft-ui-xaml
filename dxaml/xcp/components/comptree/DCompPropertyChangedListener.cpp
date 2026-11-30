@@ -168,6 +168,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifySinglePropertyChanged(
                     // RotationAngle is provided in radians, but CRotateTransform uses degrees
                     IFC_RETURN(uiElement->SetHandOffVisualRotationAngle(180.0f / float(M_PI) * value));
                     break;
+
+                default:
+                    break;
             }
         }
         else if (targetInspectable.Get() == m_wucInsetClip.Get())
@@ -188,6 +191,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifySinglePropertyChanged(
 
                 case ExpComp::ExpExpressionNotificationProperty_BottomInset:
                     m_clipInsets.bottom = value;
+                    break;
+
+                default:
                     break;
             }
 
@@ -221,6 +227,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector2PropertyChanged(
             m_anchorPoint = value;
             IFC_RETURN(UpdateOverallOffset(uiElement));
             IFC_RETURN(UpdateOverallCenterPoint(uiElement));
+            break;
+
+        default:
             break;
         }
     }
@@ -270,6 +279,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector3PropertyChanged(
                 m_centerPoint = value;
                 IFC_RETURN(UpdateOverallCenterPoint(uiElement));
                 break;
+
+            default:
+                break;
         }
     }
 
@@ -309,6 +321,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix3x2PropertyChanged(
             case ExpComp::ExpExpressionNotificationProperty_TransformMatrix:
                 uiElement->SetHandOffVisualClipTransform(value);
                 break;
+
+            default:
+                break;
         }
     }
 
@@ -327,6 +342,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix4x4PropertyChanged(
         {
             case ExpComp::ExpExpressionNotificationProperty_TransformMatrix:
                 uiElement->SetHandOffVisualTransformMatrix(value);
+                break;
+
+            default:
                 break;
         }
     }
@@ -353,6 +371,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyReferencePropertyChanged(
         {
             case ExpComp::ExpExpressionNotificationProperty_Clip:
                 OnVisualClipChanged(pTarget, uiElement);
+                break;
+
+            default:
                 break;
         }
     }
@@ -493,8 +514,8 @@ constexpr bool sameguid(const GUID guidA, const GUID guidB)
 static_assert(sameguid(__uuidof(ExpComp::IExpCompositionPropertyChanged), __uuidof(ixp::IExpCompositionPropertyChanged)), "IExpCompositionPropertyChanged GUID changed!");
 static_assert(sameguid(__uuidof(ExpComp::IExpCompositionPropertyChangedListener), __uuidof(ixp::IExpCompositionPropertyChangedListener)), "IExpCompositionPropertyChangedListener GUID changed!");
 // Check just a couple enum values, including the last one (TopRightRadiusY)
-static_assert(ExpComp::ExpExpressionNotificationProperty_Clip == ixp::ExpExpressionNotificationProperty_Clip, "ExpExpressionNotificationProperty_Clip value changed!");
-static_assert(ExpComp::ExpExpressionNotificationProperty_TopRightRadiusY == ixp::ExpExpressionNotificationProperty_TopRightRadiusY, "ExpExpressionNotificationProperty_TopRightRadiusY value changed!");
+static_assert(static_cast<int>(ExpComp::ExpExpressionNotificationProperty_Clip) == static_cast<int>(ixp::ExpExpressionNotificationProperty_Clip), "ExpExpressionNotificationProperty_Clip value changed!");
+static_assert(static_cast<int>(ExpComp::ExpExpressionNotificationProperty_TopRightRadiusY) == static_cast<int>(ixp::ExpExpressionNotificationProperty_TopRightRadiusY), "ExpExpressionNotificationProperty_TopRightRadiusY value changed!");
 #endif // #if __has_include("microsoft.ui.composition.experimental.h")
 //--------------------------------------------------------------------
 

@@ -128,6 +128,8 @@ void static ForceUnsetDCompAnimation(KnownPropertyIndex propertyIndex, CDependen
             // These transforms no longer use legacy DComp transforms.
             // There's nothing to unset and no static values to push to legacy DComp.
             break;
+        default:
+            break;
     }
 }
 
@@ -636,6 +638,8 @@ void CDoubleAnimation::ApplyDCompAnimationInstanceToTarget(_In_opt_ IUnknown* pD
                     CTransform3D::NWSetRenderDirty(pTransform, DirtyFlags::Render);
                     break;
                 }
+                default:
+                    break;
             }
 
             // If the target object is not participating in the visual tree it will never be walked.
