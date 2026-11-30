@@ -10,9 +10,6 @@
 #include "RuntimeProfiler.h"
 #include "CommandingHelpers.h"
 
-static const double s_swipeItemWidth = 68.0;
-static const double s_swipeItemHeight = 60.0;
-
 SwipeItem::SwipeItem()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_SwipeItem);
