@@ -431,6 +431,8 @@ _Check_return_ HRESULT SplitView::OnPropertyChanged2(_In_ const PropertyChangedP
         case KnownPropertyIndex::SplitView_DisplayMode:
             IFC_RETURN(OnDisplayModeChanged());
             break;
+        default:
+            break;
     }
 
     return S_OK;

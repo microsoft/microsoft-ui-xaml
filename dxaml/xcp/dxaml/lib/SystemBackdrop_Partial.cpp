@@ -279,9 +279,9 @@ _Check_return_ HRESULT SystemBackdrop::PerTargetConfigurationEntry::OnActualThem
 
 void SystemBackdrop::PerTargetConfigurationEntry::SetTheme(xaml::ElementTheme xamlTheme)
 {
-    static_assert(xaml::ElementTheme_Default == ixp::SystemBackdrops::SystemBackdropTheme_Default, "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Default");
-    static_assert(xaml::ElementTheme_Light == ixp::SystemBackdrops::SystemBackdropTheme_Light, "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Light");
-    static_assert(xaml::ElementTheme_Dark == ixp::SystemBackdrops::SystemBackdropTheme_Dark, "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Dark");
+    static_assert(static_cast<int>(xaml::ElementTheme_Default) == static_cast<int>(ixp::SystemBackdrops::SystemBackdropTheme_Default), "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Default");
+    static_assert(static_cast<int>(xaml::ElementTheme_Light) == static_cast<int>(ixp::SystemBackdrops::SystemBackdropTheme_Light), "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Light");
+    static_assert(static_cast<int>(xaml::ElementTheme_Dark) == static_cast<int>(ixp::SystemBackdrops::SystemBackdropTheme_Dark), "xaml::ElementTheme and ixp::SystemBackdrops::SystemBackdropTheme enums mismatched for Dark");
 
     ASSERT(m_configuration.Get());
     m_configuration->put_Theme(static_cast<ixp::SystemBackdrops::SystemBackdropTheme>(xamlTheme));
