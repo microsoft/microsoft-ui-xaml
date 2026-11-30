@@ -20,7 +20,7 @@ namespace DirectUI
     class SolidColorBrush;
 
     // Indicates which AppBar is priority for focus
-    enum AppBarTabPriority
+    enum AppBarTabPriority : int
     {
        AppBarTabPriority_Top,
        AppBarTabPriority_Bottom
