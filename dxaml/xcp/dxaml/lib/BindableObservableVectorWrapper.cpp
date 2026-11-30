@@ -674,7 +674,8 @@ BindableObservableVectorWrapper::ProcessCollectionItemsChange(
         break;
 
     default:
-        if ((!oldItems && !newItems) || (oldCount == 1 && newCount == 1))
+        // A Replace missing either list cannot be expanded, so it stays a single ItemChanged.
+        if (!oldItems || !newItems || (oldCount == 1 && newCount == 1))
         {
             return RaiseVectorChanged(wfc::CollectionChange_ItemChanged, index);
         }
