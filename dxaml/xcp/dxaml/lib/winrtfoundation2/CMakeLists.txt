@@ -1,0 +1,114 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License. See LICENSE in the project root.
+
+add_library(WinrtFoundation2 STATIC
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SoftwareBitmapSource_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/WriteableBitmap_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SurfaceImageSourceFactory_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SurfaceImageSource_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VirtualSurfaceImageSource_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/RenderTargetBitmap_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SwapChainBackgroundPanel_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SwapChainPanel_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CustomXamlResourceLoaderWrapper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CustomXamlResourceLoader_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Timeline_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Page_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Frame_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/NavigationHelpers.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/NavigationCache.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PageStackEntry_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/NavigationHistory.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PageStackEntryTrackerCollection.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PropertyPath_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/EventTrigger_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/NotifyCollectionChangedEventArgs_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InputScopeNameFactory.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BindableVectorWrapper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BindableObservableVectorWrapper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DebugSettings_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PropertyInfoPropertyAccess.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextRangeAdapter_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextAdapter_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BlockCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InlineCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InlineUIContainer_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Span_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Paragraph_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ManipulationPivot_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ItemInvokeAdapter_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DropOperationTarget.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/AutomaticDragHelper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragDropInternal.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragDropVisual.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragEventArgs_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragVisual_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/StartDragAsyncOperation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/RaiseDragDropEventAsyncOperation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragOperationDeferral_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CompositionTarget.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/RepeatBehavior_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Thickness_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CornerRadius_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Geometry_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/AutomationElementIdentifiers.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PatternIdentifiers.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/AutomationProperties.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PropertyChangedEventArgs.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PrintDocument_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PaginateEventArgs_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/AddPagesEventArgs_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/EasingFunctionBase_partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ErrorHelper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InternalDebugInterop.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DependencyObjectCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CommandBarElementCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ErrorInfo.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DataTemplate_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DataTemplateSelector_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SecondaryContentRelationship_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BackgroundTaskFrameworkContext.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/XamlRenderingBackgroundTask_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/LayoutTransitionElementUtilities.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VisualStateGroupCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TimedTextSource.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CueRenderer.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CueStyler.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragUI_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragUIOverride_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DragStartingEventArgs_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/XamlBindingHelperFactory_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TargetPropertyPath_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TryStartConnectedAnimationOperation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ElementCompositionPreview.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DebugTool.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextAlternativesAsyncOperation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InputManager.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ContextRequestedEventArgs_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/UtilityFunctions.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/XamlMarkupHelper_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/XamlLight_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/PointerSourceWrapper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/MarkupExtension_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextRangeCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextHighlighter_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/TextHighlighterCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InteractionBase_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/InteractionCollection.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/DataValidation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ValidationErrorsCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ValidationErrorsObservableVectorWrapper.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/UIElementWeakCollection_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BrushTransition_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ScalarTransition_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Vector3Transition_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ParserServiceProvider_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/ProvideValueTargetProperty_Partial.cpp
+)
+add_library(WinUI::WinrtFoundation2 ALIAS WinrtFoundation2)
+
+winui_configure_winrt_product_target(WinrtFoundation2)
+target_precompile_headers(WinrtFoundation2 REUSE_FROM WinUI::WinrtPch)
+
+set_target_properties(WinrtFoundation2 PROPERTIES OUTPUT_NAME "wrtdxamlfoundation2")
+winui_set_target_output_directory(WinrtFoundation2 "dxaml\\xcp\\dxaml\\lib\\winrtfoundation2")
