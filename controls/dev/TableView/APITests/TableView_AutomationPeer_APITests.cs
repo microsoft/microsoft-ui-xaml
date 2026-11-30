@@ -1472,6 +1472,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var repeater = GetRowsRepeater(tableView);
                 Verify.IsNull(repeater.TryGetElement(target), "Precondition: the found row must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup; a stuck anchor leaves the viewport blank.");
 
                 var probe = new ProviderPeerProbe();
                 var peer = probe.ToPeer(found);
@@ -1518,6 +1519,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var repeater = GetRowsRepeater(tableView);
                 Verify.IsNull(repeater.TryGetElement(target), "Precondition: the cell's row must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup; a stuck anchor leaves the viewport blank.");
 
                 var cell = new ProviderPeerProbe().ToPeer(cellProvider);
                 Verify.IsTrue(cell.GetName().Contains($"Role {target}"), $"The cell must still describe its item after recycling, saw '{cell.GetName()}'.");
