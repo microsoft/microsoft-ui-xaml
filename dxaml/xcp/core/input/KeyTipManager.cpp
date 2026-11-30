@@ -710,6 +710,11 @@ void KeyTipManager::GoToState(_In_opt_ CCoreServices* core, State newState)
 
     switch (oldState)
     {
+        case State::Idle:
+        case State::UpdatingKeyTips:
+        case State::ForciblyUpdatingKeyTips:
+            break;
+
         case State::WaitingToUpdateKeyTips:
         case State::WaitingForAnimationsToComplete:
             // Whenever we're *leaving* these states, stop the state timer.

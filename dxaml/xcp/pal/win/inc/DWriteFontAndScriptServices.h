@@ -41,6 +41,8 @@ public:
     static FLOAT DWriteStretchToFontAxisWidth(DWRITE_FONT_STRETCH stretch) {
         switch (stretch)
         {
+        case DWRITE_FONT_STRETCH_UNDEFINED:
+        case DWRITE_FONT_STRETCH_NORMAL: return 100.0f;
         case DWRITE_FONT_STRETCH_ULTRA_CONDENSED: return 50.0f;
         case DWRITE_FONT_STRETCH_EXTRA_CONDENSED: return 62.5f;
         case DWRITE_FONT_STRETCH_CONDENSED: return 75.0f;
@@ -60,6 +62,7 @@ public:
     {
         switch (style)
         {
+        case DWRITE_FONT_STYLE_NORMAL: return 0.0f;
         case DWRITE_FONT_STYLE_ITALIC: return -12.0f;
         case DWRITE_FONT_STYLE_OBLIQUE: return -20.0f;
         }
