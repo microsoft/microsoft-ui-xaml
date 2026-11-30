@@ -386,8 +386,8 @@ _Check_return_ HRESULT ListViewBase::OnSelectItemPrimary(
     switch(mode)
     {
         // There's nothing to select when SelectionMode is None
-        // case xaml_controls::ListViewSelectionMode_None:
-        //     break;
+        case xaml_controls::ListViewSelectionMode_None:
+            break;
         case xaml_controls::ListViewSelectionMode_Single:
         {
             IFC(MakeSingleSelection(pItem));
@@ -459,8 +459,8 @@ _Check_return_ HRESULT ListViewBase::OnSelectItemSecondary(
     switch(mode)
     {
         // There's nothing to select when SelectionMode is None
-        // case xaml_controls::ListViewSelectionMode_None:
-        //     break;
+        case xaml_controls::ListViewSelectionMode_None:
+            break;
         case xaml_controls::ListViewSelectionMode_Single:
         {
             IFC(MakeToggleSelection(pItem));
@@ -956,6 +956,8 @@ IFACEMETHODIMP ListViewBase::OnKeyDown(
             }
             break;
         }
+        default:
+            break;
         // TODO: Support Ctrl+C, Ctrl+X, Ctrl+Z
     }
 
@@ -1901,6 +1903,8 @@ _Check_return_ HRESULT ListViewBase::OnGroupHeaderKeyDown(
             case wsy::VirtualKey_Space:
                 IFC_RETURN(ToggleSemanticZoomActiveView(pItem, pHandled));
                 break;
+            default:
+                break;
         }
     }
 
@@ -1929,6 +1933,8 @@ _Check_return_ HRESULT ListViewBase::OnGroupHeaderKeyUp(
         case wsy::VirtualKey_Enter:
         case wsy::VirtualKey_Space:
             IFC_RETURN(ToggleSemanticZoomActiveView(pItem, pHandled));
+            break;
+        default:
             break;
         }
     }
@@ -2081,7 +2087,7 @@ _Check_return_ HRESULT ListViewBase::OnGroupKeyboardNavigation(
         }
 
         if (isActionHandled &&
-            GetFocusedGroupIndex() != newGroupIndex)
+            static_cast<UINT>(GetFocusedGroupIndex()) != newGroupIndex)
         {
             ctl::ComPtr<xaml::IUIElement> spHeaderAsUIElement = spHeaderDO.AsOrNull<xaml::IUIElement>();
             if (spHeaderAsUIElement)
@@ -2830,6 +2836,8 @@ _Check_return_ HRESULT ListViewBase::GetNavigationSourcePoint (
             pPoint->Y = 0;
             break;
         }
+        default:
+            break;
     }
 
 Cleanup:
@@ -3064,7 +3072,9 @@ _Check_return_ HRESULT ListViewBase::QueryPanelForItemNavigation(
                         *pNewFocusedType = newFocusedType;
                         break;
                     }
-                    else if (sourceFocusedIndex == newFocusedIndexUint && sourceFocusedType == newFocusedType)
+                    else if (sourceFocusedIndex >= 0 &&
+                        static_cast<UINT>(sourceFocusedIndex) == newFocusedIndexUint &&
+                        sourceFocusedType == newFocusedType)
                     {
                         // Safety.
                         break;
@@ -3244,6 +3254,8 @@ _Check_return_ HRESULT ListViewBase::QueryGroupFallbackForGroupNavigation(
                 indexDeltaPerStep = 1;
             }
             break;
+        default:
+            break;
     }
 
     if (indexDeltaPerStep != 0 &&
@@ -3314,7 +3326,6 @@ _Check_return_ HRESULT ListViewBase::QueryGroupFallbackForItemNavigation(
     xaml_controls::Orientation physicalOrientation = xaml_controls::Orientation_Vertical;
     BOOLEAN isVertical = FALSE;
     xaml::FlowDirection direction = xaml::FlowDirection_LeftToRight;
-    UINT nCount = 0;
     INT newFocusedIndexInCollection = sourceIndexInCollection;
 
     // At this point, we know we're grouping, and we've given the group's panel a chance to handle the key nav.
@@ -3324,8 +3335,6 @@ _Check_return_ HRESULT ListViewBase::QueryGroupFallbackForItemNavigation(
     // Other logic will handle that.
 
     *pNewFocusedIndexInCollection = FALSE;
-
-    nCount = groupRightEdgeIndex - groupLeftEdgeIndex;
 
     IFC(get_FlowDirection(&direction));
     bInvertForRTL = (direction == xaml::FlowDirection_RightToLeft);
