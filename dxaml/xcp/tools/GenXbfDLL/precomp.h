@@ -19,15 +19,6 @@
 
 // Windows
 
-#pragma warning(push)
-#pragma warning(disable : 4005)
-#define NTDDI_VERSION NTDDI_WIN8 // Hack: Targetting Win7 in sources file, but need Win8 definitions.
-#define _WIN32_WINNT _WIN32_WINNT_WINTHRESHOLD // Hack: Targettign Win7 in sources file, but need Threshold definitions
-#pragma warning(pop)
-
-// Forward declare a version of TrackerHandle that's compatible with our stubs
-typedef void* TrackerHandle;
-
 #include <xcpwindows.h>
 #include <DWrite_3.h>
 #include <xmllite.h>

@@ -52,6 +52,7 @@
     <ClCompile Include="XamlMetadataProviderStub.cpp" />
     <ClCompile Include="DumpAdapterMetadataProvider.cpp" />
     <ClCompile Include="DumpHelper.cpp" />
+    <ClCompile Include="FxCallbacksStub.cpp" />
     <ClCompile Include="ObjectWriterRuntimeFactory.cpp" />
     <ClCompile Include="CFocusManagerStub.cpp" />
     <ClCompile Include="VisualTreeStub.cpp" />
