@@ -56,6 +56,8 @@ public:
         case winrt::VirtualKey::Right:
             direction = winrt::FocusNavigationDirection::Right;
             break;
+        default:
+            break;
         }
 
         return direction;
@@ -78,6 +80,8 @@ public:
             break;
         case winrt::VirtualKey::GamepadRightShoulder:
             direction = winrt::FocusNavigationDirection::Right;
+            break;
+        default:
             break;
         }
 
@@ -106,6 +110,8 @@ public:
             break;
         case winrt::FocusNavigationDirection::Previous:
             oppositeDirection = winrt::FocusNavigationDirection::Next;
+            break;
+        case winrt::FocusNavigationDirection::None:
             break;
         }
         return oppositeDirection;
