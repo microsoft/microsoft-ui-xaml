@@ -39,7 +39,7 @@
 
 XUINT32
 CSvgImageSource::GetDecodeWidth(
-    )
+    ) const
 {
     // Treat infinity (property was unset) as 0 which is reliable to test against for auto-sizing
     auto rasterizeWidth = (m_rasterizeWidth == std::numeric_limits<float>::infinity()) ? 0 : m_rasterizeWidth;
@@ -49,20 +49,12 @@ CSvgImageSource::GetDecodeWidth(
 
 XUINT32
 CSvgImageSource::GetDecodeHeight(
-    )
+    ) const
 {
     // Treat infinity (property was unset) as 0 which is reliable to test against for auto-sizing
     auto rasterizeHeight = (m_rasterizeHeight == std::numeric_limits<float>::infinity()) ? 0 : m_rasterizeHeight;
 
     return std::max(XcpRound(rasterizeHeight), 0);
-}
-
-// RasterizePixelWidth/Height are in logical pixels.
-DirectUI::DecodePixelType
-CSvgImageSource::GetDecodeType(
-    ) const
-{
-    return DirectUI::DecodePixelType::Logical;
 }
 
 _Check_return_ HRESULT

@@ -2289,7 +2289,7 @@ XUINT32 CImageSource::GetHeight() const
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeWidth(
-    )
+    ) const
 {
     return MAX(m_decodePixelWidth, 0);
 }
@@ -2302,7 +2302,7 @@ CImageSource::GetDecodeWidth(
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeHeight(
-    )
+    ) const
 {
     return MAX(m_decodePixelHeight, 0);
 }
@@ -2386,7 +2386,7 @@ CImageSource::GetLayoutHeight()
 //
 //------------------------------------------------------------------------
 XUINT32
-CImageSource::GetLogicalSize(XUINT32 physicalSize)
+CImageSource::GetLogicalSize(XUINT32 physicalSize) const
 {
     XUINT32 logicalSize;
     if (HasLogicalDecodeSize())
@@ -2414,7 +2414,7 @@ CImageSource::GetLogicalSize(XUINT32 physicalSize)
 }
 
 bool
-CImageSource::HasLogicalDecodeSize()
+CImageSource::HasLogicalDecodeSize() const
 {
     // If the image has a logical decode size, it will be decoded at a scaled-up size to ensure it appears at higher
     // quality at a higher plateau. If the image is being layed out to its natural size (e.g. Stretch="None"), it's
@@ -2422,7 +2422,7 @@ CImageSource::HasLogicalDecodeSize()
     // plateaus (the scaling is applied optically via a RenderTransform). If the logical bounds were also scaled, then
     // the optical scale would enlarge the image a second time and cause it to appear too large, relative to other
     // UIElements.
-    return DirectUI::DecodePixelType::Logical == GetDecodeType()
+    return DirectUI::DecodePixelType::Logical == m_decodePixelType
         && (GetDecodeWidth() || GetDecodeHeight());
 }
 

@@ -189,10 +189,10 @@ protected:
     void DisconnectImageOperation();
 
     virtual XUINT32 GetDecodeWidth(
-        );
+        ) const;
 
     virtual XUINT32 GetDecodeHeight(
-        );
+        ) const;
 
     virtual DirectUI::DecodePixelType GetDecodeType() const;
 
@@ -586,8 +586,8 @@ private:
     _Check_return_ HRESULT UnregisterWithReloadManager();
     _Check_return_ HRESULT ShouldReloadOnResourceInvalidation(ResourceInvalidationReason reason, _Out_ bool* shouldReload);
 
-    XUINT32 GetLogicalSize(XUINT32 physicalSize);
-    bool HasLogicalDecodeSize();
+    XUINT32 GetLogicalSize(XUINT32 physicalSize) const;
+    bool HasLogicalDecodeSize() const;
 
     bool IsAnimatedBitmap();
 
