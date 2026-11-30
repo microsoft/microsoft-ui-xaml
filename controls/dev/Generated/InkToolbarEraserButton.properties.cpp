@@ -52,7 +52,7 @@ void InkToolbarEraserButtonProperties::OnIsClearAllVisiblePropertyChanged(
 
 void InkToolbarEraserButtonProperties::IsClearAllVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarEraserButton*>(this)->SetValue(s_IsClearAllVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

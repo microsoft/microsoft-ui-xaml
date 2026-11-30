@@ -42,7 +42,7 @@ void ImageIconSourceProperties::ClearProperties()
 
 void ImageIconSourceProperties::ImageSource(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ImageIconSource*>(this)->SetValue(s_ImageSourceProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }

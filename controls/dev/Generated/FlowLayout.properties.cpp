@@ -113,7 +113,7 @@ void FlowLayoutProperties::OnOrientationPropertyChanged(
 
 void FlowLayoutProperties::LineAlignment(winrt::FlowLayoutLineAlignment const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<FlowLayout*>(this)->SetValue(s_LineAlignmentProperty, ValueHelper<winrt::FlowLayoutLineAlignment>::BoxValueIfNecessary(value));
     }
@@ -126,7 +126,7 @@ winrt::FlowLayoutLineAlignment FlowLayoutProperties::LineAlignment()
 
 void FlowLayoutProperties::LineSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<FlowLayout*>(this)->SetValue(s_LineSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -139,7 +139,7 @@ double FlowLayoutProperties::LineSpacing()
 
 void FlowLayoutProperties::MinItemSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<FlowLayout*>(this)->SetValue(s_MinItemSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -152,7 +152,7 @@ double FlowLayoutProperties::MinItemSpacing()
 
 void FlowLayoutProperties::Orientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<FlowLayout*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }

@@ -279,7 +279,7 @@ void InfoBarProperties::OnTitlePropertyChanged(
 
 void InfoBarProperties::ActionButton(winrt::ButtonBase const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_ActionButtonProperty, ValueHelper<winrt::ButtonBase>::BoxValueIfNecessary(value));
     }
@@ -292,7 +292,7 @@ winrt::ButtonBase InfoBarProperties::ActionButton()
 
 void InfoBarProperties::CloseButtonCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_CloseButtonCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -305,7 +305,7 @@ winrt::ICommand InfoBarProperties::CloseButtonCommand()
 
 void InfoBarProperties::CloseButtonCommandParameter(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_CloseButtonCommandParameterProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -318,7 +318,7 @@ winrt::IInspectable InfoBarProperties::CloseButtonCommandParameter()
 
 void InfoBarProperties::CloseButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_CloseButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -331,7 +331,7 @@ winrt::Style InfoBarProperties::CloseButtonStyle()
 
 void InfoBarProperties::Content(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_ContentProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -344,7 +344,7 @@ winrt::IInspectable InfoBarProperties::Content()
 
 void InfoBarProperties::ContentTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_ContentTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -357,7 +357,7 @@ winrt::DataTemplate InfoBarProperties::ContentTemplate()
 
 void InfoBarProperties::IconSource(winrt::IconSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_IconSourceProperty, ValueHelper<winrt::IconSource>::BoxValueIfNecessary(value));
     }
@@ -370,7 +370,7 @@ winrt::IconSource InfoBarProperties::IconSource()
 
 void InfoBarProperties::IsClosable(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_IsClosableProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -383,7 +383,7 @@ bool InfoBarProperties::IsClosable()
 
 void InfoBarProperties::IsIconVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_IsIconVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -396,7 +396,7 @@ bool InfoBarProperties::IsIconVisible()
 
 void InfoBarProperties::IsOpen(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_IsOpenProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -409,7 +409,7 @@ bool InfoBarProperties::IsOpen()
 
 void InfoBarProperties::Message(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_MessageProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -422,7 +422,7 @@ winrt::hstring InfoBarProperties::Message()
 
 void InfoBarProperties::Severity(winrt::InfoBarSeverity const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_SeverityProperty, ValueHelper<winrt::InfoBarSeverity>::BoxValueIfNecessary(value));
     }
@@ -435,7 +435,7 @@ winrt::InfoBarSeverity InfoBarProperties::Severity()
 
 void InfoBarProperties::TemplateSettings(winrt::InfoBarTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::InfoBarTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -448,7 +448,7 @@ winrt::InfoBarTemplateSettings InfoBarProperties::TemplateSettings()
 
 void InfoBarProperties::Title(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBar*>(this)->SetValue(s_TitleProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }

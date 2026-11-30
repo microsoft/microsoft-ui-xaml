@@ -35,7 +35,7 @@ void PipsPagerTemplateSettingsProperties::ClearProperties()
 
 void PipsPagerTemplateSettingsProperties::PipsPagerItems(winrt::IVector<int> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPagerTemplateSettings*>(this)->SetValue(s_PipsPagerItemsProperty, ValueHelper<winrt::IVector<int>>::BoxValueIfNecessary(value));
     }

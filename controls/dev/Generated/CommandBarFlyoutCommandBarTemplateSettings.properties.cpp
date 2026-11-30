@@ -282,7 +282,7 @@ void CommandBarFlyoutCommandBarTemplateSettingsProperties::ClearProperties()
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::CloseAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_CloseAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -295,7 +295,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::CloseAnimationEndPo
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ContentClipRect(winrt::Rect const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ContentClipRectProperty, ValueHelper<winrt::Rect>::BoxValueIfNecessary(value));
     }
@@ -308,7 +308,7 @@ winrt::Rect CommandBarFlyoutCommandBarTemplateSettingsProperties::ContentClipRec
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::CurrentWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_CurrentWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -321,7 +321,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::CurrentWidth()
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandDownAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -334,7 +334,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimation
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimationHoldPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandDownAnimationHoldPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -347,7 +347,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimation
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimationStartPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandDownAnimationStartPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -360,7 +360,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownAnimation
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownOverflowVerticalPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandDownOverflowVerticalPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -373,7 +373,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandDownOverflowV
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandedWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandedWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -386,7 +386,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandedWidth()
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandUpAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -399,7 +399,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationEn
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationHoldPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandUpAnimationHoldPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -412,7 +412,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationHo
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationStartPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandUpAnimationStartPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -425,7 +425,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpAnimationSt
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpOverflowVerticalPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_ExpandUpOverflowVerticalPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -438,7 +438,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::ExpandUpOverflowVer
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::OpenAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_OpenAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -451,7 +451,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::OpenAnimationEndPos
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::OpenAnimationStartPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_OpenAnimationStartPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -464,7 +464,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::OpenAnimationStartP
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::OverflowContentClipRect(winrt::Rect const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_OverflowContentClipRectProperty, ValueHelper<winrt::Rect>::BoxValueIfNecessary(value));
     }
@@ -477,7 +477,7 @@ winrt::Rect CommandBarFlyoutCommandBarTemplateSettingsProperties::OverflowConten
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_WidthExpansionAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -490,7 +490,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionAnima
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionAnimationStartPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_WidthExpansionAnimationStartPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -503,7 +503,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionAnima
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionDelta(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_WidthExpansionDeltaProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -516,7 +516,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionDelta
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionMoreButtonAnimationEndPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_WidthExpansionMoreButtonAnimationEndPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -529,7 +529,7 @@ double CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionMoreB
 
 void CommandBarFlyoutCommandBarTemplateSettingsProperties::WidthExpansionMoreButtonAnimationStartPosition(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBarTemplateSettings*>(this)->SetValue(s_WidthExpansionMoreButtonAnimationStartPositionProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

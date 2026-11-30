@@ -48,7 +48,7 @@ void ExpanderTemplateSettingsProperties::ClearProperties()
 
 void ExpanderTemplateSettingsProperties::ContentHeight(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ExpanderTemplateSettings*>(this)->SetValue(s_ContentHeightProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -61,7 +61,7 @@ double ExpanderTemplateSettingsProperties::ContentHeight()
 
 void ExpanderTemplateSettingsProperties::NegativeContentHeight(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ExpanderTemplateSettings*>(this)->SetValue(s_NegativeContentHeightProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

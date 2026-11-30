@@ -137,7 +137,7 @@ void ResizeGripperProperties::OnOwnerNamePropertyChanged(
 
 void ResizeGripperProperties::DragOrientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ResizeGripper*>(this)->SetValue(s_DragOrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }
@@ -150,7 +150,7 @@ winrt::Orientation ResizeGripperProperties::DragOrientation()
 
 void ResizeGripperProperties::IsDragging(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ResizeGripper*>(this)->SetValue(s_IsDraggingProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -163,7 +163,7 @@ bool ResizeGripperProperties::IsDragging()
 
 void ResizeGripperProperties::KeyboardIncrement(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ResizeGripper*>(this)->SetValue(s_KeyboardIncrementProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -176,7 +176,7 @@ double ResizeGripperProperties::KeyboardIncrement()
 
 void ResizeGripperProperties::ManipulationContainer(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ResizeGripper*>(this)->SetValue(s_ManipulationContainerProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -189,7 +189,7 @@ winrt::UIElement ResizeGripperProperties::ManipulationContainer()
 
 void ResizeGripperProperties::OwnerName(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ResizeGripper*>(this)->SetValue(s_OwnerNameProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }

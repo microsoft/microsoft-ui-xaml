@@ -73,7 +73,7 @@ void SelectorBarItemProperties::OnTextPropertyChanged(
 
 void SelectorBarItemProperties::Icon(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SelectorBarItem*>(this)->SetValue(s_IconProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }
@@ -86,7 +86,7 @@ winrt::IconElement SelectorBarItemProperties::Icon()
 
 void SelectorBarItemProperties::Text(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SelectorBarItem*>(this)->SetValue(s_TextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }

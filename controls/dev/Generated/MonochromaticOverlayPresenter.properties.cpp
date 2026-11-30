@@ -71,7 +71,7 @@ void MonochromaticOverlayPresenterProperties::OnSourceElementPropertyChanged(
 
 void MonochromaticOverlayPresenterProperties::ReplacementColor(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MonochromaticOverlayPresenter*>(this)->SetValue(s_ReplacementColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }
@@ -84,7 +84,7 @@ winrt::Color MonochromaticOverlayPresenterProperties::ReplacementColor()
 
 void MonochromaticOverlayPresenterProperties::SourceElement(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MonochromaticOverlayPresenter*>(this)->SetValue(s_SourceElementProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }

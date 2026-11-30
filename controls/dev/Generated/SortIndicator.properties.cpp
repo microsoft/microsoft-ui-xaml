@@ -50,7 +50,7 @@ void SortIndicatorProperties::OnDirectionPropertyChanged(
 
 void SortIndicatorProperties::Direction(winrt::SortIndicatorDirection const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SortIndicator*>(this)->SetValue(s_DirectionProperty, ValueHelper<winrt::SortIndicatorDirection>::BoxValueIfNecessary(value));
     }

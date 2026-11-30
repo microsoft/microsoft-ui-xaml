@@ -42,7 +42,7 @@ void InkToolbarPenConfigurationControlProperties::ClearProperties()
 
 void InkToolbarPenConfigurationControlProperties::PenButton(winrt::InkToolbarPenButton const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenConfigurationControl*>(this)->SetValue(s_PenButtonProperty, ValueHelper<winrt::InkToolbarPenButton>::BoxValueIfNecessary(value));
     }

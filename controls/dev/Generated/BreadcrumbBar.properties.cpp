@@ -72,7 +72,7 @@ void BreadcrumbBarProperties::OnItemTemplatePropertyChanged(
 
 void BreadcrumbBarProperties::ItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<BreadcrumbBar*>(this)->SetValue(s_ItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -85,7 +85,7 @@ winrt::IInspectable BreadcrumbBarProperties::ItemsSource()
 
 void BreadcrumbBarProperties::ItemTemplate(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<BreadcrumbBar*>(this)->SetValue(s_ItemTemplateProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }

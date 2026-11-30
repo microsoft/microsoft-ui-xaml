@@ -72,7 +72,7 @@ void SelectorBarProperties::OnSelectedItemPropertyChanged(
 
 void SelectorBarProperties::Items(winrt::IVector<winrt::SelectorBarItem> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SelectorBar*>(this)->SetValue(s_ItemsProperty, ValueHelper<winrt::IVector<winrt::SelectorBarItem>>::BoxValueIfNecessary(value));
     }
@@ -85,7 +85,7 @@ winrt::IVector<winrt::SelectorBarItem> SelectorBarProperties::Items()
 
 void SelectorBarProperties::SelectedItem(winrt::SelectorBarItem const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SelectorBar*>(this)->SetValue(s_SelectedItemProperty, ValueHelper<winrt::SelectorBarItem>::BoxValueIfNecessary(value));
     }

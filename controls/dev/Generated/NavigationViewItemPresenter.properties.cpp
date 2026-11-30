@@ -68,7 +68,7 @@ void NavigationViewItemPresenterProperties::ClearProperties()
 
 void NavigationViewItemPresenterProperties::Icon(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemPresenter*>(this)->SetValue(s_IconProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }
@@ -81,7 +81,7 @@ winrt::IconElement NavigationViewItemPresenterProperties::Icon()
 
 void NavigationViewItemPresenterProperties::InfoBadge(winrt::InfoBadge const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemPresenter*>(this)->SetValue(s_InfoBadgeProperty, ValueHelper<winrt::InfoBadge>::BoxValueIfNecessary(value));
     }
@@ -94,7 +94,7 @@ winrt::InfoBadge NavigationViewItemPresenterProperties::InfoBadge()
 
 void NavigationViewItemPresenterProperties::TemplateSettings(winrt::NavigationViewItemPresenterTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemPresenter*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::NavigationViewItemPresenterTemplateSettings>::BoxValueIfNecessary(value));
     }
