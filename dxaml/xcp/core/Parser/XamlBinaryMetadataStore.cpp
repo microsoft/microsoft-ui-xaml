@@ -279,6 +279,9 @@ _Check_return_ HRESULT XamlBinaryMetadataStore::GetWinBlueTypeName(_In_ const Xa
         case KnownTypeIndex::VisualTransitionCollection:
             spTypeName = c_strVisualTransitionCollectionTypeName;
             break;
+
+        default:
+            break;
     }
 
     *pstrRetVal = spTypeName;
