@@ -1410,6 +1410,9 @@ void CGrid::SetFinalSize(
                 case DirectUI::GridUnitType::Auto:
                     userSize = pDef->GetEffectiveMinSize();
                     break;
+                case DirectUI::GridUnitType::Star:
+                    ASSERT(FALSE);
+                    break;
             }
 
             pDef->SetMeasureArrangeSize(std::max(pDef->GetEffectiveMinSize(), std::min(userSize, userMaxSize)));
@@ -1636,6 +1639,8 @@ _Check_return_ HRESULT CGrid::OnPropertyChanged(_In_ const PropertyChangedParams
            InvalidateDefinitions();
            break;
         }
+        default:
+            break;
     }
     RRETURN(S_OK);
 }

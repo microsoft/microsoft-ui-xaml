@@ -15,7 +15,7 @@ class IContentRenderer;
 // the layers present in the Grid/ListViewItem and in the secondary chrome.
 // So we can let the chrome know which layer to render, we have this enum
 // (in order of lowest layer to highest layer).
-enum ListViewBaseItemChromeLayerPosition
+enum ListViewBaseItemChromeLayerPosition : int
 {
     ListViewBaseItemChromeLayerPosition_Base_Pre,
     ListViewBaseItemChromeLayerPosition_PrimaryChrome_Pre,
