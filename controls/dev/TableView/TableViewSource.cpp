@@ -599,13 +599,9 @@ void TableViewSource::ReleaseOwningTableView(winrt::IInspectable const& owner)
     m_projectionChanged = nullptr;
     m_shapingChanged = nullptr;
     m_shapingTipHandlers.reset();
-    // A restore held for the former owner's editor must not wait on an edit it will no longer
-    // hear the end of.
-    m_engine->SetLiveShapingHold(nullptr);
     m_engine->SetLiveItemChangedHook(nullptr);
     m_engine->SetRowsReleasedHook(nullptr);
     m_engine->SetLiveItemReshapeHandler(nullptr);
-    m_engine->ResumeHeldLiveShaping();
 
     // Last, after the former owner's handlers are dropped. Each waiter is popped before it runs:
     // it re-enters SetOwningTableView, and one that does not claim must not be retried.
@@ -618,11 +614,6 @@ void TableViewSource::ReleaseOwningTableView(winrt::IInspectable const& owner)
             waiter.Handler();
         }
     }
-}
-
-void TableViewSource::SetLiveShapingHold(std::function<bool()> isHeld)
-{
-    m_engine->SetLiveShapingHold(std::move(isHeld));
 }
 
 void TableViewSource::SetLiveItemChangedHook(std::function<bool(winrt::IInspectable const&, bool)> hook)
@@ -638,11 +629,6 @@ void TableViewSource::SetLiveItemReshapeHandler(std::function<void()> handler)
 void TableViewSource::SetRowsReleasedHook(std::function<void(winrt::IInspectable const&, std::vector<winrt::IInspectable> const&)> hook)
 {
     m_engine->SetRowsReleasedHook(std::move(hook));
-}
-
-void TableViewSource::ResumeHeldLiveShaping()
-{
-    m_engine->ResumeHeldLiveShaping();
 }
 
 bool TableViewSource::CanApplySort() const
