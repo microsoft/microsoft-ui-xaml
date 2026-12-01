@@ -6,6 +6,7 @@
 #include "pch.h"
 #include "common.h"
 
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -231,6 +232,14 @@ public:
     // C++ references the reference tracker cannot walk, so nothing here is collected unless the
     // one edge we own is cut. See TableViewRowTemplateSelector::Detach.
     ~TableView();
+
+    // Released off the UI thread, the delete is queued there and ReferenceTracker holds a safety reference until it
+    // runs, so weak references still resolve the table.
+    static void final_release(std::unique_ptr<TableView>&& self)
+    {
+        self->m_deleteQueued = true;
+        ReferenceTracker::final_release(std::move(self));
+    }
 
     // IFrameworkElement overrides
     void OnApplyTemplate();
@@ -974,9 +983,14 @@ private:
     void UpdateEmptyState();
     void UpdateItemsSourceCollectionChangedSubscription();
     void OnItemsSourceCollectionChanged(const winrt::IInspectable& sender, const winrt::IInspectable& args);
-    // A source change can reach a table the GC collected before its last release: still referenced natively, it
-    // resolves from a weak reference, but its tracker_refs and its event handlers' managed targets are collected.
-    bool IsCollected() const { return m_self && !m_self.safe_get(); }
+    // Released (its delete queued) or found unreachable by the GC while weak references still resolve it: its tracker_refs
+    // and its handlers' managed targets may be collected, so source changes must not reach it.
+    bool IsReleased() const { return m_deleteQueued || (m_reachabilityProbe && !m_reachabilityProbe.safe_get()); }
+    std::atomic<bool> m_deleteQueued{ false };
+    // A DependencyObject only this table references, so the GC finds it reachable exactly when it finds the table
+    // reachable. Not a template part: one can be reachable through another root, and there is none before the template
+    // is applied.
+    tracker_ref<winrt::DependencyObject> m_reachabilityProbe{ this };
 
     winrt::event_token m_columnsVectorChangedToken{};
 
@@ -1213,8 +1227,6 @@ private:
     void AdoptColumnSortDirection(winrt::TableViewColumn const& column);
 
     tracker_ref<winrt::ItemsRepeater> m_rowsRepeater{ this };
-    // This table, tracked rather than owned: safe_get fails once the GC collected it.
-    tracker_ref<winrt::IInspectable> m_self{ this };
     tracker_ref<winrt::ContentControl> m_emptyStatePresenter{ this };
     tracker_ref<winrt::FrameworkElement> m_headerRow{ this };
     tracker_ref<winrt::Panel> m_headerHost{ this };
