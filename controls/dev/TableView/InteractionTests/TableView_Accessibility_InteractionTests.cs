@@ -354,6 +354,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         #region Column reorder events
 
+#if CSWINRT3_0
+        // UIAutomationClient objects are classic COM objects from built-in COM interop, not CsWinRT-marshalled objects.
+#pragma warning disable CSWINRT2009
+#endif
+
         [TestMethod]
         [TestProperty("Description", "Verifies a Ctrl+Shift+Right column move raises one UIA Notification naming the column and its new position, and one StructureChanged on the table.")]
         public void ColumnReorderRaisesNotificationAndOneStructureChanged()
@@ -555,6 +560,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
         }
+
+#if CSWINRT3_0
+#pragma warning restore CSWINRT2009
+#endif
 
         #endregion
     }

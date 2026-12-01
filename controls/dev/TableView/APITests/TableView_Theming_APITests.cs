@@ -16,7 +16,11 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+#if CSWINRT3_0
+using Windows.Storage.Streams;
+#else
 using System.Runtime.InteropServices.WindowsRuntime;
+#endif
 using System.Threading;
 using Windows.Foundation;
 using Windows.UI;
