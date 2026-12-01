@@ -56,6 +56,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TEST_METHOD(VerifyLoaded2Unloaded2ForSubtree)
         TEST_METHOD(VerifyLoaded2FromLayoutInSameFrame)
         TEST_METHOD(VerifyUnloaded2AfterPopupTransitionCanReopen)
+        TEST_METHOD(VerifyLoaded2Unloaded2RetainSenderUntilDelivery)
+        TEST_METHOD(VerifyUnloaded2RetainsSenderUntilDelivery)
+        BEGIN_TEST_METHOD(VerifyLoaded2Unloaded2ReferencesReleasedOnShutdown)
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
 #endif
     };
 } } } } } }

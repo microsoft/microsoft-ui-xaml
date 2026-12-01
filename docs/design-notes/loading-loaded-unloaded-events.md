@@ -92,6 +92,14 @@ first `Unloaded` event can be raised asynchronously after the tick. `Unloaded2` 
 `Loaded2`, and will also raise during the tick. Apps should never see an out-of-order `Unloaded2` event. The sequence of
 `Loaded2` and `Unloaded2` events should exactly match the sequence of the element leaving and entering the live tree.
 
+## IsLoaded2
+
+There is also a new `FrameworkElement.IsLoaded2` boolean property to go with the new `Loaded2` / `Unloaded2` events. It
+returns true iff an element is in the live tree. It differs from `IsLoaded` in that `IsLoaded` will return false for a
+live element if there's a pending `Loaded` event waiting to fire. `IsLoaded2` doesn't consider pending events. This
+property reflects the element's state when queried, not when an event was queued. Therefore, it can be false in a
+`Loaded2` handler or true in an `Unloaded2` handler.
+
 ## Potential future expansion
 
 `Loaded2` and `Unloaded2`'s event args are currently missing some information about the state of the tree at the time

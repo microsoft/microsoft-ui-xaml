@@ -400,6 +400,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 });
                 renderingEvent->WaitForDefault();
             }
+
+            struct LifecycleLifetimeState
+            {
+                Platform::WeakReference element;
+                std::wstring events;
+            };
+
+            void AttachLifetimeHandlers(
+                xaml_controls::Border^ child,
+                const std::shared_ptr<LifecycleLifetimeState>& state)
+            {
+                state->element = Platform::WeakReference(child);
+
+                // Do not use SafeEventRegistration: it would keep the sender alive itself.
+                child->Loaded2 += ref new xaml::RoutedEventHandler(
+                    [state](Platform::Object^ sender, xaml::RoutedEventArgs^)
+                {
+                    // Loaded2 handler
+                    auto element = state->element.Resolve<xaml_controls::Border>();
+                    VERIFY_IS_NOT_NULL(element);
+                    VERIFY_ARE_EQUAL(element, safe_cast<xaml_controls::Border^>(sender));
+                    VERIFY_IS_FALSE(element->IsLoaded2);
+                    state->events += L'L';
+                });
+                child->Unloaded2 += ref new xaml::RoutedEventHandler(
+                    [state](Platform::Object^ sender, xaml::RoutedEventArgs^)
+                {
+                    // Unloaded2 handler
+                    auto element = state->element.Resolve<xaml_controls::Border>();
+                    VERIFY_IS_NOT_NULL(element);
+                    VERIFY_ARE_EQUAL(element, safe_cast<xaml_controls::Border^>(sender));
+                    VERIFY_IS_FALSE(element->IsLoaded2);
+                    state->events += L'U';
+                });
+            }
         }
 
         private ref class LifecycleTemplateControl sealed : public xaml_controls::Control
@@ -885,6 +920,94 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 recorder.Verify(L"LUL");
                 VERIFY_IS_TRUE(popup->IsOpen);
                 VERIFY_IS_TRUE(child->IsLoaded2);
+            });
+        }
+        void LoadUnloadTests::VerifyLoaded2Unloaded2RetainSenderUntilDelivery()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            auto state = std::make_shared<LifecycleLifetimeState>();
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                auto child = ref new xaml_controls::Border();
+                AttachLifetimeHandlers(child, state);
+                root->Children->Append(child);
+                root->Children->Clear();
+                child = nullptr;
+
+                VERIFY_ARE_EQUAL(L"", state->events.c_str());
+                VERIFY_IS_NOT_NULL(state->element.Resolve<xaml_controls::Border>());
+            }, [&]()
+            {
+                // verify
+                VERIFY_ARE_EQUAL(L"LU", state->events.c_str());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(state->element.Resolve<xaml_controls::Border>());
+            });
+        }
+
+        void LoadUnloadTests::VerifyUnloaded2RetainsSenderUntilDelivery()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            auto state = std::make_shared<LifecycleLifetimeState>();
+
+            RunOnUIThread([&]()
+            {
+                root->Children->Append(ref new xaml_controls::Border());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                auto child = safe_cast<xaml_controls::Border^>(root->Children->GetAt(0));
+                AttachLifetimeHandlers(child, state);
+                root->Children->Clear();
+                child = nullptr;
+
+                VERIFY_ARE_EQUAL(L"", state->events.c_str());
+                VERIFY_IS_NOT_NULL(state->element.Resolve<xaml_controls::Border>());
+            }, [&]()
+            {
+                // verify
+                VERIFY_ARE_EQUAL(L"U", state->events.c_str());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(state->element.Resolve<xaml_controls::Border>());
+            });
+        }
+
+        void LoadUnloadTests::VerifyLoaded2Unloaded2ReferencesReleasedOnShutdown()
+        {
+            auto root = CreateLifecycleTestRoot();
+            auto state = std::make_shared<LifecycleLifetimeState>();
+            RunOnUIThread([&]()
+            {
+                auto child = ref new xaml_controls::Border();
+                AttachLifetimeHandlers(child, state);
+                root->Children->Append(child);
+                root->Children->Clear();
+                child = nullptr;
+
+                VERIFY_ARE_EQUAL(L"", state->events.c_str());
+                VERIFY_IS_NOT_NULL(state->element.Resolve<xaml_controls::Border>());
+                root = nullptr;
+            });
+
+            // Shutdown may drain notifications while tearing down the host, or discard them.
+            TestServices::WindowHelper->ShutdownXaml();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(state->element.Resolve<xaml_controls::Border>());
+                VERIFY_IS_TRUE(state->events.empty() || state->events == L"L" || state->events == L"LU");
             });
         }
 #endif
