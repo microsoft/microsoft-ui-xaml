@@ -50,6 +50,113 @@ namespace
 }
 
 // ---------------------------------------------------------------------------
+// InkCommitRequestHandler
+// ---------------------------------------------------------------------------
+
+InkCommitRequestHandler::InkCommitRequestHandler(
+    winrt::com_ptr<IDCompositionDevice> const& device,
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
+    : m_state(std::make_shared<State>())
+{
+    m_state->device = device;
+    m_state->uiDispatcher = uiDispatcher;
+}
+
+// Ink thread, while the UI thread is still blocked inside the synchronous EndDry hop.
+IFACEMETHODIMP InkCommitRequestHandler::OnCommitRequested() noexcept
+{
+    auto const& state = m_state;
+    if (!state->device)
+    {
+        return S_OK;
+    }
+
+    if (!state->uiDispatcher)
+    {
+        return state->device->Commit();
+    }
+
+    // Coalesce: a commit is already scheduled and will pick up this change too.
+    if (state->commitPending.exchange(true))
+    {
+        return S_OK;
+    }
+
+    bool queued = false;
+    try
+    {
+        queued = state->uiDispatcher.TryEnqueue([state]() { ArmDeferredCommit(state); });
+    }
+    catch (...)
+    {
+    }
+
+    if (!queued)
+    {
+        // UI thread is shutting down; nothing to synchronize with, so present now.
+        state->commitPending.store(false);
+        return state->device->Commit();
+    }
+    return S_OK;
+}
+
+// UI thread. Waits for XAML to present the frame that contains the app's dry strokes, then commits.
+void InkCommitRequestHandler::ArmDeferredCommit(std::shared_ptr<State> const& state) noexcept
+{
+    try
+    {
+        if (!state->renderedToken)
+        {
+            state->renderedToken = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(
+                [state](auto const&, auto const&) { CommitNow(state); });
+        }
+
+        // Rendered only fires when XAML has a frame to present; if the app drew nothing (or drew
+        // outside XAML) there may be no frame, so don't leave the wet stroke on screen indefinitely.
+        if (!state->fallbackTimer)
+        {
+            state->fallbackTimer = state->uiDispatcher.CreateTimer();
+            state->fallbackTimer.Interval(std::chrono::milliseconds(50));
+            state->fallbackTimer.IsRepeating(false);
+            std::weak_ptr<State> weakState = state;
+            state->fallbackTimer.Tick([weakState](auto const&, auto const&)
+                {
+                    if (auto strongState = weakState.lock())
+                    {
+                        CommitNow(strongState);
+                    }
+                });
+        }
+        state->fallbackTimer.Start();
+    }
+    catch (...)
+    {
+        CommitNow(state);
+    }
+}
+
+// UI thread.
+void InkCommitRequestHandler::CommitNow(std::shared_ptr<State> const& state) noexcept
+{
+    if (state->renderedToken)
+    {
+        winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(state->renderedToken);
+        state->renderedToken = {};
+    }
+    if (state->fallbackTimer)
+    {
+        state->fallbackTimer.Stop();
+    }
+
+    // Clear before committing so a request that arrives during the commit schedules a new one
+    // instead of being coalesced into this one.
+    if (state->commitPending.exchange(false))
+    {
+        state->device->Commit();
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Ink-thread marshaling helpers
 //
 // The child proxies (InkStrokeContainer / InkInputProcessingConfiguration / InkInputConfiguration)

@@ -23,6 +23,7 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.Inking.Core.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <vector>
@@ -34,26 +35,40 @@
 namespace inking = winrt::Windows::UI::Input::Inking;
 namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
 
-// The IInkCommitRequestHandler the OS presenter calls (OnCommitRequested) on every wet->dry transition
-// - normal drying and custom-dry EndDry - so the host commits the shared DComposition device and the
-// change is presented. Defined here (rather than privately in InkCanvas.cpp) so the InkPresenter proxy
-// can re-create it when it re-creates the OS presenter to activate custom drying at runtime.
+// The IInkCommitRequestHandler the OS presenter calls (OnCommitRequested) on the ink thread. DirectInk
+// calls it only in custom-dry mode (from InkSynchronizer.EndDry, once the wet stroke has been removed);
+// default drying commits through the presenter's own device and never reaches this handler.
+//
+// On EndDry the app has just drawn the dry strokes into its own XAML content, but XAML has not yet
+// presented that frame (the UI thread is still blocked in the synchronous EndDry hop). Committing the
+// separate ink DComp device right away would remove the wet stroke before the dry stroke appears and
+// flash a blank frame. So the commit is deferred: marshaled to the UI thread and issued after XAML's
+// next CompositionTarget.Rendered, with a short timer fallback in case no XAML frame is pending. Requests
+// that arrive while one is pending are coalesced into it. Without a UI dispatcher it commits immediately.
 struct InkCommitRequestHandler : winrt::implements<InkCommitRequestHandler, IInkCommitRequestHandler>
 {
-    InkCommitRequestHandler(winrt::com_ptr<IDCompositionDevice> device)
-        : m_device(device) {}
+    InkCommitRequestHandler(
+        winrt::com_ptr<IDCompositionDevice> const& device,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
 
-    IFACEMETHODIMP OnCommitRequested() override
-    {
-        if (m_device)
-        {
-            return m_device->Commit();
-        }
-        return S_OK;
-    }
+    IFACEMETHODIMP OnCommitRequested() noexcept override;
 
 private:
-    winrt::com_ptr<IDCompositionDevice> m_device;
+    struct State
+    {
+        winrt::com_ptr<IDCompositionDevice> device;
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue uiDispatcher{ nullptr };
+        std::atomic<bool> commitPending{ false };
+
+        // UI-thread only.
+        winrt::event_token renderedToken{};
+        winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer fallbackTimer{ nullptr };
+    };
+
+    static void ArmDeferredCommit(std::shared_ptr<State> const& state) noexcept;
+    static void CommitNow(std::shared_ptr<State> const& state) noexcept;
+
+    std::shared_ptr<State> m_state;
 };
 
 // Marshals a work item onto the ink host thread through the owning InkPresenter proxy, passing the

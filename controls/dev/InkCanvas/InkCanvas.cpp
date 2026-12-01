@@ -537,17 +537,18 @@ void InkCanvas::AttachInkVisualToPresenter()
     m_isDetached.store(false, std::memory_order_release);
 
     // Bind the visual to the presenter on the ink thread. SetRootVisual(rootVisual, device) roots the
-    // ink; SetCommitRequestHandler wires the DComp commit the presenter requests on every wet->dry
-    // transition (normal drying, and custom-dry EndDry) so the removal + new content land in one frame.
+    // ink; SetCommitRequestHandler wires the DComp commit the presenter requests on the custom-dry EndDry
+    // handoff. The handler defers that commit until XAML has presented the frame containing the app's dry
+    // strokes, so the wet stroke is not removed before the dry stroke appears (flicker).
     // The presenter holds a ref on the handler; it is replaced on re-attach and released at teardown.
     auto* presenterSelf = winrt::get_self<::InkPresenter>(m_inkPresenterProxy);
-    presenterSelf->QueueInkPresenterWorkItem([rootVisual = m_inkRootVisual, compositionDevice = m_threadData->m_compositionDevice](inking::InkPresenter const& presenter)
+    presenterSelf->QueueInkPresenterWorkItem([rootVisual = m_inkRootVisual, compositionDevice = m_threadData->m_compositionDevice, uiDispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()](inking::InkPresenter const& presenter)
         {
             auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
             // Pass the composition device (not nullptr): custom drying needs it for the wet->dry
             // handoff. The OS only uses the resulting commit provider in custom-dry mode.
             winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), compositionDevice.get()));
-            auto commitHandler = winrt::make_self<InkCommitRequestHandler>(compositionDevice);
+            auto commitHandler = winrt::make_self<InkCommitRequestHandler>(compositionDevice, uiDispatcher);
             winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(commitHandler.as<IInkCommitRequestHandler>().get()));
             winrt::check_hresult(compositionDevice->Commit());
         });
