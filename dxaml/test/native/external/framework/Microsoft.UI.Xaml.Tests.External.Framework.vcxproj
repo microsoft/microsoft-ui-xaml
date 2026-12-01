@@ -161,9 +161,11 @@
     <ClInclude Include="layering\PanelExTests.h" />
     <ClInclude Include="layering\StrictModeTests.h" />
     <ClInclude Include="layout\Layout.CustomTypes.h" />
+    <ClInclude Include="layout\LayoutCycleIntegrationTests.h" />
     <ClInclude Include="layout\LayoutInformationIntegrationTests.h" />
     <ClInclude Include="layout\LayoutManagerIntegrationTests.h" />
     <ClInclude Include="layout\LayoutTests.h" />
+    <ClInclude Include="layout\PanelIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHandleIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHelperBase.h" />
     <ClInclude Include="lifetime\tests\CoreShutdownTests.h" />
@@ -235,9 +237,11 @@
     <ClCompile Include="layering\InteractionTests.cpp" />
     <ClCompile Include="layering\PanelExTests.cpp" />
     <ClCompile Include="layering\StrictModeTests.cpp" />
+    <ClCompile Include="layout\LayoutCycleIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutInformationIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutManagerIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutTests.cpp" />
+    <ClCompile Include="layout\PanelIntegrationTests.cpp" />
     <ClCompile Include="lifetime\abi_tests\TrackerHandleIntegrationTests.cpp" />
     <ClCompile Include="lifetime\tests\CoreShutdownTests.cpp" />
     <ClCompile Include="lifetime\tests\LoadUnloadTests.cpp" />

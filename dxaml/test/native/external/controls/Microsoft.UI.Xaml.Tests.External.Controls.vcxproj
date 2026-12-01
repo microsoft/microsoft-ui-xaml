@@ -142,6 +142,7 @@
     <ClInclude Include="frameworkstyles\FrameworkStylesIntegrationTests.h" />
     <ClInclude Include="general\GeneralIntegrationTests.h" />
     <ClInclude Include="grid\GridIntegrationTests.h" />
+    <ClInclude Include="grid\GridLengthHelperIntegrationTests.h" />
     <ClInclude Include="hub\HubAutomationIntegrationTests.h" />
     <ClInclude Include="hub\HubIntegrationTests.h" />
     <ClInclude Include="hub\HubSectionFocusAndAutomationTests.h" />
@@ -184,6 +185,7 @@
     <ClInclude Include="primitives\thumb\ThumbIntegrationTests.h" />
     <ClInclude Include="primitives\togglebutton\ToggleButtonIntegrationTests.h" />
     <ClInclude Include="radiobutton\RadioButtonIntegrationTests.h" />
+    <ClInclude Include="relativepanel\RelativePanelConstraintIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxAutomationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
@@ -192,6 +194,7 @@
     <ClInclude Include="scrollviewer\ScrollViewerInGridViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInListBoxTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerIntegrationTests.h" />
+    <ClInclude Include="semanticzoom\SemanticZoomClosestItemIntegrationTests.h" />
     <ClInclude Include="semanticzoom\SemanticZoomIntegrationTests.h" />
     <ClInclude Include="slider\SliderAutomationIntegrationTests.h" />
     <ClInclude Include="slider\SliderIntegrationTests.h" />
@@ -261,6 +264,7 @@
     <ClCompile Include="frameworkstyles\FrameworkStylesIntegrationTests.cpp" />
     <ClCompile Include="general\GeneralIntegrationTests.cpp" />
     <ClCompile Include="grid\GridIntegrationTests.cpp" />
+    <ClCompile Include="grid\GridLengthHelperIntegrationTests.cpp" />
     <ClCompile Include="hub\HubIntegrationTests.cpp" />
     <ClCompile Include="hub\HubAutomationIntegrationTests.cpp" />
     <ClCompile Include="hub\HubSectionFocusAndAutomationTests.cpp" />
@@ -302,6 +306,7 @@
     <ClCompile Include="primitives\thumb\ThumbIntegrationTests.cpp" />
     <ClCompile Include="primitives\togglebutton\ToggleButtonIntegrationTests.cpp" />
     <ClCompile Include="radiobutton\RadioButtonIntegrationTests.cpp" />
+    <ClCompile Include="relativepanel\RelativePanelConstraintIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxAutomationIntegrationTests.cpp" />
@@ -310,6 +315,7 @@
     <ClCompile Include="scrollviewer\ScrollViewerInFlipViewTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInGridViewTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInListBoxTests.cpp" />
+    <ClCompile Include="semanticzoom\SemanticZoomClosestItemIntegrationTests.cpp" />
     <ClCompile Include="semanticzoom\SemanticZoomIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderAutomationIntegrationTests.cpp" />
