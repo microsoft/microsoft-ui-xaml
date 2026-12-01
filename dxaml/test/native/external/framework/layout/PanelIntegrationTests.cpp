@@ -594,6 +594,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
 
+        VERIFY_IS_NOT_NULL(pageSource.Get());
+
         // The print system calls the page source on its own threads, like this MTA worker that is joined right away.
         HRESULT collectionResult = E_PENDING;
         HRESULT paginateResult = E_PENDING;
