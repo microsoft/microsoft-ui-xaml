@@ -108,7 +108,7 @@ void InkCommitRequestHandler::ArmDeferredCommit(std::shared_ptr<State> const& st
         if (!state->renderedToken)
         {
             state->renderedToken = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(
-                [state](auto const&, auto const&) { CommitNow(state); });
+                [state](auto const&, auto const&) { CommitAfterXamlCommit(state); });
         }
 
         // Rendered only fires when XAML has a frame to present; if the app drew nothing (or drew
@@ -116,7 +116,6 @@ void InkCommitRequestHandler::ArmDeferredCommit(std::shared_ptr<State> const& st
         if (!state->fallbackTimer)
         {
             state->fallbackTimer = state->uiDispatcher.CreateTimer();
-            state->fallbackTimer.Interval(std::chrono::milliseconds(50));
             state->fallbackTimer.IsRepeating(false);
             std::weak_ptr<State> weakState = state;
             state->fallbackTimer.Tick([weakState](auto const&, auto const&)
@@ -127,11 +126,50 @@ void InkCommitRequestHandler::ArmDeferredCommit(std::shared_ptr<State> const& st
                     }
                 });
         }
+        state->fallbackTimer.Interval(std::chrono::milliseconds(50));
         state->fallbackTimer.Start();
     }
     catch (...)
     {
         CommitNow(state);
+    }
+}
+
+// UI thread, from CompositionTarget.Rendered. Rendered fires once XAML has committed the frame with the app's
+// dry strokes to its compositor, which is not yet on screen (the lifted compositor still has to render and
+// present it). Committing the ink device now would remove the wet stroke a frame before the dry stroke shows,
+// so wait for the XAML compositor to finish that commit first.
+void InkCommitRequestHandler::CommitAfterXamlCommit(std::shared_ptr<State> const& state) noexcept
+{
+    try
+    {
+        if (state->renderedToken)
+        {
+            winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(state->renderedToken);
+            state->renderedToken = {};
+        }
+
+        // Safety net in case the commit never reports completion.
+        state->fallbackTimer.Interval(std::chrono::milliseconds(200));
+        state->fallbackTimer.Start();
+
+        auto commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
+        // Completed may run on any thread; IDCompositionDevice::Commit is thread-safe.
+        commit.Completed([state](auto const&, auto const&) { CommitIfPending(state); });
+    }
+    catch (...)
+    {
+        CommitNow(state);
+    }
+}
+
+void InkCommitRequestHandler::CommitIfPending(std::shared_ptr<State> const& state) noexcept
+{
+    // Clear before committing so a request that arrives during the commit schedules a new one
+    // instead of being coalesced into this one.
+    if (state->commitPending.exchange(false))
+    {
+        state->device->Commit();
     }
 }
 
@@ -148,12 +186,7 @@ void InkCommitRequestHandler::CommitNow(std::shared_ptr<State> const& state) noe
         state->fallbackTimer.Stop();
     }
 
-    // Clear before committing so a request that arrives during the commit schedules a new one
-    // instead of being coalesced into this one.
-    if (state->commitPending.exchange(false))
-    {
-        state->device->Commit();
-    }
+    CommitIfPending(state);
 }
 
 // ---------------------------------------------------------------------------

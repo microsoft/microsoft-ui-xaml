@@ -43,8 +43,9 @@ namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
 // presented that frame (the UI thread is still blocked in the synchronous EndDry hop). Committing the
 // separate ink DComp device right away would remove the wet stroke before the dry stroke appears and
 // flash a blank frame. So the commit is deferred: marshaled to the UI thread and issued after XAML's
-// next CompositionTarget.Rendered, with a short timer fallback in case no XAML frame is pending. Requests
-// that arrive while one is pending are coalesced into it. Without a UI dispatcher it commits immediately.
+// next CompositionTarget.Rendered, once the XAML compositor reports that commit complete (RequestCommitAsync),
+// with a short timer fallback in case no XAML frame is pending. Requests that arrive while one is pending are
+// coalesced into it. Without a UI dispatcher it commits immediately.
 struct InkCommitRequestHandler : winrt::implements<InkCommitRequestHandler, IInkCommitRequestHandler>
 {
     InkCommitRequestHandler(
@@ -67,6 +68,8 @@ private:
 
     static void ArmDeferredCommit(std::shared_ptr<State> const& state) noexcept;
     static void CommitNow(std::shared_ptr<State> const& state) noexcept;
+    static void CommitAfterXamlCommit(std::shared_ptr<State> const& state) noexcept;
+    static void CommitIfPending(std::shared_ptr<State> const& state) noexcept;
 
     std::shared_ptr<State> m_state;
 };
