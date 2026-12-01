@@ -319,24 +319,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             public:
                 void Attach(
                     xaml::FrameworkElement^ element,
-                    std::function<void()> loaded = nullptr,
-                    std::function<void()> unloaded = nullptr)
+                    std::function<void()> loaded,
+                    std::function<void()> unloaded)
                 {
                     m_loadedRegistration.Attach(element, [this, loaded]()
                     {
                         events += L'L';
-                        if (loaded)
-                        {
-                            loaded();
-                        }
+                        loaded();
                     });
                     m_unloadedRegistration.Attach(element, [this, unloaded]()
                     {
                         events += L'U';
-                        if (unloaded)
-                        {
-                            unloaded();
-                        }
+                        unloaded();
                     });
                 }
 
@@ -500,6 +494,120 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 // verify
                 recorder.Verify(L"U");
                 VERIFY_IS_FALSE(child->IsLoaded2);
+            });
+        }
+
+        void LoadUnloadTests::VerifyLoaded2SubscriptionAfterAttach()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            xaml_controls::Border^ child = nullptr;
+            LifecycleEventRecorder recorder;
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                child = ref new xaml_controls::Border();
+                root->Children->Append(child);
+                VERIFY_IS_TRUE(child->IsLoaded2);
+                recorder.Attach(child, [&]()
+                {
+                    // Loaded2 handler
+                    VERIFY_IS_TRUE(child->IsLoaded2);
+                }, [&]()
+                {
+                    // Unloaded2 handler
+                });
+                recorder.Verify(L"");
+            }, [&]()
+            {
+                // verify
+                recorder.Verify(L"L");
+            });
+        }
+
+        void LoadUnloadTests::VerifyLoaded2SubscriptionAfterAttachAndDetach()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            xaml_controls::Border^ child = nullptr;
+            LifecycleEventRecorder recorder;
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                child = ref new xaml_controls::Border();
+                root->Children->Append(child);
+                recorder.Attach(child, [&]()
+                {
+                    // Loaded2 handler
+                    VERIFY_IS_FALSE(child->IsLoaded2);
+                }, [&]()
+                {
+                    // Unloaded2 handler
+                    VERIFY_IS_FALSE(child->IsLoaded2);
+                });
+                root->Children->Clear();
+                recorder.Verify(L"");
+            }, [&]()
+            {
+                // verify
+                recorder.Verify(L"LU");
+            });
+        }
+
+        void LoadUnloadTests::VerifyLoaded2SubscriptionAfterDeliveryDoesNotReplay()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            xaml_controls::Border^ child = nullptr;
+            LifecycleEventRecorder recorder;
+
+            RunOnUIThread([&]()
+            {
+                child = ref new xaml_controls::Border();
+                root->Children->Append(child);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                VERIFY_IS_TRUE(child->IsLoaded2);
+                recorder.Attach(child, [&]()
+                {
+                    // Loaded2 handler
+                }, [&]()
+                {
+                    // Unloaded2 handler
+                });
+                recorder.Verify(L"");
+            }, [&]()
+            {
+                // verify
+                recorder.Verify(L"");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            recorder.Verify(L"");
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                root->Children->Clear();
+            }, [&]()
+            {
+                // verify
+                recorder.Verify(L"U");
+            });
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                root->Children->Append(child);
+            }, [&]()
+            {
+                // verify
+                recorder.Verify(L"UL");
             });
         }
 
@@ -696,7 +804,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 child = ref new xaml_controls::Border();
                 child->Visibility = xaml::Visibility::Collapsed;
-                recorder.Attach(child, nullptr, [&]()
+                recorder.Attach(child, [&]()
+                {
+                    // Loaded2 handler
+                }, [&]()
                 {
                     // Unloaded2 handler
                     VERIFY_IS_FALSE(child->IsLoaded2);
@@ -742,8 +853,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 subtree = ref new xaml_controls::Border();
                 leaf = ref new xaml_controls::Border();
                 subtree->Child = leaf;
-                subtreeRecorder.Attach(subtree);
-                leafRecorder.Attach(leaf);
+                subtreeRecorder.Attach(subtree, [&]()
+                {
+                    // Loaded2 handler
+                }, [&]()
+                {
+                    // Unloaded2 handler
+                });
+                leafRecorder.Attach(leaf, [&]()
+                {
+                    // Loaded2 handler
+                }, [&]()
+                {
+                    // Unloaded2 handler
+                });
                 firstParent->Children->Append(subtree);
                 subtreeRecorder.Verify(L"");
                 leafRecorder.Verify(L"");
@@ -803,6 +926,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     VERIFY_IS_TRUE(child->IsLoaded2);
                     VERIFY_ARE_EQUAL(30.0, child->ActualWidth);
                     VERIFY_ARE_EQUAL(20.0, child->ActualHeight);
+                }, [&]()
+                {
+                    // Unloaded2 handler
                 });
                 triggerRecorder.Attach(trigger, [&]()
                 {
@@ -810,6 +936,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     root->Children->Append(control);
                     VERIFY_IS_FALSE(control->IsTemplateApplied);
                     childRecorder.Verify(L"");
+                }, [&]()
+                {
+                    // Unloaded2 handler
                 });
                 root->Children->Append(trigger);
                 triggerRecorder.Verify(L"");

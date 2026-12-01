@@ -330,6 +330,7 @@ private:
         ~PendingLifecycleEvent();
 
         xref_ptr<CDependencyObject> sender;
+        EventHandle event;
         TempRequests requests;
         bool isSenderPegged = false;
     };

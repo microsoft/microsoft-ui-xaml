@@ -458,13 +458,17 @@ _Check_return_ HRESULT CEventManager::QueueLifecycleEvent(
     }
 
     TempRequests requests;
-    // Capture recipients before Leave disables registrations, without coalescing occurrences.
-    // Public event-source delegate membership is still resolved by the existing callback path.
-    FilterEligibleHandlers(sender->GetEventHandlers(), event, true /*refire*/, &requests);
-    if (!requests.empty())
+    // Loaded2 selects recipients at delivery so template callbacks can subscribe after Enter.
+    // Unloaded2 retains its registrations before Leave disables them.
+    if (event.index != KnownEventIndex::FrameworkElement_Loaded2)
+    {
+        FilterEligibleHandlers(sender->GetEventHandlers(), event, true /*refire*/, &requests);
+    }
+    if (event.index == KnownEventIndex::FrameworkElement_Loaded2 || !requests.empty())
     {
         auto pendingEvent = std::make_unique<PendingLifecycleEvent>();
         pendingEvent->sender = sender;
+        pendingEvent->event = event;
         pendingEvent->requests = std::move(requests);
 
         if (sender->HasManagedPeer())
@@ -507,8 +511,23 @@ _Check_return_ HRESULT CEventManager::RaiseLifecycleEvents()
         auto pendingEvent = std::move(m_pendingLifecycleEvents.front());
         m_pendingLifecycleEvents.pop();
 
-        xref_ptr<CEventArgs> args = make_xref<CRoutedEventArgs>();
-        IFC_RETURN(RaiseSynchronousLifecycleEvent(pendingEvent->requests, pendingEvent->sender.get(), args.get()));
+        if (pendingEvent->event.index == KnownEventIndex::FrameworkElement_Loaded2)
+        {
+            for (const auto& request : pendingEvent->sender->GetEventHandlers())
+            {
+                // Leave may have disabled handlers; the pending attachment still needs delivery.
+                if (request.m_hEvent == pendingEvent->event)
+                {
+                    pendingEvent->requests.push_back(request);
+                }
+            }
+        }
+
+        if (!pendingEvent->requests.empty())
+        {
+            xref_ptr<CEventArgs> args = make_xref<CRoutedEventArgs>();
+            IFC_RETURN(RaiseSynchronousLifecycleEvent(pendingEvent->requests, pendingEvent->sender.get(), args.get()));
+        }
     }
 
     return S_OK;
