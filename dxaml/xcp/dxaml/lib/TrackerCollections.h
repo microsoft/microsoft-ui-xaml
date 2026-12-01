@@ -487,6 +487,11 @@ namespace DirectUI
             return m_vector.Size();
         }
 
+        TStorage& Storage()
+        {
+            return m_vector;
+        }
+
     private:
 
         TStorage m_vector;

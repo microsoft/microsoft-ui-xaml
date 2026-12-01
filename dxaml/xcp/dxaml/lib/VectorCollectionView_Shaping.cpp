@@ -577,6 +577,8 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         bool hasCollectionName = false;
         UINT sourceIndex = 0;
         UINT slot = 0;
+        // The flat output's slot that holds the item, if it was read from there.
+        UINT storedSlot = PresentedListStorage::c_noSlot;
     };
 
     auto spSort = std::make_shared<ShapingSortState>();
@@ -601,17 +603,69 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     IFC_RETURN(GetFilterEvents(&filterEvents));
     entries.reserve(size);
 
+    // An item the flat output stores (presents, or parked when a filter hid it) is read from there, not from the source:
+    // a source that is app code (a .NET collection) marshals each item it returns. Only a source that reports its
+    // changes: another one is read again (Refresh). The output does not change while this runs (m_shapeBusyDepth).
+    std::vector<UINT> storedSlots;
+    auto pPresented = static_cast<InternalList*>(m_tpInternalList.Get());
+    const bool isFlat = pPresented && !m_isGrouping && !m_spGroupRoot;
+    if (isFlat && m_tpSourceListObservable && m_areSourceIndicesValid && m_sourceListSize == size)
+    {
+        UINT presentedSize = 0;
+        IFC_RETURN(m_tpInternalList->get_Size(&presentedSize));
+        if (m_sourceIndices.size() == presentedSize)
+        {
+            if (m_parkedSlots.size() == size && m_parkedChangeCount == m_sourceListChangeCount && m_parkedVersion == pPresented->ParkedVersion())
+            {
+                storedSlots = m_parkedSlots;
+            }
+            else
+            {
+                storedSlots.assign(size, PresentedListStorage::c_noSlot);
+            }
+            for (UINT position = 0; position < presentedSize; ++position)
+            {
+                const UINT sourceIndex = m_sourceIndices[position];
+                if (sourceIndex >= size)
+                {
+                    storedSlots.clear();
+                    break;
+                }
+                storedSlots[sourceIndex] = pPresented->SlotOf(position);
+            }
+        }
+    }
+    // The items a filter hides stay stored (parked), so clearing or changing the filter reads them from there.
+    std::vector<UINT> parkedSlots;
+    std::vector<UINT> parkedList;
+    if (!storedSlots.empty())
+    {
+        parkedSlots.assign(size, PresentedListStorage::c_noSlot);
+    }
+
     for (UINT i = 0; i < size; ++i)
     {
         Entry entry;
         SortKeys keys;
         bool isAccepted = true;
         entry.sourceIndex = i;
-        IFC_RETURN(m_tpSourceList->GetAt(i, entry.item.ReleaseAndGetAddressOf()));
-
+        if (!storedSlots.empty() && storedSlots[i] != PresentedListStorage::c_noSlot)
+        {
+            entry.storedSlot = storedSlots[i];
+            IFC_RETURN(pPresented->GetAtSlot(entry.storedSlot, entry.item.ReleaseAndGetAddressOf()));
+        }
+        else
+        {
+            IFC_RETURN(m_tpSourceList->GetAt(i, entry.item.ReleaseAndGetAddressOf()));
+        }
         IFC_RETURN(PassesFilter(entry.item.Get(), filterEvents, &isAccepted));
         if (!isAccepted)
         {
+            if (entry.storedSlot != PresentedListStorage::c_noSlot)
+            {
+                parkedSlots[i] = entry.storedSlot;
+                parkedList.push_back(entry.storedSlot);
+            }
             continue;
         }
 
@@ -654,16 +708,29 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         }
     }
 
+    // A flat output keeps the items it already stores where they are (PresentedListStorage::ReplaceOrder).
+    std::vector<UINT> keptSlots;
+    bool hasKept = false;
     if (!spRoot)
     {
         outputItems.reserve(entries.size());
         outputSourceIndices.reserve(entries.size());
         spSort->flatSlots.reserve(entries.size());
+        if (!storedSlots.empty())
+        {
+            keptSlots.reserve(entries.size());
+            hasKept = !parkedList.empty();
+        }
         for (auto& entry : entries)
         {
             outputItems.push_back(std::move(entry.item));
             outputSourceIndices.push_back(entry.sourceIndex);
             spSort->flatSlots.push_back(entry.slot);
+            if (!storedSlots.empty())
+            {
+                keptSlots.push_back(entry.storedSlot);
+                hasKept = hasKept || entry.storedSlot != PresentedListStorage::c_noSlot;
+            }
         }
     }
     else
@@ -703,8 +770,26 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     }
     m_sourceListSize = size;
     m_areSourceIndicesValid = (sourceChangeCount == m_sourceListChangeCount);
-    if (!isUnchanged)
+    if (isUnchanged)
     {
+        return S_OK;
+    }
+    bool isReplaced = false;
+    if (hasKept)
+    {
+        // Items hidden while app code ran may have left the source: none stays parked then.
+        const bool canPark = m_areSourceIndicesValid;
+        if (!canPark)
+        {
+            parkedList.clear();
+        }
+        m_parkedSlots = canPark ? std::move(parkedSlots) : std::vector<UINT>();
+        m_parkedChangeCount = m_sourceListChangeCount;
+        IFC_RETURN(static_cast<InternalList*>(m_tpInternalList.Get())->ReplaceAllKeeping(outputItems, keptSlots, std::move(parkedList), &isReplaced, &m_parkedVersion));
+    }
+    if (!isReplaced)
+    {
+        m_parkedSlots.clear();
         IFC_RETURN(static_cast<InternalList*>(m_tpInternalList.Get())->ReplaceAll(outputItems));
     }
     return S_OK;
@@ -788,6 +873,19 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOrDefer(bool isSkippedWhenUn
     IFC_RETURN(RunPendingRecompute());
     IFC_RETURN(raiseFailure.Result());
     return S_OK;
+}
+
+void VectorCollectionView::ReleaseParkedItems()
+{
+    if (m_parkedSlots.empty())
+    {
+        return;
+    }
+    m_parkedSlots.clear();
+    if (m_tpFlatList)
+    {
+        static_cast<InternalList*>(m_tpFlatList.Get())->ReleaseParked();
+    }
 }
 
 void VectorCollectionView::DetachSourceList()

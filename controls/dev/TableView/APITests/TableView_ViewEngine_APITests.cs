@@ -494,6 +494,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies the items a filter hides follow the source: clearing or changing the filter after the source removed, replaced, inserted or moved items shows the source's items, and a hidden item the source removed is released.")]
+        public void VerifyFilterChangesFollowSourceChangesToHiddenItems()
+        {
+            ObservableCollection<EngineRow> rows = null;
+            CollectionViewSource cvs = null;
+            WeakReference removed = null;
+            RunOnUIThread.Execute(() =>
+            {
+                rows = MakeEngineRows(); // Kai Ada Lin Bo Eve
+                cvs = new CollectionViewSource { Source = rows };
+                var shaping = (ICollectionViewShaping)cvs.View;
+                shaping.Filter = item => ((EngineRow)item).Score >= 30;
+                Verify.AreEqual("Kai Bo", EngineNames(cvs.View));
+                shaping.Filter = null;
+                Verify.AreEqual("Kai Ada Lin Bo Eve", EngineNames(cvs.View), "Cleared without source changes.");
+
+                shaping.Filter = item => ((EngineRow)item).Score >= 30;
+                removed = RemoveHiddenRow(rows, "Ada");
+                rows[1] = new EngineRow(6, "Lia", 20, "X"); // replaces the hidden Lin
+                rows.Insert(0, new EngineRow(7, "Zoe", 5, "Z"));
+                rows.Move(4, 1); // Eve
+                Verify.AreEqual("Kai Bo", EngineNames(cvs.View));
+                shaping.Filter = item => ((EngineRow)item).Score < 30;
+                Verify.AreEqual("Zoe Eve Lia", EngineNames(cvs.View), "A changed filter shows the source's hidden items.");
+                shaping.Filter = null;
+                Verify.AreEqual("Zoe Eve Kai Lia Bo", EngineNames(cvs.View), "A cleared filter shows the source's items.");
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    Verify.AreSame(rows[i], cvs.View[i]);
+                }
+            });
+            CollectGarbageAndWaitForIdle();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(removed.IsAlive, "The view released the hidden row the source removed.");
+                GC.KeepAlive(cvs);
+            });
+        }
+
+        private static WeakReference RemoveHiddenRow(ObservableCollection<EngineRow> rows, string name)
+        {
+            var row = rows.First(r => r.Name == name);
+            rows.Remove(row);
+            return new WeakReference(row);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a filter change over a source that does not report its changes shows the source's current items.")]
+        public void VerifyFilterChangeRereadsSourceWithoutChangeEvents()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new List<EngineRow>(MakeEngineRows());
+                var cvs = new CollectionViewSource { Source = rows };
+                var shaping = (ICollectionViewShaping)cvs.View;
+                shaping.Filter = item => ((EngineRow)item).Score >= 30;
+                Verify.AreEqual("Kai Bo", EngineNames(cvs.View));
+                rows[0] = new EngineRow(6, "Lia", 50, "X");
+                rows[2] = new EngineRow(7, "Zoe", 60, "Z");
+                shaping.Filter = null;
+                Verify.AreEqual("Lia Ada Zoe Bo Eve", EngineNames(cvs.View));
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Reset handler that moves the currency to an item (MoveCurrentTo) is respected, as in WPF, while one that moves it before the first item (a synchronized Selector clearing) gets the followed item back.")]
         public void VerifyResetHandlerCurrencyMoveSticks()
         {

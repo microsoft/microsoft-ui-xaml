@@ -18,6 +18,11 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
     bool isApplied = false;
 
     ++m_sourceListChangeCount;
+    if (m_shapeBusyDepth == 0)
+    {
+        // An item the filter hides may have left the source; the next recompute reads the hidden items again.
+        ReleaseParkedItems();
+    }
 
     if (!m_tpInternalList)
     {
@@ -65,6 +70,11 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
     }
 
     // A failed recompute marks the view itself; one that only raised a failing handler leaves it consistent.
+    if (!isApplied)
+    {
+        // The output no longer matches the source indices (a Reset replaced the items): the recompute reads the source.
+        m_areSourceIndicesValid = false;
+    }
     const HRESULT hrUpdate = isApplied ? UpdateLiveShapingItems(change, index) : RefreshOrDefer();
     if (FAILED(hrUpdate))
     {
