@@ -188,7 +188,7 @@ Describe 'System composition engine pipeline review fixes' {
                 'SystemCompositionEngineTests::CompNode12WUCWithMockDComp')
             $focusedExclusions[0].FailureCategory | Should Be (
                 'NativeCompositionCrash')
-            $focusedExclusions[0].FailureSignature | Should Be '0xC000027B'
+            $focusedExclusions[0].FailureSignature | Should Be '0xC0000005'
         }
 
         It 'fails closed when focused discovery generates no work items' {
