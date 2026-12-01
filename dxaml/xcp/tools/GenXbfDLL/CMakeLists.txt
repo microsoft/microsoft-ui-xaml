@@ -52,6 +52,7 @@ target_link_libraries(GenXbf PRIVATE
     WinUI::DependencyLocator
     WinUI::Math
     WinUI::Allocation
+    WinUI::Instrumentation
     WinUI::TerminateProcessOnOOM
     WinUI::RuntimeEnabledFeatures
     WinUI::CriticalSection
