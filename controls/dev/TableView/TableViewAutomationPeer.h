@@ -19,8 +19,6 @@ public:
     hstring GetClassNameCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
     winrt::Rect GetBoundingRectangleCore();
-    // No menu while a cell is editing.
-    void ShowContextMenuCore();
 
     // IGridProvider / ITableProvider expose visible logical columns.
     // Headers remain semantic cell names even when the header strip is hidden.
@@ -70,6 +68,8 @@ public:
     winrt::AutomationPeer GetOrCreateColumnHeaderPeer(
         winrt::TableView const& tableView,
         winrt::TableViewColumn const& column);
+
+    static winrt::AutomationPeer CreateRowItemPeerInternal(winrt::TableView const& table, winrt::TableViewRow const& row);
 
 private:
     // One peer per column, kept alive for as long as the column stays in Columns(). Each call

@@ -15,6 +15,7 @@
 #include "TableViewAutomationPeer.properties.cpp"
 
 #include <algorithm>
+#include <optional>
 
 TableViewAutomationPeer::TableViewAutomationPeer(winrt::TableView const& owner)
     : ReferenceTracker(owner)
@@ -23,66 +24,123 @@ TableViewAutomationPeer::TableViewAutomationPeer(winrt::TableView const& owner)
 
 namespace
 {
-    // Marked composable like the IDL-generated peer bases, which ReferenceTracker relies on.
-    template <typename D, typename... I>
-    using ComposableAutomationPeerT = winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationPeerT<D, winrt::composable, I...>;
-
-    // A realized row's name as composed from its text cells, read from the item without realizing the row.
-    winrt::hstring ComposeTextColumnValues(TableView& table, winrt::IInspectable const& item)
+    // Composes an unrealized row's name from its DisplayMemberBinding cells, read from the item
+    // without realizing the row. Holds one bound probe per column so a scan over many rows
+    // rebinds nothing; the destructor drops the bindings and the last item.
+    class DisplayMemberNameComposer
     {
-        std::wstring composed;
-        auto const separator = LocalizedOrFallbackForTableViewAutomation(SR_TableViewCellTextSeparator, L", ");
-        winrt::TextBlock probe{ nullptr };
-        for (auto const& column : table.Columns())
+    public:
+        explicit DisplayMemberNameComposer(TableView& table)
+            : m_separator(LocalizedOrFallbackForTableViewAutomation(SR_TableViewCellTextSeparator, L", "))
         {
-            auto const textColumn = IsVisibleColumn(column) ? column.try_as<winrt::TableViewTextColumn>() : nullptr;
-            auto const binding = textColumn ? textColumn.Binding() : nullptr;
-            // A detached probe cannot resolve element-relative sources.
-            if (!binding || !binding.ElementName().empty() || binding.RelativeSource())
+            for (auto const& column : table.Columns())
             {
-                continue;
-            }
-            if (!probe)
-            {
-                probe = winrt::TextBlock{};
-                // Converters and StringFormat format for the target's language, which a cell inherits.
+                auto const binding = IsVisibleColumn(column) ? column.DisplayMemberBinding() : nullptr;
+                // A detached probe cannot resolve element-relative sources.
+                if (!binding || !binding.ElementName().empty() || binding.RelativeSource())
+                {
+                    continue;
+                }
+                winrt::TextBlock probe;
+                // Converters format for the target's language, which a cell inherits.
                 probe.Language(table.Language());
+                try
+                {
+                    winrt::BindingOperations::SetBinding(probe, winrt::TextBlock::TextProperty(), binding);
+                }
+                catch (winrt::hresult_error const&)
+                {
+                    continue;
+                }
+                m_probes.push_back({ probe, binding });
             }
-            winrt::hstring text;
+        }
+
+        ~DisplayMemberNameComposer()
+        {
+            for (auto const& probe : m_probes)
+            {
+                Unbind(probe.element);
+            }
+        }
+
+        DisplayMemberNameComposer(DisplayMemberNameComposer const&) = delete;
+        DisplayMemberNameComposer& operator=(DisplayMemberNameComposer const&) = delete;
+
+        winrt::hstring Compose(winrt::IInspectable const& item)
+        {
+            std::wstring composed;
+            if (!item)
+            {
+                return {};
+            }
+            for (auto const& probe : m_probes)
+            {
+                winrt::hstring text;
+                try
+                {
+                    probe.element.DataContext(item);
+                    text = probe.element.Text();
+                }
+                catch (winrt::hresult_error const&)
+                {
+                    // An app converter that throws only costs that column's text; rebind so the
+                    // failed evaluation's leftover Text cannot leak into a later row.
+                    Unbind(probe.element);
+                    try
+                    {
+                        winrt::BindingOperations::SetBinding(probe.element, winrt::TextBlock::TextProperty(), probe.binding);
+                    }
+                    catch (winrt::hresult_error const&)
+                    {
+                    }
+                }
+                if (text.empty())
+                {
+                    continue;
+                }
+                if (!composed.empty())
+                {
+                    composed += m_separator.c_str();
+                }
+                composed += text;
+            }
+            return winrt::hstring{ composed };
+        }
+
+    private:
+        struct Probe
+        {
+            winrt::TextBlock element;
+            winrt::Binding binding;
+        };
+
+        // Clears the binding before the DataContext so the binding is not re-evaluated against null.
+        static void Unbind(winrt::TextBlock const& probe) noexcept
+        {
             try
             {
-                winrt::BindingOperations::SetBinding(probe, winrt::TextBlock::TextProperty(), binding);
-                probe.DataContext(item);
-                text = probe.Text();
                 probe.ClearValue(winrt::TextBlock::TextProperty());
                 probe.DataContext(nullptr);
             }
-            catch (winrt::hresult_error const&)
+            catch (...)
             {
-                // An app converter that throws only costs that column's text.
             }
-            if (text.empty())
-            {
-                continue;
-            }
-            if (!composed.empty())
-            {
-                composed += separator.c_str();
-            }
-            composed += text;
         }
-        return winrt::hstring{ composed };
-    }
+
+        winrt::hstring m_separator;
+        std::vector<Probe> m_probes;
+    };
 
     // A container-free data-item peer for a selected, unrealized row. Reads never realize it; once
     // realized it forwards to the row's peer but keeps its own RuntimeId.
     class TableViewRowItemAutomationPeer :
-        public ReferenceTracker<
+        public TableViewBindingAutomationPeerT<
             TableViewRowItemAutomationPeer,
-            ComposableAutomationPeerT,
             winrt::ISelectionItemProvider,
             winrt::IVirtualizedItemProvider,
-            winrt::IScrollItemProvider>
+            winrt::IScrollItemProvider,
+            winrt::IExpandCollapseProvider>
     {
     public:
         TableViewRowItemAutomationPeer(winrt::TableView const& table, winrt::IInspectable const& item, int32_t index, bool byIndex)
@@ -92,6 +150,14 @@ namespace
             , m_lastIndex(index)
         {
             m_item.Track(item);
+        }
+
+        // Weak references only: this peer is not a FrameworkElementAutomationPeer, so no core pointer outlives the row.
+        TableViewRowItemAutomationPeer(winrt::TableView const& table, winrt::TableViewRow const& row)
+            : m_table(winrt::make_weak(table))
+            , m_row(winrt::make_weak(row))
+            , m_bound(true)
+        {
         }
 
         // Rebinding to the selected index picks the right occurrence of a duplicated item.
@@ -107,14 +173,32 @@ namespace
 
         winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface)
         {
-            const int32_t index = ItemIndex();
-            auto const rowPeer = RealizedRowPeer(index);
+            bool live = true;
+            winrt::AutomationPeer rowPeer{ nullptr };
+            if (m_bound)
+            {
+                rowPeer = BoundRow().second;
+            }
+            else
+            {
+                const int32_t index = ItemIndex();
+                live = index >= 0;
+                rowPeer = RealizedRowPeer(index);
+            }
+            if (patternInterface == winrt::PatternInterface::ExpandCollapse)
+            {
+                if (rowPeer && rowPeer.GetPattern(patternInterface))
+                {
+                    return *this;
+                }
+                return nullptr;
+            }
             if (patternInterface == winrt::PatternInterface::SelectionItem ||
                 patternInterface == winrt::PatternInterface::VirtualizedItem)
             {
                 const bool offered = patternInterface == winrt::PatternInterface::SelectionItem
-                    ? index >= 0 && winrt::get_self<TableView>(m_table.get())->CanSelectRows()
-                    : index >= 0 && !rowPeer;
+                    ? live && winrt::get_self<TableView>(m_table.get())->CanSelectRows()
+                    : live && !rowPeer;
                 if (offered)
                 {
                     return *this;
@@ -135,6 +219,11 @@ namespace
 
         winrt::IInspectable NavigateCore(winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection const& direction)
         {
+            using Direction = winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection;
+            if (m_bound && direction != Direction::FirstChild && direction != Direction::LastChild)
+            {
+                return BoundRow().second.Navigate(direction);
+            }
             if (direction == winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection::Parent)
             {
                 return RefreshParent();
@@ -168,13 +257,44 @@ namespace
             return parent;
         }
 
+        // Parented to the table so events raised before a client opens it still find a window.
+        void ParentToTable()
+        {
+            if (auto const table = m_table.get())
+            {
+                SetParent(winrt::FrameworkElementAutomationPeer::CreatePeerForElement(table));
+            }
+        }
+
         hstring GetClassNameCore() { return winrt::hstring_name_of<winrt::TableViewRow>(); }
-        winrt::AutomationControlType GetAutomationControlTypeCore() { return winrt::AutomationControlType::DataItem; }
-        bool IsContentElementCore() { return true; }
-        bool IsControlElementCore() { return true; }
+
+        winrt::AutomationControlType GetAutomationControlTypeCore()
+        {
+            if (auto const p = ContainerPeer())
+            {
+                return p.GetAutomationControlType();
+            }
+            return winrt::AutomationControlType::DataItem;
+        }
+
+        hstring GetLocalizedControlTypeCore()
+        {
+            if (auto const p = ContainerPeer())
+            {
+                return p.GetLocalizedControlType();
+            }
+            return __super::GetLocalizedControlTypeCore();
+        }
 
         hstring GetNameCore()
         {
+            if (m_bound)
+            {
+                auto const name = BoundRow().second.GetName();
+                // The forward can run app code (a LabeledBy peer) that rebinds the row to another record.
+                BoundRow();
+                return name;
+            }
             const int32_t index = RequireIndex();
             // A realized row composes its name from its cells, so it can differ from ItemToName.
             if (auto const rowPeer = RealizedRowPeer(index))
@@ -183,17 +303,25 @@ namespace
             }
             // Read from the source: m_item may be a weak reference to a box nothing else keeps alive.
             auto const tableImpl = winrt::get_self<TableView>(m_table.get());
-            auto const item = tableImpl->UnwrapEditingDataItem(tableImpl->GetRowsRepeaterInternal().ItemsSourceView().GetAt(index));
-            if (auto const composed = ComposeTextColumnValues(*tableImpl, item); !composed.empty())
+            auto const item = tableImpl->UnwrapDataItem(tableImpl->GetRowsRepeaterInternal().ItemsSourceView().GetAt(index));
+            if (auto const composed = DisplayMemberNameComposer{ *tableImpl }.Compose(item); !composed.empty())
             {
                 return composed;
             }
             return ItemToName(item);
         }
 
+        void ShowContextMenuCore()
+        {
+            if (auto const p = ContainerPeer())
+            {
+                p.ShowContextMenu();
+            }
+        }
+
         bool IsEnabledCore()
         {
-            if (auto const p = RealizedRowPeer(ItemIndex()))
+            if (auto const p = ContainerPeer())
             {
                 return p.IsEnabled();
             }
@@ -203,7 +331,7 @@ namespace
 
         int32_t GetCultureCore()
         {
-            winrt::AutomationPeer p = RealizedRowPeer(ItemIndex());
+            winrt::AutomationPeer p = ContainerPeer();
             if (!p)
             {
                 if (auto const table = m_table.get())
@@ -214,17 +342,26 @@ namespace
             return p ? p.GetCulture() : __super::GetCultureCore();
         }
 
-        bool IsOffscreenCore() { auto const p = RealizedRowPeer(ItemIndex()); return !p || p.IsOffscreen(); }
-        winrt::Rect GetBoundingRectangleCore() { auto const p = RealizedRowPeer(ItemIndex()); return p ? p.GetBoundingRectangle() : winrt::Rect{}; }
-        // Not forwarded: the framework re-parents returned children, which would steal the row's cell peers.
-        winrt::IVector<winrt::AutomationPeer> GetChildrenCore() { return nullptr; }
-        winrt::Point GetClickablePointCore() { auto const p = RealizedRowPeer(ItemIndex()); return p ? p.GetClickablePoint() : winrt::Point{}; }
-        bool HasKeyboardFocusCore() { auto const p = RealizedRowPeer(ItemIndex()); return p && p.HasKeyboardFocus(); }
-        bool IsKeyboardFocusableCore() { auto const p = RealizedRowPeer(ItemIndex()); return p && p.IsKeyboardFocusable(); }
-        void SetFocusCore() { if (auto const p = RealizedRowPeer(ItemIndex())) { p.SetFocus(); } }
+        // A bound peer owns the row's cells; a selected-item peer does not, or it would steal them.
+        winrt::IVector<winrt::AutomationPeer> GetChildrenCore()
+        {
+            return m_bound ? BoundRow().second.GetChildren() : nullptr;
+        }
+
+        void SetFocusCore()
+        {
+            if (auto const p = ContainerPeer())
+            {
+                p.SetFocus();
+            }
+        }
 
         bool IsSelected()
         {
+            if (m_bound)
+            {
+                return LiveRowPeer().IsSelected();
+            }
             // Resolved first: it throws when the table is gone, before the table is dereferenced.
             const int32_t index = RequireIndex();
             return winrt::get_self<TableView>(m_table.get())->SelectedIndexInternal() == index;
@@ -237,9 +374,25 @@ namespace
             return peer ? ProviderFromPeer(peer) : nullptr;
         }
 
-        void AddToSelection() { ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Add); }
-        void RemoveFromSelection() { ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Remove); }
-        void Select() { ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Select); }
+        // The enabled check can run app code that rebinds the row, so the index is resolved after it.
+        void AddToSelection()
+        {
+            ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Add);
+        }
+
+        void RemoveFromSelection()
+        {
+            ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Remove);
+        }
+
+        void Select()
+        {
+            ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Select);
+        }
+
+        winrt::ExpandCollapseState ExpandCollapseState() { return LiveRowPeer().ExpandCollapseState(); }
+        void Expand() { LiveRowPeer().Expand(); }
+        void Collapse() { LiveRowPeer().Collapse(); }
 
         void Realize()
         {
@@ -251,7 +404,7 @@ namespace
 
         void ScrollIntoView()
         {
-            auto const row = RealizedRow(RequireIndex());
+            auto const row = m_bound ? BoundRow().first : RealizedRow(RequireIndex());
             if (!row)
             {
                 ThrowElementNotAvailable();
@@ -260,6 +413,10 @@ namespace
             options.AnimationDesired(false);
             row.StartBringIntoView(options);
         }
+
+        winrt::UIElement TryBoundContainer() { return TryBoundRow().first; }
+
+        int32_t SourceIndex() { return ItemIndex(); }
 
     private:
         void ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction action)
@@ -282,6 +439,12 @@ namespace
                 return -1;
             }
 
+            if (m_bound)
+            {
+                auto const row = m_row.get();
+                return row && IsBound(row) ? repeater.GetElementIndex(row) : -1;
+            }
+
             const int32_t count = view.Count();
             const int32_t selectedIndex = tableImpl->SelectedIndexInternal();
             if (m_byIndex)
@@ -292,7 +455,7 @@ namespace
             auto const matches = [&](int32_t index)
             {
                 return index >= 0 && index < count &&
-                    m_item.SameIdentityAs(tableImpl->UnwrapEditingDataItem(view.GetAt(index)));
+                    m_item.SameIdentityAs(tableImpl->UnwrapDataItem(view.GetAt(index)));
             };
             // The selected index first: after an insert, m_lastIndex can hold another occurrence of the item.
             for (const int32_t hint : { selectedIndex, m_lastIndex })
@@ -322,10 +485,58 @@ namespace
             return index;
         }
 
+        bool IsBound(winrt::TableViewRow const& row)
+        {
+            return IsEventsSourceOf(winrt::FrameworkElementAutomationPeer::FromElement(row));
+        }
+
+        TableViewRowAutomationPeer& LiveRowPeer()
+        {
+            auto const peer = (m_bound ? BoundRow().second : RealizedRowPeer(RequireIndex()))
+                .try_as<winrt::TableViewRowAutomationPeer>();
+            if (!peer)
+            {
+                ThrowElementNotAvailable();
+            }
+            return *winrt::get_self<TableViewRowAutomationPeer>(peer);
+        }
+
+        std::pair<winrt::TableViewRow, winrt::AutomationPeer> BoundRow()
+        {
+            auto bound = TryBoundRow();
+            if (!bound.first)
+            {
+                ThrowElementNotAvailable();
+            }
+            return bound;
+        }
+
+        std::pair<winrt::TableViewRow, winrt::AutomationPeer> TryBoundRow()
+        {
+            auto const table = m_bound ? m_table.get() : nullptr;
+            auto const repeater = table ? winrt::get_self<TableView>(table)->GetRowsRepeaterInternal() : nullptr;
+            auto const row = repeater && repeater.ItemsSourceView() ? m_row.get() : nullptr;
+            auto const peer = row ? winrt::FrameworkElementAutomationPeer::FromElement(row) : nullptr;
+            if (!IsEventsSourceOf(peer) || repeater.GetElementIndex(row) < 0)
+            {
+                return { nullptr, nullptr };
+            }
+            return { row, peer };
+        }
+
+        winrt::AutomationPeer ContainerPeer()
+        {
+            return m_bound ? BoundRow().second : RealizedRowPeer(ItemIndex());
+        }
+
         bool IsItemRow(winrt::TableViewRow const& row)
         {
+            if (m_bound)
+            {
+                return row == m_row.get() && IsBound(row);
+            }
             return m_byIndex ||
-                m_item.SameIdentityAs(winrt::get_self<TableView>(m_table.get())->UnwrapEditingDataItem(row.DataContext()));
+                m_item.SameIdentityAs(winrt::get_self<TableView>(m_table.get())->UnwrapDataItem(row.DataContext()));
         }
 
         winrt::TableViewRow RealizedRow(int32_t index)
@@ -346,10 +557,27 @@ namespace
         }
 
         winrt::weak_ref<winrt::TableView> m_table{ nullptr };
+        winrt::weak_ref<winrt::TableViewRow> m_row{ nullptr };
+        bool m_bound{ false };
         TableViewTrackedItemIdentity m_item;
         bool m_byIndex{ false };
         int32_t m_lastIndex{ -1 };
+
+    public:
+        template <typename Forward, typename T>
+        T ForwardToContainerPeer(Forward&& forward, T fallback)
+        {
+            auto const p = ContainerPeer();
+            return p ? static_cast<T>(forward(p)) : fallback;
+        }
     };
+
+    winrt::AutomationPeer ElementItemPeer(winrt::UIElement const& element)
+    {
+        auto const peer = element ? winrt::FrameworkElementAutomationPeer::CreatePeerForElement(element) : nullptr;
+        auto const source = peer ? peer.EventsSource() : nullptr;
+        return source ? source : peer;
+    }
 }
 template<typename TChildren>
 static int32_t VisibleColumnToChildIndex(TChildren const& children, int32_t visibleColumnIndex)
@@ -628,18 +856,6 @@ winrt::Rect TableViewAutomationPeer::GetBoundingRectangleCore()
     return clipped;
 }
 
-void TableViewAutomationPeer::ShowContextMenuCore()
-{
-    // The base raises ContextRequested on the TableView itself, which shows its own
-    // ContextFlyout before the template-root suppression hook can see it.
-    if (auto const impl = GetImpl(); impl && impl->AreContextMenusSuppressed())
-    {
-        return;
-    }
-
-    __super::ShowContextMenuCore();
-}
-
 void TableViewAutomationPeer::RaiseStructureChangedForSortChange()
 {
     // Same children, new order.
@@ -758,7 +974,7 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::GetItem(int32_t row, i
 
     if (auto const header = element.try_as<winrt::TableViewGroupHeader>())
     {
-        if (auto const headerPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(header))
+        if (auto const headerPeer = ElementItemPeer(header))
         {
             return ProviderFromPeer(headerPeer);
         }
@@ -856,12 +1072,12 @@ winrt::com_array<winrt::IRawElementProviderSimple> TableViewAutomationPeer::GetS
         const bool hasSelectedIndex = view && selectedIndex < view.Count();
         if (hasSelectedIndex)
         {
-            item = impl->UnwrapEditingDataItem(view.GetAt(selectedIndex));
+            item = impl->UnwrapDataItem(view.GetAt(selectedIndex));
         }
         auto const rowElement = repeater.TryGetElement(selectedIndex);
         if (rowElement)
         {
-            peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(rowElement);
+            peer = ElementItemPeer(rowElement);
         }
 
         // Kept while its row is realized too, so a held item keeps one RuntimeId as it scrolls in and out.
@@ -915,13 +1131,20 @@ winrt::AutomationPeer TableViewAutomationPeer::GetOrCreateSelectedItemPeer(Table
         }
         auto const repeater = table.GetRowsRepeaterInternal();
         const bool byIndex = !item || !TableView::SameInspectableIdentity(
-            item, table.UnwrapEditingDataItem(repeater.ItemsSourceView().GetAt(index)));
+            item, table.UnwrapDataItem(repeater.ItemsSourceView().GetAt(index)));
         peer = winrt::make_self<TableViewRowItemAutomationPeer>(
             table.get_strong().as<winrt::TableView>(), item, index, byIndex).as<winrt::AutomationPeer>();
     }
 
     winrt::get_self<TableViewRowItemAutomationPeer>(peer.as<winrt::IVirtualizedItemProvider>())->RefreshParent();
     return peer;
+}
+
+winrt::AutomationPeer TableViewAutomationPeer::CreateRowItemPeerInternal(winrt::TableView const& table, winrt::TableViewRow const& row)
+{
+    auto const peer = winrt::make_self<TableViewRowItemAutomationPeer>(table, row);
+    peer->ParentToTable();
+    return peer.as<winrt::AutomationPeer>();
 }
 
 bool TableViewAutomationPeer::CanSelectMultiple()
@@ -1076,7 +1299,8 @@ static bool MatchesItemName(
     TableView& table,
     winrt::IInspectable const& item,
     winrt::UIElement const& element,
-    winrt::hstring const& requested)
+    winrt::hstring const& requested,
+    std::optional<DisplayMemberNameComposer>& composer)
 {
     if (element)
     {
@@ -1086,8 +1310,22 @@ static bool MatchesItemName(
         }
         return false;
     }
-    auto const group = TryGetGroupedEntry(item);
-    auto const name = group ? table.GetGroupHeaderNameCandidate(*group) : ItemToName(item);
+    if (auto const group = TryGetGroupedEntry(item))
+    {
+        auto const name = table.GetGroupHeaderNameCandidate(*group);
+        return !name.empty() && name == requested;
+    }
+    // Same name an unrealized row's peer reports (GetNameCore).
+    auto const dataItem = table.UnwrapDataItem(item);
+    if (!composer)
+    {
+        composer.emplace(table);
+    }
+    auto name = composer->Compose(dataItem);
+    if (name.empty())
+    {
+        name = ItemToName(dataItem);
+    }
     return !name.empty() && name == requested;
 }
 
@@ -1096,8 +1334,8 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
     winrt::AutomationProperty const& property,
     winrt::IInspectable const& value)
 {
-    // Name can match virtualized rows from item data; AutomationId/ClassName/ControlType
-    // only inspect realized row peers. Full support needs VirtualizedItemPattern.
+    // Name, ClassName and ControlType can identify virtualized candidates from item data.
+    // Realize a matching candidate before returning its provider.
     if (property == winrt::TogglePatternIdentifiers::ToggleStateProperty())
     {
         return nullptr;
@@ -1134,14 +1372,33 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
         // Any repeater child is a valid anchor. Matching only TableViewRow restarted grouping
         // enumeration at item 0, so clients never advanced past the first group header.
         bool resolved = false;
-        if (auto const startPeer = PeerFromProvider(startAfter).try_as<winrt::FrameworkElementAutomationPeer>())
+        auto const startPeer = PeerFromProvider(startAfter);
+        if (auto const startElementPeer = startPeer.try_as<winrt::FrameworkElementAutomationPeer>())
         {
-            if (auto const ownerElement = startPeer.Owner().try_as<winrt::UIElement>())
+            if (auto const ownerElement = startElementPeer.Owner().try_as<winrt::UIElement>())
             {
                 if (const int32_t index = repeater.GetElementIndex(ownerElement); index >= 0)
                 {
                     startIndex = index;
                     resolved = true;
+                }
+            }
+        }
+        else if (auto const container = TryGetBoundContainer(startPeer))
+        {
+            startIndex = repeater.GetElementIndex(container);
+            resolved = startIndex >= 0;
+        }
+        else
+        {
+            for (auto const& cached : m_selectedItemPeerCache)
+            {
+                if (cached.get() == startPeer)
+                {
+                    startIndex = winrt::get_self<TableViewRowItemAutomationPeer>(
+                        startPeer.as<winrt::IVirtualizedItemProvider>())->SourceIndex();
+                    resolved = startIndex >= 0;
+                    break;
                 }
             }
         }
@@ -1156,6 +1413,8 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
 
     // Null property means "return the next item" per IItemContainerProvider.
     const bool matchAny = !property;
+    // Built on the first unrealized row a Name search reaches, then reused for the rest of the scan.
+    std::optional<DisplayMemberNameComposer> nameComposer;
 
     for (int32_t i = startIndex + 1; i < count; ++i)
     {
@@ -1176,14 +1435,7 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
             // Realized row peer names override item text for custom AutomationProperties.Name.
             if (property == winrt::AutomationElementIdentifiers::NameProperty())
             {
-                isMatch = MatchesItemName(*impl, item, repeater.TryGetElement(i), StringPropertyValue(value));
-            }
-            // ValueValue — match by cell value (text content).
-            else if (property == winrt::ValuePatternIdentifiers::ValueProperty())
-            {
-                hstring requested = StringPropertyValue(value);
-                hstring candidate = ItemToName(item);
-                isMatch = (candidate == requested);
+                isMatch = MatchesItemName(*impl, item, repeater.TryGetElement(i), StringPropertyValue(value), nameComposer);
             }
             // Match only explicit row AutomationId values; defaults are empty.
             else if (property == winrt::AutomationElementIdentifiers::AutomationIdProperty())
@@ -1204,10 +1456,12 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
             else if (property == winrt::AutomationElementIdentifiers::ClassNameProperty())
             {
                 hstring requested = StringPropertyValue(value);
-                hstring candidate = winrt::hstring_name_of<winrt::TableViewRow>();
+                hstring candidate = TryGetGroupedEntry(item)
+                    ? winrt::hstring{ L"TableViewGroupHeader" }
+                    : winrt::hstring_name_of<winrt::TableViewRow>();
                 if (auto rowElement = repeater.TryGetElement(i))
                 {
-                    if (auto rowPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(rowElement))
+                    if (auto rowPeer = ElementItemPeer(rowElement))
                     {
                         candidate = rowPeer.GetClassName();
                     }
@@ -1220,10 +1474,12 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
                 winrt::AutomationControlType requested{};
                 if (TryGetControlTypePropertyValue(value, requested))
                 {
-                    auto candidate = winrt::AutomationControlType::DataItem;
+                    auto candidate = TryGetGroupedEntry(item)
+                        ? winrt::AutomationControlType::Group
+                        : winrt::AutomationControlType::DataItem;
                     if (auto rowElement = repeater.TryGetElement(i))
                     {
-                        if (auto rowPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(rowElement))
+                        if (auto rowPeer = ElementItemPeer(rowElement))
                         {
                             candidate = rowPeer.GetAutomationControlType();
                         }
@@ -1267,24 +1523,38 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
             }
             catch (...)
             {
-                return nullptr;
+                continue;
             }
         }
 
         if (rowElement)
         {
             if (property == winrt::AutomationElementIdentifiers::NameProperty() &&
-                !MatchesItemName(*impl, item, rowElement, StringPropertyValue(value)))
+                !MatchesItemName(*impl, item, rowElement, StringPropertyValue(value), nameComposer))
             {
                 continue;
             }
 
-            if (auto rowPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(rowElement))
+            if (auto rowPeer = ElementItemPeer(rowElement))
             {
+                if (property == winrt::AutomationElementIdentifiers::ClassNameProperty() &&
+                    rowPeer.GetClassName() != StringPropertyValue(value))
+                {
+                    continue;
+                }
+                if (property == winrt::AutomationElementIdentifiers::ControlTypeProperty())
+                {
+                    winrt::AutomationControlType requested{};
+                    if (!TryGetControlTypePropertyValue(value, requested) ||
+                        rowPeer.GetAutomationControlType() != requested)
+                    {
+                        continue;
+                    }
+                }
+
                 return ProviderFromPeer(rowPeer);
             }
         }
-        return nullptr;
     }
 
     return nullptr;

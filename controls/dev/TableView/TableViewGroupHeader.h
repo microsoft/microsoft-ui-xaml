@@ -99,6 +99,9 @@ public:
     // falls back to this instead.
     winrt::IInspectable GroupEntryInternal() const { return m_groupEntry.get(); }
     void SetGroupEntryInternal(winrt::IInspectable const& entry) { m_groupEntry.set(entry); }
+    void SyncGroupAutomationPeerInternal(winrt::AutomationPeer const& headerPeer, bool newBinding, winrt::hstring const& groupIdentity);
+    bool HasContentAutomationPeersInternal();
+    bool IsExpanderPartInternal(winrt::DependencyObject element);
 
 private:
     void UpdateVisualStates(bool useTransitions);
@@ -113,8 +116,6 @@ private:
     void SyncExpansionToContent();
 
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
-    winrt::UIElement::ContextRequested_revoker m_templateRootContextRequestedRevoker{};
-    winrt::FlyoutBase::Opening_revoker m_contextFlyoutOpeningRevoker{};
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
     tracker_ref<winrt::Border> m_contentHost{ this };
@@ -125,6 +126,7 @@ private:
     winrt::weak_ref<winrt::UIElement> m_inspectedContentRoot{ nullptr };
     tracker_ref<winrt::DataTemplate> m_inspectedContentTemplate{ this };
     tracker_ref<winrt::IInspectable> m_groupEntry{ this };
+    winrt::weak_ref<winrt::AutomationPeer> m_groupBinding{ nullptr };
 
     bool m_isPointerOver{ false };
     bool m_isPressed{ false };

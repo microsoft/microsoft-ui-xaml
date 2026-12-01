@@ -21,9 +21,11 @@ public sealed class LiveEtwSource : IDisposable
     private const ulong GpuResourceKeyword = 0x40;
     // Microsoft-Windows-Direct3D11 Devices (0x2) and Resources (0x4).
     private const ulong Direct3D11Keywords = 0x6;
+    // Microsoft-Windows-DirectComposition resource creation and release.
+    private const ulong DirectCompositionKeyword = 0x1;
     // Microsoft-Windows-Win32k Focus keyword, which only its focus change event has.
     private const ulong FocusKeyword = 0x2000;
-    private const string SessionPrefix = "WinUIProfiler-";
+    internal const string SessionPrefix = "WinUIProfiler-";
     // Win32kTraceLogging, a provider of the default marker configuration.
     private static readonly Guid Win32kTraceLogging = new("487d6e37-1b9d-46d3-a8fd-54ce8bdf8a53");
 
@@ -34,15 +36,17 @@ public sealed class LiveEtwSource : IDisposable
     private readonly bool gpuMemoryEnabled;
     private int eventsLost;
     private bool direct3DEnabled;
+    private bool directCompositionEnabled;
     private bool reading;
     private bool disposed;
 
     private LiveEtwSource(TraceEventSession session, IReadOnlyList<MarkerProviderSettings> markers, bool direct3DEnabled,
-        bool gpuMemoryEnabled)
+        bool directCompositionEnabled, bool gpuMemoryEnabled)
     {
         this.session = session;
         this.markers = markers;
         this.direct3DEnabled = direct3DEnabled;
+        this.directCompositionEnabled = directCompositionEnabled;
         this.gpuMemoryEnabled = gpuMemoryEnabled;
         reader = new(Read) { IsBackground = true, Name = "WinUIProfiler ETW reader" };
     }
@@ -135,7 +139,8 @@ public sealed class LiveEtwSource : IDisposable
 
             // Other processes with the same executable name, and the launchers, stop writing to the session.
             var options = new TraceEventProviderOptions { ProcessIDFilter = [.. selected.Keys] };
-            direct3DEnabled = EnableProviders(session, options, options, markers, direct3DEnabled);
+            (direct3DEnabled, directCompositionEnabled) =
+                EnableProviders(session, options, options, markers, direct3DEnabled, directCompositionEnabled);
             XamlEventSubscription.SubscribeProcesses(session.Source, selected, markers, sink, launcherProcessId);
             CaptureGraphicsState(options);
             reader.Start();
@@ -171,10 +176,11 @@ public sealed class LiveEtwSource : IDisposable
         {
             // Open the consumer side before enabling, so events written before reading starts are kept.
             _ = session.Source;
-            var direct3DEnabled = EnableProviders(session, options, launcherOptions, enabled);
+            var graphics = EnableProviders(session, options, launcherOptions, enabled);
             var gpuMemoryEnabled = EnableGpuMemory(session);
             EnableFocus(session);
-            return new(session, enabled, direct3DEnabled, gpuMemoryEnabled);
+            EnableImages(session, enabled);
+            return new(session, enabled, graphics.Direct3D, graphics.DirectComposition, gpuMemoryEnabled);
         }
         catch
         {
@@ -198,8 +204,9 @@ public sealed class LiveEtwSource : IDisposable
     // so it is enabled for every process, and XamlEventSubscription keeps the target's events, and for a launcher
     // provider the launcher's. ETW enables a provider that has not registered yet when it does, so an app's provider
     // needs no special order.
-    private static bool EnableProviders(TraceEventSession session, TraceEventProviderOptions options,
-        TraceEventProviderOptions launcherOptions, IReadOnlyList<MarkerProviderSettings> markers, bool direct3DEnabled = false)
+    private static (bool Direct3D, bool DirectComposition) EnableProviders(TraceEventSession session, TraceEventProviderOptions options,
+        TraceEventProviderOptions launcherOptions, IReadOnlyList<MarkerProviderSettings> markers, bool direct3DEnabled = false,
+        bool directCompositionEnabled = false)
     {
         foreach (var provider in XamlProviders.XamlIds)
         {
@@ -208,13 +215,42 @@ public sealed class LiveEtwSource : IDisposable
 
         var enabled = EnableDirect3D(
             () => session.EnableProvider(XamlProviders.Direct3D11, TraceEventLevel.Verbose, Direct3D11Keywords, options), direct3DEnabled);
+        var compositionEnabled = EnableDirectComposition(
+            filtered => session.EnableProvider(XamlProviders.DirectComposition, TraceEventLevel.Verbose,
+                DirectCompositionKeyword, filtered), options, directCompositionEnabled);
 
         foreach (var marker in markers)
         {
+            // EnableImages enables Kernel-Process once with the marker's settings too: a second enable would replace them.
+            if (marker.Provider.Id == XamlProviders.KernelProcess)
+            {
+                continue;
+            }
+
             session.EnableProvider(marker.Provider.Id, (TraceEventLevel)marker.Level, marker.Keywords,
                 marker.Provider.Id == Win32kTraceLogging ? null : marker.Launcher ? launcherOptions : options);
         }
-        return enabled;
+        return (enabled, compositionEnabled);
+    }
+
+    internal static bool EnableDirectComposition(Action<TraceEventProviderOptions> enable, TraceEventProviderOptions options,
+        bool previouslyEnabled = false)
+    {
+        try
+        {
+            enable(new()
+            {
+                ProcessIDFilter = options.ProcessIDFilter,
+                ProcessNameFilter = options.ProcessNameFilter,
+                EventIDsToEnable = [1, 30]
+            });
+            return true;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException && !previouslyEnabled)
+        {
+            Trace.TraceWarning($"Could not enable DirectComposition resource events: {error.Message}");
+            return false;
+        }
     }
 
     internal static bool EnableDirect3D(Action enable, bool previouslyEnabled = false)
@@ -267,6 +303,32 @@ public sealed class LiveEtwSource : IDisposable
         }
     }
 
+    private static void EnableImages(TraceEventSession session, IReadOnlyList<MarkerProviderSettings> markers)
+    {
+        try
+        {
+            // Kernel providers do not accept process scope filters. Filter by payload PID when reading instead.
+            var (level, keywords, eventIds) = ImageSettings(markers);
+            session.EnableProvider(XamlProviders.KernelProcess, (TraceEventLevel)level, keywords,
+                eventIds is null ? null : new TraceEventProviderOptions { EventIDsToEnable = [.. eventIds] });
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Could not enable the kernel's image load and unload events: {error.Message}");
+        }
+    }
+
+    // Image load and unload (events 5 and 6, keyword WINEVENT_KEYWORD_IMAGE 0x40). A marker that lists Kernel-Process
+    // gets its own level and keywords as well, and every event ID.
+    internal static (byte Level, ulong Keywords, int[]? EventIds) ImageSettings(IReadOnlyCollection<MarkerProviderSettings> markers)
+    {
+        const byte Informational = 4;
+        const ulong ImageKeyword = 0x40;
+        return markers.FirstOrDefault(marker => marker.Provider.Id == XamlProviders.KernelProcess) is { } marker
+            ? (Math.Max(marker.Level, Informational), marker.Keywords | ImageKeyword, null)
+            : (Informational, ImageKeyword, [5, 6]);
+    }
+
     // The kernel writes a process's current GPU memory usage and budget when the process opens a GPU adapter, and
     // for every process when a session requests capture state. Request it, so a process that opened its adapter
     // before the session started also gets its current values. D3D11 devices/resources and kernel allocations have
@@ -304,8 +366,9 @@ public sealed class LiveEtwSource : IDisposable
 
     // A session outlives a profiler that crashed or was killed, and keeps the providers enabled in the processes
     // it filters on (for a launch, every new process with that executable name). Sessions are named
-    // WinUIProfiler-<profiler process ID>-<unique ID>; stop those whose profiler process no longer exists.
-    private static void StopAbandonedSessions()
+    // WinUIProfiler-<profiler process ID>-<unique ID>, as KernelSampleSession's are too; stop those whose profiler
+    // process no longer exists.
+    internal static void StopAbandonedSessions()
     {
         foreach (var name in TraceEventSession.GetActiveSessionNames())
         {

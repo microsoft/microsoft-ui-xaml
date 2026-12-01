@@ -14,6 +14,7 @@ namespace winrt::Microsoft::UI::Xaml::Controls::Tabular
 #include "TableView.g.cpp"
 
 GlobalDependencyProperty TableViewProperties::s_AlternatingRowBackgroundProperty{ nullptr };
+GlobalDependencyProperty TableViewProperties::s_CanUserReorderColumnsProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_CanUserResizeColumnsProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_CanUserSortColumnsProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_ColumnHeaderStyleProperty{ nullptr };
@@ -23,7 +24,6 @@ GlobalDependencyProperty TableViewProperties::s_EmptyTemplateProperty{ nullptr }
 GlobalDependencyProperty TableViewProperties::s_GridLinesVisibilityProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_GroupHeaderTemplateProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_HeadersVisibilityProperty{ nullptr };
-GlobalDependencyProperty TableViewProperties::s_IsReadOnlyProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_ItemsSourceProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_RowBackgroundProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_SelectedIndexProperty{ nullptr };
@@ -31,8 +31,7 @@ GlobalDependencyProperty TableViewProperties::s_SelectedItemProperty{ nullptr };
 GlobalDependencyProperty TableViewProperties::s_SelectionModeProperty{ nullptr };
 
 TableViewProperties::TableViewProperties()
-    : m_beginningEditEventSource{static_cast<TableView*>(this)}
-    , m_cellEditEndingEventSource{static_cast<TableView*>(this)}
+    : m_columnReorderedEventSource{static_cast<TableView*>(this)}
     , m_selectionChangedEventSource{static_cast<TableView*>(this)}
     , m_sortedEventSource{static_cast<TableView*>(this)}
     , m_sortingEventSource{static_cast<TableView*>(this)}
@@ -52,6 +51,17 @@ void TableViewProperties::EnsureProperties()
                 false /* isAttached */,
                 ValueHelper<winrt::Brush>::BoxedDefaultValue(),
                 winrt::PropertyChangedCallback(&OnAlternatingRowBackgroundPropertyChanged));
+    }
+    if (!s_CanUserReorderColumnsProperty)
+    {
+        s_CanUserReorderColumnsProperty =
+            InitializeDependencyProperty(
+                L"CanUserReorderColumns",
+                winrt::name_of<bool>(),
+                winrt::name_of<winrt::TableView>(),
+                false /* isAttached */,
+                ValueHelper<bool>::BoxValueIfNecessary(false),
+                winrt::PropertyChangedCallback(&OnCanUserReorderColumnsPropertyChanged));
     }
     if (!s_CanUserResizeColumnsProperty)
     {
@@ -152,17 +162,6 @@ void TableViewProperties::EnsureProperties()
                 ValueHelper<winrt::TableViewHeadersVisibility>::BoxValueIfNecessary(winrt::TableViewHeadersVisibility::Column),
                 winrt::PropertyChangedCallback(&OnHeadersVisibilityPropertyChanged));
     }
-    if (!s_IsReadOnlyProperty)
-    {
-        s_IsReadOnlyProperty =
-            InitializeDependencyProperty(
-                L"IsReadOnly",
-                winrt::name_of<bool>(),
-                winrt::name_of<winrt::TableView>(),
-                false /* isAttached */,
-                ValueHelper<bool>::BoxValueIfNecessary(true),
-                winrt::PropertyChangedCallback(&OnIsReadOnlyPropertyChanged));
-    }
     if (!s_ItemsSourceProperty)
     {
         s_ItemsSourceProperty =
@@ -223,6 +222,7 @@ void TableViewProperties::EnsureProperties()
 void TableViewProperties::ClearProperties()
 {
     s_AlternatingRowBackgroundProperty = nullptr;
+    s_CanUserReorderColumnsProperty = nullptr;
     s_CanUserResizeColumnsProperty = nullptr;
     s_CanUserSortColumnsProperty = nullptr;
     s_ColumnHeaderStyleProperty = nullptr;
@@ -232,7 +232,6 @@ void TableViewProperties::ClearProperties()
     s_GridLinesVisibilityProperty = nullptr;
     s_GroupHeaderTemplateProperty = nullptr;
     s_HeadersVisibilityProperty = nullptr;
-    s_IsReadOnlyProperty = nullptr;
     s_ItemsSourceProperty = nullptr;
     s_RowBackgroundProperty = nullptr;
     s_SelectedIndexProperty = nullptr;
@@ -246,6 +245,14 @@ void TableViewProperties::OnAlternatingRowBackgroundPropertyChanged(
 {
     auto owner = sender.as<winrt::TableView>();
     winrt::get_self<TableView>(owner)->OnAlternatingRowBackgroundPropertyChanged(args);
+}
+
+void TableViewProperties::OnCanUserReorderColumnsPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::TableView>();
+    winrt::get_self<TableView>(owner)->OnCanUserReorderColumnsPropertyChanged(args);
 }
 
 void TableViewProperties::OnCanUserResizeColumnsPropertyChanged(
@@ -320,14 +327,6 @@ void TableViewProperties::OnHeadersVisibilityPropertyChanged(
     winrt::get_self<TableView>(owner)->OnHeadersVisibilityPropertyChanged(args);
 }
 
-void TableViewProperties::OnIsReadOnlyPropertyChanged(
-    winrt::DependencyObject const& sender,
-    winrt::DependencyPropertyChangedEventArgs const& args)
-{
-    auto owner = sender.as<winrt::TableView>();
-    winrt::get_self<TableView>(owner)->OnIsReadOnlyPropertyChanged(args);
-}
-
 void TableViewProperties::OnItemsSourcePropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
@@ -363,6 +362,19 @@ void TableViewProperties::AlternatingRowBackground(winrt::Brush const& value)
 winrt::Brush TableViewProperties::AlternatingRowBackground()
 {
     return ValueHelper<winrt::Brush>::CastOrUnbox(static_cast<TableView*>(this)->GetValue(s_AlternatingRowBackgroundProperty));
+}
+
+void TableViewProperties::CanUserReorderColumns(bool value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<TableView*>(this)->SetValue(s_CanUserReorderColumnsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
+    }
+}
+
+bool TableViewProperties::CanUserReorderColumns()
+{
+    return ValueHelper<bool>::CastOrUnbox(static_cast<TableView*>(this)->GetValue(s_CanUserReorderColumnsProperty));
 }
 
 void TableViewProperties::CanUserResizeColumns(bool value)
@@ -482,19 +494,6 @@ winrt::TableViewHeadersVisibility TableViewProperties::HeadersVisibility()
     return ValueHelper<winrt::TableViewHeadersVisibility>::CastOrUnbox(static_cast<TableView*>(this)->GetValue(s_HeadersVisibilityProperty));
 }
 
-void TableViewProperties::IsReadOnly(bool value)
-{
-    [[gsl::suppress(con)]]
-    {
-    static_cast<TableView*>(this)->SetValue(s_IsReadOnlyProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
-    }
-}
-
-bool TableViewProperties::IsReadOnly()
-{
-    return ValueHelper<bool>::CastOrUnbox(static_cast<TableView*>(this)->GetValue(s_IsReadOnlyProperty));
-}
-
 void TableViewProperties::ItemsSource(winrt::IInspectable const& value)
 {
     [[gsl::suppress(con)]]
@@ -560,24 +559,14 @@ winrt::TableViewSelectionMode TableViewProperties::SelectionMode()
     return ValueHelper<winrt::TableViewSelectionMode>::CastOrUnbox(static_cast<TableView*>(this)->GetValue(s_SelectionModeProperty));
 }
 
-winrt::event_token TableViewProperties::BeginningEdit(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewBeginningEditEventArgs> const& value)
+winrt::event_token TableViewProperties::ColumnReordered(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewColumnReorderedEventArgs> const& value)
 {
-    return m_beginningEditEventSource.add(value);
+    return m_columnReorderedEventSource.add(value);
 }
 
-void TableViewProperties::BeginningEdit(winrt::event_token const& token)
+void TableViewProperties::ColumnReordered(winrt::event_token const& token)
 {
-    m_beginningEditEventSource.remove(token);
-}
-
-winrt::event_token TableViewProperties::CellEditEnding(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewCellEditEndingEventArgs> const& value)
-{
-    return m_cellEditEndingEventSource.add(value);
-}
-
-void TableViewProperties::CellEditEnding(winrt::event_token const& token)
-{
-    m_cellEditEndingEventSource.remove(token);
+    m_columnReorderedEventSource.remove(token);
 }
 
 winrt::event_token TableViewProperties::SelectionChanged(winrt::TypedEventHandler<winrt::TableView, winrt::SelectionChangedEventArgs> const& value)

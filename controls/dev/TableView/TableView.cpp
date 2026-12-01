@@ -617,7 +617,7 @@ TableView::TableView()
             });
     }
 
-    // Use bubbling KeyDown so focused editors can consume typing keys before row navigation.
+    // Use bubbling KeyDown so focused cell content can consume typing keys before row navigation.
     m_keyDownHandler = winrt::KeyEventHandler(
         [weakThis](winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
         {
@@ -729,31 +729,6 @@ TableView::TableView()
                 // the edge the previous direction chose.
                 strongThis->RefreshGridLinesOnRealizedRows();
                 strongThis->QueueTerminalGridLineRefresh();
-            }
-        });
-
-    // Editing gestures. Separate from the navigation handlers above; the key sets are disjoint.
-    // handledEventsToo is required because a single-line TextBox marks Enter handled and the commit
-    // must still run - each key case in OnKeyDownForEditing owns its own Handled policy.
-    m_editingKeyDownHandler = winrt::KeyEventHandler(
-        [weakThis](winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnKeyDownForEditing(sender, args);
-            }
-        });
-    AddHandler(winrt::UIElement::KeyDownEvent(), winrt::box_value(m_editingKeyDownHandler), true /* handledEventsToo */);
-
-    // Commit when focus leaves the open editor. Uses the typed LosingFocus event so the incoming
-    // focus target is known - a plain LostFocus cannot tell "moved inside the editor" from
-    // "clicked another cell".
-    m_editingLosingFocusRevoker = LosingFocus(winrt::auto_revoke,
-        [weakThis](winrt::UIElement const& sender, winrt::Microsoft::UI::Xaml::Input::LosingFocusEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnLosingFocusForEditing(sender, args);
             }
         });
 
@@ -981,35 +956,31 @@ try
         m_headerHostGotFocusRevoker.revoke();
     }
     m_headerContextRequestedRevoker.revoke();
-    m_templateRootContextRequestedRevoker.revoke();
-
-    // Below the TableView so TableView.ContextFlyout (and any ancestor's) stays closed while a cell
-    // is editing; the framework shows an element's ContextFlyout before its own handlers run.
-    m_templateRootContextRequestedRevoker = TableViewDetails::HookTemplateRootContextRequested(*this,
-        [weakThis = get_weak()](auto&&, winrt::ContextRequestedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->SuppressContextRequestWhileEditing(args);
-            }
-        });
     if (auto oldBodyScroller = m_bodyScroller.get())
     {
         oldBodyScroller.ViewChanged(m_bodyScrollerViewChangedToken);
         m_bodyScrollerViewChangedToken = {};
         m_bodyScrollerSizeChangedRevoker.revoke();
     }
+    m_bodyManipulationStartedRevoker.revoke();
+    m_bodyManipulationCompletedRevoker.revoke();
+    m_bodyManipulating = false;
+    m_headerScrollerViewChangedRevoker.revoke();
 
     // Reset resolved-on-Loaded refs so re-templating re-resolves them against the new tree.
     m_headerRow.set(nullptr);
     m_headerScroller.set(nullptr);
     m_bodyScroller.set(nullptr);
+    StopHeaderScrollAnimation();
 
     m_bodyBringIntoViewRevoker.revoke();
     m_rowsRepeater.set(GetTemplateChild(hstring{ s_RowsRepeaterPartName }).try_as<winrt::ItemsRepeater>());
     m_headerRow.set(GetTemplateChild(hstring{ s_HeaderRowPartName }).try_as<winrt::FrameworkElement>());
     m_headerHost.set(GetTemplateChild(hstring{ s_HeaderHostPartName }).try_as<winrt::Panel>());
     m_emptyStatePresenter.set(GetTemplateChild(hstring{ s_EmptyStatePresenterPartName }).try_as<winrt::ContentControl>());
+    CancelColumnReorderDrag();
+    m_suppressHeaderTap = false;
+    HookColumnReorderInput();
     // Every part is looked up as optional, so nothing else reports a template without one. TableView's own template
     // has all three, so a missing one is the app's template.
     if (!m_rowsRepeater.get() || !m_headerRow.get() || !m_headerHost.get())
@@ -1224,6 +1195,24 @@ void TableView::OnHeaderHostLoaded(const winrt::IInspectable& /*sender*/, const 
         m_headerScroller.set(scroller);
         // Header pans can transiently desync; reverse-sync can clamp when header/body extents differ.
         UpdateHeaderVisibility();
+        if (scroller)
+        {
+            m_headerScrollerViewChangedRevoker = scroller.ViewChanged(winrt::auto_revoke,
+                [weakThis = get_weak()](winrt::IInspectable const& sender, winrt::ScrollViewerViewChangedEventArgs const&)
+                {
+                    if (auto const strongThis = weakThis.get())
+                    {
+                        // The drag's geometry is stale once the band scrolls.
+                        if (auto const& drag = strongThis->m_columnReorder;
+                            drag && drag->dragging && std::abs(sender.as<winrt::ScrollViewer>().HorizontalOffset() - drag->headerOffset) >= 0.5)
+                        {
+                            strongThis->QueueCancelColumnReorderDrag();
+                        }
+                        strongThis->UpdateHeaderScrollOffset();
+                    }
+                });
+        }
+        StartHeaderScrollAnimation();
     }
 }
 
@@ -1274,10 +1263,29 @@ void TableView::OnRowsRepeaterLoaded(const winrt::IInspectable& /*sender*/, cons
                     }
                 });
 
+            m_bodyManipulationStartedRevoker = bodyScroller.DirectManipulationStarted(winrt::auto_revoke,
+                [weakThis](auto const&, auto const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        strongThis->m_bodyManipulating = true;
+                        strongThis->QueueCancelColumnReorderDrag();
+                    }
+                });
+            m_bodyManipulationCompletedRevoker = bodyScroller.DirectManipulationCompleted(winrt::auto_revoke,
+                [weakThis](auto const&, auto const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        strongThis->m_bodyManipulating = false;
+                    }
+                });
+
             // Resolve during the next table measure now that the viewport is known (initial layout).
             InvalidateMeasure();
             RefreshFrozenColumns();
             QueueTerminalGridLineRefresh();
+            StartHeaderScrollAnimation();
         }
     }
 }
@@ -1341,20 +1349,94 @@ void TableView::OnBodyScrollerViewChanged(
         QueueTerminalGridLineRefresh();
     }
 
-    auto headerScroller = m_headerScroller.get();
-    if (!headerScroller)
+    SyncHeaderScroller();
+}
+
+void TableView::SyncHeaderScroller()
+{
+    auto const headerScroller = m_headerScroller.get();
+    auto const bodyScroller = m_bodyScroller.get();
+    if (!headerScroller || !bodyScroller || headerScroller == bodyScroller)
     {
         return;
     }
 
-    if (std::abs(headerScroller.HorizontalOffset() - bodyHOffset) < 0.5)
+    // ChangeView applies on the next layout pass, so HorizontalOffset can still read an older position.
+    const double bodyHOffset = bodyScroller.HorizontalOffset();
+    if (std::abs(headerScroller.HorizontalOffset() - bodyHOffset) < 0.5 && std::abs(m_headerRequestedOffset - bodyHOffset) < 0.5)
     {
-        // Skip near-equal offsets to avoid ViewChanged ping-pong.
         return;
     }
-
-    // Instant tracking keeps header and body visually glued.
+    m_headerRequestedOffset = bodyHOffset;
     headerScroller.ChangeView(bodyHOffset, nullptr, nullptr, true);
+}
+
+// Translation carries the band the rest of the way while the body pans on the compositor; it is 0 at rest.
+void TableView::StartHeaderScrollAnimation()
+{
+    auto const headerHost = m_headerHost.get();
+    auto const headerScroller = m_headerScroller.get();
+    auto const bodyScroller = m_bodyScroller.get();
+    if (m_headerScrollOffset || !headerHost || !headerScroller || !bodyScroller || headerScroller == bodyScroller)
+    {
+        return;
+    }
+
+    CancelColumnReorderDrag();
+    SyncHeaderScroller();
+    // ChangeView raises ViewChanging synchronously, and a handler can re-template or unload the TableView.
+    if (m_headerScrollOffset || m_headerHost.get() != headerHost || m_headerScroller.get() != headerScroller ||
+        m_bodyScroller.get() != bodyScroller)
+    {
+        return;
+    }
+
+    try
+    {
+        auto const bodyProperties = winrt::ElementCompositionPreview::GetScrollViewerManipulationPropertySet(bodyScroller);
+        auto const compositor = bodyProperties.Compositor();
+        auto offset = compositor.CreatePropertySet();
+        offset.InsertScalar(L"X", static_cast<float>(headerScroller.HorizontalOffset()));
+        auto const animation = compositor.CreateExpressionAnimation(L"Vector3(body.Translation.X + header.X, 0, 0)");
+        animation.SetReferenceParameter(L"body", bodyProperties);
+        animation.SetReferenceParameter(L"header", offset);
+        animation.Target(L"Translation");
+        headerHost.StartAnimation(animation);
+        m_headerScrollAnimation = animation;
+        m_headerScrollOffset = offset;
+        m_bodyManipulationProperties = bodyProperties;
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] Starting the header scroll animation failed.");
+    }
+}
+
+void TableView::UpdateHeaderScrollOffset()
+{
+    if (auto const headerScroller = m_headerScroller.get(); headerScroller && m_headerScrollOffset)
+    {
+        try
+        {
+            m_headerScrollOffset.InsertScalar(L"X", static_cast<float>(headerScroller.HorizontalOffset()));
+        }
+        catch (...)
+        {
+            StopHeaderScrollAnimation();
+        }
+    }
+}
+
+void TableView::StopHeaderScrollAnimation()
+{
+    if (auto const headerHost = m_headerHost.get(); headerHost && m_headerScrollAnimation)
+    {
+        // Unlike StopAnimation, setting Translation cancels without writing the last animated value back.
+        try { headerHost.Translation({ 0.0f, 0.0f, 0.0f }); } catch (...) {}
+    }
+    m_headerScrollAnimation = nullptr;
+    m_headerScrollOffset = nullptr;
+    m_bodyManipulationProperties = nullptr;
 }
 
 winrt::AutomationPeer TableView::OnCreateAutomationPeer()
@@ -1392,20 +1474,8 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
 
     try
     {
-        // The edited item is about to leave the control. Forced, because the data set is already gone
-        // by the time a handler could react, so the close cannot be vetoed. No-focus teardown: this is
-        // a dependency-property change callback, and moving focus from one re-enters the framework.
-        if (IsEditing())
-        {
-            TerminateEditWithoutVisualRestore(false /* insideLayoutPass */, true /* sourceReplaced */);
-        }
-
-        // The current cell belongs to the old data set. Left alone, CurrentItem keeps returning an item
-        // that is not in the new source, BeginEdit fails with no diagnostic, and the discarded item
-        // stays rooted by the tracker. WPF DataGrid likewise resets CurrentItem/CurrentCell here.
-        //
-        // Per-row begin-edit press state needs no reset: it is compared by item identity, so an entry
-        // left over from the previous data set can never match an item from the new one.
+        // The current cell belongs to the old data set; left alone, the discarded item stays rooted by
+        // the tracker. WPF DataGrid likewise resets CurrentItem/CurrentCell here.
         SetCurrentCell(nullptr, nullptr);
 
         // The column set changed; reset the shared cursor so first header entry does not skip an
@@ -1428,9 +1498,6 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
         // projection, so the reported sort state and the chevron go with it - otherwise they describe
         // an order the new rows are not in.
         ResetSortStateForNewItemsSource();
-        // Deferred reshapes target the discarded data set.
-        m_pendingEditReshapes.clear();
-        m_reshapesAfterEditCloses.clear();
         AdoptItemsSource();
         RefreshRowsPipeline();
     }
@@ -1460,6 +1527,7 @@ void TableView::OnHeadersVisibilityPropertyChanged(const winrt::DependencyProper
     {
         // Hidden headers are inactive; restore the tab stops stamped while they were hidden.
         RefreshHeaderTabStopsInternal();
+        SyncHeaderScroller();
     }
     InvalidateMeasure();
     QueueTerminalGridLineRefresh();
@@ -2081,13 +2149,7 @@ void TableView::AdoptItemsSource(bool reclaimActiveSource)
             }
         });
         AttachSourceTip(tableViewSource);
-        // Live reshape must not end the user's edit; DrainCoalescedEditReshape resumes it.
-        sourceImpl->SetLiveShapingHold([weakThis]()
-        {
-            auto strongThis = weakThis.get();
-            return strongThis && strongThis->IsEditing();
-        });
-        // CustomSortComparer ranks are frozen at header sort; re-place the edited row.
+        // CustomSortComparer ranks are frozen at header sort; re-place the changed row.
         sourceImpl->SetLiveItemChangedHook([weakThis](winrt::IInspectable const& item, bool reshapePending)
         {
             auto strongThis = weakThis.get();
@@ -2169,6 +2231,8 @@ void TableView::RefreshRowsPipeline()
     if (m_tableViewSourceRowMetadata != previousRowMetadata)
     {
         ++m_rowMetadataGeneration;
+        m_pendingGroupExpansionStates.clear();
+        m_groupAutomationElements.clear();
     }
 
     if (auto repeater = m_rowsRepeater.get())
@@ -2203,19 +2267,11 @@ void TableView::OnTableViewSourceProjectionChanged()
     // The repeater's focus rescue during recycling must not be mistaken for the user's position.
     SuppressBodyFocusTrackingForThisTurn();
 
-    // Capture first: RefreshRowsPipeline tears down realized rows synchronously, and
-    // TerminateEditWithoutVisualRestore can move focus before that.
+    // Capture first: RefreshRowsPipeline tears down realized rows synchronously.
     CaptureBodyFocusForReshape();
 
     // A shaping verb swapped the projected shape after we bound, so the cached view and row
     // metadata describe the previous projection. Re-read them and re-drive the rows.
-    if (IsEditing())
-    {
-        // The edited item may not exist in the new projection. Forced, for the same reason as an
-        // ItemsSource swap: the shape is already gone by the time a handler could veto it.
-        TerminateEditWithoutVisualRestore();
-    }
-
     RefreshRowsPipeline();
     QueueGroupExpansionRowRefresh();
 
@@ -2395,12 +2451,6 @@ void TableView::OnRowsSourceResetForFocus(
     SuppressBodyFocusTrackingForThisTurn();
 
     CaptureBodyFocusForReshape();
-
-    // Close the edit before the repeater recycles the editor's container for another record.
-    if (IsEditing())
-    {
-        TerminateEditWithoutVisualRestore();
-    }
 }
 
 void TableView::UpdateEmptyState()
@@ -2774,25 +2824,7 @@ void TableView::OnDensityPropertyChanged(const winrt::DependencyPropertyChangedE
     RefreshFrozenColumns();
 }
 
-// A column becoming read-only must close an edit open ON THAT COLUMN, for the same reason the
-// control-level IsReadOnly does: otherwise the user keeps an editor, and a committable value, on a
-// cell that now reports it cannot be edited. Uses the no-focus teardown because this arrives from a
-// dependency-property change callback, where moving focus re-enters focus/layout processing.
-void TableView::OnColumnIsReadOnlyChanged(winrt::TableViewColumn const& column)
-{
-    RefreshCellFocusLevelsInternal();
-    if (!column || !IsEditing())
-    {
-        return;
-    }
-
-    if (m_currentEditColumn.get() == column)
-    {
-        TerminateEditWithoutVisualRestore();
-    }
-}
-
-// Read-only state decides which cells are actionable, so the cell tab stops are restamped. A focused
+// Column state decides which cells are actionable, so the cell tab stops are restamped. A focused
 // cell that stopped being actionable hands focus to its row.
 void TableView::RefreshCellFocusLevelsInternal()
 {
@@ -2826,22 +2858,6 @@ void TableView::RefreshCellFocusLevelsInternal()
                     TVDiag::LogRetailF(L"[TableView] Moving focus off an inactive cell failed.");
                 }
             });
-    }
-}
-
-void TableView::OnIsReadOnlyPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
-{
-    RefreshCellFocusLevelsInternal();
-    // Turning the control read-only must close an open cell, or the user keeps an editor - and a
-    // committable value - on a control that now reports it cannot be edited. Forced, because
-    // read-only is a control-level statement a handler must not veto. Uses the no-focus teardown:
-    // this runs from a DP change callback, where moving focus re-enters focus/layout processing.
-    if (IsReadOnly())
-    {
-        if (IsEditing())
-        {
-            TerminateEditWithoutVisualRestore();
-        }
     }
 }
 
@@ -2923,32 +2939,6 @@ void TableView::OnRowElementClearing(
 {
     if (auto row = args.Element().try_as<winrt::TableViewRow>())
     {
-        // A recycled row is about to be re-bound to a different item; an edit left open would keep
-        // an editor over the new item, and the next commit would write into the wrong data object.
-        // ElementClearing runs inside the repeater's measure pass, so this must not restore the
-        // display visual.
-        if (row == m_currentEditRow.get())
-        {
-            if (!TerminateEditWithoutVisualRestore(true /* insideLayoutPass */))
-            {
-                // The teardown was refused - the only way that happens here is an edit still in the
-                // Beginning window, where app code (a BeginningEdit handler or the editing binding)
-                // mutated the collection and recycled the row underneath us. The row
-                // must not go back to the pool holding a live editor, so abandon it directly and
-                // make BeginEdit unwind instead of promoting to Editing.
-                winrt::get_self<TableViewRow>(row)->AbandonCellEdit();
-                m_abandonPendingBeginEdit = true;
-                ++m_editGeneration;
-                m_currentEditRow.set(nullptr);
-                m_currentEditItem.set(nullptr);
-                m_currentEditColumn.set(nullptr);
-                m_editUneditedValue.set(nullptr);
-
-                TVDiag::LogRetailF(
-                    L"[TableView] A row was recycled while an edit was still opening; the edit was abandoned.");
-            }
-        }
-
         auto const rowImpl = winrt::get_self<TableViewRow>(row);
         // No longer the drilled row; the cursor level and column survive for re-entry.
         if (auto const drilled = m_cellLevelRow.get(); drilled && IsSameObject(row, drilled))
@@ -3390,6 +3380,11 @@ void TableView::RebuildHeaders()
 
 void TableView::RebuildHeadersCore()
 {
+    // The reorder preview lives on the old header cells.
+    if (m_columnReorder && m_columnReorder->dragging)
+    {
+        QueueCancelColumnReorderDrag();
+    }
     m_headerSortSpaceArmedColumn = nullptr;
     auto const removedFocusColumn = m_headerFocusRemovedColumn.get();
     auto const fallbackFocusColumn = m_headerFocusFallbackColumn.get();
@@ -3498,8 +3493,21 @@ void TableView::RebuildHeadersCore()
     removingFocused = focusedAtTeardown && winrt::VisualTreeHelper::GetParent(focusedAtTeardown) != host;
     ReleaseHeaderCells(host);
     removingFocused = true;
+    std::vector<winrt::TableViewColumnHeader> discardedHeaders;
+    for (auto const& child : host.Children())
+    {
+        if (auto const header = child.try_as<winrt::TableViewColumnHeader>())
+        {
+            discardedHeaders.push_back(header);
+        }
+    }
     host.Children().Clear();
     removingFocused = false;
+    // A peer may outlive its header; detached, it can no longer act on the column.
+    for (auto const& header : discardedHeaders)
+    {
+        winrt::get_self<TableViewColumnHeader>(header)->SetOwnerInternal(nullptr, nullptr);
+    }
 
     m_rebuildingHeaders = true;
     auto const rebuildingGuard = wil::scope_exit([this]() noexcept { m_rebuildingHeaders = false; });
@@ -3568,8 +3576,8 @@ void TableView::RebuildHeadersCore()
                 header.Style(headerStyle);
             }
 
-            const bool headerIsResizable = CanUserResizeColumns() && column.CanResize();
-            const bool headerIsSortable = canUserSortColumns && column.CanSort();
+            const bool headerIsResizable = CanUserResizeColumns() && column.CanUserResize();
+            const bool headerIsSortable = canUserSortColumns && IsColumnUserSortableInternal(column);
             if (!styleSetsCornerRadius)
             {
                 AttachFocusCornerRadius(header);
@@ -3672,7 +3680,12 @@ void TableView::RebuildHeadersCore()
                     }
                     if (auto strongThis = weakThis.get())
                     {
-                        if (strongThis->ToggleSortDirection(column))
+                        // A press that became a reorder drag is not a click.
+                        if (strongThis->ConsumeColumnReorderTap())
+                        {
+                            args.Handled(true);
+                        }
+                        else if (strongThis->ToggleSortDirection(column))
                         {
                             args.Handled(true);
                         }
@@ -3901,26 +3914,7 @@ void TableView::OnCanUserSortColumnsPropertyChanged(const winrt::DependencyPrope
     if (!CanUserSortColumns())
     {
         CancelPendingSortRestore();
-        // A sort cannot run while an edit is opening, and must not close it once open; clear once no edit is open.
-        if (m_editState == EditState::Beginning)
-        {
-            QueueReshapeAfterEditCloses(TableViewTip::Operation::Sort, [this]()
-            {
-                // A source sort the app declared since the opt-out is newer: adopt it before clearing.
-                if (std::exchange(m_sortReconcileQueued, false))
-                {
-                    ReconcileSortStateWithSource();
-                }
-                if (!CanUserSortColumns())
-                {
-                    ClearSortInternal(false);
-                }
-            });
-        }
-        else
-        {
-            ClearSortInternal(false);
-        }
+        ClearSortInternal(false);
     }
 }
 
@@ -3934,26 +3928,8 @@ void TableView::OnColumnCanSortChanged(const winrt::TableViewColumn& column)
     // app's source sort keeps it: the app owns that axis.
     if (column && !column.CanSort() && column.SortDirection() != winrt::SortDirection::None && !IsSortLitOnlyByApp())
     {
-        if (m_editState == EditState::Beginning)
-        {
-            QueueReshapeAfterEditCloses(TableViewTip::Operation::Sort, [this, weakColumn = winrt::make_weak(column)]()
-            {
-                // A source sort the app declared since the opt-out is newer: adopt it before clearing.
-                if (std::exchange(m_sortReconcileQueued, false))
-                {
-                    ReconcileSortStateWithSource();
-                }
-                if (auto const optedOut = weakColumn.get(); optedOut && !optedOut.CanSort() && !IsSortLitOnlyByApp())
-                {
-                    SortByColumnInternal(optedOut, winrt::SortDirection::None, false, false);
-                }
-            });
-        }
-        else
-        {
-            // Bypasses the CanSort gate that just closed; the public methods keep refusing.
-            SortByColumnInternal(column, winrt::SortDirection::None, false, false);
-        }
+        // Bypasses the CanSort gate that just closed; the public methods keep refusing.
+        SortByColumnInternal(column, winrt::SortDirection::None, false, false);
     }
 }
 
@@ -3996,10 +3972,15 @@ void TableView::QueueRebuildHeaders()
 
     m_rebuildHeadersQueued = true;
     auto weakThis = get_weak();
-    if (!dispatcher.TryEnqueue([weakThis]()
+    if (!dispatcher.TryEnqueue([weakThis, generation = m_rebuildHeadersQueueGeneration]()
         {
             if (auto strongThis = weakThis.get())
             {
+                // A user reorder already ran this rebuild.
+                if (generation != strongThis->m_rebuildHeadersQueueGeneration)
+                {
+                    return;
+                }
                 strongThis->m_rebuildHeadersQueued = false;
                 try
                 {
@@ -4092,10 +4073,6 @@ void TableView::ReclaimItemsSource()
     }
 
     AdoptItemsSource(true /* reclaimActiveSource */);
-    if (!m_activeSourceReleased)
-    {
-        QueueDeferredEditReshapeDrain();
-    }
     // While drained, OnRowsRepeaterLoaded re-sources the repeater.
     if (!m_rowsSourceDrained)
     {
@@ -4117,6 +4094,7 @@ void TableView::OnTableViewUnloaded()
     m_xamlRootChangedRevoker.revoke();
     m_layoutRasterizationScale = 0.0;
     CancelColumnResizeDrag();
+    CancelColumnReorderDrag();
     m_headerSortSpaceArmedColumn = nullptr;
     IgnoreTipInitializationUnloadedBeforeRender();
     IgnoreTip(TableViewTip::IgnoreReason::Unloaded);
@@ -4202,8 +4180,13 @@ void TableView::OnTableViewUnloaded()
         }
     }
     m_bodyScrollerSizeChangedRevoker.revoke();
+    m_bodyManipulationStartedRevoker.revoke();
+    m_bodyManipulationCompletedRevoker.revoke();
+    m_bodyManipulating = false;
+    m_headerScrollerViewChangedRevoker.revoke();
     m_bodyScroller.set(nullptr);
     m_headerScroller.set(nullptr);
+    StopHeaderScrollAnimation();
 
     // Drop the ThemeSettings subscription and instance so a subsequent Loaded re-creates it against
     // the (possibly different) window's WindowId. IsHighContrast falls back to AccessibilitySettings
@@ -4342,7 +4325,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     double gripperWidth,
     const winrt::hstring& headerText)
 {
-    auto weakThis = get_weak();
+    // TableView is unsealed, so take the weak reference through the outer object, not get_weak() (cppwinrt #1431).
+    auto const weakThis = winrt::make_weak(static_cast<winrt::TableView>(*this));
     winrt::ResizeGripper gripperVisual;
     gripperVisual.DragOrientation(winrt::Orientation::Horizontal);
     // Pointer affordance only here: the header cell owns keyboard focus, and one tab stop per
@@ -4359,7 +4343,15 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
     // Deltas must be measured against the TableView: its frame does not move while a column
     // resizes, and unlike the XamlRoot it is below any scale an app applies above the control.
-    gripperVisual.ManipulationContainer(*this);
+    // Hand the TableView to each gesture through a weak capture. Storing it in the gripper's ManipulationContainer
+    // property kept the TableView alive, because the TableView owns the gripper through its header.
+    gripperVisual.ManipulationStarting([weakThis](auto const&, winrt::ManipulationStartingRoutedEventArgs const& args)
+    {
+        if (auto const table = weakThis.get())
+        {
+            args.Container(table);
+        }
+    });
 
     auto weakHeaderCell = winrt::make_weak(headerCell);
     gripperVisual.PointerEntered([weakHeaderCell](auto const&, auto const&)
@@ -4385,7 +4377,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     gripperVisual.DragStarted(
         [weakColumn, weakThis, state](winrt::IInspectable const& sender, winrt::IInspectable const&)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Before the guard below: a stale didWrite would revert to the previous drag's start width.
         state->didWrite = false;
@@ -4441,7 +4434,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
         }
 
         state->didDelta = true;
-        ApplyColumnResizeDrag(weakThis.get().get(), col, *state, vargs.TotalDelta());
+        auto const table = weakThis.get();
+        ApplyColumnResizeDrag(table ? winrt::get_self<TableView>(table) : nullptr, col, *state, vargs.TotalDelta());
     });
 
     // Canceled means the gesture was torn down rather than released (Escape, palm rejection, the
@@ -4449,7 +4443,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     gripperVisual.DragCompleted(
         [weakColumn, weakThis, weakHeaderCell, state](winrt::ResizeGripper const&, winrt::ResizeGripperDragCompletedEventArgs const& cargs)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Cleared first: reverting the width below can rebuild the headers, and a stale pointer
         // here would let Escape end a gesture that no longer exists.
@@ -4541,10 +4536,10 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
         if (isDoubleClick)
         {
-            auto const strongThis = weakThis.get();
-            if (auto const col = weakColumn.get(); strongThis && col)
+            auto const table = weakThis.get();
+            if (auto const col = weakColumn.get(); table && col)
             {
-                strongThis->AutoFitColumn(col);
+                winrt::get_self<TableView>(table)->AutoFitColumn(col);
             }
         }
     })),
@@ -4637,13 +4632,6 @@ bool TableView::AutoFitColumn(const winrt::TableViewColumn& column)
                 return;
             }
 
-            // An open editor is not the data's width; hold the column's current width for that row.
-            if (cell == rowImpl->GetEditingCellWrapper())
-            {
-                fitted = std::max(fitted, column.ActualWidth());
-                return;
-            }
-
             fitted = std::max(fitted, MeasureUnconstrainedWidth(cell));
         });
     }
@@ -4687,7 +4675,7 @@ bool TableView::IsColumnResizeAllowed(const winrt::TableViewColumn& column)
 {
     return column &&
         CanUserResizeColumns() &&
-        column.CanResize() &&
+        column.CanUserResize() &&
         column.Visibility() == winrt::Visibility::Visible &&
         winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this;
 }
@@ -4790,6 +4778,6 @@ void TableView::OnCanUserResizeColumnsPropertyChanged(const winrt::DependencyPro
         return;
     }
 
-    ExpireLockedColumnHolds();
+    // Gates user input only: resize holds and authored shares survive the toggle.
     RebuildHeaders();
 }

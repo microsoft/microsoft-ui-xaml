@@ -9,6 +9,7 @@
 #include "TableViewGroupHeader.h"
 #include "TableViewColumn.h"
 #include "TableViewColumnHeader.h"
+#include "TableViewColumnHeaderAutomationPeer.h"
 #include "TableViewToolTipHelpers.h"
 #include "GridCoordinateHelper.h"
 #include "ResourceAccessor.h"
@@ -27,14 +28,10 @@
 
 namespace
 {
-    bool IsKeyDown(winrt::VirtualKey key)
-    {
-        return (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(key) &
-            winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
-    }
+    using TableViewDetails::IsKeyDown;
 
     // Row cells carry the same column Tag as header cells, so finding a tagged ancestor is not
-    // enough: the walk must actually reach the header host, or a focused cell (an open editor,
+    // enough: the walk must actually reach the header host, or a focused cell (hosted cell content,
     // most visibly) would resolve to a column and let arrow keys resize it.
     // Returns the focused header cell in headerCell, so a caller that needs the cell does not have
     // to scan the header band again to find what this walk already passed through.
@@ -182,52 +179,28 @@ namespace
     void AnnounceColumnWidthOn(const winrt::IInspectable& announcer, const winrt::TableViewColumn& column)
     {
         auto const element = announcer.try_as<winrt::UIElement>();
-        if (!element || !column)
+        if (!column)
         {
             return;
         }
 
-        if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::Notification))
-        {
-            return;
-        }
-
-        auto peer = winrt::FrameworkElementAutomationPeer::FromElement(element);
-        if (!peer)
-        {
-            return;
-        }
-
-        winrt::hstring headerName = peer.GetName();
-        if (headerName.empty())
-        {
-            if (auto const stringable = column.Header().try_as<winrt::IStringable>())
+        RaiseTableViewNotification(element, winrt::AutomationNotificationKind::Other, [&element, &column]()
             {
-                headerName = stringable.ToString();
-            }
-        }
+                winrt::hstring headerName = winrt::FrameworkElementAutomationPeer::FromElement(element).GetName();
+                if (headerName.empty())
+                {
+                    if (auto const stringable = column.Header().try_as<winrt::IStringable>())
+                    {
+                        headerName = stringable.ToString();
+                    }
+                }
 
-        // Whole pixels: sub-pixel precision is noise in an announcement.
-        auto const width = TableViewDetails::FormatIntegerForCurrentCulture(static_cast<int32_t>(std::lround(column.ActualWidth())));
-
-        try
-        {
-            auto const format = ResourceAccessor::GetLocalizedStringResource(SR_TableViewColumnWidthChanged);
-            if (format.empty())
-            {
-                return;
-            }
-
-            peer.RaiseNotificationEvent(
-                winrt::AutomationNotificationKind::Other,
-                winrt::AutomationNotificationProcessing::MostRecent,
-                StringUtil::FormatString(format, headerName.c_str(), width.c_str()),
-                L"TableViewColumnWidthChangedActivityId");
-        }
-        catch (...)
-        {
-            // Best-effort UIA announcement; missing PRI/UIA must not cancel resize.
-        }
+                // Whole pixels: sub-pixel precision is noise in an announcement.
+                auto const width = TableViewDetails::FormatIntegerForCurrentCulture(static_cast<int32_t>(std::lround(column.ActualWidth())));
+                auto const format = ResourceAccessor::GetLocalizedStringResource(SR_TableViewColumnWidthChanged);
+                return format.empty() ? winrt::hstring{} : StringUtil::FormatString(format, headerName.c_str(), width.c_str());
+            },
+            L"TableViewColumnWidthChangedActivityId");
     }
 }
 
@@ -293,7 +266,7 @@ bool TableView::TryHandleHeaderColumnResizeKey(const winrt::KeyRoutedEventArgs& 
 
     winrt::FrameworkElement headerCell{ nullptr };
     auto const column = ResolveFocusedHeaderColumn(args.OriginalSource(), m_headerHost.get(), headerCell);
-    if (!column || !column.CanResize())
+    if (!column || !column.CanUserResize())
     {
         return false;
     }
@@ -315,6 +288,38 @@ bool TableView::TryHandleHeaderColumnResizeKey(const winrt::KeyRoutedEventArgs& 
     // raised from DragCompleted, which both input paths reach.
 
     args.Handled(true);
+    return true;
+}
+
+winrt::TableViewColumn TableView::HeaderColumnFromSource(const winrt::IInspectable& source, winrt::FrameworkElement& headerCell)
+{
+    return ResolveFocusedHeaderColumn(source, m_headerHost.get(), headerCell);
+}
+
+// Ctrl+Shift+Left/Right moves the focused header's column one position in reading order.
+bool TableView::TryHandleHeaderColumnReorderKey(const winrt::KeyRoutedEventArgs& args)
+{
+    const auto key = args.Key();
+    if (args.Handled() || (key != winrt::VirtualKey::Left && key != winrt::VirtualKey::Right) || !CanUserReorderColumns() ||
+        !IsKeyDown(winrt::VirtualKey::Control) || !IsKeyDown(winrt::VirtualKey::Shift) || IsKeyDown(winrt::VirtualKey::Menu))
+    {
+        return false;
+    }
+
+    winrt::FrameworkElement headerCell{ nullptr };
+    auto const column = ResolveFocusedHeaderColumn(args.OriginalSource(), m_headerHost.get(), headerCell);
+    if (!column)
+    {
+        return false;
+    }
+
+    // Consumed on every header, moved or not, so the chord never falls through to navigation.
+    args.Handled(true);
+    if (!m_columnReorder || !m_columnReorder->dragging)
+    {
+        const bool forward = (key == winrt::VirtualKey::Right) != (FlowDirection() == winrt::FlowDirection::RightToLeft);
+        TryReorderColumn(column, GetColumnReorderSlots(column, false /* fullRange */).own + (forward ? 1 : -1));
+    }
     return true;
 }
 
@@ -435,6 +440,7 @@ bool TableView::IsHeaderCellActionableInternal(const winrt::FrameworkElement& he
 
     // Resizable only while the gripper is available: a pinned column cannot be resized.
     if (IsColumnUserSortableInternal(column) || (IsColumnResizeAllowed(column) && !IsColumnResizePinned(column)) ||
+        CanUserMoveColumnInternal(column) ||
         column.HeaderContextFlyout() || ContextFlyout() || header.ContextFlyout() ||
         TableViewDetails::HasEffectiveToolTip(header))
     {
@@ -495,9 +501,8 @@ void TableView::OnTableGettingFocus(
         args.TryCancel();
         return;
     }
-    // Popup-aware so an editor's dropdown counts as inside; a focused Hyperlink stands in as its text
-    // host. Focus that was in this table and has left the live tree is XAML's rescue after a reset or
-    // editor teardown.
+    // Popup-aware so hosted content's dropdown counts as inside; a focused Hyperlink stands in as its text
+    // host. Focus that was in this table and has left the live tree is XAML's rescue after a reset.
     winrt::DependencyObject const selfObject = *this;
     auto oldFocus = args.OldFocusedElement();
     if (auto const textElement = oldFocus.try_as<winrt::Microsoft::UI::Xaml::Documents::TextElement>())
@@ -718,6 +723,20 @@ void TableView::RefreshHeaderTabStopsInternal()
         if (!actionable && header.FocusState() != winrt::FocusState::Unfocused)
         {
             focusedInactive = header;
+        }
+
+        // Movability is part of HelpText; only a peer a client already holds is notified.
+        auto const column = cell.Tag().try_as<winrt::TableViewColumn>();
+        const bool movable = column && CanUserMoveColumnInternal(column);
+        if (winrt::get_self<TableViewColumnHeader>(header)->ExchangeMovableInternal(movable) != movable &&
+            winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+        {
+            if (auto const peer = winrt::get_self<TableViewColumnHeader>(header)->GetExistingAutomationPeerInternal().try_as<winrt::TableViewColumnHeaderAutomationPeer>())
+            {
+                auto const peerImpl = winrt::get_self<TableViewColumnHeaderAutomationPeer>(peer);
+                peer.RaisePropertyChangedEvent(winrt::AutomationElementIdentifiers::HelpTextProperty(),
+                    winrt::box_value(peerImpl->HelpTextForInternal(!movable)), winrt::box_value(peerImpl->HelpTextForInternal(movable)));
+            }
         }
     }
 
@@ -941,13 +960,6 @@ bool TableView::FocusBodyEntryTarget(bool select, winrt::FocusState focusState)
     }
     return true;
 }
-// Editable means F2 opens an editor: a text column needs a Binding to generate one.
-bool TableView::IsColumnCellEditableInternal(const winrt::TableViewColumn& column)
-{
-    return column && !IsReadOnly() && !column.IsReadOnly() &&
-        (column.CellEditingTemplate() || (column.try_as<winrt::TableViewTextColumn>() && column.as<winrt::TableViewTextColumn>().Binding()));
-}
-
 // Records the focused header column into the shared cursor for body entry.
 void TableView::OnHeaderHostGotFocus(
     const winrt::IInspectable& /*sender*/,
@@ -1128,7 +1140,7 @@ winrt::TableViewColumn TableView::ResolveHeaderSortKeyTarget(const winrt::KeyRou
 
     winrt::FrameworkElement headerCell{ nullptr };
     auto const column = ResolveFocusedHeaderColumn(args.OriginalSource(), m_headerHost.get(), headerCell);
-    if (!column || !column.CanSort())
+    if (!IsColumnUserSortableInternal(column))
     {
         return nullptr;
     }
@@ -1343,46 +1355,23 @@ void TableView::OnPreviewKeyDownForNavigation(
     if ((args.Key() == winrt::Windows::System::VirtualKey::PageUp ||
             args.Key() == winrt::Windows::System::VirtualKey::PageDown) &&
         !args.Handled() &&
-        !IsFocusInsideEditingElement() &&
         IsFocusExactlyOnBodyItem())
     {
         args.Handled(true);
     }
 }
 
-// Shared by the Preview and bubbling navigation handlers so both agree on who owns a paging key.
-bool TableView::IsFocusInsideEditingElement() const
-{
-    if (!IsEditing())
-    {
-        return false;
-    }
-
-    auto const editingElement = CurrentEditingElement();
-    auto const root = XamlRoot();
-    if (!editingElement || !root)
-    {
-        return false;
-    }
-
-    // Popup-aware: an open ComboBox editor's dropdown items are not visual descendants of the editor.
-    return TableViewDetails::IsWithinElementPopupAware(winrt::FocusManager::GetFocusedElement(root), editingElement, root);
-}
-
 void TableView::OnKeyDownForNavigation(
     const winrt::IInspectable& /*sender*/,
     const winrt::KeyRoutedEventArgs& args)
 {
-    // While editing, let the editor own keys; otherwise PageUp/PageDown can recycle the edited row
-    // mid-edit. WPF DataGrid does the same.
-    if (IsFocusInsideEditingElement())
+    // Alt+Arrow cannot shadow the bare navigation arrows below.
+    if (TryHandleHeaderColumnResizeKey(args))
     {
         return;
     }
 
-    // After the editing guard so an open editor keeps its arrow keys; Alt+Arrow cannot shadow the
-    // bare navigation arrows below.
-    if (TryHandleHeaderColumnResizeKey(args))
+    if (TryHandleHeaderColumnReorderKey(args))
     {
         return;
     }
@@ -2110,7 +2099,11 @@ void TableView::CancelReshapeFocusRestore()
 // (a page PreviewKeyDown tunnels ahead of ours; a press-mode control inside the table bubbles first).
 void TableView::CancelReshapeFocusRestoreForUserInput()
 {
-    if (m_pendingReshapeFocusRow >= 0 && !m_reshapeFocusArmedThisTurn)
+    if (m_reshapeFocusArmedThisTurn)
+    {
+        return;
+    }
+    if (m_pendingReshapeFocusRow >= 0)
     {
         CancelReshapeFocusRestore();
     }
@@ -2833,7 +2826,10 @@ void TableView::OnBodyBringIntoViewRequested(const winrt::BringIntoViewRequested
         // the request arrives for a container focus has already left, whose position may now be
         // a recycled or estimated one; honoring it scrolled the body back to the top.
         const auto requested = args.TargetRect();
-        const bool focusPadded = requested.Y < 0.0f || requested.Y + requested.Height > target.ActualHeight();
+        // Sub-pixel layout rounding of the rect must not read as focus padding.
+        constexpr double c_layoutRoundingTolerance = 0.5;
+        const bool focusPadded = requested.Y < -c_layoutRoundingTolerance ||
+            requested.Y + requested.Height > target.ActualHeight() + c_layoutRoundingTolerance;
         if (focusPadded && !IsBodyFocusInContainer(bodyItem))
         {
             args.Handled(true);
@@ -3255,15 +3251,12 @@ void TableView::OnRowCellFocusChanged(winrt::TableViewRow const& row, winrt::Dep
 
     ArmCellLevelRowInternal(row);
 
-    if (!IsEditing())
+    if (auto const column = rowImpl->GetCellOwningColumn(focusedCell))
     {
-        if (auto const column = rowImpl->GetCellOwningColumn(focusedCell))
+        winrt::IInspectable item{ nullptr };
+        if (rowIndex >= 0 && TryGetItemAtRowIndex(rowIndex, item) && item)
         {
-            winrt::IInspectable item{ nullptr };
-            if (rowIndex >= 0 && TryGetItemAtRowIndex(rowIndex, item) && item)
-            {
-                SetCurrentCell(item, column);
-            }
+            SetCurrentCell(item, column);
         }
     }
 }
@@ -3566,7 +3559,6 @@ bool TableView::TryHandleCellInteractionEnterKey(const winrt::KeyRoutedEventArgs
 {
     if (args.Handled() ||
         args.Key() != winrt::Windows::System::VirtualKey::Enter ||
-        IsEditing() ||
         IsKeyDown(winrt::VirtualKey::Menu) ||
         IsKeyDown(winrt::VirtualKey::Control) ||
         IsKeyDown(winrt::VirtualKey::Shift))
@@ -3587,8 +3579,7 @@ bool TableView::TryHandleCellInteractionEnterKey(const winrt::KeyRoutedEventArgs
         return false;
     }
 
-    // Enter reaches focusable display content, not the editor: F2 owns editing, while template
-    // columns need Enter to reach controls such as ComboBox/CheckBox inside the single tab stop.
+    // Template columns need Enter to reach controls such as ComboBox/CheckBox inside the single tab stop.
     auto const cell = winrt::get_self<TableViewRow>(row)->GetVisibleCellInternal(columnIndex);
     auto const cellElement = cell.try_as<winrt::FrameworkElement>();
     if (!cellElement)
@@ -3615,7 +3606,6 @@ bool TableView::TryHandleCellInteractionNavigationKey(const winrt::KeyRoutedEven
 {
     if (args.Handled() ||
         !m_cellInteractionActive ||
-        IsEditing() ||
         IsKeyDown(winrt::VirtualKey::Menu) ||
         IsKeyDown(winrt::VirtualKey::Control))
     {
@@ -3682,8 +3672,7 @@ bool TableView::TryHandleCellInteractionEscapeKey(const winrt::KeyRoutedEventArg
 {
     if (args.Handled() ||
         args.Key() != winrt::Windows::System::VirtualKey::Escape ||
-        !m_cellInteractionActive ||
-        IsEditing())
+        !m_cellInteractionActive)
     {
         return false;
     }
@@ -3918,7 +3907,7 @@ bool TableView::ScrollBodyHorizontallyInternal(bool forward, bool toEdge, winrt:
     // A focused non-frozen element stays in view: an edge scroll stops short, and a step is refused.
     auto const element = keepInView.try_as<winrt::FrameworkElement>();
     auto const column = element ? element.Tag().try_as<winrt::TableViewColumn>() : nullptr;
-    if (element && !(column && column.FrozenEdge() != winrt::TableViewFrozenEdge::None))
+    if (element && !(column && column.FrozenEdge() == winrt::TableViewFrozenEdge::Leading))
     {
         auto const bounds = element.TransformToVisual(scroller).TransformBounds({ 0.0f, 0.0f, static_cast<float>(element.ActualWidth()), 0.0f });
         const double left = offset + bounds.X;
