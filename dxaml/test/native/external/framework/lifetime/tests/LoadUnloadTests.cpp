@@ -611,6 +611,64 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void LoadUnloadTests::VerifyUnloaded2SubscriptionAfterDetach()
+        {
+            TestCleanupWrapper cleanup;
+            auto root = CreateLifecycleTestRoot();
+            xaml_controls::Border^ child = nullptr;
+            auto unloadedRegistration = CreateSafeEventRegistration(xaml_controls::Border, Unloaded2);
+            int unloadedCount = 0;
+
+            RunOnUIThread([&]()
+            {
+                child = ref new xaml_controls::Border();
+                root->Children->Append(child);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                root->Children->Clear();
+                VERIFY_IS_FALSE(child->IsLoaded2);
+                unloadedRegistration.Attach(child, [&]()
+                {
+                    // Unloaded2 handler
+                    VERIFY_IS_FALSE(child->IsLoaded2);
+                    ++unloadedCount;
+                });
+                VERIFY_ARE_EQUAL(0, unloadedCount);
+            }, [&]()
+            {
+                // verify
+                VERIFY_ARE_EQUAL(0, unloadedCount);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                VERIFY_ARE_EQUAL(0, unloadedCount);
+                root->Children->Append(child);
+                VERIFY_IS_TRUE(child->IsLoaded2);
+            }, [&]()
+            {
+                // verify
+                VERIFY_ARE_EQUAL(0, unloadedCount);
+            });
+
+            VerifyOnNextRendering([&]()
+            {
+                // action
+                root->Children->Clear();
+                VERIFY_ARE_EQUAL(0, unloadedCount);
+            }, [&]()
+            {
+                // verify
+                VERIFY_ARE_EQUAL(1, unloadedCount);
+            });
+        }
+
         void LoadUnloadTests::VerifyLoaded2Unloaded2ForSameFrameAttachAndDetach()
         {
             TestCleanupWrapper cleanup;

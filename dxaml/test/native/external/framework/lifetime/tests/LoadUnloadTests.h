@@ -51,6 +51,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TEST_METHOD(VerifyLoaded2SubscriptionAfterAttach)
         TEST_METHOD(VerifyLoaded2SubscriptionAfterAttachAndDetach)
         TEST_METHOD(VerifyLoaded2SubscriptionAfterDeliveryDoesNotReplay)
+        TEST_METHOD(VerifyUnloaded2SubscriptionAfterDetach)
         TEST_METHOD(VerifyLoaded2Unloaded2ForSameFrameAttachAndDetach)
         TEST_METHOD(VerifyLoaded2Unloaded2ForReparenting)
         TEST_METHOD(VerifyLoaded2Unloaded2FromHandlers)

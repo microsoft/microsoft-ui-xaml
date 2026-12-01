@@ -76,17 +76,22 @@ information and expanded template parts potentially available to handlers (colla
 run layout). `Unloaded2` should be fired at the same place as `Loaded2` to maintain relative event order. An element can
 enter the tree and leave it in the same tick, in which case it must get `Loaded2` before `Unloaded2`.
 
+`Loaded2` has a use case that requires an event handler to be called even if it's attached _after_ the element enters
+the tree. Controls can subscribe to `Loaded2` on their template parts during `OnApplyTemplate` (to wait for those parts
+to apply their own templates), after those parts have already entered the tree. Changing this ordering will break existing
+templating scenarios that need to walk up the live tree, such as ancestor lookups or resource lookups. Instead, we allow
+handlers that subscribed between when the element enters the tree and when the event dispatches during the tick to still
+get a `Loaded2` event. Leaving before dispatch does not cancel the pending `Loaded2` event, but will generate a matching
+`Unloaded2` event. `Unloaded2` has no special behaviors because it has no scenarios requiring them. Subscribing to
+`Unloaded2` after the element leaves the tree does not guarantee that the handler will be called (until the element
+re-enters and leaves the live tree again).
+
 ## Differences with Loaded / Unloaded
 
 `Loaded2` is mostly identical to `Loaded`, except apps can now see a `Loaded2` event when there was no `Loaded` event
 before. If an element enters and leaves the tree in the same tick, the act of leaving the tree disables event handlers
 and cancels any pending `Loaded` events that are going to be raised. We don't do that for `Loaded2`. If an element
 enters and leaves the tree in the same tick, the app will get a `Loaded2` event followed by an `Unloaded2` event.
-
-`Loaded2` selects its handlers when the event is dispatched. Since the event is _delayed_ synchronous, this lets callers
-subscribe between entering the tree and when the event is dispatched during the tick and still get a `Loaded2` event. This behavior supports controls
-subscribing to `Loaded2` on template parts during `OnApplyTemplate`, after those parts have already entered the tree.
-Leaving before dispatch does not cancel the pending `Loaded2` event, but will generate a matching `Unloaded2` event.
 
 `Unloaded2` differs from `Unloaded` in its timing. `Unloaded` is an asynchronous event that's queued by an element
 leaving the tree and can be raised at some later time after the tick is done. This creates problems when an element
@@ -135,7 +140,7 @@ Reparent an entire subtree. U2 and L2 should be raised on the subtree root as we
 Attach an element without L2 handlers, then subscribe before dispatch. L2 should be raised, including if the element
 leaves before delivery. Subscribe after the attachment's delivery checkpoint. No L2 should be replayed; a subsequent
 tree entry should raise L2.
-Detach the element, then subscribe to U2. Should an event be raised?
+Detach the element without a U2 subscriber, then subscribe to U2. An event shouldn't be raised.
 L2 handler triggers layout work that attaches another element. That element should raise L2 in the same frame.
 Close a Popup. U2 on the popup child should be raised after transition completes. Reopen the popup from that U2 handler.
 L2 should be raised on the child.
