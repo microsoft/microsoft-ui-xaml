@@ -443,6 +443,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             IdleSynchronizer.Wait();
         }
 
+        // Scenario: a 30-item ItemsRepeater in a ScrollPresenter whose cache buffer has stopped growing at the layout
+        //           extent, zoomed out to 0.5 without animation.
+        // Expected: every realized item is a scroll anchor candidate after the zoom, including items realized for it.
+        // A failure means: after a zoom, scroll anchoring ignores the repeater's items until unrelated layout work.
+        [TestMethod]
+        [TestProperty("Description", "Verifies realized items are scroll anchor candidates after a non-animated zoom-out.")]
+        public void RealizedItemsAreScrollAnchorCandidatesAfterZoomOut()
+        {
+            const int itemCount = 30;
+            ScrollPresenter scrollPresenter = null;
+            ItemsRepeater repeater = null;
+            var zoomCompletedEvent = new AutoResetEvent(initialState: false);
+            var framesEvent = new ManualResetEvent(initialState: false);
+            int frames = 0;
+
+            // Waits enough frames for the cache buffer growth and any layout pass the repeater schedules after a change.
+            EventHandler<object> onRendering = (sender, args) =>
+            {
+                if (++frames == 60)
+                {
+                    framesEvent.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}' Height='40'/>
+                          </DataTemplate>")
+                };
+
+                scrollPresenter = new ScrollPresenter { Width = 400, Height = 400, Content = repeater };
+                scrollPresenter.ZoomCompleted += (sender, args) => zoomCompletedEvent.Set();
+                Content = scrollPresenter;
+                CompositionTarget.Rendering += onRendering;
+            });
+
+            if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                frames = 0;
+                framesEvent.Reset();
+                scrollPresenter.ZoomTo(0.5f, Vector2.Zero, new ScrollingZoomOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+            });
+
+            Verify.IsTrue(zoomCompletedEvent.WaitOne(DefaultWaitTimeInMS), "Zoom completed.");
+            if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                CompositionTarget.Rendering -= onRendering;
+                var realized = Enumerable.Range(0, itemCount).Select(i => repeater.TryGetElement(i)).Where(e => e != null).ToList();
+                Log.Comment($"Zoom factor {scrollPresenter.ZoomFactor}: {realized.Count} realized, {realized.Count(e => e.CanBeScrollAnchor)} anchor candidates.");
+                Verify.AreEqual(0.5f, scrollPresenter.ZoomFactor);
+                Verify.IsGreaterThan(realized.Count, 0);
+                Verify.IsTrue(realized.All(e => e.CanBeScrollAnchor), "Every realized item is a scroll anchor candidate.");
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         [TestMethod]
         public void CanBringIntoViewElements()
         {
