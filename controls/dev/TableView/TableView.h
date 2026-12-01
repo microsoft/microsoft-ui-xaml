@@ -974,8 +974,8 @@ private:
     void UpdateEmptyState();
     void UpdateItemsSourceCollectionChangedSubscription();
     void OnItemsSourceCollectionChanged(const winrt::IInspectable& sender, const winrt::IInspectable& args);
-    // A source change can reach a table the GC collected before its last release; its tracker_refs then name
-    // collected objects.
+    // A source change can reach a table the GC collected before its last release: still referenced natively, it
+    // resolves from a weak reference, but its tracker_refs and its event handlers' managed targets are collected.
     bool IsCollected() const { return m_self && !m_self.safe_get(); }
 
     winrt::event_token m_columnsVectorChangedToken{};
