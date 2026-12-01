@@ -917,8 +917,12 @@ namespace
         {
             auto const column = TryColumn();
             auto const row = column ? m_rowItem->TryRealizedRow() : nullptr;
-            auto const rowImpl = row ? winrt::get_self<TableViewRow>(row) : nullptr;
-            auto const cellsHost = rowImpl ? rowImpl->GetCellsHostPanelInternal() : nullptr;
+            if (!row)
+            {
+                return { nullptr, nullptr };
+            }
+            auto const rowImpl = winrt::get_self<TableViewRow>(row);
+            auto const cellsHost = rowImpl->GetCellsHostPanelInternal();
             if (!cellsHost)
             {
                 return { nullptr, nullptr };
