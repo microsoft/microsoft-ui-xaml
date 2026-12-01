@@ -5,12 +5,11 @@ if not "%winui_echo%" == "" @echo on
 setlocal enabledelayedexpansion enableextensions
 
 set _samplesFake=
-set _scriptArgs=%*
-if /i "%1"=="/fake" (
+if "%1"=="/fake" (
     set _samplesFake=1
-    set _scriptArgs=
-    for /f "tokens=1,* delims= " %%a in ("%*") do set _scriptArgs=%%b
+    shift
 )
+set _scriptArgs=%*
 
 REM This script uses the VS16.8 build tools installed with the repository, or if running in 16.8 command prompt
 REM will just use that
@@ -53,8 +52,8 @@ call :buildSamplesSolution %reporoot%\Samples\WinUIGallery\WinUIGallery.slnx /m 
 if ERRORLEVEL 1 goto:eof
 call :buildSamplesSolution %reporoot%\Samples\WinUIDesktop\NativeDX12DesktopSample.sln
 if ERRORLEVEL 1 goto:eof
-call :checkChartsSupport
-if defined _hasCharts (
+REM Match CI (WinUI-BuildSampleApps-Steps.yml): the WinUIDetails package pinned for public builds does not include Charts.
+if /i "%IsInternalWinUIBuild%"=="true" (
     call :buildSamplesSolution %reporoot%\Samples\ChartApp\ChartApp.sln
     if ERRORLEVEL 1 goto:eof
     call :buildSamplesSolution %reporoot%\Samples\ChartApp\ChartAppCsUnpackaged\ChartAppCsUnpackaged.csproj /t:Publish /p:PublishProfile=win-%BUILDPLATFORM%.pubxml
@@ -63,7 +62,7 @@ if defined _hasCharts (
     call :buildSamplesSolution %reporoot%\Samples\ChartApp\ChartAppCsPackaged\ChartAppCsPackaged.csproj /t:Publish /p:PublishProfile=win-%BUILDPLATFORM%.pubxml
     if ERRORLEVEL 1 goto:eof
 ) else (
-    echo Skipping ChartApp: Microsoft.UI.Xaml.Controls.Charts is not included in the configured WinUI/WinUIDetails package.
+    echo Skipping ChartApp: the WinUIDetails package pinned for public builds does not include Charts.
 )
 call :buildSamplesSolution %reporoot%\Samples\TableViewSampleApp\TableViewSampleApp.csproj
 if ERRORLEVEL 1 goto:eof
@@ -112,30 +111,3 @@ if ERRORLEVEL 1  (
 )
 
 goto:eof
-
-:checkChartsSupport
-set _hasCharts=
-if /i "%MUXFinalRelease%"=="true" exit /b 0
-set "_msbuildProbe=msbuild "%reporoot%\Samples\ChartApp\ChartAppCsUnpackaged\ChartAppCsUnpackaged.csproj" /nologo %_scriptArgs%"
-set _winUIVersion=
-for /f "usebackq delims=" %%i in (`%%_msbuildProbe%% /getProperty:WinUIVersion 2^>nul ^|^| echo __ERR__`) do set "_winUIVersion=%%i"
-if "!_winUIVersion!"=="__ERR__" set _winUIVersion=
-set _winUIPkgDir=
-if defined _winUIVersion (
-    if exist "%reporoot%\packages\Microsoft.WindowsAppSDK.WinUI.!_winUIVersion!" (
-        set "_winUIPkgDir=%reporoot%\packages\Microsoft.WindowsAppSDK.WinUI.!_winUIVersion!"
-    ) else if exist "%reporoot%\packages\microsoft.windowsappsdk.winui\!_winUIVersion!" (
-        set "_winUIPkgDir=%reporoot%\packages\microsoft.windowsappsdk.winui\!_winUIVersion!"
-    )
-)
-if defined _winUIPkgDir (
-    if exist "!_winUIPkgDir!\runtimes-framework\win-%BUILDPLATFORM%\native\Microsoft.UI.Xaml.Controls.Charts.dll" set _hasCharts=1
-    exit /b 0
-)
-set _winUIDetailsLibPath=
-for /f "usebackq delims=" %%i in (`%%_msbuildProbe%% /getProperty:WinUIDetailsLibPath 2^>nul ^|^| echo __ERR__`) do set "_winUIDetailsLibPath=%%i"
-if "!_winUIDetailsLibPath!"=="__ERR__" set _winUIDetailsLibPath=
-if defined _winUIDetailsLibPath (
-    if exist "!_winUIDetailsLibPath!\Microsoft.UI.Xaml.Controls.Charts.winmd" set _hasCharts=1
-)
-exit /b 0
