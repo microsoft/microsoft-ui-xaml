@@ -5,7 +5,7 @@
 //      Hierarchy in a CollectionView (ICollectionViewHierarchy): a tree built from a flat source by key and parent key
 //      (PropertyHierarchyDescription), sorted per sibling list and filtered with the ancestors of matches kept as
 //      context. The view's own list is every kept node in pre-order. See
-//      docs\design-notes\CollectionViewSourceShaping-POC.md.
+//      docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
 #include "VectorCollectionView_HierarchyInternal.h"

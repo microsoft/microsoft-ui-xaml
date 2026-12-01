@@ -804,10 +804,10 @@ an `ICollectionViewNode` (`Item`, `Key`, `Parent`, `Children`, `IsContext`, `Has
 | Keys | Read once per item with the view's property path reader. Typed: `Int32` 5 ≠ `Int64` 5, strings ordinal, `Guid` by value, other objects by identity. A null or empty parent key, or one no item has, makes a root. |
 | Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsContext`. The key index covers the unfiltered source, so a filtered-out parent never orphans its children. |
 | Sort | `SortDescriptions`/`CustomSort` order every sibling list, roots included; ties in source order. |
-| Grouping | Not with a hierarchy (V1). The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. |
+| Grouping | Not with a hierarchy. The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. |
 | The view's list | Every kept node, depth first (pre-order), context nodes included; read-only. |
 | Source changes | Add, Remove and Replace update the tree in place: a node and its subtree move as one; a removed parent's children become roots and are adopted again when the key returns. A Replace with the same keys updates in place; a same-object Replace raises `ItemChanged` on the flat list (a refresh, as a flat view does). Changes are published per vector (node lists first, then the flat list; a node arrives with its subtree complete). Over 64 rows of one change, the flat list raises one `Reset`. A node whose parent changes (orphaned or adopted) raises `PropertyChanged("Parent")`. |
-| Live shaping | A live sort moves the node (with its subtree) among its siblings; a live filter change brings context ancestors in or out. Key changes are seen on `Replace`/`Refresh()`, not live (V1). |
+| Live shaping | A live sort moves the node (with its subtree) among its siblings; a live filter change brings context ancestors in or out. Key changes are seen on `Replace`/`Refresh()`, not live. |
 | Bad data | Never throws: a later duplicate key is a root that cannot be a parent, and its node's `Key` is null (only the owner reports the key, so a control that keys rows by `Key` never takes the duplicate for the owner); the member of a cycle that comes first in the source becomes a root. Logged once per recompute (binding debug output and a `CollectionViewHierarchyDataError` trace). A change that touches a duplicate owner or a cycle recomputes. |
 | Recompute | `Refresh()`, a rule or description change, or a source `Reset`: one `Reset` on the flat list and on `CollectionNodes`; node objects are new. The old nodes are inert: each is detached first (`HasChildren` false, `Parent` null, without `PropertyChanged`), then its `Children` list empties and raises a `Reset` (after the roots' `Reset`, so a consumer that rebuilt from the new roots has already let go of them). `CollectionNodes` is one object for the view's lifetime (null while flat), and `PropertyChanged("CollectionNodes")` precedes the `Reset` when the hierarchy is turned on or off. |
 
@@ -847,8 +847,7 @@ rows and one-Reset splices these were 705 / 3,663, 197 / 968 and 341 / 1,629 ms.
 
 Flat and grouped tables pay nothing for the tree: `VerifyFlatAndGroupedTablesNeverRestampTreeState` asserts they never
 restamp tree state (a `TableViewTestHooks` counter), and `BenchFlatAndGroupedPrepare` (Ignore; 10k rows, settled load and
-scroll step, flat and grouped) is the timing baseline. Its numbers against the base (`b5a535696`) are pending the next
-benchmark run.
+scroll step, flat and grouped) is the timing baseline.
 
 ### One engine: every ItemsSource goes through a view
 
@@ -1060,20 +1059,20 @@ The expected effect is stated; the benchmarks that measure it are `BenchIncremen
   (`microsoft.ui.xaml.collectionviewnoderows-private.idl`) are not for third parties and are not in the SDK. Change the
   IIDs on any change to them or to `CollectionViewNodeRow`. TableView keeps its per-node path for a list that does not
   answer them (an app's view) or that does not take its handler, so the interface can be withdrawn without breaking it.
-- **Stable XBF indexes across the PR stack.** The hierarchy types and properties take stable XBF indexes 989/990 and
-  2492–2494, appended after the base PR's. They are append-only and persist in app `.xbf`: on a rebase onto a `main`
-  where another change took those values, they must be appended again after the new last index (regenerate, then
+- **Stable XBF indexes.** The hierarchy types and properties take stable XBF indexes 989/990 and
+  2492–2494, appended after the shaping API's. They are append-only and persist in app `.xbf`: if another change
+  takes those values first, they must be appended again after the new last index (regenerate, then
   check that no existing index moved), never renumbered.
 - **`HierarchyDescription` factory.** MIDL emits an empty composable factory (`IHierarchyDescriptionFactory`) for any
   unsealed runtime class, with or without `constructor_name` (as for `SetterBase`, `Transition`, `UIElement`). A
-  protected constructor added later goes into a new, versioned factory interface. Evidence (round B, W-11): MIDL
+  protected constructor added later goes into a new, versioned factory interface. Evidence: MIDL
   10.0.26100 on `unsealed runtimeclass Base { Int32 Value { get; }; }`, once with `[constructor_name("T.IBaseFactory")]`
   and once without, gives two winmds whose types (`IBase`, `IBaseFactory`, `Base`), interface lists, methods and
   attributes (`ComposableAttribute(T.IBaseFactory)`, the same factory GUID) are identical; the files differ only in
   the module MVID and the PE timestamp (17 bytes). Dropping `constructor_name` would change nothing.
 - **Shaping QIs and the feature gate.** The view's `ICollectionViewHierarchy` QI, the hierarchy/grouping exclusivity
   checks and the TableView tree path require `Feature_ExperimentalApi`. The `ICollectionViewShaping` and live-shaping
-  QIs are #12654's and stay as that PR has them (R-9).
+  QIs belong to the shaping API and keep its gating (see "Dependency on the experimental CVS shaping API").
 - **Telemetry registration.** The tree adds TableView feature bit `1 << 6` (`Hierarchy`; `1 << 4` stays retired),
   TiP reason 26 (`hierarchy_expansion_failed`) and measure 64745039 (`TableViewTreeExpansionTest`); the operation
   test's data version is 2 for the new reason. Before this ships: register the measure and reason with TiP, and make

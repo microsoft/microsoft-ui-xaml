@@ -236,7 +236,7 @@ Group order follows the view. Filtering runs first, and an emptied group disappe
 
 **Toggle.** The whole group band is the toggle target. Re-publishing destroys the realized header, so `TableView` queues the expansion by identity with a generation stamp, and restores focus by identity so a collapse does not drop focus to the top. A header's `Content` is a `TableViewGroupInfo` updated in place.
 
-**Hierarchy.** TableView shows no tree rows; hierarchy is a separate change, in the `CollectionViewSource` view.
+**Hierarchy.** TableView has no hierarchy of its own: it shows the tree of a view whose `CollectionViewSource.HierarchyDescription` builds one (see "Hierarchy" in `docs/design-notes/CollectionViewSourceShaping.md`).
 
 **Live shaping.** TableView turns none on; an app turns it on in its `CollectionViewSource` (`IsLiveSortingRequested`, ...) and the view moves the rows. Otherwise keys are read on a reshape (`Refresh()` on the view or a collection change). Collection changes must be raised on the UI thread.
 
@@ -515,7 +515,7 @@ Every event also carries `SchemaVersion`.
 |---|---|
 | `IsFirstLoad` | True for the instance's first loaded session |
 | `ContentShown` | Across the instance's loads: 0 nothing yet; 1 a row or group header was shown; 2 no row was shown and a sample saw a source with no data rows |
-| `EnabledFeatures`, `UsedFeatures` | Sorting 1, filtering 4, grouping 8 (2 was editing, 16 hierarchy and 32 live shaping; retired, not reused) |
+| `EnabledFeatures`, `UsedFeatures` | Sorting 1, filtering 4, grouping 8, hierarchy 64 (2 was editing, 16 key-path hierarchy and 32 live shaping; retired, not reused) |
 | `SourceRowsBucket` | Rows before the filter: every source row |
 | `DataRowsBucket` | Data rows after the filter, without group headers and whatever is expanded |
 | `PeakRealizedRowsBucket` | Containers the rows repeater has created since the template was applied. It creates one only when none is free and keeps them across loads, so this is the most rows realized at once, plus the most group headers, over the instance's loads |

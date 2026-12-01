@@ -35,10 +35,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class TableViewHierarchyTests : TableViewApiTestBase
     {
-        // PENDING DECISION (not implemented): L01 SelectionSurvivesSameKeyReplace.
-        // Flat sources do not re-anchor selection to a re-created item (VerifySelectionIsNotReanchoredAcrossItemRecreation),
-        // but hierarchical sources re-anchor by node key. Add this test once the contract is documented or aligned.
-
         private const string Roots = "Ada1+ Eve1+ Gus1";
         private const string AdaBenExpanded = "Ada1- Ben2- Dan3 Cy2 Eve1+ Gus1";
         private const string FullTree = "Ada1- Ben2- Dan3 Cy2 Eve1- Fay2 Gus1";
