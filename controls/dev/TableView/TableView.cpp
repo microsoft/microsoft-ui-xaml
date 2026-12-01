@@ -552,6 +552,11 @@ TableView::TableView()
 
     SetDefaultStyleKey(this);
 
+    if (!ShouldFallbackToComPointers())
+    {
+        m_reachabilityProbe.set(winrt::Microsoft::UI::Xaml::Controls::RowDefinition{});
+    }
+
     // Construction is only a setup heuristic; equivalent resources or custom templates are valid.
     static thread_local bool s_reportedMissingResources{ false };
     if (!TabularControlsResources::HasBeenCreatedOnCurrentThread() && !s_reportedMissingResources)
@@ -860,11 +865,6 @@ void TableView::OnThemeSettingsChanged(
 void TableView::OnApplyTemplate()
 try
 {
-    if (!m_self && !ShouldFallbackToComPointers())
-    {
-        m_self.set(try_as<winrt::IInspectable>());
-    }
-
     m_headerSortSpaceArmedColumn = nullptr;
     IgnoreTip(TableViewTip::IgnoreReason::Retemplated);
     RevokeTipInitializationLayout();
@@ -2158,14 +2158,14 @@ void TableView::AdoptItemsSource(bool reclaimActiveSource)
         auto weakThis = get_weak();
         sourceImpl->SetProjectionChangedHandler([weakThis]()
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
             {
                 strongThis->OnTableViewSourceProjectionChanged();
             }
         });
         sourceImpl->SetShapingChangedHandler([weakThis](bool reorderOnly)
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
             {
                 strongThis->OnTableViewSourceShapingChanged(reorderOnly);
             }
@@ -2345,7 +2345,7 @@ void TableView::OnRowsSourceResetForHierarchy(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    if (IsCollected())
+    if (IsUnreachable())
     {
         return;
     }
@@ -2456,7 +2456,7 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
 
 void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
-    if (IsCollected())
+    if (IsUnreachable())
     {
         return;
     }
@@ -2489,7 +2489,7 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    if (IsCollected())
+    if (IsUnreachable())
     {
         return;
     }

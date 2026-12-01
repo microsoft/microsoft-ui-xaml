@@ -740,16 +740,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Scenario: scroll a long flat source, focus a realized row, then sort by the header and run a live tick.
-        // Expected: focus stays inside the TableView on a row, and the body is not scrolled back to the top. The offset
-        // itself moves: the reshape brings the focused row's new position into view, which can still be in progress here.
-        // A failure means: a rebuild over the same rows reset the scroll position or dropped focus out of the control.
+        // Expected: focus stays inside the TableView on the same item's row, that row is brought into the viewport at its
+        // new position, and the body is not scrolled back to the top.
+        // A failure means: a rebuild over the same rows reset the scroll position, dropped or moved focus, or left the
+        // focused row out of view.
         [TestMethod]
-        [TestProperty("Description", "Verifies a header sort and a live tick on a long scrolled flat source keep focus on a row and do not scroll back to the top.")]
-        public void VerifyFlatSortAndLiveTickKeepFocusWithoutScrollReset()
+        [TestProperty("Description", "Verifies a header sort and a live tick on a long scrolled flat source keep focus on the same item's row in the viewport and do not scroll back to the top.")]
+        public void VerifyFlatSortAndLiveTickKeepFocusInViewWithoutScrollReset()
         {
             var list = new ObservableCollection<LiveRow>(Enumerable.Range(0, 200).Select(i => new LiveRow { Id = i, Name = $"R{i:D3}", Score = i }));
             var tableView = Place(MakeSource(list, s => s.Sort(LiveByScore, SortDirection.Ascending), live: true));
             double offset = 0;
+            object focusedItem = null;
 
             RunOnUIThread.Execute(() => GetBodyScroller(tableView).ChangeView(null, 1000, null, true));
             SettleLayout(tableView);
@@ -760,16 +762,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsGreaterThan(offset, 0.0, "Precondition: the body scrolled.");
                 var row = GetRealizedRows(tableView).OrderBy(r => Math.Abs(r.ActualOffset.Y - offset)).First();
                 Verify.IsTrue(row.Focus(FocusState.Programmatic), "Precondition: a realized row takes focus.");
+                focusedItem = row.DataContext;
             });
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending), "Precondition: the Name column sorts."));
             SettleLayout(tableView);
-            VerifyFocusKeptWithoutScrollReset(tableView, "after the header sort");
+            VerifyFocusInViewWithoutScrollReset(tableView, focusedItem, "after the header sort");
 
             RunOnUIThread.Execute(() => Named(list, "R100").Name = "R100b");
             SettleLayout(tableView);
-            VerifyFocusKeptWithoutScrollReset(tableView, "after the live tick");
+            VerifyFocusInViewWithoutScrollReset(tableView, focusedItem, "after the live tick");
         }
 
         // Scenario: group a live flat source, ungroup it, then run a live tick.
@@ -832,13 +835,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        private static void VerifyFocusKeptWithoutScrollReset(TableView tableView, string when)
+        private static void VerifyFocusInViewWithoutScrollReset(TableView tableView, object focusedItem, string when)
         {
+            WaitForBodyScrollerIdle(tableView);
             RunOnUIThread.Execute(() =>
             {
                 var scroller = GetBodyScroller(tableView);
-                Log.Comment($"Vertical offset {when}: {scroller.VerticalOffset}.");
-                Verify.IsGreaterThan(scroller.VerticalOffset, 0.0, $"The body is not scrolled back to the top {when}.");
+                var offset = scroller.VerticalOffset;
+                Log.Comment($"Vertical offset {when}: {offset}.");
+                Verify.IsGreaterThan(offset, 0.0, $"The body is not scrolled back to the top {when}.");
 
                 var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
                 TableViewRow row = null;
@@ -850,8 +855,62 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 Verify.IsTrue(inTable, $"Focus stays inside the TableView {when}.");
                 Verify.IsNotNull(row, $"Focus is on a row {when}.");
-                Log.Comment($"Focused row top {when}: {row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y}.");
+                Verify.AreSame(focusedItem, row.DataContext, $"Focus stays on the same item's row {when}.");
+
+                var height = row.ActualHeight;
+                var top = row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                Log.Comment($"Focused row top {when}: {top}, height {height}, viewport {scroller.ViewportHeight}.");
+                Verify.IsTrue(top >= -0.5 && top + height <= scroller.ViewportHeight + 0.5, $"The focused row is in the viewport {when} (top {top}).");
+
+                // The row sits at its index, so the offset is the one that shows the item's new position.
+                var repeater = GetRowsRepeater(tableView);
+                var index = repeater.GetElementIndex(row);
+                var inRepeater = row.TransformToVisual(repeater).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                Verify.IsTrue(Math.Abs(inRepeater - index * height) < height / 2, $"The focused row is laid out at its index {index} {when} (at {inRepeater}).");
+                var expectedTop = inRepeater + repeater.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y + offset;
+                Verify.IsTrue(offset >= expectedTop + height - scroller.ViewportHeight - 0.5 && offset <= expectedTop + 0.5,
+                    $"The offset {offset} shows the row at {expectedTop} {when}.");
             });
+        }
+
+        // The reshape brings the focused row into view, which can still be scrolling after the dispatcher is idle: wait for
+        // a final (not intermediate) view change and a stable offset.
+        private static void WaitForBodyScrollerIdle(TableView tableView)
+        {
+            ScrollViewer scroller = null;
+            var intermediate = false;
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (s, e) => intermediate = e.IsIntermediate;
+            RunOnUIThread.Execute(() =>
+            {
+                scroller = GetBodyScroller(tableView);
+                scroller.ViewChanged += onViewChanged;
+            });
+            try
+            {
+                var last = double.NaN;
+                for (var poll = 0; poll < 50; poll++)
+                {
+                    IdleSynchronizer.Wait();
+                    var offset = 0.0;
+                    var busy = false;
+                    RunOnUIThread.Execute(() =>
+                    {
+                        offset = scroller.VerticalOffset;
+                        busy = intermediate;
+                    });
+                    if (!busy && offset == last)
+                    {
+                        return;
+                    }
+                    last = offset;
+                    global::System.Threading.Thread.Sleep(50);
+                }
+                Log.Warning("The body scroller did not settle.");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => scroller.ViewChanged -= onViewChanged);
+            }
         }
         // The repeater's ItemsSourceView, as its native IUnknown identity (a sender or a new projection can be a different
         // managed wrapper over the same object).

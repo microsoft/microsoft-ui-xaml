@@ -122,37 +122,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
-        // Scenario: a view's last reference is released on the finalizer thread, and the test hook takes a new reference
-        // to it while its delete is queued (as resolving a XAML weak reference to it can). The view is then released again.
-        // Expected: the revived view survives its queued delete, listens to the source again (raises the next change and
-        // tracks Count/GetAt), and is deleted once its new reference is released.
-        // A failure means: the queued delete freed a referenced view, the revived view stayed subscribed through weak
-        // references that can no longer resolve (stale Count, no events), or the revived view leaked.
+        // Scenario: a view that has read its Count is released on the finalizer thread; the source changes while its delete
+        // is queued, and the test hook then takes a new reference to it (as resolving a XAML weak reference to it can). The
+        // view is then released again.
+        // Expected: the revived view survives its queued delete, raises a Reset and reports the count the source has now
+        // (the change it missed while dying), listens to the source again (raises the next change and tracks Count/GetAt),
+        // and is deleted once its new reference is released.
+        // A failure means: the queued delete freed a referenced view, the revived view kept a stale count, stayed subscribed
+        // through weak references that can no longer resolve (no events), or leaked.
         [TestMethod]
-        [TestProperty("Description", "Verifies an ItemsSourceView revived while its off-thread delete is queued survives, raises source changes again, and is deleted when released again.")]
+        [TestProperty("Description", "Verifies an ItemsSourceView revived while its off-thread delete is queued survives, resets to the source's current count, raises source changes again, and is deleted when released again.")]
         public void VerifyItemsSourceViewRevivedWhileItsDeleteIsQueuedListensAgain()
         {
+            if (!PlatformConfiguration.IsDebugBuildConfiguration())
+            {
+                Log.Warning("The revival test hooks exist only in Debug builds.");
+                return;
+            }
+
             var collection = new SubscriberCountingCollection(Enumerable.Range(0, 10).Cast<object>());
             ItemsSourceView revived = null;
             var raised = 0;
+            var actions = new List<string>();
             NotifyCollectionChangedEventHandler handler = (s, e) => raised++;
+            NotifyCollectionChangedEventHandler recorder = (s, e) => actions.Add(e.Action.ToString());
 
             RunOnUIThread.Execute(() =>
             {
                 ReleaseOffThread(CreateRecordedView(collection));
+                collection.Add(10);
                 revived = MUXControlsTestHooks.ReviveRecordedItemsSourceView();
                 Verify.IsNotNull(revived, "Precondition: the hook revived the view.");
+                revived.CollectionChanged += recorder;
             });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
+                revived.CollectionChanged -= recorder;
+                Verify.AreEqual("Reset", string.Join(" ", actions), "The revived view raises a Reset for the change it missed.");
+                Verify.AreEqual(11, revived.Count, "The revived view reports the source's current count.");
                 Verify.AreEqual(1, collection.Subscribers, "The revived view still listens to the collection.");
                 revived.CollectionChanged += handler;
-                collection.Add(10);
+                collection.Add(11);
                 Verify.AreEqual(1, raised, "The revived view raises the change.");
-                Verify.AreEqual(11, revived.Count, "The revived view tracks the count.");
-                Verify.AreEqual(10, revived.GetAt(10), "The revived view reads the new item.");
+                Verify.AreEqual(12, revived.Count, "The revived view tracks the count.");
+                Verify.AreEqual(11, revived.GetAt(11), "The revived view reads the new item.");
                 revived.CollectionChanged -= handler;
             });
 
@@ -161,12 +176,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             // The view unsubscribes only in its destructor, so no subscriber left means it was deleted.
             RunOnUIThread.Execute(() => Verify.AreEqual(0, collection.Subscribers, "Released again, the view was deleted."));
+
+            // A recorded view whose delete already ran is forgotten, not handed out.
+            RunOnUIThread.Execute(() => ReleaseOffThread(CreateRecordedView(collection)));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, collection.Subscribers, "Precondition: the recorded view was deleted.");
+                Verify.IsNull(MUXControlsTestHooks.ReviveRecordedItemsSourceView(), "A deleted view is not revived.");
+            });
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static WeakReference CreateRecordedView(SubscriberCountingCollection collection)
         {
             var view = new ItemsSourceView(collection);
+            Verify.AreEqual(collection.Count, view.Count, "Precondition: the view read its count.");
             MUXControlsTestHooks.RecordItemsSourceViewForRevival(view);
             return new WeakReference(view);
         }

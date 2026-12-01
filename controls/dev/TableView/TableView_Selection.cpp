@@ -111,7 +111,7 @@ void TableView::EnsureSelectionModel()
         winrt::auto_revoke,
         [weakThis](winrt::SelectionModel const& sender, winrt::SelectionModelSelectionChangedEventArgs const& args)
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
             {
                 strongThis->OnSelectionModelSelectionChanged(sender, args);
             }
@@ -653,7 +653,7 @@ void TableView::OnSelectionSourceReset(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    if (IsCollected())
+    if (IsUnreachable())
     {
         return;
     }
@@ -692,7 +692,7 @@ void TableView::OnSelectionItemsSourceCollectionChanged(
     const winrt::IInspectable& /*sender*/,
     const winrt::IInspectable& /*args*/)
 {
-    if (IsCollected())
+    if (IsUnreachable())
     {
         return;
     }

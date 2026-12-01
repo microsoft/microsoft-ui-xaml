@@ -48,7 +48,6 @@ public:
     
 private:
     static MUXControlsTestHooks* s_testHooks;
-    static void* s_revivalTarget;
 
     static void EnsureHooks();
 

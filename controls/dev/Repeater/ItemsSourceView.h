@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include "ItemsSourceView.g.h"
 
 class ItemsSourceView :
@@ -39,7 +41,23 @@ public:
     // Called by ReferenceTracker when a reference taken while this view's delete was queued revives it.
     virtual void OnRevived() noexcept {}
 
+#if DBG
+    ~ItemsSourceView();
+
+    // MUXControlsTestHooks (Debug builds only): records a view without a reference, so a test can release it and take a new reference while
+    // its queued delete has not run. Deleting the view forgets it, so a later revive returns null instead of a freed view.
+    static void RecordForRevival(winrt::ItemsSourceView const& view) noexcept;
+    static winrt::ItemsSourceView ReviveRecorded() noexcept;
+#endif
+
+protected:
+    void InvalidateCachedSize() noexcept { m_cachedSize = -1; }
+
 private:
+#if DBG
+    static inline std::atomic<ItemsSourceView*> s_revivalTarget{};
+#endif
+
     event_source<winrt::NotifyCollectionChangedEventHandler> m_collectionChangedEventSource{ this };
     int m_cachedSize{ -1 };
 };

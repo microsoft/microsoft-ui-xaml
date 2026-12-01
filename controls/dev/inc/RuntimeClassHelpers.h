@@ -4,9 +4,12 @@
 #pragma once
 
 #include "tracker_ref.h"
-#include "MuxcTraceLogging.h"
 
 #include <winrt\Microsoft.UI.Xaml.h>
+
+// Defined in MuxcTraceLogging.cpp, so this header does not pull in the trace logging headers.
+void TraceReferenceTrackerQueuedDeleteRefused(char const* function) noexcept;
+void TraceReferenceTrackerQueuedDeleteLeaked(char const* function, uint32_t count) noexcept;
 
 // This type is a helper to make ReferenceTracker work with winrt::implements intead of a concrete implementation type
 template <typename D, typename WinRTClassType, template <typename, typename ...> class ImplT, typename ... I>
@@ -142,9 +145,10 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         // But the dtor for root_implements<> does one extra release, taking the refcount back down to zero again, so this
         // doesn't fix our problem.
         // C++/WinRT's NonDelegatingRelease stores 1 (the reference ~root_implements drops) before calling here, so with the
-        // safety ref the count is 2; DeleteQueuedInstance relies on that. An aggregated instance counts on its outer instead.
+        // safety ref the count is at least 2 (more if a raw-pointer AddRef raced in meanwhile); DeleteQueuedInstance relies
+        // on that. An aggregated instance counts on its outer instead.
         auto const count = self->AddRef();
-        MUX_ASSERT(self->outer() || count == 2);
+        MUX_ASSERT(self->outer() || count >= 2);
         DeleteInstanceOnUIThread(std::move(self));
     }
 
@@ -167,11 +171,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
                 })))
                 {
                     // The queue is shutting down. The instance is leaked rather than deleted off its thread.
-                    TraceLoggingWrite(
-                        g_hLoggingProvider,
-                        "ReferenceTrackerQueuedDeleteRefused" /* eventName */,
-                        TraceLoggingLevel(WINEVENT_LEVEL_WARNING),
-                        TraceLoggingString(__FUNCSIG__, "Function"));
+                    TraceReferenceTrackerQueuedDeleteRefused(__FUNCSIG__);
                 }
 
                 queued = true;
@@ -197,7 +197,8 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     // the count at 1 (the reference ~root_implements drops) + 1 (the safety ref), plus N for each reference taken since.
     // The delete happens at 2, as on the owning thread, so the AddRef/Release pairs that can run while members such as
     // m_inner are destroyed never reach 0. A revived object gets OnRevived(), if it has one, to redo what its own C++/WinRT
-    // weak references did before final_release (they stay dead). Limits: a composed instance (with an outer) is deleted
+    // weak references did before final_release (they stay dead). A tracker walk's transient AddRef can also read as a
+    // revival; that only costs an OnRevived and another queued delete. Limits: a composed instance (with an outer) is deleted
     // unconditionally as before, and a revived object's tracker_refs may name managed objects the GC already collected.
     static void DeleteQueuedInstance(D* instance) noexcept
     {
@@ -209,12 +210,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
             if (count < 2)
             {
                 // Not the state final_release left; leak rather than risk a second delete.
-                TraceLoggingWrite(
-                    g_hLoggingProvider,
-                    "ReferenceTrackerQueuedDeleteLeaked" /* eventName */,
-                    TraceLoggingLevel(WINEVENT_LEVEL_WARNING),
-                    TraceLoggingString(__FUNCSIG__, "Function"),
-                    TraceLoggingUInt32(count, "Count"));
+                TraceReferenceTrackerQueuedDeleteLeaked(__FUNCSIG__, count);
                 return;
             }
             if (count > 2)

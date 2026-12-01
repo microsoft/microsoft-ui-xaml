@@ -169,11 +169,26 @@ void InspectingDataSource::OnRevived() noexcept
     try
     {
         UnListenToCollectionChanges();
+        m_eventToken = {};
+
+        // The tracker_refs may name a source the GC collected while the view was dying; then it stays detached. Held
+        // here so the source stays alive while the view subscribes.
+        auto const vectorView = m_vectorView.safe_get();
+        auto const vector = m_vector.safe_get();
+        if (!vectorView && !vector)
+        {
+            return;
+        }
+
+        // Changes the source raised while the view was dying did not reach it.
+        InvalidateCachedSize();
         ListenToCollectionChanges();
+        OnItemsSourceChanged(winrt::NotifyCollectionChangedEventArgs(
+            winrt::NotifyCollectionChangedAction::Reset, nullptr, nullptr, -1, -1));
     }
     catch (...)
     {
-        // The source refused; the view keeps its last count.
+        // The source refused; the view stays detached.
     }
 }
 

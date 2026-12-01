@@ -491,7 +491,11 @@ void TableViewSource::OnProjectionRebuilt()
         // a flat rebuild no longer swaps the repeater's source; the rows' own Reset re-realizes it.
         auto flatView = m_itemsSourceView.get();
         auto const rows = m_engine->Rows();
-        MUX_ASSERT(rows);
+        if (!rows)
+        {
+            // As winrt::ItemsSourceView{ nullptr } did before the view was kept.
+            throw winrt::hresult_invalid_argument(L"Argument 'source' is null.");
+        }
         auto const rowsIdentity = winrt::get_abi(rows.as<winrt::Windows::Foundation::IUnknown>());
         if (!flatView || !m_flatViewRows || m_flatViewRows != rowsIdentity)
         {

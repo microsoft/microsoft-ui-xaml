@@ -5,19 +5,26 @@
 #include "common.h"
 #include "MUXControlsTestHooks.h"
 
-MUXControlsTestHooks* MUXControlsTestHooks::s_testHooks = nullptr;
-void* MUXControlsTestHooks::s_revivalTarget = nullptr;
+#if defined(REPEATER_INCLUDED) && DBG
+#include "ItemsSourceView.h"
+#endif
 
-void MUXControlsTestHooks::RecordItemsSourceViewForRevival(winrt::ItemsSourceView const& view)
+MUXControlsTestHooks* MUXControlsTestHooks::s_testHooks = nullptr;
+
+void MUXControlsTestHooks::RecordItemsSourceViewForRevival([[maybe_unused]] winrt::ItemsSourceView const& view)
 {
-    s_revivalTarget = winrt::get_abi(view);
+#if defined(REPEATER_INCLUDED) && DBG
+    ItemsSourceView::RecordForRevival(view);
+#endif
 }
 
 winrt::ItemsSourceView MUXControlsTestHooks::ReviveRecordedItemsSourceView()
 {
-    winrt::ItemsSourceView revived{ nullptr };
-    winrt::copy_from_abi(revived, std::exchange(s_revivalTarget, nullptr));
-    return revived;
+#if defined(REPEATER_INCLUDED) && DBG
+    return ItemsSourceView::ReviveRecorded();
+#else
+    return nullptr;
+#endif
 }
 
 void MUXControlsTestHooks::EnsureHooks()
