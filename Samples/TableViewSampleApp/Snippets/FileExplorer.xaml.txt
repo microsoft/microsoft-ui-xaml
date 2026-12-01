@@ -1,9 +1,12 @@
 <!-- The glyph is decorative (Raw); the name carries the row. -->
 <DataTemplate x:Key="FileNameTemplate" x:DataType="models:FileSystemEntry">
-    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,8,0">
-        <FontIcon Glyph="{x:Bind IconGlyph}" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
-        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-    </StackPanel>
+    <Grid>
+        <FontIcon Margin="{ThemeResource TableViewCellPaddingSmall}" HorizontalAlignment="Left"
+                  Glyph="{x:Bind IconGlyph}" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
+        <!-- Reserve the 14 px glyph plus its 8 px gap, independently of the text's density padding. -->
+        <TextBlock Margin="22,0,0,0" Padding="{ThemeResource TableViewCellTextPaddingSmall}"
+                   Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    </Grid>
 </DataTemplate>
 
 <tv:TableView
@@ -13,7 +16,7 @@
     SelectionMode="Single">
     <!-- Name, Type and Size sort by a folders-first key; Date modified sorts by the DateModified value,
          not its display text. -->
-    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource FileNameTemplate}" SortMemberPath="NameSortKey"/>
+    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource FileNameTemplate}" SortMemberPath="NameSortKey" CellToolTipBinding="{Binding Name}"/>
     <tv:TableViewColumn Header="Type" Width="140" SortMemberPath="TypeSortKey" DisplayMemberBinding="{Binding TypeDisplay}"/>
     <tv:TableViewColumn x:Name="DateModifiedColumn" Header="Date modified" Width="150" SortMemberPath="DateModified" DisplayMemberBinding="{Binding DateModifiedDisplay}"/>
     <tv:TableViewColumn Header="Size" Width="100" SortMemberPath="SizeSortKey" DisplayMemberBinding="{Binding SizeDisplay}"/>

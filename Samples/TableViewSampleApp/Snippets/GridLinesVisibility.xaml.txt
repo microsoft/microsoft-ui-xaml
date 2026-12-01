@@ -13,20 +13,17 @@
             <ControlTemplate TargetType="tv:TableViewColumnHeader">
                 <!-- CornerRadius is set only while keyboard-focused: a rounded root clips. -->
                 <Grid x:Name="PART_Root"
-                      Background="{TemplateBinding Background}"
+                      Background="Transparent"
                       CornerRadius="{TemplateBinding CornerRadius}">
                     <!-- State groups must sit on the template root. -->
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup x:Name="CommonStates">
                             <VisualState x:Name="Normal"/>
-                            <VisualState x:Name="PointerOver">
-                                <VisualState.Setters>
-                                    <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPointerOverBrush}"/>
-                                </VisualState.Setters>
-                            </VisualState>
+                            <VisualState x:Name="PointerOver"/>
                             <VisualState x:Name="Pressed">
                                 <VisualState.Setters>
-                                    <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
+                                    <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
+                                    <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPressedBrush}"/>
                                 </VisualState.Setters>
                             </VisualState>
                             <VisualState x:Name="Disabled">
@@ -35,50 +32,121 @@
                                 </VisualState.Setters>
                             </VisualState>
                         </VisualStateGroup>
+                        <VisualStateGroup x:Name="HeaderEdgeStates">
+                            <VisualState x:Name="InteriorHeader"/>
+                            <VisualState x:Name="LeftEdgeHeader">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_Background.CornerRadius" Value="{ThemeResource TableViewHeaderLeftCornerRadius}"/>
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="RightEdgeHeader">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_Background.CornerRadius" Value="{ThemeResource TableViewHeaderRightCornerRadius}"/>
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="SingleHeader">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_Background.CornerRadius" Value="{ThemeResource TableViewHeaderSingleCornerRadius}"/>
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
                         <VisualStateGroup x:Name="HighContrastStates">
                             <VisualState x:Name="HighContrastNormal"/>
+                            <VisualState x:Name="HighContrastSortable">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundSortableBrush}"/>
+                                    <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderSortableBrush}"/>
+                                    <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource SystemColorButtonTextColorBrush}"/>
+                                    <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
+                                </VisualState.Setters>
+                            </VisualState>
                             <VisualState x:Name="HighContrastPointerOver">
                                 <VisualState.Setters>
+                                    <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPointerOverBrush}"/>
+                                    <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPointerOverBrush}"/>
                                     <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPointerOverBrush}"/>
                                     <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                 </VisualState.Setters>
                             </VisualState>
                             <VisualState x:Name="HighContrastPressed">
                                 <VisualState.Setters>
+                                    <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
+                                    <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPressedBrush}"/>
                                     <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPressedBrush}"/>
                                     <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                 </VisualState.Setters>
                             </VisualState>
                         </VisualStateGroup>
                         <VisualStateGroup x:Name="SortStates">
+                            <VisualStateGroup.Transitions>
+                                <VisualTransition From="Unsorted" To="UnsortedSortAvailable" GeneratedDuration="0:0:0.083">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_SortIndicatorHost"
+                                                                       Storyboard.TargetProperty="Visibility"
+                                                                       Duration="0:0:0.083">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Visible"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualTransition>
+                                <VisualTransition From="UnsortedSortAvailable" To="Unsorted" GeneratedDuration="0:0:0.083">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_SortIndicatorHost"
+                                                                       Storyboard.TargetProperty="Visibility"
+                                                                       Duration="0:0:0.083">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Visible"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualTransition>
+                            </VisualStateGroup.Transitions>
                             <VisualState x:Name="Unsorted"/>
+                            <VisualState x:Name="UnsortedSortAvailable">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_SortIndicatorHost.Visibility" Value="Visible"/>
+                                    <Setter Target="PART_SortIndicatorHost.Opacity" Value="1"/>
+                                </VisualState.Setters>
+                            </VisualState>
                             <VisualState x:Name="SortAscending">
                                 <VisualState.Setters>
                                     <Setter Target="PART_SortIndicatorHost.Visibility" Value="Visible"/>
+                                    <Setter Target="PART_SortIndicatorHost.Opacity" Value="1"/>
                                 </VisualState.Setters>
                             </VisualState>
                             <VisualState x:Name="SortDescending">
                                 <VisualState.Setters>
                                     <Setter Target="PART_SortIndicatorHost.Visibility" Value="Visible"/>
+                                    <Setter Target="PART_SortIndicatorHost.Opacity" Value="1"/>
                                 </VisualState.Setters>
                             </VisualState>
                         </VisualStateGroup>
                     </VisualStateManager.VisualStateGroups>
+
+                    <!-- Extend the solid fill under the stroke to avoid a seam between them. -->
+                    <Border x:Name="PART_Background"
+                            Background="{TemplateBinding Background}"
+                            BackgroundSizing="OuterBorderEdge"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{ThemeResource TableViewHeaderInteractionBorderThickness}"
+                            IsHitTestVisible="False"
+                            AutomationProperties.AccessibilityView="Raw"/>
 
                     <ContentPresenter x:Name="PART_ContentPresenter"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                                       ContentTransitions="{TemplateBinding ContentTransitions}"
+                                      Foreground="{TemplateBinding Foreground}"
                                       Padding="{TemplateBinding Padding}"
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                       AutomationProperties.AccessibilityView="Raw"/>
 
                     <Border x:Name="PART_SortIndicatorHost"
+                            Margin="{TemplateBinding Padding}"
+                            Padding="4,0,0,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             IsHitTestVisible="False"
+                            Opacity="0"
                             Visibility="Collapsed"
                             AutomationProperties.AccessibilityView="Raw"/>
 

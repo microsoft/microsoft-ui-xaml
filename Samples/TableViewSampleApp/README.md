@@ -116,6 +116,28 @@ visible on purpose.
 The pages are code-behind on purpose (no view models): each one demonstrates TableView API calls,
 not app architecture.
 
+### Scenario template layout
+
+Task Manager, File Explorer and File properties use Compact density. Their custom templates apply
+`TableViewCellTextPaddingSmall` to the `TextBlock`, not to its container. Heat-map borders still fill
+the cell; values are right-aligned inside the padded text block. Names reserve space for a 14px glyph
+and an 8px gap separately, so the text receives its optical inset without shifting the glyph. The
+status template reserves its 12px glyph and existing 6px gap only when the glyph is visible. Text has a
+bounded layout slot so it can trim, with `CellToolTipBinding` exposing the full value; File properties
+wraps instead so rows can grow.
+
+These are density-specific templates, not automatic native text layout. If changing their tables
+to Standard or Comfortable, use the corresponding `TableViewCellPaddingMedium`/`Large` and
+`TableViewCellTextPaddingMedium`/`Large` resources together. Native `DisplayMemberBinding` cells also
+adjust their text padding for the rounded row-separator insets at runtime; a resource substitution
+alone does not guarantee identical baselines or descender clearance at every scale. Compare the same
+text (including descenders) in native and template cells at the target density, text scale, display
+scale and grid-line setting rather than adding compensating offsets.
+
+The Grid lines page's header override copies the current native header template, omitting only
+`PART_GridLine`. Keep its background, edge, high-contrast and sort-availability states, content
+padding and sort-indicator reserve in sync with `controls\dev\TableView\TableView.xaml`.
+
 ## Context menus
 
 The **Context menus** page (`ContextMenus`) demonstrates per-column cell/header
