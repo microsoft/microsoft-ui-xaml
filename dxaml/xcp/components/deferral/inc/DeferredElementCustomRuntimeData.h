@@ -32,6 +32,10 @@ public:
     const std::vector<std::pair<std::shared_ptr<XamlProperty>, CValue>>& GetNonDeferredProperties() const { return m_nonDeferredProperties; }
     bool Realize() const { return m_realize; }
 
+    _Check_return_ HRESULT HasConnectionId(
+        _In_ XamlBinaryFormatSubReader2* reader,
+        _Out_ bool* hasConnectionId) const override;
+
     // CustomWriterRuntimeData Serialization/Deserialization
     _Check_return_ HRESULT ToString(
         _In_ bool verboseData,

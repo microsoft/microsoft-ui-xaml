@@ -13,6 +13,15 @@
 #include <CValue.h>
 #include <XbfVersioning.h>
 #include <XStringBuilder.h>
+#include <XamlBinaryFormatSubReader2.h>
+
+_Check_return_ HRESULT VisualStateGroupCollectionCustomRuntimeData::HasConnectionId(
+    _In_ XamlBinaryFormatSubReader2* reader,
+    _Out_ bool* hasConnectionId) const
+{
+    IFC_RETURN(reader->HasConnectionId(GetEntireGroupCollectionToken().GetIndex(), hasConnectionId));
+    return S_OK;
+}
 
 VisualStateGroupCollectionCustomRuntimeData::VisualStateGroupCollectionCustomRuntimeData()
     : m_visualTransitionLookup(new VisualTransitionTableOptimizedLookup(
