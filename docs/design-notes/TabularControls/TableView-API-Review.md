@@ -13,7 +13,7 @@ The IDLs are the source of truth for shape. This document reviews the whole prop
 
 TableView is preview API. This review checks whether the proposed surface is ready to stabilize: whether it is complete for the core scenarios, consistent with WinUI conventions, and has precise contracts. Preview-only breaking changes are cheap now and impossible after stabilization, so this proposal makes them now.
 
-**In scope:** every public type in `TableView.idl` and `SortDirection.idl`, and the two Tabular DLL types. `TableViewSource` is removed in favour of `CollectionViewSource` (§1.2, §2.1); the framework shaping surface is specified in [CollectionViewSource shaping](../CollectionViewSourceShaping-POC.md). **Out of scope:** the framework-internal primitives `ResizeGripper` and `SortIndicator` (in `Microsoft.UI.Private.Controls`), the `[MUX_INTERNAL]` `TableViewRowTemplateSelector`, and the implicit template/theme-key surface (see §2.9 and §6).
+**In scope:** every public type in `TableView.idl` and `SortDirection.idl`, and the two Tabular DLL types. `TableViewSource` is removed in favour of `CollectionViewSource` (§1.2, §2.1); the framework shaping surface is specified in [CollectionViewSource shaping](../CollectionViewSourceShaping.md). **Out of scope:** the framework-internal primitives `ResizeGripper` and `SortIndicator` (in `Microsoft.UI.Private.Controls`), the `[MUX_INTERNAL]` `TableViewRowTemplateSelector`, and the implicit template/theme-key surface (see §2.9 and §6).
 
 ### 1.1 Non-data cleanups
 
@@ -59,7 +59,7 @@ Data shaping moves to `CollectionViewSource` (§2.1). These are the TableView me
 
 ### 2.1 Data and shaping: `CollectionViewSource`
 
-TableView has no shaping type of its own. `ItemsSource` takes a plain collection (`IVector<Object>`, `IBindableVector`, `IIterable<Object>`, `IBindableIterable`) or an `ICollectionView`. To sort, filter or group from code, wrap the collection in a `CollectionViewSource` and bind its `View`; the view publishes the rows and groups and TableView renders them. A plain collection is shown through a `CollectionViewSource` view the table creates over it, so a header click sorts that view and the collection itself is never reordered. The framework shaping surface (`CollectionViewSource` and `ICollectionViewShaping`, behind `Feature_ExperimentalApi`) is specified in [CollectionViewSource shaping](../CollectionViewSourceShaping-POC.md); TableView uses:
+TableView has no shaping type of its own. `ItemsSource` takes a plain collection (`IVector<Object>`, `IBindableVector`, `IIterable<Object>`, `IBindableIterable`) or an `ICollectionView`. To sort, filter or group from code, wrap the collection in a `CollectionViewSource` and bind its `View`; the view publishes the rows and groups and TableView renders them. A plain collection is shown through a `CollectionViewSource` view the table creates over it, so a header click sorts that view and the collection itself is never reordered. The framework shaping surface (`CollectionViewSource` and `ICollectionViewShaping`, behind `Feature_ExperimentalApi`) is specified in [CollectionViewSource shaping](../CollectionViewSourceShaping.md); TableView uses:
 
 | Member | Semantics |
 |---|---|
@@ -343,7 +343,7 @@ Classification: **P** = parity, **I** = intentional difference (§4), **G** = ga
 | **Multi-select** | `Multiple`/`Extended`, `SelectedItems`, anchor model. | Append enum values; add `SelectedItems` with them. |
 | **Column reorder** | No `DisplayIndex`; collection order is visual and UIA order. | Lock "collection order = visual order + `MoveColumn`" vs `DisplayIndex` before reorder ships. |
 | **Incremental loading** | No `ISupportIncrementalLoading` story. | Define how the shaped projection interacts with partial data. |
-| **`CollectionViewSource` interop** | `TableView.ItemsSource` accepts an `ICollectionView` such as `CollectionViewSource.View`; `CollectionGroups` become group header rows (§2.6), and a header sort writes `SortDescriptions` or `CustomSort` through `ICollectionViewShaping` (§2.3). `TableViewSource` is removed. Still open: the `CollectionViewSource` object itself is not a collection (bind its `View`); current-item sync. | Hierarchy on CVS is `CollectionViewSource.HierarchyDescription` (no grouping with it yet); CVS shaping gaps are tracked in [CollectionViewSource shaping](../CollectionViewSourceShaping-POC.md). |
+| **`CollectionViewSource` interop** | `TableView.ItemsSource` accepts an `ICollectionView` such as `CollectionViewSource.View`; `CollectionGroups` become group header rows (§2.6), and a header sort writes `SortDescriptions` or `CustomSort` through `ICollectionViewShaping` (§2.3). `TableViewSource` is removed. Still open: the `CollectionViewSource` object itself is not a collection (bind its `View`); current-item sync. | Hierarchy on CVS is `CollectionViewSource.HierarchyDescription` (no grouping with it yet); CVS shaping gaps are tracked in [CollectionViewSource shaping](../CollectionViewSourceShaping.md). |
 | **Row identity selector** | Object-reference identity breaks for re-created items. | Optional `getRowId`-style selector. |
 | Peer `ClassName` | Mixed fully qualified vs short names. | Pick one before stabilizing. |
 | Theme keys / template parts | Which `TabularSurface*`/`TableView*` keys and parts are contract. | Publish the supported list. |

@@ -4,7 +4,7 @@
 //  Abstract:
 //      Experimental WPF-style shaping (sort, filter, group) for CollectionViewSource. The CollectionViewSource is
 //      a proxy: its rules are applied to View, a VectorCollectionView that owns the engine
-//      (VectorCollectionView_Shaping.cpp). See docs\design-notes\CollectionViewSourceShaping-POC.md.
+//      (VectorCollectionView_Shaping.cpp). See docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
 #include "CollectionViewSource.g.h"

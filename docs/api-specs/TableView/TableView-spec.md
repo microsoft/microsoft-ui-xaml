@@ -614,7 +614,7 @@ A column with a `CustomSortComparer` sorts the view through its `CustomSort` ins
 
 ### Hierarchical rows
 
-TableView has no hierarchy of its own: it shows the tree of a view that builds one. Set `CollectionViewSource.HierarchyDescription` to a `PropertyHierarchyDescription` and bind the view; an item whose `ParentKeyPath` value equals another item's `ItemKeyPath` value is its child (experimental, `ICollectionViewHierarchy`; see the [CollectionViewSource shaping design note](../../design-notes/CollectionViewSourceShaping-POC.md#hierarchy)).
+TableView has no hierarchy of its own: it shows the tree of a view that builds one. Set `CollectionViewSource.HierarchyDescription` to a `PropertyHierarchyDescription` and bind the view; an item whose `ParentKeyPath` value equals another item's `ItemKeyPath` value is its child (experimental, `ICollectionViewHierarchy`; see the [CollectionViewSource shaping design note](../../design-notes/CollectionViewSourceShaping.md#hierarchy)).
 
 ```xml
 <CollectionViewSource x:Name="Processes">

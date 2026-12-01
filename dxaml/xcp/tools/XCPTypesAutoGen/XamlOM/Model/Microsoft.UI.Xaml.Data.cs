@@ -555,7 +555,7 @@ namespace Microsoft.UI.Xaml.Data
             set;
         }
 
-        // Opt-in shaping; see docs\design-notes\CollectionViewSourceShaping-POC.md. The descriptor collections are
+        // Opt-in shaping; see docs\design-notes\CollectionViewSourceShaping.md. The descriptor collections are
         // read-only DependencyProperties so markup can fill them (<CollectionViewSource.SortDescriptions>), like
         // ItemsControl.GroupStyle.
         [VelocityFeature("Feature_ExperimentalApi")]
