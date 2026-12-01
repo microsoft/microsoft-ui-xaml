@@ -197,7 +197,7 @@ void TableView::OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedE
         m_columnsVectorChangedToken = newColumns.VectorChanged(
             [weakThis](winrt::IObservableVector<winrt::TableViewColumn> const& sender, winrt::IVectorChangedEventArgs const& args)
             {
-                if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                 {
                     strongThis->OnColumnsVectorChanged(sender, args);
                 }
@@ -564,14 +564,15 @@ void TableView::ScheduleColumnCellRegeneration(const winrt::TableViewColumn& col
                     return;
                 }
                 // The column may have moved to another table meanwhile; its current owner regenerates.
-                if (auto const owner = liveColumnImpl->GetOwningTableView())
+                auto const owner = liveColumnImpl->GetOwningTableView();
+                if (owner && !winrt::get_self<TableView>(owner)->IsReleased())
                 {
                     winrt::get_self<TableView>(owner)->RegenerateColumnCellsFromPost(liveColumn);
                 }
                 else
                 {
-                    // The owner went away without releasing the column; keep the change pending for
-                    // the next owner, which can post again.
+                    // The owner went away (or is being released) without releasing the column; keep the change
+                    // pending for the next owner, which can post again.
                     liveColumnImpl->InvalidateCellContentChangePostInternal();
                 }
             });

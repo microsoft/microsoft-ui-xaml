@@ -572,6 +572,11 @@ TableView::TableView()
 
     SetDefaultStyleKey(this);
 
+    if (!ShouldFallbackToComPointers())
+    {
+        m_reachabilityProbe.set(winrt::Microsoft::UI::Xaml::Controls::RowDefinition{});
+    }
+
     // Construction is only a setup heuristic; equivalent resources or custom templates are valid.
     static thread_local bool s_reportedMissingResources{ false };
     if (!TabularControlsResources::HasBeenCreatedOnCurrentThread() && !s_reportedMissingResources)
@@ -867,11 +872,6 @@ void TableView::OnThemeSettingsChanged(
 void TableView::OnApplyTemplate()
 try
 {
-    if (!m_self && !ShouldFallbackToComPointers())
-    {
-        m_self.set(try_as<winrt::IInspectable>());
-    }
-
     m_headerSortSpaceArmedColumn = nullptr;
     IgnoreTip(TableViewTip::IgnoreReason::Retemplated);
     RevokeTipInitializationLayout();
@@ -2133,14 +2133,14 @@ void TableView::AdoptItemsSource()
     auto weakThis = get_weak();
     flattener->SetRowsChangedHandler([weakThis]()
     {
-        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
         {
             strongThis->OnFlattenedRowsChanged();
         }
     });
     flattener->SetRowMetadataChangedHandler([weakThis]()
     {
-        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsCollected())
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
         {
             strongThis->QueueRefreshRealizedRowHierarchyState();
         }
@@ -2154,7 +2154,7 @@ void TableView::AdoptItemsSource()
         m_collectionViewSortChangedRevoker = shaping.SortDescriptions().VectorChanged(winrt::auto_revoke,
             [weakThis](auto const&, auto const&)
             {
-                if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsCollected())
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())
                 {
                     strongThis->m_collectionViewSortByTable = false;
                     strongThis->QueueReconcileSortStateWithSource();
@@ -2289,7 +2289,7 @@ void TableView::OnRowsSourceResetForHierarchy(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    if (IsCollected())
+    if (IsReleased())
     {
         return;
     }
@@ -2379,7 +2379,7 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
 
 void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
-    if (IsCollected())
+    if (IsReleased())
     {
         return;
     }
@@ -2412,7 +2412,7 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    if (IsCollected())
+    if (IsReleased())
     {
         return;
     }
@@ -2853,7 +2853,7 @@ void TableView::RefreshCellFocusLevelsInternal()
                 int32_t column = -1;
                 try
                 {
-                    if (strongThis && strongThis->TryGetFocusedCell(rowIndex, column, true /* requireExactCell */))
+                    if (strongThis && !strongThis->IsReleased() && strongThis->TryGetFocusedCell(rowIndex, column, true /* requireExactCell */))
                     {
                         auto const row = strongThis->GetRealizedRowAt(rowIndex);
                         auto const rowImpl = row ? winrt::get_self<TableViewRow>(row) : nullptr;
@@ -4007,7 +4007,7 @@ void TableView::QueueRebuildHeaders()
     auto weakThis = get_weak();
     if (!dispatcher.TryEnqueue([weakThis, generation = m_rebuildHeadersQueueGeneration]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 // A user reorder already ran this rebuild.
                 if (generation != strongThis->m_rebuildHeadersQueueGeneration)
@@ -4073,6 +4073,10 @@ void TableView::QueueRaiseColumnsStructureChanged()
             if (auto strongThis = weakThis.get())
             {
                 strongThis->m_columnsStructureChangedQueued = false;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 try
                 {
                     strongThis->RaiseColumnsStructureChanged();

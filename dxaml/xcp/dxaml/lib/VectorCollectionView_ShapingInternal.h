@@ -361,6 +361,8 @@ namespace DirectUI::ShapingEngine
                 }
             }
             m_order.clear();
+            m_parked.clear();
+            ++m_parkedVersion;
             m_freeSlots.clear();
             m_slots.Clear();
         }
@@ -371,6 +373,129 @@ namespace DirectUI::ShapingEngine
             m_order.reserve(capacity);
         }
 
+        static constexpr UINT c_noSlot = UINT_MAX;
+
+        UINT SlotOf(_In_ UINT position) const
+        {
+            return position < m_order.size() ? m_order[position] : c_noSlot;
+        }
+
+        _Check_return_ HRESULT GetAtSlot(_In_ UINT slot, _Outptr_result_maybenull_ T** item)
+        {
+            IFCCHECK_RETURN(slot < m_slots.Size());
+            IFC_RETURN(m_slots.GetAt(slot, item));
+            return S_OK;
+        }
+
+        // Replaces the order without writing a TrackerPtr for an item that is already stored: slots[i] is the slot that
+        // holds items[i] (in the order or parked), or c_noSlot for an item that needs one. parked are the slots that
+        // stay held outside the order (items the owner may present again without reading them). Every other slot of
+        // the old order or parked set is freed; as in Clear, those items are released last. False (nothing changed)
+        // if a slot is named twice or is not in use, or if most slots would stay free.
+        bool ReplaceOrder(_In_ const std::vector<ctl::ComPtr<T>>& items, _In_ const std::vector<UINT>& slots, _In_ std::vector<UINT>&& parked)
+        {
+            if (m_slots.Size() > 64 && (items.size() + parked.size()) * 4 < m_slots.Size())
+            {
+                return false;
+            }
+            std::vector<bool> isHeld(m_slots.Size(), false);
+            for (const UINT slot : m_order)
+            {
+                isHeld[slot] = true;
+            }
+            for (const UINT slot : m_parked)
+            {
+                isHeld[slot] = true;
+            }
+            std::vector<bool> isUsed(m_slots.Size(), false);
+            auto use = [&](UINT slot)
+            {
+                if (slot >= isUsed.size() || !isHeld[slot] || isUsed[slot])
+                {
+                    return false;
+                }
+                isUsed[slot] = true;
+                return true;
+            };
+            for (const UINT slot : slots)
+            {
+                if (slot != c_noSlot && !use(slot))
+                {
+                    return false;
+                }
+            }
+            for (const UINT slot : parked)
+            {
+                if (!use(slot))
+                {
+                    return false;
+                }
+            }
+
+            std::vector<ctl::ComPtr<T>> releasedLast;
+            auto freeSlot = [&](UINT slot)
+            {
+                if (isUsed[slot])
+                {
+                    return;
+                }
+                isUsed[slot] = true;
+                ctl::ComPtr<T> spItem;
+                if (SUCCEEDED(m_slots.GetAt(slot, spItem.ReleaseAndGetAddressOf())) && spItem)
+                {
+                    releasedLast.push_back(std::move(spItem));
+                }
+                IFCFAILFAST(m_slots.SetAt(slot, nullptr));
+                m_freeSlots.push_back(slot);
+            };
+            for (const UINT slot : m_order)
+            {
+                freeSlot(slot);
+            }
+            for (const UINT slot : m_parked)
+            {
+                freeSlot(slot);
+            }
+
+            std::vector<UINT> order;
+            order.reserve(items.size());
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                UINT slot = slots[i];
+                if (slot == c_noSlot)
+                {
+                    IFCFAILFAST(AllocateSlot(items[i].Get(), &slot));
+                }
+                order.push_back(slot);
+            }
+            m_order = std::move(order);
+            m_parked = std::move(parked);
+            ++m_parkedVersion;
+            return true;
+        }
+
+        UINT ParkedVersion() const
+        {
+            return m_parkedVersion;
+        }
+
+        // Frees the parked slots (ReplaceOrder).
+        void ReleaseParked()
+        {
+            std::vector<ctl::ComPtr<T>> releasedLast;
+            releasedLast.reserve(m_parked.size());
+            ++m_parkedVersion;
+            for (const UINT slot : std::exchange(m_parked, {}))
+            {
+                ctl::ComPtr<T> spItem;
+                if (SUCCEEDED(m_slots.GetAt(slot, spItem.ReleaseAndGetAddressOf())) && spItem)
+                {
+                    releasedLast.push_back(std::move(spItem));
+                }
+                IFCFAILFAST(m_slots.SetAt(slot, nullptr));
+                m_freeSlots.push_back(slot);
+            }
+        }
         ConstIterator Begin() const
         {
             return ConstIterator(m_slots.Begin(), m_slots.Size(), m_order.cbegin());
@@ -434,6 +559,9 @@ namespace DirectUI::ShapingEngine
         TrackerPtrVector<T> m_slots;
         // The slot of each item, in list order.
         std::vector<UINT> m_order;
+        // Slots that hold items outside the order (ReplaceOrder); the version changes whenever they do.
+        std::vector<UINT> m_parked;
+        UINT m_parkedVersion = 0;
         std::vector<UINT> m_freeSlots;
     };
 
@@ -460,6 +588,43 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
+        // As ReplaceAll, but stored items keep their slots (PresentedListStorage::ReplaceOrder). False: nothing changed.
+        _Check_return_ HRESULT ReplaceAllKeeping(
+            _In_ const std::vector<ctl::ComPtr<IInspectable>>& items,
+            _In_ const std::vector<UINT>& slots,
+            _In_ std::vector<UINT>&& parked,
+            _Out_ bool* pIsReplaced,
+            _Out_ UINT* pParkedVersion)
+        {
+            *pIsReplaced = StorageCollection::Storage().ReplaceOrder(items, slots, std::move(parked));
+            *pParkedVersion = ParkedVersion();
+            if (*pIsReplaced)
+            {
+                IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_Reset, 0));
+            }
+            return S_OK;
+        }
+
+        UINT ParkedVersion()
+        {
+            return StorageCollection::Storage().ParkedVersion();
+        }
+
+        UINT SlotOf(_In_ UINT position)
+        {
+            return StorageCollection::Storage().SlotOf(position);
+        }
+
+        _Check_return_ HRESULT GetAtSlot(_In_ UINT slot, _Outptr_result_maybenull_ IInspectable** ppItem)
+        {
+            IFC_RETURN(StorageCollection::Storage().GetAtSlot(slot, ppItem));
+            return S_OK;
+        }
+
+        void ReleaseParked()
+        {
+            StorageCollection::Storage().ReleaseParked();
+        }
     protected:
         InternalList() = default;
 

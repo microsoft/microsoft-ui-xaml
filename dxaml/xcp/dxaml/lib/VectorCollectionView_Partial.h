@@ -236,6 +236,7 @@ namespace DirectUI
         _Check_return_ HRESULT StartShaping(bool isGrouping);
         _Check_return_ HRESULT RefreshOverride(bool isSkippedWhenUnchanged = false);
         _Check_return_ HRESULT RefreshOrDefer(bool isSkippedWhenUnchanged = false);
+        void ReleaseParkedItems();
         // A rule change, Refresh or source change made while app code ran or while the view raised its
         // changes was recorded in m_isRecomputePending; this runs it once that work has unwound.
         _Check_return_ HRESULT RunPendingRecompute();
@@ -387,6 +388,13 @@ namespace DirectUI
         // The source index of each output item (flat output; grouped output keeps them per group), so a
         // source Add, Remove or Replace updates the view incrementally. Invalid after a change that was not applied.
         std::vector<UINT> m_sourceIndices;
+        // Per source index, the flat output's slot that keeps an item a filter hides (RefreshOverride), while
+        // m_parkedChangeCount is m_sourceListChangeCount and m_parkedVersion is the output's ParkedVersion.
+        std::vector<UINT> m_parkedSlots;
+        UINT m_parkedChangeCount = 0;
+        UINT m_parkedVersion = 0;
+        // Set by Refresh(): the next recompute reads every item from the source, not from the output.
+        bool m_isSourceRereadRequested = false;
         // The sort the output was computed with and its items' decoded keys, kept for the incremental paths.
         std::shared_ptr<ShapingSortState> m_spSortState;
         bool m_areSourceIndicesValid = false;
