@@ -26,6 +26,9 @@
 #include "ElevationHelper.h"
 #include "WrlHelper.h"
 #include "XamlTelemetry.h"
+#include "FrameworkUdk/Containment.h"
+
+#define WINAPPSDK_CHANGEID_65157874 65157874
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -181,6 +184,12 @@ _Check_return_ HRESULT MenuFlyout::OnOpening()
     // when the MenuFlyoutPresenter shows.  It also allows sharing of MenuFlyouts; since MenuFlyoutItemBases
     // are UIElements they must be unparented when leaving the tree before they can be inserted elsewhere.
     IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(ctl::as_iinspectable(m_tpItems.Get())));
+
+    // An Opening handler that called Hide() cancels the open, so no MenuClosed will follow.
+    if (WinAppSdk::Containment::IsChangeEnabled<WINAPPSDK_CHANGEID_65157874>() && IsOpeningCanceled())
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(AutomationPeer::RaiseEventIfListener(menuFlyoutPresenter.Get(), xaml_automation_peers::AutomationEvents_MenuOpened));
 

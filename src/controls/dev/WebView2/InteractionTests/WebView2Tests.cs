@@ -760,13 +760,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [TestProperty("TestSuite", "A")]
-        [TestProperty("Ignore", "True")] // Failing on Helix since 2026-10-15: received error status Unknown instead of HostNameNotResolved
-        public void NavigationErrorTest()
+        public void NavigationHttpErrorTest()
         {
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
-                ChooseTest("NavigationErrorTest");
-                CompleteTestAndWaitForResult("NavigationErrorTest");
+                ChooseTest("NavigationHttpErrorTest");
+                CompleteTestAndWaitForResult("NavigationHttpErrorTest");
             }
         }
 

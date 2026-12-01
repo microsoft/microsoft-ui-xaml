@@ -151,7 +151,7 @@
     <PropertyGroup>
       <MdMerge>&quot;$(WindowsSdkToolLocation)\mdmerge.exe&quot;</MdMerge>
       <IncludePaths>@(_WinMdInputsForMerge->'-i %(Identity)', ' ')</IncludePaths>
-      <MetadataDirs>@(_WinMdReferenceDirectories->'-metadata_dir %(Identity)', ' ')</MetadataDirs>
+      <MetadataDirs>@(_WinMdReferenceDirectories->Distinct()->'-metadata_dir %(Identity)', ' ')</MetadataDirs>
       <WinMdStripMetadata Condition="'$(StripVelocityFromMetadata)'=='true'">-createPublicMetadata -transformExperimental:transform</WinMdStripMetadata>
     </PropertyGroup>
 

@@ -296,6 +296,7 @@ DCompTreeHost::ReleaseResources(bool shouldDeferClosingInteropCompostior)
     m_spCompositor6 = nullptr;
     m_spCompositorInterop = nullptr;
     m_dcompDevice = nullptr;
+    m_easingFunctionStatics.Reset();
     if (m_pCompositionHelper.IsInitialized())
     {
         ASSERT(shouldDeferClosingInteropCompostior, "Should only still have m_pCompositionHelper if we deferred closing.");
@@ -492,11 +493,9 @@ DCompTreeHost::EnsureDCompDevice() noexcept
     LoadMockDevice();
     #endif
 
-    // The static factory can survive device loss. No need to create it again.
-    if (m_easingFunctionStatics == nullptr)
-    {
-        m_easingFunctionStatics = ActivationFactoryCache::GetActivationFactoryCache()->GetCompositionEasingFunctionStatics();
-    }
+    // MockDComp injection and removal reset the process-wide factory cache. Refresh this
+    // per-host reference when recreating the compositor so it follows the active composition engine.
+    m_easingFunctionStatics = ActivationFactoryCache::GetActivationFactoryCache()->GetCompositionEasingFunctionStatics();
 
     IFC_RETURN(m_pCompositionHelper.Initialize(this));
 

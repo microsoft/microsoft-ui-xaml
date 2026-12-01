@@ -13,6 +13,9 @@
 // Containment for the experimental Window.Width/Height feature (servicing bug 63077767).
 #define WINAPPSDK_CHANGEID_63077767 63077767
 
+// Bug 65103751: Window placement persistence.
+#define WINAPPSDK_CHANGEID_65103751 65103751
+
 // Respond to content changes during markup parsing
 _Check_return_ HRESULT CWindow::OnPropertyChanged(_In_ const PropertyChangedParams& args)
 {
@@ -77,6 +80,26 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
                 IFC_RETURN(strValue.Promote(&strValueRuntimeStr));
 
                 window->put_Title(strValueRuntimeStr.GetHSTRING());
+            }
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
+    case KnownPropertyIndex::Window_PlacementId:
+        {
+            if (WinAppSdk::Containment::IsChangeEnabled<WINAPPSDK_CHANGEID_63077767>() &&
+                WinAppSdk::Containment::IsChangeEnabled<WINAPPSDK_CHANGEID_65103751>())
+            {
+                ctl::ComPtr<DirectUI::Window> window;
+                IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+
+                xstring_ptr value;
+                if (!args.m_value.IsNullOrUnset())
+                {
+                    IFC_RETURN(args.m_value.GetString(value));
+                }
+                xruntime_string_ptr runtimeValue;
+                IFC_RETURN(value.Promote(&runtimeValue));
+                IFC_RETURN(window->put_PlacementId(runtimeValue.GetHSTRING()));
             }
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP

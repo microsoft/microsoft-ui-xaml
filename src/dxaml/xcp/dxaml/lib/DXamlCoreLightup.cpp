@@ -13,6 +13,13 @@
 #include <WRLHelper.h>
 #include "Callback.h"
 
+// ApplyWindowAction uses C types missing from this branch's platform SDK.
+// WindowActionsCompat.h declares them so we don't need to update the SDK.
+#include "WindowActionsCompat.h"
+#define WINUI_PLACEMENTEX
+#define WINUI_PLACEMENTEX_LIGHTUP
+#include <PlacementEx\User32Utils.h>
+
 using namespace WRLHelper;
 using namespace DirectUI;
 
