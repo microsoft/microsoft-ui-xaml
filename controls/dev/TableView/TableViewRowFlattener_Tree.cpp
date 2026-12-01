@@ -1523,6 +1523,8 @@ void TableViewRowFlattener::ExpandAllNodes()
 
 void TableViewRowFlattener::CollapseAllNodes()
 {
+    // The model reports the change at once (a pending rebuild); the rows are then collapsed in place or rebuilt below.
+    auto const wasPending = m_treeRowsPending;
     {
         auto const wasInFlight = std::exchange(m_treeRowsInFlight, true);
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
@@ -1536,7 +1538,69 @@ void TableViewRowFlattener::CollapseAllNodes()
             m_filterOverlayCollapsed.insert(row.NodeKey);
         }
     }
-    RebuildTreeRows();
+    m_treeRowsPending = wasPending;
+    if (!TryCollapseAllInPlace())
+    {
+        RebuildTreeRows();
+    }
+}
+
+// Every root row stays and no other does, so the rows that follow the view need not be read from it again.
+bool TableViewRowFlattener::TryCollapseAllInPlace()
+{
+    AssertOnUiThread();
+    if (!m_treeRowsAttached || m_treeRowsStale || m_treeRowsInFlight || m_treeRowsPending)
+    {
+        return false;
+    }
+
+    auto const keepAlive = shared_from_this();
+    {
+        // App code (a revoke, an app node's Children) may change the tree: the rebuild it asks for runs below.
+        m_treeRowsInFlight = true;
+        auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
+        auto previous = std::exchange(m_nodeRows, {});
+        auto const rootCount = static_cast<size_t>(std::count_if(previous.begin(), previous.end(), [](NodeRow const& row) { return row.Depth == 0; }));
+        std::vector<winrt::IInspectable> items;
+        items.reserve(rootCount);
+        m_nodeRows.reserve(rootCount);
+        for (auto& row : previous)
+        {
+            if (row.Depth != 0)
+            {
+                UnsubscribeFromChildren(row);
+                continue;
+            }
+            if (row.IsExpanded)
+            {
+                RemoveRowsHandler(row.Children, row.RowsToken);
+                if (row.ChildrenToken.value)
+                {
+                    auto const children = row.Children;
+                    auto const token = std::exchange(row.ChildrenToken, {});
+                    ShapingHelpers::SafeRevokeWith([&] { children.VectorChanged(token); });
+                }
+                row.Children = nullptr;
+                row.IsExpanded = false;
+            }
+            items.push_back(row.Item);
+            m_nodeRows.push_back(std::move(row));
+            // An app's node without PropertyChanged follows its Children again.
+            SubscribeToNode(m_nodeRows.back());
+        }
+        InvalidateNodeKeyIndex();
+        m_treeRows.ReplaceAll(items);
+    }
+
+    if (m_treeRowsPending)
+    {
+        RebuildTreeRows();
+    }
+    else
+    {
+        RunPendingAttachViewGroups();
+    }
+    return true;
 }
 
 void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)

@@ -131,6 +131,7 @@ public:
     void SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded);
     void ExpandAllNodes();
     void CollapseAllNodes();
+    bool TryCollapseAllInPlace();
     void ExpandSubtree(winrt::hstring const& nodeKey);
     // TableView.ExpandRow / CollapseRow: the item's node; expanding also expands its ancestors. False when the item
     // has no node.

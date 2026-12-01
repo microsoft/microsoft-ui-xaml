@@ -159,6 +159,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "after CollapseAllRows"));
         }
+        [TestMethod]
+        [TestProperty("Description", "Verifies the rows keep following the view after CollapseAllRows: a framework view's new child of a collapsed root, a leaf root's first child and a change in a list that was expanded; and an app's node without INotifyPropertyChanged whose first child arrives.")]
+        public void VerifyCollapseAllKeepsFollowingTheView()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, FullTree, "expanded");
+                tableView.CollapseAllRows();
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, Roots, "collapsed");
+                list.Add(new TreeEmployee { Id = 8, ManagerId = 1, Name = "Hal" });
+                list.Add(new TreeEmployee { Id = 9, ManagerId = 7, Name = "Ivy" });
+                list.Remove(list.Single(e => e.Name == "Fay"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1+ Eve1 Gus1+", "a new child, a leaf root's first child, an expanded list's last child gone");
+                tableView.ExpandRow(list[0]);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2+ Cy2 Hal2 Eve1 Gus1+", "Ada's children, Ben collapsed"));
+
+            PlainHierarchyView view = null;
+            PlainNode a = null;
+            PlainNode b = null;
+            TableView plainTable = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Content = null;
+                view = new PlainHierarchyView();
+                a = view.Add(null, "A");
+                view.Add(a, "A0");
+                b = view.Add(null, "B");
+                plainTable = CreateTreeTable(view);
+                LoadContent(plainTable);
+            });
+            SettleLayout(plainTable);
+            RunOnUIThread.Execute(() =>
+            {
+                plainTable.ExpandRow(a.Item);
+            });
+            SettleLayout(plainTable);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(plainTable, "A1- A02 B1", "app view expanded");
+                plainTable.CollapseAllRows();
+            });
+            SettleLayout(plainTable);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(plainTable, "A1+ B1", "app view collapsed");
+                view.Add(b, "B0");
+            });
+            SettleLayout(plainTable);
+            RunOnUIThread.Execute(() => VerifyTree(plainTable, "A1+ B1+", "B's first child after CollapseAllRows"));
+        }
 
         [TestMethod]
         [TestProperty("Description", "Verifies expansion intent is per node: collapsing and re-expanding a parent keeps its descendants' state.")]
