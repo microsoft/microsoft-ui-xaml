@@ -509,7 +509,7 @@ void InkCanvas::AttachToVisualLink()
 
                 DetachFromVisualLink();
                 m_hostHwnd = hostHwnd;
-                            return false;
+                return false;
             }
         };
 
