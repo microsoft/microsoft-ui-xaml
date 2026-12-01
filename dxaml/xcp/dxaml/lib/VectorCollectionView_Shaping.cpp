@@ -4,7 +4,7 @@
 //  Abstract:
 //      Experimental WPF-style shaping (sort, filter, group): the engine of the VectorCollectionView a
 //      CollectionViewSource creates over a vector (WPF: ListCollectionView). See
-//      docs\design-notes\CollectionViewSourceShaping-POC.md.
+//      docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
 #include "VectorCollectionView_ShapingInternal.h"

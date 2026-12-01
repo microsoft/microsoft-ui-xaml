@@ -43,7 +43,7 @@ ICollectionView                                    sorts, filters and groups (an
                                                    over a plain collection, or the app's view)
 ```
 
-Arrows show data flow, not ownership. Like WPF's `ItemsControl`, `TableView` shows every `ItemsSource` through a view: an `ICollectionView` is used as it is, and any other collection is wrapped in an internal `CollectionViewSource` whose `View` `TableView` shows. Header sorts write the column's sort to the view's `ICollectionViewShaping` (`SortDescriptions`, or `CustomSort` for a `CustomSortComparer` column); a view without it (an app's own view, an `IsSourceGrouped` view) gets `Sorting` only and sorts itself. Flat rows are the view itself, so its fine-grained changes reach the repeater; `TableViewRowFlattener` reads a grouped view's `CollectionGroups` into header and data rows. `TabularShaping` (`RowExpansionModel`, value keys, the group contract, `SortDirection`) has no dependency on the control. There is no public shaping type: apps shape data with `CollectionViewSource` (the public `TableViewSource` was removed). See [CollectionViewSource shaping, "One engine"](../CollectionViewSourceShaping-POC.md#one-engine-every-itemssource-goes-through-a-view).
+Arrows show data flow, not ownership. Like WPF's `ItemsControl`, `TableView` shows every `ItemsSource` through a view: an `ICollectionView` is used as it is, and any other collection is wrapped in an internal `CollectionViewSource` whose `View` `TableView` shows. Header sorts write the column's sort to the view's `ICollectionViewShaping` (`SortDescriptions`, or `CustomSort` for a `CustomSortComparer` column); a view without it (an app's own view, an `IsSourceGrouped` view) gets `Sorting` only and sorts itself. Flat rows are the view itself, so its fine-grained changes reach the repeater; `TableViewRowFlattener` reads a grouped view's `CollectionGroups` into header and data rows. `TabularShaping` (`RowExpansionModel`, value keys, the group contract, `SortDirection`) has no dependency on the control. There is no public shaping type: apps shape data with `CollectionViewSource` (the public `TableViewSource` was removed). See [CollectionViewSource shaping, "One engine"](../CollectionViewSourceShaping.md#one-engine-every-itemssource-goes-through-a-view).
 
 ## Key public components
 
@@ -236,9 +236,9 @@ Group order follows the view. Filtering runs first, and an emptied group disappe
 
 **Toggle.** The whole group band is the toggle target. Re-publishing destroys the realized header, so `TableView` queues the expansion by identity with a generation stamp, and restores focus by identity so a collapse does not drop focus to the top. A header's `Content` is a `TableViewGroupInfo` updated in place.
 
-**Hierarchy.** TableView shows no tree rows; hierarchy moves to a follow-up PR, in the `CollectionViewSource` view.
+**Hierarchy.** TableView shows no tree rows; hierarchy is a separate change, in the `CollectionViewSource` view.
 
-**Live shaping.** None in V1, and none in the view yet (a follow-up for `CollectionViewSource`). Keys are read on a reshape (`Refresh()` on the view or a collection change). Collection changes must be raised on the UI thread.
+**Live shaping.** TableView turns none on; an app turns it on in its `CollectionViewSource` (`IsLiveSortingRequested`, ...) and the view moves the rows. Otherwise keys are read on a reshape (`Refresh()` on the view or a collection change). Collection changes must be raised on the UI thread.
 
 ## Selection
 

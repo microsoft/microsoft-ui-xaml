@@ -614,7 +614,7 @@ A column with a `CustomSortComparer` sorts the view through its `CustomSort` ins
 
 ### Hierarchical rows
 
-TableView shows no hierarchy in this release; hierarchical rows move to a follow-up PR, as a hierarchy description in the `CollectionViewSource` view.
+TableView shows no hierarchy in this release. Hierarchical rows are a separate change, as a hierarchy description in the `CollectionViewSource` view.
 
 ### Editing cells
 

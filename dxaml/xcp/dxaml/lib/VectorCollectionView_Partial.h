@@ -106,7 +106,7 @@ namespace DirectUI
         // date: index-based writes go to the source, so it can be reordered. Otherwise a shaped view's writes fail.
         bool PresentsSourceOrder();
 
-        // The view is applying a change, deferred, or has a recompute pending: PresentsSourceOrder is false for now.
+        // The view is applying a change, deferred, or has a recompute pending: PresentsSourceOrder is false meanwhile.
         bool IsChanging() const
         {
             return m_deferRefreshLevel > 0 || m_shapeBusyDepth > 0 || m_isRefreshPending || m_isRecomputePending;
