@@ -402,6 +402,7 @@ bool ShapedItemsSource::TryApplyShapingDeltaInPlace(ShapingHelpers::ShapingDelta
     // full reshape of the same spec would.
     ShapingHelpers::Reshape(m_shapingState, m_pipeline.CommittedSpec(), delta, &m_pipeline.SwallowedFaultsTally());
 
+    RaiseProjectionRebuilding();
     ++m_projectionGeneration;
     m_rows.ReplaceAll(m_shapingState.Items);
     RebuildFlatRowIdentityTracking(m_shapingState.Items);
@@ -1818,6 +1819,8 @@ void ShapedItemsSource::Refresh()
             runPendingRefresh = m_pendingRefresh;
             m_pendingRefresh = false;
         });
+
+        RaiseProjectionRebuilding();
 
         auto const authoritativeSource = m_source;
         m_refreshSourceStamp = m_sourceChangeStamp;

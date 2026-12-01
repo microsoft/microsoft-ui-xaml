@@ -135,6 +135,8 @@ public:
     // Raised after a rebuild changed the projected shape (grouped <-> flat), which swaps the
     // ItemsSourceView and row-metadata provider the owner cached.
     void SetProjectionChangedHandler(std::function<void()> handler) { m_projectionChanged = std::move(handler); }
+    // Raised before a rebuild or re-shape rewrites the rows, while the owner's realized rows still show the old ones.
+    void SetProjectionRebuildingHandler(std::function<void()> handler) { m_projectionRebuilding = std::move(handler); }
     // Raised when a shaping verb rewrote the projection. `reorderOnly` is true when membership is
     // unchanged and only the order moved.
     void SetShapingChangedHandler(std::function<void(bool)> handler) { m_shapingChanged = std::move(handler); }
@@ -230,6 +232,7 @@ private:
     // Installed by the owner in SetOwningTableView's caller and cleared when it detaches, so a
     // source that has been swapped out cannot drive its former owner.
     std::function<void()> m_projectionChanged{};
+    std::function<void()> m_projectionRebuilding{};
     std::function<void(bool)> m_shapingChanged{};
     std::shared_ptr<ShapingTipHandlers> m_shapingTipHandlers;
     ShapingTip* m_shapingTip{};

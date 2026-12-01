@@ -103,6 +103,7 @@ TableViewSource::~TableViewSource()
     // An engine pass still on the stack keeps the engine alive; it must stop and not call back here.
     *m_obsolete = true;
     m_engine->SetProjectionRebuiltHandler(nullptr);
+    m_engine->SetProjectionRebuildingHandler(nullptr);
     m_engine->SetShapingChangedHandler(nullptr);
     for (auto const& entry : m_trackedDelegates)
     {
@@ -131,6 +132,7 @@ TableViewSource::TableViewSource(winrt::IInspectable const& items) :
     // Handlers are installed before Start() so the very first projection is observed like any
     // later one -- the control never has to special-case its own construction.
     m_engine->SetProjectionRebuiltHandler([this]() { OnProjectionRebuilt(); });
+    m_engine->SetProjectionRebuildingHandler([this]() { if (m_projectionRebuilding) { m_projectionRebuilding(); } });
     m_engine->SetShapingChangedHandler([this](bool reorderOnly) { NotifyOwnerShapingChanged(reorderOnly); });
     m_engine->SetObsoleteFlag(m_obsolete);
     m_engine->Start();
@@ -618,6 +620,7 @@ void TableViewSource::ReleaseOwningTableView(winrt::IInspectable const& owner)
     // Drop the owner's handlers with the owner itself, so a source that has been swapped out of
     // ItemsSource cannot drive the control it used to belong to.
     m_projectionChanged = nullptr;
+    m_projectionRebuilding = nullptr;
     m_shapingChanged = nullptr;
     m_shapingTipHandlers.reset();
     // A restore held for the former owner's editor must not wait on an edit it will no longer
