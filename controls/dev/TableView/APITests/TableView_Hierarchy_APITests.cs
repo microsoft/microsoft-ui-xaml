@@ -159,6 +159,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "after CollapseAllRows"));
         }
+
         [TestMethod]
         [TestProperty("Description", "Verifies the rows keep following the view after CollapseAllRows: a framework view's new child of a collapsed root, a leaf root's first child and a change in a list that was expanded; and an app's node without INotifyPropertyChanged whose first child arrives.")]
         public void VerifyCollapseAllKeepsFollowingTheView()
@@ -221,7 +222,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 view.Add(b, "B0");
             });
             SettleLayout(plainTable);
-            RunOnUIThread.Execute(() => VerifyTree(plainTable, "A1+ B1+", "B's first child after CollapseAllRows"));
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(plainTable, "A1+ B1+", "B's first child after CollapseAllRows");
+                view.RemoveLastChild(a);
+            });
+            SettleLayout(plainTable);
+            RunOnUIThread.Execute(() => VerifyTree(plainTable, "A1 B1+", "the expanded app node's last child gone after CollapseAllRows"));
         }
 
         [TestMethod]

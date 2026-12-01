@@ -1588,8 +1588,15 @@ bool TableViewRowFlattener::TryCollapseAllInPlace()
             }
             items.push_back(row.Item);
             m_nodeRows.push_back(std::move(row));
-            // An app's node without PropertyChanged follows its Children again.
-            SubscribeToNode(m_nodeRows.back());
+            // An app's node without PropertyChanged follows its Children again; if the app fails that, a rebuild below.
+            try
+            {
+                SubscribeToNode(m_nodeRows.back());
+            }
+            catch (...)
+            {
+                m_treeRowsPending = true;
+            }
         }
         InvalidateNodeKeyIndex();
         m_treeRows.ReplaceAll(items);
