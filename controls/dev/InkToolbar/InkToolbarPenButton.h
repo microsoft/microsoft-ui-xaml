@@ -51,6 +51,10 @@ public:
     winrt::IVector<winrt::Brush> GetHighContrastPalette(int highContrastAdjustment);
     bool IsHighContrast();
 
+    // Called by InkToolbar when the system high-contrast theme changes: rebuilds the high-contrast palette
+    // (when HC is on) and re-selects SelectedBrush from the now-active palette.
+    void RefreshForHighContrast(int highContrastAdjustment);
+
 protected:
     ~InkToolbarPenButton() {}
 

@@ -16,6 +16,7 @@
 #include <winrt/Microsoft.UI.Composition.Experimental.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <future>
+#include <optional>
 #include <vector>
 
 // There is a sal bug in this header file that causes a compile warning (which we fail on) due to a
@@ -75,11 +76,10 @@ struct ThreadData
     // System DirectComposition device (dcomp.dll) used by the CreateTargetForHwnd rendering path.
     winrt::com_ptr<IDCompositionDevice> m_compositionDevice;
     wil::unique_hmodule m_hmodDComp;
+    // Compositor engine for this thread's compositor, probed once on first attach. Cached per thread
+    // (not per process) because each UI thread has its own compositor.
+    std::optional<bool> m_isSystemCompositor;
 };
-
-// InkCommitRequestHandler (the IInkCommitRequestHandler the presenter calls on every wet->dry
-// transition to commit the shared DComposition device) now lives in InkPresenter.h, so the InkPresenter
-// proxy can re-create it when it re-creates the OS presenter to activate custom drying at runtime.
 
 //
 //  InkCanvas
@@ -117,6 +117,20 @@ InkCanvas::~InkCanvas()
     }
     catch (...)
     {
+    }
+
+    // Tear the OS presenter down on the ink thread (revoke OS events, unbind the visual and commit
+    // handler, release the thread-affine objects) while this canvas still holds the shared ink host and
+    // DComp device. The app may keep the InkPresenter proxy alive; it then reports RO_E_CLOSED.
+    if (m_inkPresenterProxy)
+    {
+        try
+        {
+            winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->Shutdown();
+        }
+        catch (...)
+        {
+        }
     }
 
     // Ensure that we have torn down our dcomp stuff
@@ -198,8 +212,11 @@ void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventAr
         {
             if (auto strongThis = weakThis.get())
             {
-                // Our Rasterization Scale may have changed.
-                winrt::get_self<InkCanvas>(strongThis)->UpdateInkPresenterSize();
+                // Our Rasterization Scale may have changed: re-size the lifted placement visual to the new
+                // physical size (PositionInkVisual), then push the size to the presenter.
+                auto self = winrt::get_self<InkCanvas>(strongThis);
+                self->PositionInkVisual();
+                self->UpdateInkPresenterSize();
             }
         });
 
@@ -398,8 +415,9 @@ void InkCanvas::UpdateInkPresenterSize()
     // On the lifted-compositor path the ink is hosted through a ContentExternalOutputLink whose
     // PlacementVisual is sized in physical (output) pixels (see PositionInkVisual). The OS presenter
     // must match that space or pen input is clipped on the right/bottom at rasterization scales above
-    // 100%. The system-compositor path authors in DIPs (the framework applies the rasterization scale
-    // to the child visual), so it stays unscaled.
+    // 100%. Stroke geometry is still in DIPs: the OS ink host applies the window DPI itself, so the ink
+    // root must NOT be scaled here as well (doing so double-scales rendering and shrinks input
+    // coordinates by the scale). The system-compositor path authors in DIPs, so it stays unscaled.
     if (m_systemVisualLink)
     {
         if (auto xamlRoot = XamlRoot())
@@ -431,8 +449,9 @@ void InkCanvas::AttachToVisualLink()
     winrt::com_ptr<IXamlRootNative> xamlRootNative = xamlRoot.as<IXamlRootNative>();
     winrt::check_hresult(xamlRootNative->get_HostWindow(&hostHwnd));
 
-    // Our target is good, we can continue to use it.
-    if (hostHwnd == m_hostHwnd)
+    // Our target is good, we can continue to use it. Compare the XamlRoot too: a canvas re-parented to
+    // another island in the same window keeps the HWND but needs a new link.
+    if (hostHwnd == m_hostHwnd && m_hostXamlRoot.get() == xamlRoot)
     {
         return;
     }
@@ -444,6 +463,7 @@ void InkCanvas::AttachToVisualLink()
     }
 
     m_hostHwnd = hostHwnd;
+    m_hostXamlRoot = winrt::make_weak(xamlRoot);
 
     // Ensure the shared system DirectComposition device (both compositor paths render ink through
     // it). The ink visual is created, bound to the presenter, and rooted under the chosen
@@ -488,9 +508,10 @@ void InkCanvas::AttachToVisualLink()
                 e.code(),
                 &m_telemetryState);
 
-            // Drop the partial system attach; DetachFromVisualLink clears m_hostHwnd, so restore it.
+            // Drop the partial system attach; DetachFromVisualLink clears the host identity, so restore it.
             DetachFromVisualLink();
             m_hostHwnd = hostHwnd;
+            m_hostXamlRoot = winrt::make_weak(xamlRoot);
             m_telemetryEngine = InkTelemetry::CompositorEngine::Lifted;
             AttachToLiftedCompositor();
         }
@@ -533,24 +554,11 @@ void InkCanvas::AttachInkVisualToPresenter()
 {
     winrt::check_hresult(m_threadData->m_compositionDevice->CreateVisual(m_inkRootVisual.put()));
 
-    // Clear the detach flag BEFORE queuing so the ink thread doesn't drop the SetRootVisual work.
-    m_isDetached.store(false, std::memory_order_release);
-
-    // Bind the visual to the presenter on the ink thread. SetRootVisual(rootVisual, device) roots the
-    // ink; SetCommitRequestHandler wires the DComp commit the presenter requests on every wet->dry
-    // transition (normal drying, and custom-dry EndDry) so the removal + new content land in one frame.
-    // The presenter holds a ref on the handler; it is replaced on re-attach and released at teardown.
-    auto* presenterSelf = winrt::get_self<::InkPresenter>(m_inkPresenterProxy);
-    presenterSelf->QueueInkPresenterWorkItem([rootVisual = m_inkRootVisual, compositionDevice = m_threadData->m_compositionDevice](inking::InkPresenter const& presenter)
-        {
-            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
-            // Pass the composition device (not nullptr): custom drying needs it for the wet->dry
-            // handoff. The OS only uses the resulting commit provider in custom-dry mode.
-            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), compositionDevice.get()));
-            auto commitHandler = winrt::make_self<InkCommitRequestHandler>(compositionDevice);
-            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(commitHandler.as<IInkCommitRequestHandler>().get()));
-            winrt::check_hresult(compositionDevice->Commit());
-        });
+    // Bind the visual to the presenter on the ink thread: SetRootVisual(rootVisual, device) roots the
+    // ink, and a commit handler is installed for custom drying (DirectInk only calls it from
+    // InkSynchronizer.EndDry; default drying commits on its own). The ink queue is FIFO, so a bind
+    // queued here always lands after the unbind queued by an earlier DetachFromVisualLink.
+    winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->SetRootVisual(m_inkRootVisual, m_threadData->m_compositionDevice);
 }
 
 // Roots the ink visual under the given target. Shared by both compositor paths.
@@ -636,10 +644,19 @@ void InkCanvas::AttachToLiftedCompositor()
 
 void InkCanvas::DetachFromVisualLink()
 {
-    // Mark destruction-safety: flag detach BEFORE we tear down anything so concurrent
-    // ink-thread lambdas observe the detached state and short-circuit instead of touching
-    // the OS presenter / system-visual resources mid-teardown. Cheap acquire/release pair.
-    m_isDetached.store(true, std::memory_order_release);
+    // Unbind the visual from the presenter on the ink thread so the OS stops rendering into (and
+    // holding) a visual that is about to leave the tree. Queued work is FIFO, so a later re-attach's
+    // bind always wins; after Shutdown the queue no-ops.
+    if (m_inkRootVisual && m_inkPresenterProxy)
+    {
+        try
+        {
+            winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->SetRootVisual(nullptr, nullptr);
+        }
+        catch (...)
+        {
+        }
+    }
 
     // Only a canvas that attached has a child visual to clear. A canvas that was never loaded (e.g. on an unselected
     // tab) is destroyed during app shutdown, where SetElementChildVisual can throw.
@@ -652,6 +669,7 @@ void InkCanvas::DetachFromVisualLink()
     m_systemVisualLink = nullptr;
     m_inkRootVisual = nullptr;
     m_hostHwnd = NULL;
+    m_hostXamlRoot = nullptr;
 
     // When we give up our last reference to the system visual, we need to let the
     // the system compositor know it has work to do.  Note that it is possible that
@@ -666,28 +684,31 @@ void InkCanvas::DetachFromVisualLink()
 // Compositor-engine detection: true when the process runs on the system composition engine.
 // CompositionEngine::GetForSystemEngine returns a non-null system object only on a system-backed
 // compositor, so it selects the system splice (AttachToSystemCompositor) over the lifted
-// ContentExternalOutputLink path (AttachToLiftedCompositor). Evaluated once per process on first
-// use, so every InkCanvas on the thread agrees for the process lifetime.
+// ContentExternalOutputLink path (AttachToLiftedCompositor). Probed once per UI thread on first use
+// (each thread has its own compositor), so every InkCanvas on the thread agrees.
 bool InkCanvas::IsSystemCompositor()
 {
-    static bool isSystemCompositor = [] {
-        // CompositionEngine is not activatable on every OS build; there GetForSystemEngine throws
-        // CLASS_E_CLASSNOTAVAILABLE, and the lifted path still renders ink.
-        try
-        {
-            auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
-            // GetForSystemEngine takes any composition object (IInspectable); pass the compositor
-            // directly rather than allocating a throwaway visual just to probe the engine.
-            // CompositionEngine lives in the Microsoft.UI.Composition namespace (it was promoted out of
-            // the Experimental namespace in the InteractiveExperiences transport), so reference it there.
-            return winrt::Microsoft::UI::Composition::CompositionEngine::GetForSystemEngine(compositor) != nullptr;
-        }
-        catch (winrt::hresult_error const&)
-        {
-            return false;
-        }
-    }();
-    return isSystemCompositor;
+    if (!m_threadData->m_isSystemCompositor)
+    {
+        m_threadData->m_isSystemCompositor = [] {
+            // CompositionEngine is not activatable on every OS build; there GetForSystemEngine throws
+            // CLASS_E_CLASSNOTAVAILABLE, and the lifted path still renders ink.
+            try
+            {
+                auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
+                // GetForSystemEngine takes any composition object (IInspectable); pass the compositor
+                // directly rather than allocating a throwaway visual just to probe the engine.
+                // CompositionEngine lives in the Microsoft.UI.Composition namespace (it was promoted out of
+                // the Experimental namespace in the InteractiveExperiences transport), so reference it there.
+                return winrt::Microsoft::UI::Composition::CompositionEngine::GetForSystemEngine(compositor) != nullptr;
+            }
+            catch (winrt::hresult_error const&)
+            {
+                return false;
+            }
+        }();
+    }
+    return *m_threadData->m_isSystemCompositor;
 }
 
 // Sizes the lifted PlacementVisual to the control's physical-pixel bounds so it has a hit-test area

@@ -1111,6 +1111,26 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.IInkPresenterStencil",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.IInkPresenterStencil",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"",
+                /* Arg 3 - Activator func */ 
+                nullptr,
+                /* Arg 4 - Populate properties func */ 
+                nullptr
+            );
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.IKeyIndexMapping",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -1479,6 +1499,14 @@ Entry c_typeEntries[] =
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
                     xamlType.AddMember(
+                        L"IsPenHapticFeedbackEnabled", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkInputConfiguration>().IsPenHapticFeedbackEnabled()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkInputConfiguration>().IsPenHapticFeedbackEnabled(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
                         L"IsPrimaryBarrelButtonInputEnabled", /* propertyName */
                         L"Boolean", /* propertyType */
                         [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkInputConfiguration>().IsPrimaryBarrelButtonInputEnabled()); },
@@ -1629,7 +1657,7 @@ Entry c_typeEntries[] =
                         L"StrokeContainer", /* propertyName */
                         L"Microsoft.UI.Xaml.Controls.InkStrokeContainer", /* propertyType */
                         [](winrt::IInspectable instance) { return instance.as<winrt::InkPresenter>().StrokeContainer(); },
-                        nullptr, /* setter */
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenter>().StrokeContainer(value.as<winrt::Microsoft::UI::Xaml::Controls::InkStrokeContainer>()); },
                         false, /* isContent */
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
@@ -1656,6 +1684,216 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.InkPresenterProtractor",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.InkPresenterProtractor",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Object",
+                /* Arg 3 - Activator func */ 
+                nullptr,
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    xamlType.AddMember(
+                        L"AccentColor", /* propertyName */
+                        L"Windows.UI.Color", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().AccentColor()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().AccentColor(unbox_value<winrt::Color>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"AreRaysVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().AreRaysVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().AreRaysVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"AreTickMarksVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().AreTickMarksVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().AreTickMarksVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"BackgroundColor", /* propertyName */
+                        L"Windows.UI.Color", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().BackgroundColor()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().BackgroundColor(unbox_value<winrt::Color>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"ForegroundColor", /* propertyName */
+                        L"Windows.UI.Color", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().ForegroundColor()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().ForegroundColor(unbox_value<winrt::Color>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsAngleReadoutVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().IsAngleReadoutVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().IsAngleReadoutVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsCenterMarkerVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().IsCenterMarkerVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().IsCenterMarkerVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsResizable", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().IsResizable()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().IsResizable(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().IsVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().IsVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Kind", /* propertyName */
+                        L"Windows.UI.Input.Inking.InkPresenterStencilKind", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value<int>((int)instance.as<winrt::InkPresenterProtractor>().Kind()); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Radius", /* propertyName */
+                        L"Double", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().Radius()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().Radius(unbox_value<double>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Transform", /* propertyName */
+                        L"Windows.Foundation.Numerics.Matrix3x2", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterProtractor>().Transform()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterProtractor>().Transform(unbox_value<winrt::float3x2>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.InkPresenterRuler",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.InkPresenterRuler",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Object",
+                /* Arg 3 - Activator func */ 
+                nullptr,
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    xamlType.AddMember(
+                        L"AreTickMarksVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().AreTickMarksVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().AreTickMarksVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"BackgroundColor", /* propertyName */
+                        L"Windows.UI.Color", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().BackgroundColor()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().BackgroundColor(unbox_value<winrt::Color>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"ForegroundColor", /* propertyName */
+                        L"Windows.UI.Color", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().ForegroundColor()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().ForegroundColor(unbox_value<winrt::Color>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsCompassVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().IsCompassVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().IsCompassVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"IsVisible", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().IsVisible()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().IsVisible(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Kind", /* propertyName */
+                        L"Windows.UI.Input.Inking.InkPresenterStencilKind", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value<int>((int)instance.as<winrt::InkPresenterRuler>().Kind()); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Length", /* propertyName */
+                        L"Double", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().Length()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().Length(unbox_value<double>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Transform", /* propertyName */
+                        L"Windows.Foundation.Numerics.Matrix3x2", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().Transform()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().Transform(unbox_value<winrt::float3x2>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"Width", /* propertyName */
+                        L"Double", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkPresenterRuler>().Width()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenterRuler>().Width(unbox_value<double>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.InkStrokeContainer",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -1666,7 +1904,7 @@ Entry c_typeEntries[] =
                 /* Arg 2 - BaseTypeName */ 
                 (PCWSTR)L"Object",
                 /* Arg 3 - Activator func */ 
-                nullptr,
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstance(L"Microsoft.UI.Xaml.Controls.InkStrokeContainer"); },
                 /* Arg 4 - Populate properties func */ 
                 (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
                 {
@@ -2164,8 +2402,14 @@ Entry c_typeEntries[] =
                 /* Arg 3 - Activator func */ 
                 (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IInkToolbarRulerButtonFactory>(L"Microsoft.UI.Xaml.Controls.InkToolbarRulerButton"); },
                 /* Arg 4 - Populate properties func */ 
-                nullptr
-            );
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::IInkToolbarRulerButtonStatics statics = GetFactory<winrt::IInkToolbarRulerButtonStatics>(L"Microsoft.UI.Xaml.Controls.InkToolbarRulerButton");
+                    {
+                        xamlType.AddDPMember(L"Ruler", L"Microsoft.UI.Xaml.Controls.InkPresenterRuler", statics.RulerProperty(), false /* isContent */);
+                    }
+
+                });
 
             return static_cast<winrt::IXamlType>(*xamlType);
         }
@@ -2190,8 +2434,8 @@ Entry c_typeEntries[] =
                     {
                         xamlType.AddDPMember(L"IsProtractorItemVisible", L"Boolean", statics.IsProtractorItemVisibleProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"IsRulerItemVisible", L"Boolean", statics.IsRulerItemVisibleProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"Protractor", L"Windows.UI.Input.Inking.InkPresenterProtractor", statics.ProtractorProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"Ruler", L"Windows.UI.Input.Inking.InkPresenterRuler", statics.RulerProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"Protractor", L"Microsoft.UI.Xaml.Controls.InkPresenterProtractor", statics.ProtractorProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"Ruler", L"Microsoft.UI.Xaml.Controls.InkPresenterRuler", statics.RulerProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"SelectedStencil", L"Microsoft.UI.Xaml.Controls.InkToolbarStencilKind", statics.SelectedStencilProperty(), false /* isContent */);
                     }
 
@@ -8923,6 +9167,16 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Windows.Foundation.Numerics.Matrix3x2",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>((PCWSTR)L"Windows.Foundation.Numerics.Matrix3x2", (PCWSTR)L"ValueType" /* BaseTypeName */ , nullptr /* Activator Func */, nullptr /* PopulatePropertiesFunc */ );
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Windows.Foundation.Numerics.Vector4",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9005,22 +9259,23 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
-        L"Windows.UI.Input.Inking.InkPresenterProtractor",
+        L"Windows.UI.Input.Inking.InkPresenterStencilKind",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
         {
-            auto xamlType = winrt::make_self<XamlType>((PCWSTR)L"Windows.UI.Input.Inking.InkPresenterProtractor", (PCWSTR)L"Object" /* BaseTypeName */ , nullptr /* Activator Func */, nullptr /* PopulatePropertiesFunc */ );
-            return static_cast<winrt::IXamlType>(*xamlType);
-        }
-    },
-    {
-        /* Arg1 TypeName */ 
-        L"Windows.UI.Input.Inking.InkPresenterRuler",
-        /* Arg2 CreateXamlTypeCallback */ 
-        []()
-        {
-            auto xamlType = winrt::make_self<XamlType>((PCWSTR)L"Windows.UI.Input.Inking.InkPresenterRuler", (PCWSTR)L"Object" /* BaseTypeName */ , nullptr /* Activator Func */, nullptr /* PopulatePropertiesFunc */ );
-            return static_cast<winrt::IXamlType>(*xamlType);
+            auto xamlType = winrt::make<EnumXamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Windows.UI.Input.Inking.InkPresenterStencilKind",
+                /* Arg 2 - CreateFromString func */ 
+                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
+                {
+                    if (fromString == L"Other") return box_value(winrt::InkPresenterStencilKind::Other);
+                    if (fromString == L"Ruler") return box_value(winrt::InkPresenterStencilKind::Ruler);
+                    if (fromString == L"Protractor") return box_value(winrt::InkPresenterStencilKind::Protractor);
+                    throw winrt::hresult_invalid_argument();
+                });
+
+            return xamlType;
         }
     },
 };
@@ -9076,6 +9331,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "InkToolbarMenuButton.properties.h"
 #include "InkToolbarPenButton.properties.h"
 #include "InkToolbarPenConfigurationControl.properties.h"
+#include "InkToolbarRulerButton.properties.h"
 #include "InkToolbarStencilButton.properties.h"
 #include "InkToolbarToolButton.properties.h"
 #include "ItemContainer.properties.h"
@@ -9184,6 +9440,7 @@ void ClearTypeProperties()
     InkToolbarMenuButtonProperties::ClearProperties();
     InkToolbarPenButtonProperties::ClearProperties();
     InkToolbarPenConfigurationControlProperties::ClearProperties();
+    InkToolbarRulerButtonProperties::ClearProperties();
     InkToolbarStencilButtonProperties::ClearProperties();
     InkToolbarToolButtonProperties::ClearProperties();
     ItemContainerProperties::ClearProperties();

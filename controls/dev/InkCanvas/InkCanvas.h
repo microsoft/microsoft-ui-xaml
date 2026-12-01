@@ -73,6 +73,9 @@ private:
     std::shared_ptr<ThreadData> m_threadData;
  
     HWND m_hostHwnd = NULL;
+    // The XamlRoot the ink is attached under. Two islands can share one HWND, so the HWND alone does
+    // not tell AttachToVisualLink that the canvas moved.
+    winrt::weak_ref<winrt::XamlRoot> m_hostXamlRoot{ nullptr };
     winrt::com_ptr<IDCompositionVisual> m_inkRootVisual;
 
     // Lazily created marshaling presenter returned from InkPresenter(). This proxy is the sole
@@ -97,11 +100,6 @@ private:
     // redundant work on the frequent LayoutUpdated event. Reset on (re)attach.
     float m_lastPlacementWidth = -1;
     float m_lastPlacementHeight = -1;
-
-    // Set during DetachFromVisualLink so queued ink-thread lambdas short-circuit instead of
-    // touching torn-down visual resources. Data ops (see QueueInkPresenterWorkItem) do NOT gate on
-    // this. AttachToVisualLink clears it for the rapid Loaded/Unloaded re-attach case.
-    std::atomic<bool> m_isDetached{ false };
 
     InkTelemetry::CanvasState m_telemetryState;
 

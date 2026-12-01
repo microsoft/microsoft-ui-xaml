@@ -10,7 +10,7 @@
 //   * Dropped: ExternalActor / RadialController (Surface Dial), ITestableInkToolbar,
 //     ICoreInkIndependentInputSource, IInkPointDrawingAttributesStatics (dynamic stroke width),
 //     IInkToolbarInternal, telemetry (TraceLogging). These are OS-internal, absent from the lift.
-//   * Stencils use InkPresenterRuler / InkPresenterProtractor directly (no InkPresenterStencil base).
+//   * Stencils are the MUXC InkPresenterRuler / InkPresenterProtractor mirrors over the OS stencils.
 // ============================================================================================
 
 #pragma once
@@ -24,6 +24,7 @@
 #include "ButtonManager.h"
 #include "InkToolbarMenuButton.h"   // InkToolbarMenuButtonCheckedState
 #include "InkTelemetry.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 
 class InkToolbar :
     public ReferenceTracker<InkToolbar, winrt::implementation::InkToolbarT>,
@@ -185,10 +186,16 @@ private:
     winrt::Visibility m_lastVisibility = winrt::Visibility::Collapsed;
     bool m_configuredStencilButtonIntoToggleMode = false;
 
-    // Lift adaptation: UWP read stencil state back from InkPresenterInternal::GetStencils, which the lift
-    // cannot reach, so SetStencilVisibility records the on-canvas stencil state here for the read-backs.
+    // Lift adaptation: SetStencilVisibility records the stencil state it set here; used to hide a stencil on the
+    // previous target when the target changes. Read-backs query the OS stencils (IsAnyStencilVisible).
     bool m_rulerVisible = false;
     bool m_protractorVisible = false;
+
+    // UWP parity (UpdateHighContrastPalette / OnHighContrastChanged): rebuild every system pen's high-contrast
+    // palette and re-select its brush when the system high-contrast theme changes.
+    void UpdateHighContrastPalette();
+    winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
+    winrt::event_token m_highContrastChangedToken{};
 
     // Most-recently selected non-eraser tool (restored after "Clear all").
     winrt::weak_ref<winrt::InkToolbarToolButton> m_mostRecentNonEraserTool;

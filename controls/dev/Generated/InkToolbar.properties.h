@@ -67,12 +67,15 @@ public:
     void EraseAllClicked(winrt::event_token const& token);
     winrt::event_token InkDrawingAttributesChanged(winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable> const& value);
     void InkDrawingAttributesChanged(winrt::event_token const& token);
+    winrt::event_token IsRulerButtonCheckedChanged(winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable> const& value);
+    void IsRulerButtonCheckedChanged(winrt::event_token const& token);
     winrt::event_token IsStencilButtonCheckedChanged(winrt::TypedEventHandler<winrt::InkToolbar, winrt::InkToolbarIsStencilButtonCheckedChangedEventArgs> const& value);
     void IsStencilButtonCheckedChanged(winrt::event_token const& token);
 
     event_source<winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable>> m_activeToolChangedEventSource;
     event_source<winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable>> m_eraseAllClickedEventSource;
     event_source<winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable>> m_inkDrawingAttributesChangedEventSource;
+    event_source<winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable>> m_isRulerButtonCheckedChangedEventSource;
     event_source<winrt::TypedEventHandler<winrt::InkToolbar, winrt::InkToolbarIsStencilButtonCheckedChangedEventArgs>> m_isStencilButtonCheckedChangedEventSource;
 
     static void EnsureProperties();

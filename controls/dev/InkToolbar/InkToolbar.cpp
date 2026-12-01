@@ -10,8 +10,8 @@
 // OS-internal capabilities that are not on the WinUI 3 lift surface are stubbed and documented
 // rather than reinvented: Surface Dial / ExternalActor, ICoreInkIndependentInputSource
 // (independent input), dynamic stroke width (IInkPointDrawingAttributesStatics),
-// ITestableInkToolbar, IInkToolbarInternal, and telemetry. Stencils use InkPresenterRuler /
-// InkPresenterProtractor directly (there is no InkPresenterStencil base in the lift). OnLoaded
+// ITestableInkToolbar, IInkToolbarInternal, and telemetry. Stencils are the MUXC InkPresenterRuler /
+// InkPresenterProtractor mirrors (IInkPresenterStencil) over the presenter's OS stencils. OnLoaded
 // (no-op) and DeactivateMenuButton (no callers) are dropped as unreachable in the lift.
 // ============================================================================================
 
@@ -25,6 +25,7 @@
 #include "InkToolbarMenuButton.h"
 #include "InkToolbarEraserButton.h"
 #include "InkToolbarStencilButton.h"
+#include "InkToolbarRulerButton.h"
 #include "InkToolbarPenConfigurationControl.h"
 #include "InkToolbarBallpointPenButton.h"
 #include "InkToolbarPencilButton.h"
@@ -39,7 +40,7 @@ namespace mux = winrt::Microsoft::UI::Xaml;
 namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
 namespace muxcp = winrt::Microsoft::UI::Xaml::Controls::Primitives;
 
-// ---- Construction / init (faithful port of UWP InitializeImpl @102; dial/high-contrast/dispatcher dropped) ----
+// ---- Construction / init (faithful port of UWP InitializeImpl @102; dial dropped) ----
 
 InkToolbar::InkToolbar()
 {
@@ -67,10 +68,47 @@ InkToolbar::InkToolbar()
             {
             }
         });
+
+    // UWP parity: follow system high-contrast changes. AccessibilitySettings raises on a background thread,
+    // so hop to this control's UI thread; a weak ref because the settings object can outlive the toolbar.
+    try
+    {
+        m_accessibilitySettings = winrt::Windows::UI::ViewManagement::AccessibilitySettings();
+        auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        m_highContrastChangedToken = m_accessibilitySettings.HighContrastChanged(
+            [weakThis = get_weak(), dispatcher](auto const&, auto const&)
+            {
+                if (dispatcher)
+                {
+                    dispatcher.TryEnqueue([weakThis]()
+                        {
+                            if (auto strongThis = weakThis.get())
+                            {
+                                strongThis->UpdateHighContrastPalette();
+                            }
+                        });
+                }
+            });
+    }
+    catch (winrt::hresult_error const&)
+    {
+        m_accessibilitySettings = nullptr;
+    }
 }
 
 InkToolbar::~InkToolbar()
 {
+    if (m_accessibilitySettings)
+    {
+        try
+        {
+            m_accessibilitySettings.HighContrastChanged(m_highContrastChangedToken);
+        }
+        catch (...)
+        {
+        }
+    }
+
     // Backstop for the Unloaded flush; summaryReported keeps it to one event. A throw from a
     // destructor during teardown would terminate, so contain it.
     try
@@ -504,10 +542,10 @@ winrt::InkToolbarStencilKind InkToolbar::InkPresenterStencilKindToInkToolbarSten
 // Which stencil is currently visible on the target InkPresenter (defaults to Ruler).
 winrt::Windows::UI::Input::Inking::InkPresenterStencilKind InkToolbar::GetShowingStencilKind()
 {
-    // Read the tracked on-canvas state (UWP walked InkPresenterInternal::GetStencils, which is internal-only).
-    if (m_protractorVisible)
+    winrt::InkToolbarStencilKind kind{ winrt::InkToolbarStencilKind::Ruler };
+    if (IsAnyStencilVisible(nullptr, kind))
     {
-        return winrt::Windows::UI::Input::Inking::InkPresenterStencilKind::Protractor;
+        return InkToolbarStencilKindToInkPresenterStencilKind(kind);
     }
     return winrt::Windows::UI::Input::Inking::InkPresenterStencilKind::Ruler;
 }
@@ -976,6 +1014,28 @@ int32_t InkToolbar::GetHighContrastAdjustmentValue()
     return 0; // UseSystemColorsWhenNecessary
 }
 
+// UWP UpdateHighContrastPalette: refresh every system pen's palette / selected brush for the current theme,
+// then push the active pen's (possibly changed) color to the canvas. Also restores the normal palette
+// selection when high contrast is turned off.
+void InkToolbar::UpdateHighContrastPalette()
+{
+    if (!m_buttonManager)
+    {
+        return;
+    }
+
+    auto adjustment = GetHighContrastAdjustmentValue();
+    for (auto const& penButton : m_buttonManager->GetSystemPenButtons())
+    {
+        winrt::get_self<InkToolbarPenButton>(penButton)->RefreshForHighContrast(adjustment);
+    }
+
+    if (auto activeTool = ActiveTool())
+    {
+        UpdateInkDrawingAttributes(activeTool);
+    }
+}
+
 // Build the drawing attributes for the active pen tool and push them onto the container's
 // InkDrawingAttributes DP (which then flows to the canvas via OnInkDrawingAttributesChanged).
 void InkToolbar::UpdateInkDrawingAttributes(winrt::InkToolbarToolButton const& toolButton)
@@ -1041,7 +1101,11 @@ void InkToolbar::ApplyToolStateToInkCanvas()
         proxy.InputProcessingConfiguration().Mode(winrt::Microsoft::UI::Xaml::Controls::InkInputProcessingMode::Inking);
         break;
     case winrt::InkToolbarTool::Eraser:
-        proxy.InputProcessingConfiguration().Mode(winrt::Microsoft::UI::Xaml::Controls::InkInputProcessingMode::Erasing);
+        // Under custom drying the presenter has no dry strokes to erase (the app renders them), so UWP
+        // falls back to None and leaves erasing to the app; Erasing would silently do nothing.
+        proxy.InputProcessingConfiguration().Mode(IsCustomDry()
+            ? winrt::Microsoft::UI::Xaml::Controls::InkInputProcessingMode::None
+            : winrt::Microsoft::UI::Xaml::Controls::InkInputProcessingMode::Erasing);
         break;
     default:
         // For all other categories, shut off inking so the previous tool doesn't keep drawing.
@@ -1329,7 +1393,9 @@ void InkToolbar::OnIsRulerButtonCheckedChanged(winrt::DependencyPropertyChangedE
     }
 
     SetStencilVisibility(newValue, winrt::InkToolbarStencilKind::Ruler);
-    // UWP also raised an IsRulerButtonCheckedChanged event; that event is not present on the lift InkToolbar.
+
+    // UWP parity (InkToolbar_Partial.cpp OnIsRulerButtonCheckedChanged): raised with null args.
+    m_isRulerButtonCheckedChangedEventSource(*this, nullptr);
 }
 
 void InkToolbar::OnIsStencilButtonCheckedChanged(winrt::DependencyPropertyChangedEventArgs const& args)
@@ -1360,7 +1426,7 @@ void InkToolbar::OnIsStencilButtonCheckedChanged(winrt::DependencyPropertyChange
     SetButtonCheck(stencilButton.as<muxcp::ToggleButton>(), newValue);
 
     // Raise IsStencilButtonCheckedChanged with the current stencil kind.
-    auto eventArgs = winrt::make<winrt::implementation::InkToolbarIsStencilButtonCheckedChangedEventArgs>(
+    auto eventArgs = winrt::make<::InkToolbarIsStencilButtonCheckedChangedEventArgs>(
         stencilButton, stencilButton.SelectedStencil());
     m_isStencilButtonCheckedChangedEventSource(*this, eventArgs);
 }
@@ -1372,7 +1438,8 @@ void InkToolbar::OnIsStencilButtonCheckedChanged(winrt::DependencyPropertyChange
 void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKind kind)
 {
     auto stencilButton = m_buttonManager->GetStencilButton();
-    if (!stencilButton)
+    auto rulerButton = m_buttonManager->GetRulerButton();
+    if (!stencilButton && !rulerButton)
     {
         return;
     }
@@ -1380,15 +1447,7 @@ void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKi
     // Lift adaptation: the OS presenter lives on the ink thread, so stencil creation and visibility are
     // driven through the InkPresenter proxy, which marshals them there. Honor the
     // TargetInkPresenter-over-TargetInkCanvas precedence (see OnTargetInkCanvasChanged).
-    winrt::Microsoft::UI::Xaml::Controls::InkPresenter proxy{ nullptr };
-    if (auto target = TargetInkPresenter())
-    {
-        proxy = target.try_as<muxc::InkPresenter>();
-    }
-    else if (auto targetInkCanvas = TargetInkCanvas())
-    {
-        proxy = targetInkCanvas.InkPresenter();
-    }
+    auto proxy = GetInkPresenter();
     if (!proxy)
     {
         // No InkPresenter to drive: neither target is set. UWP no-ops the same way - GetInkPresenter
@@ -1396,41 +1455,50 @@ void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKi
         return;
     }
     auto proxyImpl = winrt::get_self<::InkPresenter>(proxy);
-    auto stencilImpl = winrt::get_self<InkToolbarStencilButton>(stencilButton);
 
-    // UWP parity: expose the shown stencil through InkToolbarStencilButton.Ruler / Protractor so apps can
-    // position it (Transform) and hit-test against it. The OS stencils are agile.
+    // UWP parity: expose the shown stencil through InkToolbarStencilButton.Ruler / Protractor (and
+    // InkToolbarRulerButton.Ruler) so apps can position it (Transform) and hit-test against it. These are the
+    // MUXC stencil mirrors (InkPresenterRuler / InkPresenterProtractor) over the presenter's single OS stencil.
     // Show it and record the state first, and set the app-visible property last: setting it can run app code
     // (a property-changed callback) that changes the target. Recording first means the target-change cleanup
     // sees this stencil and hides it on this canvas; and the property is only set if the target is still this one.
-    auto isStillTarget = [this, &proxy]()
-    {
-        muxc::InkPresenter current{ nullptr };
-        if (auto target = TargetInkPresenter()) { current = target.try_as<muxc::InkPresenter>(); }
-        else if (auto canvas = TargetInkCanvas()) { current = canvas.InkPresenter(); }
-        return current == proxy;
-    };
+    auto isStillTarget = [this, &proxy]() { return GetInkPresenter() == proxy; };
     switch (kind)
     {
     case winrt::InkToolbarStencilKind::Ruler:
     {
-        auto ruler = isVisible ? proxyImpl->EnsureRuler() : nullptr;
+        muxc::InkPresenterRuler ruler{ nullptr };
+        if (isVisible && proxyImpl->EnsureRuler())
+        {
+            ruler = winrt::make<::InkPresenterRuler>(proxy);
+        }
         proxyImpl->SetRulerEnabled(isVisible);
         m_rulerVisible = isVisible;
         if (ruler && isStillTarget())
         {
-            stencilImpl->Ruler(ruler);
+            if (stencilButton)
+            {
+                winrt::get_self<InkToolbarStencilButton>(stencilButton)->Ruler(ruler);
+            }
+            if (rulerButton)
+            {
+                winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(ruler);
+            }
         }
         break;
     }
     case winrt::InkToolbarStencilKind::Protractor:
     {
-        auto protractor = isVisible ? proxyImpl->EnsureProtractor() : nullptr;
+        muxc::InkPresenterProtractor protractor{ nullptr };
+        if (isVisible && proxyImpl->EnsureProtractor())
+        {
+            protractor = winrt::make<::InkPresenterProtractor>(proxy);
+        }
         proxyImpl->SetProtractorEnabled(isVisible);
         m_protractorVisible = isVisible;
-        if (protractor && isStillTarget())
+        if (protractor && stencilButton && isStillTarget())
         {
-            stencilImpl->Protractor(protractor);
+            winrt::get_self<InkToolbarStencilButton>(stencilButton)->Protractor(protractor);
         }
         break;
     }
@@ -1488,24 +1556,27 @@ void InkToolbar::ShowLastSelectedStencil(winrt::InkToolbarStencilButton const& s
     ShowSingleStencil(stencilButton, stencilButton.SelectedStencil());
 }
 
-// Which stencil (if any) is currently visible on the presenter. Lift adaptation: read the tracked state set by
-// SetStencilVisibility (UWP walked InkPresenterInternal::GetStencils, which is internal-only).
+// Which stencil (if any) is currently visible on the presenter. Like UWP (which walked
+// InkPresenterInternal::GetStencils), this reads the OS stencils' own IsVisible, so a stencil the app showed or
+// hid directly (InkPresenterRuler.IsVisible) is reflected. The OS stencils are bound to the ink thread, so the
+// state is read there.
 bool InkToolbar::IsAnyStencilVisible(winrt::Windows::UI::Input::Inking::InkPresenter const& inkPresenter, winrt::InkToolbarStencilKind& kind)
 {
     UNREFERENCED_PARAMETER(inkPresenter);
 
-    auto stencilButton = m_buttonManager->GetStencilButton();
-    if (!stencilButton)
+    auto proxy = GetInkPresenter();
+    if (!proxy)
     {
         return false;
     }
 
-    if (m_rulerVisible)
+    auto state = winrt::get_self<::InkPresenter>(proxy)->GetStencilState();
+    if (state.isRulerVisible)
     {
         kind = winrt::InkToolbarStencilKind::Ruler;
         return true;
     }
-    if (m_protractorVisible)
+    if (state.isProtractorVisible)
     {
         kind = winrt::InkToolbarStencilKind::Protractor;
         return true;
@@ -1513,23 +1584,38 @@ bool InkToolbar::IsAnyStencilVisible(winrt::Windows::UI::Input::Inking::InkPrese
     return false;
 }
 
-// ---- Ruler / stencil button state (lift-adapted: driven via the tracked stencil state) ----
+// ---- Ruler / stencil button state (UWP parity: reads the presenter's ruler) ----
 
 void InkToolbar::UpdateRulerButtonState()
 {
-    auto rulerButton = m_buttonManager->GetToggleButton(winrt::InkToolbarToggle::Ruler);
+    auto rulerButton = m_buttonManager->GetRulerButton();
     if (!rulerButton)
     {
         return;
     }
+    auto rulerToggle = rulerButton.as<muxcp::ToggleButton>();
 
-    bool isRulerVisible = IsButtonChecked(rulerButton);
-    if (isRulerVisible)
+    bool isRulerVisible = false;
+    if (auto proxy = GetInkPresenter())
     {
-        SetStencilVisibility(true, winrt::InkToolbarStencilKind::Ruler);
+        if (IsButtonChecked(rulerToggle))
+        {
+            SetStencilVisibility(true, winrt::InkToolbarStencilKind::Ruler);
+            isRulerVisible = true;
+        }
+        else
+        {
+            // The ruler may already exist (shown by the app); reflect it on the button.
+            auto state = winrt::get_self<::InkPresenter>(proxy)->GetStencilState();
+            if (state.hasRuler)
+            {
+                winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(winrt::make<::InkPresenterRuler>(proxy));
+                isRulerVisible = state.isRulerVisible;
+            }
+        }
     }
 
-    SetButtonCheck(rulerButton, isRulerVisible);
+    SetButtonCheck(rulerToggle, isRulerVisible);
     IsRulerButtonChecked(isRulerVisible);
 }
 
@@ -1631,6 +1717,10 @@ void InkToolbar::OnTargetInkPresenterChanged(
             stencilImpl->Ruler(nullptr);
             stencilImpl->Protractor(nullptr);
         }
+        if (auto rulerButton = m_buttonManager ? m_buttonManager->GetRulerButton() : nullptr)
+        {
+            winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(nullptr);
+        }
     }
 
     // Portable core: reconcile the stencil button state and push the current tool state to the canvas.
@@ -1641,8 +1731,8 @@ void InkToolbar::OnTargetInkPresenterChanged(
     m_inking = false;
 
     // NOTE (documented lift gaps, dropped here): UWP also wired InkStrokeInput StrokeStarted/Ended/Canceled
-    // (mid-stroke tracking), IInkPresenterInternal2::HighContrastAdjustmentChanged, AccessibilitySettings
-    // HighContrastChanged, and a CoreInkIndependentInputSource pointer-pressing peek. Those are OS-internal /
+    // (mid-stroke tracking), IInkPresenterInternal2::HighContrastAdjustmentChanged and a
+    // CoreInkIndependentInputSource (AccessibilitySettings.HighContrastChanged is handled in the constructor) pointer-pressing peek. Those are OS-internal /
     // unavailable in the lift; m_inking stays false (minor mid-stroke L3-suppression behavior delta).
 }
 
@@ -1695,9 +1785,14 @@ void InkToolbar::OnEraserL3ItemsClicked(winrt::IInspectable const& sender, winrt
 
 // ---- Misc helpers ---------------------------------------------------------------------------
 
-// Custom-drying detection needs internal InkPresenter state not surfaced in the lift; assume default-dry.
+// True once the target presenter has activated custom drying: the app owns dry ink, so the OS stroke
+// container (erase / clear) is unavailable and the toolbar must use its custom-dry fallbacks, like UWP.
 bool InkToolbar::IsCustomDry()
 {
+    if (auto proxy = GetInkPresenter())
+    {
+        return winrt::get_self<::InkPresenter>(proxy)->IsCustomDryingActive();
+    }
     return false;
 }
 
@@ -1936,3 +2031,11 @@ void InkToolbar::ChangeToTool(double delta)
 
     ActiveTool(toolButton);
 }
+
+// InkToolbarIsStencilButtonCheckedChangedEventArgs is app-constructible (UWP parity), so it needs a factory.
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    CppWinRTActivatableClassWithBasicFactory(InkToolbarIsStencilButtonCheckedChangedEventArgs)
+}
+
+#include "InkToolbarIsStencilButtonCheckedChangedEventArgs.g.cpp"

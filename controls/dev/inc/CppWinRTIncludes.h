@@ -263,10 +263,10 @@ namespace winrt
 
     // using namespace ::winrt::Windows::UI::Input::Inking;
     using InkDrawingAttributes = ::winrt::Windows::UI::Input::Inking::InkDrawingAttributes;
-    // No InkPresenter alias: winrt::InkPresenter must resolve to the WinUI mirror
-    // (Microsoft.UI.Xaml.Controls.InkPresenter). Use the inking namespace alias for the OS type.
-    using InkPresenterProtractor = ::winrt::Windows::UI::Input::Inking::InkPresenterProtractor;
-    using InkPresenterRuler = ::winrt::Windows::UI::Input::Inking::InkPresenterRuler;
+    // Used by the generated XAML metadata for IInkPresenterStencil.Kind.
+    using InkPresenterStencilKind = ::winrt::Windows::UI::Input::Inking::InkPresenterStencilKind;
+    // No InkPresenter / InkPresenterRuler / InkPresenterProtractor aliases: winrt::<name> must resolve
+    // to the WinUI mirrors (Microsoft.UI.Xaml.Controls.*). Use the inking namespace alias for the OS types.
 
     // using namespace ::winrt::Windows::UI::Xaml::Interop;
     using TypeName = ::winrt::Windows::UI::Xaml::Interop::TypeName;
