@@ -278,6 +278,7 @@ IFACEMETHODIMP VectorCollectionView::Refresh()
 {
     IFC_RETURN(CheckThread());
     ResetIncrementalLoadState();
+    m_isSourceRereadRequested = true;
     IFC_RETURN(RefreshOrDefer());
     return S_OK;
 }
@@ -588,6 +589,8 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     std::vector<ctl::ComPtr<IInspectable>> outputItems;
     std::vector<UINT> outputSourceIndices;
     const UINT sourceChangeCount = m_sourceListChangeCount;
+    // Refresh() is how an app resyncs after changing its items without a notification: read every item again.
+    const bool isSourceReread = std::exchange(m_isSourceRereadRequested, false);
     UINT size = 0;
 
     IFC_RETURN(spSort->comparer.Initialize(m_tpSortDescriptions.Get(), m_tpCustomSort.Get(), m_culture.Get(), spSort->references));
@@ -609,7 +612,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     std::vector<UINT> storedSlots;
     auto pPresented = static_cast<InternalList*>(m_tpInternalList.Get());
     const bool isFlat = pPresented && !m_isGrouping && !m_spGroupRoot;
-    if (isFlat && m_tpSourceListObservable && m_areSourceIndicesValid && m_sourceListSize == size)
+    if (isFlat && !isSourceReread && m_tpSourceListObservable && m_areSourceIndicesValid && m_sourceListSize == size)
     {
         UINT presentedSize = 0;
         IFC_RETURN(m_tpInternalList->get_Size(&presentedSize));

@@ -559,6 +559,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies Refresh reads a reporting source's items again, as in WPF: items the app replaced without a notification are shown, whether the filter showed or hid them.")]
+        public void VerifyRefreshRereadsItemsReplacedWithoutNotification()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new SilentlyReplaceableRows(MakeEngineRows()); // Kai Ada Lin Bo Eve
+                var cvs = new CollectionViewSource { Source = rows };
+                var shaping = (ICollectionViewShaping)cvs.View;
+                shaping.Filter = item => ((EngineRow)item).Score >= 30;
+                Verify.AreEqual("Kai Bo", EngineNames(cvs.View));
+                rows.ReplaceSilently(1, new EngineRow(6, "Lia", 20, "X")); // hidden Ada
+                rows.ReplaceSilently(3, new EngineRow(7, "Zoe", 60, "Z")); // shown Bo
+                shaping.Refresh();
+                Verify.AreEqual("Kai Zoe", EngineNames(cvs.View));
+                shaping.Filter = null;
+                Verify.AreEqual("Kai Lia Lin Zoe Eve", EngineNames(cvs.View));
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    Verify.AreSame(rows[i], cvs.View[i]);
+                }
+            });
+        }
+
+        private sealed class SilentlyReplaceableRows : ObservableCollection<EngineRow>
+        {
+            public SilentlyReplaceableRows(IEnumerable<EngineRow> rows) : base(rows) { }
+
+            public void ReplaceSilently(int index, EngineRow row) => Items[index] = row;
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Reset handler that moves the currency to an item (MoveCurrentTo) is respected, as in WPF, while one that moves it before the first item (a synchronized Selector clearing) gets the followed item back.")]
         public void VerifyResetHandlerCurrencyMoveSticks()
         {

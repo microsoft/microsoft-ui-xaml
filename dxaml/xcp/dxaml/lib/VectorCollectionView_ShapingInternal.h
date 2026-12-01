@@ -391,9 +391,13 @@ namespace DirectUI::ShapingEngine
         // holds items[i] (in the order or parked), or c_noSlot for an item that needs one. parked are the slots that
         // stay held outside the order (items the owner may present again without reading them). Every other slot of
         // the old order or parked set is freed; as in Clear, those items are released last. False (nothing changed)
-        // if a slot is named twice or is not in use.
+        // if a slot is named twice or is not in use, or if most slots would stay free.
         bool ReplaceOrder(_In_ const std::vector<ctl::ComPtr<T>>& items, _In_ const std::vector<UINT>& slots, _In_ std::vector<UINT>&& parked)
         {
+            if (m_slots.Size() > 64 && (items.size() + parked.size()) * 4 < m_slots.Size())
+            {
+                return false;
+            }
             std::vector<bool> isHeld(m_slots.Size(), false);
             for (const UINT slot : m_order)
             {

@@ -358,6 +358,8 @@ namespace DirectUI
         std::vector<UINT> m_parkedSlots;
         UINT m_parkedChangeCount = 0;
         UINT m_parkedVersion = 0;
+        // Set by Refresh(): the next recompute reads every item from the source, not from the output.
+        bool m_isSourceRereadRequested = false;
         // The sort the output was computed with and its items' decoded keys, kept for the incremental paths.
         std::shared_ptr<ShapingSortState> m_spSortState;
         bool m_areSourceIndicesValid = false;
