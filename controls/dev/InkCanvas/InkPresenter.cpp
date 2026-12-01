@@ -50,146 +50,6 @@ namespace
 }
 
 // ---------------------------------------------------------------------------
-// InkCommitRequestHandler
-// ---------------------------------------------------------------------------
-
-InkCommitRequestHandler::InkCommitRequestHandler(
-    winrt::com_ptr<IDCompositionDevice> const& device,
-    winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
-    : m_state(std::make_shared<State>())
-{
-    m_state->device = device;
-    m_state->uiDispatcher = uiDispatcher;
-}
-
-// Ink thread, while the UI thread is still blocked inside the synchronous EndDry hop.
-IFACEMETHODIMP InkCommitRequestHandler::OnCommitRequested() noexcept
-{
-    auto const& state = m_state;
-    if (!state->device)
-    {
-        return S_OK;
-    }
-
-    if (!state->uiDispatcher)
-    {
-        return state->device->Commit();
-    }
-
-    // Coalesce: a commit is already scheduled and will pick up this change too.
-    if (state->commitPending.exchange(true))
-    {
-        return S_OK;
-    }
-
-    bool queued = false;
-    try
-    {
-        queued = state->uiDispatcher.TryEnqueue([state]() { ArmDeferredCommit(state); });
-    }
-    catch (...)
-    {
-    }
-
-    if (!queued)
-    {
-        // UI thread is shutting down; nothing to synchronize with, so present now.
-        state->commitPending.store(false);
-        return state->device->Commit();
-    }
-    return S_OK;
-}
-
-// UI thread. Waits for XAML to present the frame that contains the app's dry strokes, then commits.
-void InkCommitRequestHandler::ArmDeferredCommit(std::shared_ptr<State> const& state) noexcept
-{
-    try
-    {
-        if (!state->renderedToken)
-        {
-            state->renderedToken = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(
-                [state](auto const&, auto const&) { CommitAfterXamlCommit(state); });
-        }
-
-        // Rendered only fires when XAML has a frame to present; if the app drew nothing (or drew
-        // outside XAML) there may be no frame, so don't leave the wet stroke on screen indefinitely.
-        if (!state->fallbackTimer)
-        {
-            state->fallbackTimer = state->uiDispatcher.CreateTimer();
-            state->fallbackTimer.IsRepeating(false);
-            std::weak_ptr<State> weakState = state;
-            state->fallbackTimer.Tick([weakState](auto const&, auto const&)
-                {
-                    if (auto strongState = weakState.lock())
-                    {
-                        CommitNow(strongState);
-                    }
-                });
-        }
-        state->fallbackTimer.Interval(std::chrono::milliseconds(50));
-        state->fallbackTimer.Start();
-    }
-    catch (...)
-    {
-        CommitNow(state);
-    }
-}
-
-// UI thread, from CompositionTarget.Rendered. Rendered fires once XAML has committed the frame with the app's
-// dry strokes to its compositor, which is not yet on screen (the lifted compositor still has to render and
-// present it). Committing the ink device now would remove the wet stroke a frame before the dry stroke shows,
-// so wait for the XAML compositor to finish that commit first.
-void InkCommitRequestHandler::CommitAfterXamlCommit(std::shared_ptr<State> const& state) noexcept
-{
-    try
-    {
-        if (state->renderedToken)
-        {
-            winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(state->renderedToken);
-            state->renderedToken = {};
-        }
-
-        // Safety net in case the commit never reports completion.
-        state->fallbackTimer.Interval(std::chrono::milliseconds(200));
-        state->fallbackTimer.Start();
-
-        auto commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
-        // Completed may run on any thread; IDCompositionDevice::Commit is thread-safe.
-        commit.Completed([state](auto const&, auto const&) { CommitIfPending(state); });
-    }
-    catch (...)
-    {
-        CommitNow(state);
-    }
-}
-
-void InkCommitRequestHandler::CommitIfPending(std::shared_ptr<State> const& state) noexcept
-{
-    // Clear before committing so a request that arrives during the commit schedules a new one
-    // instead of being coalesced into this one.
-    if (state->commitPending.exchange(false))
-    {
-        state->device->Commit();
-    }
-}
-
-// UI thread.
-void InkCommitRequestHandler::CommitNow(std::shared_ptr<State> const& state) noexcept
-{
-    if (state->renderedToken)
-    {
-        winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered(state->renderedToken);
-        state->renderedToken = {};
-    }
-    if (state->fallbackTimer)
-    {
-        state->fallbackTimer.Stop();
-    }
-
-    CommitIfPending(state);
-}
-
-// ---------------------------------------------------------------------------
 // Ink-thread marshaling helpers
 //
 // The child proxies (InkStrokeContainer / InkInputProcessingConfiguration / InkInputConfiguration)
@@ -573,6 +433,52 @@ void InkPresenter::QueueInkPresenterWorkItem(std::function<void(inking::InkPrese
         };
 
     winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(std::move(workItemWrapper)).get()));
+}
+
+void InkPresenter::BindRootVisual(
+    winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
+    std::shared_ptr<InkCommitScheduler> const& scheduler,
+    bool synchronous)
+{
+    auto commitHandler = scheduler->CreateCommitRequestHandler();
+    auto bind = [rootVisual, scheduler, commitHandler](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+
+            // DirectInk QIs the device for IDCompositionDesktopDevicePartner3 (it polls the device's batch ids to
+            // learn when a requested commit has landed) and the visual for IDCompositionVisual2, and fails
+            // otherwise. SetCommitRequestHandler must be called on this (the ink host) thread.
+            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), scheduler->Device()));
+            const HRESULT hr = desktopPresenter->SetCommitRequestHandler(commitHandler.get());
+            if (FAILED(hr))
+            {
+                desktopPresenter->SetRootVisual(nullptr, nullptr);
+                winrt::throw_hresult(hr);
+            }
+
+            // DirectInk parents its visuals under the root and commits its own devices; the root's device still
+            // has to be committed for them to show.
+            scheduler->RequestStructuralCommit();
+        };
+
+    if (synchronous)
+    {
+        RunInkPresenterWorkItemSync(std::move(bind), false /* pumpMessages */);
+    }
+    else
+    {
+        QueueInkPresenterWorkItem(std::move(bind));
+    }
+}
+
+void InkPresenter::UnbindRootVisual()
+{
+    QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(nullptr));
+            winrt::check_hresult(desktopPresenter->SetRootVisual(nullptr, nullptr));
+        });
 }
 
 // Post the work item to the ink thread and block the calling thread until it runs. Used by the

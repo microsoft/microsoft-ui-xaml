@@ -23,7 +23,7 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.Inking.Core.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
-#include <atomic>
+#include "InkCommitScheduler.h"
 #include <functional>
 #include <mutex>
 #include <vector>
@@ -34,45 +34,6 @@
 // unambiguous: 'inking' for the OS types, 'muxc' for our projected types.
 namespace inking = winrt::Windows::UI::Input::Inking;
 namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
-
-// The IInkCommitRequestHandler the OS presenter calls (OnCommitRequested) on the ink thread. DirectInk
-// calls it only in custom-dry mode (from InkSynchronizer.EndDry, once the wet stroke has been removed);
-// default drying commits through the presenter's own device and never reaches this handler.
-//
-// On EndDry the app has just drawn the dry strokes into its own XAML content, but XAML has not yet
-// presented that frame (the UI thread is still blocked in the synchronous EndDry hop). Committing the
-// separate ink DComp device right away would remove the wet stroke before the dry stroke appears and
-// flash a blank frame. So the commit is deferred: marshaled to the UI thread and issued after XAML's
-// next CompositionTarget.Rendered, once the XAML compositor reports that commit complete (RequestCommitAsync),
-// with a short timer fallback in case no XAML frame is pending. Requests that arrive while one is pending are
-// coalesced into it. Without a UI dispatcher it commits immediately.
-struct InkCommitRequestHandler : winrt::implements<InkCommitRequestHandler, IInkCommitRequestHandler>
-{
-    InkCommitRequestHandler(
-        winrt::com_ptr<IDCompositionDevice> const& device,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
-
-    IFACEMETHODIMP OnCommitRequested() noexcept override;
-
-private:
-    struct State
-    {
-        winrt::com_ptr<IDCompositionDevice> device;
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue uiDispatcher{ nullptr };
-        std::atomic<bool> commitPending{ false };
-
-        // UI-thread only.
-        winrt::event_token renderedToken{};
-        winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer fallbackTimer{ nullptr };
-    };
-
-    static void ArmDeferredCommit(std::shared_ptr<State> const& state) noexcept;
-    static void CommitNow(std::shared_ptr<State> const& state) noexcept;
-    static void CommitAfterXamlCommit(std::shared_ptr<State> const& state) noexcept;
-    static void CommitIfPending(std::shared_ptr<State> const& state) noexcept;
-
-    std::shared_ptr<State> m_state;
-};
 
 // Marshals a work item onto the ink host thread through the owning InkPresenter proxy, passing the
 // OS presenter to the lambda. No-op if the proxy has already been destroyed. The child proxies
@@ -393,6 +354,20 @@ public:
     // thread. Called once by the owning InkCanvas right after construction (never from the ctor,
     // which cannot safely take a self weak-ref). Idempotent-by-contract: called exactly once.
     void Start();
+
+    // Internal. Binds the ink root visual on the ink thread: SetRootVisual(rootVisual, scheduler->Device()) and a
+    // commit handler that routes DirectInk's commit requests to the scheduler, so the device DirectInk edits, the
+    // device whose batch ids it polls and the device the scheduler commits are always the same. The root visual
+    // must have been created on that device. Then requests a structural commit so the bound ink becomes visible.
+    // synchronous blocks until the bind has run and rethrows a failure (the caller falls back to another host
+    // device); otherwise the bind is queued and a failure is only traced. The ink queue is FIFO, so a bind always
+    // lands after an unbind queued before it.
+    void BindRootVisual(
+        winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
+        std::shared_ptr<InkCommitScheduler> const& scheduler,
+        bool synchronous);
+    // Internal. Queues SetCommitRequestHandler(nullptr) / SetRootVisual(nullptr, nullptr) on the ink thread.
+    void UnbindRootVisual();
 
     // Internal (not on the winmd surface). The ink-thread work queue. QueueInkPresenterWorkItem is
     // fire-and-forget; RunInkPresenterWorkItemSync blocks the caller for a result. Both dispatch to
