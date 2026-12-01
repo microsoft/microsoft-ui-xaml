@@ -284,8 +284,7 @@ protected:
         _In_ const XUINT32 uDecodePixelWidthInLogicalPixels,
         _In_ const XUINT32 uDecodePixelHeightInLogicalPixels,
         _Out_ XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels,
-        _Out_opt_ float * const pScaleFactor = nullptr
+        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels
     );
 
     virtual bool ShouldKeepSoftwareSurfaces() { return true; }
@@ -623,9 +622,6 @@ private:
     bool m_publicBitmapEventFired : 1;
 
     xref_ptr<IPALUri> m_absoluteUri; // Cached to avoid redoing expensive URI combine operations.
-
-    // Rasterization scale DecodeStream applied to a logical decode size; GetLogicalSize divides by the same value.
-    float m_logicalDecodeScale = 1.0f;
 };
 
 class CBitmapSource : public CImageSource

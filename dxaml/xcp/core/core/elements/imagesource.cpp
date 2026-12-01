@@ -607,8 +607,7 @@ CImageSource::DecodeStream(
         GetDecodeWidth(),
         GetDecodeHeight(),
         &decodeWidthInPhysicalPixels,
-        &decodeHeightInPhysicalPixels,
-        &m_logicalDecodeScale);
+        &decodeHeightInPhysicalPixels);
 
     IFC_RETURN(DecodeStreamWithSize(
         spImageAvailableCallback,
@@ -929,17 +928,14 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
     _In_  const XUINT32         decodePixelWidth,
     _In_  const XUINT32         decodePixelHeight,
     _Out_       XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels,
-    _Out_opt_   float * const pScaleFactor)
+    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels)
 {
-    float scaleFactor = 1.0f;
-
     if (DirectUI::DecodePixelType::Logical == decodePixelType)
     {
         // Warning: This may not work correctly with AppWindows
         //     Task 19490172: CImageSource::RegisterWithReloadManager must be AppWindow aware
         const auto root = VisualTree::GetContentRootForElement(this);
-        scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
+        const auto scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
 
         *pDecodePixelWidthInPhysicalPixels  = XcpRound(decodePixelWidth  * scaleFactor);
         *pDecodePixelHeightInPhysicalPixels = XcpRound(decodePixelHeight * scaleFactor);
@@ -949,11 +945,6 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
         ASSERT(DirectUI::DecodePixelType::Physical == decodePixelType);
         *pDecodePixelWidthInPhysicalPixels  = decodePixelWidth;
         *pDecodePixelHeightInPhysicalPixels = decodePixelHeight;
-    }
-
-    if (pScaleFactor)
-    {
-        *pScaleFactor = scaleFactor;
     }
 }
 
@@ -2391,8 +2382,15 @@ CImageSource::GetLogicalSize(XUINT32 physicalSize) const
     XUINT32 logicalSize;
     if (HasLogicalDecodeSize())
     {
-        // Return the logical size at plateau 1.0 by undoing the scale DecodeStream applied.
-        logicalSize = XcpRound(static_cast<XFLOAT>(physicalSize) / m_logicalDecodeScale);
+        // The surface was decoded at the logical decode size times some scale. Undo that scale, which the surface
+        // still reflects even if the element has since moved to another scale or wasn't in the tree when decoded.
+        const XUINT32 decodeWidth = GetDecodeWidth();
+        const XFLOAT scaleFactor = decodeWidth
+            ? static_cast<XFLOAT>(GetPhysicalWidth()) / decodeWidth
+            : static_cast<XFLOAT>(GetPhysicalHeight()) / GetDecodeHeight();
+
+        // Return the logical size at plateau 1.0 if the image has a logical decode size.
+        logicalSize = (scaleFactor > 0) ? XcpRound(static_cast<XFLOAT>(physicalSize) / scaleFactor) : physicalSize;
     }
     else if (IsMetadataAvailable() && m_imageMetadataView->GetImageMetadata()->scalePercentage != 0)
     {
