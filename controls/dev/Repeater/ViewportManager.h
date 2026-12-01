@@ -137,10 +137,8 @@ private:
     double m_maximumVerticalCacheLength{ 2.0 };
     double m_horizontalCacheBufferPerSide{};
     double m_verticalCacheBufferPerSide{};
-    // How far the cache buffer would have grown without the cap at the layout extent. Passes requested only to register
-    // scroll anchor candidates stay within the passes that uncapped growth ran.
-    double m_uncappedHorizontalCacheBufferPerSide{};
-    double m_uncappedVerticalCacheBufferPerSide{};
+    // Layout passes requested in a row only to register elements as scroll anchor candidates.
+    int m_anchorRegistrationPasses{};
 
     bool m_isBringIntoViewInProgress{ false };
     // For non-virtualizing layouts, we do not need to keep
