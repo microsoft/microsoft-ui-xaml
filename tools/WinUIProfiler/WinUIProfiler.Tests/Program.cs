@@ -76,6 +76,12 @@ if (args is ["--graphics-tests"])
     return;
 }
 
+if (args is ["--gpu-tests"])
+{
+    GpuViewTests.Run();
+    return;
+}
+
 if (args is ["--dll-tests"])
 {
     DllRecordingTests.Run();
@@ -97,6 +103,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 const long element = 0x1234;
+GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
 var visualPath = Path.ChangeExtension(path, "visuals.sqlite");

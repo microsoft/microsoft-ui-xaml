@@ -1,0 +1,550 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using WinUIProfiler.Cli;
+using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Storage;
+
+/// <summary>
+/// The GPU views (ElementSurfaces, ElementTextures and TextureElements) of recordings the app's own writer stores, as
+/// SessionFile.ReadGpu, the gpu command and any SQLite reader see them. Each event's Seq is its 1-based position and,
+/// unless an event sets it, its QPC is 1000 times that.
+/// </summary>
+internal static class GpuViewTests
+{
+    private const string MaxHandle = "0xffffffffffffffff";
+    private static readonly DateTime Created = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    internal static void Run()
+    {
+        SharedTexture();
+        PeerAndCompNode();
+        UncertainTextureIdentity();
+        ClockOrdering();
+        ReusedSurfaceAndTexture();
+        LateSurfaceInit();
+        OlderFiles();
+        Cli();
+        Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
+    }
+
+    // One texture with an adapter and a device allocation (Seq 1-3), shown through surfaces 0x5000 (Seq 4-5) and 0x5010
+    // (Seq 7-8). Element 0x7000's brush is on 0x5000 until Seq 10; element 0x7010's brush is on 0x5010 and its mask on
+    // 0x5000 until it leaves visual 0x6010 at Seq 13; element 0x7020's brush takes 0x5010 on visual 0x6000 (Seq 11). The
+    // peer and CompNode (Seq 14-15) come after those bindings start, and the last binding (Seq 20) names no element.
+    private static ProfilerEvent[] SharedTextureEvents =>
+    [
+        Texture(12, ulong.MaxValue),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Update(0x5000, ulong.MaxValue),
+        Binding(0x6000, 0x7000, 0x5000),
+        Surface(0x5010),
+        Update(0x5010, ulong.MaxValue),
+        Binding(0x6010, 0x7010, 0x5010),
+        Binding(0x6000, 0x7000, 0),
+        Binding(0x6000, 0x7020, 0x5010),
+        Binding(0x6010, 0x7010, 0x5000, role: 1),
+        Binding(0x6010, 0, 0),
+        Event("PeerAssociated", new("ElementId", 0x7000UL), new("PeerHandle", ulong.MaxValue)),
+        Event("CompPeerLinked", new("UIElementId", 0x7000UL), new("CompNodeId", 0x8000UL),
+            new("ParentCompNodeId", 0UL), new("UIElementPeerHandle", ulong.MaxValue)),
+        Event("CompNodeChildInserted", new("ParentCompNodeId", 0x8000UL), new("ChildCompNodeId", 0x8010UL)),
+        Event("WucVisualRootSet", new("VisualId", 0x6000UL), new("TargetId", 0x9000UL)),
+        Event("WucVisualChildInserted", new("ParentVisualId", 0x6000UL), new("ChildVisualId", 0x6010UL)),
+        Event("WucVisualChildRemoved", new("ParentVisualId", 0x6000UL), new("ChildVisualId", 0x6010UL)),
+        Event("VisualSurfaceChanged", new("VisualId", 0x6020UL), new("SurfaceId", 0x5000UL), new("Role", 0u))
+    ];
+
+    private static void SharedTexture() => WithRecording(SharedTextureEvents, path =>
+    {
+        var surfaces = Read(path, GpuView.ElementSurfaces);
+        Expect(!surfaces.TemporaryViews, "A new recording has the GPU views.");
+        Equal("6,9,11,12,20", Column(surfaces, "BindingSeq"), "ElementSurfaces bindings");
+        Equal("10,13,null,13,null", Column(surfaces, "EndSeq"), "ElementSurfaces ends");
+        Equal("SurfaceCleared,ElementUnlinked,null,ElementUnlinked,null", Column(surfaces, "EndReason"), "ElementSurfaces end reasons");
+        Equal("Reported,Reported,Reported,Reported,NotRecorded", Column(surfaces, "ElementState"), "ElementSurfaces element states");
+        Equal($"{H(0x7000)},{H(0x7010)},{H(0x7020)},{H(0x7010)},null", Column(surfaces, "ElementId"), "ElementSurfaces elements");
+        Equal("Brush,Brush,Brush,Mask,Brush", Column(surfaces, "Role"), "ElementSurfaces roles");
+        Equal("4,7,7,4,4", Column(surfaces, "SurfaceInitSeq"), "ElementSurfaces surface generations");
+        Equal($"{H(0x5100)},{H(0x5110)},{H(0x5110)},{H(0x5100)},{H(0x5100)}", Column(surfaces, "NativeSurfaceId"),
+            "ElementSurfaces native surfaces");
+        Equal($"{H(0x6000)},{H(0x6010)},{H(0x6000)},{H(0x6010)},{H(0x6020)}", Column(surfaces, "VisualId"), "ElementSurfaces visuals");
+        Equal(Repeat("null", 5), Column(surfaces, "PeerHandle"), "Peers known only after every element binding started");
+        Equal(Repeat("null", 5), Column(surfaces, "CompNodeId"), "CompNodes known only after every element binding started");
+        Equal("null", Format(Row(surfaces, 4, "ElementObjectId")), "The object of a binding that names no element");
+
+        var textures = Read(path, GpuView.ElementTextures);
+        Equal("6,12,20,9,11", Column(textures, "BindingSeq"), "ElementTextures bindings");
+        Equal("5,5,5,8,8", Column(textures, "ObservationSeq"), "ElementTextures updates");
+        Equal(Repeat("BeforeBinding", 5), Column(textures, "ObservationTiming"), "ElementTextures timings");
+        Equal(Repeat(MaxHandle, 5), Column(textures, "TextureHandle"), "ElementTextures texture handles");
+        Equal(Repeat("ObservedLifetime", 5), Column(textures, "TextureResolution"), "ElementTextures resolutions");
+        Equal(Repeat("4096", 5), Column(textures, "AllocationBytes"), "ElementTextures allocation sizes");
+        var textureId = (long)Row(textures, 0, "TextureGraphicsObjectId")!;
+        Equal(Repeat(Format(textureId), 5), Column(textures, "TextureGraphicsObjectId"), "ElementTextures texture lifetimes");
+        Expect(textures.Rows.All(row => row[Index(textures, "AdapterAllocationId")] is long),
+            "Every element texture reaches the texture's adapter allocation.");
+
+        var shared = Read(path, GpuView.TextureElements);
+        Equal(1L, shared.Total, "Textures");
+        Equal("3", Column(shared, "ElementCount"), "Elements sharing the texture");
+        Equal("2", Column(shared, "SurfaceCount"), "Surfaces showing the texture");
+        Equal("5", Column(shared, "BindingCount"), "Bindings showing the texture");
+        Equal("2", Column(shared, "ObservationCount"), "Updates showing the texture");
+        Equal("1", Column(shared, "AllocationCount"), "The texture's adapter allocations");
+        Equal("4096", Column(shared, "AllocationBytes"), "The texture's allocation size, counted once");
+        var elements = (JsonElement)Row(shared, 0, "Elements")!;
+        Equal(3, elements.GetArrayLength(), "Elements listed with the texture");
+        var both = elements.EnumerateArray().Single(item => item.GetProperty("ElementId").GetString() == H(0x7010));
+        Equal(2L, both.GetProperty("Bindings").GetInt64(), "Element 0x7010's bindings to the texture");
+        var roles = both.GetProperty("Roles").GetString()!;
+        Expect(roles.Contains("Brush", StringComparison.Ordinal) && roles.Contains("Mask", StringComparison.Ordinal),
+            $"Element 0x7010 shows the texture as a brush and a mask; its roles were {roles}.");
+
+        var element = Read(path, GpuView.ElementSurfaces, new(ElementAddress: 0x7010));
+        Equal("9,12", Column(element, "BindingSeq"), "Element 0x7010's surfaces");
+        var objectId = (long)Row(element, 0, "ElementObjectId")!;
+        Equal(2L, Read(path, GpuView.ElementSurfaces, new(ElementObjectId: objectId)).Total, "Element 0x7010's surfaces by object");
+        Equal("6,12,20", Column(Read(path, GpuView.ElementTextures, new(SurfaceAddress: 0x5000)), "BindingSeq"),
+            "Surface 0x5000's element textures");
+        Equal(5L, Read(path, GpuView.ElementTextures, new(TextureAddress: -1)).Total, "The texture's element textures by handle");
+        Equal(5L, Read(path, GpuView.ElementTextures, new(TextureGraphicsObjectId: textureId)).Total,
+            "The texture's element textures by lifetime");
+        Equal("12", Column(Read(path, GpuView.ElementTextures, new(ElementAddress: 0x7010, SurfaceAddress: 0x5000)), "BindingSeq"),
+            "Element 0x7010's textures through surface 0x5000");
+        Equal(1L, Read(path, GpuView.TextureElements, new(ElementAddress: 0x7010)).Total, "Textures element 0x7010 shares");
+        Equal(0L, Read(path, GpuView.TextureElements, new(ElementAddress: 0x1)).Total, "Textures an unknown element shares");
+        Equal(1L, Read(path, GpuView.TextureElements, new(ElementObjectId: objectId)).Total, "Textures element 0x7010 shares, by object");
+
+        var last = Read(path, GpuView.ElementTextures, offset: 4, count: 2);
+        Equal("11", Column(last, "BindingSeq"), "The last page");
+        Equal(5L, last.Total, "The last page's total");
+        var beyond = Read(path, GpuView.ElementTextures, offset: 10);
+        Equal(0, beyond.Rows.Count, "Rows past the end");
+        Equal(5L, beyond.Total, "The total past the end");
+        Equal("6,12", Column(Read(path, GpuView.ElementTextures, count: 2), "BindingSeq"), "The first page");
+
+        ExpectThrows<ArgumentOutOfRangeException>(() => Read(path, (GpuView)7), "An undefined view");
+        ExpectThrows<ArgumentOutOfRangeException>(() => Read(path, GpuView.ElementTextures, offset: -1), "A negative offset");
+        ExpectThrows<ArgumentOutOfRangeException>(() => Read(path, GpuView.ElementTextures, count: -1), "A negative count");
+        ExpectThrows<ArgumentException>(() => Read(path, GpuView.TextureElements, new(SurfaceAddress: 0x5000)),
+            "A surface filter on TextureElements");
+        ExpectThrows<ArgumentException>(() => Read(path, GpuView.ElementSurfaces, new(TextureAddress: 0x1000)),
+            "A texture filter on ElementSurfaces");
+        ExpectThrows<ArgumentException>(() => Read(path, GpuView.ElementSurfaces, new(TextureGraphicsObjectId: textureId)),
+            "A texture lifetime filter on ElementSurfaces");
+        ExpectThrows<FileNotFoundException>(() => Read(Path.Combine(Path.GetDirectoryName(path)!, "missing.sqlite"),
+            GpuView.ElementTextures), "A missing file");
+        ExpectThrows<OperationCanceledException>(() => SessionFile.ReadGpu(path, GpuView.ElementTextures, null, 0, 0,
+            new CancellationToken(canceled: true)), "A cancelled read");
+
+        // Any SQLite reader sees the views, without the profiler.
+        Equal("5", Query(path, "SELECT COUNT(*) FROM ElementSurfaces"), "ElementSurfaces rows in SQL");
+        Equal("5", Query(path, "SELECT COUNT(*) FROM ElementTextures"), "ElementTextures rows in SQL");
+        Equal("1", Query(path, "SELECT COUNT(*) FROM TextureElements"), "TextureElements rows in SQL");
+        Equal("3", Query(path, "SELECT COUNT(*) FROM TextureElements t, json_each(t.Elements)"), "Elements listed in SQL");
+        Equal("3", Query(path, "SELECT COUNT(*) FROM QueryCatalog WHERE Name IN ('ElementSurfaces', 'ElementTextures', 'TextureElements')"),
+            "The GPU views in the query catalog");
+        Equal(MaxHandle, Query(path, $"SELECT Handle FROM GraphicsObjects WHERE GraphicsObjectId = {textureId}"),
+            "The texture lifetime's handle");
+    });
+
+    // The peer and CompNode a binding shows are the element's latest at its start: an unlink leaves no CompNode.
+    private static void PeerAndCompNode() => WithRecording(
+    [
+        Event("PeerAssociated", new("ElementId", 0x7000UL), new("PeerHandle", ulong.MaxValue)),
+        Event("CompPeerLinked", new("UIElementId", 0x7000UL), new("CompNodeId", 0x8000UL),
+            new("ParentCompNodeId", 0UL), new("UIElementPeerHandle", ulong.MaxValue)),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Event("CompPeerUnlinked", new("UIElementId", 0x7000UL), new("CompNodeId", 0x8000UL)),
+        Surface(0x5010),
+        Binding(0x6000, 0x7000, 0x5010)
+    ], path =>
+    {
+        var rows = Read(path, GpuView.ElementSurfaces);
+        Equal("4,7", Column(rows, "BindingSeq"), "Bindings");
+        Equal($"{MaxHandle},{MaxHandle}", Column(rows, "PeerHandle"), "Peers, with all 64 bits");
+        Equal("2,2", Column(rows, "PeerSeq"), "The events giving the peers");
+        Equal($"{H(0x8000)},null", Column(rows, "CompNodeId"), "CompNodes");
+        Equal("2,5", Column(rows, "CompNodeSeq"), "The events giving the CompNodes");
+        Equal("7,null", Column(rows, "EndSeq"), "Ends");
+        Equal("SurfaceChanged,null", Column(rows, "EndReason"), "End reasons");
+        Equal($"{H(0x5100)},{H(0x5110)}", Column(rows, "NativeSurfaceId"), "Native surfaces");
+    });
+
+    // Two lifetimes at the texture's address make its identity ambiguous, rather than picking one.
+    private static void UncertainTextureIdentity() => WithRecording(
+    [
+        Texture(14, 0x1000),
+        Texture(8, 0x1000),
+        Surface(0x5000),
+        Update(0x5000, 0x1000),
+        Binding(0x6000, 0x7000, 0x5000)
+    ], path =>
+    {
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("AmbiguousLifetime", Column(rows, "TextureResolution"), "The resolution of a texture with two lifetimes");
+        Equal("null", Column(rows, "TextureGraphicsObjectId"), "The lifetime of an ambiguous texture");
+        Equal("null", Column(rows, "AllocationBytes"), "The allocation of an ambiguous texture");
+        Equal("BeforeBinding", Column(rows, "ObservationTiming"), "The update's timing");
+    });
+
+    private static void ClockOrdering()
+    {
+        // Updates follow QPC order rather than arrival, and bindings at one QPC are bounded by Seq.
+        WithRecording(
+        [
+            Surface(0x5000),
+            Update(0x5000, 0x1000),
+            Binding(0x6000, 0x7000, 0x5000) with { TimestampQpc = 5000 },
+            Update(0x5000, 0x1000) with { TimestampQpc = 3000 },
+            Binding(0x6000, 0x7000, 0) with { TimestampQpc = 5000 },
+            Binding(0x6000, 0x7010, 0x5000) with { TimestampQpc = 5000 },
+            Update(0x5000, 0x1000) with { TimestampQpc = 5000 },
+            Binding(0x6000, 0x7010, 0) with { TimestampQpc = 5000 }
+        ], path =>
+        {
+            var surfaces = Read(path, GpuView.ElementSurfaces);
+            Equal("3,6", Column(surfaces, "BindingSeq"), "Bindings at one QPC");
+            Equal("5,8", Column(surfaces, "EndSeq"), "Ends at one QPC");
+            Equal("SurfaceCleared,SurfaceCleared", Column(surfaces, "EndReason"), "End reasons at one QPC");
+            var textures = Read(path, GpuView.ElementTextures);
+            Equal("3,6,6", Column(textures, "BindingSeq"), "Bindings with updates");
+            Equal("4,4,7", Column(textures, "ObservationSeq"), "The updates, by QPC");
+            Equal("BeforeBinding,BeforeBinding,DuringBinding", Column(textures, "ObservationTiming"), "The updates' timings");
+        });
+
+        // An update at the QPC of the texture's Stop is still in its lifetime.
+        WithRecording(
+        [
+            Texture(12, 0x1000),
+            Surface(0x5000),
+            Binding(0x6000, 0x7000, 0x5000),
+            Update(0x5000, 0x1000),
+            Texture(13, 0x1000) with { TimestampQpc = 4000 }
+        ], path =>
+        {
+            var rows = Read(path, GpuView.ElementTextures);
+            Equal("ObservedLifetime", Column(rows, "TextureResolution"), "An update at its texture's Stop");
+            Equal("DuringBinding", Column(rows, "ObservationTiming"), "An update while the binding lasts");
+        });
+
+        // An unknown role and an uninitialized surface are reported as they are, not rejected.
+        WithRecording([Binding(0x6000, 0x7000, 0x5000, role: 42)], path =>
+        {
+            var rows = Read(path, GpuView.ElementSurfaces);
+            Equal("42", Column(rows, "Role"), "An unknown role");
+            Equal("null", Column(rows, "SurfaceInitSeq"), "A surface never initialized");
+            Equal("0", Column(rows, "SurfaceInitAfterBinding"), "A surface never initialized");
+            Equal(0L, Read(path, GpuView.ElementTextures).Total, "Textures of a surface never updated");
+        });
+    }
+
+    // A surface or texture address used again is a new surface generation or texture lifetime, and a binding never
+    // takes an update of an earlier generation.
+    private static void ReusedSurfaceAndTexture() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Surface(0x5000),
+        Update(0x5000, 0x1000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Texture(13, 0x1000),
+        Texture(12, 0x1000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Update(0x5000, 0x1000),
+        Binding(0x6000, 0x7000, 0),
+        Surface(0x5010),
+        Update(0x5010, 0x1234),
+        Binding(0x6010, 0x7010, 0x5010)
+    ], path =>
+    {
+        var surfaces = Read(path, GpuView.ElementSurfaces);
+        Equal("4,8,13", Column(surfaces, "BindingSeq"), "Bindings");
+        Equal("2,7,11", Column(surfaces, "SurfaceInitSeq"), "Surface generations");
+        Equal("7,10,null", Column(surfaces, "EndSeq"), "Ends");
+        Equal("SurfaceReused,SurfaceCleared,null", Column(surfaces, "EndReason"), "End reasons");
+
+        var textures = Read(path, GpuView.ElementTextures);
+        Equal("4,8,13", Column(textures, "BindingSeq"), "Bindings with updates");
+        Equal("3,9,12", Column(textures, "ObservationSeq"), "Updates of each generation");
+        Equal("BeforeBinding,DuringBinding,BeforeBinding", Column(textures, "ObservationTiming"), "Update timings");
+        Equal("ObservedLifetime,ObservedLifetime,AddressOnly", Column(textures, "TextureResolution"), "Texture resolutions");
+        var first = Row(textures, 0, "TextureGraphicsObjectId");
+        var second = Row(textures, 1, "TextureGraphicsObjectId");
+        Expect(first is long && second is long && !first.Equals(second),
+            $"A reused texture address has two lifetimes; they were {Format(first)} and {Format(second)}.");
+        Equal("null,null,null", Column(textures, "AllocationBytes"), "Allocations of textures without any");
+
+        var shared = Read(path, GpuView.TextureElements);
+        Equal(3L, shared.Total, "Textures");
+        Equal("AddressOnly,ObservedLifetime,ObservedLifetime", Column(shared, "TextureResolution"), "Texture resolutions");
+    });
+
+    // A surface first initialized after a binding names it is the binding's surface, not a reuse.
+    private static void LateSurfaceInit() => WithRecording(
+    [
+        Binding(0x6000, 0x7000, 0x5000),
+        Surface(0x5000),
+        Update(0x5000, 0x1000),
+        Binding(0x6000, 0x7000, 0x5000)
+    ], path =>
+    {
+        var surfaces = Read(path, GpuView.ElementSurfaces);
+        Equal("1", Column(surfaces, "BindingSeq"), "Bindings");
+        Equal("1", Column(surfaces, "SurfaceInitAfterBinding"), "A surface initialized after its binding");
+        Equal("2", Column(surfaces, "SurfaceInitSeq"), "The surface's generation");
+        Equal("null", Column(surfaces, "EndSeq"), "The binding's end");
+        var textures = Read(path, GpuView.ElementTextures);
+        Equal("3", Column(textures, "ObservationSeq"), "The update");
+        Equal("DuringBinding", Column(textures, "ObservationTiming"), "The update's timing");
+    });
+
+    // A file written before the views (and before EventTypes.Launcher) gets them as TEMP views, without changing it.
+    private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
+    {
+        var views = Enum.GetValues<GpuView>();
+        var expected = views.ToDictionary(view => view, view => Dump(Read(path, view)));
+        Execute(path, """
+            DROP VIEW TextureElements;
+            DROP VIEW ElementTextures;
+            DROP VIEW ElementSurfaces;
+            ALTER TABLE EventTypes RENAME COLUMN Launcher TO WasLauncher;
+            """);
+        var bytes = File.ReadAllBytes(path);
+        foreach (var view in views)
+        {
+            var rows = Read(path, view);
+            Expect(rows.TemporaryViews, $"Reading {view} of an older file creates the views as TEMP views.");
+            Equal(expected[view], Dump(rows), $"{view} of an older file");
+        }
+
+        Expect(bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path)), "Reading an older file doesn't change it.");
+
+        Execute(path, "DROP VIEW GraphicsResourceAllocations;");
+        var surfaces = Read(path, GpuView.ElementSurfaces);
+        Equal(5L, surfaces.Total, "ElementSurfaces of a file without graphics objects");
+        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.ElementTextures), "ElementTextures of a file without graphics objects");
+        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.TextureElements), "TextureElements of a file without graphics objects");
+    });
+
+    private static void Cli() => WithRecording(SharedTextureEvents, path =>
+    {
+        var json = RunJson("gpu", path, "--json");
+        Equal("ElementTextures", json.GetProperty("View").GetString(), "The gpu command's default view");
+        Equal(5L, json.GetProperty("Total").GetInt64(), "The gpu command's total");
+        Equal(5L, json.GetProperty("Returned").GetInt64(), "The gpu command's rows");
+        Equal(JsonValueKind.Null, json.GetProperty("NextOffset").ValueKind, "The gpu command's next offset after the last page");
+        Expect(!json.GetProperty("TemporaryViews").GetBoolean(), "A new recording has the GPU views.");
+        Expect(json.GetProperty("Notes").EnumerateArray().Any(note => note.GetString()!.Contains("AllocationBytes is", StringComparison.Ordinal)),
+            "The gpu command says AllocationBytes is shared.");
+        Equal(MaxHandle, json.GetProperty("Rows")[0].GetProperty("TextureHandle").GetString(), "The gpu command's texture handle");
+
+        var shared = RunJson("gpu", path, "--view", "textureelements", "--json");
+        Equal(3, shared.GetProperty("Rows")[0].GetProperty("Elements").GetArrayLength(), "The gpu command's elements of a texture");
+        Equal(2L, RunJson("gpu", path, "--view", "ElementSurfaces", "--element", "0x7010", "--json").GetProperty("Total").GetInt64(),
+            "The gpu command's surfaces of an element");
+        Equal(5L, RunJson("gpu", path, "--texture", MaxHandle, "--json").GetProperty("Total").GetInt64(),
+            "The gpu command's element textures of a texture");
+        var last = RunJson("gpu", path, "--offset", "4", "--count", "2", "--json");
+        Equal(1L, last.GetProperty("Returned").GetInt64(), "The gpu command's last page");
+        Equal(JsonValueKind.Null, last.GetProperty("NextOffset").ValueKind, "The gpu command's next offset after the last page");
+        Equal(2L, RunJson("gpu", path, "--count", "2", "--json").GetProperty("NextOffset").GetInt64(), "The gpu command's next offset");
+
+        var text = new StringWriter();
+        Equal(0, CliApplication.Run(["gpu", path], text, new StringWriter(), CancellationToken.None), "The gpu command's exit code");
+        Expect(text.ToString().Contains("5 of 5 ElementTextures rows, from offset 0.", StringComparison.Ordinal),
+            $"The gpu command ends with a count of the rows; it wrote: {text}");
+        Equal(0, CliApplication.Run(["gpu", "--help"], new StringWriter(), new StringWriter(), CancellationToken.None),
+            "The gpu command's help");
+
+        string[][] invalid =
+        [
+            ["--view", "bogus"],
+            ["--element", "zz"],
+            ["--view", "TextureElements", "--surface", "0x5000"],
+            ["--view", "ElementSurfaces", "--texture", "0x1"],
+            ["--object", "0"],
+            ["--count", "-1"],
+        ];
+        foreach (var arguments in invalid)
+        {
+            ExpectExit(2, ["gpu", path, .. arguments]);
+        }
+
+        ExpectExit(2, ["gpu", Path.ChangeExtension(path, ".etl")]);
+        ExpectExit(3, ["gpu", Path.Combine(Path.GetDirectoryName(path)!, "missing.sqlite")]);
+        ExpectExit(4, ["gpu", path], new CancellationToken(canceled: true));
+    });
+
+    private static ProfilerEvent Event(string name, params EventField[] fields) =>
+        new(0, 0, 1, 7, XamlProvider.XamlProfiler, true, name, 0, fields);
+
+    private static ProfilerEvent Surface(ulong surface) =>
+        Event("DCompSurfaceInit", new("SurfaceId", surface), new("NativeSurfaceId", surface + 0x100));
+
+    private static ProfilerEvent Update(ulong surface, ulong texture) =>
+        Event("DCompSurfaceTextureObserved", new("SurfaceId", surface), new("ResourceId", texture),
+            new("Width", 64u), new("Height", 64u), new("MipLevels", 1u), new("ArraySize", 1u),
+            new("Format", 65u), new("SampleCount", 1u), new("OffsetX", 0), new("OffsetY", 0));
+
+    private static ProfilerEvent Binding(ulong visual, ulong element, ulong surface, uint role = 0) =>
+        Event("VisualSurfaceChanged", new("VisualId", visual), new("SurfaceId", surface),
+            new("Role", role), new("UIElementId", element));
+
+    // Direct3D 11 resource events 3-17 are a kind's Start, Stop and rundown in turn: 12-14 are a texture's.
+    private static ProfilerEvent Texture(int id, ulong resource) =>
+        new(0, 0, 1, 7, XamlProvider.Direct3D11, false, "Texture2D", 0,
+            [new("pID3D11Resource", resource), new("pID3D11Device", 0x2000UL), new("hKMResource", 0x2500UL)], EventId: id);
+
+    // DxgKrnl events 33-35 are adapter allocations and 36-38 device allocations.
+    private static ProfilerEvent Allocation(int id, ulong allocation) =>
+        new(0, 0, 1, 7, XamlProvider.DxgKrnl, false, "Allocation", 0,
+            [new("hVidMmGlobalAlloc", 0x3000UL), new("hVidMmAlloc", allocation), new("pDxgAdapter", 0x3500UL),
+                new("hDevice", 0x4500UL), new("hThunkResource", 0x2500UL), new("allocSize", 4096UL)], EventId: id);
+
+    private static void WithRecording(ProfilerEvent[] events, Action<string> inspect)
+    {
+        var directory = Directory.CreateTempSubdirectory("WinUIProfiler-Gpu-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "session.sqlite");
+            using (var writer = SessionWriter.Create(path, new(1, "GpuTests", Created, 1000, 1, SessionCoverage.ProcessStart)))
+            {
+                for (var i = 0; i < events.Length; i++)
+                {
+                    var qpc = events[i].TimestampQpc != 0 ? events[i].TimestampQpc : (i + 1) * 1000;
+                    writer.Process(i + 1, events[i] with { TimestampQpc = qpc, RelativeMilliseconds = qpc });
+                }
+            }
+
+            inspect(path);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static GpuRows Read(string path, GpuView view, GpuFilter? filter = null, int offset = 0, int count = 0) =>
+        SessionFile.ReadGpu(path, view, filter, offset, count);
+
+    private static int Index(GpuRows rows, string name)
+    {
+        for (var index = 0; index < rows.Columns.Count; index++)
+        {
+            if (rows.Columns[index] == name)
+            {
+                return index;
+            }
+        }
+
+        throw new InvalidOperationException($"The {rows.View} view has no {name} column.");
+    }
+
+    private static object? Row(GpuRows rows, int row, string name) => rows.Rows[row][Index(rows, name)];
+
+    private static string Column(GpuRows rows, string name)
+    {
+        var index = Index(rows, name);
+        return string.Join(",", rows.Rows.Select(row => Format(row[index])));
+    }
+
+    private static string Dump(GpuRows rows) =>
+        $"{rows.Total}:{string.Join(",", rows.Columns)}\n" +
+        string.Join("\n", rows.Rows.Select(row => string.Join(",", row.Select(Format))));
+
+    private static string Format(object? value) => value switch
+    {
+        null => "null",
+        JsonElement json => json.GetRawText(),
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? "",
+    };
+
+    private static string H(ulong value) => $"0x{value:x16}";
+
+    private static string Repeat(string value, int count) => string.Join(",", Enumerable.Repeat(value, count));
+
+    private static SqliteConnection Connect(string path, SqliteOpenMode mode)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = mode,
+            Pooling = false
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static string Query(string path, string sql)
+    {
+        using var connection = Connect(path, SqliteOpenMode.ReadOnly);
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return Format(command.ExecuteScalar());
+    }
+
+    private static void Execute(string path, string sql)
+    {
+        using var connection = Connect(path, SqliteOpenMode.ReadWrite);
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static JsonElement RunJson(params string[] arguments)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var exit = CliApplication.Run(arguments, output, error, CancellationToken.None);
+        Equal(0, exit, $"The exit code of {string.Join(' ', arguments)} (it wrote: {error})");
+        using var document = JsonDocument.Parse(output.ToString());
+        return document.RootElement.Clone();
+    }
+
+    private static void ExpectExit(int expected, string[] arguments, CancellationToken cancellationToken = default)
+    {
+        var error = new StringWriter();
+        var exit = CliApplication.Run(arguments, new StringWriter(), error, cancellationToken);
+        Equal(expected, exit, $"The exit code of {string.Join(' ', arguments)} (it wrote: {error})");
+    }
+
+    private static void Expect(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static void Equal<T>(T expected, T actual, string what)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        {
+            throw new InvalidOperationException($"{what}: expected {expected}, but it was {actual}.");
+        }
+    }
+
+    // The exact type: ArgumentOutOfRangeException is an ArgumentException and FileNotFoundException an IOException.
+    private static void ExpectThrows<T>(Action action, string what) where T : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception) when (exception.GetType() == typeof(T))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"{what} throws {typeof(T).Name}.");
+    }
+}

@@ -13,7 +13,7 @@ internal static class SessionSchema
     internal const int Version = 2;
     internal const int LegacyVersion = 1;
 
-    internal const string Create = """
+    internal const string Create = $"""
         CREATE TABLE SessionInfo (
             SessionId TEXT NOT NULL,
             ProcessId INTEGER NOT NULL,
@@ -630,6 +630,9 @@ internal static class SessionSchema
         LEFT JOIN GraphicsObjects a ON a.GraphicsObjectId = da.TargetId AND a.Kind = 'AdapterAllocation'
         CROSS JOIN SessionInfo s
         WHERE r.Kind IN ('Buffer', 'Texture1D', 'Texture2D', 'Texture3D');
+        {ElementSurfacesView};
+        {ElementTexturesView};
+        {TextureElementsView};
         CREATE VIEW QueryCatalog (Name, Shows, RowsAreIdentifiedBy, Example) AS
         -- What each view shows, how its rows are identified, and an example. Start here.
         VALUES
@@ -671,6 +674,13 @@ internal static class SessionSchema
             ('GraphicsResourceAllocations', 'Time-bounded process-local resource and allocation correlations',
                 'ResourceId, DeviceAllocationId, AdapterAllocationId, StartSeq',
                 'SELECT * FROM GraphicsResourceAllocations WHERE ResourceId = :resource ORDER BY StartSeq'),
+            ('ElementSurfaces', 'Which surface each element''s visual showed as its brush or mask, with the element''s peer and comp node',
+                'BindingSeq', 'SELECT * FROM ElementSurfaces WHERE ElementId = :element ORDER BY StartQpc, BindingSeq'),
+            ('ElementTextures', 'Element-to-texture links with their allocations; a texture can be shared by many elements',
+                'BindingSeq, ObservationSeq, DeviceAllocationId',
+                'SELECT * FROM ElementTextures WHERE ElementId = :element ORDER BY ObservationQpc, BindingSeq'),
+            ('TextureElements', 'Each linked texture with the elements that showed it; its bytes are shared, never per element',
+                'TextureGraphicsObjectId, TextureHandle', 'SELECT * FROM TextureElements ORDER BY ElementCount DESC'),
             ('SnapshotSummary', 'Stored tree captures, resource status and signed allocator counters', 'CaptureId',
                 'SELECT * FROM SnapshotSummary ORDER BY EndQpc'),
             ('SnapshotRoots', 'Captured XamlRoots and their thread identities and time intervals', 'CaptureId, RootId',
@@ -682,5 +692,307 @@ internal static class SessionSchema
             ('SnapshotResources', 'Captured graphics counters as exact unsigned decimal text', 'CaptureId, ResourceIndex',
                 'SELECT * FROM SnapshotResources WHERE CaptureId = :capture'),
             ('QueryCatalog', 'This list', 'Name', 'SELECT * FROM QueryCatalog');
+        """;
+
+    // The views that link elements to the surfaces, textures and allocations they showed, in creation order. A file
+    // written before they were added gets them as TEMP views when read (SessionFile.EnsureGpuViews).
+    internal static readonly (string Name, string Sql)[] GpuViews =
+    [
+        ("ElementSurfaces", ElementSurfacesView),
+        ("ElementTextures", ElementTexturesView),
+        ("TextureElements", TextureElementsView),
+    ];
+
+    // The value of json_each row f of e.Payload at full precision. JSON functions return an integer above long.MaxValue
+    // as a rounded REAL, so such a token (an unsigned 64-bit field) is rebuilt from its digits as the two's-complement
+    // value ObjectIndex stores, which keeps pointers exact. With H its digits before the last nine and L the last nine,
+    // that is v - 2^64 = (H - 18446744073) * 10^9 + L - 709551616, with 10^9 moved across so the product fits at 2^63.
+    private const string ExactField = """
+        CASE WHEN f.type = 'integer' AND typeof(f.atom) = 'real'
+            THEN (CAST(substr(e.Payload -> f.key, 1, length(e.Payload -> f.key) - 9) AS INTEGER) - 18446744072) * 1000000000
+                + CAST(substr(e.Payload -> f.key, -9) AS INTEGER) - 1709551616
+            ELSE f.atom END
+        """;
+
+    // The CTEs the GPU views share: each XamlProfiler event type's field positions, and every DCompSurfaceInit
+    // numbered per surface pointer (InitIndex). Pointers are read with ExactField.
+    private const string GpuEventFields = $"""
+        Positions AS MATERIALIZED (
+            SELECT t.TypeId, t.Name,
+                MAX(CASE f.value WHEN 'VisualId' THEN f.key END) AS VisualAt,
+                MAX(CASE f.value WHEN 'SurfaceId' THEN f.key END) AS SurfaceAt,
+                MAX(CASE f.value WHEN 'Role' THEN f.key END) AS RoleAt,
+                MAX(CASE f.value WHEN 'UIElementId' THEN f.key END) AS UIElementAt,
+                MAX(CASE f.value WHEN 'CompNodeId' THEN f.key END) AS CompNodeAt,
+                MAX(CASE WHEN f.value = CASE t.Name WHEN 'PeerAssociated' THEN 'ElementId' WHEN 'ElementEnteredTree' THEN 'ElementId'
+                    WHEN 'ContentChanged' THEN 'NewContentId' WHEN 'CompPeerLinked' THEN 'UIElementId' ELSE 'ChildId' END
+                    THEN f.key END) AS PeerElementAt,
+                MAX(CASE WHEN f.value IN ('PeerHandle', 'ChildPeerHandle', 'NewContentPeerHandle', 'UIElementPeerHandle')
+                    THEN f.key END) AS PeerAt,
+                MAX(CASE f.value WHEN 'NativeSurfaceId' THEN f.key END) AS NativeAt,
+                MAX(CASE f.value WHEN 'ResourceId' THEN f.key END) AS ResourceAt,
+                MAX(CASE f.value WHEN 'Width' THEN f.key END) AS WidthAt,
+                MAX(CASE f.value WHEN 'Height' THEN f.key END) AS HeightAt,
+                MAX(CASE f.value WHEN 'Format' THEN f.key END) AS FormatAt,
+                MAX(CASE f.value WHEN 'MipLevels' THEN f.key END) AS MipLevelsAt,
+                MAX(CASE f.value WHEN 'ArraySize' THEN f.key END) AS ArraySizeAt,
+                MAX(CASE f.value WHEN 'SampleCount' THEN f.key END) AS SampleCountAt,
+                MAX(CASE f.value WHEN 'OffsetX' THEN f.key END) AS OffsetXAt,
+                MAX(CASE f.value WHEN 'OffsetY' THEN f.key END) AS OffsetYAt,
+                MAX(CASE f.value WHEN 'IsVirtual' THEN f.key END) AS VirtualAt,
+                MAX(CASE f.value WHEN 'RequestAtlas' THEN f.key END) AS AtlasAt
+            FROM EventTypes t, json_each('["' || replace(t.FieldNames, ',', '","') || '"]') f
+            WHERE t.Provider = 'XamlProfiler' AND t.TraceLogging AND NOT t.Launcher AND t.Name IN ('VisualSurfaceChanged',
+                'DCompSurfaceInit', 'DCompSurfaceTextureObserved', 'PeerAssociated', 'ElementEnteredTree', 'ChildAdded',
+                'ChildInserted', 'ContentChanged', 'PopupOpened', 'CompPeerLinked', 'CompPeerUnlinked')
+            GROUP BY t.TypeId),
+        Inits AS MATERIALIZED (
+            SELECT i.*, ROW_NUMBER() OVER (PARTITION BY i.Surface ORDER BY i.Qpc, i.Seq) AS InitIndex
+            FROM (
+                SELECT e.Seq, e.Qpc, (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.SurfaceAt) AS Surface,
+                    (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.NativeAt) AS Native,
+                    json_extract(e.Payload, '$[' || p.WidthAt || ']') AS Width,
+                    json_extract(e.Payload, '$[' || p.HeightAt || ']') AS Height,
+                    json_extract(e.Payload, '$[' || p.FormatAt || ']') AS Format,
+                    json_extract(e.Payload, '$[' || p.VirtualAt || ']') AS IsVirtual,
+                    json_extract(e.Payload, '$[' || p.AtlasAt || ']') AS RequestAtlas
+                FROM Positions p JOIN Events e ON e.TypeId = p.TypeId
+                WHERE p.Name = 'DCompSurfaceInit') i)
+        """;
+
+    private const string ElementSurfacesView = $"""
+        CREATE VIEW ElementSurfaces AS
+        -- One row per observed binding of a composition visual's brush or mask to a DCompSurface (VisualSurfaceChanged),
+        -- with the UI element that rendered it, identified by BindingSeq (its first report; identical reports extend it).
+        -- EndReason is SurfaceChanged or SurfaceCleared when that role changes, ElementChanged or ElementUnlinked when the
+        -- visual's element changes (ending both roles), and VisualReused or SurfaceReused when a new object reuses the
+        -- visual's or the surface's pointer; a null end was not observed. QPC ties are ordered by Seq.
+        -- ElementState is Reported, Unattributed (the event named no element) or NotRecorded (a WinUI build whose event
+        -- lacks UIElementId): an element is never inferred. PeerHandle is the element's latest reported peer at the
+        -- binding's start (PeerSeq): null when none was recorded, 0x0000000000000000 when the element reported having
+        -- none. CompNodeId is the comp node of the element's latest CompPeerLinked or CompPeerUnlinked at the start
+        -- (CompNodeSeq): null when none was recorded or the latest was an unlink. A comp node is never a visual.
+        -- SurfaceInitSeq is the DCompSurfaceInit of the surface the binding showed. A DCompSurface initializes once, so
+        -- another DCompSurfaceInit of its pointer is a new surface: it ends the binding (SurfaceReused), and the visual's
+        -- next report of the pointer, even an identical one, starts a new binding. The exception is a pointer's first
+        -- DCompSurfaceInit when the pointer was bound before it but not drawn: that is taken as the bound surface's late
+        -- initialization (SurfaceInitAfterBinding).
+        WITH {GpuEventFields},
+        Changes AS MATERIALIZED (
+            SELECT e.Seq, e.Qpc, (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.VisualAt) AS Visual,
+                (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.SurfaceAt) AS Surface,
+                json_extract(e.Payload, '$[' || p.RoleAt || ']') AS Role,
+                (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.UIElementAt) AS Element,
+                (SELECT m.ObjectId FROM ObjectEvents m WHERE m.Seq = e.Seq AND m.Field = p.VisualAt) AS VisualObjectId,
+                (SELECT m.ObjectId FROM ObjectEvents m WHERE m.Seq = e.Seq AND m.Field = p.UIElementAt) AS ElementObjectId
+            FROM Positions p JOIN Events e ON e.TypeId = p.TypeId
+            WHERE p.Name = 'VisualSurfaceChanged'),
+        Draws AS MATERIALIZED (
+            SELECT (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.SurfaceAt) AS Surface, e.Qpc, e.Seq
+            FROM Positions p JOIN Events e ON e.TypeId = p.TypeId WHERE p.Name = 'DCompSurfaceTextureObserved'),
+        LazyInits AS MATERIALIZED (
+            SELECT i.Surface FROM Inits i WHERE i.InitIndex = 1 AND NOT EXISTS (SELECT 1 FROM Draws d
+                WHERE d.Surface = i.Surface AND (d.Qpc < i.Qpc OR d.Qpc = i.Qpc AND d.Seq < i.Seq))),
+        Counted AS (
+            SELECT c.*, (SELECT COUNT(*) FROM Inits i WHERE i.Surface = c.Surface
+                AND (i.Qpc < c.Qpc OR i.Qpc = c.Qpc AND i.Seq <= c.Seq)) AS PriorInits
+            FROM Changes c),
+        Keyed AS (
+            SELECT c.*, COALESCE(c.VisualObjectId, -c.Visual) AS VisualKey,
+                CASE WHEN c.Element IS NOT NULL THEN COALESCE(c.ElementObjectId, -c.Element) END AS OwnerKey,
+                c.PriorInits + (c.PriorInits = 0 AND EXISTS (SELECT 1 FROM LazyInits z WHERE z.Surface = c.Surface))
+                    AS Generation
+            FROM Counted c),
+        Flagged AS (
+            SELECT k.*, LAG(k.Seq) OVER v IS NOT NULL AND k.OwnerKey IS NOT NULL
+                AND k.OwnerKey IS NOT LAG(k.OwnerKey) OVER v AS OwnerChanged
+            FROM Keyed k WINDOW v AS (PARTITION BY k.VisualKey ORDER BY k.Qpc, k.Seq)),
+        Epochs AS (
+            SELECT f.*, SUM(f.OwnerChanged) OVER (PARTITION BY f.VisualKey ORDER BY f.Qpc, f.Seq
+                ROWS UNBOUNDED PRECEDING) AS OwnerEpoch
+            FROM Flagged f),
+        Runs AS (
+            SELECT e.*, LAG(e.Seq) OVER r IS NULL OR LAG(e.Surface) OVER r IS NOT e.Surface
+                OR LAG(e.OwnerEpoch) OVER r <> e.OwnerEpoch OR LAG(e.Generation) OVER r <> e.Generation AS Starts
+            FROM Epochs e WINDOW r AS (PARTITION BY e.VisualKey, e.Role ORDER BY e.Qpc, e.Seq)),
+        Starts AS (
+            SELECT r.*, LEAD(r.Qpc) OVER s AS NextQpc, LEAD(r.Seq) OVER s AS NextSeq, LEAD(r.Surface) OVER s AS NextSurface
+            FROM Runs r WHERE r.Starts WINDOW s AS (PARTITION BY r.VisualKey, r.Role ORDER BY r.Qpc, r.Seq)),
+        Bindings AS MATERIALIZED (
+            SELECT s.*, s.Generation > s.PriorInits AS Lazy FROM Starts s WHERE s.Surface <> 0),
+        VisualEnds AS MATERIALIZED (
+            SELECT g.ObjectId, (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq
+                WHERE m.ObjectId = g.NextObjectId ORDER BY e.Qpc, e.Seq LIMIT 1) AS Seq
+            FROM (SELECT o.ObjectId, LEAD(o.ObjectId) OVER (PARTITION BY o.Address ORDER BY o.ObjectId) AS NextObjectId
+                FROM Objects o WHERE o.Kind = 'Visual' AND o.Address IN (SELECT Visual FROM Changes)) g
+            WHERE g.NextObjectId IS NOT NULL),
+        Ends AS (
+            SELECT b.Seq AS BindingSeq, b.NextQpc AS Qpc, b.NextSeq AS Seq,
+                CASE WHEN b.NextSurface = 0 THEN 'SurfaceCleared' ELSE 'SurfaceChanged' END AS Reason, 1 AS Rank
+            FROM Bindings b WHERE b.NextSeq IS NOT NULL
+            UNION ALL
+            SELECT b.Seq, o.Qpc, o.Seq, CASE WHEN o.Element = 0 THEN 'ElementUnlinked' ELSE 'ElementChanged' END, 0
+            FROM Bindings b JOIN Epochs o ON o.VisualKey = b.VisualKey AND o.OwnerEpoch = b.OwnerEpoch + 1 AND o.OwnerChanged
+            UNION ALL
+            SELECT b.Seq, e.Qpc, e.Seq, 'VisualReused', 2
+            FROM Bindings b JOIN VisualEnds v ON v.ObjectId = b.VisualObjectId JOIN Events e ON e.Seq = v.Seq
+            UNION ALL
+            SELECT b.Seq, i.Qpc, i.Seq, 'SurfaceReused', 3
+            FROM Bindings b JOIN Inits i ON i.Surface = b.Surface AND i.InitIndex = b.Generation + 1),
+        FirstEnds AS MATERIALIZED (
+            SELECT * FROM (
+                SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.BindingSeq ORDER BY x.Qpc, x.Seq, x.Rank) AS EndRank
+                FROM Ends x JOIN Bindings b ON b.Seq = x.BindingSeq
+                WHERE x.Qpc > b.Qpc OR x.Qpc = b.Qpc AND x.Seq > b.Seq)
+            WHERE EndRank = 1),
+        Linked AS (
+            SELECT b.*,
+                (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq JOIN Positions p ON p.TypeId = e.TypeId
+                    WHERE m.ObjectId = b.ElementObjectId AND m.Field = p.PeerElementAt AND p.PeerAt IS NOT NULL
+                        AND (e.Qpc < b.Qpc OR e.Qpc = b.Qpc AND e.Seq <= b.Seq)
+                    ORDER BY e.Qpc DESC, e.Seq DESC LIMIT 1) AS PeerSeq,
+                (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq JOIN Positions p ON p.TypeId = e.TypeId
+                    WHERE m.ObjectId = b.ElementObjectId AND p.Name IN ('CompPeerLinked', 'CompPeerUnlinked')
+                        AND m.Field = p.UIElementAt
+                        AND (e.Qpc < b.Qpc OR e.Qpc = b.Qpc AND e.Seq <= b.Seq)
+                    ORDER BY e.Qpc DESC, e.Seq DESC LIMIT 1) AS CompNodeSeq
+            FROM Bindings b),
+        Comp AS (
+            SELECT l.*,
+                (SELECT {ExactField} FROM Events e JOIN Positions p ON p.TypeId = e.TypeId, json_each(e.Payload) f
+                    WHERE e.Seq = l.PeerSeq AND f.key = p.PeerAt) AS Peer,
+                (SELECT {ExactField} FROM Events e JOIN Positions p ON p.TypeId = e.TypeId, json_each(e.Payload) f
+                    WHERE e.Seq = l.CompNodeSeq AND p.Name = 'CompPeerLinked' AND f.key = p.CompNodeAt) AS CompNode
+            FROM Linked l)
+        SELECT b.Seq AS BindingSeq, b.Qpc AS StartQpc, (b.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS StartMs,
+            x.Seq AS EndSeq, x.Qpc AS EndQpc, (x.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS EndMs, x.Reason AS EndReason,
+            CASE WHEN b.Element IS NULL THEN 'NotRecorded' WHEN b.Element = 0 THEN 'Unattributed' ELSE 'Reported' END
+                AS ElementState,
+            b.ElementObjectId, CASE WHEN b.Element <> 0 THEN printf('0x%016x', b.Element) END AS ElementId,
+            eo.Type AS ElementType, eo.Name AS ElementName,
+            CASE WHEN b.Peer IS NOT NULL THEN printf('0x%016x', b.Peer) END AS PeerHandle, b.PeerSeq,
+            CASE WHEN b.CompNode IS NOT NULL THEN printf('0x%016x', b.CompNode) END AS CompNodeId, b.CompNodeSeq,
+            b.VisualObjectId, CASE WHEN b.Visual IS NOT NULL THEN printf('0x%016x', b.Visual) END AS VisualId,
+            vo.Type AS VisualType, CASE b.Role WHEN 0 THEN 'Brush' WHEN 1 THEN 'Mask' ELSE CAST(b.Role AS TEXT) END AS Role,
+            printf('0x%016x', b.Surface) AS SurfaceId, i.Seq AS SurfaceInitSeq, b.Lazy AS SurfaceInitAfterBinding,
+            CASE WHEN i.Native IS NOT NULL THEN printf('0x%016x', i.Native) END AS NativeSurfaceId,
+            i.Width AS SurfaceWidth, i.Height AS SurfaceHeight, i.Format AS SurfaceFormat, i.IsVirtual AS SurfaceIsVirtual,
+            i.RequestAtlas AS SurfaceRequestsAtlas, s.LostByEtw, s.DroppedByProfiler, s.CompleteFromSeq
+        FROM Comp b CROSS JOIN SessionInfo s
+        LEFT JOIN FirstEnds x ON x.BindingSeq = b.Seq
+        LEFT JOIN Objects eo ON eo.ObjectId = b.ElementObjectId
+        LEFT JOIN Objects vo ON vo.ObjectId = b.VisualObjectId
+        LEFT JOIN Inits i ON i.Surface = b.Surface AND i.InitIndex = b.Generation
+        """;
+
+    private const string ElementTexturesView = $"""
+        CREATE VIEW ElementTextures AS
+        -- The element/texture link: one row per ElementSurfaces binding, DCompSurfaceTextureObserved update of its surface
+        -- and allocation of that texture at the update, identified by BindingSeq, ObservationSeq and DeviceAllocationId.
+        -- Many elements can link to one texture, such as an atlas: TextureElements lists each texture's elements.
+        -- ObservationTiming is DuringBinding, or BeforeBinding for the surface's last update before the binding (the
+        -- content it then showed). TextureResolution is ObservedLifetime when exactly one recorded Direct3D11 lifetime held
+        -- the handle at the update (TextureGraphicsObjectId), AddressOnly when none did, AmbiguousLifetime otherwise.
+        -- Allocations are the GraphicsResourceAllocations rows at the update's Seq; missing ones stay null.
+        -- AllocationBytes is the adapter allocation's size, shared by every element linked to the texture: never sum it
+        -- per element. Updates are recorded only at the XamlProfiler provider's verbose level.
+        WITH {GpuEventFields},
+        Updates AS (
+            SELECT e.Seq, e.Qpc, (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.SurfaceAt) AS Surface,
+                (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.ResourceAt) AS Resource,
+                json_extract(e.Payload, '$[' || p.WidthAt || ']') AS Width,
+                json_extract(e.Payload, '$[' || p.HeightAt || ']') AS Height,
+                json_extract(e.Payload, '$[' || p.MipLevelsAt || ']') AS MipLevels,
+                json_extract(e.Payload, '$[' || p.ArraySizeAt || ']') AS ArraySize,
+                json_extract(e.Payload, '$[' || p.FormatAt || ']') AS Format,
+                json_extract(e.Payload, '$[' || p.SampleCountAt || ']') AS SampleCount,
+                json_extract(e.Payload, '$[' || p.OffsetXAt || ']') AS OffsetX,
+                json_extract(e.Payload, '$[' || p.OffsetYAt || ']') AS OffsetY
+            FROM Positions p JOIN Events e ON e.TypeId = p.TypeId
+            WHERE p.Name = 'DCompSurfaceTextureObserved'),
+        Observations AS MATERIALIZED (
+            SELECT u.Seq, u.Qpc, printf('0x%016x', u.Surface) AS SurfaceId,
+                CASE WHEN u.Resource IS NOT NULL THEN printf('0x%016x', u.Resource) END AS TextureHandle,
+                u.Width, u.Height, u.MipLevels, u.ArraySize, u.Format, u.SampleCount, u.OffsetX, u.OffsetY,
+                (SELECT i.Seq FROM Inits i WHERE i.Surface = u.Surface
+                    AND (i.Qpc < u.Qpc OR i.Qpc = u.Qpc AND i.Seq <= u.Seq) ORDER BY i.Qpc DESC, i.Seq DESC LIMIT 1) AS InitSeq
+            FROM Updates u),
+        Resolved AS MATERIALIZED (
+            SELECT o.*, (SELECT COUNT(*) FROM GraphicsObjects g
+                    WHERE g.Kind IN ('Buffer', 'Texture1D', 'Texture2D', 'Texture3D') AND g.Handle = o.TextureHandle
+                        AND (COALESCE(g.StartQpc, g.KnownFromQpc) < o.Qpc OR COALESCE(g.StartQpc, g.KnownFromQpc) = o.Qpc
+                            AND COALESCE(g.StartSeq, g.KnownFromSeq) <= o.Seq)
+                        AND (g.EndQpc IS NULL OR o.Qpc < g.EndQpc OR o.Qpc = g.EndQpc AND o.Seq < g.EndSeq)) AS Lifetimes,
+                (SELECT g.GraphicsObjectId FROM GraphicsObjects g
+                    WHERE g.Kind IN ('Texture1D', 'Texture2D', 'Texture3D') AND g.Handle = o.TextureHandle
+                        AND (COALESCE(g.StartQpc, g.KnownFromQpc) < o.Qpc OR COALESCE(g.StartQpc, g.KnownFromQpc) = o.Qpc
+                            AND COALESCE(g.StartSeq, g.KnownFromSeq) <= o.Seq)
+                        AND (g.EndQpc IS NULL OR o.Qpc < g.EndQpc OR o.Qpc = g.EndQpc AND o.Seq < g.EndSeq)) AS Texture
+            FROM Observations o),
+        Bindings AS MATERIALIZED (SELECT * FROM ElementSurfaces),
+        Linked AS MATERIALIZED (
+            SELECT b.BindingSeq, o.Seq AS ObservationSeq, 'DuringBinding' AS ObservationTiming
+            FROM Bindings b JOIN Observations o ON o.SurfaceId = b.SurfaceId AND o.InitSeq IS b.SurfaceInitSeq
+                AND (o.Qpc > b.StartQpc OR o.Qpc = b.StartQpc AND o.Seq >= b.BindingSeq)
+                AND (b.EndSeq IS NULL OR o.Qpc < b.EndQpc OR o.Qpc = b.EndQpc AND o.Seq < b.EndSeq)
+            UNION ALL
+            SELECT b.BindingSeq, o.Seq, 'BeforeBinding'
+            FROM Bindings b JOIN Observations o ON o.Seq = (
+                    SELECT p.Seq FROM Observations p WHERE p.SurfaceId = b.SurfaceId
+                        AND (p.Qpc < b.StartQpc OR p.Qpc = b.StartQpc AND p.Seq < b.BindingSeq)
+                    ORDER BY p.Qpc DESC, p.Seq DESC LIMIT 1)
+                AND o.InitSeq IS b.SurfaceInitSeq),
+        Allocations AS MATERIALIZED (
+            SELECT * FROM GraphicsResourceAllocations WHERE ResourceId IN (SELECT Texture FROM Resolved WHERE Lifetimes = 1))
+        SELECT b.BindingSeq, b.ElementState, b.ElementObjectId, b.ElementId, b.ElementType, b.ElementName, b.PeerHandle,
+            b.CompNodeId, b.VisualObjectId, b.VisualId, b.VisualType, b.Role, b.SurfaceId, b.SurfaceInitSeq,
+            b.StartMs AS BindingStartMs, b.EndMs AS BindingEndMs, b.EndReason AS BindingEndReason,
+            r.Seq AS ObservationSeq, r.Qpc AS ObservationQpc, (r.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS ObservationMs,
+            l.ObservationTiming, r.TextureHandle,
+            CASE WHEN r.Lifetimes = 1 THEN r.Texture END AS TextureGraphicsObjectId,
+            CASE WHEN r.Lifetimes = 1 AND r.Texture IS NOT NULL THEN 'ObservedLifetime' WHEN r.Lifetimes = 0 THEN 'AddressOnly'
+                ELSE 'AmbiguousLifetime' END AS TextureResolution,
+            r.Width, r.Height, r.MipLevels, r.ArraySize, r.Format, r.SampleCount, r.OffsetX, r.OffsetY,
+            a.DeviceAllocationId, a.AdapterAllocationId, a.Adapter, CAST(a.SizeBytes AS INTEGER) AS AllocationBytes,
+            a.Trimmed AS AllocationTrimmed, s.LostByEtw, s.DroppedByProfiler, s.CompleteFromSeq
+        FROM Linked l JOIN Bindings b ON b.BindingSeq = l.BindingSeq JOIN Resolved r ON r.Seq = l.ObservationSeq
+        CROSS JOIN SessionInfo s
+        LEFT JOIN Allocations a ON r.Lifetimes = 1 AND a.ResourceId = r.Texture AND a.StartSeq <= r.Seq
+            AND (a.EndSeq IS NULL OR r.Seq < a.EndSeq)
+        """;
+
+    private const string TextureElementsView = """
+        CREATE VIEW TextureElements AS
+        -- One row per texture that ElementTextures links to elements, with the distinct elements whose surfaces showed it:
+        -- a shared texture, such as an atlas, has several. A texture without TextureGraphicsObjectId is grouped by its
+        -- handle, which can stand for several textures over time. AllocationBytes adds each distinct adapter allocation
+        -- once: the elements share that memory, so never sum or divide it per element.
+        WITH Links AS MATERIALIZED (SELECT * FROM ElementTextures),
+        PerElement AS (
+            SELECT TextureGraphicsObjectId, TextureHandle, ElementObjectId,
+                json_object('ElementId', ElementId, 'ElementType', ElementType, 'ElementName', ElementName,
+                    'ElementObjectId', ElementObjectId, 'Roles', group_concat(DISTINCT Role),
+                    'Bindings', COUNT(DISTINCT BindingSeq)) AS Element
+            FROM Links WHERE ElementObjectId IS NOT NULL
+            GROUP BY TextureGraphicsObjectId, TextureHandle, ElementObjectId),
+        Elements AS (
+            SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS ElementCount,
+                json_group_array(json(Element)) AS Elements
+            FROM PerElement GROUP BY TextureGraphicsObjectId, TextureHandle),
+        Memory AS (
+            SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS AllocationCount, SUM(AllocationBytes) AS AllocationBytes
+            FROM (SELECT DISTINCT TextureGraphicsObjectId, TextureHandle, AdapterAllocationId, AllocationBytes
+                FROM Links WHERE AdapterAllocationId IS NOT NULL)
+            GROUP BY TextureGraphicsObjectId, TextureHandle)
+        SELECT l.TextureHandle, l.TextureGraphicsObjectId, group_concat(DISTINCT l.TextureResolution) AS TextureResolution,
+            MAX(l.Width) AS Width, MAX(l.Height) AS Height, MAX(l.Format) AS Format,
+            COALESCE(e.ElementCount, 0) AS ElementCount, COUNT(DISTINCT l.SurfaceId) AS SurfaceCount,
+            COUNT(DISTINCT l.BindingSeq) AS BindingCount, COUNT(DISTINCT l.ObservationSeq) AS ObservationCount,
+            MIN(l.ObservationMs) AS FirstObservationMs, MAX(l.ObservationMs) AS LastObservationMs,
+            m.AllocationCount, m.AllocationBytes, COALESCE(e.Elements, json_array()) AS Elements
+        FROM Links l
+        LEFT JOIN Elements e ON e.TextureGraphicsObjectId IS l.TextureGraphicsObjectId AND e.TextureHandle IS l.TextureHandle
+        LEFT JOIN Memory m ON m.TextureGraphicsObjectId IS l.TextureGraphicsObjectId AND m.TextureHandle IS l.TextureHandle
+        GROUP BY l.TextureGraphicsObjectId, l.TextureHandle
         """;
 }
