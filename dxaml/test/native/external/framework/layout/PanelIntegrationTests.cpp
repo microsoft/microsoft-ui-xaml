@@ -5,8 +5,15 @@
 #include "PanelIntegrationTests.h"
 
 #include <cmath>
+#include <mutex>
+#include <thread>
 #include <vector>
 #include <collection.h>
+#include <d3d11.h>
+#include <DocumentSource.h>
+#include <DocumentTarget.h>
+#include <PrintPreview.h>
+#include <SafeEventRegistration.h>
 #include <StoryboardMonitorWrapper.h>
 #include <TestCleanupWrapper.h>
 #include <WUCRenderingScopeGuard.h>
@@ -14,6 +21,8 @@
 
 using namespace test_infra;
 using namespace Microsoft::UI::Xaml::Tests::Common;
+
+namespace xaml_printing = ::Microsoft::UI::Xaml::Printing;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace Layout {
 
@@ -111,6 +120,222 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(AreSameObject(xaml_media::VisualTreeHelper::GetParent(child), panel));
             return xaml_controls::Primitives::LayoutInformation::GetLayoutSlot(child).Y;
         }
+
+        // Print preview: an 800x800 page (the default page size without print task options) previewed at the same size.
+        const float c_previewPageSize = 800.0f;
+        const DWORD c_previewTimeoutMs = 10000;
+        // The previewed panel: 200x200 at the page origin, with a 20 px border.
+        const double c_printedPanelSize = 200.0;
+        const double c_printedBorderThickness = 20.0;
+        const UINT32 c_opaqueRed = 0xFFFF0000;
+        const UINT32 c_opaqueBlue = 0xFF0000FF;
+        const UINT32 c_opaqueWhite = 0xFFFFFFFF;
+
+        // A point on the page and the ARGB color expected there in the preview image.
+        struct PreviewSample
+        {
+            const wchar_t* description;
+            float x;
+            float y;
+            UINT32 expectedArgb;
+        };
+
+        const PreviewSample c_previewSamples[] =
+        {
+            { L"left border", 10.0f, 100.0f, c_opaqueBlue },
+            { L"top border", 100.0f, 10.0f, c_opaqueBlue },
+            { L"right border", 190.0f, 100.0f, c_opaqueBlue },
+            { L"bottom border", 100.0f, 190.0f, c_opaqueBlue },
+            { L"background", 100.0f, 100.0f, c_opaqueRed },
+            { L"page outside the panel", 400.0f, 400.0f, c_opaqueWhite },
+        };
+
+        // What the preview package target receives. XAML calls it on its own threads, so every access takes the lock.
+        struct PreviewLog
+        {
+            std::mutex lock;
+            std::vector<std::pair<PageCountType, UINT32>> pageCounts;
+            int drawCount = 0;
+            UINT32 drawnPage = 0;
+            float dpiX = 0.0f;
+            float dpiY = 0.0f;
+            UINT surfaceWidth = 0;
+            UINT surfaceHeight = 0;
+            HRESULT readbackResult = E_PENDING;
+            std::vector<UINT32> samples; // ARGB, one per c_previewSamples entry
+            wil::unique_event drawn{ wil::EventOptions::ManualReset };
+        };
+
+        // Copies the preview image to a CPU-readable texture and reads the ARGB color at each c_previewSamples point,
+        // scaling page coordinates to the image size.
+        HRESULT ReadPreviewSamples(IDXGISurface* surface, PreviewLog& log)
+        {
+            DXGI_SURFACE_DESC surfaceDesc = {};
+            HRESULT hr = surface->GetDesc(&surfaceDesc);
+            if (FAILED(hr))
+            {
+                return hr;
+            }
+
+            log.surfaceWidth = surfaceDesc.Width;
+            log.surfaceHeight = surfaceDesc.Height;
+            const bool isBgra = surfaceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM;
+            if (!isBgra && surfaceDesc.Format != DXGI_FORMAT_R8G8B8A8_UNORM)
+            {
+                LOG_OUTPUT(L"Unexpected preview image format %d.", static_cast<int>(surfaceDesc.Format));
+                return E_NOTIMPL;
+            }
+
+            Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+            hr = surface->QueryInterface(IID_PPV_ARGS(&texture));
+            if (FAILED(hr))
+            {
+                return hr;
+            }
+
+            Microsoft::WRL::ComPtr<ID3D11Device> device;
+            texture->GetDevice(&device);
+            D3D11_TEXTURE2D_DESC stagingDesc = {};
+            texture->GetDesc(&stagingDesc);
+            stagingDesc.Usage = D3D11_USAGE_STAGING;
+            stagingDesc.BindFlags = 0;
+            stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            stagingDesc.MiscFlags = 0;
+
+            Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
+            hr = device->CreateTexture2D(&stagingDesc, nullptr, &staging);
+            if (FAILED(hr))
+            {
+                return hr;
+            }
+
+            Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+            device->GetImmediateContext(&context);
+            context->CopyResource(staging.Get(), texture.Get());
+
+            D3D11_MAPPED_SUBRESOURCE mapped = {};
+            hr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+            if (FAILED(hr))
+            {
+                return hr;
+            }
+            auto unmap = wil::scope_exit([&]() { context->Unmap(staging.Get(), 0); });
+
+            log.samples.clear();
+            for (const auto& sample : c_previewSamples)
+            {
+                const UINT x = static_cast<UINT>(sample.x * surfaceDesc.Width / c_previewPageSize);
+                const UINT y = static_cast<UINT>(sample.y * surfaceDesc.Height / c_previewPageSize);
+                if (x >= surfaceDesc.Width || y >= surfaceDesc.Height)
+                {
+                    return E_BOUNDS;
+                }
+
+                const BYTE* pixel = static_cast<const BYTE*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch + static_cast<size_t>(x) * 4;
+                const BYTE red = isBgra ? pixel[2] : pixel[0];
+                const BYTE blue = isBgra ? pixel[0] : pixel[2];
+                log.samples.push_back((static_cast<UINT32>(pixel[3]) << 24) | (static_cast<UINT32>(red) << 16) | (static_cast<UINT32>(pixel[1]) << 8) | blue);
+            }
+
+            return S_OK;
+        }
+
+        bool IsCloseColor(UINT32 actual, UINT32 expected)
+        {
+            for (int shift = 0; shift < 32; shift += 8)
+            {
+                const int difference = static_cast<int>((actual >> shift) & 0xFF) - static_cast<int>((expected >> shift) & 0xFF);
+                if (difference > 2 || difference < -2)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Stands in for the print dialog's preview pane: records the page count and reads back each drawn page.
+        class PreviewDxgiTarget : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IPrintPreviewDxgiPackageTarget>
+        {
+        public:
+            explicit PreviewDxgiTarget(std::shared_ptr<PreviewLog> log) : m_log(std::move(log)) {}
+
+            IFACEMETHODIMP SetJobPageCount(PageCountType countType, UINT32 count) override
+            {
+                std::lock_guard<std::mutex> guard(m_log->lock);
+                m_log->pageCounts.emplace_back(countType, count);
+                return S_OK;
+            }
+
+            IFACEMETHODIMP DrawPage(UINT32 jobPageNumber, IDXGISurface* pageImage, FLOAT dpiX, FLOAT dpiY) override
+            {
+                std::lock_guard<std::mutex> guard(m_log->lock);
+                ++m_log->drawCount;
+                m_log->drawnPage = jobPageNumber;
+                m_log->dpiX = dpiX;
+                m_log->dpiY = dpiY;
+                m_log->readbackResult = pageImage ? ReadPreviewSamples(pageImage, *m_log) : E_POINTER;
+                m_log->drawn.SetEvent();
+                return S_OK;
+            }
+
+            IFACEMETHODIMP InvalidatePreview() override
+            {
+                return S_OK;
+            }
+
+        private:
+            std::shared_ptr<PreviewLog> m_log;
+        };
+
+        // The document package target the print system passes to IPrintDocumentPageSource for the preview phase.
+        class PreviewPackageTarget : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IPrintDocumentPackageTarget>
+        {
+        public:
+            explicit PreviewPackageTarget(Microsoft::WRL::ComPtr<IPrintPreviewDxgiPackageTarget> previewTarget) : m_previewTarget(std::move(previewTarget)) {}
+
+            IFACEMETHODIMP GetPackageTargetTypes(UINT32* targetCount, GUID** targetTypes) override
+            {
+                *targetCount = 0;
+                *targetTypes = static_cast<GUID*>(::CoTaskMemAlloc(sizeof(GUID)));
+                if (*targetTypes == nullptr)
+                {
+                    return E_OUTOFMEMORY;
+                }
+
+                (*targetTypes)[0] = ID_PREVIEWPACKAGETARGET_DXGI;
+                *targetCount = 1;
+                return S_OK;
+            }
+
+            IFACEMETHODIMP GetPackageTarget(REFGUID guidTargetType, REFIID riid, void** ppvTarget) override
+            {
+                *ppvTarget = nullptr;
+                if (guidTargetType != ID_PREVIEWPACKAGETARGET_DXGI)
+                {
+                    return E_NOINTERFACE;
+                }
+
+                return m_previewTarget.CopyTo(riid, ppvTarget);
+            }
+
+            IFACEMETHODIMP Cancel() override
+            {
+                return S_OK;
+            }
+
+        private:
+            Microsoft::WRL::ComPtr<IPrintPreviewDxgiPackageTarget> m_previewTarget;
+        };
+
+        // The app side of the preview; only touched on the UI thread.
+        struct PreviewApp
+        {
+            int paginateCount = 0;
+            HRESULT setPageCountResult = E_PENDING;
+            int requestedPage = 0;
+            HRESULT setPreviewPageResult = E_PENDING;
+            xaml_controls::Grid^ page = nullptr;
+        };
     }
 
     bool PanelIntegrationTests::ClassSetup()
@@ -251,6 +476,161 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             storyboardMonitor->DetachStartedHandler();
         });
+    }
+
+    void PanelIntegrationTests::VerifyPrintPreviewDrawsPanelBackgroundAndBorder()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto log = std::make_shared<PreviewLog>();
+        auto app = std::make_shared<PreviewApp>();
+        auto previewTarget = Microsoft::WRL::Make<PreviewDxgiTarget>(log);
+        auto packageTarget = Microsoft::WRL::Make<PreviewPackageTarget>(previewTarget);
+        xaml_printing::PrintDocument^ printDocument = nullptr;
+        Microsoft::WRL::ComPtr<IPrintDocumentPageSource> pageSource;
+        auto paginateRegistration = CreateSafeEventRegistration(xaml_printing::PrintDocument, Paginate);
+        auto previewPageRegistration = CreateSafeEventRegistration(xaml_printing::PrintDocument, GetPreviewPage);
+
+        RunOnUIThread([&]()
+        {
+            app->page = ref new xaml_controls::Grid();
+            app->page->Width = c_printedPanelSize;
+            app->page->Height = c_printedPanelSize;
+            app->page->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            app->page->VerticalAlignment = xaml::VerticalAlignment::Top;
+            app->page->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            app->page->BorderBrush = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+            app->page->BorderThickness = xaml::ThicknessHelper::FromUniformLength(c_printedBorderThickness);
+            // The page is printed only when its layout is not dirty, so lay it out on the page size first.
+            app->page->Measure(::Windows::Foundation::Size(c_previewPageSize, c_previewPageSize));
+            app->page->Arrange(::Windows::Foundation::Rect(0.0f, 0.0f, c_previewPageSize, c_previewPageSize));
+
+            printDocument = ref new xaml_printing::PrintDocument();
+            paginateRegistration.Attach(printDocument, ref new xaml_printing::PaginateEventHandler(
+                [app](Platform::Object^ sender, xaml_printing::PaginateEventArgs^)
+                {
+                    ++app->paginateCount;
+                    try
+                    {
+                        safe_cast<xaml_printing::PrintDocument^>(sender)->SetPreviewPageCount(1, xaml_printing::PreviewPageCountType::Final);
+                        app->setPageCountResult = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        app->setPageCountResult = e->HResult;
+                    }
+                }));
+            previewPageRegistration.Attach(printDocument, ref new xaml_printing::GetPreviewPageEventHandler(
+                [app](Platform::Object^ sender, xaml_printing::GetPreviewPageEventArgs^ args)
+                {
+                    app->requestedPage = args->PageNumber;
+                    try
+                    {
+                        safe_cast<xaml_printing::PrintDocument^>(sender)->SetPreviewPage(args->PageNumber, app->page);
+                        app->setPreviewPageResult = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        app->setPreviewPageResult = e->HResult;
+                    }
+                }));
+
+            auto documentSource = reinterpret_cast<IInspectable*>(printDocument->DocumentSource);
+            VERIFY_SUCCEEDED(documentSource->QueryInterface(IID_PPV_ARGS(&pageSource)));
+        });
+
+        // Release the XAML objects on the UI thread; must not throw while unwinding.
+        auto releaseDocument = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    app->page = nullptr;
+                    pageSource = nullptr;
+                    printDocument = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the print document on the UI thread failed.");
+            }
+        });
+
+        // The print system calls the page source on its own threads, like this MTA worker that is joined right away.
+        HRESULT collectionResult = E_PENDING;
+        HRESULT paginateResult = E_PENDING;
+        HRESULT makePageResult = E_PENDING;
+        std::thread printSystem([&]()
+        {
+            const HRESULT initializeResult = ::RoInitialize(RO_INIT_MULTITHREADED);
+            if (FAILED(initializeResult))
+            {
+                collectionResult = initializeResult;
+                return;
+            }
+
+            {
+                Microsoft::WRL::ComPtr<IPrintPreviewPageCollection> pageCollection;
+                collectionResult = pageSource->GetPreviewPageCollection(packageTarget.Get(), &pageCollection);
+                if (SUCCEEDED(collectionResult) && pageCollection)
+                {
+                    paginateResult = pageCollection->Paginate(1, nullptr);
+                    makePageResult = pageCollection->MakePage(1, c_previewPageSize, c_previewPageSize);
+                }
+            }
+
+            ::RoUninitialize();
+        });
+        printSystem.join();
+
+        VERIFY_ARE_EQUAL(S_OK, collectionResult);
+        VERIFY_ARE_EQUAL(S_OK, paginateResult);
+        VERIFY_ARE_EQUAL(S_OK, makePageResult);
+
+        LOG_OUTPUT(L"Waiting for the preview page to be drawn.");
+        const bool drawn = log->drawn.wait(c_previewTimeoutMs);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Paginate raised %d time(s), SetPreviewPageCount 0x%08X; GetPreviewPage for page %d, SetPreviewPage 0x%08X.",
+                app->paginateCount, static_cast<unsigned int>(app->setPageCountResult), app->requestedPage, static_cast<unsigned int>(app->setPreviewPageResult));
+            VERIFY_ARE_EQUAL(1, app->paginateCount);
+            VERIFY_ARE_EQUAL(S_OK, app->setPageCountResult);
+            VERIFY_ARE_EQUAL(1, app->requestedPage);
+            VERIFY_ARE_EQUAL(S_OK, app->setPreviewPageResult);
+        });
+
+        VERIFY_IS_TRUE(drawn);
+        std::lock_guard<std::mutex> guard(log->lock);
+        LOG_OUTPUT(L"DrawPage called %d time(s) for page %u at %f x %f dpi; image %u x %u; readback 0x%08X.",
+            log->drawCount, log->drawnPage, log->dpiX, log->dpiY, log->surfaceWidth, log->surfaceHeight, static_cast<unsigned int>(log->readbackResult));
+
+        // The app reported one final page to the preview pane.
+        VERIFY_ARE_EQUAL(static_cast<size_t>(1), log->pageCounts.size());
+        if (!log->pageCounts.empty())
+        {
+            VERIFY_ARE_EQUAL(static_cast<int>(PageCountType::FinalPageCount), static_cast<int>(log->pageCounts[0].first));
+            VERIFY_ARE_EQUAL(1u, log->pageCounts[0].second);
+        }
+
+        VERIFY_ARE_EQUAL(1, log->drawCount);
+        VERIFY_ARE_EQUAL(1u, log->drawnPage);
+        VERIFY_IS_GREATER_THAN(log->dpiX, 0.0f);
+        VERIFY_ARE_EQUAL(log->dpiX, log->dpiY);
+        VERIFY_ARE_EQUAL(S_OK, log->readbackResult);
+        VERIFY_IS_GREATER_THAN(log->surfaceWidth, 0u);
+        VERIFY_ARE_EQUAL(log->surfaceWidth, log->surfaceHeight);
+
+        // The preview image shows the panel's border and background at the page origin on a white page.
+        VERIFY_ARE_EQUAL(ARRAYSIZE(c_previewSamples), log->samples.size());
+        for (size_t i = 0; i < ARRAYSIZE(c_previewSamples) && i < log->samples.size(); ++i)
+        {
+            const auto& sample = c_previewSamples[i];
+            LOG_OUTPUT(L"%s at (%.0f, %.0f): 0x%08X, expected 0x%08X.", sample.description, sample.x, sample.y, log->samples[i], sample.expectedArgb);
+            VERIFY_IS_TRUE(IsCloseColor(log->samples[i], sample.expectedArgb));
+        }
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Layout

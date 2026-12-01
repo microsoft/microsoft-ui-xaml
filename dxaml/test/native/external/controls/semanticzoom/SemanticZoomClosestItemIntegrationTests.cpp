@@ -166,8 +166,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         const DistanceCase c_distanceCases[] =
         {
-            // The pointer is on i1's left edge, which counts as inside i1 (distance 0). i0 is 5 away to the left; if the
-            // edge did not count as inside, i1 would only be 40 away (to its top or bottom edge) and i0 would win.
+            // The pointer is on i1's left edge (distance 0); i0 is 5 away to the left. A pointer on an edge is 0 away from
+            // the item whether or not the edge counts as inside, so this case checks the zero distance, not edge inclusivity.
             { L"on the left edge of i1, with i0 5 px away", { { -20, -10, 15, 20 }, { 0, -40, 60, 80 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 1 },
             // Straight below short i0 (near edge 15 away, far edge 35) and straight above tall i1 (near edge 10, far 90).
             { L"vertical gap: near tall item beats farther short item", { { -30, -35, 60, 20 }, { -30, 10, 60, 80 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 1 },

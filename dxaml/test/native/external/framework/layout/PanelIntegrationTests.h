@@ -25,6 +25,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Setting Panel.ChildrenTransitions on a panel that already has children makes those children play a reposition transition when they later move; a panel without transitions does not animate.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrintPreviewDrawsPanelBackgroundAndBorder)
+            TEST_METHOD_PROPERTY(L"Description", L"A print preview page of a panel with a background and a border brush shows the border and background at the panel's position on a white page.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Layout
