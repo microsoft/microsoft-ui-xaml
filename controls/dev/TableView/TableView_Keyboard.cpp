@@ -2149,6 +2149,10 @@ void TableView::QueueReshapeFocusCaptureDisarm()
             if (auto strongThis = weakThis.get())
             {
                 strongThis->m_reshapeFocusDisarmQueued = false;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 const bool followedItem = strongThis->m_reshapeFocusValid && strongThis->m_reshapeFocusFollowsItem;
                 const bool movedElsewhere = std::exchange(strongThis->m_reshapeFocusMovedElsewhere, false);
                 strongThis->m_focusRescueFrom = nullptr;
@@ -2273,6 +2277,10 @@ void TableView::ArmReshapeFocusAttempt()
                 if (auto strongThis = weakThis.get())
                 {
                     strongThis->m_reshapeFocusTurnQueued = false;
+                    if (strongThis->IsReleased())
+                    {
+                        return;
+                    }
                     try
                     {
                         strongThis->OnReshapeFocusAttempt();

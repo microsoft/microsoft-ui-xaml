@@ -3900,9 +3900,13 @@ void TableView::QueueRaiseColumnsStructureChanged()
     auto weakThis = get_weak();
     if (!dispatcher.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+            if (auto strongThis = weakThis.get())
             {
                 strongThis->m_columnsStructureChangedQueued = false;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 try
                 {
                     strongThis->RaiseColumnsStructureChanged();

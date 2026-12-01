@@ -564,14 +564,15 @@ void TableView::ScheduleColumnCellRegeneration(const winrt::TableViewColumn& col
                     return;
                 }
                 // The column may have moved to another table meanwhile; its current owner regenerates.
-                if (auto const owner = liveColumnImpl->GetOwningTableView())
+                auto const owner = liveColumnImpl->GetOwningTableView();
+                if (owner && !winrt::get_self<TableView>(owner)->IsReleased())
                 {
                     winrt::get_self<TableView>(owner)->RegenerateColumnCellsFromPost(liveColumn);
                 }
                 else
                 {
-                    // The owner went away without releasing the column; keep the change pending for
-                    // the next owner, which can post again.
+                    // The owner went away (or is being released) without releasing the column; keep the change
+                    // pending for the next owner, which can post again.
                     liveColumnImpl->InvalidateCellContentChangePostInternal();
                 }
             });

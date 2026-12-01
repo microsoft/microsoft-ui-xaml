@@ -196,9 +196,13 @@ void TableView::ScheduleSortKeyReconcile(bool allowSynchronous)
         {
             m_sortKeyReconcileQueued = queue.TryEnqueue([weakThis = get_weak()]()
             {
-                if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+                if (auto const strongThis = weakThis.get())
                 {
                     strongThis->m_sortKeyReconcileQueued = false;
+                    if (strongThis->IsReleased())
+                    {
+                        return;
+                    }
                     // A transition in progress schedules it again when it ends.
                     if (!strongThis->m_sortTransitionDepth)
                     {
@@ -1294,10 +1298,10 @@ void TableView::QueueReconcileSortStateWithSource()
     {
         queue.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+            if (auto strongThis = weakThis.get())
             {
                 // An opt-out replayed in the meantime may have reconciled already.
-                if (std::exchange(strongThis->m_sortReconcileQueued, false))
+                if (std::exchange(strongThis->m_sortReconcileQueued, false) && !strongThis->IsReleased())
                 {
                     strongThis->ReconcileSortStateWithSource();
                 }
@@ -1322,10 +1326,14 @@ void TableView::QueueClearSortAfterColumnRemoval(){
     {
         queue.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+            if (auto strongThis = weakThis.get())
             {
                 strongThis->m_clearSortAfterColumnRemovalQueued = false;
                 strongThis->m_sortedColumnPendingRemoval = nullptr;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 // RecomputeSortDPsAndRaiseInternal's stale-clear guard drops this if the app
                 // applied a new sort on a different column in the meantime.
                 strongThis->RecomputeSortDPsAndRaiseInternal(nullptr, false);
