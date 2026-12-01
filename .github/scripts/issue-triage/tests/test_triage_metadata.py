@@ -68,11 +68,11 @@ class MetadataTests(unittest.TestCase):
     def test_table_change_drives_priority_prompt_and_stale_policy_detection(self):
         policy, _ = t.load_priority_policy()
         result, evidence = self.assess(
-            impact="MATERIAL_IMPACT", priority_reason="The reported common capability fails.",
+            impact="BROKEN_FUNCTIONALITY", priority_reason="The reported common capability fails.",
         )
         changed = "\n".join(
             line.replace("| P2 | P2 |", "| P3 | P4 |")
-            if line.startswith("| MATERIAL_IMPACT |") else line
+            if line.startswith("| BROKEN_FUNCTIONALITY |") else line
             for line in policy.splitlines()
         ) + "\n"
         with tempfile.TemporaryDirectory() as directory:
@@ -84,7 +84,7 @@ class MetadataTests(unittest.TestCase):
                 self.assertEqual(self.client.writes, [])
                 for workaround, expected in ((False, "P3"), (True, "P4")):
                     updated, _ = self.assess(
-                        impact="MATERIAL_IMPACT", workaround=workaround,
+                        impact="BROKEN_FUNCTIONALITY", workaround=workaround,
                         priority_reason="The reported capability fails.",
                     )
                     self.assertEqual(updated["priority"], expected)
@@ -99,13 +99,13 @@ class MetadataTests(unittest.TestCase):
 
     def test_invalid_policy_tables_fail_before_publication(self):
         policy, _ = t.load_priority_policy()
-        first_row = next(line for line in policy.splitlines() if line.startswith("| CRITICAL_WIDESPREAD |"))
+        first_row = next(line for line in policy.splitlines() if line.startswith("| CRASH |"))
         for invalid in (
             policy.replace("| P0 | P0 |", "| P5 | P0 |"),
             policy.replace("| P0 | P0 |", "| P0 | P5 |"),
             policy.replace(first_row, first_row + "\n" + first_row),
             policy.replace("| Impact |", "| Unknown |"),
-            policy.replace("| CRITICAL_WIDESPREAD | BUG |", "| CRITICAL_WIDESPREAD | INVALID |"),
+            policy.replace("| CRASH | BUG |", "| CRASH | INVALID |"),
             "\n".join(line for line in policy.splitlines() if not line.startswith("| OTHER |")),
             policy.replace("| P0 | P0 |", "| P0 |"),
         ):
@@ -118,7 +118,7 @@ class MetadataTests(unittest.TestCase):
 
     def publish(self, changes=None, write=True):
         result, evidence = self.assess(
-            impact="MATERIAL_IMPACT",
+            impact="BROKEN_FUNCTIONALITY",
             priority_reason="Item search fails in a moderately used path and blocks the reported shipping workflow.",
             **(changes or {}),
         )
@@ -130,37 +130,40 @@ class MetadataTests(unittest.TestCase):
 
     def test_evidence_qualified_rows_support_all_tiers_without_automatic_workaround_demotion(self):
         for impact, priority in (
-            ("CRITICAL_WIDESPREAD", "P0"),
-            ("BROAD_SERIOUS_IMPACT", "P1"),
-            ("MAJOR_PRODUCTION_REGRESSION", "P1"),
-            ("MATERIAL_IMPACT", "P2"),
-            ("POLISH_OR_NICHE", "P3"),
+            ("CRASH", "P0"), ("DATA_LOSS", "P0"), ("SECURITY", "P0"),
+            ("PUBLIC_API_BREAK", "P0"), ("SEVERE_RELIABILITY", "P0"),
+            ("REGRESSION", "P1"), ("ADOPTION_BLOCKER", "P1"),
+            ("SERIOUS_COMMON_PATH", "P1"),
+            ("BROKEN_FUNCTIONALITY", "P2"), ("MATERIAL_FEATURE", "P2"),
+            ("NICE_TO_HAVE", "P3"),
             ("NEEDS_VALIDATION", "P3"),
             ("NON_PRODUCTION", "P4"),
             ("OTHER", None),
         ):
             for workaround in (False, True):
                 with self.subTest(impact=impact, workaround=workaround):
+                    kind = "FEATURE" if impact == "MATERIAL_FEATURE" else "BUG"
+                    self.client.issue["type"] = {"name": kind.title()}
                     result, _ = self.assess(
-                        impact=impact, workaround=workaround,
-                        priority_reason="The report supports this row's trigger, reach and remaining impact.",
+                        issue_kind=kind, impact=impact, workaround=workaround,
+                        priority_reason="The report supports this row's trigger, app workflow and remaining harm.",
                     )
                     self.assertEqual(result["priority"], priority)
 
-    def test_symptom_only_legacy_rows_cannot_authorize_priority(self):
+    def test_retired_reach_based_rows_cannot_authorize_priority(self):
         for impact in (
-            "CRASH", "DATA_LOSS", "SECURITY", "PUBLIC_API_BREAK", "REGRESSION",
-            "ADOPTION_BLOCKER", "BROKEN_FUNCTIONALITY", "NICE_TO_HAVE",
+            "CRITICAL_WIDESPREAD", "BROAD_SERIOUS_IMPACT",
+            "MAJOR_PRODUCTION_REGRESSION", "MATERIAL_IMPACT", "POLISH_OR_NICHE",
         ):
             with self.subTest(impact=impact), self.assertRaisesRegex(t.TriageError, "Invalid priority impact"):
-                self.assess(impact=impact, priority_reason="The old symptom does not establish a new policy row.")
+                self.assess(impact=impact, priority_reason="The retired selector is not a current policy row.")
 
     def test_reported_regression_is_not_restricted_to_latest_stable_release(self):
         for affected in ("older release", "main-branch build", "latest stable release"):
             with self.subTest(affected=affected):
                 result, _ = self.assess(
-                    impact="MAJOR_PRODUCTION_REGRESSION", workaround=True,
-                    priority_reason=f"Production reports show a major responsiveness regression in the {affected}.",
+                    impact="REGRESSION", workaround=True,
+                    priority_reason=f"A reported repro shows a major common-path responsiveness regression in the {affected}.",
                 )
                 self.assertEqual(result["priority"], "P1")
 
@@ -194,7 +197,7 @@ class MetadataTests(unittest.TestCase):
                     context_truncated=truncated,
                 )
                 result = t.validate(agent_output(
-                    evidence, issue_kind=kind, impact="CRITICAL_WIDESPREAD", priority_reason=reason,
+                    evidence, issue_kind=kind, impact="CRASH", priority_reason=reason,
                 ), evidence)
                 self.assertIsNone(result["priority"])
                 self.assertTrue(result["review_notes"])
@@ -202,8 +205,8 @@ class MetadataTests(unittest.TestCase):
     def test_priority_is_independent_of_area_and_reproduction_confidence(self):
         result, _ = self.assess(
             area="None", area_confidence="NONE", routing_reason="None",
-            impact="CRITICAL_WIDESPREAD",
-            priority_reason="The report establishes most WinUI 3 apps lose data in the mainstream triggering workflow.",
+            impact="CRASH",
+            priority_reason="Reported process termination on a common input hot path prevents the mainstream app workflow.",
             reproduction="INSUFFICIENT", missing_information="Please supply the triggering steps.",
         )
         self.assertEqual(result["priority"], "P0")
@@ -232,8 +235,8 @@ class MetadataTests(unittest.TestCase):
 
     def test_supported_feature_rows_can_receive_priority_without_bug_type(self):
         for impact, priority in (
-            ("BROAD_SERIOUS_IMPACT", "P1"), ("MATERIAL_IMPACT", "P2"),
-            ("POLISH_OR_NICHE", "P3"), ("NON_PRODUCTION", "P4"),
+            ("ADOPTION_BLOCKER", "P1"), ("SERIOUS_COMMON_PATH", "P1"),
+            ("MATERIAL_FEATURE", "P2"), ("NICE_TO_HAVE", "P3"), ("NON_PRODUCTION", "P4"),
         ):
             for existing in (None, "Feature"):
                 with self.subTest(impact=impact, existing=existing):
@@ -258,13 +261,15 @@ class MetadataTests(unittest.TestCase):
 
     def test_feature_priority_conflicts_and_incomplete_context_are_deferred(self):
         for kind, existing, truncated, reason, impact in (
-            ("FEATURE", "Bug", False, "Requested enhancement.", "POLISH_OR_NICHE"),
-            ("FEATURE", "Task", False, "Requested enhancement.", "POLISH_OR_NICHE"),
-            ("FEATURE", None, True, "Requested enhancement.", "POLISH_OR_NICHE"),
-            ("FEATURE", None, False, "None", "POLISH_OR_NICHE"),
-            ("OTHER", None, False, "Unclear request.", "POLISH_OR_NICHE"),
-            ("FEATURE", None, False, "Feature request.", "MAJOR_PRODUCTION_REGRESSION"),
-            ("FEATURE", None, False, "Feature request.", "CRITICAL_WIDESPREAD"),
+            ("FEATURE", "Bug", False, "Requested enhancement.", "NICE_TO_HAVE"),
+            ("FEATURE", "Task", False, "Requested enhancement.", "NICE_TO_HAVE"),
+            ("FEATURE", None, True, "Requested enhancement.", "NICE_TO_HAVE"),
+            ("FEATURE", None, False, "None", "NICE_TO_HAVE"),
+            ("OTHER", None, False, "Unclear request.", "NICE_TO_HAVE"),
+            ("FEATURE", None, False, "Feature request.", "REGRESSION"),
+            ("FEATURE", None, False, "Feature request.", "CRASH"),
+            ("FEATURE", None, False, "Feature request.", "BROKEN_FUNCTIONALITY"),
+            ("BUG", None, False, "Bug report.", "MATERIAL_FEATURE"),
             ("FEATURE", None, False, "Feature request.", "NEEDS_VALIDATION"),
             ("FEATURE", None, True, "Reviewed non-production scope.", "NON_PRODUCTION"),
         ):
@@ -308,8 +313,8 @@ class MetadataTests(unittest.TestCase):
     def test_unconfigured_projects_keep_assessment_but_allow_bug_type_and_normal_triage(self):
         self.client.issue["type"] = None
         result, evidence = self.assess(
-            impact="CRITICAL_WIDESPREAD",
-            priority_reason="Most WinUI 3 apps face severe reliability failure in a mainstream workflow.",
+            impact="CRASH",
+            priority_reason="A reported crash on the common app-activation hot path causes severe mainstream workflow failure.",
         )
         plan = t.publish(self.client, result, evidence, MAPPING, True)
         self.assertEqual(plan["project_priority"], "P0")

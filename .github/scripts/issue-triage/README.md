@@ -371,11 +371,12 @@ Markdown outside the untrusted issue-evidence block. The publisher's
 `assess_priority` function reads that same table, validates the model's structured
 assessment and applies the selected row. There are no impact-specific priority
 branches in Python or duplicate bucket definitions in the workflow/README.
-The table's evidence-qualified rows cover P0 through P4. A symptom such as a
-crash, a regression label or an absent workaround is not an automatic urgency
-floor: the model must support the selected row's reach, severity and platform
-conditions. Known serious symptoms awaiting applicability/reach validation
-use a separate evidence-review row, distinct from reviewed non-production cases.
+The table combines explicit impact categories with P0-P4 workflow conditions.
+P0 requires severe harm on a hot path or common component in mainstream use,
+not a claim about most apps. Report details, repros or diagnostics can support
+any tier without production reports, telemetry or usage counts. A symptom name
+alone is insufficient. Serious symptoms awaiting applicability checks use a
+separate evidence-review row, distinct from established test-only scope.
 Workarounds inform the remaining impact, not an automatic one-tier demotion.
 
 To change priority mappings, descriptions or issue-kind applicability, edit the

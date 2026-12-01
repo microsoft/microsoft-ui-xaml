@@ -173,16 +173,16 @@ safe-outputs:
           type: choice
           options: [BUG, FEATURE, OTHER]
         impact:
-          description: Evidence-qualified policy row for deterministic WinUI project priority; meet its complete reach, severity and applicability conditions, OTHER for unclear impact.
+          description: First policy row whose full impact and workflow conditions match; a symptom name alone is insufficient. OTHER for unclear impact.
           required: true
           type: choice
-          options: [CRITICAL_WIDESPREAD, BROAD_SERIOUS_IMPACT, MAJOR_PRODUCTION_REGRESSION, MATERIAL_IMPACT, POLISH_OR_NICHE, NEEDS_VALIDATION, NON_PRODUCTION, OTHER]
+          options: [CRASH, DATA_LOSS, SECURITY, PUBLIC_API_BREAK, SEVERE_RELIABILITY, REGRESSION, ADOPTION_BLOCKER, SERIOUS_COMMON_PATH, BROKEN_FUNCTIONALITY, MATERIAL_FEATURE, NICE_TO_HAVE, NEEDS_VALIDATION, NON_PRODUCTION, OTHER]
         workaround:
           description: True only when the report or supplied follow-ups describe a possible workaround for this failure; no mentioned workaround means false.
           required: true
           type: boolean
         priority_reason:
-          description: Supporting symptom, severity, trigger reach, platform applicability and any workaround, or the specific validation gap, at most 400 plain-text characters; None for OTHER.
+          description: Report-grounded symptom, failing trigger, app workflow and remaining harm, or the specific validation gap; at most 400 plain-text characters. None for OTHER. Production reports and telemetry are not required.
           required: true
           type: string
         uwp_specific:
