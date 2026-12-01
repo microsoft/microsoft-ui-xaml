@@ -654,7 +654,7 @@ void TableView::OnSelectionSourceReset(
         auto weakThis = get_weak();
         queue.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 strongThis->FinishMoveSelectionRestore();
             }
@@ -1130,7 +1130,7 @@ void TableView::PostPendingBringIntoViewAttempt()
     {
         queue.TryEnqueue([weakThis = get_weak()]()
         {
-            if (auto const strongThis = weakThis.get(); strongThis && strongThis->m_pendingBringIntoViewIndex >= 0)
+            if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased() && strongThis->m_pendingBringIntoViewIndex >= 0)
             {
                 strongThis->RunPendingBringIntoViewAttempt();
             }

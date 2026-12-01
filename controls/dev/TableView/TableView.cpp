@@ -2717,7 +2717,7 @@ void TableView::RefreshCellFocusLevelsInternal()
                 int32_t column = -1;
                 try
                 {
-                    if (strongThis && strongThis->TryGetFocusedCell(rowIndex, column, true /* requireExactCell */))
+                    if (strongThis && !strongThis->IsReleased() && strongThis->TryGetFocusedCell(rowIndex, column, true /* requireExactCell */))
                     {
                         auto const row = strongThis->GetRealizedRowAt(rowIndex);
                         auto const rowImpl = row ? winrt::get_self<TableViewRow>(row) : nullptr;
@@ -3837,7 +3837,7 @@ void TableView::QueueRebuildHeaders()
     auto weakThis = get_weak();
     if (!dispatcher.TryEnqueue([weakThis, generation = m_rebuildHeadersQueueGeneration]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 // A user reorder already ran this rebuild.
                 if (generation != strongThis->m_rebuildHeadersQueueGeneration)
@@ -3900,7 +3900,7 @@ void TableView::QueueRaiseColumnsStructureChanged()
     auto weakThis = get_weak();
     if (!dispatcher.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 strongThis->m_columnsStructureChangedQueued = false;
                 try

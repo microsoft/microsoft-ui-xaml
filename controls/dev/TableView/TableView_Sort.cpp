@@ -196,7 +196,7 @@ void TableView::ScheduleSortKeyReconcile(bool allowSynchronous)
         {
             m_sortKeyReconcileQueued = queue.TryEnqueue([weakThis = get_weak()]()
             {
-                if (auto const strongThis = weakThis.get())
+                if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                 {
                     strongThis->m_sortKeyReconcileQueued = false;
                     // A transition in progress schedules it again when it ends.
@@ -1294,7 +1294,7 @@ void TableView::QueueReconcileSortStateWithSource()
     {
         queue.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 // An opt-out replayed in the meantime may have reconciled already.
                 if (std::exchange(strongThis->m_sortReconcileQueued, false))
@@ -1322,7 +1322,7 @@ void TableView::QueueClearSortAfterColumnRemoval(){
     {
         queue.TryEnqueue([weakThis]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
                 strongThis->m_clearSortAfterColumnRemovalQueued = false;
                 strongThis->m_sortedColumnPendingRemoval = nullptr;
