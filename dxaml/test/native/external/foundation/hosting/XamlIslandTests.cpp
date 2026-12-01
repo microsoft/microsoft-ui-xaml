@@ -4086,6 +4086,89 @@ void XamlIslandTests::ValidateDispatcherShutdownModeInDesktopApp()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::ValidateExitClosesAllWindowsInDesktopApp()
+{
+    constexpr int windowCount = 3;
+    std::array<HWND, windowCount> hwnds {};
+    int windowsVisibleBeforeExit = 0;
+    int closedEventCount = 0;
+    int closedEventCountAfterExit = -1;
+    int windowsAliveAfterExit = -1;
+    bool exitQueued = false;
+
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^) {
+                ref new Application();
+
+                auto windows = std::make_shared<std::vector<Window^>>();
+                for (int i = 0; i < windowCount; i++)
+                {
+                    Window^ window = ref new Window();
+                    window->Closed += ref new TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                        [&](Platform::Object^, WindowEventArgs^) { closedEventCount++; });
+                    window->Activate();
+
+                    HWND hwnd {};
+                    if (SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+                        ABI::Microsoft::UI::WindowId { window->AppWindow->Id.Value }, &hwnd)))
+                    {
+                        hwnds[i] = hwnd;
+                    }
+                    windows->push_back(window);
+                }
+
+                // Call Exit later from the message loop, the way an app does from a button click.
+                exitQueued = DispatcherQueue::GetForCurrentThread()->TryEnqueue(ref new DispatcherQueueHandler([&, windows]
+                {
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd) && ::IsWindowVisible(hwnd))
+                        {
+                            windowsVisibleBeforeExit++;
+                        }
+                    }
+
+                    Application::Current->Exit();
+
+                    closedEventCountAfterExit = closedEventCount;
+                    windowsAliveAfterExit = 0;
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd))
+                        {
+                            windowsAliveAfterExit++;
+                        }
+                    }
+
+                    // If Exit left a window open, close it so the message loop ends and the test reports
+                    // a failure instead of hanging. This is a no-op for windows that are already closed.
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }));
+                if (!exitQueued)
+                {
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }
+            }));
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_TRUE(exitQueued);
+    LOG_OUTPUT(L"Windows visible before Exit: %d, Closed events during Exit: %d, HWNDs alive after Exit: %d",
+        windowsVisibleBeforeExit, closedEventCountAfterExit, windowsAliveAfterExit);
+    VERIFY_ARE_EQUAL(windowCount, windowsVisibleBeforeExit);
+    VERIFY_ARE_EQUAL(windowCount, closedEventCountAfterExit);
+    VERIFY_ARE_EQUAL(0, windowsAliveAfterExit);
+}
+
 struct ApplicationBehaviorState
 {
     Application^ application = nullptr;
