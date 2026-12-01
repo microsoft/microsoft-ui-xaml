@@ -173,16 +173,16 @@ safe-outputs:
           type: choice
           options: [BUG, FEATURE, OTHER]
         impact:
-          description: Report-supported impact for deterministic WinUI project priority; select the highest applicable bucket, OTHER for unclear impact.
+          description: Evidence-qualified policy row for deterministic WinUI project priority; meet its complete reach, severity and applicability conditions, OTHER for unclear impact.
           required: true
           type: choice
-          options: [CRASH, DATA_LOSS, SECURITY, PUBLIC_API_BREAK, REGRESSION, ADOPTION_BLOCKER, BROKEN_FUNCTIONALITY, NICE_TO_HAVE, OTHER]
+          options: [CRITICAL_WIDESPREAD, BROAD_SERIOUS_IMPACT, MAJOR_PRODUCTION_REGRESSION, MATERIAL_IMPACT, POLISH_OR_NICHE, NEEDS_VALIDATION, NON_PRODUCTION, OTHER]
         workaround:
           description: True only when the report or supplied follow-ups describe a possible workaround for this failure; no mentioned workaround means false.
           required: true
           type: boolean
         priority_reason:
-          description: Supporting report evidence for impact and any workaround, at most 400 plain-text characters; None for OTHER.
+          description: Supporting symptom, severity, trigger reach, platform applicability and any workaround, or the specific validation gap, at most 400 plain-text characters; None for OTHER.
           required: true
           type: string
         uwp_specific:
@@ -505,7 +505,7 @@ Call `publish_triage_summary` with:
   routing may use `None`.
 - `issue_kind`: BUG, FEATURE, or OTHER, assessed from the report's content.
 - `impact`, `workaround`, and `priority_reason`: the
-  evidence-based assessment above; the publisher, not the model, derives P0/P1/P2.
+  evidence-based assessment above; the publisher, not the model, derives P0/P1/P2/P3/P4.
 - `uwp_specific` and `uwp_reason`: the independent UWP-specific bug assessment.
 - `reproduction`: SUFFICIENT, INSUFFICIENT, or NOT_APPLICABLE.
 - `missing_information`: one request, at most 700 characters, or `None`.

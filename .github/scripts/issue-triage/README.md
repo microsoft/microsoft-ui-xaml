@@ -371,6 +371,12 @@ Markdown outside the untrusted issue-evidence block. The publisher's
 `assess_priority` function reads that same table, validates the model's structured
 assessment and applies the selected row. There are no impact-specific priority
 branches in Python or duplicate bucket definitions in the workflow/README.
+The table's evidence-qualified rows cover P0 through P4. A symptom such as a
+crash, a regression label or an absent workaround is not an automatic urgency
+floor: the model must support the selected row's reach, severity and platform
+conditions. Known serious symptoms awaiting applicability/reach validation
+use a separate evidence-review row, distinct from reviewed non-production cases.
+Workarounds inform the remaining impact, not an automatic one-tier demotion.
 
 To change priority mappings, descriptions or issue-kind applicability, edit the
 table and run the existing tests. Adding/removing an impact also requires
@@ -386,14 +392,15 @@ and applicability, not semantic model accuracy.
 
 The fixed target is [microsoft's WinUI project 1868](https://github.com/orgs/microsoft/projects/1868).
 The trusted publisher verifies its title is `WinUI`, discovers its existing
-single-select `Priority` field and exact `P0`, `P1`, `P2` option IDs, paginates issue
-project memberships (including archived items), and fills
-only an empty Priority. It never creates fields/options or changes another
+single-select `Priority` field and exact `P0`, `P1`, `P2`, `P3`, `P4` option IDs,
+paginates issue project memberships (including archived items), and fills only
+an empty Priority. It never creates fields/options or changes another
 project, and never inserts an issue into the project. Configure the project's
 built-in auto-add workflow, or have a maintainer add the issue first. Missing
 membership defers Priority without blocking normal triage; a later eligible
-run can fill the value after insertion. Existing values, including options outside P0/P1/P2, and archived items
-are preserved. Priority does not depend on area confidence or reproduction
+run can fill the value after insertion. Existing values, including options
+outside P0/P1/P2/P3/P4, and archived items are preserved. Priority does not depend
+on area confidence or reproduction
 completeness. The comment records an assessment, not a claim that the project
 write succeeded.
 

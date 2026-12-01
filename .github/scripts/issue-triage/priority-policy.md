@@ -1,30 +1,36 @@
 # WinUI triage priority policy
 
 This table is the single source of truth for model impact classification and
-deterministic publisher priority selection. Rows are ordered by impact
-precedence: select the first applicable impact when multiple impacts apply.
+deterministic publisher priority selection. Select the first row whose complete
+evidence conditions are met, not a bucket inferred from a symptom keyword.
 
-P0 means Shipblocker; P1 means Must Fix in this release; P2 means Should Fix.
+P0 means Immediate fix, outside normal release planning; P1 means Fix soon
+(service, if required); P2 means Next version update; P3 means If time permits;
+P4 means Nice to fix. These are recommendations, not release commitments.
 `None` means defer priority for maintainer review.
 
 | Impact | Issue kinds | Report evidence | Without reported workaround | With reported workaround |
 |---|---|---|---|---|
-| CRASH | BUG | Actual process crash, termination or fail-fast; not a caught exception, hang, comparison or requested crash-prevention feature. | P0 | P1 |
-| DATA_LOSS | BUG | Concrete loss or corruption of user data; not a cosmetic display problem or a data-protection feature request. | P0 | P1 |
-| SECURITY | BUG | Concrete security impact; not a keyword, generic concern or security-enhancement request. | P0 | P1 |
-| PUBLIC_API_BREAK | BUG | Concrete compatibility break in a previously supported public API contract; not simply a missing desired API. | P0 | P1 |
-| REGRESSION | BUG | Evidence that previously working behavior stopped working, in any release or main-branch build; broken behavior or a regression label alone is insufficient. | P1 | P1 |
-| ADOPTION_BLOCKER | BUG, FEATURE | Concrete evidence that the issue prevents adoption or migration; a general feature request is insufficient. | P1 | P1 |
-| BROKEN_FUNCTIONALITY | BUG | A capability fails or behaves incorrectly without meeting a higher-impact row. | P1 | P2 |
-| NICE_TO_HAVE | BUG, FEATURE | Clearly classified lower-impact bug, feature or enhancement that does not meet a higher-impact row. | P2 | P2 |
+| CRITICAL_WIDESPREAD | BUG | Strong evidence that most WinUI 3 apps are exposed to user data loss or severe reliability failure in a mainstream workflow. Establish trigger breadth and platform applicability; a crash, data-loss report or absent workaround alone is insufficient. Escalate immediately outside normal release planning. | P0 | P0 |
+| BROAD_SERIOUS_IMPACT | BUG, FEATURE | Serious impact on many apps in a common workflow, with evidence of breadth, severity and platform attribution. This can include concrete security impact, a supported public API compatibility break, or an adoption/migration blocker; the category alone does not establish reach or urgency. | P1 | P1 |
+| MAJOR_PRODUCTION_REGRESSION | BUG | Compelling production evidence of a major reliability or responsiveness regression, with severity and platform attribution supported. Show previously working behavior, in any release or main-branch build; broken behavior or a regression label alone is insufficient. | P1 | P1 |
+| MATERIAL_IMPACT | BUG, FEATURE | Material impact in a plausibly moderately used framework path or control scenario, with a credible trigger and meaningful user or shipping impact. The planning intent is the 30th-percentile-or-above reach band; disclose unavailable app-distribution data rather than inventing telemetry. Higher-priority conditions are not established. | P2 | P2 |
+| POLISH_OR_NICHE | BUG, FEATURE | Polish, API-shape improvements or niche triggers without evidence meeting a higher-priority row. Known serious symptoms with unvalidated applicability or reach belong in NEEDS_VALIDATION; reviewed test-only/non-production or explicit no-production-report cases belong in NON_PRODUCTION. | P3 | P3 |
+| NEEDS_VALIDATION | BUG | Reported serious symptoms whose applicability or trigger reach still needs validation, without evidence meeting a higher-priority row or establishing NON_PRODUCTION scope. Keep an evidence queue and state the specific validation needed; unknown reach is not proof of low severity or no production exposure. | P3 | P3 |
+| NON_PRODUCTION | BUG, FEATURE | Review affirmatively supports test-only/non-production scope or an explicit absence of known production reports, with no established higher-priority production impact. Missing information or merely not mentioning production is insufficient; an inaccessible report is not evidence for this row. | P4 | P4 |
 | OTHER | BUG, FEATURE, OTHER | Questions or unsupported/unclear impact. | None | None |
 
 A workaround is a reported possible bypass of the same failure, not a proposed
 product fix, unrelated sample, failed attempt or negated workaround. No mentioned
 workaround means no known workaround for assessment, not proof that none exists.
+Consider how a reported workaround affects the remaining impact and trigger
+exposure when selecting the row. Its presence does not automatically demote one
+tier, nor does its absence automatically promote an issue. The selected row has
+the same priority in both workaround columns.
+
 Attribute unverified impact and workarounds to their authors. Concrete
-report-supported impact is sufficient without maintainer confirmation; keywords,
-requested priorities or claims of importance alone are not evidence.
+report-supported evidence can establish a row without maintainer reproduction;
+keywords, requested priorities or claims of importance alone cannot.
 
 Existing Type/Priority values remain authoritative. Conflicting issue Type,
 bug assessment contradicting feature intake, missing rationale and truncated
@@ -47,6 +53,15 @@ independently confirmed findings, identify missing or inaccessible evidence,
 and do not invent impact, reproduction or platform applicability. Missing
 version information alone does not negate an otherwise supported assessment.
 
+Describe actual process termination or fail-fast as a crash, not a caught
+exception, hang, comparison or requested prevention feature. Distinguish concrete
+user-data loss/corruption from display problems or protection proposals,
+concrete security impact from generic concerns, and a break in a previously
+supported public API contract from a missing desired API. An adoption blocker
+needs a concrete blocked adoption/migration path, not just a feature request.
+These distinctions inform severity and classification; none is an automatic
+P0/P1 floor without the table's evidence.
+
 ## Evidence of reach and platform applicability
 
 Assess how widely the failure's trigger occurs, not just how popular the
@@ -57,27 +72,20 @@ counts are not distinct-app counts. Inbox XAML or WinUI 2 evidence alone does
 not establish WinUI 3 exposure. State when app-distribution data is unavailable;
 do not describe an estimated reach percentile as telemetry.
 
-These are evidence-quality guidelines, not additional gates on the table.
-Do not require maintainer reproduction, confirmed root cause, production
-telemetry or a minimum app count before applying a report-supported impact.
-Unknown reach is not evidence of low impact. Apply the existing deferral rules
-when the issue's impact itself is unclear or context is truncated.
+The table's reach, severity and applicability conditions determine eligibility;
+there is no fixed telemetry-count requirement or demand for independently
+confirmed root cause. For a known serious symptom with insufficient reach or
+applicability evidence, use `NEEDS_VALIDATION`, not P0 by symptom alone or P4
+because evidence is missing. If the impact itself is unsupported or unclear,
+use `OTHER` and defer. Truncated context still defers priority.
 
-## Lower-priority planning buckets
-
-This automation uses only P0, P1 and P2. Lower-priority planning distinctions
-called P3 ("if time permits") or P4 ("nice to fix") are folded into P2 when the
-table supports a lower-impact BUG or FEATURE assessment. Use `NICE_TO_HAVE`
-only when no higher-impact row applies. Polish, API-shape improvements, niche
-triggers and test-only scope do not override an evidenced crash, data loss,
-security impact, public API break, regression or adoption blocker.
-
-Missing information or missing production reports alone do not establish a
-lower-impact classification. Unsupported or unclear impact remains `OTHER`
-with deferred priority, not an automatic P2. Preserve the table's impact
-precedence and workaround mappings even when another planning scheme would
-assign a different tier. A planning recommendation or previous recommendation
-is not an existing tracker Priority and does not authorize overwriting one.
+For example, repeated process termination during ordinary touch in multiple
+production environments can meet a P1 row even when device dependence rules
+out P0. A controlled scrolling slowdown can meet P2 while visible-frame timing
+remains unverified. A reviewed test-host-only resource crash without production
+reports can meet P4 rather than being promoted solely because it is a crash.
+A planning recommendation or previous recommendation is not an existing
+tracker Priority and does not authorize overwriting one.
 
 ## Focus within a priority
 
