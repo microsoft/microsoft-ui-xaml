@@ -463,6 +463,7 @@ void TableViewRowFlattener::DetachTreeRows(bool isDestroying)
     }
     m_treeRowsAttached = false;
     auto rows = std::exchange(m_nodeRows, {});
+    InvalidateNodeKeyIndex();
     for (auto& row : rows)
     {
         UnsubscribeFromChildren(row);

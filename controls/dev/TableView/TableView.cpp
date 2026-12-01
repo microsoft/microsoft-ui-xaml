@@ -2317,9 +2317,13 @@ void TableView::QueueRefreshRealizedRowHierarchyState()
     // Unlatch if the post fails (queue shutting down) so later Resets can still queue a restamp.
     m_rowHierarchyRefreshQueued = queue && queue.TryEnqueue([weakThis]()
     {
-        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+        if (auto strongThis = weakThis.get())
         {
             strongThis->m_rowHierarchyRefreshQueued = false;
+            if (strongThis->IsReleased())
+            {
+                return;
+            }
             strongThis->RefreshRealizedRowHierarchyState();
             strongThis->RaisePendingRowExpansionEvents();
         }
