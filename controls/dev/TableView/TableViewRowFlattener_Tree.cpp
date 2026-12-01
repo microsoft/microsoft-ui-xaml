@@ -697,6 +697,8 @@ void TableViewRowFlattener::QueueTreeRowsRebuild()
 void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& items, std::vector<NodeRow>&& rows)
 {
     auto previous = std::exchange(m_nodeRows, std::move(rows));
+    // App code below (a node's Children, a revoke) may look rows up.
+    InvalidateNodeKeyIndex();
 
     // A row whose node and Children list stay keeps its subscriptions, so a rebuild does not resubscribe every row.
     std::unordered_map<void*, NodeRow*> kept;
@@ -1560,6 +1562,7 @@ bool TableViewRowFlattener::TryCollapseAllInPlace()
         m_treeRowsInFlight = true;
         auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
         auto previous = std::exchange(m_nodeRows, {});
+        InvalidateNodeKeyIndex();
         auto const rootCount = static_cast<size_t>(std::count_if(previous.begin(), previous.end(), [](NodeRow const& row) { return row.Depth == 0; }));
         std::vector<winrt::IInspectable> items;
         items.reserve(rootCount);
