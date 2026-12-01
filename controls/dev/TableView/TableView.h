@@ -1364,8 +1364,9 @@ private:
     TableViewSourceSortBinding m_tableViewSourceSort;
 
     tracker_ref<winrt::ItemsRepeater> m_rowsRepeater{ this };
-    // A DependencyObject only this table references, so the GC's walk finds it reachable exactly when it finds the table
-    // reachable. Not the table itself: a tracker_ref to it would be a real AddRef, a cycle that leaks the table. Template
+    // A DependencyObject only this table references, so the GC's last walk found it reachable exactly when it found the
+    // table reachable (without a tracker host there is no walk and it stays reachable; safe_get also fails off-thread and
+    // after core shutdown). Not the table itself: a tracker_ref to it would be a real AddRef, a cycle that leaks the table. Template
     // parts don't work either: one can be reachable through something else (e.g. a pegged repeater).
     tracker_ref<winrt::DependencyObject> m_reachabilityProbe{ this };
     tracker_ref<winrt::ContentControl> m_emptyStatePresenter{ this };
