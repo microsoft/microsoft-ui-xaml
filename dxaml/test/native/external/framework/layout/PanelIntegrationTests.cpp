@@ -13,6 +13,7 @@
 #include <DocumentSource.h>
 #include <DocumentTarget.h>
 #include <PrintPreview.h>
+#include <windows.graphics.printing.h>
 #include <SafeEventRegistration.h>
 #include <StoryboardMonitorWrapper.h>
 #include <TestCleanupWrapper.h>
@@ -121,8 +122,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return xaml_controls::Primitives::LayoutInformation::GetLayoutSlot(child).Y;
         }
 
-        // Print preview: an 800x800 page (the default page size without print task options) previewed at the same size.
-        const float c_previewPageSize = 800.0f;
+        // Print preview: the print task options describe a 600x600 page, which the preview pane shows at 300x300.
+        const float c_previewPageSize = 600.0f;
+        const float c_previewPaneSize = 300.0f;
         const DWORD c_previewTimeoutMs = 10000;
         // The previewed panel: 200x200 at the page origin, with a 20 px border.
         const double c_printedPanelSize = 200.0;
@@ -327,6 +329,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Microsoft::WRL::ComPtr<IPrintPreviewDxgiPackageTarget> m_previewTarget;
         };
 
+        // The print settings the print system passes to Paginate: every page has the same size.
+        class PrintTaskOptionsDouble : public Microsoft::WRL::RuntimeClass<ABI::Windows::Graphics::Printing::IPrintTaskOptionsCore>
+        {
+            InspectableClass(L"Microsoft.UI.Xaml.Tests.Framework.Layout.PrintTaskOptionsDouble", BaseTrust);
+
+        public:
+            IFACEMETHODIMP GetPageDescription(UINT32, ABI::Windows::Graphics::Printing::PrintPageDescription* description) override
+            {
+                *description = {};
+                description->PageSize = { c_previewPageSize, c_previewPageSize };
+                description->ImageableRect = { 0.0f, 0.0f, c_previewPageSize, c_previewPageSize };
+                description->DpiX = 96;
+                description->DpiY = 96;
+                return S_OK;
+            }
+        };
+
         // The app side of the preview; only touched on the UI thread.
         struct PreviewApp
         {
@@ -491,6 +510,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto paginateRegistration = CreateSafeEventRegistration(xaml_printing::PrintDocument, Paginate);
         auto previewPageRegistration = CreateSafeEventRegistration(xaml_printing::PrintDocument, GetPreviewPage);
 
+        // Release the XAML objects on the UI thread; must not throw while unwinding.
+        auto releaseDocument = wil::scope_exit([&]()
+        {
+            try
+            {
+                // Each registration holds a strong reference to the document; drop those while printDocument still holds one.
+                if (paginateRegistration.IsAttached())
+                {
+                    paginateRegistration.Detach();
+                }
+                if (previewPageRegistration.IsAttached())
+                {
+                    previewPageRegistration.Detach();
+                }
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Detaching the print document handlers failed.");
+            }
+
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    app->page = nullptr;
+                    pageSource = nullptr;
+                    printDocument = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the print document on the UI thread failed.");
+            }
+        });
+
         RunOnUIThread([&]()
         {
             app->page = ref new xaml_controls::Grid();
@@ -539,23 +593,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(documentSource->QueryInterface(IID_PPV_ARGS(&pageSource)));
         });
 
-        // Release the XAML objects on the UI thread; must not throw while unwinding.
-        auto releaseDocument = wil::scope_exit([&]()
-        {
-            try
-            {
-                RunOnUIThread([&]()
-                {
-                    app->page = nullptr;
-                    pageSource = nullptr;
-                    printDocument = nullptr;
-                });
-            }
-            catch (...)
-            {
-                LOG_OUTPUT(L"Releasing the print document on the UI thread failed.");
-            }
-        });
 
         // The print system calls the page source on its own threads, like this MTA worker that is joined right away.
         HRESULT collectionResult = E_PENDING;
@@ -575,8 +612,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 collectionResult = pageSource->GetPreviewPageCollection(packageTarget.Get(), &pageCollection);
                 if (SUCCEEDED(collectionResult) && pageCollection)
                 {
-                    paginateResult = pageCollection->Paginate(1, nullptr);
-                    makePageResult = pageCollection->MakePage(1, c_previewPageSize, c_previewPageSize);
+                    auto printTaskOptions = Microsoft::WRL::Make<PrintTaskOptionsDouble>();
+                    paginateResult = pageCollection->Paginate(1, printTaskOptions.Get());
+                    makePageResult = pageCollection->MakePage(1, c_previewPaneSize, c_previewPaneSize);
                 }
             }
 
