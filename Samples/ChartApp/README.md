@@ -24,8 +24,9 @@ skips this sample.
 
 ## Building
 
-`buildsamples.cmd` builds all four hosts and publishes the C# hosts. To build
-directly from an initialized developer command prompt:
+`buildsamples.cmd` builds all four hosts and publishes the C# hosts when the
+configured WinUI/WinUIDetails package includes Charts, and skips ChartApp
+otherwise. To build directly from an initialized developer command prompt:
 
 ```cmd
 msbuild Samples\ChartApp\ChartApp.sln /restore /p:Configuration=Debug /p:Platform=x64
