@@ -1046,7 +1046,6 @@ The expected effect is stated; the benchmarks that measure it are `BenchIncremen
 - `GroupNames` in markup is supported; nested groups in ListView / GridView (they show the first level) are not.
 - A public composable `ListCollectionView` (see "Extensibility") and editing (`IEditableCollectionView`, see "WPF
   parity pass").
-- Hierarchy on CVS (see "Hierarchy"): `CollectionViewHierarchyTests` (view, incremental replay and fuzz against a recompute) and `TableViewHierarchyTests`.
 - `Move` as a single change (a live move is a remove and an insert), and coalescing a burst of source changes (live
   property changes are coalesced per dispatcher turn, as in WPF).
 - WPF's insertion-sort path for a restore where most items are marked: the cost-based restore replaces it (see
