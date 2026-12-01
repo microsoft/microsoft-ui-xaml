@@ -2171,10 +2171,11 @@ _Check_return_ HRESULT ModernCollectionBasePanel::ScrollGroupHeaderIntoView(
                 auto strongCache = m_cacheManager.CacheStrongRefs(&hr);
                 IFC_RETURN(hr);
 
-                // The groups can stop being displayable between the caller's check and here, for example
-                // when flushing the pending command or a recycle callback hides the empty groups.
-                // A header cannot be generated for a group that is not displayed.
-                if (m_cacheManager.GetTotalLayoutGroupCount() > 0)
+                // The groups can stop being displayable, or the target group can stop existing, between the
+                // caller's check and here, for example when flushing the pending command shrinks the collection
+                // or a recycle callback hides the empty groups. A header cannot be generated for such a group.
+                if (m_cacheManager.GetTotalLayoutGroupCount() > 0 &&
+                    index < static_cast<UINT>(m_cacheManager.GetTotalGroupCount()))
                 {
                     // if nothing is focused, and index is connected, set that as focused container
                     // if not connected, create a container
@@ -2208,10 +2209,14 @@ _Check_return_ HRESULT ModernCollectionBasePanel::ScrollGroupHeaderIntoView(
             auto func = [this, index, alignment, offset](wf::Rect* pNewVisibleWindow)
             {
                 m_containerManager.m_isScrollIntoViewInProgress = true;
+                // A failure below must not leave the flag set.
+                auto clearScrollInProgress = wil::scope_exit([this]()
+                {
+                    m_containerManager.m_isScrollIntoViewInProgress = false;
+                });
                 IFC_RETURN(DoScrollGroupHeaderIntoView(index, alignment, offset, FALSE /*animate*/, pNewVisibleWindow));
                 // Reset the stored focused header once it is in view.
                 IFC_RETURN(ReleaseStoredFocusedHeader());
-                m_containerManager.m_isScrollIntoViewInProgress = false;
                 return S_OK;
             };
 

@@ -2121,6 +2121,71 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
 
         [TestMethod]
         [TestProperty("Hosting:Mode", "WPF")]
+        public void CustomGroupedHeaderScrollAfterFlushRemovesTargetGroupDoesNotGenerateMissingHeader()
+        {
+            // Scrolling to a group header first flushes the pending scroll with a synchronous layout.
+            // If groups are removed meanwhile, some groups are still displayable but the target group
+            // no longer exists, so no header may be generated for it.
+            ListView list = null;
+            GroupedICollectionViewImplementation groups = null;
+
+            UIExecutor.Execute(() =>
+            {
+                list = new ListView { Height = 800 };
+                groups = new GroupedICollectionViewImplementation();
+                for (int groupIndex = 0; groupIndex < 3; ++groupIndex)
+                {
+                    groups.Add(new InnerObservableVector(
+                        "group " + groupIndex,
+                        Enumerable.Range(groupIndex * 10, 3).Cast<object>()));
+                }
+
+                list.GroupStyle.Add((GroupStyle)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                   " <GroupStyle xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                   "     <GroupStyle.HeaderTemplate>" +
+                   "         <DataTemplate>" +
+                   "             <TextBlock Text='{Binding}' />" +
+                   "         </DataTemplate>" +
+                   "     </GroupStyle.HeaderTemplate>" +
+                   " </GroupStyle>"));
+                list.ItemsSource = groups;
+                TestServices.WindowHelper.WindowContent = list;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                var targetGroup = groups.CollectionGroups[2];
+                bool removedGroups = false;
+                EventHandler<object> removeGroupsOnce = null;
+                removeGroupsOnce = (sender, args) =>
+                {
+                    list.LayoutUpdated -= removeGroupsOnce;
+                    removedGroups = true;
+                    // Keep only the first group and raise the item Reset that follows a group change.
+                    ((ObservableVector<object>)groups.CollectionGroups).ChangeUnderlying(groups.CollectionGroups.Take(1).ToList());
+                    groups.RaiseReset(uint.MaxValue);
+                };
+
+                list.ScrollIntoView(groups.CollectionGroups[0]);
+                list.LayoutUpdated += removeGroupsOnce;
+                list.ScrollIntoView(targetGroup);
+                list.LayoutUpdated -= removeGroupsOnce;
+                Verify.IsTrue(removedGroups, "The groups must be removed while the pending scroll is flushed.");
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual(1, groups.CollectionGroups.Count);
+                VerifyVisibleGroupHeaders(list, groups, new[] { 0 });
+            });
+
+            TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CustomGroupedResetWhenRecycleEnablesHidesIfEmptyDoesNotRealizeHiddenHeader()
         {
             // HidesIfEmpty is still false when the first visible header is saved, and a recycle callback
