@@ -1458,6 +1458,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty(ValueProperty) returns no match even for displayed values in realized and unrealized rows.")]
+        public void VerifyFindItemByPropertyValueReturnsNoMatch()
+        {
+            TableView tableView = null;
+            // String items make the displayed value and the item's string representation identical:
+            // the removed ValueProperty matching branch would have returned a match for these values.
+            var items = Enumerable.Range(0, 200).Select(i => $"Value {i}").ToList();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 500, 300);
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Value",
+                    DisplayMemberBinding = new Binding(),
+                });
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var firstRow = repeater.TryGetElement(0) as TableViewRow;
+                Verify.IsNotNull(firstRow, "Precondition: the first row is realized.");
+                Verify.AreEqual(items[0], GetCellText(GetRowCell(firstRow, 0)),
+                    "Precondition: the queried value is displayed, not absent from the source.");
+                Verify.IsNull(repeater.TryGetElement(150), "Precondition: the second queried row is offscreen.");
+
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[0]),
+                    "ValueProperty must not match a realized row's displayed value.");
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[150]),
+                    "ValueProperty must not match an unrealized row's value.");
+                Verify.IsNull(repeater.TryGetElement(150), "An unsupported-property query must not realize the offscreen row.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies creating a peer for a removed column's header before layout does not throw and does not describe the removed column.")]
         public void VerifyRemovedColumnHeaderPeerCreationDoesNotThrow()
         {
@@ -4710,6 +4750,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsTrue(peer.IsKeyboardFocusable(), "A shown header is keyboard-focusable again.");
                 Verify.IsTrue(((Control)GetHeaderCell(tableView, 0)).IsTabStop, "A shown actionable header is a tab stop again.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a generated DisplayMemberBinding cell has a UIA name but refuses keyboard focus and UIA SetFocus.")]
+        public void VerifyDisplayMemberBindingCellIsInactiveAndNamed()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(new List<Person> { new Person { Name = "Asha", Role = "Designer" } }, 500, 300);
+                tableView.HeadersVisibility = TableViewHeadersVisibility.Column;
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Name",
+                    DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") },
+                });
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).Single();
+                var cell = GetRowCell(row, 0);
+                Verify.IsTrue(GetCellContent(cell) is TextBlock, "Precondition: this is generated binding content, not a template.");
+                var peer = GetCellPeer(row, 0);
+                Verify.AreEqual("Asha", peer.GetName(), "Inactive generated cells must still expose their bound text to UIA.");
+                Verify.IsFalse(peer.IsKeyboardFocusable(), "Plain generated text is not an actionable cell.");
+                Verify.IsTrue(row.Focus(FocusState.Keyboard), "Precondition: focus starts on the owning row.");
+                Verify.IsFalse(cell.Focus(FocusState.Keyboard), "The generated text cell must refuse keyboard focus.");
+
+                bool threw = false;
+                try { peer.SetFocus(); } catch (Exception) { threw = true; }
+                Verify.IsTrue(threw, "UIA SetFocus on the inactive generated cell must fail.");
+                Verify.AreEqual<object>(row, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "Both failed focus attempts must leave focus on the owning row.");
             });
         }
 

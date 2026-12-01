@@ -1548,7 +1548,7 @@ TableView provides UI Automation peers for grid/table accessibility and row sele
 | `TableViewGroupHeaderAutomationPeer` | `FrameworkElementAutomationPeer` | `IExpandCollapseProvider`, `IGridItemProvider` |
 | `TableViewCellAutomationPeer` | `FrameworkElementAutomationPeer` | `IGridItemProvider`, `ITableItemProvider` |
 
-These peers expose the table structure to assistive technologies. `TableViewCellAutomationPeer` does not implement `IValueProvider` or offer the Value pattern; cells are read-only, and a cell's text is its `Name`. A selected row that is not realized (scrolled out of view) is named by evaluating the visible columns' `DisplayMemberBinding`s (with their converters) against the item, joined like realized cell text; columns without `DisplayMemberBinding` contribute nothing; only when none yields text does it fall back to the item's own string form (for a class without `ToString`, its type name). Cell peers use the `DataItem` automation control type with localized control type `cell`.
+These peers expose the table structure to assistive technologies. `TableViewCellAutomationPeer` does not implement `IValueProvider` or offer the Value pattern; cells are read-only, and a cell's text is its `Name`. A selected row that is not realized (scrolled out of view) is named by evaluating the visible columns' `DisplayMemberBinding`s (with their converters) against the item, joined like realized cell text; columns without `DisplayMemberBinding`, or whose binding sets `ElementName` or `RelativeSource`, contribute nothing because a detached probe cannot resolve element-relative sources. Consequently, realized and unrealized row names can differ. Only when none yields text does it fall back to the item's own string form (for a class without `ToString`, its type name). Cell peers use the `DataItem` automation control type with localized control type `cell`.
 
 Migration notes:
 
@@ -1906,8 +1906,6 @@ starts the rename from `F2`, a context-menu command or "New folder".
 // TableView does not handle F2, so a handledEventsToo handler on the table sees it.
 FileTable.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnTableKeyDown), handledEventsToo: true);
 
-private IDisposable? _renameHold;
-
 private void OnTableKeyDown(object sender, KeyRoutedEventArgs e)
 {
     if (e.Key == VirtualKey.F2 && FileTable.SelectedItem is FileSystemEntry entry && !entry.IsRenaming)
@@ -1919,7 +1917,6 @@ private void OnTableKeyDown(object sender, KeyRoutedEventArgs e)
 
 private void BeginRename(FileSystemEntry entry)
 {
-    _renameHold = Source.DeferRefresh();   // optional: keep the row in place while the user types
     entry.PendingName = entry.Name;
     entry.IsRenaming = true;               // x:Load realizes the TextBox
 }
@@ -1953,16 +1950,15 @@ private async Task CommitRenameAsync(FileSystemEntry entry)
 private void EndRename(FileSystemEntry entry)
 {
     entry.IsRenaming = false;
-    _renameHold?.Dispose();                // the deferred re-sort runs once, here
-    _renameHold = null;
-    int index = FileTable.IndexOf(entry);
-    if (index >= 0) { FileTable.Select(index); FileTable.StartBringItemIntoView(index, null); }
 }
 ```
 
 Notes:
 
 - Mark `Esc` and `Enter` handled in the `TextBox` so TableView's own key handling leaves them alone.
+- Bind sorting and grouping to the committed name, not `PendingName`, so typing does not move the
+  row. Committing may move or filter out the row; do not use its raw collection index as a displayed
+  row index. To scroll an already-realized row, call `StartBringIntoView()` on its visual.
 - A row recycled during a rename re-realizes the `TextBox` from `IsRenaming`, so focus is lost and
   the `LostFocus` commit runs, matching Explorer, which commits on scroll-away.
 - The commit can be asynchronous and can prompt, because the app, not the control, owns it.

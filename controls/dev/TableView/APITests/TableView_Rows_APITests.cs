@@ -1054,7 +1054,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateTableViewWithColumns();
+                tableView = CreateTableViewShell(MakeItems(), 500, 260);
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Name",
+                    DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") },
+                });
                 // Bold, not SemiBold: the header is already SemiBold.
                 tableView.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
                 LoadContent(tableView);
@@ -1064,9 +1069,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var text = GetCellTextBlock(GetRowCell(RequireFirstRow(tableView), 0));
+                var text = GetCellContent(GetRowCell(RequireFirstRow(tableView), 0)) as TextBlock;
+                Verify.IsNotNull(text, "DisplayMemberBinding must generate the TextBlock, not a template presenter.");
+                Verify.AreEqual<object>(DependencyProperty.UnsetValue, text.ReadLocalValue(TextBlock.FontWeightProperty),
+                    "Generated text must leave FontWeight unset so the table's value can inherit.");
                 Verify.AreEqual(Microsoft.UI.Text.FontWeights.Bold.Weight, text.FontWeight.Weight,
                     "A text cell must not set a local FontWeight that blocks the TableView's value.");
+                tableView.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var text = (TextBlock)GetCellContent(GetRowCell(RequireFirstRow(tableView), 0));
+                Verify.AreEqual(Microsoft.UI.Text.FontWeights.Normal.Weight, text.FontWeight.Weight,
+                    "Generated text must also inherit a later change to the table's FontWeight.");
+                Verify.AreEqual<object>(DependencyProperty.UnsetValue, text.ReadLocalValue(TextBlock.FontWeightProperty));
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies DisplayMemberBinding generates single-line, vertically centered text whose measured height does not grow for long values.")]
+        public void VerifyGeneratedTextCellMetrics()
+        {
+            TableView tableView = null;
+            var items = new List<Person>
+            {
+                new Person { Name = "Al", Role = "R" },
+                new Person { Name = VeryLongText, Role = "R" },
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 180, 260);
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Name",
+                    Width = new GridLength(90),
+                    DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") },
+                });
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                var shortRow = rows.Single(row => ReferenceEquals(row.DataContext, items[0]));
+                var longRow = rows.Single(row => ReferenceEquals(row.DataContext, items[1]));
+                var shortText = GetCellContent(GetRowCell(shortRow, 0)) as TextBlock;
+                var longText = GetCellContent(GetRowCell(longRow, 0)) as TextBlock;
+                Verify.IsNotNull(shortText, "The short binding value must generate a TextBlock.");
+                Verify.IsNotNull(longText, "The long binding value must generate a TextBlock.");
+                Verify.AreEqual(items[0].Name, shortText.Text);
+                Verify.AreEqual(items[1].Name, longText.Text, "The full value must reach the text cell before trimming.");
+                Verify.AreEqual(VerticalAlignment.Center, longText.VerticalAlignment);
+                Verify.AreEqual(TextWrapping.NoWrap, longText.TextWrapping);
+                Verify.AreEqual(TextTrimming.CharacterEllipsis, longText.TextTrimming);
+                Verify.IsGreaterThan(shortText.ActualHeight, 0.0, "The comparison must use measured cells.");
+                Verify.IsGreaterThan(longText.ActualWidth, 0.0, "The long cell must have been arranged.");
+                Verify.IsTrue(longText.ActualWidth <= 90.0, "The long text must be constrained by the narrow column.");
+                Verify.AreEqual(shortText.ActualHeight, longText.ActualHeight,
+                    "A long value must stay on one line rather than increasing the generated cell's height.");
             });
         }
 

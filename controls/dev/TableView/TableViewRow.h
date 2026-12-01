@@ -129,7 +129,7 @@ public:
     // A live tooltip value change restamps the cell level when the cell's actionability flipped.
     void OnCellToolTipChangedInternal(const winrt::UIElement& cell);
     // Raises NameProperty changed on cell peers that already exist; creates none.
-    void RaiseCellAutomationNamesChangedInternal(winrt::UIElement const& skipCell = nullptr);
+    void RaiseCellAutomationNamesChangedInternal();
 
     void RefreshColumnVisibility(const winrt::TableViewColumn& column, winrt::Visibility visibility);
     double MeasuredWidthForColumn(const winrt::TableViewColumn& column) const;

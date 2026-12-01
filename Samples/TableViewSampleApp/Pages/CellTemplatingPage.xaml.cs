@@ -143,7 +143,11 @@ public sealed partial class CellTemplatingPage : SamplePageBase
         else if (e.Key == VirtualKey.Escape)
         {
             e.Handled = true;
-            EndRoleEdit(person, (TextBox)sender);
+            if (!EndRoleEdit(person, (TextBox)sender))
+            {
+                return;
+            }
+
             SetLastAction(string.Format(CultureInfo.CurrentCulture, "Cancelled the role edit; {0} is still {1}", person.FullName, person.Role));
         }
     }
@@ -177,7 +181,11 @@ public sealed partial class CellTemplatingPage : SamplePageBase
             return;
         }
 
-        EndRoleEdit(person, editor);
+        if (!EndRoleEdit(person, editor))
+        {
+            return;
+        }
+
         if (role.Length > 0 && role != person.Role)
         {
             person.Role = role;         // OnPersonChanged reports it; a Role sort re-sorts on it
@@ -189,30 +197,43 @@ public sealed partial class CellTemplatingPage : SamplePageBase
             : string.Format(CultureInfo.CurrentCulture, "Role unchanged for {0}", person.FullName));
     }
 
-    private void EndRoleEdit(Person person, TextBox? editor)
+    private bool EndRoleEdit(Person person, TextBox? editor)
     {
         _editingRole = null;
         RoleErrorTip.IsOpen = false;
-        if (editor is not null)
+        if (editor is not null && !TryFocusRowOf(editor))
         {
-            FocusCellOf(editor);        // before x:Load removes the focused TextBox
+            _editingRole = person;
+            return false;
         }
 
         person.IsEditingRole = false;
+        return true;
     }
     // </snippet>
 
-    private static void FocusCellOf(DependencyObject element)
+    private static bool TryFocusRowOf(DependencyObject element)
     {
-        for (DependencyObject? child = element, parent; child is not null; child = parent)
+        for (DependencyObject? node = element; node is not null; node = VisualTreeHelper.GetParent(node))
         {
-            parent = VisualTreeHelper.GetParent(child);
-            if (parent is TableViewCellsPanel && child is UIElement cell)
+            if (node is TableViewRow row)
             {
-                cell.Focus(FocusState.Keyboard);
-                return;
+                // The Role wrapper becomes inactive again when its editor unloads.
+                var wasTabStop = row.IsTabStop;
+                row.IsTabStop = true;
+                if (row.Focus(FocusState.Keyboard)
+                    && row.XamlRoot is { } root
+                    && ReferenceEquals(FocusManager.GetFocusedElement(root), row))
+                {
+                    return true;
+                }
+
+                row.IsTabStop = wasTabStop;
+                return false;
             }
         }
+
+        return false;
     }
 
     private static bool IsFocusInPopup(UIElement element)

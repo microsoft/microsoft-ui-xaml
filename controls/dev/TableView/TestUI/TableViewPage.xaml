@@ -614,6 +614,47 @@
                         Click="OnToggleCellControlsHeadersClick" />
             </Grid>
 
+            <!-- Isolated generated-cell fixture: existing tables and their column indices stay unchanged. -->
+            <StackPanel x:Name="DisplayMemberBindingTableHost" Visibility="Collapsed" Spacing="8">
+                <controls:TableView x:Name="DisplayMemberBindingTableView"
+                                    AutomationProperties.Name="DisplayMemberBindingTableView"
+                                    AutomationProperties.AutomationId="DisplayMemberBindingTableView"
+                                    Height="300"
+                                    Width="640"
+                                    HorizontalAlignment="Left"
+                                    CanUserSortColumns="True"
+                                    CanUserResizeColumns="False"
+                                    CanUserReorderColumns="False"
+                                    SelectionMode="Single">
+                    <controls:TableViewColumn Header="Name"
+                                              Width="160"
+                                              CanSort="True"
+                                              DisplayMemberBinding="{Binding Name}" />
+                    <controls:TableViewColumn Header="City"
+                                              Width="140"
+                                              CanSort="False"
+                                              DisplayMemberBinding="{Binding City}" />
+                    <!-- Explicit-source text has no row sort key. The tooltip keeps this header
+                         actionable so real Space input can exercise the keyless-header gate. -->
+                    <controls:TableViewColumn Header="Keyless"
+                                              Width="140"
+                                              CanSort="True"
+                                              HeaderToolTip="A header with no sort key">
+                        <controls:TableViewColumn.DisplayMemberBinding>
+                            <Binding Source="Fixed text" />
+                        </controls:TableViewColumn.DisplayMemberBinding>
+                    </controls:TableViewColumn>
+                </controls:TableView>
+                <TextBox x:Name="DisplayMemberBindingKeyReadout"
+                         AutomationProperties.Name="DisplayMemberBindingKeyReadout"
+                         AutomationProperties.AutomationId="DisplayMemberBindingKeyReadout"
+                         Width="200"
+                         HorizontalAlignment="Left"
+                         IsReadOnly="True"
+                         IsTabStop="False"
+                         Text="Not received" />
+            </StackPanel>
+
         </Grid>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
@@ -698,6 +739,12 @@
                      IsReadOnly="True"
                      IsTabStop="False"
                      Text="" />
+            <Button Content="DisplayMemberBinding"
+                    AutomationProperties.Name="GoToDisplayMemberBindingButton"
+                    AutomationProperties.AutomationId="GoToDisplayMemberBindingButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnGoToDisplayMemberBindingClick" />
         </StackPanel>
     </Grid>
 </local:TestPage>

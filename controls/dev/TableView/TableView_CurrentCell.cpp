@@ -7,30 +7,6 @@
 #include "TableViewColumn.h"
 #include "TableViewRow.h"
 
-namespace
-{
-    bool IsColumnInColumns(winrt::TableView const& owner, winrt::TableViewColumn const& column)
-    {
-        if (!owner || !column)
-        {
-            return false;
-        }
-
-        if (auto columns = owner.Columns())
-        {
-            for (auto const& candidate : columns)
-            {
-                if (candidate == column)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-}
-
 // COM identity, not ABI-pointer equality: IInspectable's operator== compares raw abi pointers, so
 // the same object reached through a different interface - boxed values, projected interfaces, a
 // future wrapping layer - would not match. A member rather than a file-local helper so every
@@ -69,22 +45,9 @@ void TableView::SetCurrentItem(winrt::IInspectable const& item)
     m_currentItem.set(item);
 }
 
-void TableView::UpdateCurrentColumn(winrt::TableViewColumn const& column)
-{
-    if (IsColumnInColumns(*this, column))
-    {
-        m_currentColumn.set(column);
-    }
-    else
-    {
-        m_currentColumn.set(nullptr);
-    }
-}
-
-void TableView::SetCurrentCell(winrt::IInspectable const& item, winrt::TableViewColumn const& column)
+void TableView::SetCurrentCell(winrt::IInspectable const& item, winrt::TableViewColumn const& /*column*/)
 {
     SetCurrentItem(item);
-    UpdateCurrentColumn(column);
 }
 
 bool TableView::TryGetItemAtRowIndex(int32_t rowIndex, winrt::IInspectable& item) const

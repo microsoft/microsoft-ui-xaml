@@ -1945,17 +1945,12 @@ bool TableViewRow::HasCellAutomationPeers(winrt::IInspectable const& otherThanIt
     return false;
 }
 
-void TableViewRow::RaiseCellAutomationNamesChangedInternal(winrt::UIElement const& skipCell)
+void TableViewRow::RaiseCellAutomationNamesChangedInternal()
 {
     if (auto const host = m_cellsHost.get())
     {
         for (auto const& cell : host.Children())
         {
-            if (skipCell && cell == skipCell)
-            {
-                continue;
-            }
-
             try
             {
                 if (auto const peer = TableViewCell::TryGetExistingPeer(cell)

@@ -748,10 +748,8 @@ private:
 private:
     // Keyboard/focus position.
     tracker_ref<winrt::IInspectable> m_currentItem{ this };
-    tracker_ref<winrt::TableViewColumn> m_currentColumn{ this };
 
     void SetCurrentItem(winrt::IInspectable const& item);
-    void UpdateCurrentColumn(winrt::TableViewColumn const& column);
 
     bool TryGetItemAtRowIndex(int32_t rowIndex, winrt::IInspectable& item) const;
     winrt::TableViewRow FindRealizedRowForItem(winrt::IInspectable const& item);

@@ -176,6 +176,16 @@ namespace MUXControlsTestApp
             CellControlsTableView.ItemsSource = _cellControlsItems;
             GroupedTableView.ItemsSource = _groupedSource;
 
+            DisplayMemberBindingTableView.ItemsSource = new List<TableViewTestPerson>
+            {
+                new TableViewTestPerson(0, "Binding Beta", 23, "Redmond"),
+                new TableViewTestPerson(1, "Binding Alpha", 42, "Seattle"),
+            };
+            // Observe after TableView handles the bubbled key, including handled keys. Do not mark
+            // the event handled here: the interaction test is checking the control's decision.
+            DisplayMemberBindingTableHost.AddHandler(UIElement.KeyDownEvent,
+                new KeyEventHandler(OnDisplayMemberBindingTableKeyDown), true);
+
             ScrollingTableView.LayoutUpdated += OnScrollingTableViewLayoutUpdated;
 
             HookHierarchyTables();
@@ -1156,6 +1166,20 @@ namespace MUXControlsTestApp
 
         private void OnGoToCellControlsClick(object sender, RoutedEventArgs e) => ShowTableHost(CellControlsTableHost);
 
+        private void OnGoToDisplayMemberBindingClick(object sender, RoutedEventArgs e)
+        {
+            DisplayMemberBindingKeyReadout.Text = "Not received";
+            ShowTableHost(DisplayMemberBindingTableHost);
+        }
+
+        private void OnDisplayMemberBindingTableKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Space)
+            {
+                DisplayMemberBindingKeyReadout.Text = e.Handled ? "Handled" : "Unhandled";
+            }
+        }
+
         private void OnToggleCellControlsHeadersClick(object sender, RoutedEventArgs e)
         {
             CellControlsTableView.HeadersVisibility = CellControlsTableView.HeadersVisibility == TableViewHeadersVisibility.None
@@ -1173,6 +1197,7 @@ namespace MUXControlsTestApp
             HierarchyTableHost.Visibility = Visibility.Collapsed;
             ContextMenuTableHost.Visibility = Visibility.Collapsed;
             CellControlsTableHost.Visibility = Visibility.Collapsed;
+            DisplayMemberBindingTableHost.Visibility = Visibility.Collapsed;
             host.Visibility = Visibility.Visible;
         }
 

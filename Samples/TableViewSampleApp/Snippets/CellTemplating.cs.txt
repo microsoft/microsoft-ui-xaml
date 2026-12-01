@@ -80,7 +80,10 @@ private void OnRoleBoxPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     else if (e.Key == VirtualKey.Escape)
     {
         e.Handled = true;
-        EndRoleEdit(person, (TextBox)sender);
+        if (!EndRoleEdit(person, (TextBox)sender))
+        {
+            return;
+        }
     }
 }
 
@@ -112,7 +115,11 @@ private void CommitRoleEdit(Person person, TextBox? editor)
         return;
     }
 
-    EndRoleEdit(person, editor);
+    if (!EndRoleEdit(person, editor))
+    {
+        return;
+    }
+
     if (role.Length > 0 && role != person.Role)
     {
         person.Role = role;         // OnPersonChanged reports it; a Role sort re-sorts on it
@@ -120,14 +127,16 @@ private void CommitRoleEdit(Person person, TextBox? editor)
     }
 }
 
-private void EndRoleEdit(Person person, TextBox? editor)
+private bool EndRoleEdit(Person person, TextBox? editor)
 {
     _editingRole = null;
     RoleErrorTip.IsOpen = false;
-    if (editor is not null)
+    if (editor is not null && !TryFocusRowOf(editor))
     {
-        FocusCellOf(editor);        // before x:Load removes the focused TextBox
+        _editingRole = person;
+        return false;
     }
 
     person.IsEditingRole = false;
+    return true;
 }
