@@ -145,10 +145,6 @@ public:
         winrt::IInspectable const& owner,
         std::function<uint64_t(TableViewTip::Operation, bool)> begin,
         ShapingTipCompleted complete);
-    // The owner holds live restores while its cell editor is open and resumes them when it
-    // closes (see ShapedItemsSource::SetLiveShapingHold).
-    void SetLiveShapingHold(std::function<bool()> isHeld);
-    void ResumeHeldLiveShaping();
     // Lets the owner refresh a custom comparer's ranks as items change (see
     // ShapedItemsSource::SetLiveItemChangedHook).
     void SetLiveItemChangedHook(std::function<bool(winrt::IInspectable const&, bool)> hook);

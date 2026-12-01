@@ -30,19 +30,22 @@ public:
 
     // Measured (unconstrained) width for this column from the last MeasureOverride pass (0 if absent).
     double MeasuredWidthForColumn(winrt::TableViewColumn const& column) const;
+    void InvalidateMeasuredWidths();
 
     // Pins the contiguous leading-frozen prefix of a cell host (header or row) against the horizontal
     // scroll offset and clips the scrolled cells beneath it. Shared by the header host and every row's
     // cell host (both are TableViewCellsPanel).
     static void ApplyFrozenColumnLayout(const winrt::Panel& host, double horizontalOffset, double leadingFrozenWidth);
+    // Frozen cells paint above scrolled ones, and a reorder-dragged header above both.
+    static constexpr int32_t c_frozenZIndex = 1;
+    static constexpr int32_t c_reorderDragZIndex = 2;
 
     // Returns the first cell in host whose Tag is the given column (or null). Cells are Tagged with
     // their owning TableViewColumn; this is the inverse of ColumnForCell, shared by the header/row
     // column-visibility updates and the column-header automation peer.
     static winrt::FrameworkElement CellForColumn(const winrt::Panel& host, winrt::TableViewColumn const& column);
 
-    // Set by TableViewRow when it captures PART_CellsHost. Lets the Auto-width pass recognise the cell
-    // that is currently being edited; null for the header host, which has no row.
+    // Set by TableViewRow when it captures PART_CellsHost; null for the header host, which has no row.
     void SetOwningRowInternal(winrt::TableViewRow const& row);
 
     // Each cell is Tagged with its owning TableViewColumn; this reads it (or null).
