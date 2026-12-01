@@ -987,8 +987,12 @@ time. The views read the stored events, so they add no work to recording.
 - `TextureResolution` is `ObservedLifetime` when exactly one recorded
   Direct3D11 lifetime held the handle at the update, `AddressOnly` when none
   did and `AmbiguousLifetime` otherwise. Only `ObservedLifetime` rows have a
-  `TextureGraphicsObjectId` and allocations: the `GraphicsResourceAllocations`
-  rows at the update, null when none was recorded.
+  `TextureGraphicsObjectId` and allocations. Allocations, like the texture,
+  are resolved at the update's QPC, with `Seq` breaking ties, so events that
+  arrive out of time order don't move them: each device allocation alive then
+  whose `GraphicsLinks` link to the texture held then, unless another live
+  resource's link to it also held, and its adapter allocation. They're null
+  when none was recorded or the link was ambiguous.
 - `AllocationBytes` is the texture's adapter allocation, shared by every
   element linked to the texture: never add it up or divide it per element.
   `TextureElements` counts each allocation once. It groups a texture without
@@ -1035,8 +1039,9 @@ them first: take their `CREATE VIEW` statements from a newer recording's
 `sqlite3 -readonly` allows. On a file whose `EventTypes` has no `Launcher`
 column, replace `NOT t.Launcher` with `NOT 0`. `SessionFile.EnsureGpuViews`
 (`Storage\SessionFile.Gpu.cs`) does both. `ElementTextures` and
-`TextureElements` need `GraphicsResourceAllocations`; a file without it has
-only `ElementSurfaces`. The focused checks run with `--gpu-tests`:
+`TextureElements` need the `GraphicsObjects` and `GraphicsLinks` tables; a
+file without them has only `ElementSurfaces`. The focused checks run with
+`--gpu-tests`:
 
 ```powershell
 dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --gpu-tests

@@ -105,7 +105,7 @@ public static partial class SessionFile
 
     /// <summary>
     /// Gives a file written before the GPU views were added those views, as TEMP views that last as long as the
-    /// connection. The texture views also need the graphics objects' views, which an older file can lack; they're then
+    /// connection. The texture views also need the graphics objects' tables, which an older file can lack; they're then
     /// left out. Returns the views created.
     /// </summary>
     internal static IReadOnlyList<string> EnsureGpuViews(SqliteConnection connection)
@@ -115,7 +115,7 @@ public static partial class SessionFile
         foreach (var (name, sql) in SessionSchema.GpuViews)
         {
             if (HasView(connection, null, name) ||
-                name != nameof(GpuView.ElementSurfaces) && !HasView(connection, null, "GraphicsResourceAllocations"))
+                name != nameof(GpuView.ElementSurfaces) && !HasTable(connection, "GraphicsLinks"))
             {
                 continue;
             }
@@ -135,6 +135,10 @@ public static partial class SessionFile
             SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'view' AND name = $name)
                 + (SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'view' AND name = $name)
             """, transaction, ("$name", name)) > 0;
+
+    private static bool HasTable(SqliteConnection connection, string name) =>
+        Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name", null,
+            ("$name", name)) > 0;
 
     private static (string Where, List<(string Name, object? Value)> Parameters) GpuWhere(GpuView view, GpuFilter filter)
     {

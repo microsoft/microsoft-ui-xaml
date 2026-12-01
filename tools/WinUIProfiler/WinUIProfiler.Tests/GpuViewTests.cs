@@ -26,6 +26,9 @@ internal static class GpuViewTests
         ClockOrdering();
         ReusedSurfaceAndTexture();
         LateSurfaceInit();
+        ReorderedAllocationStarts();
+        ReorderedAllocationStops();
+        AmbiguousAllocation();
         OlderFiles();
         Cli();
         Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
@@ -306,6 +309,73 @@ internal static class GpuViewTests
         Equal("DuringBinding", Column(textures, "ObservationTiming"), "The update's timing");
     });
 
+    // Allocations are resolved at the update's QPC, not in arrival order: the device allocation's Start arrives before
+    // the first update but happens after it, and the adapter allocation's arrives first but happens after the second.
+    private static void ReorderedAllocationStarts() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Allocation(33, 0x3000) with { TimestampQpc = 8000 },
+        Allocation(36, 0x4000) with { TimestampQpc = 6000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 5000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 9000 }
+    ], path =>
+    {
+        var (device, adapter) = Allocations(path);
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("6,7,8", Column(rows, "ObservationSeq"), "The updates");
+        Equal($"null,{device},{device}", Column(rows, "DeviceAllocationId"), "Device allocations, from their Start's QPC");
+        Equal($"null,null,{adapter}", Column(rows, "AdapterAllocationId"), "Adapter allocations, from their Start's QPC");
+        Equal("null,null,4096", Column(rows, "AllocationBytes"), "Allocation sizes, from their Starts' QPCs");
+    });
+
+    // Allocations whose Stops arrive before an update that happened earlier are still the update's.
+    private static void ReorderedAllocationStops() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Allocation(37, 0x4000) with { TimestampQpc = 9000 },
+        Allocation(34, 0x3000) with { TimestampQpc = 9000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 10000 }
+    ], path =>
+    {
+        var (device, adapter) = Allocations(path);
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("8,9", Column(rows, "ObservationSeq"), "The updates");
+        Equal($"{device},null", Column(rows, "DeviceAllocationId"), "Device allocations, until their Stop's QPC");
+        Equal($"{adapter},null", Column(rows, "AdapterAllocationId"), "Adapter allocations, until their Stop's QPC");
+        Equal("4096,null", Column(rows, "AllocationBytes"), "Allocation sizes, until their Stops' QPCs");
+    });
+
+    // Another resource with the texture's kernel handle, whose Start arrives after the texture's Stop but happens before
+    // it, makes the allocation ambiguous while both are alive, rather than choosing one.
+    private static void AmbiguousAllocation() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Texture(13, 0x1000) with { TimestampQpc = 9000 },
+        Texture(12, 0x1100) with { TimestampQpc = 6000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 5500 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 }
+    ], path =>
+    {
+        var (device, _) = Allocations(path);
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("8,9", Column(rows, "ObservationSeq"), "The updates");
+        Equal("ObservedLifetime,ObservedLifetime", Column(rows, "TextureResolution"), "The texture at both updates");
+        Equal($"{device},null", Column(rows, "DeviceAllocationId"), "The device allocation, until another resource claims it");
+        Equal("4096,null", Column(rows, "AllocationBytes"), "The allocation size, until another resource claims it");
+    });
+
     // A file written before the views (and before EventTypes.Launcher) gets them as TEMP views, without changing it.
     private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
     {
@@ -327,11 +397,14 @@ internal static class GpuViewTests
 
         Expect(bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path)), "Reading an older file doesn't change it.");
 
-        Execute(path, "DROP VIEW GraphicsResourceAllocations;");
+        Execute(path, """
+            DROP VIEW GraphicsResourceAllocations;
+            DROP TABLE GraphicsLinks;
+            """);
         var surfaces = Read(path, GpuView.ElementSurfaces);
-        Equal(5L, surfaces.Total, "ElementSurfaces of a file without graphics objects");
-        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.ElementTextures), "ElementTextures of a file without graphics objects");
-        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.TextureElements), "TextureElements of a file without graphics objects");
+        Equal(5L, surfaces.Total, "ElementSurfaces of a file without graphics links");
+        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.ElementTextures), "ElementTextures of a file without graphics links");
+        ExpectThrows<InvalidDataException>(() => Read(path, GpuView.TextureElements), "TextureElements of a file without graphics links");
     });
 
     private static void Cli() => WithRecording(SharedTextureEvents, path =>
@@ -434,6 +507,10 @@ internal static class GpuViewTests
 
     private static GpuRows Read(string path, GpuView view, GpuFilter? filter = null, int offset = 0, int count = 0) =>
         SessionFile.ReadGpu(path, view, filter, offset, count);
+
+    private static (string Device, string Adapter) Allocations(string path) =>
+        (Query(path, "SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = 'DeviceAllocation'"),
+            Query(path, "SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = 'AdapterAllocation'"));
 
     private static int Index(GpuRows rows, string name)
     {
