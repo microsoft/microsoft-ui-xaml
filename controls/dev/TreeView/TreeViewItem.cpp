@@ -412,11 +412,16 @@ void TreeViewItem::OnCheckToggle(winrt::IInspectable const& sender, winrt::Route
 {
     if (const auto treeView = AncestorTreeView())
     {
-        const auto listControl = treeView->ListControl();
-        const int index = listControl->IndexFromContainer(*this);
         const auto selectionState = CheckBoxSelectionState(sender.as<winrt::CheckBox>());
-        listControl->ListViewModel()->SelectByIndex(index, selectionState);
-        UpdateTreeViewItemVisualState(selectionState);
+        // When UpdateSelectionVisual sets the CheckBox, the view model already has this selection and
+        // UpdateMultipleSelection sets the visual state: only the automation events are left.
+        if (!m_isUpdatingSelectionBox)
+        {
+            const auto listControl = treeView->ListControl();
+            const int index = listControl->IndexFromContainer(*this);
+            listControl->ListViewModel()->SelectByIndex(index, selectionState);
+            UpdateTreeViewItemVisualState(selectionState);
+        }
         RaiseSelectionChangeEvents(selectionState == TreeNodeSelectionState::Selected);
     }
 }
@@ -454,6 +459,11 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
         {
             if (listControl->IsMultiselect())
             {
+                // The view model already has this selection state: the CheckBox's Checked or Unchecked event, raised
+                // while UpdateMultipleSelection sets it, must not select the row again.
+                const bool wasUpdatingSelectionBox = m_isUpdatingSelectionBox;
+                m_isUpdatingSelectionBox = true;
+                auto restore = gsl::finally([this, wasUpdatingSelectionBox]() { m_isUpdatingSelectionBox = wasUpdatingSelectionBox; });
                 UpdateMultipleSelection(state);
             }
             else

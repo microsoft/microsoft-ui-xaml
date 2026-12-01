@@ -2785,6 +2785,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Node mode P(c0,c1,c2) expanded and Q, Multiple selection. SelectedNodes.Add(P) from code; then the
+        //   user unchecks c1's check box (IsChecked set from outside, as a click does); then SelectedNodes.Clear().
+        // Expected: after Add: P,c0,c1,c2 selected, their check boxes checked and rows EnabledSelected, Q not;
+        //   after unchecking c1: c0,c2 selected, c1 EnabledUnselected, P partly selected (check box null);
+        //   after Clear: nothing selected, every check box unchecked and every row EnabledUnselected.
+        // Failure means: TreeViewItem::UpdateSelectionVisual/OnCheckToggle changed what is selected or shown. TreeView
+        //   setting a row's check box must not select the row again; a click on the check box must still select.
+        [TestMethod]
+        public void TreeViewMultiSelectCheckBoxesFollowSelectionFromCodeAndClicks()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var p = MakeNode("P", true, MakeNode("c0"), MakeNode("c1"), MakeNode("c2"));
+                var q = MakeNode("Q");
+                var treeView = ShowTreeView(p, q);
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                Content.UpdateLayout();
+
+                treeView.SelectedNodes.Add(p);
+                VerifySelectedNodeSet(treeView, p, p.Children[0], p.Children[1], p.Children[2]);
+                foreach (var node in new[] { p, p.Children[0], p.Children[1], p.Children[2] })
+                {
+                    var container = treeView.ContainerFromNode(node) as TreeViewItem;
+                    Verify.AreEqual((bool?)true, GetMultiSelectCheckBox(container).IsChecked, node.Content + " check box");
+                    Verify.AreEqual("TreeViewMultiSelectEnabledSelected", GetMultiSelectState(container), node.Content + " state");
+                }
+                var containerQ = treeView.ContainerFromNode(q) as TreeViewItem;
+                Verify.AreEqual((bool?)false, GetMultiSelectCheckBox(containerQ).IsChecked, "Q check box");
+                Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(containerQ), "Q state");
+
+                var containerC1 = treeView.ContainerFromNode(p.Children[1]) as TreeViewItem;
+                GetMultiSelectCheckBox(containerC1).IsChecked = false;
+                VerifySelectedNodeSet(treeView, p.Children[0], p.Children[2]);
+                Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(containerC1), "c1 state after the click");
+                Verify.IsNull(GetMultiSelectCheckBox(treeView.ContainerFromNode(p) as TreeViewItem).IsChecked, "P is partly selected");
+
+                treeView.SelectedNodes.Clear();
+                VerifySelectedNodeSet(treeView);
+                foreach (var node in new[] { p, p.Children[0], p.Children[1], p.Children[2], q })
+                {
+                    var container = treeView.ContainerFromNode(node) as TreeViewItem;
+                    Verify.AreEqual((bool?)false, GetMultiSelectCheckBox(container).IsChecked, node.Content + " check box after Clear");
+                    Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(container), node.Content + " state after Clear");
+                }
+            });
+        }
+
         // Scenario: Node mode nested pre-expanded tree; remove/add root, insert expanded subtree, remove/replace/
         //   clear expanded children, collapse/expand root, clear last root's children, then re-template.
         // Expected: ListControl flattened content matches after every edit; depths, indentation, parent links and
