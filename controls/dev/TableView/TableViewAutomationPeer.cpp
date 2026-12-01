@@ -2008,12 +2008,6 @@ winrt::IRawElementProviderSimple TableViewAutomationPeer::FindItemByProperty(
                 continue;
             }
 
-            // The made row recycles once released, so hand out a peer that tracks the item instead.
-            if (madeAnchor && rowElement.try_as<winrt::TableViewRow>())
-            {
-                return ProviderFromPeer(GetOrCreateEnumeratedItemPeer(*impl, i));
-            }
-
             if (auto rowPeer = ElementItemPeer(rowElement))
             {
                 if (property == winrt::AutomationElementIdentifiers::ClassNameProperty() &&

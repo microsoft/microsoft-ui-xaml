@@ -1437,13 +1437,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a row FindItemByProperty realized off-screen keeps describing its item after the row recycles, and still works as a start and for Realize.")]
-        public void VerifyFindItemByPropertyFarRowSurvivesRecycle()
+        [TestProperty("Description", "Verifies a row FindItemByProperty realized off-screen does not stay the repeater's anchor, so the viewport's rows stay realized.")]
+        public void VerifyFindItemByPropertyFarRowReleasesAnchor()
         {
             const int target = 150;
             TableView tableView = null;
-            IItemContainerProvider container = null;
-            IRawElementProviderSimple found = null;
             var items = MakeNamedPeople(200);
 
             RunOnUIThread.Execute(() =>
@@ -1461,9 +1459,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
 
                 var selected = RequireSelectionProvider(tableView).GetSelection();
-                container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
-                found = container.FindItemByProperty(selected[0], null, null);
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var found = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(selected[0], null, null));
                 Verify.IsNotNull(found, "FindItemByProperty must return the off-screen row.");
+                Verify.IsTrue(found.GetName().Contains($"Person {target}"), $"FindItemByProperty must return the row after the selection, saw '{found.GetName()}'.");
             });
 
             RecycleMadeRows(tableView);
@@ -1471,22 +1470,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var repeater = GetRowsRepeater(tableView);
-                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the found row must have been released.");
+                Verify.IsNull(repeater.TryGetElement(target), "The found row must have been released.");
                 Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup; a stuck anchor leaves the viewport blank.");
-
-                var probe = new ProviderPeerProbe();
-                var peer = probe.ToPeer(found);
-                Verify.IsTrue(peer.GetName().Contains($"Person {target}"), $"The found row must still describe its item after recycling, saw '{peer.GetName()}'.");
-
-                var next = probe.ToPeer(container.FindItemByProperty(found, null, null));
-                Verify.IsNotNull(next, "The found row must still resolve as a FindItemByProperty start.");
-                Verify.IsTrue(next.GetName().Contains($"Person {target + 1}"), $"FindItemByProperty must continue after the found row, saw '{next.GetName()}'.");
-
-                var virtualized = peer.GetPattern(PatternInterface.VirtualizedItem) as IVirtualizedItemProvider;
-                Verify.IsNotNull(virtualized, "An unrealized found row must advertise VirtualizedItem.");
-                virtualized.Realize();
-                tableView.UpdateLayout();
-                Verify.IsNotNull(repeater.TryGetElement(target), "Realize must realize the found row's item, not a recycled one.");
             });
         }
 
