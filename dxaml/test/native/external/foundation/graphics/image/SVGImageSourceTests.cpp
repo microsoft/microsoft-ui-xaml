@@ -1555,6 +1555,7 @@ void SvgImageSourceTests::SvgWithoutDevice()
     wh->SynchronouslyTickUIThread(2);
     wh->WaitForIdle();
 
+    u->SetMockDCompSurfaceIdMode(MockDComp::SurfaceIdMode::XmlOrder);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
 }
 
