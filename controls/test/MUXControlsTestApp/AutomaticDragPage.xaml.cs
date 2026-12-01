@@ -10,6 +10,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
+#if CSWINRT3_0
+using Windows.Foundation;
+#endif
 
 namespace MUXControlsTestApp
 {

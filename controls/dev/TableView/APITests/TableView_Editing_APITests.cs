@@ -522,7 +522,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     var tolerance = 1 / row.XamlRoot.RasterizationScale + 0.001;
                     var editorBounds = editor.TransformToVisual(row).TransformBounds(
-                        new Rect(0, 0, editor.ActualWidth, editor.ActualHeight));
+                        new Rect(0, 0, (float)editor.ActualWidth, (float)editor.ActualHeight));
                     var line = TableViewEditorAlignmentTests.GetEditorLine(row, editor);
                     Log.Comment($"{context}: row height={row.ActualHeight}, editor={editorBounds}, line={line}.");
                     Verify.IsLessThanOrEqual(Math.Abs(editor.ActualHeight - row.ActualHeight), tolerance,
@@ -1963,7 +1963,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     // Hold the close pending like a selection-flyout animation, without timing a keystroke.
                     flyout.Hide();
+#if CSWINRT3_0
+                    global::System.EventHandler<UIElement, LosingFocusEventArgs> observeDirection =
+#else
                     TypedEventHandler<UIElement, LosingFocusEventArgs> observeDirection =
+#endif
                         (s, e) => observedDirection = e.Direction;
                     editor.LosingFocus += observeDirection;
                     try
@@ -2152,7 +2156,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(editor.Focus(FocusState.Keyboard), "Precondition: the editor takes focus back.");
 
                     // Model a Tab from the editor that lands in its flyout.
+#if CSWINRT3_0
+                    global::System.EventHandler<UIElement, LosingFocusEventArgs> redirect = (s, e) =>
+#else
                     TypedEventHandler<UIElement, LosingFocusEventArgs> redirect = (s, e) =>
+#endif
                     {
                         if (e.Direction == FocusNavigationDirection.Next)
                         {

@@ -420,7 +420,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var header = GetHeaderCell(tableView, 0);
                 headerBounds = header.TransformToVisual(tableView).TransformBounds(
-                    new Rect(0, 0, header.ActualWidth, header.ActualHeight));
+                    new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight));
             });
 
             foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark, ElementTheme.Light })
@@ -455,7 +455,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(tableView.BorderBrush, frame.BorderBrush, "The frame must remain template-bound.");
                         var header = GetHeaderCell(tableView, 0);
                         Verify.AreEqual(headerBounds, header.TransformToVisual(tableView).TransformBounds(
-                            new Rect(0, 0, header.ActualWidth, header.ActualHeight)),
+                            new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight)),
                             "Switching border styles or themes must not shift or resize header content.");
                     });
                 }
@@ -472,7 +472,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(customBrush, frame.BorderBrush, "A local BorderBrush must customize the visible border.");
                 var header = GetHeaderCell(tableView, 0);
                 Verify.AreEqual(headerBounds, header.TransformToVisual(tableView).TransformBounds(
-                    new Rect(0, 0, header.ActualWidth, header.ActualHeight)),
+                    new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight)),
                     "Restoring the border must not shift or resize header content.");
             });
         }
@@ -505,7 +505,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         var header = GetHeaderCell(tableView, 1);
                         terminalHeaderBounds = header.TransformToVisual(tableView).TransformBounds(
-                            new Rect(0, 0, header.ActualWidth, header.ActualHeight));
+                            new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight));
                     });
 
                     foreach (var showBorder in new[] { true, false, true, false })
@@ -523,7 +523,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 ((Border)GetHeaderCell(tableView, 0).FindVisualChildByName("PART_GridLine")).Visibility,
                                 $"The interior header divider must remain visible ({context}).");
                             Verify.AreEqual(terminalHeaderBounds, header.TransformToVisual(tableView).TransformBounds(
-                                new Rect(0, 0, header.ActualWidth, header.ActualHeight)),
+                                new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight)),
                                 $"The border toggle must preserve column geometry ({context}).");
                             var rows = FindVisualChildrenByType<TableViewRow>(tableView).ToList();
                             Verify.IsGreaterThan(rows.Count, 0, "The table must realize rows.");
@@ -593,11 +593,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     lastRow = FindVisualChildrenByType<TableViewRow>(table)
                         .Single(row => (row.DataContext as Person)?.Name == "Person 39");
                     rowBounds = lastRow.TransformToVisual(table).TransformBounds(
-                        new Rect(0, 0, lastRow.ActualWidth, lastRow.ActualHeight));
+                        new Rect(0, 0, (float)lastRow.ActualWidth, (float)lastRow.ActualHeight));
                     var inner = (FrameworkElement)table.FindVisualChildByName("PART_LayoutRoot");
                     Verify.IsNotNull(inner, "The default template exposes its arranged inner frame.");
                     var innerBounds = inner.TransformToVisual(table).TransformBounds(
-                        new Rect(0, 0, inner.ActualWidth, inner.ActualHeight));
+                        new Rect(0, 0, (float)inner.ActualWidth, (float)inner.ActualHeight));
                     Verify.IsLessThanOrEqual(Math.Abs((double)innerBounds.Bottom - rowBounds.Bottom),
                         1.03125 / table.XamlRoot.RasterizationScale,
                         "Precondition: the final row must meet the frame within scroll rounding.");
@@ -649,7 +649,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(showBorder ? 0.0 : 1.0, separator.BorderThickness.Bottom,
                             "A transparent frame must not replace the row's own separator.");
                         var bounds = lastRow.TransformToVisual(table).TransformBounds(
-                            new Rect(0, 0, lastRow.ActualWidth, lastRow.ActualHeight));
+                            new Rect(0, 0, (float)lastRow.ActualWidth, (float)lastRow.ActualHeight));
                         Verify.AreEqual(rowBounds, bounds,
                             "Coalescing the border must not resize or move the row.");
                     });
@@ -684,7 +684,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var lastRow = FindVisualChildrenByType<TableViewRow>(table)
                     .Single(row => (row.DataContext as Person)?.Name == "Mei");
                 var bounds = lastRow.TransformToVisual(table).TransformBounds(
-                    new Rect(0, 0, lastRow.ActualWidth, lastRow.ActualHeight));
+                    new Rect(0, 0, (float)lastRow.ActualWidth, (float)lastRow.ActualHeight));
                 Verify.IsGreaterThan(table.ActualHeight - bounds.Bottom, 10.0,
                     "Precondition: there must be genuine empty space below the data.");
                 Verify.AreEqual(1.0,
@@ -2044,7 +2044,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     contentBounds = content.TransformToVisual(section).TransformBounds(
-                        new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                        new Rect(0, 0, (float)content.ActualWidth, (float)content.ActualHeight));
                     height = section.ActualHeight;
                     focusMargin = section.FocusVisualMargin;
                     dividerThickness = ((Border)section.FindVisualChildByName("PART_GridLineBorder")).BorderThickness;
@@ -2063,7 +2063,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var context = $"{density.Density}, {theme}, {flow}, HC separators={hcSeparators}, {lines}, {state}";
                         Verify.AreEqual(height, section.ActualHeight, $"Do not shrink the section header's layout or hit target: {context}");
                         Verify.AreEqual(contentBounds, content.TransformToVisual(section).TransformBounds(
-                            new Rect(0, 0, content.ActualWidth, content.ActualHeight)),
+                            new Rect(0, 0, (float)content.ActualWidth, (float)content.ActualHeight)),
                             $"Do not move section text or chevron: {context}");
                         Verify.AreEqual(focusMargin, section.FocusVisualMargin, context);
                         Verify.AreEqual(dividerThickness, ((Border)section.FindVisualChildByName("PART_GridLineBorder")).BorderThickness, context);
@@ -2072,9 +2072,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var rowChrome = (Grid)row.FindVisualChildByName("PART_RowChrome");
                             var rowPlate = (Border)row.FindVisualChildByName("PART_RootBorder");
                             var sectionBounds = sectionPlate.TransformToVisual(sectionChrome).TransformBounds(
-                                new Rect(0, 0, sectionPlate.ActualWidth, sectionPlate.ActualHeight));
+                                new Rect(0, 0, (float)sectionPlate.ActualWidth, (float)sectionPlate.ActualHeight));
                             var rowBounds = rowPlate.TransformToVisual(rowChrome).TransformBounds(
-                                new Rect(0, 0, rowPlate.ActualWidth, rowPlate.ActualHeight));
+                                new Rect(0, 0, (float)rowPlate.ActualWidth, (float)rowPlate.ActualHeight));
                             var tolerance = 1.0 / table.XamlRoot.RasterizationScale;
                             Verify.IsLessThanOrEqual(Math.Abs((double)sectionBounds.Top - rowBounds.Top), tolerance,
                                 $"Section and row hover plates must have the same top gap inside their separator-free chrome: {context}");
@@ -2808,9 +2808,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var gutter = (FrameworkElement)header.FindVisualChildByName("PART_ExpanderGutter");
                             var root = tableView.XamlRoot.Content;
                             var headerBounds = header.TransformToVisual(root).TransformBounds(
-                                new Rect(0, 0, header.ActualWidth, header.ActualHeight));
+                                new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight));
                             var contentBounds = presenter.TransformToVisual(root).TransformBounds(
-                                new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                                new Rect(0, 0, (float)presenter.ActualWidth, (float)presenter.ActualHeight));
                             var leadingInset = direction == FlowDirection.LeftToRight
                                 ? contentBounds.Left - headerBounds.Left : headerBounds.Right - contentBounds.Right;
                             Verify.AreEqual(20.0, leadingInset, "Section content starts 20px from the leading edge, including in RTL.");
@@ -2824,9 +2824,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var row = GetRealizedRows(tableView).First();
                             var cellText = (TextBlock)GetCellContent(GetRowCell(row, 0));
                             var titleBounds = title.TransformToVisual(root).TransformBounds(
-                                new Rect(0, 0, title.ActualWidth, title.ActualHeight));
+                                new Rect(0, 0, (float)title.ActualWidth, (float)title.ActualHeight));
                             var cellBounds = cellText.TransformToVisual(root).TransformBounds(
-                                new Rect(0, 0, cellText.ActualWidth, cellText.ActualHeight));
+                                new Rect(0, 0, (float)cellText.ActualWidth, (float)cellText.ActualHeight));
                             var titleStart = direction == FlowDirection.LeftToRight ? titleBounds.Left : titleBounds.Right;
                             var cellStart = direction == FlowDirection.LeftToRight
                                 ? cellBounds.Left + cellText.Padding.Left : cellBounds.Right - cellText.Padding.Right;
@@ -2876,7 +2876,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 double TextStart(TextBlock text)
                 {
                     var bounds = text.TransformToVisual(root).TransformBounds(
-                        new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                        new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
                     return flow == FlowDirection.LeftToRight
                         ? bounds.Left + text.Padding.Left : bounds.Right - text.Padding.Right;
                 }
@@ -3653,7 +3653,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var cell = GetRowCell(row, 0);
                         var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
                         var bounds = chrome.TransformToVisual(cell).TransformBounds(
-                            new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                            new Rect(0, 0, (float)chrome.ActualWidth, (float)chrome.ActualHeight));
                         var expectedMargin = row.FocusVisualMargin;
                         expectedMargin.Top += bounds.Top;
                         expectedMargin.Bottom += cell.ActualHeight - bounds.Bottom;
@@ -3807,9 +3807,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.AreEqual(TextLineBounds.Full, text.TextLineBounds, context);
                             Verify.AreEqual(density.RowMinHeight, target.ActualHeight, context);
                             var bounds = text.TransformToVisual(target).TransformBounds(new Rect(
-                                text.Padding.Left, text.Padding.Top,
-                                text.ActualWidth - text.Padding.Left - text.Padding.Right,
-                                text.ActualHeight - text.Padding.Top - text.Padding.Bottom));
+                                (float)text.Padding.Left, (float)text.Padding.Top,
+                                (float)(text.ActualWidth - text.Padding.Left - text.Padding.Right),
+                                (float)(text.ActualHeight - text.Padding.Top - text.Padding.Bottom)));
                             var tolerance = 1 / target.XamlRoot.RasterizationScale + 0.001;
                             Log.Comment($"{context}: text={bounds}, interior={interiorTop}..{interiorBottom}.");
                             Verify.IsGreaterThan((double)bounds.Width, 0.0, context);
@@ -3870,7 +3870,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsGreaterThan(row.ActualHeight, density.RowMinHeight, "Large text must still grow the row.");
                         Verify.AreEqual(GetAlignedContentPadding(row, textPadding), text.Padding,
                             "Display text must use authored padding plus divider compensation.");
-                        var bounds = text.TransformToVisual(row).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                        var bounds = text.TransformToVisual(row).TransformBounds(new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
                         Verify.IsGreaterThanOrEqual(bounds.Top + text.Padding.Top, 0.0, "Keep the complete font line box inside the row.");
                         Verify.IsLessThanOrEqual(bounds.Bottom - text.Padding.Bottom, row.ActualHeight, "Do not clip accents or descenders.");
                         var customText = FindVisualChildrenByType<TextBlock>(GetRowCell(row, 2)).Single();
@@ -3924,7 +3924,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(density.TextPadding, GetHeaderPresenter(table, 0).Padding, context);
                         Verify.IsFalse(text.IsTextTrimmed, $"Short labels must fit without trimming ({context}).");
                         var bounds = text.TransformToVisual(header).TransformBounds(
-                            new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                            new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
                         var tolerance = 1 / header.XamlRoot.RasterizationScale + 0.001;
                         Verify.IsGreaterThan((double)bounds.Width, 0.0, context);
                         Verify.IsGreaterThan((double)bounds.Height, 0.0, context);
@@ -3972,7 +3972,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(TextLineBounds.Full, text.TextLineBounds);
                         Verify.IsTrue(text.IsTextScaleFactorEnabled);
                         Verify.IsGreaterThan(header.ActualHeight, density.RowMinHeight, "Large text must still grow the header.");
-                        var bounds = text.TransformToVisual(header).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                        var bounds = text.TransformToVisual(header).TransformBounds(new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
                         Verify.IsGreaterThanOrEqual((double)bounds.Top, 0.0, "The complete line box must remain inside the header.");
                         Verify.IsLessThanOrEqual((double)bounds.Bottom, header.ActualHeight, "Do not clip accents or descenders to optically center the label.");
                         Verify.AreEqual(appContent, RequireColumnHeader(table, 1).Content);
@@ -4139,7 +4139,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                         var row = GetRealizedRows(tableView).First();
                                         var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
                                         var bounds = chrome.TransformToVisual(target).TransformBounds(
-                                            new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                                            new Rect(0, 0, (float)chrome.ActualWidth, (float)chrome.ActualHeight));
                                         expected.Top += bounds.Top;
                                         expected.Bottom += target.ActualHeight - bounds.Bottom;
                                     }
@@ -4205,13 +4205,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsTrue(Control.GetIsTemplateFocusTarget(chrome),
                                 "Row focus must target the visual area outside the separator.");
                             var chromeBounds = chrome.TransformToVisual(row).TransformBounds(
-                                new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                                new Rect(0, 0, (float)chrome.ActualWidth, (float)chrome.ActualHeight));
                             var targetBounds = focusCell
                                 ? target.TransformToVisual(row).TransformBounds(
-                                    new Rect(0, 0, target.ActualWidth, target.ActualHeight))
+                                    new Rect(0, 0, (float)target.ActualWidth, (float)target.ActualHeight))
                                 : chromeBounds;
                             var outlineBounds = outline.TransformToVisual(row).TransformBounds(
-                                new Rect(0, 0, outline.ActualWidth, outline.ActualHeight));
+                                new Rect(0, 0, (float)outline.ActualWidth, (float)outline.ActualHeight));
                             var margin = target.FocusVisualMargin;
                             var primary = target.FocusVisualPrimaryThickness;
                             var secondary = target.FocusVisualSecondaryThickness;
@@ -4987,7 +4987,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsGreaterThan(plate.ActualWidth, 0.0, context);
                         var transform = plate.TransformToVisual(layoutRoot);
                         var left = transform.TransformPoint(new Point());
-                        var right = transform.TransformPoint(new Point(plate.ActualWidth, 0));
+                        var right = transform.TransformPoint(new Point((float)plate.ActualWidth, 0));
                         Verify.IsTrue(flow == FlowDirection.RightToLeft ? right.X < left.X : right.X > left.X,
                             $"Logical corners must mirror into physical coordinates: {context}.");
                     }
@@ -6093,7 +6093,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                     cornerRadius = plate.CornerRadius;
                                     content = (FrameworkElement)header.FindVisualChildByName("PART_ContentPresenter");
                                     contentBounds = content.TransformToVisual(header).TransformBounds(
-                                        new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                                        new Rect(0, 0, (float)content.ActualWidth, (float)content.ActualHeight));
                                     thickness = plate.BorderThickness;
                                     Verify.AreEqual(originalBackground, ((SolidColorBrush)plate.Background).Color, context);
                                     Verify.AreEqual(originalBorder, ((SolidColorBrush)plate.BorderBrush).Color, context);
@@ -6167,7 +6167,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 RunOnUIThread.Execute(() =>
                                 {
                                     Verify.AreEqual(contentBounds, content.TransformToVisual(header).TransformBounds(
-                                        new Rect(0, 0, content.ActualWidth, content.ActualHeight)),
+                                        new Rect(0, 0, (float)content.ActualWidth, (float)content.ActualHeight)),
                                         $"The interaction stroke must not move content: {context}");
                                     background.Color = originalBackground;
                                     border.Color = originalBorder;
@@ -6602,8 +6602,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(4, geometry.Figures.Count, $"Keep the arrow and three sort lines ({context}).");
                         var glyphTransform = glyph.TransformToVisual(indicator);
                         var expectedPoints = direction == SortDirection.Ascending
-                            ? new[] { new Point(13, 14.5), new Point(2.5, 13), new Point(4.5, 10), new Point(6, 6.5) }
-                            : new[] { new Point(13, 1.5), new Point(2.5, 3), new Point(4.5, 6), new Point(6, 9.5) };
+                            ? new[] { new Point(13, 14.5f), new Point(2.5f, 13), new Point(4.5f, 10), new Point(6, 6.5f) }
+                            : new[] { new Point(13, 1.5f), new Point(2.5f, 3), new Point(4.5f, 6), new Point(6, 9.5f) };
                         for (var i = 0; i < expectedPoints.Length; i++)
                         {
                             var actualPoint = glyphTransform.TransformPoint(geometry.Figures[i].StartPoint);
@@ -6615,13 +6615,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         }
 
                         var bounds = indicator.TransformToVisual(header).TransformBounds(
-                            new Rect(0, 0, indicator.ActualWidth, indicator.ActualHeight));
+                            new Rect(0, 0, (float)indicator.ActualWidth, (float)indicator.ActualHeight));
                         Verify.IsLessThan(Math.Abs((double)bounds.Width - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
                         Verify.IsLessThan(Math.Abs((double)bounds.Height - 16), 0.1, $"Preserve the 16px icon viewport ({context}).");
                         var physicalBounds = indicator.TransformToVisual(root).TransformBounds(
-                            new Rect(0, 0, indicator.ActualWidth, indicator.ActualHeight));
+                            new Rect(0, 0, (float)indicator.ActualWidth, (float)indicator.ActualHeight));
                         var headerBounds = header.TransformToVisual(root).TransformBounds(
-                            new Rect(0, 0, header.ActualWidth, header.ActualHeight));
+                            new Rect(0, 0, (float)header.ActualWidth, (float)header.ActualHeight));
                         var trailingInset = flow == FlowDirection.LeftToRight
                             ? headerBounds.Right - physicalBounds.Right : physicalBounds.Left - headerBounds.Left;
                         Verify.IsLessThan(Math.Abs(header.Padding.Right - trailingInset), 0.1,
@@ -6633,7 +6633,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             $"Reserve the icon and its 4px text-side gap ({context}).");
                         var text = (TextBlock)presenter.Content;
                         var textBounds = text.TransformToVisual(root).TransformBounds(
-                            new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                            new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
                         var gap = flow == FlowDirection.LeftToRight
                             ? physicalBounds.Left - textBounds.Right : textBounds.Left - physicalBounds.Right;
                         Verify.IsTrue(gap >= 3.9, $"Text must stay at least 4px away from the icon ({context}).");
@@ -6993,9 +6993,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 IdleSynchronizer.Wait();
                 RunOnUIThread.Execute(() =>
                 {
-                    resting = plate.TransformToVisual(row).TransformBounds(new Rect(0, 0, plate.ActualWidth, plate.ActualHeight));
+                    resting = plate.TransformToVisual(row).TransformBounds(new Rect(0, 0, (float)plate.ActualWidth, (float)plate.ActualHeight));
                     var cell = GetRowCell(row, 0);
-                    content = cell.TransformToVisual(row).TransformBounds(new Rect(0, 0, cell.ActualWidth, cell.ActualHeight));
+                    content = cell.TransformToVisual(row).TransformBounds(new Rect(0, 0, (float)cell.ActualWidth, (float)cell.ActualHeight));
                     height = row.ActualHeight;
                     corners = plate.CornerRadius;
                     Verify.AreEqual(new Thickness(3, 2, 3, 2), plate.Margin);
@@ -7009,12 +7009,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         var context = $"{theme}, {density.Density}, {flow}, {lines}, {state}";
                         Verify.AreEqual(resting, plate.TransformToVisual(row).TransformBounds(
-                            new Rect(0, 0, plate.ActualWidth, plate.ActualHeight)), context);
+                            new Rect(0, 0, (float)plate.ActualWidth, (float)plate.ActualHeight)), context);
                         Verify.AreEqual(corners, plate.CornerRadius, context);
                         Verify.AreEqual(height, row.ActualHeight, context);
                         var cell = GetRowCell(row, 0);
                         Verify.AreEqual(content, cell.TransformToVisual(row).TransformBounds(
-                            new Rect(0, 0, cell.ActualWidth, cell.ActualHeight)), context);
+                            new Rect(0, 0, (float)cell.ActualWidth, (float)cell.ActualHeight)), context);
                         if (state == "Normal")
                         {
                             Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)plate.Background).Color);

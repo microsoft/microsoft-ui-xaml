@@ -960,7 +960,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+#if CSWINRT3_0
+                global::System.EventHandler<UIElement, GettingFocusEventArgs> cancel = (s, e) =>
+#else
                 TypedEventHandler<UIElement, GettingFocusEventArgs> cancel = (s, e) =>
+#endif
                 {
                     if (e.NewFocusedElement is DependencyObject target && IsWithin(target, tableView))
                     {

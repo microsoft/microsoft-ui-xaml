@@ -486,7 +486,7 @@ namespace MUXControlsTestApp
         }
 
         private Windows.Foundation.Rect BoundsInTable(FrameworkElement element) =>
-            element.TransformToVisual(BasicTableView).TransformBounds(new Windows.Foundation.Rect(0, 0, element.ActualWidth, element.ActualHeight));
+            element.TransformToVisual(BasicTableView).TransformBounds(new Windows.Foundation.Rect(0, 0, (float)element.ActualWidth, (float)element.ActualHeight));
 
         // "align=dx:<start-edge delta>,dy:<top delta, or line-bottom delta when the line heights differ>,lines:<display>/<editor>".
         private string ProbeEditorAlignment(TextBox editor)
@@ -526,7 +526,7 @@ namespace MUXControlsTestApp
             var last = editor.GetRectFromCharacterIndex(Math.Max(0, editor.Text.Length - 1), true);
             double width = Math.Max(0, last.Right - first.Left);
             double left = editor.FlowDirection == FlowDirection.RightToLeft ? textView.ActualWidth - width : first.Left;
-            return new Windows.Foundation.Rect(left, first.Top, width, first.Height);
+            return new Windows.Foundation.Rect((float)left, first.Top, (float)width, first.Height);
         }
 
         private void OnToggleBasicFlowDirectionClick(object sender, RoutedEventArgs e)

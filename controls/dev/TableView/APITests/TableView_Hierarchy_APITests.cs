@@ -1374,7 +1374,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     var viewport = GetBodyScroller(tableView);
-                    var bounds = viewport.TransformToVisual(null).TransformBounds(new Rect(0, 0, viewport.ActualWidth, viewport.ActualHeight));
+                    var bounds = viewport.TransformToVisual(null).TransformBounds(new Rect(0, 0, (float)viewport.ActualWidth, (float)viewport.ActualHeight));
                     foreach (var pair in wasExpandable)
                     {
                         var row = pair.Key;
@@ -1385,7 +1385,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             continue;
                         }
 
-                        var rowBounds = row.TransformToVisual(null).TransformBounds(new Rect(0, 0, row.ActualWidth, row.ActualHeight));
+                        var rowBounds = row.TransformToVisual(null).TransformBounds(new Rect(0, 0, (float)row.ActualWidth, (float)row.ActualHeight));
                         if (rowBounds.Top >= bounds.Top && rowBounds.Bottom <= bounds.Bottom)
                         {
                             reusedName = NameOf(item);
@@ -1675,7 +1675,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(expandable, row.IsExpandable, $"Precondition ({context}): {name}.IsExpandable.");
                 Verify.AreEqual(expandable, gutter.IsHitTestVisible, $"{context}: {name}'s gutter hit-testability.");
 
-                var centre = gutter.TransformToVisual(null).TransformPoint(new Point(gutter.ActualWidth / 2.0, gutter.ActualHeight / 2.0));
+                var centre = gutter.TransformToVisual(null).TransformPoint(new Point((float)(gutter.ActualWidth / 2.0), (float)(gutter.ActualHeight / 2.0)));
                 var hit = Microsoft.UI.Xaml.Media.VisualTreeHelper.FindElementsInHostCoordinates(centre, row).OfType<FrameworkElement>().FirstOrDefault();
                 Verify.IsNotNull(hit, $"{context}: something under {name}'s gutter must be hit-testable.");
 

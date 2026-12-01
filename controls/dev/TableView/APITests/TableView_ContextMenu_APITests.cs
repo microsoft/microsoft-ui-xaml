@@ -1521,9 +1521,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .OfType<MenuFlyoutPresenter>()
                     .Single();
                 var cellBounds = target.TransformToVisual(null).TransformBounds(
-                    new global::Windows.Foundation.Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                    new global::Windows.Foundation.Rect(0, 0, (float)target.ActualWidth, (float)target.ActualHeight));
                 var menuBounds = presenter.TransformToVisual(null).TransformBounds(
-                    new global::Windows.Foundation.Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                    new global::Windows.Foundation.Rect(0, 0, (float)presenter.ActualWidth, (float)presenter.ActualHeight));
                 const double tolerance = 16;
                 Verify.IsTrue(Math.Abs(menuBounds.Left - cellBounds.Left) <= tolerance ||
                     Math.Abs(menuBounds.Right - cellBounds.Right) <= tolerance,

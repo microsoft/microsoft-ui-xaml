@@ -858,8 +858,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             LinedFlowLayout layout = null;
             ScrollPresenter scrollPresenter = null;
             var scrollCompletedEvent = new AutoResetEvent(false);
+#if CSWINRT3_0
+            global::System.EventHandler<ScrollPresenter, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (s, e) => scrollCompletedEvent.Set();
+            global::System.EventHandler<LinedFlowLayout, LinedFlowLayoutItemsInfoRequestedEventArgs> itemsInfoHandler = null;
+#else
             TypedEventHandler<ScrollPresenter, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (s, e) => scrollCompletedEvent.Set();
             TypedEventHandler<LinedFlowLayout, LinedFlowLayoutItemsInfoRequestedEventArgs> itemsInfoHandler = null;
+#endif
 
             try
             {

@@ -685,7 +685,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 offset = GetBodyScroller(tableView).VerticalOffset;
 
                 bool rebound = false;
+#if CSWINRT3_0
+                global::System.EventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> handler = (sender, args) =>
+#else
                 global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> handler = (sender, args) =>
+#endif
                 {
                     if (args.Index == 150 && !rebound)
                     {
@@ -1483,7 +1487,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var start = probe.ToProvider(RowPeerOf(repeater.GetOrCreateElement(candidateIndex - 1)));
                 Verify.IsNull(repeater.TryGetElement(candidateIndex), "Precondition: the customized candidate must start unrealized.");
 
+#if CSWINRT3_0
+                global::System.EventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> handler = (sender, args) =>
+#else
                 global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> handler = (sender, args) =>
+#endif
                 {
                     if (args.Index == candidateIndex)
                     {

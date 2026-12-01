@@ -3636,7 +3636,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var events = new List<object>();
                 bool containersMatch = true;
+#if CSWINRT3_0
+                global::System.EventHandler<NavigationView, NavigationViewSelectionChangedEventArgs> forwardToChild = (sender, args) =>
+#else
                 global::Windows.Foundation.TypedEventHandler<NavigationView, NavigationViewSelectionChangedEventArgs> forwardToChild = (sender, args) =>
+#endif
                 {
                     events.Add(args.SelectedItem);
                     // The reported container must be null or the one that presents the selected item.
@@ -5142,7 +5146,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Content.UpdateLayout();
                             primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
                             var topGrid = (Grid)VisualTreeUtils.FindVisualChildByName(navView, "TopNavGrid");
-                            var infiniteSize = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+                            var infiniteSize = new global::Windows.Foundation.Size(float.PositiveInfinity, float.PositiveInfinity);
                             topGrid.Measure(infiniteSize);
                             var smallWidth = topGrid.DesiredSize.Width;
                             setWide(true);
@@ -5211,7 +5215,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(Visibility.Visible, chevron.Visibility);
                 Verify.IsTrue(chevron.ActualWidth > 0 && chevron.ActualHeight > 0);
                 var bounds = chevron.TransformToVisual(layoutRoot).TransformBounds(
-                    new global::Windows.Foundation.Rect(0, 0, chevron.ActualWidth, chevron.ActualHeight));
+                    new global::Windows.Foundation.Rect(0, 0, (float)chevron.ActualWidth, (float)chevron.ActualHeight));
                 Verify.IsTrue(bounds.Left >= -0.5 && bounds.Right <= layoutRoot.ActualWidth + 0.5,
                     "The visible chevron must fit inside the icon-only item's layout root.");
 
@@ -5270,7 +5274,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
                             Verify.AreEqual(2, primaryRepeater.ItemsSourceView.Count);
                             var topGrid = (Grid)VisualTreeUtils.FindVisualChildByName(navView, "TopNavGrid");
-                            var infiniteSize = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+                            var infiniteSize = new global::Windows.Foundation.Size(float.PositiveInfinity, float.PositiveInfinity);
                             topGrid.Measure(infiniteSize);
                             var leafWidth = topGrid.DesiredSize.Width;
 
@@ -5362,7 +5366,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
                 Verify.AreEqual(2, primaryRepeater.ItemsSourceView.Count);
                 var topGrid = (Grid)VisualTreeUtils.FindVisualChildByName(navView, "TopNavGrid");
-                var infiniteSize = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+                var infiniteSize = new global::Windows.Foundation.Size(float.PositiveInfinity, float.PositiveInfinity);
                 topGrid.Measure(infiniteSize);
                 var leafWidth = topGrid.DesiredSize.Width;
 
@@ -8442,19 +8446,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 global::Windows.Foundation.Point outside;
                 if (markerBounds.Right > splitViewBounds.Right + 20.0)
                 {
-                    inside = new global::Windows.Foundation.Point(splitViewBounds.Right - 10.0, midY);
-                    outside = new global::Windows.Foundation.Point(splitViewBounds.Right + 10.0, midY);
+                    inside = new global::Windows.Foundation.Point((float)(splitViewBounds.Right - 10.0), (float)midY);
+                    outside = new global::Windows.Foundation.Point((float)(splitViewBounds.Right + 10.0), (float)midY);
                 }
                 else if (markerBounds.Left < splitViewBounds.Left - 20.0)
                 {
-                    inside = new global::Windows.Foundation.Point(splitViewBounds.Left + 10.0, midY);
-                    outside = new global::Windows.Foundation.Point(splitViewBounds.Left - 10.0, midY);
+                    inside = new global::Windows.Foundation.Point((float)(splitViewBounds.Left + 10.0), (float)midY);
+                    outside = new global::Windows.Foundation.Point((float)(splitViewBounds.Left - 10.0), (float)midY);
                 }
                 else if (markerBounds.Bottom > splitViewBounds.Bottom + 20.0)
                 {
                     double x = (Math.Max(markerBounds.Left, splitViewBounds.Left) + Math.Min(markerBounds.Right, splitViewBounds.Right)) / 2;
-                    inside = new global::Windows.Foundation.Point(x, splitViewBounds.Bottom - 10.0);
-                    outside = new global::Windows.Foundation.Point(x, splitViewBounds.Bottom + 10.0);
+                    inside = new global::Windows.Foundation.Point((float)x, (float)(splitViewBounds.Bottom - 10.0));
+                    outside = new global::Windows.Foundation.Point((float)x, (float)(splitViewBounds.Bottom + 10.0));
                 }
                 else
                 {
@@ -8474,7 +8478,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static global::Windows.Foundation.Rect GetBoundsInRoot(FrameworkElement element)
         {
-            return element.TransformToVisual(null).TransformBounds(new global::Windows.Foundation.Rect(0, 0, element.ActualWidth, element.ActualHeight));
+            return element.TransformToVisual(null).TransformBounds(new global::Windows.Foundation.Rect(0, 0, (float)element.ActualWidth, (float)element.ActualHeight));
         }
 
         private static bool IsHitByPoint(UIElement element, global::Windows.Foundation.Point point, UIElement hitTestRoot)

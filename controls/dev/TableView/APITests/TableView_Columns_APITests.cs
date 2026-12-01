@@ -3552,7 +3552,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // A point in element coordinates as a screen pixel. Call on the UI thread.
         internal static PointInt32 ToScreen(UIElement element, double x, double y)
             => element.XamlRoot.CoordinateConverter.ConvertLocalToScreen(
-                element.TransformToVisual(null).TransformPoint(new global::Windows.Foundation.Point(x, y)));
+                element.TransformToVisual(null).TransformPoint(new global::Windows.Foundation.Point((float)x, (float)y)));
 
         internal static void MoveTo(PointInt32 point)
         {

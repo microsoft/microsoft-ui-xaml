@@ -582,7 +582,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     double tolerance = 1 / breadcrumb.XamlRoot.RasterizationScale + 0.001;
                     UIElement coordinateRoot = breadcrumb.XamlRoot.Content;
                     Rect GetBounds(FrameworkElement element) => element.TransformToVisual(coordinateRoot)
-                        .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+                        .TransformBounds(new Rect(0, 0, (float)element.ActualWidth, (float)element.ActualHeight));
                     double GetGap(Rect first, Rect second) => Math.Max(
                         second.X - (first.X + first.Width), first.X - (second.X + second.Width));
                     double normalParentGap = GetGap(GetBounds(label), GetBounds(chevron));
@@ -1008,7 +1008,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 double width = _naturalWidth <= availableSize.Width
                     ? _naturalWidth
                     : Math.Max(0, availableSize.Width - _constrainedWidthReduction);
-                return new Size(width, 20);
+                return new Size((float)width, 20);
             }
         }
 
@@ -1027,7 +1027,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static void VerifyTextIsInsideBreadcrumb(TextBlock text, ItemsRepeater repeater)
         {
-            var bounds = text.TransformToVisual(repeater).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+            var bounds = text.TransformToVisual(repeater).TransformBounds(new Rect(0, 0, (float)text.ActualWidth, (float)text.ActualHeight));
             Verify.IsTrue(bounds.X >= -1);
             Verify.IsTrue(bounds.X + bounds.Width <= repeater.ActualWidth + 1);
         }
