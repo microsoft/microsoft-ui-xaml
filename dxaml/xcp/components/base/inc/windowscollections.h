@@ -1968,7 +1968,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
     namespace wfc = detail::OuterWindows::Foundation::Collections;
 
 
-    class VectorChangedEventArgs WrlSealed : public Microsoft::WRL::RuntimeClass<wfc::IVectorChangedEventArgs>
+    class VectorChangedEventArgs WrlFinal : public Microsoft::WRL::RuntimeClass<wfc::IVectorChangedEventArgs>
     {
     private:
         InspectableClass(L"Windows.Foundation.Collections.IVectorChangedEventArgs", (::BaseTrust))
@@ -2208,7 +2208,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class EqualityPredicate = DefaultEqualityPredicate<T>,
         class LifetimeTraits = DefaultLifetimeTraits<T>
     >
-    class ObservableVector WrlSealed : public Vector < T, EqualityPredicate, LifetimeTraits, VectorOptions <T, true> >
+    class ObservableVector WrlFinal : public Vector < T, EqualityPredicate, LifetimeTraits, VectorOptions <T, true> >
     {
         using base = Vector<T, EqualityPredicate, LifetimeTraits, VectorOptions<T, true>>;
 
@@ -3333,7 +3333,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class LifetimeTraits = DefaultLifetimeTraits<T>,
         class VersionTag = NoVersionTag
         >
-    class SimpleVectorView WrlSealed : public Microsoft::WRL::RuntimeClass<wfc::IVectorView<T>, wfc::IIterable<T>>
+    class SimpleVectorView WrlFinal : public Microsoft::WRL::RuntimeClass<wfc::IVectorView<T>, wfc::IIterable<T>>
     {
         typedef typename detail::GetAbiType<typename wfc::IVectorView<T>::T_complex>::type       T_abi;
 
@@ -3552,7 +3552,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class LifetimeTraits = DefaultLifetimeTraits<T>,
         class VersionTag = NoVersionTag
         >
-    class SimpleVectorIterator WrlSealed : public
+    class SimpleVectorIterator WrlFinal : public
         Microsoft::WRL::RuntimeClass< wfc::IIterator<T>>
     {
         using RuntimeClassT = typename Microsoft::WRL::RuntimeClass< wfc::IIterator<T>>::RuntimeClassT;
@@ -3798,7 +3798,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 namespace Windows { namespace Foundation { namespace Collections { namespace Internal {
 
     template <class K, class KeyLifetimeTraits>
-    class MapChangedEventArgs WrlSealed : public Microsoft::WRL::RuntimeClass<wfc::IMapChangedEventArgs<K>>
+    class MapChangedEventArgs WrlFinal : public Microsoft::WRL::RuntimeClass<wfc::IMapChangedEventArgs<K>>
     {
     private:
         typedef typename detail::GetAbiType<typename wfc::IMapChangedEventArgs<K>::K_complex>::type K_abi;
@@ -4766,7 +4766,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class ValueLifetime,
         class HashMapOptions
     >
-    class HashMap<K,V,Hasher,EqualityPredicate, KeyLifetime, ValueLifetime, HashMapOptions>::View WrlSealed : public
+    class HashMap<K,V,Hasher,EqualityPredicate, KeyLifetime, ValueLifetime, HashMapOptions>::View WrlFinal : public
         Microsoft::WRL::RuntimeClass< wfc::IMapView<K, V>, wfc::IIterable<wfc::IKeyValuePair<K, V>*> >
     {
     private:
@@ -4872,7 +4872,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class KeyLifetime = DefaultLifetimeTraits<K>,
         class ValueLifetime = DefaultLifetimeTraits<V>
     >
-    class SimpleKeyValuePair WrlSealed : public Microsoft::WRL::RuntimeClass<wfc::IKeyValuePair<K,V>>
+    class SimpleKeyValuePair WrlFinal : public Microsoft::WRL::RuntimeClass<wfc::IKeyValuePair<K,V>>
     {
         typedef typename detail::GetAbiType<typename wfc::IMap<K,V>::K_complex>::type       K_abi;
         typedef typename detail::GetAbiType<typename wfc::IMap<K,V>::V_complex>::type       V_abi;
@@ -4973,7 +4973,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class ValueLifetime,
         class HashMapOptions
     >
-    class HashMap<K,V,Hasher,EqualityPredicate, KeyLifetime, ValueLifetime, HashMapOptions>::Iterator WrlSealed : public
+    class HashMap<K,V,Hasher,EqualityPredicate, KeyLifetime, ValueLifetime, HashMapOptions>::Iterator WrlFinal : public
             Microsoft::WRL::RuntimeClass< wfc::IIterator<wfc::IKeyValuePair<K, V>*> >
     {
         static const wchar_t* z_get_rc_name()
@@ -5182,7 +5182,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         class ValueLifetime     = DefaultLifetimeTraits<V>,
         class HashMapOptions    = DefaultHashMapOptions<K, V, KeyLifetime>
     >
-    class NaiveSplitView WrlSealed : public
+    class NaiveSplitView WrlFinal : public
         Microsoft::WRL::RuntimeClass< wfc::IMapView<K, V>, wfc::IIterable<wfc::IKeyValuePair<K, V>*> >
     {
         typedef typename detail::GetAbiType<typename wfc::IMapView<K,V>::K_complex>::type K_abi;
@@ -5291,7 +5291,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             PairT*                  _apPairs[sc_uChunkMax];
         };
 
-        class ChunkElementIterator WrlSealed : public
+        class ChunkElementIterator WrlFinal : public
             Microsoft::WRL::RuntimeClass< wfc::IIterator<wfc::IKeyValuePair<K, V>*> >
         {
             static const wchar_t* z_get_rc_name()
@@ -5356,7 +5356,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
         // PURPOSE
         //  a not-splitable chunk
-        class ChunkView WrlSealed : public
+        class ChunkView WrlFinal : public
             Microsoft::WRL::RuntimeClass< wfc::IMapView<K, V>, wfc::IIterable<wfc::IKeyValuePair<K, V>*> >
         {
             typedef typename detail::GetAbiType<typename wfc::IMapView<K,V>::K_complex>::type       K_abi;
@@ -5528,7 +5528,7 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         //
         //  post condition of EnsureForced: if _spCurrentIterator is
         //  false, we are at-end
-        class SplitIterator WrlSealed : public
+        class SplitIterator WrlFinal : public
             Microsoft::WRL::RuntimeClass< wfc::IIterator<wfc::IKeyValuePair<K, V>*> >
         {
             static const wchar_t* z_get_rc_name()
