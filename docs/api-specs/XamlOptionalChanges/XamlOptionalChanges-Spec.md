@@ -250,6 +250,7 @@ descriptions evolve.
 |------------|----------|----------------------------------------|----------|
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
+| `ControlsUseLoaded2` | 1900 | Opt migrated controls into using Loaded2/Unloaded2 instead of Loaded/Unloaded. Experimental. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -276,6 +277,20 @@ reference becomes a compile error._
 * When a change becomes **permanent**, its `XamlChangeId` value is
   removed from the enum.  Any remaining reference is a compile error —
   no special annotation is needed.
+
+### ControlsUseLoaded2
+
+This experimental change controls the incremental migration of MUX, MUXC, and
+MUXTabular controls to `FrameworkElement.Loaded2` / `FrameworkElement.Unloaded2`.
+Migrated controls retain their legacy event subscriptions when the change is
+disabled. Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.ControlsUseLoaded2);
+```
+
+The switch does not control the availability or delivery of the new events.
+Registering the change alone does not migrate any controls.
 
 ### CollectionMoveNotifications
 
