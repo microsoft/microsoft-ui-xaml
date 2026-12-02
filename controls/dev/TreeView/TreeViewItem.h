@@ -55,7 +55,7 @@ private:
     winrt::CheckBox::Checked_revoker m_checkedEventRevoker{};
     winrt::CheckBox::Unchecked_revoker m_uncheckedEventRevoker{};
     bool m_expansionCycled{ false };
-    // True while UpdateMultipleSelection sets the CheckBox to a selection that the view model already has.
+    // True while UpdateSelectionVisual sets the CheckBox from the selection.
     bool m_isUpdatingSelectionBox{ false };
     tracker_ref<winrt::UIElement> m_expandCollapseChevron{ this };
     winrt::event_token m_expandCollapseChevronPointerPressedToken{};
