@@ -340,6 +340,14 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
 
     if (setSelectedItem)
     {
+        auto scopeGuard = gsl::finally([this, prevDefer = m_deferNullSelectionChanged]()
+        {
+            m_deferNullSelectionChanged = prevDefer;
+        });
+        if (!selectedItem)
+        {
+            m_deferNullSelectionChanged = true;
+        }
         SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(selectedItem);
     }
 }
@@ -2744,15 +2752,41 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
     }
     else if (!nextItem)
     {
-        // Clearing selection has no container to wait for; complete it immediately so
-        // m_activeIndicator is cleared and SelectionChanged does not depend on Low-priority work.
-        m_isSelectionChangedPending = false;
-        m_pendingSelectionChangedItem = nullptr;
-        m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
+        // Clearing selection has no container to wait for, so cancel any pending Top-nav indicator
+        // animation and clear m_activeIndicator immediately.
+        m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
         m_selectedItemLayoutUpdatedRevoker.revoke();
-
         AnimateSelectionChanged(nullptr);
-        RaiseSelectionChangedEvent(nullptr, false /* isSettingsItem */, recommendedDirection);
+
+        // Defer only the SelectionChanged notification while internal selection suppression or a
+        // SelectionModel clear is active (e.g. UnselectPrevItem or collection removal before the
+        // repeater remaps indices), while keeping plain SelectedItem = null clears synchronous.
+        if (m_shouldIgnoreNextSelectionChange || m_deferNullSelectionChanged)
+        {
+            m_isSelectionChangedPending = true;
+            m_pendingSelectionChangedItem = nullptr;
+            m_pendingSelectionChangedDirection = recommendedDirection;
+
+            auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
+            DispatcherQueue().TryEnqueue(
+                winrt::DispatcherQueuePriority::Low,
+                winrt::DispatcherQueueHandler([weakThis]()
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        NavigationView* rawThis = winrt::get_self<NavigationView>(strongThis);
+                        rawThis->CompletePendingSelectionChange();
+                    }
+                }));
+        }
+        else
+        {
+            m_isSelectionChangedPending = false;
+            m_pendingSelectionChangedItem = nullptr;
+            m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
+
+            RaiseSelectionChangedEvent(nullptr, false /* isSettingsItem */, recommendedDirection);
+        }
     }
     else
     {

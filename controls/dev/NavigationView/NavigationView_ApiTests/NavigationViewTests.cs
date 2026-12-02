@@ -2022,6 +2022,186 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyClearingSelectedItemCancelsPendingTopOverflowIndicatorAnimation()
+        {
+            NavigationView navView = null;
+            NavigationViewItem overflowItem = null;
+            Button overflowButton = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 300,
+                    Height = 200
+                };
+                for (int i = 0; i < 6; i++)
+                {
+                    var item = new NavigationViewItem { Content = $"Overflow Test Item {i}" };
+                    navView.MenuItems.Add(item);
+                    if (i == 5)
+                    {
+                        overflowItem = item;
+                    }
+                }
+                Content = navView;
+                Content.UpdateLayout();
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                Verify.IsNotNull(overflowButton);
+                Verify.AreEqual(Visibility.Visible, overflowButton.Visibility, "Precondition: items should overflow in Top mode.");
+                overflowButton.Flyout.ShowAt(overflowButton);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem);
+                Verify.IsTrue(overflowItem.IsLoaded, "Precondition: overflow leaf should be prepared in open flyout.");
+                overflowItem.IsSelected = true;
+                navView.SelectedItem = null;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem);
+                Verify.IsFalse(overflowItem.IsSelected);
+                foreach (NavigationViewItem item in navView.MenuItems)
+                {
+                    var indicator = VisualTreeUtils.FindVisualChildByName(item, "SelectionIndicator") as UIElement;
+                    if (indicator != null)
+                    {
+                        Verify.AreEqual(0.0, indicator.Opacity, $"Indicator on '{item.Content}' must stay hidden after clearing selection.");
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifySelectionChangedOnClearUnderUnselectPrevItemHonorsIsSelected()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                var navView = SetupNavigationView(mode);
+                NavigationViewItem first = null;
+                NavigationViewItem second = null;
+                NavigationViewItem fallback = null;
+                long callbackToken = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    first = (NavigationViewItem)navView.MenuItems[0];
+                    second = (NavigationViewItem)navView.MenuItems[1];
+                    fallback = new NavigationViewItem { Content = "Fallback" };
+                    navView.MenuItems.Add(fallback);
+                    Content.UpdateLayout();
+                    navView.SelectedItem = first;
+                });
+                IdleSynchronizer.Wait();
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        bool clearedFromDeselection = false;
+                        callbackToken = first.RegisterPropertyChangedCallback(NavigationViewItem.IsSelectedProperty, (sender, dp) =>
+                        {
+                            if (!clearedFromDeselection && !first.IsSelected)
+                            {
+                                clearedFromDeselection = true;
+                                navView.SelectedItem = null;
+                            }
+                        });
+                        navView.SelectionChanged += (sender, args) =>
+                        {
+                            if (args.SelectedItem == null)
+                            {
+                                fallback.IsSelected = true;
+                            }
+                        };
+
+                        navView.SelectedItem = second;
+                        Verify.IsTrue(clearedFromDeselection, "Deselection callback should have cleared SelectedItem under UnselectPrevItem.");
+                    });
+                    DrainLowPriorityDispatcherQueue();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(fallback, navView.SelectedItem, $"{mode}: SelectionChanged handler's IsSelected fallback must not be suppressed.");
+                        Verify.IsTrue(fallback.IsSelected);
+                        Verify.IsFalse(first.IsSelected);
+                        Verify.IsFalse(second.IsSelected);
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (callbackToken != 0 && first != null)
+                        {
+                            first.UnregisterPropertyChangedCallback(NavigationViewItem.IsSelectedProperty, callbackToken);
+                        }
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        public void VerifySelectionChangedFallbackAfterPaneDisplayModeChangeAndSelectedItemRemoval()
+        {
+            foreach (var pair in new[] {
+                (Initial: NavigationViewPaneDisplayMode.Left, Switched: NavigationViewPaneDisplayMode.Top),
+                (Initial: NavigationViewPaneDisplayMode.Top, Switched: NavigationViewPaneDisplayMode.Left) })
+            {
+                var navView = SetupNavigationView(pair.Initial);
+                NavigationViewItem first = null;
+                NavigationViewItem second = null;
+                int selectionChangedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    first = (NavigationViewItem)navView.MenuItems[0];
+                    second = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = first;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.PaneDisplayMode = pair.Switched;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectionChanged += (sender, args) =>
+                    {
+                        selectionChangedCount++;
+                        Verify.IsLessThanOrEqual(selectionChangedCount, 4, "SelectionChanged fallback must not recurse.");
+                        if (args.SelectedItem == null && navView.MenuItems.Count > 0)
+                        {
+                            navView.SelectedItem = navView.MenuItems[0];
+                        }
+                    };
+
+                    navView.MenuItems.RemoveAt(0);
+                });
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(second, navView.SelectedItem, $"{pair.Initial}->{pair.Switched}: fallback should select the remaining MenuItems[0].");
+                    Verify.IsTrue(second.IsSelected);
+                    Verify.AreEqual(2, selectionChangedCount, $"{pair.Initial}->{pair.Switched}: expected SelectionChanged for null clear and fallback selection.");
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifySelectionIndicatorVisualResetAfterAnimation()
         {
             if (!new UISettings().AnimationsEnabled)
