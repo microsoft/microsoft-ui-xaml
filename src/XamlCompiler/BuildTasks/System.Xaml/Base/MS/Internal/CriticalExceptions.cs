@@ -4,11 +4,24 @@
 
 using System;
 
+#if PBTCOMPILER
+namespace MS.Internal.Markup
+#elif SYSTEM_XAML || NETCOREAPP
 namespace System.Xaml
+#else
+using MS.Internal.WindowsBase; // FriendAccessAllowed
+namespace MS.Internal
+#endif
 {
+    #if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+    [FriendAccessAllowed]
+    #endif
     internal static class CriticalExceptions
     {
         // these are all the exceptions considered critical by PreSharp
+        #if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+        [FriendAccessAllowed]
+        #endif
         internal static bool IsCriticalException(Exception ex)
         {
             ex = Unwrap(ex);
@@ -23,7 +36,22 @@ namespace System.Xaml
 
         // these are exceptions that we should treat as critical when they
         // arise during callbacks into application code
+        #if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+        [FriendAccessAllowed]
+        internal static bool IsCriticalApplicationException(Exception ex)
+        {
+            ex = Unwrap(ex);
 
+            return ex is StackOverflowException ||
+                   ex is OutOfMemoryException   ||
+                   ex is System.Threading.ThreadAbortException ||
+                   ex is System.Security.SecurityException;
+        }
+        #endif
+
+        #if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+        [FriendAccessAllowed]
+        #endif
         internal static Exception Unwrap(Exception ex)
         {
             // for certain types of exceptions, we care more about the inner

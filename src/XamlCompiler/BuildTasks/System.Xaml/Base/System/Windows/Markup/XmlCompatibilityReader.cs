@@ -10,12 +10,27 @@ using System.Globalization;
 using System.Diagnostics;
 using System.Threading;
 
+#if SYSTEM_XAML || NETCOREAPP
 using System.Xaml;
+#endif
 
+#if PBTCOMPILER
+using MS.Utility;
+namespace MS.Internal.Markup
+#elif SYSTEM_XAML || NETCOREAPP
 using System.Windows;
 
 namespace System.Xaml
+#else
+using MS.Internal.WindowsBase;
+using System.Windows;
+
+namespace System.Windows.Markup
+#endif
 {
+#if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+    [FriendAccessAllowed]
+#endif
 
     // <returns>
     // true if xmlNamespace is recognized
@@ -29,6 +44,9 @@ namespace System.Xaml
     internal delegate bool IsXmlNamespaceSupportedCallback(string xmlNamespace, out string newXmlNamespace);
     delegate void HandleElementCallback(int elementDepth, ref bool more);
     delegate void HandleAttributeCallback(int elementDepth);
+#if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
+    [FriendAccessAllowed]
+#endif
     internal sealed class XmlCompatibilityReader : XmlWrappingReader
     {
         #region Construction
@@ -74,11 +92,13 @@ namespace System.Xaml
             }
         }
 
+#if !PBTCOMPILER
         public XmlCompatibilityReader(XmlReader baseReader,
             IEnumerable<string> supportedNamespaces)
             : this(baseReader, null, supportedNamespaces)
         {
         }
+#endif
         #endregion Construction
 
         #region Public Methods
@@ -700,6 +720,7 @@ namespace System.Xaml
             }
         }
 
+#if !PBTCOMPILER
         /// <summary>
         /// Answer the encoding of the underlying xaml stream
         /// </summary>
@@ -718,6 +739,7 @@ namespace System.Xaml
                 }
             }
         }
+#endif
         #endregion Public Properties
 
         #region Private Methods
