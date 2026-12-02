@@ -1232,7 +1232,7 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
         // The entry is the fallback while metadata describes a different row.
         itemCount = hasRowInfo ? rowInfo.ChildCount : entry->GroupItemCount();
         isExpanded = hasRowInfo ? rowInfo.IsExpanded : entry->IsExpanded();
-        isExpandable = hasRowInfo ? rowInfo.IsExpandable : (entry->GroupItemCount() > 0);
+        isExpandable = hasRowInfo ? rowInfo.IsExpandable : entry->IsExpandable();
         level = hasRowInfo ? std::max(0, rowInfo.Level) : 0;
     }
     else

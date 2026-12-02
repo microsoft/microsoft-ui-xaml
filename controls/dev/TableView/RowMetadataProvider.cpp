@@ -298,7 +298,7 @@ TableViewRowInfo RowMetadataProvider::GetRowInfo(int32_t index)
             groupLevel = entry->Level();
             childCount = entry->GroupItemCount();
             // An empty group has nothing to expand into, so it presents as a leaf.
-            isExpandable = childCount > 0;
+            isExpandable = entry->IsExpandable();
             isExpanded = entry->IsExpanded();
             break;
         }

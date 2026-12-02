@@ -841,7 +841,7 @@ void TableViewRowFlattener::RebuildGroupRows()
 
                 // An empty group keeps its header: it stays targetable.
                 const int32_t groupItemCount = static_cast<int32_t>(slice.Items.size());
-                built.push_back(winrt::make<GroupedEntry>(slice.Identity, slice.Key, groupItemCount, isExpanded, slice.Level));
+                built.push_back(winrt::make<GroupedEntry>(slice.Identity, slice.Key, groupItemCount, isExpanded, slice.Level, !slice.IsBottomLevel));
                 if (isExpanded && slice.IsBottomLevel)
                 {
                     built.insert(built.end(), slice.Items.begin(), slice.Items.end());

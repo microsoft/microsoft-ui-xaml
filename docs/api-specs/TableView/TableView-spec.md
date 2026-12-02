@@ -782,7 +782,7 @@ The read-only projection a `GroupHeaderTemplate` binds against. It implements `I
 |---|---|---|
 | `Key` | `Object` | The group key: the value at the `PropertyGroupDescription` path (or `ICollectionViewGroup.Group` for any other grouped view). |
 | `ItemCount` | `Int32` | Number of members in the group. |
-| `IsExpandable` | `Boolean` | `false` when the group cannot expand (for example, it has no members). |
+| `IsExpandable` | `Boolean` | `false` when the group cannot expand: it has no members and no subgroups. |
 | `IsExpanded` | `Boolean` | Current expansion state. |
 | `KeyText` | `String` | Culture-formatted display text for `Key`, computed lazily. |
 | `ItemCountText` | `String` | Culture-formatted display text for `ItemCount`, computed lazily. |

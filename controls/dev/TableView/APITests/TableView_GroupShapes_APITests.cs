@@ -130,6 +130,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a group with no items but explicit subgroups (GroupNames) is expandable, so after CollapseAllGroups it can be expanded again to show its subgroup headers.")]
+        public void VerifyGroupWithOnlyExplicitSubgroupsIsExpandable()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeShapingView(new ObservableCollection<ShapedPerson>(MakeShapedPeople()));
+                var departments = new PropertyGroupDescription("DepartmentName");
+                departments.GroupNames.Add("Legal");
+                var roles = new PropertyGroupDescription("Role");
+                roles.GroupNames.Add("Counsel");
+                cvs.GroupDescriptions.Add(departments);
+                cvs.GroupDescriptions.Add(roles);
+                tableView = CreateBindingTable(cvs.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Legal", GetGroupInfo(tableView, 0).Key, "Precondition: the explicit group comes first.");
+                Verify.AreEqual("Counsel", GetGroupInfo(tableView, 1).Key, "Precondition: its explicit subgroup follows it.");
+                Verify.AreEqual(0, GetGroupInfo(tableView, 0).ItemCount, "Precondition: the explicit group has no items.");
+                tableView.CollapseAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpandable, "A group with subgroup headers is expandable.");
+                tableView.ExpandGroup("Legal");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpanded, "The group expanded.");
+                Verify.AreEqual("Counsel", GetGroupInfo(tableView, 1).Key, "Its subgroup header is shown again.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {
