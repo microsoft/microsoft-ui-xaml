@@ -1,5 +1,24 @@
 ![WinUI hero image](docs/external/images/header.png)
+public record Gift(
+    // ... existing fields
+    int WarrantyDays = 0, // 0 = no warranty
+    string WarrantyNote = ""
+);
 
+// Example:
+new(18, "AirPods 4", "Apple AirPods 4", 599, "RM599", "Machines",
+    new[]{"partner"}, "high", new[]{"birthday"}, new[]{"tech"},
+    WarrantyDays: 365, WarrantyNote: "1 Year Apple Warranty - Keep receipt")WarrantyDays: 365, WarrantyNotepublic record Gift(
+    int Id,
+    string Title,
+    // ... other fields
+    DateTime AddedAt = default
+);
+
+// Example:
+new(18, "AirPods 4", "...", 599, "RM599", "Machines",
+    new[]{"partner"}, "high", new[]{"birthday"}, new[]{"tech"},
+    AddedAt: new DateTime(2026, 11, 28))
 <h1 align="center">
     WinUI
 </h1>
