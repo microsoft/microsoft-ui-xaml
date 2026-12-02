@@ -57,7 +57,7 @@ them from a recorded trace (`.etl`) into a session file. The Launch tab shows
 the launch's milestones, including an app's own (see
 [Launch timeline](#launch-timeline)), the Frames tab its UI-thread ticks and
 the regions of interest in them, the Objects tab its UI elements and
-composition visuals, and the CPU tab its sampled call stacks (see
+composition visuals, and the CPU (Sampled) tab its sampled call stacks (see
 [CPU sampling and symbols](#cpu-sampling-and-symbols)).
 There is no heap capture or instrumented-product
 dependency in the app yet. The profiler UI uses its pinned SDK runtime. It
@@ -1769,6 +1769,139 @@ functions are then named.
 - The notice above the lists says why there are no stacks, that a recording
   has newer samples than those shown, or that the functions are addresses
   until a symbol path names them.
+
+## CPU (Precise) and optional critical path analysis
+
+The **CPU (Precise)** tab analyzes an existing ETL without opening WPA. Select a
+recorded frame or scenario and click **Analyze**. The selected interval's UI
+thread is the ending thread; no busiest-thread guess, arbitrary time range or
+thread override is used. Scenarios reuse the Frames tab's existing regions of
+interest, ending at the next completed tick on their UI thread. This measures
+UI-thread completion, not presentation to the screen. **CPU (Sampled)**
+remains the separate sampled-call-stack view.
+
+The workspace separates **CPU scheduling** and **Critical path** into tabs,
+with a selection inspector alongside them (below them in narrower windows).
+Drag the pane separators, or focus them and use arrow keys, to adjust the
+space. The four time cards show milliseconds and percentage of the selected
+interval. The stack pane starts at 40% of the analysis width and grows when
+the window is maximized; **Pane size** offers balanced/wider presets and a
+reset. **Wrap** fits long function names to the pane without altering copied
+stack frames. Dragging either separator preserves the chosen split as the
+window resizes.
+Clicking a time card filters scheduling to that state. Scheduling can
+be searched by wait reason, PID/TID or function, and ordered chronologically
+or longest-first. Critical-path search retains matching nodes and their
+ancestors in the engine's original causal order; tree children load as they
+are expanded. **Copy** copies the selected row's details and stacks.
+Partial/unavailable evidence remains visible, with full diagnostics in
+**Evidence and scope**. **Focus analysis** hides connection settings and
+recording metadata; entering CPU (Precise) after import enables it automatically.
+Turn it off to restore those controls. Target settings stay collapsed after
+trace import, and empty snapshot history no longer occupies space above the
+analysis.
+
+Public builds use `Microsoft.Windows.EventTracing.Processing.All` and its CPU
+scheduling data source, the data behind WPA's CPU Usage (Precise). The view
+shows Running, Ready, Waiting and Unknown time, scheduling intervals, and
+switch-in/readying stacks when recorded. Unknown gaps are not called waiting.
+For off-CPU intervals, the switch-in stack belongs to the following dispatch,
+not the beginning of the wait. These are not sampled executing stacks.
+Only the selected scheduling stacks are named using the profiler's existing
+cancellable symbol resolver, matched by recorded PDB identity or a verified
+original image. The tracing SDK's uncancellable whole-trace symbol loader is
+not used. Missing symbols retain image/RVA frames without altering CPU times.
+
+### Persistence and the existing recording budget
+
+| Data | SQLite persistence |
+| --- | --- |
+| Raw target events, object/frame/graphics indexes and session/ETL provenance | Existing session tables, retained within the configured budget |
+| Sampled CPU observations | Existing `.sqlite.cpu` sidecar's `CpuSamples`, retained by the existing recording-budget policy |
+| Sampled call stacks and symbols | Existing `.sqlite.cpu` sidecar's deduplicated `CallStacks`, `CodeAddresses`, `Modules`; resolved function names in `CodeAddresses.Function` |
+| Frame/scenario choices for CPU (Precise) | Read from existing `Frames` and the `InterestingRows` view; no new catalog/result copy |
+| CPU Precise scheduling intervals, switch-in/readying stacks and CPA dependency graph | **Not persisted**; computed on demand from the original ETL and held only in analysis memory |
+| Original ETL, PDB files and symbol caches | External files, not embedded in SQLite |
+
+Analyzing an interval does not append a scheduling timeline or CPA graph to
+either database. This feature does not change the existing 500 MB default,
+retention or checkpointing policy. Switching recordings clears the in-memory result; reopening
+a saved session needs its original ETL for another analysis. CPU sample
+trimming prunes unused stack nodes and code addresses. Kept SQLite frame
+boundaries can still be used to analyze the full original ETL, independently
+of which sampled CPU rows remain in the rolling database.
+
+The original ETL must still exist and contain context-switch events,
+ready-thread events and process/thread identity. Lost events, absent readiness
+evidence and scheduling gaps are explicitly partial or unavailable. The
+intersection of conflicting native scheduling observations is reported as
+Unknown with a partial-result note, without discarding uncontested coverage.
+The interval's raw QPC boundaries are converted using the original trace clock;
+the SQLite recording's time zero is not assumed to be the ETL's time zero.
+Incomplete intervals and imports still being written cannot be analyzed.
+Live recordings do not retain an ETL and are not supported here.
+
+The same analysis is available from the CLI:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --json
+# Use an ID from the catalog returned above.
+dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --interval frame:12 --json
+dotnet run --project .\WinUIProfiler.Cli -- latency imported.sqlite --interval scenario:35 --json
+```
+
+Without `--interval`, the command lists frames/scenarios and their ending UI
+threads. ETL input is imported through the existing trace reader into a
+temporary session, including its `.sqlite.cpu` sidecar and SQLite journals,
+that is removed when the command finishes; the catalog's
+`SessionPath` is not a persistent recording. SQLite input reads its saved ETL
+provenance and needs no `--pid`. `--markers` applies only to ETL imports.
+`--symbol-path` uses the existing WPA-style explicit symbol-path rules.
+Analysis times are milliseconds relative to the selected interval.
+Exit codes are 0 for available/partial analysis, 2 for invalid options, 3 for
+an error or unavailable CPU scheduling data, and 4 for cancellation.
+The existing `latency` CLI command and result contracts are retained for
+compatibility; only the user-facing tab names changed.
+
+CPA uses an optional approved **private adapter**, not a public reimplementation.
+Community builds neither reference nor restore that adapter. Their result
+explicitly says CPA is unavailable while retaining CPU Precise. For an
+internal build, supply the private project's path and its approved restore
+configuration:
+
+```powershell
+dotnet build .\WinUIProfiler.Cli -p:ProfilerInternalBuild=true `
+    "-p:ProfilerCriticalPathProject=C:\private\WinUIProfiler.CriticalPath.csproj" `
+    "-p:ProfilerCoreProject=$PWD\WinUIProfiler.Core\WinUIProfiler.Core.csproj" `
+    "-p:RestoreConfigFile=C:\private\NuGet.Config"
+```
+
+The App uses the same properties. The adapter assembly
+`WinUIProfiler.CriticalPath` supplies `WinUIProfiler.CriticalPath.Backend`
+implementing `ICriticalPathBackend`, including its worker/runtime payload.
+Internal output and intermediate/lock files are isolated under `bin\internal`
+and `obj\internal`, so they cannot contaminate a community build's payload or
+checked-in package locks. Its engine needs a suitable complete trace, including
+DPC/ISR data, and reports missing prerequisites rather than inventing a path.
+The private adapter runs its native toolkit in a separate self-contained worker
+process to avoid mixing public and internal native DLLs. The worker/runtime
+payload is staged under `cpa-worker`; no separate .NET installation is required
+to run it. CPA preserves the
+engine's dependency hierarchy and cross-process evidence; inclusive parent
+durations must not be added to their children's.
+
+Focused and native scheduling checks:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --latency-tests
+dotnet run --project .\WinUIProfiler.Tests -- --latency-trace-tests `
+    ..\..\dxaml\test\resources\res\AppAnalysis\UIThreadUtilizationRuleFired.etl 5720
+# A scheduling trace with image/PDB identities also supports the stalled-server cancellation regression.
+dotnet run --project .\WinUIProfiler.Tests -- --latency-symbol-cancel-test trace.etl 1234
+```
+
+Build the App from a short checkout path. Its packaged legacy XAML compiler
+can report WMC1006 for existing reference DLLs whose paths exceed 260 characters.
 
 ## Copilot plugin
 
