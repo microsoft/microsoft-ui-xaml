@@ -238,7 +238,7 @@ namespace DirectUI
         _Check_return_ HRESULT SetIsLive(bool* pIsLive, _In_opt_ wf::IReference<bool>* pValue);
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT OnLiveShapingChanged();
-        _Check_return_ HRESULT RebuildLiveShapingItems();
+        _Check_return_ HRESULT RebuildLiveShapingItems(UINT64 evaluatedChangeSerial = static_cast<UINT64>(-1));
         _Check_return_ HRESULT CreateLiveShapingItem(_In_ const LiveShapingState& state, UINT sourceIndex, _Out_ std::unique_ptr<LiveShapingItem>* pItem);
         _Check_return_ HRESULT UpdateLiveShapingItems(wfc::CollectionChange change, UINT index);
         static void DisconnectLiveShapingItems(_In_ LiveShapingState& state);
@@ -383,6 +383,8 @@ namespace DirectUI
         ctl::ComPtr<wfc::IObservableVector<HSTRING>> m_spLiveFilteringProperties;
         ctl::ComPtr<wfc::IObservableVector<HSTRING>> m_spLiveGroupingProperties;
         std::shared_ptr<LiveShapingState> m_spLiveShaping;
+        // Counts the live property changes, so a recompute keeps the changes made after it read the items.
+        UINT64 m_liveChangeSerial = 0;
         bool m_isApplyingLiveShaping = false;
     };
 }

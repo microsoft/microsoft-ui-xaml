@@ -591,6 +591,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     const UINT sourceChangeCount = m_sourceListChangeCount;
     // Refresh() is how an app resyncs after changing its items without a notification: read every item again.
     const bool isSourceReread = std::exchange(m_isSourceRereadRequested, false);
+    const UINT64 liveChangeSerial = m_liveChangeSerial;
     UINT size = 0;
 
     IFC_RETURN(spSort->comparer.Initialize(m_tpSortDescriptions.Get(), m_tpCustomSort.Get(), m_culture.Get(), spSort->references));
@@ -752,7 +753,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         spRoot->PresentSubgroups(static_cast<InternalList*>(m_tpInternalList.Get()));
     }
 
-    IFC_RETURN(RebuildLiveShapingItems());
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial));
 
     bool isUnchanged = isSkippedWhenUnchanged && !spRoot && !m_spGroupRoot && m_areSourceIndicesValid && outputSourceIndices == m_sourceIndices;
     for (UINT i = 0; isUnchanged && i < outputItems.size(); ++i)

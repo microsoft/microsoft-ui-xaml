@@ -264,6 +264,8 @@ struct VectorCollectionView::LiveShapingItem
 {
     std::vector<std::unique_ptr<LivePropertyObserver>> observers;
     UINT dirtyFlags = 0;
+    // m_liveChangeSerial when dirtyFlags last changed.
+    UINT64 dirtySerial = 0;
     // The source item's identity, kept alive by the observers' listeners (none: the item is not compared).
     IUnknown* pIdentity = nullptr;
 };
@@ -581,7 +583,7 @@ _Check_return_ HRESULT VectorCollectionView::OnLiveShapingChanged()
 
 // The properties to observe (WPF: LiveShapingList.SetLiveShapingProperties). Sorting and grouping default to
 // the SortDescriptions' and GroupDescriptions' properties; filtering observes only what it is told to.
-_Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems()
+_Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 evaluatedChangeSerial)
 {
     std::vector<LivePath> paths;
     UINT size = 0;
@@ -684,17 +686,31 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems()
         return S_OK;
     };
 
-    // The same paths over the same items: the observers stay, and the refresh this follows placed every item.
+    // The same paths over the same items: the observers stay, and the refresh this follows placed every item, except
+    // those whose live properties app code it ran (a Filter) changed after it read them: they stay dirty.
     bool isReused = false;
     IFC_RETURN(canReuse(&isReused));
     if (isReused)
     {
+        m_spLiveShaping->sortDirtyCount = 0;
         for (auto& spItem : m_spLiveShaping->items)
         {
-            spItem->dirtyFlags = 0;
+            if (spItem->dirtySerial <= evaluatedChangeSerial)
+            {
+                spItem->dirtyFlags = 0;
+            }
+            else if (spItem->dirtyFlags & LiveShapingFlag_Sorting)
+            {
+                ++m_spLiveShaping->sortDirtyCount;
+            }
         }
-        m_spLiveShaping->sortDirtyCount = 0;
         return S_OK;
+    }
+
+    // New observers miss a change made while the refresh ran: it runs again.
+    if (m_liveChangeSerial > evaluatedChangeSerial)
+    {
+        m_isRecomputePending = true;
     }
 
     ClearLiveShapingItems();
@@ -905,6 +921,7 @@ _Check_return_ HRESULT VectorCollectionView::OnLivePropertyChanged(_In_ LiveProp
         ++spState->sortDirtyCount;
     }
     pItem->dirtyFlags |= pObserver->ChangedFlags();
+    pItem->dirtySerial = ++m_liveChangeSerial;
 
     if (!spState->isRestoreQueued && m_deferRefreshLevel == 0)
     {

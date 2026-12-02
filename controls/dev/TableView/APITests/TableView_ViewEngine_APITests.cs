@@ -648,6 +648,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a live sort key that a Filter changes during a Refresh, after the Refresh read it, is restored: the item is moved to its place at the next live restore.")]
+        public void VerifyLiveKeyChangedByFilterDuringRefreshIsRestored()
+        {
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = MakeEngineRows(); // Kai Ada Lin Bo Eve
+                var cvs = new CollectionViewSource { Source = rows, IsLiveSortingRequested = true };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var isArmed = false;
+                var shaping = (ICollectionViewShaping)view;
+                shaping.Filter = item =>
+                {
+                    if (isArmed && ((EngineRow)item).Name == "Eve")
+                    {
+                        isArmed = false;
+                        rows[0].Score = 50; // Kai, read before Eve
+                    }
+                    return true;
+                };
+                Verify.AreEqual("Ada Lin Eve Kai Bo", EngineNames(view), "Precondition.");
+                isArmed = true;
+                shaping.Refresh();
+                Verify.IsFalse(isArmed, "The filter changed Kai's score during the refresh.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("Ada Lin Eve Bo Kai", EngineNames(view), "Kai was moved by its new score."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Reset handler that moves the currency to an item (MoveCurrentTo) is respected, as in WPF, while one that moves it before the first item (a synchronized Selector clearing) gets the followed item back.")]
         public void VerifyResetHandlerCurrencyMoveSticks()
         {
