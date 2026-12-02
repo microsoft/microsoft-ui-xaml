@@ -459,6 +459,8 @@ namespace
         cache.density.hasRowMinHeight = false;
         cache.density.hasRowFocusVisualMargin = false;
         cache.density.hasSelectionIndicatorMargin = false;
+        cache.density.hasGroupHeaderFocusVisualMargin = false;
+        cache.density.hasGroupHeaderInteractionMargin = false;
         cache.density.hasCellPadding = false;
         cache.density.hasHeaderCellPadding = false;
         cache.density.hasGroupHeaderMinHeight = false;
@@ -2699,6 +2701,25 @@ double TableView::GetDensityGroupHeaderMinHeight()
     auto& metrics = GetTableViewResourceCache(this).density;
     return GetDensityResource(*this, L"TableViewGroupHeaderMinHeight", metrics.hasGroupHeaderMinHeight,
         metrics.groupHeaderMinHeight, TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
+}
+
+winrt::Thickness TableView::GetDensityGroupHeaderFocusVisualMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewGroupHeaderFocusVisualMargin",
+        metrics.hasGroupHeaderFocusVisualMargin, metrics.groupHeaderFocusVisualMargin,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+}
+
+winrt::Thickness TableView::GetDensityGroupHeaderInteractionMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    auto fallback = TableViewDetails::GetDensityFallbackMetrics(Density()).selectionIndicatorMargin;
+    fallback.Left = fallback.Right = 1;
+    return GetDensityResource(*this, L"TableViewGroupHeaderInteractionMargin",
+        metrics.hasGroupHeaderInteractionMargin, metrics.groupHeaderInteractionMargin, fallback, false,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
 }
 
 winrt::Style TableView::GetGroupHeaderStyle(winrt::TableViewGroupHeader const& header)

@@ -203,6 +203,9 @@ An app's local value, binding, or row-style setter for `FocusVisualMargin` takes
 With layout rounding enabled, selection-indicator top and bottom insets are individually
 snapped to the current display's pixel grid so equal resource values retain equal rendered gaps.
 The row backplate shares these snapped bounds; content placement and native focus are unchanged.
+Section headers use `TableViewGroupHeaderFocusVisualMargin[Small]` with the same vertical focus
+outsets and `TableViewGroupHeaderInteractionMargin[Small]` with the same vertical insets, but
+1px horizontal insets. Their local, bound, and styled focus-margin overrides also take precedence.
 
 Padding metrics require finite, non-negative edges. Invalid padding resource
 overrides emit a diagnostic and use the matching density's defaults. App-set
@@ -796,11 +799,16 @@ replacing that template gives the app responsibility for those parts.
 | `IsExpandable` | `Boolean` DP | Whether this header can expand. |
 | `ToggleRequested` | event (`TableViewGroupHeaderToggleRequestedEventArgs`) | Raised when the band is activated. The args carry `GroupKey`, so a handler that re-enters and mutates the header still sees the key that was actually activated. |
 
-Template parts. Code looks up `PART_ContentPresenter`, `PART_ExpanderGutter` and `PART_GridLineBorder`, and degrades without any of them. The default visual states, however, target `PART_Root`, `PART_ContentPresenter` and `PART_ExpanderIcon` by name, so a template that keeps those state definitions must declare all three:
+Template parts. Code uses the optional backplate, content, expander, and separator parts listed
+below, and degrades when they are omitted. The default visual states, however, target
+`PART_Root`, `PART_ContentPresenter` and `PART_ExpanderIcon` by name, so a template that keeps
+those state definitions must declare all three:
 
 | Part | Type | Purpose |
 |---|---|---|
-| `PART_Root` | `Border` | The band. `CommonStates` sets its independent `Background` and interaction `BorderBrush` for `PointerOver` and `Pressed`. |
+| `PART_Root` | `Border` | The section backplate, with density-aware, pixel-snapped vertical interaction insets. `CommonStates` sets its independent `Background` and interaction `BorderBrush` for `PointerOver` and `Pressed`. |
+| `PART_RowChrome` | `Grid` | Optional native-focus target. The default template places it in the content slot above the always-reserved 1px separator strip. |
+| `PART_ContentHost` | `Border` | Optional content slot, with the control's density minimum height and horizontal padding. |
 | `PART_ContentPresenter` | `ContentPresenter` | The app-customizable content region, showing `ContentTemplate` over the `TableViewGroupInfo`. `CommonStates` sets its `Foreground` and `HighContrastAdjustment`. |
 | `PART_ExpanderGutter` | `Border` | Optional. Reserves the chevron column so header content stays aligned with the rows below. It keeps its width when the chevron hides. Elements inside it are left out of the header's UIA children, since `ExpandCollapse` already reports the chevron's state. |
 | `PART_ExpanderIcon` | `FontIcon` | Glyph driven by `ExpansionStates`, not by code; hidden by `NotExpandable`; recoloured by `CommonStates`. |
@@ -810,8 +818,12 @@ Visual states: `CommonStates` (`Normal`/`PointerOver`/`Pressed`/`Disabled`), `Ex
 
 The **whole band** is the toggle target, matching `ListView` and `TreeView`, rather than a nested button inside it — one interactive element, one automation story.
 
-`TableViewGroupHeaderInteractionMargin` (`0,2,0,2`) insets only the hover/pressed plate.
-Normal/disabled restore the resting plate; the whole band remains the hit target.
+`TableViewGroupHeaderInteractionMargin` (`1,2,1,2`), or its `Small` override
+(`1,1,1,1`) in Compact, supplies the backplate inset. Its vertical edges are individually
+pixel-snapped when layout rounding is enabled. Normal/disabled restore the resting brushes;
+the whole band remains the hit target. Like body rows, sections reserve a separate 1px
+separator strip at every density, including when gridlines are hidden. The density minimum
+applies to the content slot; separators no longer offset text padding or the chevron.
 
 ### Header plate brush customization
 
@@ -1431,10 +1443,11 @@ Selected fills reserve the outline's 1px stroke; unselected fills reach its oute
 The selection outline uses a `3,2,3,2` inset (`TableViewSelectionIndicatorMargin`),
 or `3,1,3,1` in Compact (`TableViewSelectionIndicatorMarginSmall`), and remains
 separate from native keyboard focus.
-`TableViewFocusVisualMargin` controls column and section headers,
-`TableViewRowFocusVisualMargin` controls rows and their generated cells. Their values are
-`0` and `0,-1,0,-1`, respectively, in Light/Dark and High Contrast. Compact rows and cells
-use `TableViewRowFocusVisualMarginSmall` at `0,-2,0,-2` instead.
+`TableViewFocusVisualMargin` controls column headers and remains `0`.
+`TableViewRowFocusVisualMargin` controls rows and their generated cells, and
+`TableViewGroupHeaderFocusVisualMargin` controls section headers. Both default to
+`0,-1,0,-1` in Light/Dark and High Contrast; their `Small` overrides use `0,-2,0,-2`
+in Compact.
 Generated cell focus margins additionally account for vertical `TableViewRow.Padding`,
 including layout rounding, to cover the same vertical area as row focus. Body separators
 do not offset cell text, hierarchy chevrons, or cell focus margins.

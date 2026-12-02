@@ -4,8 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
-    <Thickness x:Key="TableViewGroupHeaderInteractionMargin">0,2,0,2</Thickness>
-
     <!-- TabularControlsResources is required to supply TabularSurface* brushes for all themes. -->
 
     <!-- TableView default style. Header cells stack horizontally (one per
@@ -626,7 +624,7 @@
              handles Enter/Space (toggle) and Right/Left (expand/collapse), matching TreeViewItem. -->
         <Setter Property="IsTabStop" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
-        <Setter Property="FocusVisualMargin" Value="{ThemeResource TableViewFocusVisualMargin}" />
+        <Setter Property="FocusVisualMargin" Value="{ThemeResource TableViewGroupHeaderFocusVisualMargin}" />
         <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="ContentTemplate" Value="{StaticResource TableViewDefaultGroupHeaderContentTemplate}" />
         <Setter Property="Template">
@@ -640,7 +638,6 @@
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceGroupHeaderBackgroundPointerOverBrush}" />
-                                        <Setter Target="PART_Root.Margin" Value="{ThemeResource TableViewGroupHeaderInteractionMargin}" />
                                         <Setter Target="PART_Root.BorderBrush" Value="{ThemeResource TabularSurfaceGroupHeaderInteractionBorderPointerOverBrush}" />
                                         <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundPointerOverBrush}" />
                                         <Setter Target="PART_ExpanderIcon.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundPointerOverBrush}" />
@@ -651,7 +648,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceGroupHeaderBackgroundPressedBrush}" />
-                                        <Setter Target="PART_Root.Margin" Value="{ThemeResource TableViewGroupHeaderInteractionMargin}" />
                                         <Setter Target="PART_Root.BorderBrush" Value="{ThemeResource TabularSurfaceGroupHeaderInteractionBorderPressedBrush}" />
                                         <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundPressedBrush}" />
                                         <Setter Target="PART_ExpanderIcon.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundPressedBrush}" />
@@ -692,6 +688,11 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
 
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="1" />
+                        </Grid.RowDefinitions>
+
                         <Grid x:Name="PART_RowChrome"
                               CornerRadius="{TemplateBinding CornerRadius}"
                               Control.IsTemplateFocusTarget="True"
@@ -704,7 +705,8 @@
                                     BorderThickness="{ThemeResource TableViewHeaderInteractionBorderThickness}"
                                     CornerRadius="{TemplateBinding CornerRadius}" />
                         </Grid>
-                        <Border x:Name="PART_ContentHost">
+                        <Border x:Name="PART_ContentHost"
+                                MinHeight="{TemplateBinding MinHeight}">
                         <Grid ColumnSpacing="{ThemeResource TableViewGroupExpanderSpacing}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -736,7 +738,7 @@
                         </Grid>
                         </Border>
                         <Border x:Name="PART_GridLineBorder"
-                                Grid.Row="0"
+                                Grid.Row="1"
                                 Grid.Column="0"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"

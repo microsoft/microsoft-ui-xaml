@@ -2415,13 +2415,8 @@ void TableViewRow::RefreshGridLines()
 
     if (auto const indicator = m_selectionIndicator.get())
     {
-        auto margin = winrt::get_self<TableView>(owner)->GetDensitySelectionIndicatorMargin();
-        if (indicator.UseLayoutRounding())
-        {
-            // Snap each inset before layout rounds the total margin, keeping equal gaps equal.
-            margin.Top = TableViewDetails::RoundLayoutValue(indicator, margin.Top);
-            margin.Bottom = TableViewDetails::RoundLayoutValue(indicator, margin.Bottom);
-        }
+        auto const margin = TableViewDetails::RoundVerticalInsets(indicator,
+            winrt::get_self<TableView>(owner)->GetDensitySelectionIndicatorMargin());
         if (indicator.Margin() != margin)
         {
             indicator.Margin(margin);

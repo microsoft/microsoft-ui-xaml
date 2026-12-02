@@ -183,6 +183,10 @@ struct TableViewResourceCache
         double groupHeaderMinHeight{};
         bool hasGroupHeaderPadding{ false };
         winrt::Thickness groupHeaderPadding{};
+        bool hasGroupHeaderFocusVisualMargin{ false };
+        winrt::Thickness groupHeaderFocusVisualMargin{};
+        bool hasGroupHeaderInteractionMargin{ false };
+        winrt::Thickness groupHeaderInteractionMargin{};
     };
     DensityInfo density{};
 
@@ -275,6 +279,8 @@ public:
     double GetDensityRowMinHeight();
     winrt::Thickness GetDensityRowFocusVisualMargin();
     winrt::Thickness GetDensitySelectionIndicatorMargin();
+    winrt::Thickness GetDensityGroupHeaderFocusVisualMargin();
+    winrt::Thickness GetDensityGroupHeaderInteractionMargin();
     winrt::Thickness GetDensityCellPadding();
     winrt::Thickness GetDensityHeaderCellPadding();
     double GetDensityGroupHeaderMinHeight();
