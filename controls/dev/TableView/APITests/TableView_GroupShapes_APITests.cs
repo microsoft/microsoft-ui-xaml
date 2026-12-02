@@ -54,6 +54,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "only the collapsed group's row is hidden");
             });
         }
+        [TestMethod]
+        [TestProperty("Description", "Verifies the group of items whose group value is null has a null Key, on its header and in GroupCollapsed, and CollapseGroup(null) addresses it.")]
+        public void VerifyNullGroupValueIsANullKey()
+        {
+            TableView tableView = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new ObservableCollection<ShapedPerson>(MakeShapedPeople()) { new ShapedPerson("Kai", null, "Legal") };
+                tableView = CreateBindingTable(MakeShapingView(items, groupPath: "Role").View);
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(4, GroupHeaderCount(tableView), "Precondition: one header per role and one for the null role.");
+                Verify.IsNull(GetGroupInfo(tableView, 3).Key, "The null role's header has a null Key.");
+                tableView.CollapseGroup(null);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, collapsed.Count, "CollapseGroup(null) collapsed one group.");
+                Verify.IsNull(collapsed.FirstOrDefault(), "GroupCollapsed reports the null key.");
+                Verify.IsFalse(GetProjectedItems(tableView).OfType<ShapedPerson>().Any(person => person.Name == "Kai"), "The null role's row is hidden.");
+            });
+        }
     }
 
     internal sealed class RatedPerson

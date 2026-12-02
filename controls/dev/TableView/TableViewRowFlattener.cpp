@@ -61,10 +61,8 @@ namespace
             {
                 if (auto const property = provider.GetCustomProperty(L"Key"); property && property.CanRead())
                 {
-                    if (auto value = property.GetValue(key))
-                    {
-                        return value;
-                    }
+                    // A null key (items whose group value is null) is the key, not a missing one.
+                    return property.GetValue(key);
                 }
             }
             catch (...)
