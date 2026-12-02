@@ -466,8 +466,11 @@ void InkCanvas::AttachToVisualLink()
     // Fork on the compositor engine (IsSystemCompositor detects it via GetForSystemEngine). Each path creates the
     // ink root on one device, hands DirectInk that same device, and commits it only through that device's
     // InkCommitScheduler:
-    //   system: XAML's own composition device (AttachToSystemCompositorOnXamlDevice), as UWP does. Falls back to
-    //           the splice, then to the lifted path, if the runtime does not expose what it needs.
+    //   system: XAML's own composition device (AttachToSystemCompositorOnXamlDevice), as UWP does. Fallbacks, each
+    //           tried only when the previous path throws: the splice (private device under a MUC visual through
+    //           IExpCompositorInterop2), used if the runtime does not expose the system twins of XAML's compositor
+    //           and visuals or DirectInk rejects XAML's device in the synchronous bind; then the lifted path, which
+    //           also works on a system-backed compositor.
     //   lifted: the private dcomp.dll device bridged in through ContentExternalOutputLink.
     const bool isSystemCompositor = IsSystemCompositor();
 
@@ -479,27 +482,15 @@ void InkCanvas::AttachToVisualLink()
 
     // Runs one attach path; on failure undoes the partial attach (restoring the host identity, which
     // DetachFromVisualLink clears) so the caller can try the next path.
-    auto tryAttach = [&](void (InkCanvas::*attach)(), wchar_t const* name) -> bool
+    auto tryAttach = [&](void (InkCanvas::*attach)()) -> bool
         {
             try
             {
                 (this->*attach)();
-                wchar_t message[128];
-                swprintf_s(message, L"InkCanvas: ink attached on the %s path.\n", name);
-                OutputDebugStringW(message);
                 return true;
             }
             catch (winrt::hresult_error const& e)
             {
-                wchar_t message[512];
-                swprintf_s(
-                    message,
-                    L"InkCanvas: %s attach failed (hr=0x%08X: %s); trying the next path.\n",
-                    name,
-                    static_cast<unsigned int>(e.code()),
-                    e.message().c_str());
-                OutputDebugStringW(message);
-
                 InkTelemetry::ReportError(
                     InkTelemetry::ErrorCategory::Initialization,
                     InkTelemetry::Operation::AttachToCompositor,
@@ -515,8 +506,8 @@ void InkCanvas::AttachToVisualLink()
 
     if (isSystemCompositor)
     {
-        if (tryAttach(&InkCanvas::AttachToSystemCompositorOnXamlDevice, L"system XAML-device") ||
-            tryAttach(&InkCanvas::AttachToSystemCompositorSplice, L"system splice"))
+        if (tryAttach(&InkCanvas::AttachToSystemCompositorOnXamlDevice) ||
+            tryAttach(&InkCanvas::AttachToSystemCompositorSplice))
         {
             return;
         }
@@ -525,7 +516,6 @@ void InkCanvas::AttachToVisualLink()
     }
 
     AttachToLiftedCompositor();
-    OutputDebugStringW(L"InkCanvas: ink attached on the lifted path.\n");
 }
 
 std::shared_ptr<InkCommitScheduler> InkCanvas::EnsurePrivateDeviceCommitScheduler()
@@ -739,8 +729,9 @@ void InkCanvas::DetachFromVisualLink()
         {
             winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->UnbindRootVisual();
         }
-        catch (...)
+        catch (winrt::hresult_error const&)
         {
+            // QueueWorkItem fails once the ink host has shut down; there is no ink thread left to unbind on.
         }
     }
 

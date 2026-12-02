@@ -81,8 +81,11 @@ public:
 
     HostDevice GetHostDevice() const noexcept { return m_hostDevice; }
 
-    // The device that hosts the ink root visual. DirectInk is handed this same device in SetRootVisual, so
-    // the batch ids it polls belong to the device this scheduler commits.
+    // The device that hosts the ink root visual. IDCompositionDevice2 is the interface both host devices share: XAML's
+    // system device and the DCompositionCreateDevice3 desktop device. It creates the IDCompositionVisual2 root DirectInk
+    // requires and provides Commit; DirectInk QIs it for IDCompositionDesktopDevicePartner3 itself.
+    // DirectInk is handed this same device in SetRootVisual, so the batch ids it polls belong to the device this
+    // scheduler commits.
     IDCompositionDevice2* Device() const noexcept { return m_device.get(); }
 
     // A custom-dry commit request from DirectInk (OnCommitRequested). Any thread.
@@ -98,13 +101,13 @@ public:
     // still pending and stops watching frames. Later requests commit directly.
     void Close() noexcept;
 
-    // Private: use Create.
+private:
+    // Use Create: the scheduler must be owned by a shared_ptr (shared_from_this, weak frame-event handlers).
     InkCommitScheduler(
         HostDevice hostDevice,
         winrt::com_ptr<IDCompositionDevice2> const& device,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
 
-private:
     enum class Phase
     {
         Idle,
@@ -122,7 +125,7 @@ private:
     void OnRendering() noexcept;
     void OnRendered() noexcept;
     void OnXamlFrameDone(uint64_t coveredRequests, bool xamlCommitted) noexcept;
-    void OnCompositorCommitCompleted(uint64_t coveredRequests) noexcept;
+    void OnCompositorCommitCompleted(uint64_t generation, uint64_t coveredRequests) noexcept;
     void CommitNow() noexcept;
     void FinishWait() noexcept;
     void RestartWatchdog() noexcept;
@@ -149,6 +152,8 @@ private:
     uint64_t m_requestsAtRendering{ 0 };
     bool m_renderingWithoutRendered{ false };
     uint32_t m_restarts{ 0 };
+    // Identifies the current WaitingForCompositorCommit wait, so a stale RequestCommitAsync completion is ignored.
+    uint64_t m_waitGeneration{ 0 };
     winrt::event_token m_renderingToken{};
     winrt::event_token m_renderedToken{};
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_watchdog{ nullptr };

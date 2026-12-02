@@ -7,6 +7,7 @@
 #include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <algorithm>
+#include <utility>
 
 namespace
 {
@@ -38,13 +39,6 @@ namespace
     private:
         const std::shared_ptr<InkCommitScheduler> m_scheduler;
     };
-
-    void TraceFailure(wchar_t const* what, HRESULT hr) noexcept
-    {
-        wchar_t message[160];
-        swprintf_s(message, L"InkCommitScheduler: %s failed (hr=0x%08X).\n", what, static_cast<unsigned int>(hr));
-        OutputDebugStringW(message);
-    }
 }
 
 std::shared_ptr<InkCommitScheduler> InkCommitScheduler::Create(
@@ -52,7 +46,8 @@ std::shared_ptr<InkCommitScheduler> InkCommitScheduler::Create(
     winrt::com_ptr<IDCompositionDevice2> const& device,
     winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
 {
-    return std::make_shared<InkCommitScheduler>(hostDevice, device, uiDispatcher);
+    // The constructor is private, so make_shared cannot reach it.
+    return std::shared_ptr<InkCommitScheduler>(new InkCommitScheduler(hostDevice, device, uiDispatcher));
 }
 
 InkCommitScheduler::InkCommitScheduler(
@@ -95,16 +90,7 @@ void InkCommitScheduler::RequestStructuralCommit() noexcept
         return;
     }
 
-    bool onUiThread = false;
-    try
-    {
-        onUiThread = m_uiDispatcher.HasThreadAccess();
-    }
-    catch (...)
-    {
-    }
-
-    if (onUiThread)
+    if (m_uiDispatcher.HasThreadAccess())
     {
         ProcessRequests();
     }
@@ -122,19 +108,12 @@ void InkCommitScheduler::PostToUiThread() noexcept
         return;
     }
 
-    bool queued = false;
-    try
-    {
-        queued = m_uiDispatcher.TryEnqueue([self = shared_from_this()]()
-            {
-                self->m_postQueued.store(false);
-                self->ProcessRequests();
-            });
-    }
-    catch (...)
-    {
-    }
-
+    // TryEnqueue returns false (it does not throw) once the dispatcher is shutting down.
+    const bool queued = m_uiDispatcher.TryEnqueue([self = shared_from_this()]()
+        {
+            self->m_postQueued.store(false);
+            self->ProcessRequests();
+        });
     if (!queued)
     {
         // The UI thread is shutting down: there is no XAML frame left to synchronize with.
@@ -215,9 +194,10 @@ void InkCommitScheduler::HookFrameEvents() noexcept
                 });
         }
     }
-    catch (...)
+    catch (winrt::hresult_error const&)
     {
-        TraceFailure(L"subscribing to XAML frame events", winrt::to_hresult());
+        // CompositionTarget fails once XAML has shut down on this thread (CheckActivationAllowed). There will be no
+        // XAML frame, so commit now rather than leave DirectInk waiting.
         CommitNow();
         FinishWait();
     }
@@ -226,27 +206,23 @@ void InkCommitScheduler::HookFrameEvents() noexcept
 void InkCommitScheduler::UnhookFrameEvents() noexcept
 {
     using winrt::Microsoft::UI::Xaml::Media::CompositionTarget;
-    if (m_renderingToken)
+    const auto renderingToken = std::exchange(m_renderingToken, {});
+    const auto renderedToken = std::exchange(m_renderedToken, {});
+    try
     {
-        try
+        if (renderingToken)
         {
-            CompositionTarget::Rendering(m_renderingToken);
+            CompositionTarget::Rendering(renderingToken);
         }
-        catch (...)
+        if (renderedToken)
         {
+            CompositionTarget::Rendered(renderedToken);
         }
-        m_renderingToken = {};
     }
-    if (m_renderedToken)
+    catch (winrt::hresult_error const&)
     {
-        try
-        {
-            CompositionTarget::Rendered(m_renderedToken);
-        }
-        catch (...)
-        {
-        }
-        m_renderedToken = {};
+        // Close can run after XAML has shut down on this thread, when the last canvas is released during app exit.
+        // CompositionTarget then fails (CheckActivationAllowed) and the handlers are already gone with XAML.
     }
 }
 
@@ -317,50 +293,49 @@ void InkCommitScheduler::OnXamlFrameDone(uint64_t coveredRequests, bool xamlComm
     // it. Wait for a lifted compositor commit to complete before committing the ink device. Stop forcing ticks.
     UnhookFrameEvents();
     m_phase = Phase::WaitingForCompositorCommit;
+    // A completion that arrives after this wait has ended (watchdog, Close) must not act on a later wait.
+    const uint64_t generation = ++m_waitGeneration;
     RestartWatchdog();
 
+    winrt::Windows::Foundation::IAsyncAction commit{ nullptr };
     try
     {
-        std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
-        auto commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
-        // Completed may run on any thread; return to the UI thread before touching state.
-        commit.Completed([weakThis, coveredRequests](auto const&, auto const&)
-            {
-                auto self = weakThis.lock();
-                if (!self)
-                {
-                    return;
-                }
-                bool queued = false;
-                try
-                {
-                    queued = self->m_uiDispatcher.TryEnqueue([self, coveredRequests]()
-                        {
-                            self->OnCompositorCommitCompleted(coveredRequests);
-                        });
-                }
-                catch (...)
-                {
-                }
-                if (!queued)
-                {
-                    self->CommitDirectly();
-                }
-            });
+        commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
     }
-    catch (...)
+    catch (winrt::hresult_error const&)
     {
-        TraceFailure(L"Compositor.RequestCommitAsync", winrt::to_hresult());
-        OnCompositorCommitCompleted(coveredRequests);
+        // The compositor is closed (XAML is shutting down on this thread): nothing more will be presented.
+        OnCompositorCommitCompleted(generation, coveredRequests);
+        return;
     }
+
+    // Completed may run on any thread; return to the UI thread before touching state.
+    std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
+    commit.Completed([weakThis, generation, coveredRequests](auto const&, auto const&)
+        {
+            auto self = weakThis.lock();
+            if (!self)
+            {
+                return;
+            }
+            const bool queued = self->m_uiDispatcher.TryEnqueue([self, generation, coveredRequests]()
+                {
+                    self->OnCompositorCommitCompleted(generation, coveredRequests);
+                });
+            if (!queued)
+            {
+                self->CommitDirectly();
+            }
+        });
 }
 
 // UI thread. PrivateDevice only.
-void InkCommitScheduler::OnCompositorCommitCompleted(uint64_t coveredRequests) noexcept
+void InkCommitScheduler::OnCompositorCommitCompleted(uint64_t generation, uint64_t coveredRequests) noexcept
 {
-    if (m_phase != Phase::WaitingForCompositorCommit)
+    if (m_phase != Phase::WaitingForCompositorCommit || generation != m_waitGeneration)
     {
-        // The watchdog or Close already committed.
+        // The wait this completion belongs to already ended (the watchdog or Close committed), possibly followed by
+        // a newer wait whose own RequestCommitAsync has not completed yet.
         return;
     }
 
@@ -383,12 +358,8 @@ void InkCommitScheduler::CommitNow() noexcept
     // Read before committing: every request made so far has already edited the device, so this commit covers it.
     const uint64_t requests = m_dryRequests.load();
     m_structuralRequested.store(false);
-    const HRESULT hr = m_device->Commit();
-    if (FAILED(hr))
-    {
-        TraceFailure(L"IDCompositionDevice2::Commit", hr);
-    }
-    // Even a failed commit is not retried: the device is lost or closed, and DirectInk recovers on re-bind.
+    // A failed commit is not retried: the device is lost or closed, and DirectInk recovers on re-bind.
+    static_cast<void>(m_device->Commit());
     m_completedDryRequests = (std::max)(m_completedDryRequests, requests);
 }
 
@@ -408,42 +379,29 @@ void InkCommitScheduler::FinishWait() noexcept
 
 void InkCommitScheduler::RestartWatchdog() noexcept
 {
-    try
+    if (!m_watchdog)
     {
-        if (!m_watchdog)
-        {
-            m_watchdog = m_uiDispatcher.CreateTimer();
-            m_watchdog.IsRepeating(false);
-            m_watchdog.Interval(c_watchdogInterval);
-            std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
-            m_watchdog.Tick([weakThis](auto const&, auto const&)
+        m_watchdog = m_uiDispatcher.CreateTimer();
+        m_watchdog.IsRepeating(false);
+        m_watchdog.Interval(c_watchdogInterval);
+        std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
+        m_watchdog.Tick([weakThis](auto const&, auto const&)
+            {
+                if (auto self = weakThis.lock())
                 {
-                    if (auto self = weakThis.lock())
-                    {
-                        self->OnWatchdog();
-                    }
-                });
-        }
-        m_watchdog.Stop();
-        m_watchdog.Start();
+                    self->OnWatchdog();
+                }
+            });
     }
-    catch (...)
-    {
-        TraceFailure(L"starting the watchdog", winrt::to_hresult());
-    }
+    m_watchdog.Stop();
+    m_watchdog.Start();
 }
 
 void InkCommitScheduler::StopWatchdog() noexcept
 {
     if (m_watchdog)
     {
-        try
-        {
-            m_watchdog.Stop();
-        }
-        catch (...)
-        {
-        }
+        m_watchdog.Stop();
     }
 }
 
@@ -454,7 +412,6 @@ void InkCommitScheduler::OnWatchdog() noexcept
     {
         return;
     }
-    OutputDebugStringW(L"InkCommitScheduler: no frame progress; committing the ink host device.\n");
     CommitNow();
     FinishWait();
 }
@@ -462,35 +419,15 @@ void InkCommitScheduler::OnWatchdog() noexcept
 // Any thread. Only used once the UI thread can no longer run the state machine.
 void InkCommitScheduler::CommitDirectly() noexcept
 {
-    const HRESULT hr = m_device->Commit();
-    if (FAILED(hr))
-    {
-        TraceFailure(L"IDCompositionDevice2::Commit (direct)", hr);
-    }
+    static_cast<void>(m_device->Commit());
 }
 
 void InkCommitScheduler::Close() noexcept
 {
-    bool onUiThread = false;
-    try
-    {
-        onUiThread = m_uiDispatcher.HasThreadAccess();
-    }
-    catch (...)
-    {
-    }
-
+    const bool onUiThread = m_uiDispatcher.HasThreadAccess();
     if (!onUiThread)
     {
-        bool queued = false;
-        try
-        {
-            queued = m_uiDispatcher.TryEnqueue([self = shared_from_this()]() { self->Close(); });
-        }
-        catch (...)
-        {
-        }
-        if (queued)
+        if (m_uiDispatcher.TryEnqueue([self = shared_from_this()]() { self->Close(); }))
         {
             return;
         }
