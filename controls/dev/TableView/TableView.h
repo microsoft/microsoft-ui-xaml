@@ -1292,6 +1292,8 @@ private:
     // Deferred restore of keyboard focus to a group header after a toggle reshape recycles it.
     winrt::event_token m_pendingGroupFocusLayoutToken{};
     winrt::hstring m_pendingGroupFocusIdentity{};
+    // m_rowMetadataGeneration at capture: an identity names a header only within the projection it came from.
+    uint64_t m_pendingGroupFocusGeneration{ 0 };
     winrt::FocusState m_pendingGroupFocusState{ winrt::FocusState::Unfocused };
     bool m_pendingGroupFocusFromPointerGesture{ false };
     winrt::event_token m_pendingGroupRowRefreshLayoutToken{};

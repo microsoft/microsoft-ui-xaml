@@ -362,6 +362,7 @@ void TableView::CaptureContainerFocusForRestore(
         if (state != winrt::FocusState::Unfocused)
         {
             m_pendingGroupFocusIdentity = identity;
+            m_pendingGroupFocusGeneration = m_rowMetadataGeneration;
             m_pendingGroupFocusState = state;
             m_pendingGroupFocusFromPointerGesture = gestureState == winrt::FocusState::Pointer;
         }
@@ -649,6 +650,13 @@ void TableView::RestoreContainerFocusIfPending(winrt::hstring const& identity)
     m_pendingGroupFocusIdentity.clear();
     m_pendingGroupFocusState = winrt::FocusState::Unfocused;
     m_pendingGroupFocusFromPointerGesture = false;
+
+    // The source was replaced since the capture (say, by a GroupExpanding handler): a same-key header in it is
+    // not the one toggled, and whatever the app focused stays.
+    if (m_pendingGroupFocusGeneration != m_rowMetadataGeneration)
+    {
+        return;
+    }
 
     // Defer to after the reshape's relayout. The reprojection triggered by the toggle recycles the
     // header container during the next layout pass; focusing now would land on a container layout

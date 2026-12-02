@@ -1757,6 +1757,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource and focuses a row of the new source keeps that focus: the superseded expansion's focus restore does not move it to the same-key header.")]
+        public void VerifyGroupExpandingHandlerSwappingItemsSourceKeepsItsFocus()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            var rowFocused = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if (swapped)
+                    {
+                        return;
+                    }
+                    swapped = true;
+                    tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    tableView.UpdateLayout();
+                    var index = GetProjectedLabels(tableView, includeCount: false).IndexOf("Diego");
+                    rowFocused = GetRowsRepeater(tableView).TryGetElement(index) is TableViewRow row && row.Focus(FocusState.Programmatic);
+                };
+                Verify.IsTrue(GetGroupHeader(tableView, 0).Focus(FocusState.Keyboard), "Precondition: the header takes keyboard focus.");
+                GetExpandCollapseProvider(tableView, 0).Expand();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(rowFocused, "Precondition: the handler focused a row of the new source.");
+                var node = FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                while (node != null && !(node is TableViewRow) && !(node is TableViewGroupHeader))
+                {
+                    node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+                }
+                Verify.IsTrue(node is TableViewRow, $"Focus stays on the row the handler focused (now on {node?.GetType().Name ?? "(none)"}).");
+                Verify.AreEqual("Diego", Person(((TableViewRow)node).DataContext).Name);
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource and then collapses and expands the same key on the new source leaves the new group expanded.")]
         public void VerifyExpandGroupOnSwappedSourceFromGroupExpandingHandler()
         {
