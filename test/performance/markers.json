@@ -1,0 +1,13 @@
+{
+  // The WinUIProfiler marker configuration for the TreeView performance pilot. "providers" names the
+  // app's own TraceLogging provider so the (unchanged) offline decoder can read its ActionStart/ActionStop
+  // events; "milestones" is required by the schema but the pilot does not use launch milestones.
+  "version": 1,
+  "providers": [
+    {
+      "name": "TreeViewPerfApp",
+      "guid": "C6F6A4F0-6E53-4B6B-9B61-9B9F6B6C8E21"
+    }
+  ],
+  "milestones": []
+}

@@ -1,0 +1,6 @@
+packages/
+App/bin/
+App/obj/
+App/x64/
+App/TreeViewPerfApp/
+App/Generated Files/

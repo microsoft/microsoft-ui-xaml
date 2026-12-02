@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<!--
+  Stops MSBuild's implicit Directory.Build.props/targets search at this directory, so the performance
+  pilot's app project builds standalone against only the packages Build-Pilot.ps1 assembles in
+  $(PerfPackagesDir): it does not pick up the repository's own build infrastructure (project caching,
+  shared package directory, LKG toolset, etc.), matching the "new, independent area" requirement.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+</Project>

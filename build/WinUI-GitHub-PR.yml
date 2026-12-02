@@ -186,3 +186,8 @@ extends:
         parameters:
           pipelineKind: GitHubPR
           dependsOn: Build
+
+    - ${{ if eq(parameters.runFullValidation, true) }}:
+      - template: AzurePipelinesTemplates\WinUI-RunPerformanceTests-Stage.yml
+        parameters:
+          dependsOn: Build

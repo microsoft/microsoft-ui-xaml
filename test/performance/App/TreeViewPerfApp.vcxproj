@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7B6D6A2A-9A9A-4F0B-9F0E-6A6A8B6F6C21}</ProjectGuid>
+    <ProjectName>TreeViewPerfApp</ProjectName>
+    <RootNamespace>TreeViewPerfApp</RootNamespace>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <WindowsPackageType>None</WindowsPackageType>
+    <UseWinUI>true</UseWinUI>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTComponent>false</CppWinRTComponent>
+    <CppWinRTAddXamlMetaDataProviderIdl>false</CppWinRTAddXamlMetaDataProviderIdl>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <PerfPackagesDir Condition="'$(PerfPackagesDir)'==''">$(MSBuildThisFileDirectory)..\packages</PerfPackagesDir>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.WinUI\build\native\Microsoft.WindowsAppSDK.WinUI.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.SDK.BuildTools.MSIX\build\Microsoft.Windows.SDK.BuildTools.MSIX.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.CppWinRT\build\native\Microsoft.Windows.CppWinRT.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.Foundation\build\native\Microsoft.WindowsAppSDK.Foundation.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.InteractiveExperiences\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.Base\build\native\Microsoft.WindowsAppSDK.Base.props" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.SDK.BuildTools\build\Microsoft.Windows.SDK.BuildTools.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir Condition="'$(OutDir)'==''">$(MSBuildThisFileDirectory)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir Condition="'$(IntDir)'==''">$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\</IntDir>
+    <GeneratedFilesDir>$(IntDir)Generated Files\</GeneratedFilesDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level4</WarningLevel>
+      <PreprocessorDefinitions>NDEBUG;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <Manifest Include="TreeViewPerfApp.exe.manifest" />
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="Telemetry.h" />
+    <ClInclude Include="Workload.h" />
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="AppMain.cpp" />
+    <ClCompile Include="Telemetry.cpp" />
+    <ClCompile Include="Workload.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.WinUI\build\native\Microsoft.WindowsAppSDK.WinUI.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.SDK.BuildTools.MSIX\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.CppWinRT\build\native\Microsoft.Windows.CppWinRT.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Web.WebView2\build\native\Microsoft.Web.WebView2.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.Windows.SDK.BuildTools\build\Microsoft.Windows.SDK.BuildTools.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.Base\build\native\Microsoft.WindowsAppSDK.Base.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.InteractiveExperiences\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" />
+  <Import Project="$(PerfPackagesDir)\Microsoft.WindowsAppSDK.Foundation\build\native\Microsoft.WindowsAppSDK.Foundation.targets" />
+</Project>

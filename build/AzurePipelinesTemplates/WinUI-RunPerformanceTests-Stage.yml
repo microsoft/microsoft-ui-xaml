@@ -1,0 +1,110 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+parameters:
+  dependsOn: Build
+
+stages:
+- stage: RunPerformanceTests
+  displayName: TreeView performance capture (x64fre)
+  dependsOn: ${{ parameters.dependsOn }}
+  condition: succeeded()
+  jobs:
+  - job: BuildPerformancePayload
+    displayName: Build independent performance payload
+    pool:
+      type: windows
+    timeoutInMinutes: 45
+    variables:
+      ob_outputDirectory: '$(Build.ArtifactStagingDirectory)\treeview-perf-build'
+      ob_artifactBaseName: TreeViewPerfPayload_amd64fre
+      # This unshipped payload contains the PR's unsigned test/runtime binaries.
+      ob_sdl_codeSignValidation_excludes: '-|payload\**'
+    steps:
+    - task: NuGetToolInstaller@1
+      inputs:
+        versionSpec: 6.11.0
+    - task: NuGetAuthenticate@1
+    - task: UseDotNet@2
+      displayName: Install the profiler tool SDK
+      inputs:
+        packageType: sdk
+        version: 10.0.403
+    - template: WinUI-DownloadPipelineArtifacts-Steps.yml
+      parameters:
+        artifactName: drop_amd64fre
+        itemPattern: '**/WinUIComponentPackage/Microsoft.WindowsAppSDK.WinUI*.nupkg'
+        targetPath: '$(Build.ArtifactStagingDirectory)\perf-framework'
+        timeoutInMinutes: 15
+    - task: PowerShell@2
+      displayName: Check the trace validation contract
+      inputs:
+        pwsh: true
+        targetType: filePath
+        filePath: '$(Build.SourcesDirectory)\test\performance\tests\TraceValidation.Tests.ps1'
+    - task: PowerShell@2
+      displayName: Build x64fre performance app and offline tools
+      inputs:
+        pwsh: true
+        targetType: inline
+        script: |
+          $packages = @(Get-ChildItem '$(Build.ArtifactStagingDirectory)\perf-framework' -Recurse -Filter 'Microsoft.WindowsAppSDK.WinUI*.nupkg' -File)
+          if ($packages.Count -ne 1) {
+            throw "Expected one x64fre component package from this build; found $($packages.Count)."
+          }
+          & '$(Build.SourcesDirectory)\test\performance\Build-Pilot.ps1' `
+            -WinUIPackagePath $packages[0].FullName `
+            -OutputDirectory '$(ob_outputDirectory)\payload'
+      env:
+        DOTNET_CLI_HOME: '$(Agent.TempDirectory)\perf-dotnet-home'
+        WINUI_TOOLS_TELEMETRY_OPTOUT: '1'
+
+  - job: RunTreeViewPerformance
+    displayName: Run TreeView scenarios and validate ETLs
+    dependsOn: BuildPerformancePayload
+    condition: succeeded()
+    pool:
+      type: windows
+      isCustom: true
+      name: WinDevPool-Test
+      demands: ImageOverride -equals Win11-25H2
+    timeoutInMinutes: 30
+    variables:
+      ob_outputDirectory: '$(Build.ArtifactStagingDirectory)\treeview-perf-results'
+      ob_artifactBaseName: TreeViewPerfResults_amd64fre
+    steps:
+    - checkout: none
+    - template: WinUI-DownloadPipelineArtifacts-Steps.yml
+      parameters:
+        artifactName: TreeViewPerfPayload_amd64fre
+        itemPattern: '**/*'
+        targetPath: '$(Pipeline.Workspace)\treeview-perf-payload'
+        timeoutInMinutes: 15
+    - task: PowerShell@2
+      displayName: Capture and decode all three scenarios
+      inputs:
+        targetType: filePath
+        filePath: '$(Pipeline.Workspace)\treeview-perf-payload\payload\Run-Pilot.ps1'
+        arguments: >
+          -PayloadDirectory "$(Pipeline.Workspace)\treeview-perf-payload\payload"
+          -OutputDirectory "$(ob_outputDirectory)"
+          -Scenario All
+        errorActionPreference: stop
+      env:
+        WINUI_TOOLS_TELEMETRY_OPTOUT: '1'
+    - task: PowerShell@2
+      displayName: Verify invalid ETL inputs are rejected
+      inputs:
+        targetType: filePath
+        filePath: '$(Pipeline.Workspace)\treeview-perf-payload\payload\tests\Reader.Tests.ps1'
+        arguments: >
+          -PayloadDirectory "$(Pipeline.Workspace)\treeview-perf-payload\payload"
+          -ResultsDirectory "$(ob_outputDirectory)"
+    - task: PublishTestResults@2
+      displayName: Publish scenario and capture results
+      condition: always()
+      inputs:
+        testResultsFormat: JUnit
+        testResultsFiles: '$(ob_outputDirectory)\results.xml'
+        testRunTitle: TreeView performance capture x64fre
+        failTaskOnFailedTests: true
+        failTaskOnMissingResultsFile: true
