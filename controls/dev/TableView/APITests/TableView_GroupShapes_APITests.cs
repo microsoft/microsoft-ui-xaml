@@ -88,6 +88,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
         [TestMethod]
+        [TestProperty("Description", "Verifies an app's bottom-level subgroup whose Group is its name (not the vector of its items) shows its GroupItems as rows, and follows a change to them.")]
+        public void VerifyAppSubgroupWithNamedGroupShowsItsGroupItems()
+        {
+            TableView tableView = null;
+            List<object> people = null;
+            AppViewGroup designers = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople().Cast<object>().ToList();
+                var all = new AppViewGroup { Group = "All" };
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    var subgroup = AppViewGroup.WithItems(role.Key, role);
+                    designers ??= subgroup;
+                    all.GroupItems.Add(subgroup);
+                }
+                var groups = new AppObservableVector<object>();
+                groups.Add(AppViewGroup.WithItems(all, people));
+                tableView = CreateBindingTable(new AppCollectionView(people, groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var projected = GetProjectedItems(tableView);
+                var rows = projected.OfType<ShapedPerson>().Count();
+                Verify.AreEqual(1 + 3, projected.Count - rows, "The top group and one subgroup per role.");
+                Verify.AreEqual(people.Count, rows, "Every subgroup's items are shown.");
+                designers.GroupItems.Add(new ShapedPerson("Zoe", "Designer", "Studio"));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.IsTrue(GetProjectedItems(tableView).OfType<ShapedPerson>().Any(person => person.Name == "Zoe"),
+                    "An item added to the subgroup is shown."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {

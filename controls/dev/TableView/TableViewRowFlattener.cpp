@@ -710,15 +710,23 @@ void TableViewRowFlattener::AppendSubgroupSlices(
     std::unordered_map<uintptr_t, ICollectionViewGroup> visited;
 
     // Appends the slice; a group whose items are groups also opens a frame for its subgroups.
-    auto const open = [&stack, &visited, &slices](ICollectionViewGroup const& current, GroupSlice&& currentSlice)
+    // leavesFromGroupItems: the group's leaves were not read (its Group is not the vector of its leaves, as an app's group
+    // can have), so a bottom-level group's GroupItems are its rows, and they are observed.
+    auto const open = [&stack, &visited, &slices](ICollectionViewGroup const& current, GroupSlice&& currentSlice, bool leavesFromGroupItems)
     {
         visited.emplace(CanonicalAddress(current), current);
         auto const children = current.GroupItems();
         // A bottom-level group's items are rows even when they are groups themselves.
         auto const group2 = current.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup2>();
         auto const firstChild = (!group2 || !group2.IsBottomLevel()) && children && children.Size() > 0 ? children.GetAt(0) : nullptr;
-        if (!firstChild || !firstChild.try_as<ICollectionViewGroup>() || stack.size() >= c_maxGroupDepth)
+        const bool isBottomLevel = !firstChild || !firstChild.try_as<ICollectionViewGroup>();
+        if (isBottomLevel || stack.size() >= c_maxGroupDepth)
         {
+            if (isBottomLevel && leavesFromGroupItems && children)
+            {
+                currentSlice.Items = ShapingHelpers::EnumerateInspectableItems(children);
+                currentSlice.Observed = children;
+            }
             slices.push_back(std::move(currentSlice));
             return;
         }
@@ -733,7 +741,7 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         stack.push_back(std::move(frame));
     };
 
-    open(group, std::move(slice));
+    open(group, std::move(slice), false);
     while (!stack.empty())
     {
         auto& frame = stack.back();
@@ -759,12 +767,13 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         }
         child.Level = frame.Level + 1;
         // Not observed: every change below a top-level group reaches its leaves last, and those are observed.
-        if (auto const leaves = subgroup.Group().try_as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>())
+        auto const leaves = subgroup.Group().try_as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>();
+        if (leaves)
         {
             child.Items = ShapingHelpers::EnumerateInspectableItems(leaves);
         }
         // May grow the stack: frame is not used after this.
-        open(subgroup, std::move(child));
+        open(subgroup, std::move(child), !leaves);
     }
 }
 
