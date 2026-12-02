@@ -643,8 +643,7 @@ _Check_return_ HRESULT FrameworkApplication::Initialize()
 
     IFC_RETURN(FrameworkApplicationGenerated::Initialize());
 
-    // Islands hosts create the Application before Xaml is initialized on the thread, so there may be no core to update yet.
-    m_focusVisualKind = xaml::FocusVisualKind_HighVisibility;
+    IFC_RETURN(put_FocusVisualKindImpl(xaml::FocusVisualKind_HighVisibility));
 
     return S_OK;
 }
@@ -1182,14 +1181,13 @@ _Check_return_ HRESULT FrameworkApplication::get_FocusVisualKindImpl(_Out_ xaml:
 // Sets the FrameworkApplication::FocusVisualKind property value.
 _Check_return_ HRESULT FrameworkApplication::put_FocusVisualKindImpl(_In_ xaml::FocusVisualKind value)
 {
-    IFC_RETURN(DXamlServices::IsDXamlCoreInitialized() ? S_OK : RPC_E_WRONG_THREAD);
-    DXamlCore* dxamlCore = DXamlCore::GetCurrent();
-    IFCEXPECT_RETURN(dxamlCore);
+    m_focusVisualKind = value;
 
-    if (m_focusVisualKind != value)
+    // The value is process-wide, but each UI thread's core keeps its own copy. Update this thread's core even if
+    // another thread already set the same value.
+    auto dxamlCore = DXamlCore::GetCurrent();
+    if (dxamlCore) // May be null during initialization of XamlIslandRoot in some legacy test scenarios.
     {
-        m_focusVisualKind = value;
-
         bool isReveal = m_focusVisualKind == xaml::FocusVisualKind::FocusVisualKind_Reveal;
         IFC_RETURN(dxamlCore->GetHandle()->SetFocusVisualKindIsReveal(isReveal));
 
