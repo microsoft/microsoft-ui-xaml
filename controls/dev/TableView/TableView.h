@@ -1160,7 +1160,6 @@ private:
     // UIA client its cached rows are stale. reorderOnly separates a pure re-sort (same children,
     // new order) from a membership change.
     void OnTableViewSourceShapingChanged(bool reorderOnly);
-    void OnTableViewSourceProjectionRebuilding() noexcept;
     // Last writer wins between the two sort front-ends. The control owns ONE axis and publishes
     // the chevron from it; TableViewSource.Sort declares an untokenized axis the control cannot
     // address. When the app declares or clears a sort directly on the source, the control stands

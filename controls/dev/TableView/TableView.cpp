@@ -2163,13 +2163,6 @@ void TableView::AdoptItemsSource(bool reclaimActiveSource)
                 strongThis->OnTableViewSourceProjectionChanged();
             }
         });
-        sourceImpl->SetProjectionRebuildingHandler([weakThis]()
-        {
-            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
-            {
-                strongThis->OnTableViewSourceProjectionRebuilding();
-            }
-        });
         sourceImpl->SetShapingChangedHandler([weakThis](bool reorderOnly)
         {
             if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
@@ -2294,20 +2287,6 @@ void TableView::RefreshRowsPipeline()
         ResolveSelectionAfterSourceChange();
     }
     // else: OnApplyTemplate hasn't run yet; the repeater will be sourced from there.
-}
-
-void TableView::OnTableViewSourceProjectionRebuilding() noexcept
-{
-    // Captured here rather than only on the rows' Reset: the flat view is kept across rebuilds, so the repeater can
-    // handle that Reset first and move focus off the row being recycled before the reshape detector sees it.
-    try
-    {
-        SuppressBodyFocusTrackingForThisTurn();
-        CaptureBodyFocusForReshape();
-    }
-    catch (...)
-    {
-    }
 }
 
 void TableView::OnTableViewSourceProjectionChanged()

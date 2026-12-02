@@ -86,9 +86,6 @@ public:
     // that caches anything derived from it must re-derive. Always fired on the UI thread.
     void SetProjectionRebuiltHandler(std::function<void()> handler) { m_projectionRebuilt = std::move(handler); }
 
-    // Fired before a rebuild or an in-place re-sort rewrites the projection, while every row is still where it was.
-    void SetProjectionRebuildingHandler(std::function<void()> handler) { m_projectionRebuilding = std::move(handler); }
-
     // Fired only when the projection KIND changed, which is the case where an owner's cached view
     // and row metadata describe a shape that no longer exists.
     void SetShapeSwappedHandler(std::function<void()> handler) { m_shapeSwapped = std::move(handler); }
@@ -391,7 +388,6 @@ private:
     void PostLiveShapingRestore();
     void RestoreLiveShaping();
     void RaiseProjectionRebuilt() const { if (m_projectionRebuilt) { m_projectionRebuilt(); } }
-    void RaiseProjectionRebuilding() const { if (m_projectionRebuilding) { m_projectionRebuilding(); } }
     void RaiseShapeSwapped() const { if (m_shapeSwapped) { m_shapeSwapped(); } }
     void RaiseShapingChanged(bool reorderOnly) const { if (m_shapingChanged) { m_shapingChanged(reorderOnly); } }
 
@@ -499,7 +495,6 @@ private:
     std::shared_ptr<HierarchicalSourceAdapter> m_hierarchicalAdapter{};
 
     std::function<void()> m_projectionRebuilt{ nullptr };
-    std::function<void()> m_projectionRebuilding{ nullptr };
     std::shared_ptr<bool const> m_obsolete{};
     std::function<void()> m_shapeSwapped{ nullptr };
     std::function<void(bool)> m_shapingChanged{ nullptr };
