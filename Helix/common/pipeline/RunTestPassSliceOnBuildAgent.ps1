@@ -24,6 +24,10 @@ param(
     # including reruns, and the 9x rerun loop of one test that keeps timing out can take about 50.
     [double]$TeHangTimeoutMinutes = 60,
 
+    # Stop the slice early after this many consecutive work items hit the hang watchdog (0 turns it off). On a wedged
+    # machine where every work item hangs before running tests, this avoids burning the full pipeline job timeout.
+    [int]$MaxConsecutiveHangs = 2,
+
     [switch]$SkipCopyTestResultsXml,
 
     # Code coverage (lab): collect VS static coverage around this slice's te.exe runs.
@@ -42,6 +46,8 @@ param(
 # This script is run in parallel across multiple build agents. We choose which items to run based on JobPositionInPhase/TotalJobsInPhase
 
 $ErrorActionPreference = 'Stop'
+
+. (Join-Path $PSScriptRoot "..\test\TaefHangWatchdog.ps1")
 
 function Resolve-CoverageTool {
     # Prefer the coverage tool bundled into the payload by Instrument-CoveragePayload.ps1. The lab
@@ -394,8 +400,12 @@ try
     $workItemsWithoutResults = @()
     $workItemsWithIncompleteRuns = @()
     $hungWorkItems = @()
-    foreach($workItem in $workItemsToRun)
+    $skippedWorkItems = @()
+    $consecutiveHangs = 0
+    $cmdPath = if ($env:ComSpec) { $env:ComSpec } else { Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe' }
+    for ($workItemIndex = 0; $workItemIndex -lt $workItemsToRun.Count; $workItemIndex++)
     {
+        $workItem = $workItemsToRun[$workItemIndex]
         $command = $workItem.Command
         $precommand = $workItem.PreCommands
         $workItemName = $workItem.Include
@@ -418,9 +428,19 @@ try
         $fullCommand = "@echo off`n$precommand`n$command"
         Write-Host $fullCommand
         Out-File -FilePath "temp-runworkitem.cmd" -Encoding ascii -InputObject $fullCommand
+        $tempCmdPath = Join-Path (Get-Location).ProviderPath "temp-runworkitem.cmd"
         try
         {
-            & ./temp-runworkitem.cmd | Tee-Object -file $consoleLogOutputFile
+            $workItemRun = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$tempCmdPath`"`"" -LogFilePath $consoleLogOutputFile
+            if ($workItemRun.PipeDrainTimedOut)
+            {
+                $orphanNote = ""
+                if ($workItemRun.EndedOrphanProcesses.Count -gt 0)
+                {
+                    $orphanNote = " Ended lingering child process(es): $($workItemRun.EndedOrphanProcesses -join ', ')."
+                }
+                Write-Host "##vso[task.logissue type=warning]Work item '$workItemName' exited (exit code $($workItemRun.ExitCode)), but a child process kept stdout/stderr open; closed the pipe so the slice wouldn't hang.$orphanNote"
+            }
         }
         finally
         {
@@ -450,21 +470,39 @@ try
             }
         }
 
-        # RunHelixWorkItem.ps1 writes TaefHang.txt when the hang watchdog had to end te.exe. Keep going so the rest of
-        # the slice still runs, and fail once it has.
+        # RunHelixWorkItem.ps1 writes TaefHang.txt when the hang watchdog had to end te.exe. Keep going after an
+        # isolated hang so the rest of the slice still runs, but bail out after MaxConsecutiveHangs consecutive hangs
+        # so a wedged machine doesn't burn the entire pipeline job timeout.
         if (Test-Path -LiteralPath (Join-Path $workItemUploadRoot "TaefHang.txt"))
         {
             $hungWorkItems += $workItemName
+            $consecutiveHangs++
             Write-Host "##vso[task.logissue type=error]$workItemName hung: te.exe was ended after $TeHangTimeoutMinutes minutes. Its dumps and logs are in the $workItemName folder of this job's test output artifact."
+        }
+        else
+        {
+            $consecutiveHangs = 0
         }
 
         Get-ChildItem -Path $workItemUploadRoot -Filter *_subresults.json | Move-Item -Destination $uploadRoot
+
+        if (($MaxConsecutiveHangs -gt 0) -and ($consecutiveHangs -ge $MaxConsecutiveHangs) -and (($workItemIndex + 1) -lt $workItemsToRun.Count))
+        {
+            $skippedWorkItems = @($workItemsToRun[($workItemIndex + 1)..($workItemsToRun.Count - 1)] | ForEach-Object { $_.Include })
+            Write-Host "##vso[task.logissue type=error]Stopping this test slice after $consecutiveHangs consecutive work items hung ($($hungWorkItems -join ', ')); the machine appears wedged. Skipping $($skippedWorkItems.Count) remaining work item(s): $($skippedWorkItems -join ', ')."
+            break
+        }
     }
 
     $sliceFailures = @()
     if ($hungWorkItems.Count -gt 0)
     {
         $sliceFailures += "te.exe hung in $($hungWorkItems.Count) work item(s) and was ended after $TeHangTimeoutMinutes minutes: $($hungWorkItems -join ', ')."
+    }
+
+    if ($skippedWorkItems.Count -gt 0)
+    {
+        $sliceFailures += "Stopped the slice early after $consecutiveHangs consecutive hangs and skipped $($skippedWorkItems.Count) remaining work item(s)."
     }
 
     if ($workItemsWithoutResults.Count -gt 0)

@@ -238,4 +238,189 @@ Describe 'TaefHangWatchdog' {
         $result.Dump.StreamTypes -contains $memory64ListStream | Should Be $false
         $result.DumpHasMarker | Should Be $false
     }
+
+    It 'ends descendant processes spawned by a hung watched process' {
+        $dumpFolder = Join-Path $TestDrive 'tree'
+        New-Item -ItemType Directory -Path $dumpFolder | Out-Null
+        $childPidFile = Join-Path $TestDrive 'child.pid'
+        $cmdStandIn = Join-Path $TestDrive 'WatchdogTreeStandIn.exe'
+        Add-Type -OutputAssembly $cmdStandIn -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        ProcessStartInfo psi = new ProcessStartInfo(args[0], "-n 600 127.0.0.1");
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        Process child = Process.Start(psi);
+        File.WriteAllText(args[1], child.Id.ToString());
+        Thread.Sleep(600000);
+        return 0;
+    }
+}
+'@
+
+        Start-TaefHangWatchdog -TimeoutMinutes 0.05 -DumpFolder $dumpFolder -ProcessNames @('WatchdogTreeStandIn') `
+            -RegistryHive CurrentUser -LocalDumpsRegistryPath $script:testLocalDumpsRegistryPath
+
+        $standIn = Start-Process -FilePath $cmdStandIn -ArgumentList @($ping, $childPidFile) -WindowStyle Hidden -PassThru
+        try
+        {
+            $ended = $standIn.WaitForExit(120000)
+            $report = (Stop-TaefHangWatchdog) -join "`n"
+
+            $ended | Should Be $true
+            Test-Path -LiteralPath $childPidFile | Should Be $true
+            $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+            $childRunning = Get-Process -Id $childPid -ErrorAction SilentlyContinue
+            $childRunning | Should BeNullOrEmpty
+            $report | Should Match "Ended WatchdogTreeStandIn \($($standIn.Id)\)"
+            $report | Should Match "Ended PING \($childPid\) \(descendant of hung TAEF process\)"
+        }
+        finally
+        {
+            if (-not $standIn.HasExited) { $standIn.Kill() }
+            if (Test-Path -LiteralPath $childPidFile)
+            {
+                $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+                Stop-Process -Id $childPid -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
+Describe 'Invoke-BoundedCommand' {
+    . (Join-Path $PSScriptRoot 'TaefHangWatchdog.ps1')
+
+    $ping = Join-Path ([Environment]::GetFolderPath('System')) 'PING.EXE'
+    $cmdPath = Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe'
+
+    It 'tees stdout to the log file and returns the exit code' {
+        $logPath = Join-Path $TestDrive 'normal.log'
+        $batchPath = Join-Path $TestDrive 'normal.cmd'
+        "@echo off`r`necho hello-line-1`r`necho hello-line-2`r`nexit /b 7" | Set-Content -LiteralPath $batchPath -Encoding Ascii
+
+        $result = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$batchPath`"`"" -LogFilePath $logPath -NoEchoToConsole
+
+        $result.ExitCode | Should Be 7
+        $result.TimedOut | Should Be $false
+        $result.PipeDrainTimedOut | Should Be $false
+        $content = Get-Content -LiteralPath $logPath
+        ($content -contains 'hello-line-1') | Should Be $true
+        ($content -contains 'hello-line-2') | Should Be $true
+    }
+
+    It 'does not hang past exit when an orphaned child keeps stdout open' {
+        $logPath = Join-Path $TestDrive 'orphan.log'
+        $childPidFile = Join-Path $TestDrive 'orphan-child.pid'
+        $spawner = Join-Path $TestDrive 'OrphanSpawner.exe'
+        Add-Type -OutputAssembly $spawner -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        Console.WriteLine("parent-before-spawn");
+        ProcessStartInfo psi = new ProcessStartInfo(args[0], "-n 600 127.0.0.1");
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        Process child = Process.Start(psi);
+        File.WriteAllText(args[1], child.Id.ToString());
+        Console.WriteLine("parent-exiting");
+        return 0;
+    }
+}
+'@
+
+        $batchPath = Join-Path $TestDrive 'orphan.cmd'
+        "@echo off`r`n`"$spawner`" `"$ping`" `"$childPidFile`"`r`nexit /b 0" | Set-Content -LiteralPath $batchPath -Encoding Ascii
+
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $result = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$batchPath`"`"" -LogFilePath $logPath -NoEchoToConsole -PipeDrainTimeoutSeconds 1
+        $sw.Stop()
+
+        try
+        {
+            $result.ExitCode | Should Be 0
+            $result.TimedOut | Should Be $false
+            $result.PipeDrainTimedOut | Should Be $true
+            ($sw.Elapsed.TotalSeconds -lt 15) | Should Be $true
+
+            $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+            (Get-Process -Id $childPid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+            ($result.EndedOrphanProcesses -join ',') | Should Match "PING \($childPid\)"
+
+            $content = Get-Content -LiteralPath $logPath
+            ($content -contains 'parent-before-spawn') | Should Be $true
+            ($content -contains 'parent-exiting') | Should Be $true
+        }
+        finally
+        {
+            if (Test-Path -LiteralPath $childPidFile)
+            {
+                $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+                Stop-Process -Id $childPid -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'bounds a hung command with TimeoutSeconds and terminates its descendant tree' {
+        $childPidFile = Join-Path $TestDrive 'timeout-child.pid'
+        $hanger = Join-Path $TestDrive 'TimeoutHanger.exe'
+        Add-Type -OutputAssembly $hanger -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        Console.WriteLine("partial-output-before-hang");
+        Console.Out.Flush();
+        ProcessStartInfo psi = new ProcessStartInfo(args[0], "-n 600 127.0.0.1");
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        Process child = Process.Start(psi);
+        File.WriteAllText(args[1], child.Id.ToString());
+        Thread.Sleep(600000);
+        return 0;
+    }
+}
+'@
+
+        $batchPath = Join-Path $TestDrive 'timeout.cmd'
+        "@echo off`r`n`"$hanger`" `"$ping`" `"$childPidFile`"" | Set-Content -LiteralPath $batchPath -Encoding Ascii
+
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $result = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$batchPath`"`"" -NoEchoToConsole -CaptureOutput -TimeoutSeconds 2
+        $sw.Stop()
+
+        try
+        {
+            $result.TimedOut | Should Be $true
+            ($sw.Elapsed.TotalSeconds -lt 15) | Should Be $true
+            ($result.OutputLines -contains 'partial-output-before-hang') | Should Be $true
+
+            $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+            (Get-Process -Id $childPid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+        }
+        finally
+        {
+            if (Test-Path -LiteralPath $childPidFile)
+            {
+                $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+                Stop-Process -Id $childPid -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
 }

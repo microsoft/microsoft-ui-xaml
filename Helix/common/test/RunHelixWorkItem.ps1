@@ -44,6 +44,23 @@ function Copy-IfExists
 [double]$teHangTimeoutMinutes = 0
 [void][double]::TryParse($env:WINUI_TE_HANG_TIMEOUT_MINUTES, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$teHangTimeoutMinutes)
 
+# Grace window for te.exe to exit on its own after the hang watchdog ends its test hosts.
+[int]$teHangGraceMilliseconds = 30000
+[double]$parsedHangGraceSeconds = 0
+if ($env:WINUI_TE_HANG_GRACE_SECONDS -and [double]::TryParse($env:WINUI_TE_HANG_GRACE_SECONDS, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsedHangGraceSeconds) -and ($parsedHangGraceSeconds -ge 0))
+{
+    $teHangGraceMilliseconds = [int][math]::Round($parsedHangGraceSeconds * 1000)
+}
+
+# Time limit for te.exe /list in Test-SelectedTestsRan, in seconds, so a wedged /list fails as Unverified instead of
+# hanging until the pipeline job timeout.
+[double]$teListTimeoutSeconds = 180
+[double]$parsedListTimeoutSeconds = 0
+if ($env:WINUI_TE_LIST_TIMEOUT_SECONDS -and [double]::TryParse($env:WINUI_TE_LIST_TIMEOUT_SECONDS, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsedListTimeoutSeconds) -and ($parsedListTimeoutSeconds -gt 0))
+{
+    $teListTimeoutSeconds = $parsedListTimeoutSeconds
+}
+
 # The hang watchdog's report, if it had to end a te.exe run.
 $script:teHangReport = $null
 
@@ -182,25 +199,37 @@ function Run-Taef
     $useHangWatchdog = ($teHangTimeoutMinutes -gt 0) -and ($soakMinutes -le 0) -and $env:HELIX_WORKITEM_UPLOAD_ROOT
     if ($useHangWatchdog)
     {
-        Start-TaefHangWatchdog -TimeoutMinutes $teHangTimeoutMinutes -DumpFolder $env:HELIX_WORKITEM_UPLOAD_ROOT
+        Start-TaefHangWatchdog -TimeoutMinutes $teHangTimeoutMinutes -DumpFolder $env:HELIX_WORKITEM_UPLOAD_ROOT -TeGraceMilliseconds $teHangGraceMilliseconds
     }
 
+    $runCmdPath = Join-Path (Get-Location).ProviderPath "run.cmd"
+    $cmdPath = if ($env:ComSpec) { $env:ComSpec } else { Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe' }
     try
     {
         if ($isLifetimeStress)
         {
             # Tee te.exe's output to a log (still streamed to the pipeline) so a crash can be attributed to the
             # in-flight scenario, and capture its exit code as a crash signal.
-            & ./run.cmd 2>&1 | Tee-Object -FilePath $script:lifetimeTeConsoleLog -Append
-            $teExitCode = $LASTEXITCODE
+            $runResult = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$runCmdPath`"`"" -LogFilePath $script:lifetimeTeConsoleLog -AppendLog -MergeStdErr -StopWatchdogOnExit:$useHangWatchdog
+            $teExitCode = $runResult.ExitCode
             $script:lifetimeTeExitCode = $teExitCode
         }
         else
         {
             # Keep te.exe's output (still streamed to the pipeline): if te.exe exits before it finishes writing
             # te.wtl, Repair-TaefLog takes the missing results from it.
-            & ./run.cmd | Tee-Object -FilePath $script:teConsoleLog
-            $teExitCode = $LASTEXITCODE
+            $runResult = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$runCmdPath`"`"" -LogFilePath $script:teConsoleLog -StopWatchdogOnExit:$useHangWatchdog
+            $teExitCode = $runResult.ExitCode
+        }
+
+        if ($runResult.PipeDrainTimedOut)
+        {
+            $orphanNote = ""
+            if ($runResult.EndedOrphanProcesses.Count -gt 0)
+            {
+                $orphanNote = " Ended lingering child process(es): $($runResult.EndedOrphanProcesses -join ', ')."
+            }
+            Write-Host "Warning: run.cmd exited (exit code $teExitCode), but a child process kept its output pipe open; closed the pipe so the work item wouldn't hang.$orphanNote"
         }
     }
     finally
@@ -268,14 +297,27 @@ function Test-SelectedTestsRan
     $listCommand = "te.exe $testBinaries /list /unicodeOutput:false $taefParameters $taefQuery"
     Write-Host $listCommand
     Out-File -FilePath "list.cmd" -Encoding ascii -InputObject "@$listCommand"
+    $listCmdPath = Join-Path (Get-Location).ProviderPath "list.cmd"
+    $cmdPath = if ($env:ComSpec) { $env:ComSpec } else { Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe' }
     try
     {
-        $listOutput = @(& ./list.cmd | ForEach-Object { "$_" })
-        $listExitCode = $LASTEXITCODE
+        $listResult = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$listCmdPath`"`"" -NoEchoToConsole -CaptureOutput -TimeoutSeconds $teListTimeoutSeconds
+        $listOutput = @($listResult.OutputLines)
+        $listExitCode = $listResult.ExitCode
+        $listTimedOut = $listResult.TimedOut
     }
     finally
     {
         Remove-Item -LiteralPath ".\list.cmd" -Force
+    }
+
+    if ($listTimedOut)
+    {
+        $listOutput | ForEach-Object { Write-Host $_ }
+        $runRecord.selectedTests = 0
+        $runRecord.selectionCheck = "Unverified"
+        $runRecord.selectionCheckFailure = "te.exe exited before it finished te.wtl, and listing the selected tests timed out after $teListTimeoutSeconds seconds, so the harness couldn't check that every selected test ran."
+        return
     }
 
     # te.exe /list prints each test indented by 16 spaces, under its module and class.
