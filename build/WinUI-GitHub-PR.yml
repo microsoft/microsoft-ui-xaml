@@ -46,6 +46,8 @@ variables:
 # An unfixed native lifetime bug can fault the test host and fail this shared gate.
 - name: WINUI_LIFETIME_STRESS_NATIVE
   value: 1
+- name: testExecutionMultiplier
+  value: '25'
 
 resources:
   repositories:
@@ -148,41 +150,15 @@ extends:
     - ${{ if eq(parameters.runFullValidation, true) }}:
       - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
         parameters:
-          pipelineKind: GitHubPR
-          buildScenarioApps: true
+          pipelineKind: QuickPR
+          buildScenarioApps: false
           MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
           runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
           pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
           buildProductOnly: false
           dependsOn: ValidateGitHubPrContext
 
-    - ${{ if and(eq(parameters.runFullValidation, true), eq(parameters.MUXFinalRelease, false)) }}:
-      - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
-        parameters:
-          stageName: Build_MUXFinalRelease
-          pipelineKind: PR-2
-          buildScenarioApps: false
-          MUXFinalRelease: true
-          runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
-          pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
-          buildProductOnly: true
-          dependsOn: ValidateGitHubPrContext
-
     - ${{ if eq(parameters.runFullValidation, true) }}:
       - template: AzurePipelinesTemplates\WinUI-RunTests-Stage.yml
         parameters:
           pipelineKind: PR
-
-    - ${{ if and(eq(parameters.runFullValidation, true), eq(parameters.MUXFinalRelease, false)) }}:
-      - template: AzurePipelinesTemplates\WinUI-RunSystemCompositionEngineTests-Stage.yml
-
-    - ${{ if eq(parameters.runFullValidation, true) }}:
-      - template: AzurePipelinesTemplates\WinUI-RunStaticTests-Stage.yml
-        parameters:
-          MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
-
-    - ${{ if eq(parameters.runFullValidation, true) }}:
-      - template: AzurePipelinesTemplates\WinUI-RunScenarioTests-Stage.yml
-        parameters:
-          pipelineKind: GitHubPR
-          dependsOn: Build

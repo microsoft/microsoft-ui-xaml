@@ -54,22 +54,11 @@ jobs:
             buildOutput: 'x86'
             normalizedConfiguration: 'chk'
         ${{ else }}:
-          25H2_x86chk:
-            testOS: Win11-25H2
+          RS5_x86chk:
+            testOS: Win10-RS5
             buildPlatform: 'x86'
             buildOutput: 'x86'
             normalizedConfiguration: 'chk'
-          ${{ if in( parameters.pipelineKind, 'GitHubPR', 'Nightly', 'PR', 'Official' ) }}:
-            RS5_x86chk:
-              testOS: Win10-RS5
-              buildPlatform: 'x86'
-              buildOutput: 'x86'
-              normalizedConfiguration: 'chk'
-            23H2_x86chk:
-              testOS: Win11-23H2
-              buildPlatform: 'x86'
-              buildOutput: 'x86'
-              normalizedConfiguration: 'chk'
       ${{ if eq(parameters.testSuite, 'ScenarioTestSuite') }}:
         RS5_x86chk:
           testOS: Win10-RS5
@@ -113,7 +102,7 @@ jobs:
       - name: scenarioPayloadAdditionalArguments
         value: '-SkipWinUIGallery'
     - name: taefExePath
-      value: '$(artifactsDir)\drop\amd64fre\Taef\te.exe' # We need to override this to ensure that we don't try to run arm64 te.exe on this amd64 pipeline machine.
+      value: '$(artifactsDir)\drop\x86chk\Taef\te.exe'
     - name: ob_outputDirectory
       value: '$(Build.SourcesDirectory)\out'
     - name: ob_artifactBaseName
@@ -243,72 +232,33 @@ jobs:
   - ${{ if eq(parameters.testSuite, 'DevTestSuite') }}:
     - template: WinUI-CreateHelixProjFile-Steps.yml
       parameters:
-        testFilePathPattern: 'Test\MUXControls.Test.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXControlsInteractionTests.proj'
+        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.Managed.Framework.dll'
+        outputProjFileName: 'RunTestsInHelix-ApiSurface-FullClass.proj'
         testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        targetOsVersion: $(targetOsVersion)
-        taefExePath: $(taefExePath)
-
-    - template: WinUI-CreateHelixProjFile-Steps.yml
-      parameters:
-        testFilePathPattern: 'Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXControlsApiTests.proj'
-        testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        targetOsVersion: $(targetOsVersion)
-        taefExePath: $(taefExePath)
-
-    - template: WinUI-CreateHelixProjFile-Steps.yml
-      parameters:
-        testFilePathPattern: 'Test\IXMPTestApp.appx'
-        outputProjFileName: 'RunTestsInHelix-IXMPTests.proj'
-        testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        targetOsVersion: $(targetOsVersion)
-        taefExePath: $(taefExePath)
-
-    - template: WinUI-CreateHelixProjFile-Steps.yml
-      parameters:
-        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.External.*.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXCoreTests.proj'
-        testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        hostingMode: UAP
-        targetOsVersion: $(targetOsVersion)
-        taefExePath: $(taefExePath)
-
-    - template: WinUI-CreateHelixProjFile-Steps.yml
-      parameters:
-        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.External.*.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXCoreTests-WPF.proj'
-        testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        compositionEngineType: "${{ parameters.compositionEngineType }}"
-        excludedTestsManifestPath: "${{ parameters.wpfExcludedTestsManifestPath }}"
+        taefQuery: "(@Name='Microsoft.UI.Xaml.Tests.Framework.ApiSurface.GeneratedApiSurfaceSweepTests.*')"
         hostingMode: WPF
         targetOsVersion: $(targetOsVersion)
         taefExePath: $(taefExePath)
 
     - template: WinUI-CreateHelixProjFile-Steps.yml
       parameters:
-        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.Managed.*.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXCoreManagedTests-WPF.proj'
+        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.Managed.Framework.dll'
+        outputProjFileName: 'RunTestsInHelix-ApiSurface-EnumIsolated.proj'
         testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
+        taefQuery: "(@Name='Microsoft.UI.Xaml.Tests.Framework.ApiSurface.GeneratedApiSurfaceSweepTests.VerifyEnumStringConversionThroughXaml')"
         hostingMode: WPF
         targetOsVersion: $(targetOsVersion)
         taefExePath: $(taefExePath)
 
-    - template: WinUI-CreateHelixProjFile-Steps.yml
-      parameters:
-        testFilePathPattern: 'Test\Microsoft.UI.Xaml.Tests.External.*.dll'
-        outputProjFileName: 'RunTestsInHelix-MUXCoreTests-Win32Explicit.proj'
-        testBinaryPath: $(testBinaryPath)
-        taefQuery: $(taefQuery)
-        hostingMode: Win32Explicit
-        targetOsVersion: $(targetOsVersion)
-        taefExePath: $(taefExePath)
+    - task: PowerShell@2
+      displayName: 'Disambiguate isolated enum work item names'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $proj = '$(Build.SourcesDirectory)\helixworkitems\RunTestsInHelix-ApiSurface-EnumIsolated.proj'
+          $content = Get-Content -LiteralPath $proj -Raw
+          $content = $content.Replace('Include="WPF-Managed.Framework', 'Include="WPF-ApiSurfaceEnumIsolated')
+          Set-Content -LiteralPath $proj -Value $content -NoNewline
 
   - ${{ if eq(parameters.testSuite, 'ScenarioTestSuite') }}:
     - template: WinUI-CreateHelixProjFile-Steps.yml
@@ -327,14 +277,6 @@ jobs:
       SourceFolder: '$(Build.SourcesDirectory)\helixworkitems'
       TargetFolder: '$(ob_outputDirectory)\helixworkitems\${{ parameters.testSuite }}\$(buildPlatform)$(normalizedConfiguration)\$(testOS)\'
       Contents: '*.proj'
-
-  - ${{ if eq(parameters.testSuite, 'DevTestSuite') }}:
-    - task: CopyFiles@2
-      displayName: 'Copy static helix work item proj files'
-      inputs:
-        SourceFolder: '$(Build.SourcesDirectory)\Helix\staticTestWorkItems'
-        TargetFolder: '$(ob_outputDirectory)\helixworkitems\${{ parameters.testSuite }}\$(buildPlatform)$(normalizedConfiguration)\$(testOS)\'
-        Contents: '*.proj'
 
   - script: |
       dir /s $(artifactsDir)

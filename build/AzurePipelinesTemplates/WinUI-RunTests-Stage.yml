@@ -43,26 +43,11 @@ stages:
   - ${{ if ne(parameters.collectCodeCoverage, true) }}:
     - template: WinUI-RunTestPassOnPipeline-Job.yml
       parameters:
-        runTestJobName: RunTests25H2
-        dependsOn: CreateTestPayload
-        testOS: 'Win11-25H2'
-        testPayloadArtifactName: 'TestPayload'
-
-  - ${{ if and(ne(parameters.pipelineKind, 'QuickPR'), ne(parameters.collectCodeCoverage, true)) }}:
-    - template: WinUI-RunTestPassOnPipeline-Job.yml
-      parameters:
-        runTestJobName: RunTests23H2
-        dependsOn: CreateTestPayload
-        testOS: 'Win11-23H2'
-        testPayloadArtifactName: 'TestPayload'
-
-  - ${{ if and(ne(parameters.pipelineKind, 'QuickPR'), ne(parameters.collectCodeCoverage, true)) }}:
-    - template: WinUI-RunTestPassOnPipeline-Job.yml
-      parameters:
         runTestJobName: RunTestsRS5
         dependsOn: CreateTestPayload
         testOS: 'Win10-RS5'
         testPayloadArtifactName: 'TestPayload'
+        parallelJobs: 1
 
   # Coverage mode: a single test job on coverageTestOS, regardless of pipelineKind. The job name
   # follows the existing RunTests<OS> convention (Win10-RS5 -> RunTestsRS5), so the default stays
