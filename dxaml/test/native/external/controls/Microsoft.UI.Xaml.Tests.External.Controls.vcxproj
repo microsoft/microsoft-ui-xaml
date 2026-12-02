@@ -145,6 +145,7 @@
     <ClInclude Include="hub\HubAutomationIntegrationTests.h" />
     <ClInclude Include="hub\HubIntegrationTests.h" />
     <ClInclude Include="hub\HubSectionFocusAndAutomationTests.h" />
+    <ClInclude Include="hub\HubCoverageIntegrationTests.h" />
     <ClInclude Include="hyperlinkbutton\HyperlinkButtonIntegrationTests.h" />
     <ClInclude Include="iconsourceelement\IconSourceElementIntegrationTests.h" />
     <ClInclude Include="itemscontrol\ItemsControlIntegrationTests.h" />
@@ -157,6 +158,7 @@
     <ClInclude Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemIntegrationTests.h" />
+    <ClInclude Include="listviewbase\ListViewBaseCoverageIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutIntegrationTests.h" />
@@ -182,6 +184,7 @@
     <ClInclude Include="primitives\repeatbutton\RepeatButtonIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbControlIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbIntegrationTests.h" />
+    <ClInclude Include="primitives\scrollbar\ScrollBarCoverageIntegrationTests.h" />
     <ClInclude Include="primitives\togglebutton\ToggleButtonIntegrationTests.h" />
     <ClInclude Include="radiobutton\RadioButtonIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
@@ -193,6 +196,7 @@
     <ClInclude Include="scrollviewer\ScrollViewerInListBoxTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerIntegrationTests.h" />
     <ClInclude Include="semanticzoom\SemanticZoomIntegrationTests.h" />
+    <ClInclude Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.h" />
     <ClInclude Include="slider\SliderAutomationIntegrationTests.h" />
     <ClInclude Include="slider\SliderIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewAutomationIntegrationTests.h" />
@@ -264,6 +268,7 @@
     <ClCompile Include="hub\HubIntegrationTests.cpp" />
     <ClCompile Include="hub\HubAutomationIntegrationTests.cpp" />
     <ClCompile Include="hub\HubSectionFocusAndAutomationTests.cpp" />
+    <ClCompile Include="hub\HubCoverageIntegrationTests.cpp" />
     <ClCompile Include="hyperlinkbutton\HyperlinkButtonIntegrationTests.cpp" />
     <ClCompile Include="iconsourceelement\IconSourceElementIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsControlIntegrationTests.cpp" />
@@ -275,6 +280,7 @@
     <ClCompile Include="listviewbaseconnectedanimations\ListViewBaseConnectedAnimationTests.cpp" />
     <ClCompile Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemIntegrationTests.cpp" />
+    <ClCompile Include="listviewbase\ListViewBaseCoverageIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutIntegrationTests.cpp" />
@@ -300,6 +306,7 @@
     <ClCompile Include="primitives\repeatbutton\RepeatButtonIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbControlIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbIntegrationTests.cpp" />
+    <ClCompile Include="primitives\scrollbar\ScrollBarCoverageIntegrationTests.cpp" />
     <ClCompile Include="primitives\togglebutton\ToggleButtonIntegrationTests.cpp" />
     <ClCompile Include="radiobutton\RadioButtonIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
@@ -311,6 +318,7 @@
     <ClCompile Include="scrollviewer\ScrollViewerInGridViewTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInListBoxTests.cpp" />
     <ClCompile Include="semanticzoom\SemanticZoomIntegrationTests.cpp" />
+    <ClCompile Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderAutomationIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewIntegrationTests.cpp" />
