@@ -845,6 +845,8 @@ _Check_return_ HRESULT CollectionViewSource::EnsureLiveShapingProperties()
         wrl::ComPtr<LiveShapingPropertyCollection> spCollection;
         IFC_RETURN(wrl::MakeAndInitialize<LiveShapingPropertyCollection>(&spCollection));
         spCollection->SetChangedCallback(onChanged);
+        // The reference tracker walk reads it.
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         IFC_RETURN(spCollection.CopyTo(pspProperties->ReleaseAndGetAddressOf()));
     }
 

@@ -133,6 +133,13 @@ namespace DirectUI
             m_changed = std::move(callback);
         }
 
+        // The VectorChanged handlers are app objects held through tracked references: the owner (a CollectionViewSource
+        // or a view) walks them, so a handler that reaches the owner forms no cycle the GC cannot see.
+        void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType)
+        {
+            m_handlers.ReferenceTrackerWalk(walkType);
+        }
+
         // The paths, without raising anything (WPF's ApplyPropertiesToView copies them the same way).
         const Strings& Paths() const
         {
@@ -186,6 +193,7 @@ namespace DirectUI
 
         IFACEMETHODIMP SetAt(unsigned int index, _In_opt_ HSTRING item) override
         {
+            IFC_RETURN(CheckThread());
             IFCEXPECTRC_RETURN(index < m_strings->size(), E_BOUNDS);
             auto strings = Copy();
             IFC_RETURN((*strings)[index].Set(item));
@@ -195,6 +203,7 @@ namespace DirectUI
 
         IFACEMETHODIMP InsertAt(unsigned int index, _In_opt_ HSTRING item) override
         {
+            IFC_RETURN(CheckThread());
             IFCEXPECTRC_RETURN(index <= m_strings->size(), E_BOUNDS);
             wrl_wrappers::HString value;
             IFC_RETURN(value.Set(item));
@@ -206,6 +215,7 @@ namespace DirectUI
 
         IFACEMETHODIMP RemoveAt(unsigned int index) override
         {
+            IFC_RETURN(CheckThread());
             IFCEXPECTRC_RETURN(index < m_strings->size(), E_BOUNDS);
             auto strings = Copy();
             strings->erase(strings->begin() + index);
@@ -226,6 +236,7 @@ namespace DirectUI
 
         IFACEMETHODIMP Clear() override
         {
+            IFC_RETURN(CheckThread());
             m_strings = std::make_shared<Strings>();
             return Raise(wfc::CollectionChange_Reset, 0);
         }
@@ -242,6 +253,7 @@ namespace DirectUI
 
         IFACEMETHODIMP ReplaceAll(unsigned int count, _In_reads_(count) HSTRING* pItems) override
         {
+            IFC_RETURN(CheckThread());
             auto strings = std::make_shared<Strings>(count);
             for (unsigned int i = 0; i < count; ++i)
             {
@@ -291,15 +303,27 @@ namespace DirectUI
         // IObservableVector<HSTRING>
         IFACEMETHODIMP add_VectorChanged(_In_ wfc::VectorChangedEventHandler<HSTRING>* pHandler, _Out_ EventRegistrationToken* pToken) override
         {
-            return m_eventSource.Add(pHandler, pToken);
+            ARG_NOTNULL_RETURN(pHandler, "handler");
+            ARG_VALIDRETURNPOINTER(pToken);
+            IFC_RETURN(CheckThread());
+            m_handlers.AddHandler(pHandler, pToken);
+            return S_OK;
         }
 
         IFACEMETHODIMP remove_VectorChanged(EventRegistrationToken token) override
         {
-            return m_eventSource.Remove(token);
+            IFC_RETURN(CheckThread());
+            return m_handlers.RemoveHandler(token);
         }
 
     private:
+        // The handlers are tracked references and the owner (a DependencyObject) hears every change, so both are bound
+        // to the thread the list was created on.
+        HRESULT CheckThread() const
+        {
+            return ::GetCurrentThreadId() == m_threadId ? S_OK : RPC_E_WRONG_THREAD;
+        }
+
         static HRESULT Unbox(_In_ IInspectable* pItem, _Out_ HSTRING* pValue)
         {
             ctl::ComPtr<wf::IPropertyValue> spValue;
@@ -349,16 +373,18 @@ namespace DirectUI
             spArgs.CastTo(&pArgs);
             IFC_RETURN(pArgs->put_CollectionChange(change));
             IFC_RETURN(pArgs->put_Index(index));
-            IFC_RETURN(m_eventSource.InvokeAll(this, spArgs.Get()));
+            // The owner hears the change even when an app handler fails.
+            const HRESULT hr = m_handlers.Raise(this, spArgs.Get());
             if (m_changed)
             {
                 IFC_RETURN(m_changed());
             }
-            return S_OK;
+            return hr;
         }
 
         std::shared_ptr<const Strings> m_strings = std::make_shared<Strings>();
-        wrl::EventSource<wfc::VectorChangedEventHandler<HSTRING>> m_eventSource;
+        TrackerEventSource<wfc::VectorChangedEventHandler<HSTRING>, wfc::IObservableVector<HSTRING>, wfc::IVectorChangedEventArgs> m_handlers;
         std::function<HRESULT()> m_changed;
+        const DWORD m_threadId = ::GetCurrentThreadId();
     };
 }

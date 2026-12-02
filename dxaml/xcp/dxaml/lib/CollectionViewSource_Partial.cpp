@@ -6,6 +6,7 @@
 #include "PropertyPath.g.h"
 #include "CollectionViewManager.h"
 #include "VectorCollectionView.g.h"
+#include "CollectionViewLiveShapingProperties.h"
 
 using namespace DirectUI;
 using namespace xaml_data;
@@ -18,6 +19,15 @@ DirectUI::CollectionViewSource::CollectionViewSource():
 DirectUI::CollectionViewSource::~CollectionViewSource()
 {
     ctl::release_interface(m_pCVSViewChangedEventSource);
+
+    // The reference tracker walk reads the live property lists.
+    ctl::ComPtr<wfc::IObservableVector<HSTRING>> spLiveProperties[3];
+    {
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+        spLiveProperties[0] = std::move(m_spLiveSortingProperties);
+        spLiveProperties[1] = std::move(m_spLiveFilteringProperties);
+        spLiveProperties[2] = std::move(m_spLiveGroupingProperties);
+    }
 }
 
 _Check_return_ HRESULT DirectUI::CollectionViewSource::GetValue(_In_ const CDependencyProperty* pProperty, _Out_ IInspectable** ppValue)
@@ -276,6 +286,14 @@ DirectUI::CollectionViewSource::OnReferenceTrackerWalk(INT walkType )
     if (m_spFilterEventSource)
     {
         m_spFilterEventSource->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+    }
+
+    for (auto* pProperties : { m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get() })
+    {
+        if (pProperties)
+        {
+            static_cast<LiveShapingPropertyCollection*>(pProperties)->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+        }
     }
 
     CollectionViewSourceGenerated::OnReferenceTrackerWalk( walkType );

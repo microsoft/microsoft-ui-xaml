@@ -451,6 +451,14 @@ void VectorCollectionView::OnReferenceTrackerWalk(INT walkType)
         static_cast<CollectionViewGroupRoot*>(static_cast<CollectionViewGroupInternal*>(m_spGroupRoot.Get()))->WalkAppReferences(walkTypeAsEnum);
     }
 
+    for (auto* pProperties : { m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get() })
+    {
+        if (pProperties)
+        {
+            static_cast<LiveShapingPropertyCollection*>(pProperties)->ReferenceTrackerWalk(walkTypeAsEnum);
+        }
+    }
+
     if (m_spLiveShaping)
     {
         for (const auto& spItem : m_spLiveShaping->items)
@@ -522,6 +530,8 @@ _Check_return_ HRESULT VectorCollectionView::EnsureLiveShapingProperties()
         wrl::ComPtr<LiveShapingPropertyCollection> spCollection;
         IFC_RETURN(wrl::MakeAndInitialize<LiveShapingPropertyCollection>(&spCollection));
         spCollection->SetChangedCallback(onChanged);
+        // The reference tracker walk reads it.
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         IFC_RETURN(spCollection.CopyTo(pspProperties->ReleaseAndGetAddressOf()));
     }
 
@@ -808,14 +818,16 @@ void VectorCollectionView::DisconnectLiveShapingItems(_In_ LiveShapingState& sta
     }
 }
 
-// The reference tracker walk reads the sort state, the group tree and the Filter events, so a destroyed view lets go of them under the
-// lock the walk runs under, before its members are destroyed.
+// The reference tracker walk reads the sort state, the group tree, the Filter events and the live property lists, so a destroyed
+// view lets go of them under the lock the walk runs under, before its members are destroyed.
 void VectorCollectionView::ReleaseShapingState()
 {
     std::shared_ptr<ShapingSortState> spSortState;
     ctl::ComPtr<xaml_data::ICollectionViewGroup> spGroupRoot;
     ctl::ComPtr<IFilterEventSource> spFilterEvents;
-    if (!m_spSortState && !m_spGroupRoot && !m_spFilterEvents)
+    ctl::ComPtr<wfc::IObservableVector<HSTRING>> spLiveProperties[3];
+    if (!m_spSortState && !m_spGroupRoot && !m_spFilterEvents &&
+        !m_spLiveSortingProperties && !m_spLiveFilteringProperties && !m_spLiveGroupingProperties)
     {
         return;
     }
@@ -825,6 +837,9 @@ void VectorCollectionView::ReleaseShapingState()
         spSortState = std::move(m_spSortState);
         spGroupRoot = std::move(m_spGroupRoot);
         spFilterEvents = std::move(m_spFilterEvents);
+        spLiveProperties[0] = std::move(m_spLiveSortingProperties);
+        spLiveProperties[1] = std::move(m_spLiveFilteringProperties);
+        spLiveProperties[2] = std::move(m_spLiveGroupingProperties);
     }
 }
 void VectorCollectionView::ClearLiveShapingItems()

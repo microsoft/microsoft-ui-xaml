@@ -840,6 +840,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies VectorChanged handlers of the live property lists (the CollectionViewSource's and the view's) that reach their owner do not keep it alive: the lists' handlers are visible to the GC.")]
+        public void VerifyLivePropertiesHandlerDoesNotLeakOwner()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+            RunOnUIThread.Execute(() => CreateLivePropertiesOwner(tracked));
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateLivePropertiesOwner(Dictionary<string, WeakReference> tracked)
+        {
+            var owner = new EngineOwner { Rows = MakeEngineRows() };
+            owner.Source = new CollectionViewSource { Source = owner.Rows, IsLiveSortingRequested = true };
+            owner.View = owner.Source.View;
+            var sourceChanges = 0;
+            var viewChanges = 0;
+            owner.Source.LiveSortingProperties.VectorChanged += (sender, args) => sourceChanges += owner.Rows.Count;
+            ((ICollectionViewLiveShaping)owner.View).LiveFilteringProperties.VectorChanged += (sender, args) => viewChanges += owner.Rows.Count;
+            owner.Source.LiveSortingProperties.Add("Score");
+            ((ICollectionViewLiveShaping)owner.View).LiveFilteringProperties.Add("Score");
+            Verify.IsTrue(sourceChanges > 0 && viewChanges > 0, "Precondition: both handlers ran.");
+            tracked["Owner"] = new WeakReference(owner);
+            tracked["Source"] = new WeakReference(owner.Source);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies VectorChanged handlers of the live property lists still run after collections while their owner is alive: the owner walks them.")]
+        public void VerifyLivePropertiesHandlerSurvivesCollectionWhileOwnerIsAlive()
+        {
+            CollectionViewSource source = null;
+            ICollectionViewLiveShaping view = null;
+            var counts = new int[2];
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = new CollectionViewSource { Source = MakeEngineRows(), IsLiveSortingRequested = true };
+                view = (ICollectionViewLiveShaping)source.View;
+                SubscribeLivePropertiesHandlers(source, view, counts);
+            });
+
+            TableViewLifetimeTestHelpers.CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source.LiveSortingProperties.Add("Score");
+                view.LiveFilteringProperties.Add("Score");
+                Verify.IsTrue(counts[0] > 0, "The CollectionViewSource's list handler ran.");
+                Verify.IsTrue(counts[1] > 0, "The view's list handler ran.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SubscribeLivePropertiesHandlers(CollectionViewSource source, ICollectionViewLiveShaping view, int[] counts)
+        {
+            source.LiveSortingProperties.VectorChanged += (sender, args) => counts[0]++;
+            view.LiveFilteringProperties.VectorChanged += (sender, args) => counts[1]++;
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {
