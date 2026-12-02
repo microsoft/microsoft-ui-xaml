@@ -87,6 +87,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsFalse(GetProjectedItems(tableView).OfType<ShapedPerson>().Any(person => person.Name == "Kai"), "The null role's row is hidden.");
             });
         }
+        [TestMethod]
+        [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
+        public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new List<object> { new GroupLikeRow("Asha"), new GroupLikeRow("Diego"), new GroupLikeRow("Mei") };
+                var bottom = new BottomLevelAppViewGroup("All");
+                foreach (var row in rows)
+                {
+                    bottom.GroupItems.Add(row);
+                }
+                var groups = new AppObservableVector<object>();
+                groups.Add(AppViewGroup.WithItems(bottom, rows));
+                tableView = CreateBindingTable(new AppCollectionView(rows, groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var projected = GetProjectedItems(tableView);
+                var rows = projected.OfType<GroupLikeRow>().Count();
+                Verify.AreEqual(1, projected.Count - rows, "Only the group's own header is shown.");
+                Verify.AreEqual(3, rows, "Each item is a data row.");
+            });
+        }
+    }
+
+    // A data item that is also an ICollectionViewGroup.
+    internal sealed partial class GroupLikeRow : ICollectionViewGroup
+    {
+        public GroupLikeRow(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+        public string Role => "Row";
+        public object Group => Name;
+        public global::Windows.Foundation.Collections.IObservableVector<object> GroupItems { get; } = new AppObservableVector<object>();
+    }
+
+    // An app's bottom-level group, as ICollectionViewGroup2 reports it.
+    internal sealed partial class BottomLevelAppViewGroup : ICollectionViewGroup, ICollectionViewGroup2
+    {
+        public BottomLevelAppViewGroup(object group)
+        {
+            Group = group;
+        }
+
+        public object Group { get; }
+        public global::Windows.Foundation.Collections.IObservableVector<object> GroupItems { get; } = new AppObservableVector<object>();
+        public int ItemCount => GroupItems.Count;
+        public bool IsBottomLevel => true;
     }
 
     internal sealed class RatedPerson

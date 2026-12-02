@@ -714,7 +714,9 @@ void TableViewRowFlattener::AppendSubgroupSlices(
     {
         visited.emplace(CanonicalAddress(current), current);
         auto const children = current.GroupItems();
-        auto const firstChild = (children && children.Size() > 0) ? children.GetAt(0) : nullptr;
+        // A bottom-level group's items are rows even when they are groups themselves.
+        auto const group2 = current.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup2>();
+        auto const firstChild = (!group2 || !group2.IsBottomLevel()) && children && children.Size() > 0 ? children.GetAt(0) : nullptr;
         if (!firstChild || !firstChild.try_as<ICollectionViewGroup>() || stack.size() >= c_maxGroupDepth)
         {
             slices.push_back(std::move(currentSlice));
