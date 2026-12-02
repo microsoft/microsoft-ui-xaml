@@ -552,24 +552,54 @@ void ViewportManager::OnOwnerArranged()
 
         if (HasScroller())
         {
+            // A side of the cache buffer that reaches past the layout extent realizes nothing more, for example
+            // sideways in a vertical list as wide as its viewport, or below a list that fits in it. Grow each side only
+            // up to the distance from the visible window to the farther edge of the extent on that axis.
+            const winrt::Rect visibleWindow = GetLayoutVisibleWindowDiscardAnchor();
+            const double horizontalExtentReach = std::max(
+                static_cast<double>(visibleWindow.X - m_layoutExtent.X),
+                static_cast<double>((m_layoutExtent.X + m_layoutExtent.Width) - (visibleWindow.X + visibleWindow.Width)));
+            const double verticalExtentReach = std::max(
+                static_cast<double>(visibleWindow.Y - m_layoutExtent.Y),
+                static_cast<double>((m_layoutExtent.Y + m_layoutExtent.Height) - (visibleWindow.Y + visibleWindow.Height)));
+
             const double maximumHorizontalCacheBufferPerSide = m_maximumHorizontalCacheLength * m_visibleWindow.Width / 2.0;
             const double maximumVerticalCacheBufferPerSide = m_maximumVerticalCacheLength * m_visibleWindow.Height / 2.0;
+            const double usefulHorizontalCacheBufferPerSide = std::max(0.0, std::min(maximumHorizontalCacheBufferPerSide, horizontalExtentReach));
+            const double usefulVerticalCacheBufferPerSide = std::max(0.0, std::min(maximumVerticalCacheBufferPerSide, verticalExtentReach));
 
             const bool continueBuildingCache =
-                m_horizontalCacheBufferPerSide < maximumHorizontalCacheBufferPerSide ||
-                m_verticalCacheBufferPerSide < maximumVerticalCacheBufferPerSide;
+                m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
+                m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide;
 
             if (continueBuildingCache)
             {
-                m_horizontalCacheBufferPerSide += CacheBufferPerSideInflationPixelDelta;
-                m_verticalCacheBufferPerSide += CacheBufferPerSideInflationPixelDelta;
-
-                m_horizontalCacheBufferPerSide = std::min(m_horizontalCacheBufferPerSide, maximumHorizontalCacheBufferPerSide);
-                m_verticalCacheBufferPerSide = std::min(m_verticalCacheBufferPerSide, maximumVerticalCacheBufferPerSide);
+                m_horizontalCacheBufferPerSide = m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ?
+                    std::min(m_horizontalCacheBufferPerSide + CacheBufferPerSideInflationPixelDelta, usefulHorizontalCacheBufferPerSide) :
+                    std::min(m_horizontalCacheBufferPerSide, maximumHorizontalCacheBufferPerSide);
+                m_verticalCacheBufferPerSide = m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide ?
+                    std::min(m_verticalCacheBufferPerSide + CacheBufferPerSideInflationPixelDelta, usefulVerticalCacheBufferPerSide) :
+                    std::min(m_verticalCacheBufferPerSide, maximumVerticalCacheBufferPerSide);
 
                 // Since we grow the cache buffer at the end of the arrange pass,
                 // we need to register work even if we just reached cache potential.
                 RegisterCacheBuildWork();
+                m_anchorRegistrationPasses = 0;
+            }
+            else if (!m_preparedElements.empty() || !m_preparedAndArrangedElements.empty())
+            {
+                // Elements become scroll anchor candidates at the start of a measure pass, which cache growth used to cause.
+                // Ask for that pass, at most twice in a row: elements prepared during a view change are first arranged,
+                // then registered.
+                if (m_anchorRegistrationPasses < 2)
+                {
+                    m_anchorRegistrationPasses++;
+                    RegisterCacheBuildWork();
+                }
+            }
+            else
+            {
+                m_anchorRegistrationPasses = 0;
             }
         }
     }
