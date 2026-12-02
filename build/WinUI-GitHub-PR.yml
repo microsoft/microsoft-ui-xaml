@@ -119,7 +119,7 @@ extends:
     - stage: Rs5TeardownStress
       displayName: RS5 baseline and repeated clean teardown
       jobs:
-      - template: AzurePipelinesTemplates\WinUI-RunTestPassOnPipeline-Job.yml
+      - template: /build/AzurePipelinesTemplates/WinUI-RunTestPassOnPipeline-Job.yml@self
         parameters:
           runTestStageName: Rs5TeardownStress
           runTestJobName: RunTestsRS5
