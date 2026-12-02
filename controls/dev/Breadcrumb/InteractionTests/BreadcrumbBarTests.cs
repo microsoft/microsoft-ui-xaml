@@ -585,8 +585,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             var breadcrumb = SetUpTest();
 
-            UIObject slider = RetrieveWidthSlider();
-            slider.Click(PointerButtons.Primary, (slider.BoundingRectangle.Width / 3) - 10, slider.BoundingRectangle.Height / 2);
+            // Set the slider width via RangeValuePattern rather than clicking the track:
+            // clicking the Slider opens/closes its windowed thumb ToolTip popup and leaves
+            // pointer focus/hover on the thumb without waiting for idle, which races with
+            // the subsequent FocusHelper.SetFocus call on RTLCheckbox.
+            var slider = new RangeValueSlider(RetrieveWidthSlider());
+            slider.SetValue(270);
+            Wait.ForIdle();
 
             Verify.AreEqual(6, breadcrumb.Children.Count, "The breadcrumb should contain 6 items: 5 items and ellipsis");
 
@@ -698,9 +703,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private void SetFocusToFirstBreadcrumbBarItem(UIObject breadcrumb, bool isEllipsisVisible = false, bool isRightToLeft = false)
         {
-            UIObject anchor = RetrieveRTLCheckBox();
-            FocusHelper.SetFocus(anchor);
-
             int indexToFocus = 0;
 
             // The RS3 and RS2 behaviours seem a little odd on how many tabs need to be pressed
