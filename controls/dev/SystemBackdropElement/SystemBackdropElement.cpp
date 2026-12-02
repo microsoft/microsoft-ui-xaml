@@ -104,7 +104,7 @@ winrt::Size SystemBackdropElement::ArrangeOverride(winrt::Size const& finalSize)
 
 void SystemBackdropElement::UpdatePlacementVisual()
 {
-    if (!IsLoaded())
+    if (!IsLoaded() || !m_systemBackdrop)
     {
         return;
     }
