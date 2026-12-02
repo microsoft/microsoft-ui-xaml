@@ -15,6 +15,7 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 using WEX.Logging.Interop;
 using WEX.TestExecution;
@@ -47,7 +48,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     //     prises one open with raw UIA pattern ids, and these do not start.
     //
     // NOT COVERED HERE, deliberately:
-    //   * The Value pattern on cells - Category 10 owns the advertisement gate in full (four tests).
     //   * Tooltip -> HelpText mapping and its duplicate suppression - Category 14. This file keeps
     //     only the sort-state half of header help text, which has no tooltip in play.
     //   * "Invoke sorts the column" - Category 7.5 owns the positive path; this file owns the
@@ -58,7 +58,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     //     client is attached. An API test cannot attach one, so such a test would pass identically if
     //     the events were deleted. See section 12.6 of the plan.
     [TestClass]
-    public class TableViewAutomationPeerTests : TableViewApiTestBase
+    public partial class TableViewAutomationPeerTests : TableViewApiTestBase
     {
         // ---------- 12.1 TableView peer patterns and identity ----------
 
@@ -284,8 +284,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreSame(rowPeer, cells[0].Navigate(AutomationNavigationDirection.Parent),
                     "A cell's parent must still be its row after the data-item peer's children were read.");
 
-                Verify.AreSame(rowPeer, new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]),
-                    "A realized selected row must be reported through its own peer.");
+                Verify.AreSame(RowPeerOf(row), new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]),
+                    "A realized selected row must be reported through the peer UIA sees for it.");
                 scroller.ChangeView(null, 0.0, null, true);
             });
 
@@ -296,6 +296,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the selected row must be unrealized again.");
                 Verify.AreSame(itemPeer, new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]),
                     "An item that scrolls back out must be reported through the same data-item peer as before.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies retained data-item providers enforce single-selection and disabled-state rules without realizing their rows.")]
+        public void VerifyGetSelectionDataItemPeerSelectionMutationValidation()
+        {
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.IsNull(repeater.TryGetElement(150), "Precondition: the first selected row is unrealized.");
+                var firstPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                var first = (ISelectionItemProvider)firstPeer.GetPattern(PatternInterface.SelectionItem);
+                first.AddToSelection();
+                Verify.AreEqual(150, tableView.SelectedIndex, "Adding the selected item must not toggle it off.");
+
+                tableView.Select(180);
+                tableView.UpdateLayout();
+                Verify.IsNull(repeater.TryGetElement(180), "Precondition: the second selected row is unrealized.");
+                var secondPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                var second = (ISelectionItemProvider)secondPeer.GetPattern(PatternInterface.SelectionItem);
+                Verify.IsFalse(first.IsSelected, "A retained reference-item provider remains available after another row is selected.");
+                int selectionChangedCount = 0;
+                tableView.SelectionChanged += (s, e) => selectionChangedCount++;
+
+                VerifyFailsWithHResult(UIA_E_INVALIDOPERATION, () => first.AddToSelection(),
+                    "Adding a retained unselected item must not replace the single selection.");
+                first.RemoveFromSelection();
+                Verify.AreEqual(180, tableView.SelectedIndex, "Removing an unselected item must preserve the selected row.");
+
+                tableView.IsEnabled = false;
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => first.Select(), "A disabled data-item provider cannot select.");
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => first.AddToSelection(), "A disabled data-item provider cannot add.");
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => second.RemoveFromSelection(), "A disabled data-item provider cannot remove.");
+                Verify.AreEqual(180, tableView.SelectedIndex, "Rejected mutations must preserve the selection.");
+                Verify.AreEqual(0, selectionChangedCount, "Rejected or no-op mutations must not raise SelectionChanged.");
+
+                tableView.IsEnabled = true;
+                first.Select();
+                Verify.AreEqual(150, tableView.SelectedIndex, "Select may replace another row once the table is enabled.");
+                first.RemoveFromSelection();
+                Verify.AreEqual(-1, tableView.SelectedIndex, "An enabled provider can remove its selected row.");
+                first.AddToSelection();
+                Verify.AreEqual(150, tableView.SelectedIndex, "A retained reference-item provider can add to an empty selection.");
+                Verify.IsNull(repeater.TryGetElement(150), "Selection mutations must not realize the first row.");
+                Verify.IsNull(repeater.TryGetElement(180), "Selection mutations must not realize the second row.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized selected null entry has a stable index-based provider that does not realize rows and becomes unavailable on deselection.")]
+        public void VerifyGetSelectionReportsUnrealizedNullSelectedRow()
+        {
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+            items[150] = null;
+            items[180] = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.AreEqual(150, tableView.SelectedIndex, "Precondition: the null source entry is selected by index.");
+                Verify.IsNull(repeater.TryGetElement(150), "Precondition: the null entry is unrealized.");
+                var offset = GetBodyScroller(tableView).VerticalOffset;
+                var realized = string.Join(",", RealizedRowIndices(tableView));
+                var selection = RequireSelectionProvider(tableView);
+                var selected = selection.GetSelection();
+                Verify.AreEqual(1, selected == null ? 0 : selected.Length, "A selected null entry must have a provider.");
+                var firstPeer = new ProviderPeerProbe().ToPeer(selected[0]);
+                var first = (ISelectionItemProvider)firstPeer.GetPattern(PatternInterface.SelectionItem);
+                Verify.IsTrue(first.IsSelected);
+                Verify.AreSame(firstPeer, new ProviderPeerProbe().ToPeer(selection.GetSelection()[0]),
+                    "Repeated reads must reuse the null entry's provider.");
+
+                tableView.Select(180);
+                VerifyElementNotAvailable(() => _ = first.IsSelected, "IsSelected after another null entry is selected");
+                VerifyElementNotAvailable(() => first.AddToSelection(), "AddToSelection on a stale null-entry provider");
+                VerifyElementNotAvailable(() => first.Select(), "Select on a stale null-entry provider");
+                var secondPeer = new ProviderPeerProbe().ToPeer(selection.GetSelection()[0]);
+                Verify.AreNotSame(firstPeer, secondPeer, "Different null source entries must have different providers.");
+                var second = (ISelectionItemProvider)secondPeer.GetPattern(PatternInterface.SelectionItem);
+                second.RemoveFromSelection();
+                var empty = selection.GetSelection();
+                Verify.AreEqual(0, empty == null ? 0 : empty.Length, "Deselecting the null entry clears the reported selection.");
+                VerifyElementNotAvailable(() => second.RemoveFromSelection(), "RemoveFromSelection after deselection");
+
+                tableView.Select(150);
+                Verify.AreNotSame(firstPeer, new ProviderPeerProbe().ToPeer(selection.GetSelection()[0]),
+                    "Reselecting after deselection must create a fresh provider.");
+                tableView.UpdateLayout();
+                Verify.AreEqual(offset, GetBodyScroller(tableView).VerticalOffset, "Provider reads must not scroll.");
+                Verify.AreEqual(realized, string.Join(",", RealizedRowIndices(tableView)), "Provider reads must not change realization.");
+                Verify.IsNull(repeater.TryGetElement(150));
+                Verify.IsNull(repeater.TryGetElement(180));
             });
         }
 
@@ -329,7 +444,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 VerifyElementNotAvailable(() => _ = selectionItem.IsSelected, "IsSelected");
                 VerifyElementNotAvailable(() => _ = selectionItem.SelectionContainer, "SelectionContainer");
+                VerifyElementNotAvailable(() => selectionItem.AddToSelection(), "AddToSelection");
                 VerifyElementNotAvailable(() => selectionItem.RemoveFromSelection(), "RemoveFromSelection");
+                VerifyElementNotAvailable(() => selectionItem.Select(), "Select");
                 VerifyElementNotAvailable(() => _ = itemPeer.GetName(), "GetName");
                 Verify.IsNull(itemPeer.GetPattern(PatternInterface.SelectionItem), "A removed item must stop offering SelectionItem.");
             });
@@ -382,7 +499,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(new BoxingIntList(200), 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Value", "."));
+                tableView.Columns.Add(MakeTextTemplateColumn("Value", "."));
                 tableView.SelectionMode = TableViewSelectionMode.Single;
                 LoadContent(tableView);
             });
@@ -422,6 +539,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row of DisplayMemberBinding columns is named from the bound values, as its realized row is.")]
+        public void VerifyUnrealizedRowNameUsesDisplayMemberBinding()
+        {
+            TableView tableView = null;
+            AutomationPeer itemPeer = null;
+            string unrealizedName = null;
+            // No ToString override, so a missing column value would surface as the type name.
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = $"Role {i}" }).ToList();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role") } });
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(150), "Precondition: the selected row must not be realized.");
+
+                itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                unrealizedName = itemPeer.GetName();
+                Verify.IsTrue(unrealizedName.Contains("Person 150") && unrealizedName.Contains("Role 150"),
+                    $"The unrealized row must be named from its DisplayMemberBinding values (got '{unrealizedName}').");
+                ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
+                Verify.IsNotNull(row, "Realize must create the selected row.");
+                Verify.AreEqual(FrameworkElementAutomationPeer.CreatePeerForElement(row).GetName(), unrealizedName,
+                    "An unrealized row must be named as it is once realized.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row is named through each DisplayMemberBinding's Converter, ConverterParameter and TargetNullValue, as its realized row is.")]
+        public void VerifyUnrealizedRowNameAppliesDisplayMemberBindingConverter()
+        {
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = i == 150 ? null : $"Role {i}" }).ToList();
+            var name = VerifyUnrealizedRowNamedAsRealized(items, tableView =>
+            {
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name"), Converter = new TagConverter(), ConverterParameter = "p" } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role"), TargetNullValue = "No role" } });
+            });
+            Verify.IsTrue(name.Contains("[Person 150|p]") && name.Contains("No role"), $"The unrealized name must apply the converter and TargetNullValue (got '{name}').");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row is named from DisplayMemberBinding, not SortMemberPath, when they differ; columns without DisplayMemberBinding contribute nothing.")]
+        public void VerifyUnrealizedRowNameIgnoresSortMemberPath()
+        {
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = $"Role {i}" }).ToList();
+            var name = VerifyUnrealizedRowNamedAsRealized(items, tableView =>
+            {
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", SortMemberPath = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Sort only", SortMemberPath = "Role" });
+            });
+            Verify.AreEqual("Person 150", name, "Only the DisplayMemberBinding value may name the unrealized row.");
+        }
+
+        private string VerifyUnrealizedRowNamedAsRealized(List<PlainPerson> items, Action<TableView> addColumns)
+        {
+            TableView tableView = null;
+            AutomationPeer itemPeer = null;
+            string unrealizedName = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                addColumns(tableView);
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(150), "Precondition: the selected row must not be realized.");
+                itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                unrealizedName = itemPeer.GetName();
+                ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
+                Verify.IsNotNull(row, "Realize must create the selected row.");
+                Verify.AreEqual(FrameworkElementAutomationPeer.CreatePeerForElement(row).GetName(), unrealizedName,
+                    "An unrealized row must be named as it is once realized.");
+            });
+            return unrealizedName;
+        }
+
+        private sealed class TagConverter : IValueConverter
+        {
+            public object Convert(object value, Type targetType, object parameter, string language) => $"[{value}|{parameter}]";
+            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a held data-item peer keeps its name when its row is realized, then forwards the row's enabled state, culture and ScrollItem.")]
         public void VerifyRealizedDataItemPeerForwardsRowState()
         {
@@ -447,6 +679,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
                 unrealizedName = itemPeer.GetName();
+                Verify.IsFalse(unrealizedName.Contains(nameof(PlainPerson)),
+                    $"An unrealized row must not be named after its item's type (got '{unrealizedName}').");
                 Verify.IsNull(itemPeer.GetPattern(PatternInterface.ScrollItem), "An unrealized row has no element to scroll into view.");
                 ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
             });
@@ -464,6 +698,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(itemPeer.IsEnabled(), "Precondition: the row is enabled.");
                 row.IsEnabled = false;
                 Verify.IsFalse(itemPeer.IsEnabled(), "The held peer must report a disabled row as disabled.");
+                var selectionItem = (ISelectionItemProvider)itemPeer.GetPattern(PatternInterface.SelectionItem);
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => selectionItem.Select(), "A held provider cannot select its disabled realized row.");
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => selectionItem.AddToSelection(), "A held provider cannot add its disabled realized row.");
+                VerifyFailsWithHResult(UIA_E_ELEMENTNOTENABLED, () => selectionItem.RemoveFromSelection(), "A held provider cannot remove its disabled realized row.");
+                Verify.AreEqual(150, tableView.SelectedIndex, "Rejected mutations must preserve the selected row.");
                 row.IsEnabled = true;
 
                 Verify.IsNotNull(itemPeer.GetPattern(PatternInterface.ScrollItem) as IScrollItemProvider, "A realized row must offer ScrollItem.");
@@ -600,6 +839,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var repeater = GetRowsRepeater(tableView);
                 Verify.IsTrue(RealizedRowIndices(tableView).Any(i => IsInViewport((FrameworkElement)repeater.TryGetElement(i), scroller)),
                     "After a failed Realize, realized rows must follow the viewport.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifySelectedNullItemRemainsAccessibleAfterRealize()
+        {
+            TableView table = null;
+            var items = MakeNamedPeople(200);
+            items[150] = null;
+            items[180] = null;
+            RunOnUIThread.Execute(() =>
+            {
+                table = CreateNamedPeopleTable(items);
+                LoadContent(table);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                table.Select(150);
+                table.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(table).TryGetElement(150));
+                var probe = new ProviderPeerProbe();
+                var peer = probe.ToPeer(RequireSelectionProvider(table).GetSelection()[0]);
+                var provider = (ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem);
+                Verify.IsTrue(provider.IsSelected);
+                ((IVirtualizedItemProvider)peer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+                Verify.IsNotNull(GetRowsRepeater(table).TryGetElement(150));
+                var realized = probe.ToPeer(RequireSelectionProvider(table).GetSelection()[0]);
+                Verify.AreEqual(peer.GetName(), realized.GetName(), "Realization must not make null data unavailable.");
+                var realizedProvider = (ISelectionItemProvider)realized.GetPattern(PatternInterface.SelectionItem);
+                Verify.IsTrue(realizedProvider.IsSelected);
+                realizedProvider.RemoveFromSelection();
+                Verify.AreEqual(-1, table.SelectedIndex);
             });
         }
 
@@ -880,9 +1152,1146 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var selected = RequireSelectionProvider(tableView).GetSelection();
                 Verify.AreEqual(1, selected == null ? 0 : selected.Length, "GetSelection must report the selected row.");
-                Verify.AreSame(FrameworkElementAutomationPeer.CreatePeerForElement(row), new ProviderPeerProbe().ToPeer(selected[0]),
-                    "A realized selected row must be reported through its own row peer, as Grid.GetItem and tree navigation do.");
+                Verify.AreSame(RowPeerOf(row), new ProviderPeerProbe().ToPeer(selected[0]),
+                    "A realized selected row must be reported through the peer UIA sees for it.");
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held row element never reads or acts on the item its row is recycled to by filtering; it reports ElementNotAvailable (#12444).")]
+        public void VerifyHeldRowPeerNeverActsOnReplacementItem()
+        {
+            var people = MakeNamedPeople(60);
+            TableViewSource source = null;
+            TableView tableView = null;
+            TableViewRow container = null;
+            NamedPerson heldItem = null;
+            AutomationPeer held = null;
+            ISelectionItemProvider selection = null;
+            IScrollItemProvider scrollItem = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = TableViewSource.From(people);
+                tableView = CreateNamedPeopleTable(source);
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                container = (TableViewRow)GetRowsRepeater(tableView).TryGetElement(3);
+                heldItem = (NamedPerson)container.DataContext;
+                held = RowPeerOf(container);
+                Verify.AreNotSame(FrameworkElementAutomationPeer.CreatePeerForElement(container), held, "UIA must see the row through its item peer.");
+                Verify.IsTrue(held.GetName().StartsWith(heldItem.Name + ","), $"Precondition: the held peer names {heldItem.Name}, saw '{held.GetName()}'.");
+                selection = (ISelectionItemProvider)held.GetPattern(PatternInterface.SelectionItem);
+                scrollItem = (IScrollItemProvider)held.GetPattern(PatternInterface.ScrollItem);
+                source.Filter(new TableViewPredicate(o => o != heldItem));
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsTrue(repeater.GetElementIndex(container) >= 0 && !ReferenceEquals(container.DataContext, heldItem),
+                    "Precondition: the held peer's row must now show another item.");
+                tableView.DeselectAll();
+
+                VerifyElementNotAvailable(() => held.GetName(), "Name");
+                VerifyElementNotAvailable(() => held.GetPattern(PatternInterface.SelectionItem), "GetPattern");
+                VerifyElementNotAvailable(() => held.GetBoundingRectangle(), "BoundingRectangle");
+                VerifyElementNotAvailable(() => held.Navigate(AutomationNavigationDirection.Parent), "Navigate");
+                VerifyElementNotAvailable(() => held.GetChildren(), "GetChildren");
+                VerifyElementNotAvailable(() => selection.Select(), "Select");
+                VerifyElementNotAvailable(() => selection.AddToSelection(), "AddToSelection");
+                VerifyElementNotAvailable(() => selection.RemoveFromSelection(), "RemoveFromSelection");
+                VerifyElementNotAvailable(() => { var _ = selection.IsSelected; }, "IsSelected");
+                VerifyElementNotAvailable(() => scrollItem.ScrollIntoView(), "ScrollIntoView");
+                Verify.IsNull(tableView.SelectedItem, "No call on the held peer may select the row's new item.");
+
+                foreach (var row in GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0))
+                {
+                    Verify.AreNotSame(held, RowPeerOf(row), "No row may expose the stale peer.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a recycled row exposes a fresh, working peer for its new item: name, selection, navigation, cells and FindItemByProperty (#12444).")]
+        public void VerifyRecycledRowExposesWorkingPeerForItsItem()
+        {
+            TableView tableView = null;
+            var before = new Dictionary<TableViewRow, AutomationPeer>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(MakeNamedPeople(200));
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    before[row] = RowPeerOf(row);
+                }
+                GetBodyScroller(tableView).ChangeView(null, 2000.0, null, true);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var rows = GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0).OrderBy(r => repeater.GetElementIndex(r)).ToList();
+                var recycled = 0;
+                AutomationPeer stale = null;
+                var withNext = 0;
+
+                foreach (var row in rows)
+                {
+                    var item = (NamedPerson)row.DataContext;
+                    var peer = RowPeerOf(row);
+                    if (before.TryGetValue(row, out var old))
+                    {
+                        recycled++;
+                        stale = old;
+                        Verify.AreNotSame(old, peer, $"{item.Name}'s recycled row must expose a new peer.");
+                        VerifyElementNotAvailable(() => old.GetName(), "Name on the row's previous peer");
+                    }
+                    Verify.IsTrue(peer.GetName().StartsWith(item.Name + ","), $"{item.Name}'s row must expose a peer naming it; saw '{peer.GetName()}'.");
+
+                    var parent = peer.Navigate(AutomationNavigationDirection.Parent) as AutomationPeer;
+                    Verify.IsTrue(parent != null && parent.GetChildren().Any(child => (child.EventsSource ?? child) == peer), $"{item.Name}'s parent must list its peer.");
+                    if (peer.Navigate(AutomationNavigationDirection.NextSibling) is AutomationPeer sibling)
+                    {
+                        withNext++;
+                        var back = sibling.Navigate(AutomationNavigationDirection.PreviousSibling) as AutomationPeer;
+
+                        Verify.AreSame(peer, back?.EventsSource ?? back, $"Next then Previous from {item.Name} must come back to it.");
+                    }
+                    var cells = peer.GetChildren();
+                    Verify.IsTrue(cells != null && cells.Count > 0, $"{item.Name}'s peer must expose its cells.");
+                    Verify.AreSame(peer, cells[0].Navigate(AutomationNavigationDirection.Parent), $"{item.Name}'s cells must be parented to its peer.");
+
+                    ((ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem)).Select();
+                    Verify.AreSame(item, tableView.SelectedItem, $"Select on {item.Name}'s peer must select {item.Name}.");
+                }
+                Verify.IsTrue(recycled > 0, "Precondition: at least one row must have been recycled to another item.");
+                Verify.IsTrue(withNext > 0, "Row peers must reach their siblings.");
+
+                var next = probe.ToPeer(container.FindItemByProperty(probe.ToProvider(RowPeerOf(rows[0])), null, null));
+                Verify.AreSame(RowPeerOf(rows[1]), next, "FindItemByProperty after a row's peer must return the next row's peer.");
+                Verify.IsNull(container.FindItemByProperty(probe.ToProvider(stale), null, null),
+
+                    "FindItemByProperty must refuse a stale peer as its start.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held row element reports ElementNotAvailable once its item is removed or replaced, or ItemsSource is replaced, and after the table is gone (#12444).")]
+        public void VerifyHeldRowPeerIsGoneAfterRemoveOrReplace()
+        {
+            TableView tableView = null;
+            AutomationPeer held = null;
+            ISelectionItemProvider selection = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<NamedPerson>(MakeNamedPeople(50));
+            var steps = new (string what, Action<int> change)[]
+            {
+                ("its item was removed", index => items.RemoveAt(index)),
+                ("its item was replaced", index => items[index] = new NamedPerson { Name = "Replacement", Role = "Role" }),
+                ("ItemsSource was replaced", _ => tableView.ItemsSource = MakeNamedPeople(50)),
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            foreach (var (what, change) in steps)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    held = RowPeerOf(GetRowsRepeater(tableView).TryGetElement(2));
+                    Verify.IsNotNull(held.GetName(), $"Precondition: the held peer answers before {what}.");
+                    selection = (ISelectionItemProvider)held.GetPattern(PatternInterface.SelectionItem);
+                    change(2);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyElementNotAvailable(() => held.GetName(), $"Name after {what}");
+                    VerifyElementNotAvailable(() => selection.Select(), $"Select after {what}");
+                    Verify.IsNull(tableView.SelectedItem, $"Select on the held peer must not select anything after {what}.");
+                });
+            }
+
+            RunOnUIThread.Execute(() => Content = null);
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = null;
+                global::System.GC.Collect();
+                global::System.GC.WaitForPendingFinalizers();
+                VerifyElementNotAvailable(() => held.GetName(), "Name after the table was released");
+                VerifyElementNotAvailable(() => held.GetPattern(PatternInterface.SelectionItem), "GetPattern after the table was released");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held cell element reports ElementNotAvailable once its row's item is replaced, with or without a row peer, instead of describing the replacement (#12444).")]
+        public void VerifyHeldCellPeerIsGoneAfterReplace()
+        {
+            TableView tableView = null;
+            AutomationPeer viaRowPeer = null;
+            AutomationPeer withoutRowPeer = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<NamedPerson>(MakeNamedPeople(50));
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                viaRowPeer = GetCellPeer((TableViewRow)repeater.TryGetElement(2), 0);
+                // Row 3 never gets a peer: its cell's peer comes straight from the cell element.
+                withoutRowPeer = FrameworkElementAutomationPeer.CreatePeerForElement(GetRowCell((TableViewRow)repeater.TryGetElement(3), 0));
+                Verify.IsTrue(viaRowPeer.GetName().Contains("Person 2"), $"Precondition: the held cell describes Person 2, saw '{viaRowPeer.GetName()}'.");
+                Verify.IsTrue(withoutRowPeer.GetName().Contains("Person 3"), $"Precondition: the held cell describes Person 3, saw '{withoutRowPeer.GetName()}'.");
+                items[2] = new NamedPerson { Name = "Replacement 2", Role = "Role" };
+                items[3] = new NamedPerson { Name = "Replacement 3", Role = "Role" };
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyElementNotAvailable(() => viaRowPeer.GetName(), "Name of the cell held through its row peer");
+                VerifyElementNotAvailable(() => withoutRowPeer.GetName(), "Name of the cell held without a row peer");
+
+                var repeater = GetRowsRepeater(tableView);
+                foreach (var index in new[] { 2, 3 })
+                {
+                    var live = FrameworkElementAutomationPeer.CreatePeerForElement(GetRowCell((TableViewRow)repeater.TryGetElement(index), 0));
+                    Verify.IsTrue(live.GetName().Contains($"Replacement {index}"), $"The live cell at row {index} must describe its replacement, saw '{live.GetName()}'.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty accepts GetSelection's element for an unrealized selected row as its start and returns the next row.")]
+        public void VerifyFindItemByPropertyStartsAfterUnrealizedSelectedRow()
+        {
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                const int target = 150;
+                tableView.Select(target);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the selected row must not be realized.");
+
+                var probe = new ProviderPeerProbe();
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                Verify.AreEqual(1, selected.Length, "Precondition: GetSelection reports the unrealized selected row.");
+
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = probe.ToPeer(container.FindItemByProperty(selected[0], null, null));
+                Verify.IsNotNull(next, "FindItemByProperty must resolve the unrealized selected row's element as its start.");
+                Verify.IsTrue(next.GetName().Contains($"Person {target + 1}"), $"FindItemByProperty must return the row after the selection, saw '{next.GetName()}'.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty(Name) finds an unrealized row by the name composed from its DisplayMemberBinding values.")]
+        public void VerifyFindItemByPropertyNameMatchesUnrealizedComposedName()
+        {
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                const int target = 150;
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the target row must not be realized.");
+
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var composedName = $"Person {target}, Role {target}";
+                var found = probe.ToPeer(container.FindItemByProperty(null, AutomationElementIdentifiers.NameProperty, composedName));
+                Verify.IsNotNull(found, "FindItemByProperty(Name) must match an unrealized row's composed name.");
+                Verify.AreEqual(composedName, found.GetName());
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(target)), found, "FindItemByProperty must return the target row's peer.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty(ValueProperty) returns no match even for displayed values in realized and unrealized rows.")]
+        public void VerifyFindItemByPropertyValueReturnsNoMatch()
+        {
+            TableView tableView = null;
+            // String items make the displayed value and the item's string representation identical:
+            // the removed ValueProperty matching branch would have returned a match for these values.
+            var items = Enumerable.Range(0, 200).Select(i => $"Value {i}").ToList();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 500, 300);
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Value",
+                    DisplayMemberBinding = new Binding(),
+                });
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var firstRow = repeater.TryGetElement(0) as TableViewRow;
+                Verify.IsNotNull(firstRow, "Precondition: the first row is realized.");
+                Verify.AreEqual(items[0], GetCellText(GetRowCell(firstRow, 0)),
+                    "Precondition: the queried value is displayed, not absent from the source.");
+                Verify.IsNull(repeater.TryGetElement(150), "Precondition: the second queried row is offscreen.");
+
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[0]),
+                    "ValueProperty must not match a realized row's displayed value.");
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[150]),
+                    "ValueProperty must not match an unrealized row's value.");
+                Verify.IsNull(repeater.TryGetElement(150), "An unsupported-property query must not realize the offscreen row.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies creating a peer for a removed column's header before layout does not throw and does not describe the removed column.")]
+        public void VerifyRemovedColumnHeaderPeerCreationDoesNotThrow()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateAutomationTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var column = tableView.Columns[1];
+                var header = GetColumnHeader(tableView, column);
+                tableView.Columns.Remove(column);
+
+                AutomationPeer peer = null;
+                try
+                {
+                    peer = FrameworkElementAutomationPeer.CreatePeerForElement(header);
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail($"Creating a peer for a removed column's header must not throw: {e.Message}");
+                }
+                Verify.IsNotNull(peer, "The removed column's header must still get a peer.");
+                Verify.IsFalse(peer is TableViewColumnHeaderAutomationPeer, "The header no longer describes a column of its table.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType.Group lookup realizes off-screen group headers and advances past a returned group.")]
+        public void VerifyFindItemByPropertyFindsUnrealizedGroupByControlType() =>
+            VerifyFindItemByPropertyAcrossUnrealizedGroup(byClassName: false, findGroup: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ClassName lookup finds off-screen group headers rather than treating them as TableViewRow.")]
+        public void VerifyFindItemByPropertyFindsUnrealizedGroupByClassName() =>
+            VerifyFindItemByPropertyAcrossUnrealizedGroup(byClassName: true, findGroup: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType.DataItem lookup skips an off-screen group header and returns the following data row.")]
+        public void VerifyFindItemByPropertySkipsUnrealizedGroupForDataItem() =>
+            VerifyFindItemByPropertyAcrossUnrealizedGroup(byClassName: false, findGroup: false);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies row ClassName lookup cannot return an off-screen group header.")]
+        public void VerifyFindItemByPropertySkipsUnrealizedGroupForRowClassName() =>
+            VerifyFindItemByPropertyAcrossUnrealizedGroup(byClassName: true, findGroup: false);
+
+        private void VerifyFindItemByPropertyAcrossUnrealizedGroup(bool byClassName, bool findGroup)
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var expectedType = findGroup ? AutomationControlType.Group : AutomationControlType.DataItem;
+                var expectedClass = RowPeerOf(repeater.TryGetElement(findGroup ? 0 : 1)).GetClassName();
+                var property = byClassName ? AutomationElementIdentifiers.ClassNameProperty : AutomationElementIdentifiers.ControlTypeProperty;
+                object value = byClassName ? (object)expectedClass : (int)expectedType;
+
+                // Each group has a header and ten data rows. G6's header follows G5's last row.
+                var start = probe.ToProvider(RowPeerOf(repeater.GetOrCreateElement(65)));
+                Verify.IsNull(repeater.TryGetElement(66), "Precondition: G6's header must not be realized.");
+                Verify.IsNull(repeater.TryGetElement(67), "Precondition: G6's first data row must not be realized.");
+
+                var found = container.FindItemByProperty(start, property, value);
+                Verify.IsNotNull(found, "Lookup must find a matching item beyond the realized viewport.");
+                var peer = probe.ToPeer(found);
+                Verify.AreEqual(expectedType, peer.GetAutomationControlType(), "The returned element must have the requested kind.");
+                Verify.AreEqual(expectedClass, peer.GetClassName(), "The returned element must have the requested class.");
+                int expectedIndex = findGroup ? 66 : 67;
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(expectedIndex)), peer, "Lookup must return the first matching source item.");
+
+                var next = probe.ToPeer(container.FindItemByProperty(found, null, null));
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(expectedIndex + 1)), next,
+                    "A newly realized group's or row's provider must be a valid exclusive startAfter anchor.");
+
+                if (findGroup)
+                {
+                    var last = container.FindItemByProperty(found, property, value);
+                    Verify.IsNotNull(last, "The search must advance to G7 rather than return G6 again.");
+                    Verify.AreSame(RowPeerOf(repeater.TryGetElement(77)), probe.ToPeer(last), "The next matching header must be G7.");
+                    Verify.IsNull(container.FindItemByProperty(last, property, value), "Enumeration must end after the last group.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType lookup rechecks a group header's effective peer after realization.")]
+        public void VerifyFindItemByPropertyRechecksUnrealizedGroupControlType() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: false, groupHeader: true, initiallyRealized: false);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ClassName lookup rechecks a group header's effective peer after realization.")]
+        public void VerifyFindItemByPropertyRechecksUnrealizedGroupClassName() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: true, groupHeader: true, initiallyRealized: false);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType lookup uses an already realized group header's effective peer.")]
+        public void VerifyFindItemByPropertyMatchesRealizedGroupControlType() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: false, groupHeader: true, initiallyRealized: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ClassName lookup uses an already realized group header's effective peer.")]
+        public void VerifyFindItemByPropertyMatchesRealizedGroupClassName() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: true, groupHeader: true, initiallyRealized: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType lookup rechecks a data row's effective peer after realization.")]
+        public void VerifyFindItemByPropertyRechecksUnrealizedRowControlType() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: false, groupHeader: false, initiallyRealized: false);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ClassName lookup rechecks a data row's effective peer after realization.")]
+        public void VerifyFindItemByPropertyRechecksUnrealizedRowClassName() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: true, groupHeader: false, initiallyRealized: false);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ControlType lookup uses an already realized data row's effective peer.")]
+        public void VerifyFindItemByPropertyMatchesRealizedRowControlType() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: false, groupHeader: false, initiallyRealized: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ClassName lookup uses an already realized data row's effective peer.")]
+        public void VerifyFindItemByPropertyMatchesRealizedRowClassName() =>
+            VerifyFindItemByPropertyUsesEffectivePeer(byClassName: true, groupHeader: false, initiallyRealized: true);
+
+        private void VerifyFindItemByPropertyUsesEffectivePeer(bool byClassName, bool groupHeader, bool initiallyRealized)
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var defaultPeer = RowPeerOf(repeater.TryGetElement(groupHeader ? 0 : 1));
+                var expectedType = defaultPeer.GetAutomationControlType();
+                var expectedClass = defaultPeer.GetClassName();
+                var property = byClassName ? AutomationElementIdentifiers.ClassNameProperty : AutomationElementIdentifiers.ControlTypeProperty;
+                object value = byClassName ? (object)expectedClass : (int)expectedType;
+                AutomationPeer customPeer = null;
+                int candidateIndex = groupHeader ? 66 : 67;
+                int expectedIndex = groupHeader ? 77 : 68;
+                int preparedCount = 0;
+                var start = probe.ToProvider(RowPeerOf(repeater.GetOrCreateElement(candidateIndex - 1)));
+                Verify.IsNull(repeater.TryGetElement(candidateIndex), "Precondition: the customized candidate must start unrealized.");
+
+                global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> handler = (sender, args) =>
+                {
+                    if (args.Index == candidateIndex)
+                    {
+                        customPeer = new FindItemPropertyPeer((FrameworkElement)args.Element);
+                        FrameworkElementAutomationPeer.CreatePeerForElement(args.Element).EventsSource = customPeer;
+                        preparedCount++;
+                    }
+                };
+                repeater.ElementPrepared += handler;
+                try
+                {
+                    if (initiallyRealized)
+                    {
+                        repeater.GetOrCreateElement(candidateIndex);
+                        Verify.AreSame(customPeer, RowPeerOf(repeater.TryGetElement(candidateIndex)),
+                            "Precondition: the realized candidate must expose the custom peer.");
+                    }
+
+                    var found = container.FindItemByProperty(start, property, value);
+                    Verify.AreEqual(1, preparedCount, "The lookup scenario must customize exactly one candidate.");
+                    Verify.IsNotNull(customPeer, "The candidate must expose the custom property values.");
+                    Verify.IsNotNull(found, "A mismatched effective peer must not hide a later match.");
+                    if (customPeer == null || found == null)
+                    {
+                        return;
+                    }
+                    var foundPeer = probe.ToPeer(found);
+                    var actualType = foundPeer.GetAutomationControlType();
+                    var actualClass = foundPeer.GetClassName();
+                    Verify.AreEqual(expectedType, actualType);
+                    Verify.AreEqual(expectedClass, actualClass);
+                    if (actualType != expectedType || actualClass != expectedClass)
+                    {
+                        return;
+                    }
+                    Verify.AreSame(RowPeerOf(repeater.TryGetElement(expectedIndex)), foundPeer,
+                        "Lookup must skip the customized candidate and return the next matching item.");
+
+                    object customValue = byClassName ? (object)customPeer.GetClassName() : (int)customPeer.GetAutomationControlType();
+                    var customMatch = container.FindItemByProperty(start, property, customValue);
+                    Verify.IsNotNull(customMatch, "The realized candidate must be discoverable by its effective peer's property.");
+                    if (customMatch != null)
+                    {
+                        Verify.AreSame(customPeer, probe.ToPeer(customMatch));
+                    }
+                    var next = container.FindItemByProperty(found, null, null);
+                    Verify.IsNotNull(next, "Enumeration must continue after the matching item.");
+                    if (next != null)
+                    {
+                        Verify.AreSame(RowPeerOf(repeater.TryGetElement(expectedIndex + 1)), probe.ToPeer(next),
+                            "The matching provider must remain an exclusive startAfter anchor.");
+                    }
+                }
+                finally
+                {
+                    repeater.ElementPrepared -= handler;
+                    Content = null;
+                }
+            });
+        }
+
+        private sealed partial class FindItemPropertyPeer : FrameworkElementAutomationPeer
+        {
+            public FindItemPropertyPeer(FrameworkElement owner) : base(owner) { }
+
+            protected override string GetClassNameCore() => nameof(FindItemPropertyPeer);
+            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a failed candidate realization does not hide a later matching item.")]
+        public void VerifyFindItemByPropertyContinuesAfterRealizationFailure() =>
+            VerifyFindItemByPropertyContinuesAfterUnavailableCandidate(throwOnRealization: true);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a candidate with no automation peer does not hide a later matching item.")]
+        public void VerifyFindItemByPropertyContinuesAfterMissingPeer() =>
+            VerifyFindItemByPropertyContinuesAfterUnavailableCandidate(throwOnRealization: false);
+
+        private void VerifyFindItemByPropertyContinuesAfterUnavailableCandidate(bool throwOnRealization)
+        {
+            TableView tableView = null;
+            FindItemElementFactory factory = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+                // Inject a single inaccessible candidate without changing the table's source or lookup path.
+                factory = new FindItemElementFactory(items[150], throwOnRealization);
+                GetRowsRepeater(tableView).ItemTemplate = factory;
+                tableView.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    var repeater = GetRowsRepeater(tableView);
+                    var probe = new ProviderPeerProbe();
+                    var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                    var start = probe.ToProvider(RowPeerOf(repeater.GetOrCreateElement(149)));
+                    Verify.IsNull(repeater.TryGetElement(150), "Precondition: the failing candidate must not be realized.");
+                    Verify.IsNull(repeater.TryGetElement(151), "Precondition: the later match must not be realized.");
+                    Verify.AreEqual(0, factory.FailureCount, "Precondition: the fault must not fire before the lookup.");
+
+                    var found = container.FindItemByProperty(start, null, null);
+                    Verify.AreEqual(1, factory.FailureCount, "The lookup must exercise the injected candidate failure.");
+                    Verify.IsNotNull(found, "An unavailable candidate must not terminate the scan.");
+                    Verify.AreSame(RowPeerOf(repeater.TryGetElement(151)), probe.ToPeer(found), "The next available item must be returned.");
+                    if (!throwOnRealization)
+                    {
+                        Verify.IsNull(FrameworkElementAutomationPeer.CreatePeerForElement(repeater.TryGetElement(150)),
+                            "Precondition: the skipped element really has no automation peer.");
+                    }
+                }
+                finally
+                {
+                    // A fault-injection fixture must not participate in a later queued layout pass.
+                    Content = null;
+                }
+            });
+        }
+
+        private sealed partial class FindItemElementFactory : ElementFactory
+        {
+            private readonly object _unavailableItem;
+            private readonly bool _throwOnRealization;
+
+            public FindItemElementFactory(object unavailableItem, bool throwOnRealization)
+            {
+                _unavailableItem = unavailableItem;
+                _throwOnRealization = throwOnRealization;
+            }
+
+            public int FailureCount { get; private set; }
+
+            protected override UIElement GetElementCore(ElementFactoryGetArgs args)
+            {
+                if (ReferenceEquals(args.Data, _unavailableItem) && FailureCount == 0)
+                {
+                    FailureCount++;
+                    if (_throwOnRealization)
+                    {
+                        throw new InvalidOperationException("Injected candidate realization failure.");
+                    }
+                    return new PeerlessTableViewRow();
+                }
+                return new TableViewRow();
+            }
+
+            protected override void RecycleElementCore(ElementFactoryRecycleArgs args) { }
+        }
+
+        private sealed partial class PeerlessTableViewRow : TableViewRow
+        {
+            protected override AutomationPeer OnCreateAutomationPeer() => null;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group header keeps an EventsSource the app installed on its peer when it re-syncs its group's element, as a row does.")]
+        public void VerifyGroupHeaderKeepsAppInstalledEventsSource()
+        {
+            TableView tableView = null;
+            TableViewGroupHeader header = null;
+            AutomationPeer headerPeer = null;
+            AutomationPeer appSource = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                header = (TableViewGroupHeader)GetRowsRepeater(tableView).TryGetElement(0);
+                headerPeer = FrameworkElementAutomationPeer.CreatePeerForElement(header);
+                appSource = FrameworkElementAutomationPeer.CreatePeerForElement(new Button());
+                headerPeer.EventsSource = appSource;
+                // The toggle replaces G0's entry, so the header is re-prepared for the same group.
+                ((IExpandCollapseProvider)headerPeer.GetPattern(PatternInterface.ExpandCollapse)).Collapse();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(header, GetRowsRepeater(tableView).TryGetElement(0), "Precondition: the same header still shows G0.");
+                Verify.AreSame(appSource, headerPeer.EventsSource, "The app's EventsSource must survive the header re-syncing its group's element.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row's UIA element forwards the row's AutomationProperties.LocalizedControlType.")]
+        public void VerifyRowElementForwardsLocalizedControlType()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(MakeNamedPeople(10));
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(0);
+                AutomationProperties.SetLocalizedControlType(row, "record");
+                var element = RowPeerOf(row);
+                Verify.AreNotSame(FrameworkElementAutomationPeer.FromElement(row), element, "Precondition: UIA is handed the row's binding element.");
+                Verify.AreEqual("record", element.GetLocalizedControlType(), "The row's element must report the row's LocalizedControlType.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held group header element cannot act on the group its recycled header shows next, and the group's current element works (#12443).")]
+        public void VerifyHeldGroupHeaderElementCannotActOnAnotherGroup()
+        {
+            TableView tableView = null;
+            TableViewGroupHeader container = null;
+            AutomationPeer held = null;
+            IExpandCollapseProvider heldProvider = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                container = (TableViewGroupHeader)GetRowsRepeater(tableView).TryGetElement(0);
+                held = RowPeerOf(container);
+                Verify.AreNotSame(FrameworkElementAutomationPeer.FromElement(container), held, "UIA must be handed the group's element, not the header's own peer.");
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), $"Precondition: the held element is G0's header, saw '{held.GetName()}'.");
+                Verify.IsTrue(held.IsControlElement() && held.GetAutomationControlType() == AutomationControlType.Group, "The group's element must be a Group in the control view.");
+                heldProvider = (IExpandCollapseProvider)held.GetPattern(PatternInterface.ExpandCollapse);
+                GetBodyScroller(tableView).ChangeView(null, 100000.0, null, true);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetRowsRepeater(tableView).GetElementIndex(container) < 0 || (string)((TableViewGroupInfo)container.Content).Key != "G0",
+                    "Precondition: G0's header must have been recycled.");
+                VerifyElementNotAvailable(() => held.GetName(), "Name of a recycled group's element");
+                VerifyElementNotAvailable(() => heldProvider.Collapse(), "Collapse through a recycled group's element");
+                Verify.AreEqual(80, GetProjectedItems(tableView).OfType<Person>().Count(), "No group may have been collapsed.");
+                GetBodyScroller(tableView).ChangeView(null, 0.0, null, true);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var current = RowPeerOf(GetRowsRepeater(tableView).TryGetElement(0));
+                Verify.IsTrue(current.GetName().StartsWith("G0 "), $"The first header must show G0 again, saw '{current.GetName()}'.");
+                Verify.AreSame(held, current, "G0's element must follow G0 back to the header that shows it again.");
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), "The held element must answer again once G0 is shown.");
+                ((IExpandCollapseProvider)current.GetPattern(PatternInterface.ExpandCollapse)).Collapse();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var roles = GetProjectedItems(tableView).OfType<Person>().Select(p => p.Role).Distinct().ToList();
+                Verify.IsFalse(roles.Contains("G0"), "G0's current element must collapse G0.");
+                Verify.AreEqual(7, roles.Count, "Only G0 may be collapsed.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held group header element outlives its torn-down, collected header and follows its group to the header that shows it next (#12443).")]
+        public void VerifyHeldGroupHeaderElementOutlivesItsHeader()
+        {
+            TableView tableView = null;
+            AutomationPeer held = null;
+            ControlTemplate template = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var header = GetRowsRepeater(tableView).TryGetElement(0);
+                held = RowPeerOf(header);
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), "Precondition: the held element is G0's header.");
+                tracked["G0 header"] = new WeakReference(header);
+                template = tableView.Template;
+                tableView.Template = null;
+                tableView.UpdateLayout();
+            });
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyElementNotAvailable(() => held.GetName(), "Name of a group's element after its header was collected");
+                VerifyElementNotAvailable(() => held.GetPattern(PatternInterface.ExpandCollapse), "ExpandCollapse of a group's element after its header was collected");
+                tableView.Template = template;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(new ProviderPeerProbe().ToProvider(held), "The held element must still open a provider.");
+                var current = RowPeerOf(GetRowsRepeater(tableView).TryGetElement(0));
+                Verify.IsTrue(current.GetName().StartsWith("G0 "), $"The rebuilt table's first header must show G0, saw '{current.GetName()}'.");
+                Verify.AreSame(held, current, "G0's element must follow G0 to the header the rebuilt table shows it on.");
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), "The held element must answer for G0 again.");
+                Verify.IsNotNull(held.GetPattern(PatternInterface.ExpandCollapse), "The held element must serve ExpandCollapse again.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held group header element survives toggling its own group and keeps describing it (#12443).")]
+        public void VerifyHeldGroupHeaderElementSurvivesItsOwnToggle()
+        {
+            TableView tableView = null;
+            AutomationPeer held = null;
+            IExpandCollapseProvider heldProvider = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                held = RowPeerOf(GetRowsRepeater(tableView).TryGetElement(0));
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), $"Precondition: the held element is G0's header, saw '{held.GetName()}'.");
+                heldProvider = (IExpandCollapseProvider)held.GetPattern(PatternInterface.ExpandCollapse);
+                heldProvider.Collapse();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(70, GetProjectedItems(tableView).OfType<Person>().Count(), "Collapse through the held element must collapse G0.");
+                Verify.IsTrue(held.GetName().StartsWith("G0 "), $"The held element must still describe G0, saw '{held.GetName()}'.");
+                Verify.AreEqual(ExpandCollapseState.Collapsed, heldProvider.ExpandCollapseState, "The held pattern must report G0 collapsed.");
+                Verify.AreSame(held, RowPeerOf(GetRowsRepeater(tableView).TryGetElement(0)), "G0's header must still expose the held element.");
+                heldProvider.Expand();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(80, GetProjectedItems(tableView).OfType<Person>().Count(), "Expand through the held element must expand G0.");
+                Verify.AreEqual(ExpandCollapseState.Expanded, heldProvider.ExpandCollapseState, "The held pattern must report G0 expanded.");
+                Verify.AreSame(held, RowPeerOf(GetRowsRepeater(tableView).TryGetElement(0)), "G0's header must still expose the held element.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group header element forwards the header's AutomationProperties and culture, and its ScrollItem brings the header into view (#12443).")]
+        public void VerifyGroupHeaderElementForwardsMetadataCultureAndScrollItem()
+        {
+            TableView tableView = null;
+            AutomationPeer element = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var header = (TableViewGroupHeader)GetRowsRepeater(tableView).TryGetElement(0);
+                AutomationProperties.SetItemStatus(header, "Pinned");
+                AutomationProperties.SetFullDescription(header, "First group");
+                AutomationProperties.SetHelpText(header, "Group help");
+                AutomationProperties.SetCulture(header, 1036);
+                element = RowPeerOf(header);
+                Verify.AreNotSame(FrameworkElementAutomationPeer.FromElement(header), element, "Precondition: UIA sees the group's element.");
+
+                Verify.AreEqual("Pinned", element.GetItemStatus(), "ItemStatus must come from the header.");
+                Verify.AreEqual("First group", element.GetFullDescription(), "FullDescription must come from the header.");
+                Verify.AreEqual("Group help", element.GetHelpText(), "HelpText must come from the header.");
+                Verify.AreEqual(1036, element.GetCulture(), "Culture must come from the header.");
+                Verify.IsNotNull(element.GetPattern(PatternInterface.ScrollItem), "The group's element must offer ScrollItem.");
+            });
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 60.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var scroller = GetBodyScroller(tableView);
+                Verify.IsTrue(scroller.VerticalOffset > 30.0, $"Precondition: the table must have scrolled, offset {scroller.VerticalOffset}.");
+                Verify.IsTrue(element.GetName().StartsWith("G0 "), "Precondition: G0's header must still be realized.");
+            });
+            RunAndWaitForBodyViewChange(tableView,
+                () => ((IScrollItemProvider)element.GetPattern(PatternInterface.ScrollItem)).ScrollIntoView());
+
+            RunOnUIThread.Execute(() =>
+            {
+                var offset = GetBodyScroller(tableView).VerticalOffset;
+                Verify.IsTrue(offset < 1.0, $"ScrollIntoView must bring G0's header back into view, offset {offset}.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row element forwards set position, the row's AutomationProperties and keyboard focus (#12444).")]
+        public void VerifyRowElementForwardsSetPositionMetadataAndFocus()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(MakeNamedPeople(5));
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                for (var i = 0; i < 5; ++i)
+                {
+                    var element = RowPeerOf(repeater.TryGetElement(i));
+                    Verify.AreEqual(i + 1, element.GetPositionInSet(), $"Row {i} must report its position.");
+                    Verify.AreEqual(5, element.GetSizeOfSet(), $"Row {i} must report the set size.");
+                }
+
+                var row = (TableViewRow)repeater.TryGetElement(2);
+                AutomationProperties.SetItemStatus(row, "Busy");
+                AutomationProperties.SetFullDescription(row, "Third person");
+                AutomationProperties.SetPositionInSet(row, 42);
+                var held = RowPeerOf(row);
+                Verify.AreEqual("Busy", held.GetItemStatus(), "ItemStatus must come from the row.");
+                Verify.AreEqual("Third person", held.GetFullDescription(), "FullDescription must come from the row.");
+                Verify.AreEqual(42, held.GetPositionInSet(), "An app-set PositionInSet must win through the row's element.");
+
+                row.Focus(FocusState.Keyboard);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = (TableViewRow)GetRowsRepeater(tableView).TryGetElement(2);
+                Verify.IsTrue(GetRowPeer(row).HasKeyboardFocus(), "Precondition: the row's peer reports keyboard focus.");
+                Verify.IsTrue(RowPeerOf(row).HasKeyboardFocus(), "The row's element must report the row's keyboard focus.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies grouped row elements report set positions relative to their group (#12444).")]
+        public void VerifyGroupedRowElementReportsGroupRelativePosition()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = TableViewAutomationTestHelpers.CreateTwoGroupAutomationTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var labels = string.Join(" ", GetProjectedElements(tableView).OfType<TableViewRow>()
+                    .Select(r => RowPeerOf(r))
+                    .Select(e => $"{e.GetPositionInSet()}/{e.GetSizeOfSet()}"));
+                Verify.AreEqual("1/2 2/2 1/3 2/3 3/3", labels, "Row elements must report positions relative to their group.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a held tree row element expands and collapses its own item and stays the row's element across the toggle (#12444).")]
+        public void VerifyTreeRowElementExpandsItsOwnItemAndSurvivesTheToggle()
+        {
+            var tableView = PlaceTreeTable(() => TableViewSource.From(TableViewTreeTestHelpers.MakeTree())
+                .ParentBy(TableViewTreeTestHelpers.ById, TableViewTreeTestHelpers.ByManager));
+            AutomationPeer held = null;
+            IExpandCollapseProvider heldProvider = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                held = RowPeerOf(TableViewTreeTestHelpers.FindTreeRow(tableView, "Ada"));
+                Verify.AreEqual(1, held.GetLevel(), "Ada's element must report Level 1.");
+                heldProvider = (IExpandCollapseProvider)held.GetPattern(PatternInterface.ExpandCollapse);
+                Verify.IsNotNull(heldProvider, "Ada's element must offer ExpandCollapse.");
+                Verify.AreEqual(ExpandCollapseState.Collapsed, heldProvider.ExpandCollapseState, "Ada starts collapsed.");
+                heldProvider.Expand();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(5, GetProjectedCount(tableView), "Expanding Ada must project Ben and Cy.");
+                Verify.AreSame(held, RowPeerOf(TableViewTreeTestHelpers.FindTreeRow(tableView, "Ada")), "Ada's row must keep the held element.");
+                Verify.AreEqual(ExpandCollapseState.Expanded, heldProvider.ExpandCollapseState, "The held pattern must report Ada expanded.");
+                var ben = RowPeerOf(TableViewTreeTestHelpers.FindTreeRow(tableView, "Ben"));
+                Verify.AreEqual(2, ben.GetLevel(), "Ben's element must report Level 2.");
+                Verify.AreEqual("1/2", $"{ben.GetPositionInSet()}/{ben.GetSizeOfSet()}", "Ben's element must count Ada's children.");
+                heldProvider.Collapse();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3, GetProjectedCount(tableView), "Collapse through the held element must collapse Ada.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies held row elements never describe another item after a sort, and every row's current element names its own item (#12444).")]
+        public void VerifyHeldRowElementsNeverRetargetAfterSort()
+        {
+            TableViewSource source = null;
+            TableView tableView = null;
+            var held = new List<(NamedPerson item, AutomationPeer element)>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = TableViewSource.From(MakeNamedPeople(40));
+                tableView = CreateNamedPeopleTable(source);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                foreach (var row in GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0))
+                {
+                    held.Add(((NamedPerson)row.DataContext, RowPeerOf(row)));
+                }
+                Verify.IsTrue(held.Count > 1, "Precondition: several rows must be realized.");
+                source.Sort("Name", SortDirection.Descending);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var staleCount = 0;
+                foreach (var (item, element) in held)
+                {
+                    string name = null;
+                    try
+                    {
+                        name = element.GetName();
+                    }
+                    catch (Exception e)
+                    {
+                        Verify.AreEqual(unchecked((int)0x80040201), e.HResult, $"{item.Name}'s stale element must fail with ElementNotAvailable.");
+                    }
+                    staleCount += name == null ? 1 : 0;
+                    Verify.IsTrue(name == null || name.StartsWith(item.Name + ","), $"{item.Name}'s held element must not describe another item, saw '{name}'.");
+                }
+                // Reversing the order moves the initially realized items out of their rows, so held
+                // elements that followed their item instead of going stale would leave this at zero.
+                Verify.IsGreaterThan(staleCount, 0, "At least one held element must have gone stale.");
+
+                var repeater = GetRowsRepeater(tableView);
+                foreach (var row in GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0))
+                {
+                    var item = (NamedPerson)row.DataContext;
+                    var name = RowPeerOf(row).GetName();
+                    Verify.IsTrue(name.StartsWith(item.Name + ","), $"{item.Name}'s row element must name it, saw '{name}'.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies rows showing the same item twice expose distinct elements that navigate and select their own row (#12444).")]
+        public void VerifyDuplicateItemRowsExposeDistinctElements()
+        {
+            TableView tableView = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<NamedPerson>(MakeNamedPeople(6));
+
+            RunOnUIThread.Execute(() =>
+            {
+                items[3] = items[1];
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var first = RowPeerOf(repeater.TryGetElement(1));
+                var second = RowPeerOf(repeater.TryGetElement(3));
+                Verify.AreNotSame(first, second, "Each row must expose its own element.");
+                Verify.IsTrue(first.GetName().StartsWith(items[1].Name + ",") && second.GetName().StartsWith(items[1].Name + ","),
+                    "Both elements must name the shared item.");
+
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(2)), probe.ToPeer(container.FindItemByProperty(probe.ToProvider(first), null, null)),
+                    "FindItemByProperty after row 1 must return row 2.");
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(4)), probe.ToPeer(container.FindItemByProperty(probe.ToProvider(second), null, null)),
+                    "FindItemByProperty after row 3 must return row 4.");
+
+                ((ISelectionItemProvider)second.GetPattern(PatternInterface.SelectionItem)).Select();
+                Verify.AreEqual(3, tableView.SelectedIndex, "Select through row 3's element must select row 3.");
+            });
+        }
+
+        private static TableView CreateManyGroupsTable()
+        {
+            var source = TableViewSource.From(Enumerable.Range(0, 80).Select(i => new Person { Name = $"P{i}", Role = $"G{i / 10}" }).ToList());
+            source.GroupBy(item => (object)((Person)item).Role);
+            var tableView = CreateTableViewShell(source, 600, 300);
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
+            return tableView;
+        }
+
+        private static AutomationPeer RowPeerOf(UIElement row)
+        {
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(row);
+            return peer?.EventsSource ?? peer;
         }
 
         // AutomationPeer.PeerFromProvider is protected; a peer subclass is the only way to open a provider here.
@@ -891,6 +2300,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public ProviderPeerProbe() : base(new Border()) { }
 
             public AutomationPeer ToPeer(IRawElementProviderSimple provider) => PeerFromProvider(provider);
+
+            public IRawElementProviderSimple ToProvider(AutomationPeer peer) => ProviderFromPeer(peer);
         }
 
         private sealed class NamedPerson
@@ -910,8 +2321,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static TableView CreateNamedPeopleTable(object items)
         {
             var tableView = CreateTableViewShell(items, 600, 300);
-            tableView.Columns.Add(MakeTextColumn("Name"));
-            tableView.Columns.Add(MakeTextColumn("Role"));
+            tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+            tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role") } });
             tableView.SelectionMode = TableViewSelectionMode.Single;
             return tableView;
         }
@@ -979,7 +2390,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .Select(i => new SizedPerson { Name = $"Person {i}", RowHeight = i < 150 ? 24.0 : 140.0 + (i % 4) * 20.0 })
                     .ToList();
                 tableView = CreateTableViewShell(items, 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
                 tableView.Columns.Add(MakeTemplateColumn("Body", (DataTemplate)XamlReader.Load(
                     @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                           <Border Height=""{Binding RowHeight}"" />
@@ -1020,16 +2431,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies one SetScrollPercent(NoScroll, 100) lands on the last row when a few very tall rows follow many short ones.")]
         public void VerifySetScrollPercentReachesLastRowWithShortThenTallRows()
         {
-            TableView tableView = null;
-
-            RunOnUIThread.Execute(() =>
+            foreach (var (notesWidth, density) in new[]
             {
-                tableView = CreateShortThenTallTable(width: 600);
-                LoadContent(tableView);
-            });
+                (280.0, TableViewDensity.Compact),
+                (320.0, TableViewDensity.Standard),
+                (360.0, TableViewDensity.Compact),
+                (360.0, TableViewDensity.Standard),
+                (360.0, TableViewDensity.Comfortable)
+            })
+            {
+                TableView tableView = null;
 
-            IdleSynchronizer.Wait();
-            VerifySetScrollPercentToEndAndBack(tableView, minLastRowHeight: 100.0, verifyMidpoint: false);
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateShortThenTallTable(width: 600);
+                    tableView.Density = density;
+                    tableView.Columns[1].Width = new GridLength(notesWidth);
+                    Log.Comment($"Short/tall rows: density={density}, notes width={notesWidth}");
+                    LoadContent(tableView);
+                });
+
+                IdleSynchronizer.Wait();
+                VerifySetScrollPercentToEndAndBack(tableView, minLastRowHeight: 100.0, verifyMidpoint: false);
+            }
         }
 
         // 50 one-line rows, then 10 rows of wrapped text well over 100px tall, as on the sample's Fix demos page. Rows
@@ -1044,7 +2468,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 })
                 .ToList();
             var tableView = CreateTableViewShell(items, width, 320);
-            tableView.Columns.Add(MakeTextColumn("Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
             var notes = MakeTemplateColumn("Notes", (DataTemplate)XamlReader.Load(
                 @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                       <TextBlock Text=""{Binding Notes}"" TextWrapping=""Wrap"" />
@@ -1067,7 +2491,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .Select(i => new SizedPerson { Name = $"Person {i}", RowHeight = i < 150 ? 24.0 : 140.0 + (i % 4) * 20.0 })
                     .ToList();
                 tableView = CreateTableViewShell(items, 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
                 tableView.Columns.Add(MakeTemplateColumn("Body", (DataTemplate)XamlReader.Load(
                     @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                           <Border Height=""{Binding RowHeight}"" />
@@ -1111,20 +2535,62 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static IScrollProvider BodyScrollProvider(TableView tableView) =>
             (IScrollProvider)FrameworkElementAutomationPeer.CreatePeerForElement(GetBodyScroller(tableView)).GetPattern(PatternInterface.Scroll);
 
+        private static void SetScrollPercentAndWaitForViewChange(TableView tableView, double verticalPercent)
+        {
+            RunAndWaitForBodyViewChange(tableView, () =>
+            {
+                var scroll = (IScrollProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.Scroll);
+                scroll.SetScrollPercent(ScrollPatternIdentifiers.NoScroll, verticalPercent);
+            });
+        }
+
+        // Runs action on the UI thread and waits for the body scroller's final ViewChanged.
+        private static void RunAndWaitForBodyViewChange(TableView tableView, Action action)
+        {
+            using (var viewChanged = new AutoResetEvent(false))
+            {
+                ScrollViewer scroller = null;
+                EventHandler<ScrollViewerViewChangedEventArgs> handler = (sender, args) =>
+                {
+                    if (!args.IsIntermediate)
+                    {
+                        viewChanged.Set();
+                    }
+                };
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scroller = GetBodyScroller(tableView);
+                        scroller.ViewChanged += handler;
+                        action();
+                    });
+                    Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "The requested scroll must complete.");
+                    IdleSynchronizer.Wait();
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (scroller != null)
+                        {
+                            scroller.ViewChanged -= handler;
+                        }
+                    });
+                }
+            }
+        }
+
         private static void VerifySetScrollPercentToEndAndBack(TableView tableView, double minLastRowHeight, bool verifyMidpoint)
         {
-            double noScroll = ScrollPatternIdentifiers.NoScroll;
-
             RunOnUIThread.Execute(() =>
             {
                 var scroll = RequireTablePeer(tableView).GetPattern(PatternInterface.Scroll) as IScrollProvider;
                 Verify.IsNotNull(scroll, "The TableView peer must answer the Scroll pattern.");
                 Verify.AreEqual(0.0, scroll.VerticalScrollPercent, "Precondition: the table starts at the top.");
-                scroll.SetScrollPercent(noScroll, 100.0);
-                Log.Comment($"Right after SetScrollPercent(100): table={scroll.VerticalScrollPercent} bodyScroller={BodyScrollProvider(tableView).VerticalScrollPercent}");
             });
 
-            IdleSynchronizer.Wait();
+            SetScrollPercentAndWaitForViewChange(tableView, 100.0);
 
             RunOnUIThread.Execute(() =>
             {
@@ -1138,10 +2604,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(last != null && IsInViewport(last, scroller), "The last row must be realized and fully visible.");
                 Log.Comment($"Last row ActualHeight={last?.ActualHeight}");
                 Verify.IsGreaterThanOrEqual(last.ActualHeight, minLastRowHeight, "The last row must have its own height.");
-                scroll.SetScrollPercent(noScroll, 0.0);
+                Verify.IsNotNull(scroller.CurrentAnchor, "Row anchoring must resume after the explicit scroll.");
             });
 
-            IdleSynchronizer.Wait();
+            SetScrollPercentAndWaitForViewChange(tableView, 0.0);
 
             RunOnUIThread.Execute(() =>
             {
@@ -1150,10 +2616,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The body must be back at offset 0.");
                 var first = GetRowsRepeater(tableView).TryGetElement(0) as FrameworkElement;
                 Verify.IsTrue(first != null && IsInViewport(first, GetBodyScroller(tableView)), "The first row must be visible again.");
-                if (verifyMidpoint)
-                {
-                    scroll.SetScrollPercent(noScroll, 50.0);
-                }
             });
 
             if (!verifyMidpoint)
@@ -1161,7 +2623,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return;
             }
 
-            IdleSynchronizer.Wait();
+            SetScrollPercentAndWaitForViewChange(tableView, 50.0);
 
             RunOnUIThread.Execute(() =>
             {
@@ -1235,7 +2697,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var tablePeer = RequireTablePeer(tableView);
                 var rowPeer = RequireRowPeer(tableView, 0);
                 var cellPeer = GetCellPeer(rowPeer, 0);
-                var headerPeer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var headerPeer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
                 var groupHeaderPeer = GetGroupHeaderPeer(tableView, 0);
 
                 var names = new Dictionary<string, string>
@@ -1510,7 +2972,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 tableView.Columns[1].Visibility = Visibility.Collapsed;
                 // Alias over Role, so its cells read differently from the Name column's.
                 tableView.Columns.RemoveAt(2);
-                tableView.Columns.Add(MakeTextColumn("Alias", "Role"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Alias", "Role"));
                 LoadContent(tableView);
             });
 
@@ -1534,6 +2996,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.IsTrue(children[i] is TableViewCellAutomationPeer,
                         $"Row peer child {i} must be a TableViewCellAutomationPeer.");
+                    // Cells are read-only and their text is the Name; there is no Value pattern to offer.
+                    Verify.IsNull(children[i].GetPattern(PatternInterface.Value),
+                        $"Cell peer {i} must not offer the Value pattern.");
+                    Verify.IsFalse(children[i] is IValueProvider,
+                        $"Cell peer {i} must not implement IValueProvider.");
                 }
 
                 // Visible-column order: the collapsed column is the middle one, so the two survivors are
@@ -1590,44 +3057,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the public cell peer constructor rejects arguments that cannot describe a cell, and accepts ones that can.")]
-        public void VerifyCellPeerConstructorValidatesArguments()
+        [TestProperty("Description", "Verifies the public cell peer constructor derives row and column from a realized cell element, matching the peer the row exposes.")]
+        public void VerifyCellPeerConstructorFromRealizedCell()
         {
             TableView tableView = null;
-            TableView otherTable = null;
 
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateAutomationTable();
-                otherTable = CreateAutomationTable();
-                var host = new StackPanel();
-                host.Children.Add(tableView);
-                host.Children.Add(otherTable);
-                LoadContent(host);
+                LoadContent(tableView);
             });
 
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                var row = GetRealizedRows(tableView).First();
-                var cell = GetRowCell(row, 0);
-                var column = tableView.Columns[0];
-                int count = tableView.Columns.Count;
+                var row = GetProjectedRow(tableView, 1);
+                var peer = new TableViewCellAutomationPeer(GetRowCell(row, 1));
+                var gridItem = peer.GetPattern(PatternInterface.GridItem) as IGridItemProvider;
 
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(null, row, column, 0), "A null cell must be rejected.");
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(cell, null, column, 0), "A null row must be rejected.");
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(cell, row, null, 0), "A null column must be rejected.");
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(cell, row, column, -1), "A negative column index must be rejected.");
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(cell, row, column, count), "A column index past the table's columns must be rejected.");
-                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(cell, row, otherTable.Columns[0], 0), "A column from another table must be rejected.");
+                Verify.IsNotNull(gridItem, "The constructed cell peer must offer GridItem.");
+                Verify.AreEqual(1, gridItem?.Row ?? -1, "The row must be derived from the cell.");
+                Verify.AreEqual(1, gridItem?.Column ?? -1, "The column must be derived from the cell.");
+                Verify.AreEqual(GetCellPeer(row, 1).GetName(), peer.GetName(), "The constructed peer must describe the same cell as the row's child peer.");
+            });
+        }
 
-                var peer = new TableViewCellAutomationPeer(cell, row, column, count - 1);
-                Verify.IsNotNull(peer, "In-range arguments must construct a peer.");
+        [TestMethod]
+        [TestProperty("Description", "Verifies the public cell peer constructor rejects an owner that is not a TableView cell.")]
+        public void VerifyCellPeerConstructorRejectsNonCellOwner()
+        {
+            TableView tableView = null;
 
-                // A row no TableView owns has no column set to check against, so only the index sign is enforced.
-                Verify.IsNotNull(new TableViewCellAutomationPeer(new Grid(), new TableViewRow(), new TableViewTextColumn(), 3),
-                    "An unowned row must accept any non-negative index.");
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateAutomationTable();
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetProjectedRow(tableView, 0);
+                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(new Grid()), "A detached Grid is not a cell.");
+                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer(row), "A row is not a cell.");
+                Verify.Throws<ArgumentException>(() => new TableViewCellAutomationPeer((FrameworkElement)GetCellContent(GetRowCell(row, 0))),
+                    "The content inside a cell is not the cell.");
             });
         }
 
@@ -1910,14 +3386,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // A non-string header has no textual prefix. It must be an object that is neither
                 // IStringable nor a String-typed IPropertyValue - a boxed primitive is NOT one, because
                 // PropertyValue implements IStringable and stringifies happily.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
-                    Binding = new Binding { Path = new PropertyPath("Role"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Role"),
                 });
 
                 // A string header over an empty value.
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
 
                 LoadContent(tableView);
             });
@@ -1959,10 +3435,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
                 var icon = new SymbolIcon { Symbol = Symbol.Important };
                 AutomationProperties.SetName(icon, "Priority");
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = icon,
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
                 tableView.HeadersVisibility = TableViewHeadersVisibility.None;
                 LoadContent(tableView);
@@ -2109,7 +3585,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var rowPeer = RequireRowPeer(tableView, 0);
                 var cellPeer = GetCellPeer(rowPeer, 0);
 
-                // Spec silent; reasoned from the text-column case being named and template columns having
+                // Spec silent; reasoned from text cells being named and other template content having
                 // no reason to be a second-class citizen. A cell holding a button, a rating or a status
                 // glyph is a common shape, and it must not read as nothing.
                 Verify.AreEqual("Active", cellPeer.GetName(),
@@ -2492,7 +3968,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var peer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var peer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
 
                 // The base implementation would produce the TableView's own name, because the peer's
                 // Owner() is the TableView - so every column would read identically.
@@ -2514,14 +3990,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // template root. The header object must be neither IStringable nor a String-typed
                 // IPropertyValue, or TryGetColumnHeaderText short-circuits the fallback under test -
                 // a boxed primitive stringifies and would never reach it.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
                     HeaderTemplate = (DataTemplate)XamlReader.Load(
                         @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                               <Border AutomationProperties.Name=""Priority"" Width=""30"" Height=""16"" />
                           </DataTemplate>"),
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -2531,7 +4007,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var peer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var peer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
                 var name = peer.GetName();
 
                 // Spec silent on the fallback ORDER; reasoned from string headers being the documented
@@ -2550,14 +4026,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new TitledColumnHeader { Title = "CPU" },
                     HeaderTemplate = (DataTemplate)XamlReader.Load(
                         @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                               <TextBlock Text=""{Binding Title}"" />
                           </DataTemplate>"),
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -2567,7 +4043,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var name = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]).GetName();
+                var name = CreateColumnHeaderPeer(tableView, tableView.Columns[0]).GetName();
 
                 Verify.AreEqual("CPU", name, "A templated object header must be named from the rendered template.");
                 Verify.IsFalse(name.Contains(nameof(TitledColumnHeader)),
@@ -2585,11 +4061,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
                 tableView.CanUserResizeColumns = true;
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
-                    CanResize = true,
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CanUserResize = true,
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -2603,7 +4079,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var gripperName = gripperPeer?.GetName();
                 Verify.IsFalse(string.IsNullOrEmpty(gripperName), "Precondition: the gripper must have a name.");
 
-                var name = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]).GetName();
+                var name = CreateColumnHeaderPeer(tableView, tableView.Columns[0]).GetName();
                 Log.Comment($"Header name: '{name}'; gripper name: '{gripperName}'.");
                 Verify.IsFalse(!string.IsNullOrEmpty(name) && name.Contains(gripperName),
                     $"An unnamed header must not take the resize gripper's name; saw '{name}'.");
@@ -2656,7 +4132,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // the same per-column IUnknown pointer, so if the runtime id collapsed to one value per
                 // owner the generated id would collapse with it.
                 var generatedIds = tableView.Columns
-                    .Select(column => new TableViewColumnHeaderAutomationPeer(tableView, column).GetAutomationId())
+                    .Select(column => CreateColumnHeaderPeer(tableView, column).GetAutomationId())
                     .ToList();
 
                 foreach (var id in generatedIds)
@@ -2697,8 +4173,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 AutomationProperties.SetAutomationId(headerCells[0], "AuthoredNameColumn");
                 tableView.UpdateLayout();
 
-                var authored = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
-                var generated = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[1]);
+                var authored = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
+                var generated = CreateColumnHeaderPeer(tableView, tableView.Columns[1]);
 
                 // An app that labels its headers for UI automation testing must not find its ids
                 // silently ignored.
@@ -2734,8 +4210,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // that are on a visible-column basis, so this is directly spec-backed rather than
                 // inferred from the count tests. Announcing "column 2 of 3" while only two columns
                 // exist tells the user to look for a column that is not there.
-                var second = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[1]);
-                var third = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[2]);
+                var second = CreateColumnHeaderPeer(tableView, tableView.Columns[1]);
+                var third = CreateColumnHeaderPeer(tableView, tableView.Columns[2]);
 
                 Verify.AreEqual(1, second.GetPositionInSet(), "The first visible column must report position 1.");
                 Verify.AreEqual(2, second.GetSizeOfSet(), "SizeOfSet must count visible columns only.");
@@ -2765,18 +4241,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // TableView.idl:666-670 declares IInvokeProvider unconditionally; the two gates come from
                 // the sorting contract. Category 7.5 owns the positive path (invoke actually sorts).
                 var column = tableView.Columns[0];
-                Verify.IsNotNull(new TableViewColumnHeaderAutomationPeer(tableView, column).GetPattern(PatternInterface.Invoke),
+                Verify.IsNotNull(CreateColumnHeaderPeer(tableView, column).GetPattern(PatternInterface.Invoke),
                     "Invoke must be offered when both sort gates are open.");
 
                 // Offering "invoke to sort" on a column the control will not sort is worse than no
                 // affordance: the action appears to succeed and nothing happens.
                 tableView.CanUserSortColumns = false;
-                Verify.IsNull(new TableViewColumnHeaderAutomationPeer(tableView, column).GetPattern(PatternInterface.Invoke),
+                Verify.IsNull(CreateColumnHeaderPeer(tableView, column).GetPattern(PatternInterface.Invoke),
                     "Invoke must be withheld while CanUserSortColumns is false.");
 
                 tableView.CanUserSortColumns = true;
                 column.CanSort = false;
-                Verify.IsNull(new TableViewColumnHeaderAutomationPeer(tableView, column).GetPattern(PatternInterface.Invoke),
+                Verify.IsNull(CreateColumnHeaderPeer(tableView, column).GetPattern(PatternInterface.Invoke),
                     "Invoke must be withheld while the column's CanSort is false.");
             });
         }
@@ -2798,7 +4274,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsNull(new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[3]).GetPattern(PatternInterface.Invoke),
+                Verify.IsNull(CreateColumnHeaderPeer(tableView, tableView.Columns[3]).GetPattern(PatternInterface.Invoke),
                     "A column with CanSort but no sort key must not offer Invoke.");
                 tableView.CanUserResizeColumns = false;
             });
@@ -3072,7 +4548,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(tableView.IsReadOnly, "Precondition: TableView is read-only by default.");
                 var row = GetRealizedRows(tableView)[0];
                 Verify.IsTrue(GetCellPeer(row, 3).IsKeyboardFocusable(), "A Hyperlink inside nested Bold/Italic spans makes the cell actionable.");
                 Verify.IsTrue(GetCellPeer(row, 4).IsKeyboardFocusable(), "A focusable Grid (IsTabStop) makes the cell actionable.");
@@ -3168,11 +4643,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
-                var fixedColumn = MakeTextColumn("Name", width: new GridLength(120));
+                var fixedColumn = MakeTextTemplateColumn("Name", width: new GridLength(120));
                 fixedColumn.CanSort = false;
                 fixedColumn.MinWidth = 120;
                 fixedColumn.MaxWidth = 120;
-                var starColumn = MakeTextColumn("Role", width: new GridLength(1, GridUnitType.Star));
+                var starColumn = MakeTextTemplateColumn("Role", width: new GridLength(1, GridUnitType.Star));
                 starColumn.CanSort = false;
                 tableView.Columns.Add(fixedColumn);
                 tableView.Columns.Add(starColumn);
@@ -3279,16 +4754,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a text column with no Binding has no editor, so its cells are not actionable in an editable table, and UIA SetFocus on an editable cell focuses that exact cell.")]
-        public void VerifyUnboundTextColumnCellIsNotActionable()
+        [TestProperty("Description", "Verifies a generated DisplayMemberBinding cell has a UIA name but refuses keyboard focus and UIA SetFocus.")]
+        public void VerifyDisplayMemberBindingCellIsInactiveAndNamed()
         {
             TableView tableView = null;
 
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateAutomationTable();
-                tableView.IsReadOnly = false;
-                tableView.Columns.Add(new TableViewTextColumn { Header = "Unbound" });
+                tableView = CreateTableViewShell(new List<Person> { new Person { Name = "Asha", Role = "Designer" } }, 500, 300);
+                tableView.HeadersVisibility = TableViewHeadersVisibility.Column;
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Name",
+                    DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") },
+                });
                 LoadContent(tableView);
             });
 
@@ -3296,12 +4775,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var row = GetRealizedRows(tableView)[0];
-                Verify.IsFalse(GetCellPeer(row, 3).IsKeyboardFocusable(), "An unbound text column has no editor, so its cell is inactive.");
-                Verify.IsTrue(GetCellPeer(row, 0).IsKeyboardFocusable(), "A bound text cell in an editable table is actionable.");
-                GetCellPeer(row, 0).SetFocus();
-                var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot);
-                Verify.IsFalse(focused is TableViewRow, "UIA SetFocus on a cell must not leave focus on the row.");
+                var row = GetRealizedRows(tableView).Single();
+                var cell = GetRowCell(row, 0);
+                Verify.IsTrue(GetCellContent(cell) is TextBlock, "Precondition: this is generated binding content, not a template.");
+                var peer = GetCellPeer(row, 0);
+                Verify.AreEqual("Asha", peer.GetName(), "Inactive generated cells must still expose their bound text to UIA.");
+                Verify.IsFalse(peer.IsKeyboardFocusable(), "Plain generated text is not an actionable cell.");
+                Verify.IsTrue(row.Focus(FocusState.Keyboard), "Precondition: focus starts on the owning row.");
+                Verify.IsFalse(cell.Focus(FocusState.Keyboard), "The generated text cell must refuse keyboard focus.");
+
+                bool threw = false;
+                try { peer.SetFocus(); } catch (Exception) { threw = true; }
+                Verify.IsTrue(threw, "UIA SetFocus on the inactive generated cell must fail.");
+                Verify.AreEqual<object>(row, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "Both failed focus attempts must leave focus on the owning row.");
             });
         }
 
@@ -3330,7 +4817,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(tableView.IsReadOnly, "Precondition: TableView is read-only by default.");
                 var row = GetRealizedRows(tableView)[0];
                 Verify.IsFalse(GetCellPeer(row, 0).IsKeyboardFocusable(), "A read-only text cell with no tooltip is inactive.");
                 Verify.IsTrue(GetCellPeer(row, 3).IsKeyboardFocusable(), "A cell hosting a nested TableView is actionable.");
@@ -3370,7 +4856,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var peers = new (AutomationPeer Peer, string Kind)[]
                 {
                     (FrameworkElementAutomationPeer.CreatePeerForElement(header), "realized"),
-                    (new TableViewColumnHeaderAutomationPeer(tableView, column), "table-owned"),
+                    (CreateColumnHeaderPeer(tableView, column), "table-owned"),
                 };
                 foreach (var (peer, kind) in peers)
                 {
@@ -3416,7 +4902,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 tableView = TableViewSizingTestHelpers.CreateResizableTable(
                     ("First", new GridLength(150.0, GridUnitType.Pixel)),
                     ("Second", new GridLength(150.0, GridUnitType.Pixel)));
-                tableView.Columns[1].CanResize = false;
+                tableView.Columns[1].CanUserResize = false;
                 LoadContent(tableView);
             });
 
@@ -3425,18 +4911,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 // UIA requires Transform on a HeaderItem the user can resize.
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0])
+                var transform = CreateColumnHeaderPeer(tableView, tableView.Columns[0])
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
                 Verify.IsTrue(transform.CanResize, "A resizable column must report CanResize.");
                 Verify.IsFalse(transform.CanMove, "A column header cannot be moved through Transform.");
                 Verify.IsFalse(transform.CanRotate, "A column header cannot be rotated.");
 
-                Verify.IsNull(new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[1]).GetPattern(PatternInterface.Transform),
-                    "Transform must be withheld for a column whose CanResize is false.");
+                Verify.IsNull(CreateColumnHeaderPeer(tableView, tableView.Columns[1]).GetPattern(PatternInterface.Transform),
+                    "Transform must be withheld for a column whose CanUserResize is false.");
 
                 tableView.CanUserResizeColumns = false;
-                Verify.IsNull(new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]).GetPattern(PatternInterface.Transform),
+                Verify.IsNull(CreateColumnHeaderPeer(tableView, tableView.Columns[0]).GetPattern(PatternInterface.Transform),
                     "Transform must be withheld while CanUserResizeColumns is false.");
             });
         }
@@ -3461,9 +4947,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 // Same rule as gripper visibility: the last Star column has no later Star column to trade with.
-                var first = new TableViewColumnHeaderAutomationPeer(starTable, starTable.Columns[0])
+                var first = CreateColumnHeaderPeer(starTable, starTable.Columns[0])
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
-                var last = new TableViewColumnHeaderAutomationPeer(starTable, starTable.Columns[1])
+                var last = CreateColumnHeaderPeer(starTable, starTable.Columns[1])
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(first, "The first Star column opts in to resizing, so Transform must be offered.");
                 Verify.IsNotNull(last, "The pinned Star column still opts in to resizing, so Transform must be offered.");
@@ -3487,7 +4973,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var fixedColumn = pixelTable.Columns[0];
                 fixedColumn.MinWidth = 120.0;
                 fixedColumn.MaxWidth = 120.0;
-                var fixedTransform = new TableViewColumnHeaderAutomationPeer(pixelTable, fixedColumn)
+                var fixedTransform = CreateColumnHeaderPeer(pixelTable, fixedColumn)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(fixedTransform, "A fixed-width column that opts in to resizing still offers Transform.");
                 Verify.IsFalse(fixedTransform.CanResize, "MinWidth == MaxWidth pins the column, so CanResize must be false.");
@@ -3519,7 +5005,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
 
@@ -3566,7 +5052,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                var transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
 
@@ -3606,7 +5092,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                var transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
 
@@ -3637,7 +5123,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                var transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
                 Verify.AreEqual(150.0, column.ActualWidth, "Precondition: the column starts at 150.");
@@ -3677,7 +5163,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                var transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
 
@@ -3732,7 +5218,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var column = tableView.Columns[0];
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, column)
+                var transform = CreateColumnHeaderPeer(tableView, column)
                     .GetPattern(PatternInterface.Transform) as ITransformProvider;
                 Verify.IsNotNull(transform, "A resizable column's header must offer the Transform pattern.");
 
@@ -3762,19 +5248,158 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var peer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var peer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
 
                 Verify.AreEqual(AutomationControlType.HeaderItem, peer.GetAutomationControlType(),
                     "HeaderItem is the UIA control type for table column headers.");
 
-                // The peer's Owner() is the TableView, so a base-class GetChildren() would return the
-                // ENTIRE TableView subtree under every column header - the whole grid duplicated once
-                // per column in the AT tree. That specific catastrophe is what the override prevents,
-                // which makes this assertion worth as much as the control-type one.
+                // The peer is owned by the header, so its children are the header's own content, never
+                // the TableView's rows.
                 var children = peer.GetChildren();
-                Verify.AreEqual(0, children == null ? 0 : children.Count,
-                    "A column header peer must be a leaf; otherwise the whole TableView subtree appears under every header.");
+                Verify.IsFalse(children != null && children.Any(child => child is TableViewRowAutomationPeer),
+                    "A column header peer must not expose the TableView's rows.");
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the public header peer constructor binds the peer to the header, its column and its table.")]
+        public void VerifyColumnHeaderPeerConstructorDerivesColumnFromHeader()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateAutomationTable();
+                tableView.CanUserSortColumns = true;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var header = GetColumnHeader(tableView, tableView.Columns[1]);
+                var peer = new TableViewColumnHeaderAutomationPeer(header);
+
+                Verify.IsTrue(ReferenceEquals(header, peer.Owner), "The constructed peer must be owned by the header.");
+                Verify.AreEqual(AutomationControlType.HeaderItem, peer.GetAutomationControlType(), "The constructed peer is a HeaderItem.");
+                Verify.AreEqual(2, peer.GetPositionInSet(), "The peer must derive its column from the header.");
+
+                var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(invoke, "A sortable column's constructed peer must offer Invoke.");
+                invoke?.Invoke();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[1].SortDirection,
+                    "Invoke on the constructed peer must sort the header's column in its own table.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header replaced by a header rebuild is detached: its peer's Invoke fails with ElementNotAvailable and a new peer for it is rejected.")]
+        public void VerifyReplacedColumnHeaderIsDetachedFromItsColumn()
+        {
+            TableView tableView = null;
+            TableViewColumnHeader oldHeader = null;
+            TableViewColumnHeaderAutomationPeer oldPeer = null;
+            IInvokeProvider oldInvoke = null;
+            ITransformProvider oldTransform = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateAutomationTable();
+                tableView.CanUserSortColumns = true;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                oldHeader = GetColumnHeader(tableView, tableView.Columns[1]);
+                oldPeer = new TableViewColumnHeaderAutomationPeer(oldHeader);
+                oldInvoke = oldPeer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(oldInvoke, "Baseline: a sortable column's header peer must offer Invoke.");
+                oldTransform = oldPeer.GetPattern(PatternInterface.Transform) as ITransformProvider;
+                Verify.IsNotNull(oldTransform, "Baseline: a resizable column's header peer must offer Transform.");
+
+                // Opting another column out of sorting rebuilds every header.
+                tableView.Columns[2].CanSort = false;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(ReferenceEquals(oldHeader, GetColumnHeader(tableView, tableView.Columns[1])),
+                    "Baseline: the rebuild must replace the column's header.");
+                Verify.IsNull(oldHeader.Column, "A replaced header must be detached from its column.");
+
+                VerifyElementNotAvailable(() => oldInvoke.Invoke(), "Invoke on a replaced header's peer");
+                Verify.IsNull(oldPeer.GetPattern(PatternInterface.Invoke), "A replaced header's peer must not offer Invoke.");
+                Verify.IsNull(oldPeer.GetPattern(PatternInterface.Transform), "A replaced header's peer must not offer Transform.");
+                Verify.IsFalse(oldTransform.CanResize, "A replaced header's peer must not report it can resize.");
+                Verify.Throws<ArgumentException>(() => new TableViewColumnHeaderAutomationPeer(oldHeader),
+                    "A peer for a replaced header must be rejected with E_INVALIDARG.");
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(SortDirection.None, tableView.Columns[1].SortDirection,
+                    "Invoke on a replaced header's peer must not sort the column."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the TableView peer serves a TableView-owned header peer for a column whose header is not realized yet, with name, AutomationId, help text, ShowContextMenu and Invoke.")]
+        public void VerifyTableOwnedHeaderPeerServesUnrealizedHeader()
+        {
+            TableView tableView = null;
+            TableViewColumn extra = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateAutomationTable();
+                tableView.CanUserSortColumns = true;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The header rebuild for a new column is queued, so in this turn its header is not realized.
+                extra = MakeTextTemplateColumn("Extra", "Name");
+                tableView.Columns.Add(extra);
+
+                var tablePeer = new ProviderResolvingTableViewAutomationPeer(tableView);
+                var headers = ((ITableProvider)tablePeer).GetColumnHeaders();
+                Verify.AreEqual(4, headers?.Length ?? 0, "Every visible column must contribute a header provider.");
+
+                var fallback = tablePeer.Resolve(headers[3]) as TableViewColumnHeaderAutomationPeer;
+                Verify.IsNotNull(fallback, "The unrealized column must still get a column header peer.");
+                Verify.IsTrue(fallback.Owner is TableView, "The fallback peer is owned by the TableView.");
+                var children = fallback.GetChildren();
+                Verify.IsTrue(children == null || children.Count == 0, "The fallback peer must not expose its owner TableView's children.");
+                Verify.AreEqual("Extra", fallback.GetName(), "The fallback peer must name the column from its Header.");
+                Verify.IsFalse(string.IsNullOrEmpty(fallback.GetAutomationId()), "The fallback peer must generate an AutomationId.");
+                Verify.IsFalse(string.IsNullOrEmpty(fallback.GetHelpText()), "A sortable column's fallback peer must report its sort state.");
+
+                fallback.ShowContextMenu();
+
+                var invoke = fallback.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(invoke, "The fallback peer must offer Invoke for a sortable column.");
+                invoke?.Invoke();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(SortDirection.Ascending, extra.SortDirection, "Invoke on the fallback peer must sort its column."));
         }
 
         [TestMethod]
@@ -3804,7 +5429,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     tableView.SortByColumn(sortable, direction);
                     tableView.UpdateLayout();
 
-                    var text = new TableViewColumnHeaderAutomationPeer(tableView, sortable).GetHelpText();
+                    var text = CreateColumnHeaderPeer(tableView, sortable).GetHelpText();
                     Log.Comment($"Help text for SortDirection.{direction}: '{text}'");
 
                     // Asserted as non-empty and pairwise distinct rather than matched against literals:
@@ -3819,7 +5444,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // A column that cannot be sorted must not announce a sort state - that implies an
                 // affordance which does not exist. Category 14 owns the tooltip/sort-state combination
                 // and its duplicate suppression; there is no tooltip in play here.
-                var notSortable = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[1]).GetHelpText();
+                var notSortable = CreateColumnHeaderPeer(tableView, tableView.Columns[1]).GetHelpText();
                 Verify.IsTrue(string.IsNullOrEmpty(notSortable),
                     $"A non-sortable column must report no sort state; saw '{notSortable}'.");
             });
@@ -4684,7 +6309,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal static class TableViewAutomationTestHelpers
     {
-        // Three text columns over distinct properties, so a composed cell name is unambiguous about
+        // Three text template columns over distinct properties, so a composed cell name is unambiguous about
         // which column it came from.
         internal static TableView CreateAutomationTable() => CreateAutomationTable(MakeItems());
 
@@ -4702,9 +6327,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static TableView AddAutomationColumns(TableView tableView)
         {
-            tableView.Columns.Add(MakeTextColumn("Name"));
-            tableView.Columns.Add(MakeTextColumn("Role"));
-            tableView.Columns.Add(MakeTextColumn("Alias", "Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Role"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Alias", "Name"));
 
             return tableView;
         }
@@ -4791,5 +6416,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     internal sealed class TitledColumnHeader
     {
         public string Title { get; set; }
+    }
+
+    // Exposes PeerFromProvider so a test can reach the peers behind ITableProvider.GetColumnHeaders.
+    internal sealed partial class ProviderResolvingTableViewAutomationPeer : TableViewAutomationPeer
+    {
+        public ProviderResolvingTableViewAutomationPeer(TableView owner) : base(owner)
+        {
+        }
+
+        public AutomationPeer Resolve(IRawElementProviderSimple provider) => PeerFromProvider(provider);
     }
 }

@@ -50,10 +50,13 @@ public sealed class TraceReplay : IAsyncDisposable
     private readonly Timer changed;
     private readonly double durationMilliseconds;
     private readonly LaunchWatcher launch;
+    private readonly StackSampleCollector stacks;
 
     // Used only on the reader thread.
     private long lastQpc = long.MinValue;
     private bool halted;
+    // Set while the samples read before Stop are given to the writer, after the reading halted.
+    private bool draining;
 
     private int state;
     private int lostEvents;
@@ -88,6 +91,9 @@ public sealed class TraceReplay : IAsyncDisposable
                 }
             }, PostLauncherEvent);
             XamlEventSubscription.Match(source, processId, markers, OnEvent, OnOtherProcessEvent);
+            // The process's sampled CPU stacks, when the trace has them (a WPR CPU profile).
+            stacks = new(source, (id, _) => id == processId, OnSample);
+            DllEventSubscription.SubscribeKernel(source, (id, _) => id == processId, OnCapturedEvent, includeImages: true);
             changed = new(_ => OnInterval(), null, ChangedInterval, ChangedInterval);
             new Thread(Read) { IsBackground = true, Name = "WinUIProfiler trace reader" }.Start();
         }
@@ -227,6 +233,20 @@ public sealed class TraceReplay : IAsyncDisposable
                 launch.Complete();
             }
 
+            // The samples whose stacks were still awaited.
+            if (FlushesPendingSamples(halted, StopRequested, failure is not null || pipeline.Failure is not null || writer.Failure is not null))
+            {
+                draining = true;
+                try
+                {
+                    stacks.Flush();
+                }
+                finally
+                {
+                    draining = false;
+                }
+            }
+
             // The trace was read to its end unless Stop, damage or a failure ended the reading.
             readAll = failure is null && !halted;
             Volatile.Write(ref lostEvents, source.EventsLost);
@@ -266,15 +286,9 @@ public sealed class TraceReplay : IAsyncDisposable
         try
         {
             var profilerEvent = XamlEventSubscription.Capture(data, provider, marker, processId);
-            if (profilerEvent.TimestampQpc < lastQpc)
-            {
-                Interlocked.Increment(ref outOfOrderEvents);
-            }
-
-            lastQpc = profilerEvent.TimestampQpc;
-            Post(profilerEvent);
+            PostInTimeOrder(profilerEvent);
             // Not an event another process wrote about it, such as the System process's GPU memory event.
-            if (data.ProcessID == ProcessId)
+            if (!halted && data.ProcessID == ProcessId && provider != XamlProvider.KernelProcess)
             {
                 launch.ProcessEvent(data.TimeStampRelativeMSec);
             }
@@ -284,6 +298,33 @@ public sealed class TraceReplay : IAsyncDisposable
             failure ??= error;
             Halt();
         }
+    }
+
+    // DLL events go straight to the pipeline: a hard fault held until its thread's process was known arrives after later
+    // events, and the DLLs tab orders them by Qpc, so they are not counted as out of order.
+    private void OnCapturedEvent(ProfilerEvent profilerEvent)
+    {
+        if (halted) return;
+        try
+        {
+            Post(profilerEvent);
+        }
+        catch (Exception error)
+        {
+            failure ??= error;
+            Halt();
+        }
+    }
+
+    private void PostInTimeOrder(ProfilerEvent profilerEvent)
+    {
+        if (profilerEvent.TimestampQpc < lastQpc)
+        {
+            Interlocked.Increment(ref outOfOrderEvents);
+        }
+
+        lastQpc = profilerEvent.TimestampQpc;
+        Post(profilerEvent);
     }
 
     // An event of a launcher provider from another process: LaunchWatcher delivers it if it's the launcher's and part of
@@ -316,6 +357,30 @@ public sealed class TraceReplay : IAsyncDisposable
         catch (Exception error)
         {
             failure ??= error;
+            Halt();
+        }
+    }
+
+    // Whether the samples still awaiting their stacks are stored when the reading ends: at the trace's end or its damage,
+    // and on Stop, which keeps the samples read before it as it keeps the events, but not after a failure.
+    internal static bool FlushesPendingSamples(bool halted, bool stopRequested, bool failed) => !halted || (stopRequested && !failed);
+
+    // A CPU sample of the process with its stack. Waits while the writer is behind, as events do.
+    private void OnSample(CompletedSample sample)
+    {
+        if (halted && !draining)
+        {
+            return;
+        }
+
+        try
+        {
+            writer.PostSample(sample, wait: true);
+        }
+        catch (Exception error)
+        {
+            failure ??= error;
+            draining = false;
             Halt();
         }
     }
@@ -363,6 +428,8 @@ public sealed class TraceReplay : IAsyncDisposable
         var final = failure is not null ? TraceReplayState.Failed : readAll ? TraceReplayState.Finished : TraceReplayState.Stopped;
         try
         {
+            var sampling = stacks.Summary;
+            writer.SetCpuSampling(sampling, StackSampleCollector.TraceNote(sampling));
             writer.Close(final switch
             {
                 TraceReplayState.Finished => "End of trace",

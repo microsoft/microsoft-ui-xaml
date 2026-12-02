@@ -6,10 +6,12 @@
 #include "TableViewRow.h"
 #include "TableViewToolTipHelpers.h"
 #include "TableViewFocusHelpers.h"
+#include "TableViewFallbackMetrics.h"
 #include "TableView.h"
 #include "TableViewColumn.h"
 #include "TableViewCellsPanel.h"
 #include "TableViewRowAutomationPeer.h"
+#include "TableViewAutomationPeer.h"
 #include "TableViewCellAutomationPeer.h"
 #include "TableViewAutomationHelpers.h"
 #include "TableViewCell.h"
@@ -22,12 +24,6 @@
 static constexpr std::wstring_view s_CellsHostPartName{ L"PART_CellsHost"sv };
 static constexpr std::wstring_view s_GridLineBorderPartName{ L"PART_GridLineBorder"sv };
 static constexpr std::wstring_view s_RowExpanderGutterPartName{ L"PART_RowExpanderGutter"sv };
-
-// Used only when there is no owner to ask; mirrors the TableViewRowExpanderSize resource.
-static constexpr double c_defaultRowExpanderSize{ 24.0 };
-
-// Mirrors the TableViewRowIndentSize resource. Used only when there is no owner to ask.
-static constexpr double c_defaultRowIndentSize{ 16.0 };
 
 namespace
 {
@@ -84,11 +80,7 @@ namespace
         }
     }
 
-    bool IsKeyDown(winrt::VirtualKey key)
-    {
-        return (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(key) &
-            winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
-    }
+    using TableViewDetails::IsKeyDown;
 
     // Collects tab stops BELOW a cell wrapper (the wrapper is owned by SetCellsTabStopInternal).
     // Keeps descending past a found tab stop: a focusable container can hold more.
@@ -127,26 +119,38 @@ TableViewRow::TableViewRow()
 
     auto weakRow = get_weak();
 
-    RegisterPropertyChangedCallback(winrt::UIElement::ContextFlyoutProperty(),
-        [weakRow](auto&&, auto&&)
+    RegisterPropertyChangedCallback(winrt::FrameworkElement::FocusVisualMarginProperty(),
+        [weakRow](auto const&, auto const&)
         {
-            if (auto const strongRow = weakRow.get())
+            if (auto row = weakRow.get())
             {
-                strongRow->m_contextFlyoutOpeningRevoker = TableViewDetails::HookContextFlyoutSuppression(*strongRow);
+                row->RefreshCellVisualGeometry();
             }
         });
-
-    // handledEventsToo: a row that participates in selection marks the press handled, which also
-    // suppresses XAML's gesture recognizer - this registration is what keeps begin-edit reachable.
-    m_editingPointerPressedHandler = winrt::PointerEventHandler(
-        [weakRow](winrt::IInspectable const& sender, winrt::PointerRoutedEventArgs const& args)
+    RegisterPropertyChangedCallback(winrt::Control::BorderThicknessProperty(),
+        [weakRow](auto const&, auto const&)
         {
-            if (auto strongRow = weakRow.get())
+            if (auto row = weakRow.get())
             {
-                strongRow->OnPointerPressedForEditing(sender, args);
+                row->RefreshGridLines();
             }
         });
-    AddHandler(winrt::UIElement::PointerPressedEvent(), winrt::box_value(m_editingPointerPressedHandler), true /* handledEventsToo */);
+    RegisterPropertyChangedCallback(winrt::UIElement::UseLayoutRoundingProperty(),
+        [weakRow](auto const&, auto const&)
+        {
+            if (auto row = weakRow.get())
+            {
+                row->RefreshCellVisualGeometry();
+            }
+        });
+    RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(),
+        [weakRow](auto const&, auto const&)
+        {
+            if (auto row = weakRow.get())
+            {
+                row->RefreshCellVisualGeometry();
+            }
+        });
 
     // auto_revoke owns this self-event subscription until row destruction.
     m_dataContextChangedRevoker = DataContextChanged(
@@ -193,6 +197,17 @@ TableViewRow::TableViewRow()
             }
         });
 
+    m_loadedRevoker = Loaded(
+        winrt::auto_revoke,
+        [weakRow](winrt::IInspectable const&, winrt::RoutedEventArgs const&)
+        {
+            if (auto strongRow = weakRow.get())
+            {
+                strongRow->RefreshCellVisualGeometry();
+                strongRow->RefreshVisualState();
+            }
+        });
+
     // Don't strand cell content out of the tab order if unloaded before the restore turn runs.
     m_unloadedRevoker = Unloaded(
         winrt::auto_revoke,
@@ -220,8 +235,11 @@ void TableViewRow::OnApplyTemplate()
 
     ResetCellAutomationNames();
     auto const host = GetTemplateChild(hstring{ s_CellsHostPartName }).try_as<winrt::Panel>();
+    m_cellVisualGeometry.reset();
     m_cellsHost.set(host);
     m_gridLineBorder.set(GetTemplateChild(hstring{ s_GridLineBorderPartName }).try_as<winrt::Border>());
+    auto const chrome = GetTemplateChild(L"PART_RowChrome").try_as<winrt::FrameworkElement>();
+    m_rowChrome.set(chrome);
     m_rowExpanderGutter.set(GetTemplateChild(hstring{ s_RowExpanderGutterPartName }).try_as<winrt::FrameworkElement>());
 
     // Revoke unconditionally so a re-template that drops the gutter leaves no stale subscription.
@@ -305,7 +323,43 @@ void TableViewRow::SetTerminalGridLineSuppression(TerminalGridLineSuppressionSta
 
 winrt::AutomationPeer TableViewRow::OnCreateAutomationPeer()
 {
-    return winrt::make<TableViewRowAutomationPeer>(*this);
+    auto const peer = winrt::make<TableViewRowAutomationPeer>(*this);
+    SyncItemAutomationPeer(peer, true);
+    return peer;
+}
+
+void TableViewRow::SyncItemAutomationPeer(winrt::AutomationPeer const& rowPeer, bool newBinding)
+{
+    if (auto const current = rowPeer.EventsSource(); current && current != m_itemAutomationPeer.get())
+    {
+        return;
+    }
+
+    auto const owner = GetOwningTableView();
+    if (!owner || m_inRecyclePool)
+    {
+        rowPeer.EventsSource(nullptr);
+    }
+    else if (newBinding || !rowPeer.EventsSource())
+    {
+        // Re-prepared for the same item: restore its element, which the kept cells are parented to.
+        auto binding = newBinding ? nullptr : m_itemAutomationPeer.get();
+        if (!binding)
+        {
+            binding = TableViewAutomationPeer::CreateRowItemPeerInternal(owner, *this);
+            m_itemAutomationPeer = winrt::make_weak(binding);
+        }
+        rowPeer.EventsSource(binding);
+    }
+    else
+    {
+        return;
+    }
+
+    if (auto const peer = rowPeer.try_as<winrt::TableViewRowAutomationPeer>())
+    {
+        winrt::get_self<TableViewRowAutomationPeer>(peer)->ResetReportedHierarchyState();
+    }
 }
 
 // Typed accessor for the owning TableView.
@@ -333,7 +387,7 @@ bool TableViewRow::IsContextMenuTargetCurrent(
 
     auto* ownerImpl = winrt::get_self<TableView>(owner);
     if (!TableView::SameInspectableIdentity(
-            ownerImpl->UnwrapEditingDataItem(target.Row.DataContext()),
+            ownerImpl->UnwrapDataItem(target.Row.DataContext()),
             target.Item))
     {
         return false;
@@ -349,7 +403,7 @@ bool TableViewRow::IsContextMenuTargetCurrent(
     auto const view = repeater.ItemsSourceView();
     if (!view || index < 0 || index >= view.Count() ||
         !TableView::SameInspectableIdentity(
-            ownerImpl->UnwrapEditingDataItem(view.GetAt(index)),
+            ownerImpl->UnwrapDataItem(view.GetAt(index)),
             target.Item))
     {
         return false;
@@ -561,12 +615,6 @@ bool TableViewRow::IsCellActionableInternal(const winrt::UIElement& cell) const
     if (!IsVisibleColumn(column))
     {
         return false;
-    }
-
-    if (auto const owner = m_owningTableView.get();
-        owner && winrt::get_self<TableView>(owner)->IsColumnCellEditableInternal(column))
-    {
-        return true;
     }
 
     if (column.CellContextFlyout() || TableViewDetails::HasEffectiveToolTip(cellElement))
@@ -961,11 +1009,6 @@ bool TableViewRow::SetOwningTableViewInternal(winrt::TableView const& owner, boo
         // chrome onto its next item. RefreshRowSelectionState restamps it on the way back in.
         IsSelected(false);
 
-        // Begin-edit gesture state must go too. A row recycled away and back to the SAME item
-        // inside the double-click interval would otherwise turn the next single click into an
-        // edit, and the stale trackers keep the previous item and column alive.
-        ResetPressState();
-
         // Recycled rows return at row level; otherwise a drilled row can reappear unreachable by Tab.
         m_isCellLevel = false;
 
@@ -978,6 +1021,11 @@ bool TableViewRow::SetOwningTableViewInternal(winrt::TableView const& owner, boo
 
     // Observe the new owner's Columns vector (no-op on recycle-out when owner is null).
     AttachColumnsSubscription(owner);
+
+    if (auto const rowPeer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::TableViewRowAutomationPeer>())
+    {
+        SyncItemAutomationPeer(rowPeer, true);
+    }
 
     if (!rebuildCells)
     {
@@ -1006,7 +1054,10 @@ bool TableViewRow::EnsureOwningTableViewInternal(winrt::TableView const& owner, 
     auto const rowPeer = winrt::FrameworkElementAutomationPeer::FromElement(*this)
         .try_as<winrt::TableViewRowAutomationPeer>();
     auto* const peerImpl = rowPeer ? winrt::get_self<TableViewRowAutomationPeer>(rowPeer) : nullptr;
-    if (peerImpl && !peerImpl->CanReuseForRowItem(*this, owner))
+    auto const rowItem = winrt::get_self<TableView>(owner)->UnwrapDataItem(DataContext());
+    if (peerImpl
+        ? !peerImpl->CanReuseForRowItem(*this, owner)
+        : (rowItem && HasCellAutomationPeers(rowItem)))
     {
         // Cell providers are bound to their element, so replace the cells only if a cell peer exists;
         // otherwise keep them and let them restamp from the inherited DataContext.
@@ -1015,18 +1066,27 @@ bool TableViewRow::EnsureOwningTableViewInternal(winrt::TableView const& owner, 
         {
             if (auto host = m_cellsHost.get())
             {
-                ResetCellAutomationNames();
-                host.Children().Clear();
+                ReleaseCellElements(host);
             }
-            peerImpl->DropCellPeerCache();
+            if (peerImpl)
+            {
+                peerImpl->DropCellPeerCache();
+            }
             chromeRefreshed = RebuildCells(false /* updateExistingCellPeerItems */);
         }
         else
         {
-            peerImpl->DropCellPeerCache();
+            if (peerImpl)
+            {
+                peerImpl->DropCellPeerCache();
+            }
             chromeRefreshed = skipRebuild ? false : RebuildCells();
         }
-        peerImpl->TrackCurrentRowItem(*this, owner);
+        if (peerImpl)
+        {
+            peerImpl->TrackCurrentRowItem(*this, owner);
+            SyncItemAutomationPeer(rowPeer, true);
+        }
         return chromeRefreshed;
     }
 
@@ -1035,6 +1095,7 @@ bool TableViewRow::EnsureOwningTableViewInternal(winrt::TableView const& owner, 
     if (peerImpl)
     {
         peerImpl->TrackCurrentRowItem(*this, owner);
+        SyncItemAutomationPeer(rowPeer, false);
     }
 
     return chromeRefreshed;
@@ -1055,8 +1116,7 @@ void TableViewRow::RefreshColumnsSubscriptionInternal()
 
     if (auto host = m_cellsHost.get())
     {
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         InvalidateCellsCurrent();
     }
 
@@ -1083,7 +1143,8 @@ void TableViewRow::OnDataContextChanged(
         return;
     }
     m_cellsInvalidated = false;
-    const bool rebuilt = RebuildCells();
+    // A pooled row taking a new item must not retarget held cell peers to it.
+    const bool rebuilt = RebuildCells(!m_inRecyclePool /* updateExistingCellPeerItems */);
     m_cellsRebuiltForDataContext = rebuilt && !m_cellsInvalidated && dataItem && DataContext() == dataItem;
 }
 
@@ -1163,8 +1224,8 @@ void TableViewRow::OnPointerPressed(winrt::PointerRoutedEventArgs const& args)
     auto props = pointerPoint.Properties();
 
     // Right-button focus must precede native template menus opening, without arming selection.
-    // Touch reports no pressed button, so it is admitted on device type instead, matching the
-    // begin-edit gesture. Without this a touch press never arms the release-time selection.
+    // Touch reports no pressed button, so it is admitted on device type instead. Without this a
+    // touch press never arms the release-time selection.
     const auto deviceType = args.Pointer().PointerDeviceType();
     if (deviceType != winrt::Microsoft::UI::Input::PointerDeviceType::Touch &&
         !props.IsLeftButtonPressed())
@@ -1311,7 +1372,24 @@ void TableViewRow::UpdateVisualState(bool useTransitions)
                                   : L"Normal"sv;
     }
 
+    if (IsLoaded() && IsEnabled() && state != L"Normal"sv)
+    {
+        if (auto const owner = GetOwningTableView(); owner && winrt::get_self<TableView>(owner)->IsHighContrast())
+        {
+            // Older app templates may only implement the original CommonStates names.
+            if (winrt::VisualStateManager::GoToState(*this, L"HighContrast" + hstring{ state }, useTransitions))
+            {
+                return;
+            }
+        }
+    }
+
     winrt::VisualStateManager::GoToState(*this, hstring{ state }, useTransitions);
+}
+
+void TableViewRow::RefreshVisualState()
+{
+    UpdateVisualState(false /* useTransitions */);
 }
 
 void TableViewRow::SetIsSelectedInternal(bool isSelected)
@@ -1475,7 +1553,7 @@ double TableViewRow::HierarchyIndent()
         return 0.0;
     }
 
-    double indentSize = c_defaultRowIndentSize;
+    double indentSize = TableViewDetails::c_defaultRowIndentSize;
     double baseIndent = 0.0;
     if (auto const owner = GetOwningTableView())
     {
@@ -1494,7 +1572,7 @@ double TableViewRow::HierarchyIndent()
     return baseIndent + (level - 1) * indentSize;
 }
 
-// Reserves chevron space via lead cell WRAPPER padding (column content may be any app element).
+// Reserves lead-cell wrapper space for hierarchy chevrons or flat section-row text alignment.
 // Separate so column-visibility changes can move it without re-running visual states.
 void TableViewRow::ApplyHierarchyIndentToCells()
 {
@@ -1510,15 +1588,19 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
     }
 
     const bool isHierarchical = Level() > 0;
+    auto const owner = GetOwningTableView();
+    auto const ownerImpl = owner ? winrt::get_self<TableView>(owner) : nullptr;
+    const bool alignSectionContent = !isHierarchical && ownerImpl && ownerImpl->IsTableViewSourceGrouped();
+    const double sectionContentOffset = alignSectionContent
+        ? ownerImpl->GetGroupHeaderContentOffset() + ownerImpl->GetDensityGroupHeaderPadding().Left +
+            ownerImpl->GetDensityGroupHeaderTextPadding().Left
+        : 0.0;
 
     // From the resource, not the element: gutter may not be measured yet.
-    double expanderSize = c_defaultRowExpanderSize;
-    if (isHierarchical)
+    double expanderSize = TableViewDetails::c_defaultRowExpanderSize;
+    if (isHierarchical && ownerImpl)
     {
-        if (auto const owner = GetOwningTableView())
-        {
-            expanderSize = winrt::get_self<TableView>(owner)->GetRowExpanderSize();
-        }
+        expanderSize = ownerImpl->GetRowExpanderSize();
     }
 
     auto const children = host.Children();
@@ -1526,7 +1608,8 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
     for (uint32_t i = 0; i < children.Size(); ++i)
     {
         auto const wrapper = children.GetAt(i).try_as<winrt::Grid>();
-        if (!wrapper || !TableViewCellsPanel::ColumnForCell(wrapper))
+        auto const column = wrapper ? TableViewCellsPanel::ColumnForCell(wrapper) : nullptr;
+        if (!column)
         {
             continue;
         }
@@ -1537,7 +1620,14 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
             !leadAssigned && wrapper.Visibility() == winrt::Visibility::Visible;
         leadAssigned = leadAssigned || isLead;
 
-        const double reserved = (isLead && isHierarchical) ? indent + expanderSize : 0.0;
+        double reserved = (isLead && isHierarchical) ? indent + expanderSize : 0.0;
+        if (isLead && alignSectionContent)
+        {
+            const auto cellPadding = TableViewColumn::UsesDisplayMemberText(column)
+                ? ownerImpl->GetDisplayCellPadding(m_contentVerticalOffset)
+                : ownerImpl->GetDensityCellPadding();
+            reserved = std::max(0.0, sectionContentOffset - Padding().Left - cellPadding.Left);
+        }
         auto padding = wrapper.Padding();
         if (padding.Left != reserved)
         {
@@ -1718,7 +1808,13 @@ void TableViewRow::UpdateExpanderGutterClip()
 
 void TableViewRow::RefreshDensity()
 {
-    // Re-read density metrics and restamp built-in cell padding.
+    if (m_isRebuildingCells)
+    {
+        m_densityRefreshPending = true;
+        InvalidateCellsCurrent();
+        return;
+    }
+    // Re-read density metrics and restamp built-in cell typography and padding.
     RebuildCells();
 }
 
@@ -1726,8 +1822,7 @@ void TableViewRow::RefreshCells()
 {
     if (auto host = m_cellsHost.get())
     {
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         InvalidateCellsCurrent();
     }
 
@@ -1783,7 +1878,7 @@ void TableViewRow::ResetCellAutomationNames()
                 if (auto const peer = TableViewCell::TryGetExistingPeer(cell)
                     .try_as<winrt::TableViewCellAutomationPeer>())
                 {
-                    winrt::get_self<TableViewCellAutomationPeer>(peer)->ResetEditName();
+                    winrt::get_self<TableViewCellAutomationPeer>(peer)->ResetNameState();
                 }
             }
             catch (...)
@@ -1816,7 +1911,7 @@ void TableViewRow::UpdateCellPeerItems(winrt::IInspectable const& dataItem)
     }
 }
 
-bool TableViewRow::HasCellAutomationPeers() const
+bool TableViewRow::HasCellAutomationPeers(winrt::IInspectable const& otherThanItem) const
 {
     if (auto const host = m_cellsHost.get())
     {
@@ -1824,9 +1919,17 @@ bool TableViewRow::HasCellAutomationPeers() const
         {
             try
             {
-                if (TableViewCell::TryGetExistingPeer(cell))
+                if (auto const peer = TableViewCell::TryGetExistingPeer(cell))
                 {
-                    return true;
+                    if (!otherThanItem)
+                    {
+                        return true;
+                    }
+                    if (auto const cellPeer = peer.try_as<winrt::TableViewCellAutomationPeer>();
+                        cellPeer && winrt::get_self<TableViewCellAutomationPeer>(cellPeer)->IsTrackingOtherItem(otherThanItem))
+                    {
+                        return true;
+                    }
                 }
             }
             catch (...)
@@ -1839,17 +1942,12 @@ bool TableViewRow::HasCellAutomationPeers() const
     return false;
 }
 
-void TableViewRow::RaiseCellAutomationNamesChangedInternal(winrt::UIElement const& skipCell)
+void TableViewRow::RaiseCellAutomationNamesChangedInternal()
 {
     if (auto const host = m_cellsHost.get())
     {
         for (auto const& cell : host.Children())
         {
-            if (skipCell && cell == skipCell)
-            {
-                continue;
-            }
-
             try
             {
                 if (auto const peer = TableViewCell::TryGetExistingPeer(cell)
@@ -1875,14 +1973,6 @@ void TableViewRow::RaiseCellAutomationNamesChangedInternal(winrt::UIElement cons
 
 bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
 {
-    RestoreCellContentTabStopsInternal();
-
-    auto host = m_cellsHost.get();
-    if (!host)
-    {
-        return false;
-    }
-
     // Re-entry guard. See OnDataContextChanged.
     if (m_isRebuildingCells)
     {
@@ -1895,6 +1985,24 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
     auto rebuildGuard = wil::scope_exit([this]() { m_isRebuildingCells = false; });
     m_cellsRebuiltForDataContext = false;
 
+    bool rebuilt = false;
+    do
+    {
+        m_densityRefreshPending = false;
+        rebuilt = RebuildCellsCore(updateExistingCellPeerItems);
+    } while (m_densityRefreshPending);
+    return rebuilt;
+}
+
+bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
+{
+    RestoreCellContentTabStopsInternal();
+    auto const host = m_cellsHost.get();
+    if (!host)
+    {
+        return false;
+    }
+
     auto owner = GetOwningTableView();
     if (!owner)
     {
@@ -1903,8 +2011,8 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
         return false;
     }
 
-    // Density: apply the owning TableView's row min-height (Fluent Standard = 40,
-    // Compact = 30, Comfortable = 48; resolved from the TableViewRowMinHeight* resources).
+    // Density: apply the owning TableView's row min-height (Fluent Large = 40,
+    // Medium = 32, Small = 24; resolved from the TableViewRowMinHeight* resources).
     const auto ownerImpl = winrt::get_self<TableView>(owner);
     const auto rowMinHeight = ownerImpl->GetDensityRowMinHeight();
     if (MinHeight() != rowMinHeight)
@@ -1919,32 +2027,7 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
     };
     if (!columns)
     {
-        // Columns went away entirely. Clearing here without closing the edit first would rip a live
-        // editor out of the tree while the control still believed it was editing - and it wedges
-        // permanently: the next pass sees zero children AND zero columns, takes the restamp
-        // fast-path below, and returns before ever reaching the teardown. IsEditing would stay true
-        // for the lifetime of the control, with no editor and no way for the app to recover.
-        if (m_editingCellWrapper.get())
-        {
-            if (auto const editOwner = GetOwningTableView())
-            {
-                winrt::get_self<TableView>(editOwner)->TerminateEditWithoutVisualRestore(true /* insideLayoutPass */);
-            }
-            else
-            {
-                AbandonCellEdit();
-            }
-
-            // Refused to close (an edit still in its Beginning window). Leave the cells alone
-            // rather than orphan the editor; the next pass retries once the edit has closed.
-            if (m_editingCellWrapper.get())
-            {
-                return false;
-            }
-        }
-
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         return false;
     }
 
@@ -1967,31 +2050,6 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
 
     bool canRestampCells = children.Size() == nonNullColumnCount;
 
-    // The fast-path reuses cells and deliberately does not close an open edit. That is only sound
-    // while the editor is still one of those cells. If it has been orphaned - its wrapper is no
-    // longer a child - reusing them would leave the control editing an element outside the tree,
-    // so force the rebuild path, which tears the edit down.
-    if (canRestampCells)
-    {
-        if (auto const editingWrapper = m_editingCellWrapper.get())
-        {
-            bool stillAttached = false;
-            for (uint32_t i = 0; i < children.Size(); ++i)
-            {
-                if (children.GetAt(i) == editingWrapper)
-                {
-                    stillAttached = true;
-                    break;
-                }
-            }
-
-            if (!stillAttached)
-            {
-                canRestampCells = false;
-            }
-        }
-    }
-
     uint32_t childIndex = 0;
     if (canRestampCells)
     {
@@ -2012,6 +2070,16 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
         }
     }
 
+    const double cellFontSize = ownerImpl->GetCellFontSize();
+    const bool fontSizeChanged = m_cellFontSize != cellFontSize;
+    m_cellFontSize = cellFontSize;
+    if (fontSizeChanged)
+    {
+        if (auto const panel = host.try_as<winrt::TableViewCellsPanel>())
+        {
+            winrt::get_self<TableViewCellsPanel>(panel)->InvalidateMeasuredWidths();
+        }
+    }
     if (canRestampCells)
     {
         const auto cellPadding = ownerImpl->GetDensityCellPadding();
@@ -2039,9 +2107,17 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
             {
                 if (auto textBlock = cellElement.try_as<winrt::TextBlock>())
                 {
-                    if (textBlock.Padding() != cellPadding)
+                    auto const alignedPadding = TableViewColumn::UsesDisplayMemberText(column)
+                        ? ownerImpl->GetDisplayCellPadding(m_contentVerticalOffset)
+                        : TableViewDetails::OffsetContentPadding(cellPadding, m_contentVerticalOffset);
+                    if (textBlock.Padding() != alignedPadding)
                     {
-                        textBlock.Padding(cellPadding);
+                        textBlock.Padding(alignedPadding);
+                    }
+                    // Do not overwrite an app's local typography during ordinary layout restamps.
+                    if (fontSizeChanged && TableViewColumn::UsesDisplayMemberText(column))
+                    {
+                        TableViewColumn::RefreshGeneratedFontSize(textBlock, cellFontSize);
                     }
                 }
             }
@@ -2066,35 +2142,8 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
     // Column adds/removes/reorders or template changes rebuild cells; width-only changes are picked
     // up automatically by the cell panel's arrange (it reads each column's resolved ActualWidth), so
     // no cell rebuild is needed for those.
-    //
-    // This path destroys every cell, so an open editor cannot survive it. The restamp fast-path above
-    // deliberately does NOT tear the edit down: it reuses the cells, so an editor opened on this row
-    // stays valid through the routine re-measure that installing it provokes.
-    //
-    // The teardown must not restore the display child - RebuildCells can run inside the repeater's
-    // measure pass. See AbandonCellEdit.
-    if (m_editingCellWrapper.get())
-    {
-        if (auto const editOwner = GetOwningTableView())
-        {
-            winrt::get_self<TableView>(editOwner)->TerminateEditWithoutVisualRestore(true /* insideLayoutPass */);
-        }
-        else
-        {
-            AbandonCellEdit();
-        }
-
-        // If the edit still refuses to close, clearing the children would rip the live editor out
-        // of the tree while the control still believes it is editing. Leave the cells alone; the
-        // rebuild happens on the next pass once the edit has actually closed.
-        if (m_editingCellWrapper.get())
-        {
-            return false;
-        }
-    }
-
-    ResetCellAutomationNames();
-    host.Children().Clear();
+    ReleaseCellElements(host);
+    m_cellVisualGeometry.reset();
 
     int32_t visibleColumnIndex = 0;
     for (auto const& column : columns)
@@ -2114,8 +2163,7 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
         cellWrapper.MinHeight(rowMinHeight);
         ownerImpl->AttachFocusCornerRadius(cellWrapper);
 
-        // A null Background does not hit-test; Transparent keeps the full cell pressable so clicks
-        // in padding still set current cell and support double-click-to-edit.
+        // A null Background does not hit-test; Transparent keeps the full cell pressable.
         if (!m_cellWrapperBackground)
         {
             m_cellWrapperBackground = winrt::SolidColorBrush{ winrt::Colors::Transparent() };
@@ -2125,7 +2173,7 @@ bool TableViewRow::RebuildCells(bool updateExistingCellPeerItems)
         // No local DataContext anywhere on the cell path: cells inherit the row item so recycled
         // rows update reactively. Custom columns must also bind to inherited DataContext, not bake
         // in the initial dataItem.
-        if (auto cellElement = column.GenerateElement(dataItem))
+        if (auto cellElement = winrt::get_self<TableViewColumn>(column)->GenerateDisplayElement(dataItem))
         {
             AttachCellContent(cellWrapper, cellElement);
         }
@@ -2175,13 +2223,11 @@ void TableViewRow::RefreshCellToolTips()
         return;
     }
 
-    auto const editingWrapper = m_editingCellWrapper.get();
     auto const children = host.Children();
     const uint32_t count = children.Size();
     for (uint32_t i = 0; i < count; ++i)
     {
-        if (auto const cellWrapper = children.GetAt(i).try_as<winrt::Grid>();
-            cellWrapper && cellWrapper != editingWrapper)
+        if (auto const cellWrapper = children.GetAt(i).try_as<winrt::Grid>())
         {
             // Usually the value changed with the DataContext and the tooltip is already live.
             auto const record = TableViewDetails::GetRecord(cellWrapper);
@@ -2244,9 +2290,43 @@ void TableViewRow::ClearOwnedCellToolTips(const winrt::Panel& host)
     }
 }
 
+void TableViewRow::ReleaseCellElements(const winrt::Panel& host)
+{
+    ResetCellAutomationNames();
+    ClearOwnedCellToolTips(host);
+
+    // Removed bindings must detach before the visual leaves the tree. ItemsRepeater keeps the source
+    // items alive, so a detached binding can otherwise remain subscribed and keep its cell, text,
+    // and DirectWrite layout alive through the item's PropertyChanged event.
+    auto const children = host.Children();
+    for (uint32_t i = 0; i < children.Size(); ++i)
+    {
+        if (auto const cell = children.GetAt(i).try_as<winrt::Grid>())
+        {
+            if (cell.GetBindingExpression(TableViewDetails::EnsureCellToolTipValueProperty()))
+            {
+                cell.ClearValue(TableViewDetails::EnsureCellToolTipValueProperty());
+            }
+
+            if (auto const text = TableViewCell::Child(cell).try_as<winrt::TextBlock>())
+            {
+                ClearLocalValueIfSet(text, winrt::TextBlock::TextProperty());
+            }
+            else if (auto const presenter = TableViewCell::Child(cell).try_as<winrt::ContentPresenter>())
+            {
+                ClearLocalValueIfSet(presenter, winrt::ContentPresenter::ContentProperty());
+            }
+
+            cell.DataContext(nullptr);
+        }
+    }
+
+    children.Clear();
+}
+
 // Installs a generated display element as a cell's content, including the ContentPresenter wiring a
 // template column needs. Shared by the cell rebuild and by the post-commit refresh, because
-// GenerateElement alone is NOT a complete cell - forgetting the second half leaves a template
+// GenerateDisplayElement alone is NOT a complete cell - forgetting the second half leaves a template
 // column's Content unbound and the cell blank.
 void TableViewRow::AttachCellContent(const winrt::Grid& cellWrapper, const winrt::FrameworkElement& cellElement)
 {
@@ -2274,7 +2354,85 @@ void TableViewRow::AttachCellContent(const winrt::Grid& cellWrapper, const winrt
     }
 }
 
-// Grid lines only: the row's horizontal bottom line and the vertical per-cell separators (driven by
+void TableViewRow::RefreshCellVisualGeometry()
+{
+    auto const host = m_cellsHost.get();
+    if (!host)
+    {
+        return;
+    }
+
+    auto const chrome = m_rowChrome.get();
+    auto const insets = TableViewDetails::GetRowChromeSeparatorInsets(chrome);
+    m_contentVerticalOffset = (insets.Top - insets.Bottom) / 2.0;
+    auto margin = FocusVisualMargin();
+    if (chrome)
+    {
+        const auto rowPadding = Padding();
+        const auto paddingTop = TableViewDetails::RoundLayoutValue(*this, rowPadding.Top);
+        // Border deflates by unrounded padding before the child's remaining height is rounded.
+        const auto paddingHeight = -TableViewDetails::RoundLayoutValue(*this,
+            -(static_cast<float>(rowPadding.Top) + static_cast<float>(rowPadding.Bottom)));
+        margin.Top += insets.Top - paddingTop;
+        margin.Bottom += insets.Bottom - (paddingHeight - paddingTop);
+    }
+    auto const owner = GetOwningTableView();
+    auto const padding = owner
+        ? TableViewDetails::OffsetContentPadding(
+            winrt::get_self<TableView>(owner)->GetDensityCellPadding(), m_contentVerticalOffset)
+        : winrt::Thickness{};
+    auto const displayPadding = owner
+        ? winrt::get_self<TableView>(owner)->GetDisplayCellPadding(m_contentVerticalOffset)
+        : winrt::Thickness{};
+    if (m_cellVisualGeometry &&
+        m_cellVisualGeometry->focusMargin == margin &&
+        m_cellVisualGeometry->padding == padding &&
+        m_cellVisualGeometry->displayPadding == displayPadding)
+    {
+        return;
+    }
+    m_cellVisualGeometry = CellVisualGeometry{ margin, padding, displayPadding };
+
+    for (auto const& child : host.Children())
+    {
+        if (auto const cell = child.try_as<winrt::FrameworkElement>())
+        {
+            if (cell.FocusVisualMargin() != margin)
+            {
+                cell.FocusVisualMargin(margin);
+            }
+            if (owner)
+            {
+                if (auto const wrapper = cell.try_as<winrt::Grid>())
+                {
+                    if (auto const text = TableViewCell::Child(wrapper).try_as<winrt::TextBlock>())
+                    {
+                        auto const textPadding = TableViewColumn::UsesDisplayMemberText(wrapper.Tag().try_as<winrt::TableViewColumn>())
+                            ? displayPadding : padding;
+                        if (text.Padding() != textPadding)
+                        {
+                            text.Padding(textPadding);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (auto const gutter = m_rowExpanderGutter.get().try_as<winrt::Border>())
+    {
+        if (auto const icon = gutter.Child().try_as<winrt::FrameworkElement>())
+        {
+            auto translation = icon.Translation();
+            if (translation.y != static_cast<float>(m_contentVerticalOffset))
+            {
+                translation.y = static_cast<float>(m_contentVerticalOffset);
+                icon.Translation(translation);
+            }
+        }
+    }
+}
+
+// Grid lines: the row's horizontal bottom line and the vertical per-cell separators (driven by
 // GridLinesVisibility). Row background / alternating banding lives in RefreshRowBackground.
 void TableViewRow::RefreshGridLines()
 {
@@ -2305,8 +2463,9 @@ void TableViewRow::RefreshGridLines()
         {
             gridLineBorder.BorderThickness(thickness);
         }
+        TableViewDetails::SetRowChromeSeparatorInsets(m_rowChrome.get(), thickness);
     }
-
+    RefreshCellVisualGeometry();
     auto host = m_cellsHost.get();
     if (!host)
     {
@@ -2355,7 +2514,7 @@ void TableViewRow::RefreshGridLines()
                     cellWrapper.BorderThickness(verticalThickness);
                 }
                 // Keep the separator's layout thickness stable and suppress only its brush when
-                // the terminal cell actually meets the outer border.
+                // the terminal cell actually meets the inner viewport edge.
                 auto const brush =
                     m_suppressTrailingGridLine &&
                     cellWrapper.Visibility() == winrt::Visibility::Visible &&
@@ -2475,497 +2634,6 @@ void TableViewRow::SyncExpanderGutterWithLeadCell(winrt::Panel const& host)
     }
 }
 
-// ----- Editing -----
-//
-// The row owns its cells, so the control delegates the display/editor swap here. The swap replaces
-// Child on the existing cell wrapper Border: keeping the wrapper means column width, visibility,
-// frozen pinning and grid lines keep applying while the cell is edited, with no layout re-plumbing.
-
-bool TableViewRow::BeginCellEdit(const winrt::TableViewColumn& column, const winrt::IInspectable& dataItem)
-{
-    if (!column)
-    {
-        return false;
-    }
-
-    // An edit already open on this row is closed first. Committing it is the control's job, not
-    // the row's; by this point the control has already ended it, so anything still open here is
-    // stale visual state.
-    EndCellEdit(winrt::TableViewEditAction::Cancel);
-
-    auto const host = m_cellsHost.get();
-    if (!host)
-    {
-        return false;
-    }
-
-    winrt::Grid cellWrapper{ nullptr };
-    for (auto const& child : host.Children())
-    {
-        if (auto const cell = child.try_as<winrt::Grid>())
-        {
-            if (cell.Tag().try_as<winrt::TableViewColumn>() == column)
-            {
-                cellWrapper = cell;
-                break;
-            }
-        }
-    }
-
-    if (!cellWrapper)
-    {
-        return false;
-    }
-
-    // A throw past here must restore the display element and drop the half-captured edit state, or
-    // the cell is left blank and the row half-editing.
-    auto const displayElement = TableViewCell::Child(cellWrapper);
-    auto const focusRoot = XamlRoot();
-    auto const restoreFocusState = [&]()
-    {
-        auto const focused = focusRoot ? winrt::FocusManager::GetFocusedElement(focusRoot) : nullptr;
-        if (!TableViewDetails::IsWithinElementPopupAware(focused, cellWrapper, focusRoot))
-        {
-            return winrt::FocusState::Unfocused;
-        }
-        auto const focusedElement = focused.try_as<winrt::UIElement>();
-        return focusedElement && focusedElement.FocusState() != winrt::FocusState::Unfocused
-            ? focusedElement.FocusState() : winrt::FocusState::Programmatic;
-    }();
-    auto unwindOnThrow = wil::scope_exit([this, cellWrapper, displayElement, focusRoot, restoreFocusState]() noexcept
-    {
-        try
-        {
-            if (auto const peer = TableViewCell::TryGetExistingPeer(cellWrapper)
-                .try_as<winrt::TableViewCellAutomationPeer>())
-            {
-                winrt::get_self<TableViewCellAutomationPeer>(peer)->ResetEditName();
-            }
-        }
-        catch (...)
-        {
-            TVDiag::LogRetailF(L"[TableView] Optional abandoned-cell name state could not be reset.");
-        }
-        try
-        {
-            if (TableViewCell::Child(cellWrapper) != displayElement)
-            {
-                TableViewCell::Child(cellWrapper, displayElement);
-                TableViewDetails::RefreshOwnedToolTip(cellWrapper);
-            }
-        }
-        catch (...)
-        {
-            TVDiag::LogRetailF(L"[TableView] A failed BeginCellEdit could not restore the display cell.");
-        }
-        m_editingAutomationPeer = nullptr;
-        m_editingAutomationItem.set(nullptr);
-        m_editingAutomationValue = {};
-        m_editingAutomationName = {};
-        m_editingRowAutomationName.reset();
-        m_editingColumn.set(nullptr);
-        m_editingCellWrapper.set(nullptr);
-        m_editingElement.set(nullptr);
-        m_editingDisplayElement.set(nullptr);
-
-        // Not a layout pass (unlike AbandonCellEdit's callers), so focus the editor took or dropped
-        // can go back to the cell.
-        try
-        {
-            if (restoreFocusState != winrt::FocusState::Unfocused &&
-                !TableViewDetails::IsWithinElementPopupAware(
-                    focusRoot ? winrt::FocusManager::GetFocusedElement(focusRoot) : nullptr, cellWrapper, focusRoot))
-            {
-                SetCellLevelInternal(true);
-                if (!cellWrapper.Focus(restoreFocusState))
-                {
-                    SetCellLevelInternal(false);
-                    Focus(restoreFocusState);
-                }
-            }
-        }
-        catch (...)
-        {
-            TVDiag::LogRetailF(L"[TableView] A failed BeginCellEdit could not restore focus to the cell.");
-        }
-    });
-
-    auto const editingElement = winrt::get_self<TableViewColumn>(column)->GenerateEditingElement(dataItem);
-    if (!editingElement)
-    {
-        unwindOnThrow.release();
-        return false;
-    }
-
-    // No local DataContext on the editing element, for the same reason the display cell sets none:
-    // it inherits from the wrapper, which tracks the item across row recycle.
-    // Observe only a provider a client already obtained. Creating peers here would turn every
-    // ordinary edit into a UIA-tree allocation and could give the event a different identity.
-    try
-    {
-        // Gate the snapshot work, not the edit: this function's return value starts the edit.
-        auto const peer = winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged)
-            ? TableViewCell::TryGetExistingPeer(cellWrapper).try_as<winrt::TableViewCellAutomationPeer>()
-            : nullptr;
-        if (peer && peer.GetPattern(winrt::PatternInterface::Value))
-        {
-            auto const value = winrt::get_self<TableViewCellAutomationPeer>(peer)->Value();
-            auto const name = winrt::get_self<TableViewCellAutomationPeer>(peer)->ReadNameForEdit();
-            auto const weakPeer = winrt::make_weak(peer);
-            m_editingAutomationItem.set(dataItem);
-            m_editingAutomationValue = value;
-            m_editingAutomationName = name;
-            m_editingAutomationPeer = weakPeer;
-        }
-        m_editingRowAutomationName.reset();
-        if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
-        {
-            if (auto const rowPeer = winrt::FrameworkElementAutomationPeer::FromElement(*this))
-            {
-                m_editingRowAutomationName = rowPeer.GetName();
-            }
-        }
-    }
-    catch (...)
-    {
-        m_editingAutomationPeer = nullptr;
-        m_editingAutomationItem.set(nullptr);
-        m_editingAutomationValue = {};
-        m_editingAutomationName = {};
-        m_editingRowAutomationName.reset();
-        TVDiag::LogRetailF(L"[TableView] Optional pre-edit UIA snapshot could not be captured.");
-    }
-    try
-    {
-        if (auto const peer = TableViewCell::TryGetExistingPeer(cellWrapper)
-            .try_as<winrt::TableViewCellAutomationPeer>())
-        {
-            winrt::get_self<TableViewCellAutomationPeer>(peer)->BeginEditName();
-        }
-    }
-    catch (...)
-    {
-        TVDiag::LogRetailF(L"[TableView] Optional stable cell-name capture failed.");
-    }
-    m_editingDisplayElement.set(displayElement);
-    m_pendingEditingCell = winrt::make_weak(cellWrapper.as<winrt::UIElement>());
-    auto pendingCellGuard = wil::scope_exit([this]() noexcept { m_pendingEditingCell = nullptr; });
-    TableViewCell::Child(cellWrapper, editingElement);
-
-    m_editingColumn.set(column);
-    m_editingCellWrapper.set(cellWrapper);
-    TableViewDetails::ClearOwnedToolTip(cellWrapper);
-    m_editingElement.set(editingElement);
-
-    unwindOnThrow.release();
-    return true;
-}
-
-void TableViewRow::EndCellEdit(winrt::TableViewEditAction action, std::optional<HRESULT>* displayFailure, bool* applicationFault)
-{
-    auto const cellWrapper = m_editingCellWrapper.get();
-    auto const weakPeer = m_editingAutomationPeer;
-    winrt::IInspectable originalItem{ nullptr };
-    winrt::hstring oldValue;
-    winrt::hstring oldName;
-    try
-    {
-        originalItem = m_editingAutomationItem.get();
-        oldValue = std::move(m_editingAutomationValue);
-        oldName = std::move(m_editingAutomationName);
-    }
-    catch (...)
-    {
-        originalItem = nullptr;
-        TVDiag::LogRetailF(L"[TableView] Optional edit UIA snapshot could not be retrieved.");
-    }
-    m_editingAutomationPeer = nullptr;
-    m_editingAutomationItem.set(nullptr);
-    m_editingAutomationValue = {};
-    m_editingAutomationName = {};
-    auto const oldRowName = std::move(m_editingRowAutomationName);
-    m_editingRowAutomationName.reset();
-    if (!cellWrapper)
-    {
-        m_editingColumn.set(nullptr);
-        m_editingElement.set(nullptr);
-        m_editingDisplayElement.set(nullptr);
-        return;
-    }
-
-    // Move focus off the editor before it leaves the tree. Dropping a focused element causes XAML
-    // to fall back to whatever it can find, which can scroll the list; the row is the correct
-    // landing spot and is where keyboard navigation expects focus to be.
-    if (auto const editingElement = m_editingElement.get())
-    {
-        bool editorHasFocus = false;
-        auto restoreState = winrt::FocusState::Programmatic;
-        if (auto const root = XamlRoot())
-        {
-            auto const focused = winrt::FocusManager::GetFocusedElement(root);
-            editorHasFocus = TableViewDetails::IsWithinElementPopupAware(focused, editingElement, root);
-            if (editorHasFocus)
-            {
-                // Read from the focused element: inside a dropdown the editor itself reports Unfocused.
-                if (auto const focusedElement = focused.try_as<winrt::UIElement>();
-                    focusedElement && focusedElement.FocusState() != winrt::FocusState::Unfocused)
-                {
-                    restoreState = focusedElement.FocusState();
-                }
-            }
-        }
-
-        TableViewDetails::CloseOpenDropDowns(editingElement);
-
-        if (editorHasFocus)
-        {
-            // Restore focus to the cell, not row, and preserve Keyboard focus state so the focus
-            // rectangle survives Enter-commit.
-            // Closing edit returns to cell level, so re-arm cells before restoring focus.
-            SetCellLevelInternal(true);
-
-            if (!cellWrapper.Focus(restoreState))
-            {
-                SetCellLevelInternal(false);
-                Focus(restoreState);
-            }
-        }
-    }
-
-    // Regenerate the display cell on commit rather than re-parenting the one that was parked when
-    // the edit opened.
-    //
-    // The parked element still holds the OneWay binding it was created with, and a OneWay binding
-    // only re-reads its source when that source raises PropertyChanged. For an item that does not
-    // implement INotifyPropertyChanged the committed value would therefore never appear - the user
-    // types, presses Enter, the item is updated, and the cell keeps showing the old text. A freshly
-    // generated element evaluates its binding immediately against the current value, so the commit
-    // is visible for plain POCOs too. This is what WPF's DataGrid does for the same reason.
-    //
-    // Only on Commit: a cancel wrote nothing, so the parked element is still correct and
-    // regenerating it would be pure churn.
-    winrt::UIElement displayElement = m_editingDisplayElement.get();
-    if (action == winrt::TableViewEditAction::Commit)
-    {
-        if (auto const column = m_editingColumn.get())
-        {
-            bool factoryReturned = false;
-            winrt::FrameworkElement refreshed{ nullptr };
-            try
-            {
-                refreshed = column.GenerateElement(DataContext());
-                factoryReturned = true;
-                if (refreshed)
-                {
-                    AttachCellContent(cellWrapper, refreshed);
-                    displayElement = nullptr;
-                }
-            }
-            catch (...)
-            {
-                if (displayFailure) { *displayFailure = winrt::to_hresult(); }
-                // An app-derived column's factory threw, or returned an element that already has a parent: both
-                // are the app's. TableView's own columns build a new element.
-                if (applicationFault)
-                {
-                    *applicationFault = TableViewDetails::IsAppDerivedColumn(column) &&
-                        (!factoryReturned || HasForeignParent(refreshed, cellWrapper));
-                }
-                // A column that throws while regenerating must not strand the row in edit mode;
-                // fall back to the parked element, which is stale but present.
-                displayElement = m_editingDisplayElement.get();
-            }
-        }
-    }
-
-    if (displayElement)
-    {
-        TableViewCell::Child(cellWrapper, displayElement);
-    }
-
-    m_editingColumn.set(nullptr);
-    m_editingCellWrapper.set(nullptr);
-    m_editingElement.set(nullptr);
-    m_editingDisplayElement.set(nullptr);
-
-    // The bound value did not change, so only an explicit re-apply restores what the edit retracted.
-    TableViewDetails::RefreshOwnedToolTip(cellWrapper);
-
-    try
-    {
-        if (auto const peer = TableViewCell::TryGetExistingPeer(cellWrapper)
-            .try_as<winrt::TableViewCellAutomationPeer>())
-        {
-            winrt::get_self<TableViewCellAutomationPeer>(peer)->EndEditName();
-        }
-    }
-    catch (...)
-    {
-        TVDiag::LogRetailF(L"[TableView] Optional final cell-name invalidation could not be prepared.");
-    }
-
-    try
-    {
-        if (action == winrt::TableViewEditAction::Commit && originalItem &&
-            TableView::SameInspectableIdentity(DataContext(), originalItem))
-        {
-            if (auto const peer = weakPeer.get())
-            {
-                auto const newValue = winrt::get_self<TableViewCellAutomationPeer>(peer)->Value();
-                auto const newName = winrt::get_self<TableViewCellAutomationPeer>(peer)->ReadNameForEdit();
-                if (oldValue != newValue || oldName != newName)
-                {
-                    // Publish after Ending; reject recycled cells and superseded values.
-                    if (auto const queue = DispatcherQueue())
-                    {
-                        auto const weakThis = get_weak();
-                        auto const weakCell = winrt::make_weak(cellWrapper);
-                        if (!queue.TryEnqueue([weakThis, weakPeer, weakCell, originalItem, oldValue, newValue, newName]()
-                        {
-                            try
-                            {
-                                auto const row = weakThis.get();
-                                auto const currentPeer = weakPeer.get();
-                                auto const cell = weakCell.get();
-                                if (!row || !currentPeer || !cell ||
-                                    currentPeer.Owner() != cell ||
-                                    winrt::VisualTreeHelper::GetParent(cell).try_as<winrt::Panel>() != row->GetCellsHostPanelInternal() ||
-                                    !TableView::SameInspectableIdentity(row->DataContext(), originalItem))
-                                {
-                                    return;
-                                }
-                                auto const peerImpl = winrt::get_self<TableViewCellAutomationPeer>(currentPeer);
-                                if (peerImpl->GetRowIndexInternal() < 0 || peerImpl->Value() != newValue || peerImpl->ReadNameForEdit() != newName)
-                                {
-                                    return;
-                                }
-                                if (oldValue != newValue)
-                                {
-                                    currentPeer.RaisePropertyChangedEvent(winrt::ValuePatternIdentifiers::ValueProperty(),
-                                        winrt::box_value(oldValue), winrt::box_value(newValue));
-                                }
-                            }
-                            catch (...)
-                            {
-                                TVDiag::LogRetailF(L"[TableView] A committed cell's UIA notification could not be delivered.");
-                            }
-                        }))
-                        {
-                            TVDiag::LogRetailF(L"[TableView] Optional committed-cell UIA notification queue rejected delivery.");
-                        }
-                    }
-                    else
-                    {
-                        TVDiag::LogRetailF(L"[TableView] Optional committed-cell UIA notification has no dispatcher.");
-                    }
-                }
-            }
-        }
-    }
-    catch (...)
-    {
-        TVDiag::LogRetailF(L"[TableView] Optional committed-cell UIA notification could not be prepared.");
-    }
-
-    // Other cells and the row Name can derive from the edited value (a template column bound to a
-    // computed property). Their peers compute names live, but clients that cache need the change.
-    try
-    {
-        if (action == winrt::TableViewEditAction::Commit &&
-            winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
-        {
-            if (auto const queue = DispatcherQueue())
-            {
-                auto const weakThis = get_weak();
-                auto const weakCell = winrt::make_weak(cellWrapper.as<winrt::UIElement>());
-                auto const item = DataContext();
-                if (!queue.TryEnqueue(winrt::DispatcherQueuePriority::Low, [weakThis, weakCell, item, oldRowName]()
-                {
-                    try
-                    {
-                        auto const row = weakThis.get();
-                        if (!row || !TableView::SameInspectableIdentity(row->DataContext(), item))
-                        {
-                            return;
-                        }
-                        row->RaiseCellAutomationNamesChangedInternal(weakCell.get());
-                        if (oldRowName)
-                        {
-                            if (auto const rowPeer = winrt::FrameworkElementAutomationPeer::FromElement(*row))
-                            {
-                                if (auto const newRowName = rowPeer.GetName(); newRowName != *oldRowName)
-                                {
-                                    rowPeer.RaisePropertyChangedEvent(winrt::AutomationElementIdentifiers::NameProperty(),
-                                        winrt::box_value(*oldRowName), winrt::box_value(newRowName));
-                                }
-                            }
-                        }
-                    }
-                    catch (...)
-                    {
-                        TVDiag::LogRetailF(L"[TableView] Optional committed-row name notification could not be delivered.");
-                    }
-                }))
-                {
-                    TVDiag::LogRetailF(L"[TableView] Optional committed-row name notification queue rejected delivery.");
-                }
-            }
-        }
-    }
-    catch (...)
-    {
-        TVDiag::LogRetailF(L"[TableView] Optional committed-row name notification could not be prepared.");
-    }
-}
-
-void TableViewRow::AbandonCellEdit()
-{
-    try
-    {
-        if (auto const cell = m_editingCellWrapper.get())
-        {
-            if (auto const peer = TableViewCell::TryGetExistingPeer(cell)
-                .try_as<winrt::TableViewCellAutomationPeer>())
-            {
-                winrt::get_self<TableViewCellAutomationPeer>(peer)->ResetEditName();
-            }
-        }
-    }
-    catch (...)
-    {
-        TVDiag::LogRetailF(L"[TableView] Optional abandoned-cell name state could not be reset.");
-    }
-    m_editingAutomationPeer = nullptr;
-    m_editingAutomationItem.set(nullptr);
-    m_editingAutomationValue = {};
-    m_editingAutomationName = {};
-    // Restores the display child, but deliberately does NOT touch focus. Callers run inside a layout
-    // pass, where moving focus re-enters the framework and trips the re-entrancy guard. Replacing
-    // the child does not - and it must happen, or the row keeps showing a TextBox after the edit
-    // closed, and over a different item once recycled.
-    auto const cellWrapper = m_editingCellWrapper.get();
-    if (cellWrapper)
-    {
-        TableViewCell::Child(cellWrapper, m_editingDisplayElement.get());
-    }
-
-    m_editingColumn.set(nullptr);
-    m_editingCellWrapper.set(nullptr);
-    m_editingElement.set(nullptr);
-    m_editingDisplayElement.set(nullptr);
-
-    // The cell is a display cell again; restore the tooltip the edit retracted.
-    TableViewDetails::RefreshOwnedToolTip(cellWrapper);
-}
-
-void TableViewRow::ResetPressState()
-{
-    m_lastPressTimestamp = 0;
-    m_lastPressPosition = {};
-    m_lastPressColumn.set(nullptr);
-    m_lastPressItem.set(nullptr);
-}
-
 void TableViewRow::ProcessContextRequest(
     TableViewDetails::ContextMenuTarget const& target,
     winrt::ContextRequestedEventArgs const& args)
@@ -3055,7 +2723,7 @@ std::optional<TableViewDetails::ContextMenuTarget> TableViewRow::MakeRowContextM
 
     TableViewDetails::ContextMenuTarget target;
     target.Row = *this;
-    target.Item = winrt::get_self<TableView>(owner)->UnwrapEditingDataItem(DataContext());
+    target.Item = winrt::get_self<TableView>(owner)->UnwrapDataItem(DataContext());
     target.Anchor = *this;
     target.ScopeRoot = host;
     return target;
@@ -3100,157 +2768,4 @@ std::optional<TableViewDetails::ContextMenuTarget> TableViewRow::ResolveContextM
     }
 
     return target;
-}
-
-// Pointer entry point for editing, and the only place a pointer establishes the current cell.
-//
-// Lives on the row because the row owns its cells: resolving which cell a press landed on is a
-// question only the row can answer cheaply. The control keeps the edit state machine, so this
-// handler translates a gesture into SetCurrentCell / BeginEdit and nothing more. Mirrors WPF,
-// where DataGridCell handles the gesture and calls DataGrid.BeginEdit.
-//
-// PointerPressed with click counting, not DoubleTapped: marking a press handled suppresses XAML's
-// gesture recognizer entirely, and a row that participates in selection must mark it handled. A
-// DoubleTapped handler would work today and silently break when selection lands.
-void TableViewRow::OnPointerPressedForEditing(
-    const winrt::IInspectable& /*sender*/,
-    const winrt::PointerRoutedEventArgs& args)
-{
-    auto const owner = GetOwningTableView();
-    if (!owner)
-    {
-        return;
-    }
-
-    auto ownerImpl = winrt::get_self<TableView>(owner);
-
-    // Editing is opt-in and read-only by default, so a read-only table pays nothing beyond this.
-    if (ownerImpl->IsReadOnly())
-    {
-        return;
-    }
-
-    // A chevron press is a toggle, not a lead-cell press; otherwise two quick toggles would read as
-    // a double-click and open an editor. Only expandable rows' gutters are hit-testable.
-    if (IsExpandable() && IsWithinExpanderGutter(args.OriginalSource()))
-    {
-        return;
-    }
-
-    auto const pointerPoint = args.GetCurrentPoint(*this);
-    if (!pointerPoint)
-    {
-        return;
-    }
-
-    // Mouse/pen: primary button only - a right-click opens a context menu and must not begin an
-    // edit. Touch reports no pressed button, so it is admitted on device type instead.
-    const auto deviceType = args.Pointer().PointerDeviceType();
-    if (deviceType != winrt::Microsoft::UI::Input::PointerDeviceType::Touch &&
-        !pointerPoint.Properties().IsLeftButtonPressed())
-    {
-        return;
-    }
-
-    auto const column = ResolvePressedColumn(args.OriginalSource(), args.GetCurrentPoint(nullptr).Position());
-    if (!column)
-    {
-        return;
-    }
-
-    auto const item = ownerImpl->UnwrapEditingDataItem(DataContext());
-    if (!item)
-    {
-        return;
-    }
-
-    const auto timestamp = pointerPoint.Timestamp();
-    const auto position = pointerPoint.Position();
-
-    const double slop = TableView::DoubleClickSlop(*this);
-
-    // Device type is part of the repeat identity so a mouse click following a pen tap is not read
-    // as one double-click. Pointer ID deliberately is NOT: every touch contact gets a fresh id, so
-    // requiring equality would mean the second tap never matches and touch could never begin an
-    // edit at all.
-    const bool isRepeatPress =
-        m_lastPressColumn.get() == column &&
-        TableView::SameInspectableIdentity(m_lastPressItem.get(), item) &&
-        m_lastPressDeviceType == deviceType &&
-        timestamp >= m_lastPressTimestamp &&
-        (timestamp - m_lastPressTimestamp) <= TableView::DoubleClickIntervalMicroseconds() &&
-        std::abs(position.X - m_lastPressPosition.X) <= slop &&
-        std::abs(position.Y - m_lastPressPosition.Y) <= slop;
-
-    // A press inside the cell already being edited belongs to the editor: it is the user placing
-    // the caret, and must not be read as a navigation move or a fresh edit.
-    const bool pressInsideOpenEdit =
-        ownerImpl->IsEditing() &&
-        m_editingColumn.get() == column &&
-        m_editingElement.get() != nullptr;
-
-    if (!pressInsideOpenEdit)
-    {
-        // Move the current cell even when the edit is refused (read-only, or BeginningEdit cancels):
-        // the user pointed here, so a later F2 must not edit a different cell.
-        //
-        // This is also what makes keyboard editing reachable at all - pointer focus lands on the
-        // row, not a tagged cell, so without this the current column stays null.
-        ownerImpl->SetCurrentCell(item, column);
-
-        if (isRepeatPress)
-        {
-            ownerImpl->BeginEdit(item, column);
-
-            // Consume the press so a third click starts a fresh first press rather than
-            // re-entering begin-edit on a cell that is already open.
-            m_lastPressTimestamp = 0;
-            m_lastPressColumn.set(nullptr);
-            m_lastPressItem.set(nullptr);
-                return;
-        }
-    }
-
-    m_lastPressTimestamp = timestamp;
-    m_lastPressPosition = position;
-    m_lastPressColumn.set(column);
-    m_lastPressItem.set(item);
-    m_lastPressDeviceType = deviceType;
-}
-
-// Which of this row's cells a press landed on. Walks up from OriginalSource to the cell wrapper
-// Grid, whose Tag carries the owning column (set in RebuildCells). Once the row itself has focus
-// a press can arrive with the row as OriginalSource and no tagged cell on the chain, so fall back
-// to hit-testing this row's subtree.
-winrt::TableViewColumn TableViewRow::ResolvePressedColumn(
-    const winrt::IInspectable& originalSource,
-    const winrt::Point& hostPoint)
-{
-    auto const source = originalSource.try_as<winrt::DependencyObject>();
-    if (!TableViewDetails::IsOwnRequestSource(source, *this))
-    {
-        return nullptr;
-    }
-
-    // Only a direct child of our cells host can identify a column. Application content can have
-    // its own Tag, including one naming another column in this table.
-    if (auto const cell = FindOwnCellInternal(source, false /* requireExact */))
-    {
-        return GetCellOwningColumn(cell);
-    }
-
-    for (auto const& hit : winrt::VisualTreeHelper::FindElementsInHostCoordinates(hostPoint, *this))
-    {
-        if (!TableViewDetails::IsOwnRequestSource(hit, *this))
-        {
-            return nullptr;
-        }
-
-        if (auto const cell = FindOwnCellInternal(hit, false /* requireExact */))
-        {
-            return GetCellOwningColumn(cell);
-        }
-    }
-
-    return nullptr;
 }

@@ -785,14 +785,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             return value == expected;
         }
 
-        internal static string ReadEditReport() => ReadPageReadout(EditColumnReport);
-
-        internal static string ReadEditorProbe() => ReadPageReadout(EditorProbe);
-
-        internal static string ReadEditEndReport() => ReadPageReadout(EditEndReport);
-
-        internal static string ReadFirstItemName() => ReadPageReadout(FirstItemName);
-
         // Reads the page's scroll/frozen-geometry readout (format: TableViewPage.ReportScrollOffsets).
         // Header-sync and frozen-column tests assert on these page-published values, not UIA
         // BoundingRectangle: the header scrolls via PART_HeaderScroller's offset and frozen cells are
@@ -803,6 +795,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             var readout = FindElement.ById<TextBlock>(ScrollOffsets);
             return readout == null ? "<no readout>" : readout.DocumentText;
+        }
+
+        // Animated scrolls (wheel, touch inertia) outlast Wait.ForIdle, so poll until two reads agree.
+        internal static string ReadSettledScrollOffsets()
+        {
+            string previous = ReadScrollOffsets();
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (timer.ElapsedMilliseconds < 4000)
+            {
+                Wait.ForMilliseconds(400);
+                string current = ReadScrollOffsets();
+                if (current == previous)
+                {
+                    return current;
+                }
+                previous = current;
+            }
+            return previous;
         }
 
         // Returns double.NaN when the readout is missing or malformed.

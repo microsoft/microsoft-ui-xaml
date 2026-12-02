@@ -69,12 +69,34 @@ public sealed record DrawnFrame(long TickId, int ThreadId, double EndMillisecond
 
 // Reads a session file written by SessionWriter, also while it is still being written. Each statement a read runs is
 // reported to SessionQueries once its rows are read.
-public static class SessionFile
+public static partial class SessionFile
 {
+    public static string CpuDatabasePath(string path) => CpuSchema.PathFor(path);
+
+    public static (uint ProcessId, long? CreationTimeFileTime) ReadProcessIdentity(string path)
+    {
+        using var connection = Open(path);
+        using var command = Command(connection, null, "SELECT ProcessId, ProcessCreatedUtc FROM SessionInfo");
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) throw new InvalidDataException("The session has no process identity.");
+        return (checked((uint)reader.GetInt64(0)), reader.IsDBNull(1) ? null :
+            DateTime.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToFileTimeUtc());
+    }
+
     public static SessionFileInfo ReadInfo(string path)
     {
         using var connection = Open(path);
         return ReadSession(connection, null).Info;
+    }
+
+    // The recorded process's name, without the counts ReadInfo computes, which scan a large file.
+    public static string? ReadProcessName(string path)
+    {
+        using var connection = Open(path);
+        using var command = Command(connection, null, "SELECT ProcessName FROM SessionInfo");
+        var name = command.ExecuteScalar();
+        SessionQueries.Report(command, name is null ? 0 : 1);
+        return name as string;
     }
 
     // Delivers the stored events in Seq order. RelativeMilliseconds is measured from the start of the recording.
@@ -484,7 +506,8 @@ public static class SessionFile
     private static EventScope FrameScope(long frameId) => new("TickEvents d", "d.TickId = $id", [("$id", frameId)]);
 
     private static EventScope SpanScope(int threadId, long firstSeq, long lastSeq) =>
-        new("EventDetails d", "d.Seq BETWEEN $first AND $last AND d.ThreadId = $thread",
+        // Kernel DLL events come from a separate reader and can be stored after later regions' events; see DllLoads.
+        new("EventDetails d", "d.Seq BETWEEN $first AND $last AND d.ThreadId = $thread AND d.Provider NOT IN ('KernelProcess', 'KernelImage', 'KernelMemory')",
             [("$first", firstSeq), ("$last", lastSeq), ("$thread", threadId)]);
 
     private static long ReadScopedEvents(string path, EventScope scope, string? bucket, string? filter, int offset, int count,
@@ -517,21 +540,26 @@ public static class SessionFile
         string? filter)
     {
         filter = string.IsNullOrWhiteSpace(filter) ? null : filter.Trim();
-        long? number = filter is null ? null
-            : filter.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                ? ulong.TryParse(filter.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)
-                    ? unchecked((long)hex) : null
+        var isHex = filter?.StartsWith("0x", StringComparison.OrdinalIgnoreCase) == true;
+        ulong? unsigned = filter is null ? null
+            : ulong.TryParse(isHex ? filter.AsSpan(2) : filter.AsSpan(),
+                isHex ? NumberStyles.AllowHexSpecifier : NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var handle)
+                ? handle : null;
+        long? number = isHex ? unsigned is { } hex ? unchecked((long)hex) : null
+            : filter is null ? null
                 : long.TryParse(filter, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
+        // json_each rounds large unsigned integers to REAL; compare their original JSON tokens instead.
         return ($"""
             FROM {scope.From}
             WHERE {scope.Where} AND ($bucket IS NULL OR d.Bucket = $bucket)
                 AND ($like IS NULL OR d.Name LIKE $like ESCAPE '\' OR EXISTS (
                     SELECT 1 FROM json_each(d.Payload) v
-                    WHERE ($number IS NULL AND v.type = 'text' AND v.value LIKE $like ESCAPE '\')
-                        OR (v.type IN ('integer', 'real') AND v.value = $number)))
+                    WHERE ($number IS NULL AND $unsigned IS NULL AND v.type = 'text' AND v.value LIKE $like ESCAPE '\')
+                        OR (v.type IN ('integer', 'real') AND v.value = $number)
+                        OR ($unsigned IS NOT NULL AND v.type = 'integer' AND (d.Payload -> v.key) = $unsigned)))
             """, [.. scope.Parameters, ("$bucket", bucket),
                 ("$like", filter is null ? null : $"%{filter.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_")}%"),
-                ("$number", number)]);
+                ("$number", number), ("$unsigned", unsigned is > long.MaxValue ? unsigned.Value.ToString(CultureInfo.InvariantCulture) : null)]);
     }
 
     // Runs a query whose columns are Qpc, ThreadId, TypeId, Payload and then any others, which the sink reads from the
@@ -562,9 +590,10 @@ public static class SessionFile
         var marker = HasColumn(connection, transaction, "EventTypes", "ProviderId") ? "ProviderName, ProviderId" : "NULL, NULL";
         // Files written before launcher events were added have none.
         var launcher = HasColumn(connection, transaction, "EventTypes", "Launcher") ? "Launcher" : "0";
+        var identity = HasColumn(connection, transaction, "EventTypes", "EventId") ? "EventId, Version" : "NULL, NULL";
         var types = new Dictionary<long, StoredType>();
         using (var command = Command(connection, transaction,
-            $"SELECT TypeId, Provider, Name, Opcode, FieldNames, FieldTypes, TraceLogging, {marker}, {launcher} FROM EventTypes"))
+            $"SELECT TypeId, Provider, Name, Opcode, FieldNames, FieldTypes, TraceLogging, {marker}, {launcher}, {identity} FROM EventTypes"))
         {
             using var reader = command.ExecuteReader();
             long read = 0;
@@ -584,7 +613,8 @@ public static class SessionFile
                     ? new MarkerProvider(reader.GetString(7), Guid.Parse(reader.GetString(8)))
                     : null;
                 types[reader.GetInt64(0)] = new(provider, markerProvider, reader.GetBoolean(6), reader.GetString(2),
-                    reader.GetInt32(3), names, fieldTypes, reader.GetBoolean(9));
+                    reader.GetInt32(3), names, fieldTypes, reader.GetBoolean(9),
+                    reader.IsDBNull(10) ? null : reader.GetInt32(10), reader.IsDBNull(11) ? null : reader.GetInt32(11));
             }
 
             SessionQueries.Report(command, read);
@@ -604,7 +634,7 @@ public static class SessionFile
                 var type = types[reader.GetInt64(2)];
                 sink(new(qpc, (qpc - startQpc.Value) * 1000.0 / frequency, type.Launcher ? launcherProcessId : info.ProcessId,
                     reader.GetInt32(1), type.Provider, type.TraceLogging, type.Name, type.Opcode,
-                    EventPayload.Read(reader.GetFieldValue<byte[]>(3), type.Names, type.Types), type.Marker), reader);
+                    EventPayload.Read(reader.GetFieldValue<byte[]>(3), type.Names, type.Types), type.Marker, type.EventId, type.Version), reader);
                 delivered++;
             }
 
@@ -616,7 +646,7 @@ public static class SessionFile
 
     // An EventTypes row.
     private sealed record StoredType(XamlProvider Provider, MarkerProvider? Marker, bool TraceLogging, string Name, int Opcode,
-        string[] Names, FieldType[] Types, bool Launcher)
+        string[] Names, FieldType[] Types, bool Launcher, int? EventId, int? Version)
     {
         public Guid ProviderId => Marker?.Id ?? XamlProviders.IdOf(Provider);
     }
@@ -657,7 +687,9 @@ public static class SessionFile
 
         return command;
     }
-    private static SqliteConnection Open(string path)
+
+    // Event reads do not open the potentially large CPU database. CPU reads attach it on demand.
+    internal static SqliteConnection Open(string path, bool includeCpu = false, SqliteOpenMode mode = SqliteOpenMode.ReadOnly)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         if (!File.Exists(path))
@@ -668,14 +700,14 @@ public static class SessionFile
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = path,
-            Mode = SqliteOpenMode.ReadOnly,
+            Mode = mode,
             Pooling = false
         }.ToString());
         try
         {
             connection.Open();
             var version = Sql.Scalar(connection, "PRAGMA user_version");
-            if (version != SessionSchema.Version)
+            if (version != SessionSchema.Version && version != SessionSchema.LegacyVersion)
             {
                 throw new InvalidDataException(
                     $"'{path}' is not a WinUI Profiler session file of version {SessionSchema.Version} (found version {version}).");
@@ -686,6 +718,33 @@ public static class SessionFile
             {
                 throw new InvalidDataException(
                     $"'{path}' was written by an earlier WinUI Profiler, without the shared views. Record it again.");
+            }
+
+            if (includeCpu && version == SessionSchema.Version &&
+                Sql.Scalar(connection, "SELECT COUNT(*) FROM SessionInfo WHERE CpuDatabaseVersion IS NOT NULL") != 0)
+            {
+                var cpuVersion = Sql.Scalar(connection, "SELECT CpuDatabaseVersion FROM SessionInfo");
+                if (cpuVersion != CpuSchema.Version)
+                {
+                    throw new InvalidDataException($"'{path}' requires an unsupported CPU database version: {cpuVersion}.");
+                }
+
+                var cpuPath = CpuSchema.PathFor(path);
+                if (!File.Exists(cpuPath))
+                {
+                    throw new FileNotFoundException($"The session's CPU database was not found: {cpuPath}", cpuPath);
+                }
+
+                CpuSchema.Attach(connection, cpuPath);
+                if (Sql.Scalar(connection, "PRAGMA cpu.user_version") != cpuVersion ||
+                    Sql.Scalar(connection, """
+                        SELECT COUNT(*) FROM cpu.CpuSessionInfo c JOIN main.SessionInfo s ON c.SessionId = s.SessionId
+                        """) != 1)
+                {
+                    throw new InvalidDataException($"'{cpuPath}' is not the CPU database for session '{path}' or has an unsupported version.");
+                }
+
+                Sql.Execute(connection, CpuSchema.ReadViews);
             }
 
             return connection;

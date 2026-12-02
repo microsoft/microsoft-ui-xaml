@@ -3,14 +3,15 @@
 
 namespace WinUIProfiler.Engine.Storage;
 
-// The session file: one SQLite database per connection or recorded trace. Its views are the shared queries: the app, the
+// The session file: one event database per connection or recorded trace, with CPU data in a companion (CpuSchema).
+// Its views are the shared queries: the app, the
 // CLI and AI agents read the same rows from them (see the README). Each view's comment, inside its definition, is kept
 // in sqlite_master; QueryCatalog lists them. Times are in ms from the start of the recording.
 internal static class SessionSchema
 {
-    // Stored in PRAGMA user_version; readers reject other versions. Not bumped while the format still changes in
-    // development.
-    internal const int Version = 1;
+    // Version 1 stored CPU data inline; readers still accept it.
+    internal const int Version = 2;
+    internal const int LegacyVersion = 1;
 
     internal const string Create = """
         CREATE TABLE SessionInfo (
@@ -36,7 +37,9 @@ internal static class SessionSchema
             ProcessStartQpc INTEGER,   -- a recorded trace's process creation, from the kernel's process start event, if recorded
             LauncherProcessId INTEGER, -- the process that created the target, when known: its parent for a launch from
                                        -- the app, or for a recorded trace the parent the kernel's process start event names
-            LauncherName TEXT);        -- its executable name without .exe, when known
+            LauncherName TEXT,         -- its executable name without .exe, when known
+            CpuDatabaseVersion INTEGER, -- null without CPU data; otherwise the required .sqlite.cpu companion version
+            HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE EventTypes (
             TypeId INTEGER PRIMARY KEY,
             Provider TEXT NOT NULL,    -- a XamlProvider name, such as Xaml, XamlDiagnostics or DxgKrnl; Marker for a marker provider
@@ -47,7 +50,9 @@ internal static class SessionSchema
             TraceLogging INTEGER NOT NULL, -- 1 for a TraceLogging event, 0 for a manifest event
             ProviderName TEXT NOT NULL, -- the ETW provider's name, such as Microsoft.UI.Xaml, or a marker provider's
             ProviderId TEXT NOT NULL,  -- the ETW provider's GUID
-            Launcher INTEGER NOT NULL); -- 1 for a marker event of the launcher (SessionInfo.LauncherProcessId), 0 for the target's
+            Launcher INTEGER NOT NULL, -- 1 for a marker event of the launcher (SessionInfo.LauncherProcessId), 0 for the target's
+            EventId INTEGER,           -- original ETW event ID, not the database-local TypeId; null when unknown
+            Version INTEGER);          -- original ETW event version; null when unknown
         CREATE TABLE Events (
             Seq INTEGER PRIMARY KEY,   -- arrival order: 1, 2, 3...
             Qpc INTEGER NOT NULL,
@@ -77,14 +82,167 @@ internal static class SessionSchema
             FrameId INTEGER NOT NULL REFERENCES Frames (FrameId),
             Bucket TEXT NOT NULL);     -- Xaml, Composition or Other
         CREATE INDEX FrameContents ON FrameEvents (FrameId);
+        CREATE TABLE DllImageEvents (  -- the target's image loads and unloads (DllIndex)
+            Seq INTEGER PRIMARY KEY REFERENCES Events (Seq),
+            Qpc INTEGER NOT NULL,
+            IsLoad INTEGER NOT NULL,
+            Source TEXT NOT NULL,      -- KernelImage (the classic kernel's events) or KernelProcess (Kernel-Process's)
+            ImageBase INTEGER NOT NULL,
+            ImageSize INTEGER NOT NULL,
+            DllPath TEXT);
+        CREATE INDEX DllImagesByBase ON DllImageEvents (ImageBase, Qpc);
+        CREATE TABLE HardFaults (      -- the target's hard page faults (DllIndex); Seq can be later than Qpc's order
+            Seq INTEGER PRIMARY KEY REFERENCES Events (Seq),
+            Qpc INTEGER NOT NULL,
+            Address INTEGER NOT NULL); -- user-mode addresses only
+        CREATE INDEX HardFaultsByAddress ON HardFaults (Address, Qpc);
         -- The events the InterestingRows view reads, found by type instead of a scan of every event.
         CREATE INDEX EventsByType ON Events (TypeId);
+        CREATE INDEX EventsByThreadTime ON Events (ThreadId, Qpc, Seq);
+        CREATE TABLE GraphicsObjects (
+            GraphicsObjectId INTEGER PRIMARY KEY,
+            Kind TEXT NOT NULL,        -- Device, Buffer, Texture1D/2D/3D, DeviceAllocation, AdapterAllocation or CompositionResource
+            Handle TEXT NOT NULL,      -- original unsigned handle, as 0x plus 16 hex digits; never a SQLite REAL
+            Qualifier TEXT NOT NULL,   -- kernel device for a device allocation, adapter for an adapter allocation, empty otherwise
+            FirstSeq INTEGER NOT NULL,
+            FirstQpc INTEGER NOT NULL,
+            KnownFromSeq INTEGER NOT NULL,
+            KnownFromQpc INTEGER NOT NULL, -- earliest accepted observation, not an inferred creation time
+            LastSeq INTEGER NOT NULL,
+            LastQpc INTEGER NOT NULL,
+            FirstObservation TEXT NOT NULL, -- Start, Rundown, Reference or Stop
+            StartSeq INTEGER,          -- only an observed Start establishes creation
+            StartQpc INTEGER,
+            StopSeq INTEGER,           -- an observed Stop; CompositionResource means native resource/proxy release, not COM destruction
+            StopQpc INTEGER,
+            EndSeq INTEGER,            -- also bounds a lifetime when handle reuse reveals a missing Stop
+            EndQpc INTEGER,
+            EndReason TEXT,            -- Stop or HandleReuse; null means the end is unknown, not necessarily still alive
+            Trimmed INTEGER NOT NULL DEFAULT 0, -- some original evidence is outside the retained recording
+            DeviceId INTEGER REFERENCES GraphicsObjects (GraphicsObjectId), -- a resource's observed runtime-device lifetime
+            -- Kind-specific metadata; unrelated or unobserved values stay null. Handle columns retain ETW field names.
+            pIDXGIDevice TEXT,
+            pIDXGIAdapter TEXT,
+            hKMAdapter TEXT,
+            hUMAdapter TEXT,
+            hKMDevice TEXT,            -- D3D11 kernel-device handle, not DxgKrnl's hDevice
+            hUMDevice TEXT,
+            hKMResource TEXT,          -- D3D11 resource handle; correlates to hThunkResource within this process
+            hUMResource TEXT,
+            pDxgAdapter TEXT,
+            hDevice TEXT,              -- DxgKrnl kernel-device pointer, not D3D11's hKMDevice
+            hVidMmGlobalAlloc TEXT,
+            hThunkAllocation TEXT,
+            hThunkResource TEXT,
+            hDxgResource TEXT,         -- not D3D11's hKMResource
+            hDxgSharedResource TEXT,
+            SizeBytes TEXT,            -- allocSize as exact unsigned decimal text; null when unknown
+            -- CompositionResource: Handle is resourcePointer and Qualifier is resourceHandle, not channelHandle.
+            channelHandle TEXT,        -- creation's channel ID
+            releaseChannelHandle TEXT, -- release's channel pointer; deliberately not equated with channelHandle
+            resourceType INTEGER,
+            createShared INTEGER,
+            openShared INTEGER,
+            externalHandleAndChannel TEXT);
+        CREATE INDEX GraphicsIdentity ON GraphicsObjects (Kind, Handle, Qualifier);
+        CREATE INDEX GraphicsEnds ON GraphicsObjects (EndSeq);
+        CREATE INDEX GraphicsResourceDevices ON GraphicsObjects (DeviceId);
+        CREATE TABLE GraphicsObjectEvents (
+            Seq INTEGER NOT NULL REFERENCES Events (Seq),
+            GraphicsObjectId INTEGER NOT NULL REFERENCES GraphicsObjects ON DELETE CASCADE,
+            Role TEXT NOT NULL,        -- Start, Stop, Rundown or Reference
+            PRIMARY KEY (Seq, GraphicsObjectId)) WITHOUT ROWID;
+        CREATE INDEX GraphicsObjectTimeline ON GraphicsObjectEvents (GraphicsObjectId, Seq);
+        CREATE TABLE WinUICompositionCreations (
+            Seq INTEGER PRIMARY KEY REFERENCES Events (Seq),
+            Qpc INTEGER NOT NULL,
+            ThreadId INTEGER NOT NULL,
+            ResourceKind INTEGER,
+            ResourceName TEXT NOT NULL); -- creation-only GraphicsResourceCreated counters, never wrapper destructions
+        CREATE INDEX WinUICompositionThread ON WinUICompositionCreations (ThreadId, Qpc, Seq);
+        CREATE TABLE GraphicsLinks (
+            SourceId INTEGER NOT NULL REFERENCES GraphicsObjects ON DELETE CASCADE,
+            TargetId INTEGER NOT NULL REFERENCES GraphicsObjects ON DELETE CASCADE,
+            Kind TEXT NOT NULL,        -- ResourceAllocation (hKMResource = hThunkResource) or AllocationGlobal
+            Handle TEXT NOT NULL,      -- original bridge handle for this interval, even if later observations change it
+            Qualifier TEXT NOT NULL,   -- adapter for AllocationGlobal, empty for ResourceAllocation
+            StartSeq INTEGER NOT NULL, -- observed correlation interval [StartSeq, EndSeq), not a creation time
+            EndSeq INTEGER,
+            EndReason TEXT,
+            Trimmed INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (SourceId, TargetId, Kind, StartSeq)) WITHOUT ROWID;
+        CREATE INDEX GraphicsLinkTargets ON GraphicsLinks (TargetId, SourceId);
+        CREATE INDEX GraphicsLinkEnds ON GraphicsLinks (EndSeq);
+        CREATE TABLE TreeSnapshots (
+            CaptureId TEXT PRIMARY KEY,
+            SavedUtc TEXT NOT NULL,
+            JsonPath TEXT NOT NULL,    -- the independent JSON export; not needed to read the stored capture
+            StartQpc INTEGER NOT NULL,
+            EndQpc INTEGER NOT NULL,
+            Document TEXT NOT NULL);  -- the complete validated JSON, including unknown properties and exact UInt64 tokens
+        CREATE INDEX TreeSnapshotsByTime ON TreeSnapshots (EndQpc, CaptureId);
+        CREATE VIEW SnapshotSummary AS
+        -- Captures retained in this recording. All nodes and counters are read from Document, never from later ETW state.
+        SELECT CaptureId, SavedUtc, JsonPath, StartQpc, EndQpc,
+            Document ->> '$.schemaVersion' AS SchemaVersion,
+            Document ->> '$.processId' AS ProcessId,
+            Document ->> '$.creationTimeFileTime' AS CreationTimeFileTime,
+            Document ->> '$.qpcFrequency' AS QpcFrequency,
+            json_array_length(Document, '$.roots') AS Roots,
+            json_array_length(Document, '$.xamlNodes') AS XamlNodes,
+            json_array_length(Document, '$.compositionNodes') AS CompositionNodes,
+            json_array_length(Document, '$.correlations') AS Correlations,
+            Document -> '$.limitations' AS Limitations,
+            Document ->> '$.resourceSnapshot.status' AS ResourceStatus,
+            Document ->> '$.resourceSnapshot.hResult' AS ResourceHResult,
+            Document ->> '$.resourceSnapshot.startQpc' AS ResourceStartQpc,
+            Document ->> '$.resourceSnapshot.endQpc' AS ResourceEndQpc,
+            Document ->> '$.resourceSnapshot.values.allocCount' AS AllocCount,
+            Document ->> '$.resourceSnapshot.values.allocSize' AS AllocSize,
+            Document ->> '$.resourceSnapshot.values.allocatedMemory' AS AllocatedMemory,
+            Document ->> '$.resourceSnapshot.values.outstandingAllocCount' AS OutstandingAllocCount,
+            Document ->> '$.resourceSnapshot.values.outstandingAllocSize' AS OutstandingAllocSize
+        FROM TreeSnapshots;
+        CREATE VIEW SnapshotRoots AS
+        -- Root IDs are capture-local decimal text. ThreadId and XamlRootAddress identify roots across captures.
+        SELECT s.CaptureId, r.value -> '$.id' AS RootId, r.value ->> '$.threadId' AS ThreadId,
+            r.value ->> '$.startQpc' AS StartQpc, r.value ->> '$.endQpc' AS EndQpc,
+            r.value ->> '$.xamlRootAddress' AS XamlRootAddress
+        FROM TreeSnapshots s, json_each(s.Document, '$.roots') r;
+        CREATE VIEW SnapshotNodes AS
+        -- IDs are exact decimal text, scoped by CaptureId and Tree, not persistent object identities.
+        -- Properties stays JSON so UInt64 values, nested values and explicit nulls are not coerced to SQLite REAL.
+        SELECT s.CaptureId, 'Xaml' AS Tree, n.value -> '$.id' AS NodeId, n.value -> '$.rootId' AS RootId,
+            CASE WHEN n.value ->> '$.parentId' IS NOT NULL THEN n.value -> '$.parentId' END AS ParentId,
+            n.value ->> '$.childIndex' AS ChildIndex, n.value ->> '$.type' AS Type, n.value ->> '$.name' AS Name,
+            n.value ->> '$.objectAddress' AS ObjectAddress, n.value ->> '$.diagnosticsHandle' AS DiagnosticsHandle,
+            NULL AS VisualAddress, n.value -> '$.properties' AS Properties
+        FROM TreeSnapshots s, json_each(s.Document, '$.xamlNodes') n
+        UNION ALL
+        SELECT s.CaptureId, 'Composition', n.value -> '$.id', n.value -> '$.rootId',
+            CASE WHEN n.value ->> '$.parentId' IS NOT NULL THEN n.value -> '$.parentId' END,
+            n.value ->> '$.childIndex', n.value ->> '$.type', NULL,
+            n.value ->> '$.objectAddress', NULL, n.value ->> '$.visualAddress', n.value -> '$.properties'
+        FROM TreeSnapshots s, json_each(s.Document, '$.compositionNodes') n;
+        CREATE VIEW SnapshotCorrelations AS
+        -- Captured XAML-to-Composition links; both node IDs are capture-local decimal text.
+        SELECT s.CaptureId, c.value -> '$.xamlNodeId' AS XamlNodeId, c.value -> '$.visualNodeId' AS VisualNodeId
+        FROM TreeSnapshots s, json_each(s.Document, '$.correlations') c;
+        CREATE VIEW SnapshotResources AS
+        -- Graphics counters are exact unsigned decimal text. Empty/missing captures do not imply measured zero.
+        SELECT s.CaptureId, r.value ->> '$.index' AS ResourceIndex,
+            r.value -> '$.totalCreated' AS TotalCreated, r.value -> '$.totalDestroyed' AS TotalDestroyed,
+            r.value -> '$.liveCount' AS LiveCount
+        FROM TreeSnapshots s, json_each(s.Document, '$.resourceSnapshot.values.resources') r;
         CREATE VIEW EventDetails AS
         -- Every event, readable: its type, its fields by name, the tick it belongs to (TickId, Bucket) and the UI elements and
         -- visuals it mentions. An event outside every tick is in bucket Other.
         SELECT e.Seq, e.Qpc, e.ThreadId, (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS Ms, e.TypeId, t.Provider, t.Name, t.Opcode,
-            (SELECT json_group_object(n.value, CASE v.type WHEN 'true' THEN json('true') WHEN 'false' THEN json('false') ELSE v.value END)
-                FROM json_each('["' || replace(t.FieldNames, ',', '","') || '"]') n JOIN json_each(e.Payload) v ON v.key = n.key) AS Fields,
+            t.EventId, t.Version,
+            -- Keep the original JSON tokens: converting a UInt64 handle through a SQLite value can round it to REAL.
+            (SELECT json_group_object(n.value, json(e.Payload -> n.key))
+                FROM json_each(e.Payload) p
+                JOIN json_each('["' || replace(t.FieldNames, ',', '","') || '"]') n ON n.key = p.key) AS Fields,
             r.FrameId AS TickId, COALESCE(r.Bucket, 'Other') AS Bucket,
             (SELECT json_group_array(json_object('ObjectId', m.ObjectId, 'Kind', o.Kind, 'Type', o.Type, 'Name', o.Name, 'Field',
                     CASE WHEN m.Field >= 0 THEN json_extract('["' || replace(t.FieldNames, ',', '","') || '"]', '$[' || m.Field || ']')
@@ -92,11 +250,32 @@ internal static class SessionSchema
                 FROM ObjectEvents m JOIN Objects o ON o.ObjectId = m.ObjectId WHERE m.Seq = e.Seq) AS Mentions,
             e.Payload
         FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId CROSS JOIN SessionInfo s LEFT JOIN FrameEvents r ON r.Seq = e.Seq;
+        CREATE VIEW DllLoads AS
+        -- One row per observed DLL mapping. LoadTimeMs is a timestamp, not a duration. FaultCount counts retained hard
+        -- faults in this mapping's address range and lifetime, or is null if capture is unknown or unavailable.
+        -- A trace can have both the classic kernel's image events and Kernel-Process's. Each source's mapping lasts
+        -- from its load to that source's next event at the same base; a Kernel-Process mapping that overlaps a classic
+        -- one at the same base is the same mapping and is not listed again.
+        WITH Mappings AS MATERIALIZED (
+            SELECT *, LEAD(Qpc) OVER (PARTITION BY Source, ImageBase ORDER BY Qpc, Seq) AS EndQpc
+            FROM DllImageEvents WHERE ImageBase > 0
+        )
+        SELECT m.Seq, m.Qpc, (m.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS LoadTimeMs, m.DllPath,
+            CASE WHEN s.HardFaultCaptureEnabled OR EXISTS (SELECT 1 FROM HardFaults) THEN (
+                SELECT COUNT(*) FROM HardFaults f
+                WHERE f.Address >= m.ImageBase AND f.Address < m.ImageBase + m.ImageSize
+                    AND f.Qpc >= m.Qpc AND (m.EndQpc IS NULL OR f.Qpc < m.EndQpc)
+            ) END AS FaultCount
+        FROM Mappings m CROSS JOIN SessionInfo s
+        WHERE m.IsLoad AND m.ImageSize > 0 AND m.DllPath LIKE '%.dll' AND NOT (m.Source = 'KernelProcess' AND EXISTS (
+            SELECT 1 FROM Mappings c
+            WHERE c.Source = 'KernelImage' AND c.IsLoad AND c.ImageBase = m.ImageBase
+                AND (m.EndQpc IS NULL OR c.Qpc < m.EndQpc) AND (c.EndQpc IS NULL OR m.Qpc < c.EndQpc)));
         CREATE VIEW TickEvents AS
         -- The events of each tick (EventDetails' columns), read through the tick's index: a tick's events are
         -- SELECT ... FROM TickEvents WHERE TickId = :tick ORDER BY Seq.
-        SELECT r.FrameId AS TickId, d.Seq, d.Qpc, d.ThreadId, d.Ms, d.TypeId, d.Provider, d.Name, d.Opcode, d.Fields, d.Bucket, d.Mentions,
-            d.Payload
+        SELECT r.FrameId AS TickId, d.Seq, d.Qpc, d.ThreadId, d.Ms, d.TypeId, d.Provider, d.Name, d.Opcode, d.EventId, d.Version,
+            d.Fields, d.Bucket, d.Mentions, d.Payload
         FROM FrameEvents r CROSS JOIN EventDetails d
         WHERE d.Seq = r.Seq;
         CREATE VIEW Ticks AS
@@ -279,9 +458,11 @@ internal static class SessionSchema
         FROM Found r;
         CREATE VIEW InterestingRowEvents AS
         -- The events of each interesting row: its thread's events from StartSeq to StopSeq. For a region, RowType is 'Region'
-        -- and RowStartSeq is its RegionId. A focus change that another thread wrote is not among them.
+        -- and RowStartSeq is its RegionId. A focus change that another thread wrote is not among them, nor are the kernel's
+        -- image and hard fault events, which arrive out of order (see DllLoads).
         SELECT r.Type AS RowType, r.StartSeq AS RowStartSeq, r.RegionId, d.*
-        FROM InterestingRows r JOIN EventDetails d ON d.ThreadId = r.ThreadId AND d.Seq BETWEEN r.StartSeq AND r.StopSeq;
+        FROM InterestingRows r JOIN EventDetails d ON d.ThreadId = r.ThreadId AND d.Seq BETWEEN r.StartSeq AND r.StopSeq
+        WHERE d.Provider NOT IN ('KernelProcess', 'KernelImage', 'KernelMemory');
         CREATE VIEW FrameList AS
         -- The Frames tab's list, in order (ListIndex). ItemType Tick: every tick, with the region that ends with it (RegionId).
         -- Region: every region, right above the tick it ends with, or by its start when no tick has its stop as last event.
@@ -341,6 +522,114 @@ internal static class SessionSchema
             AND k.ThreadId = (SELECT ThreadId FROM TickList ORDER BY TickId LIMIT 1)
         ORDER BY k.TickId
         LIMIT 10;
+        CREATE VIEW GraphicsLifetimes AS
+        -- Observed DirectX lifetimes, scoped to SessionInfo.ProcessId. Null starts/stops are unknown, not time zero.
+        -- EndMs can be an upper bound from handle reuse; DurationMs requires actual, ordered Start and Stop events.
+        -- Trimmed means some evidence has left the rolling recording. Capture loss applies to every derived row.
+        SELECT g.*, s.ProcessId,
+            (g.FirstQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS FirstMs,
+            (g.LastQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS LastMs,
+            (g.StartQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS StartMs,
+            (g.StopQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS StopMs,
+            (g.EndQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS EndMs,
+            g.StartSeq IS NOT NULL AS StartKnown, g.StopSeq IS NOT NULL AS StopKnown,
+            CASE WHEN g.StopQpc >= g.StartQpc THEN (g.StopQpc - g.StartQpc) * 1000.0 / s.QpcFrequency END AS DurationMs,
+            s.LostByEtw, s.DroppedByProfiler
+        FROM GraphicsObjects g CROSS JOIN SessionInfo s;
+        CREATE VIEW CompositionLifetimes AS
+        -- Native creation/release observations keyed by process, resourcePointer and resourceHandle, with a new
+        -- NativeResourceId per lifetime generation. Channel representations are retained separately, not joined.
+        -- EndNotObserved includes reuse bounds; neither a missing release nor ReleaseObserved proves COM/GPU lifetime.
+        SELECT g.GraphicsObjectId AS NativeResourceId, s.ProcessId, g.Handle AS ResourcePointer,
+            g.Qualifier AS ResourceHandle, g.resourceType AS ResourceType, g.createShared AS CreateShared,
+            g.openShared AS OpenShared, g.channelHandle AS CreationChannel, g.releaseChannelHandle AS ReleaseChannel,
+            g.externalHandleAndChannel AS ExternalHandleAndChannel,
+            g.StartSeq AS CreationSeq, g.StartQpc AS CreationQpc, g.StopSeq AS ReleaseSeq, g.StopQpc AS ReleaseQpc,
+            (g.StartQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS CreationMs,
+            (g.StopQpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS ReleaseMs,
+            CASE WHEN g.StopQpc >= g.StartQpc THEN (g.StopQpc - g.StartQpc) * 1000.0 / s.QpcFrequency END AS ObservedDurationMs,
+            CASE WHEN g.StopSeq IS NOT NULL AND g.StartSeq IS NOT NULL THEN 'ReleaseObserved'
+                WHEN g.StopSeq IS NOT NULL THEN 'ReleaseObservedCreationUnknown' ELSE 'EndNotObserved' END AS Status,
+            g.EndSeq AS BoundSeq, g.EndQpc AS BoundQpc, g.EndReason AS BoundReason, g.Trimmed,
+            s.LostByEtw, s.DroppedByProfiler
+        FROM GraphicsObjects g CROSS JOIN SessionInfo s
+        WHERE g.Kind = 'CompositionResource';
+        CREATE VIEW WinUICompositionCandidates AS
+        -- Heuristic, not an identity bridge: native creations on the same thread, after the preceding WinUI
+        -- creation counter and at most 1 ms before this one. All candidates remain visible; rank 1 is only nearest.
+        -- Raw creation evidence must still be retained, and its native generation must not have ended before WinUI.
+        WITH WinUI AS (
+            SELECT *, LAG(Qpc) OVER (PARTITION BY ThreadId ORDER BY Qpc, Seq) AS PreviousQpc,
+                LAG(Seq) OVER (PARTITION BY ThreadId ORDER BY Qpc, Seq) AS PreviousSeq
+            FROM WinUICompositionCreations),
+        Candidates AS (
+            SELECT w.Seq AS WinUISeq, g.GraphicsObjectId AS NativeResourceId, n.Seq AS NativeCreationSeq, n.Qpc AS NativeCreationQpc,
+                (w.Qpc - n.Qpc) * 1000.0 / s.QpcFrequency AS GapMs
+            -- CROSS JOIN keeps the indexed thread/time seek ahead of native identity lookup.
+            FROM WinUI w CROSS JOIN SessionInfo s
+            CROSS JOIN Events n ON n.ThreadId = w.ThreadId
+                AND n.Qpc BETWEEN w.Qpc - s.QpcFrequency / 1000 AND w.Qpc
+            CROSS JOIN GraphicsObjectEvents ge ON ge.Seq = n.Seq AND ge.Role = 'Start'
+            CROSS JOIN GraphicsObjects g ON g.GraphicsObjectId = ge.GraphicsObjectId AND g.Kind = 'CompositionResource'
+            WHERE (n.Qpc < w.Qpc OR (n.Qpc = w.Qpc AND n.Seq < w.Seq))
+                AND (w.PreviousQpc IS NULL OR n.Qpc > w.PreviousQpc OR
+                    (n.Qpc = w.PreviousQpc AND n.Seq > w.PreviousSeq))
+                AND (w.Qpc - n.Qpc) * 1000.0 / s.QpcFrequency <= 1.0
+                AND (g.EndQpc IS NULL OR w.Qpc <= g.EndQpc))
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY WinUISeq ORDER BY NativeCreationQpc DESC, NativeCreationSeq DESC) AS CandidateRank,
+            COUNT(*) OVER (PARTITION BY WinUISeq) AS CandidateCount
+        FROM Candidates;
+        CREATE VIEW WinUICompositionLifetimes AS
+        -- One row per WinUI creation-only Composition counter. A single candidate is InferredSequence, never confirmed
+        -- ownership; multiple candidates stay Ambiguous, with no selected ID. Native release status remains independent.
+        SELECT w.Seq AS WinUISeq, s.ProcessId, w.ThreadId, w.ResourceKind, w.ResourceName,
+            (w.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS WinUIMs, COALESCE(c.CandidateCount, 0) AS CandidateCount,
+            CASE WHEN c.CandidateCount = 1 THEN 'InferredSequence' WHEN c.CandidateCount > 1 THEN 'Ambiguous'
+                ELSE 'Unattributed' END AS Correlation,
+            g.NativeResourceId, g.ResourcePointer, g.ResourceHandle, g.ResourceType, g.CreationSeq, g.ReleaseSeq,
+            g.CreationMs, g.ReleaseMs, CASE WHEN c.CandidateCount = 1 THEN c.GapMs END AS GapMs,
+            g.Status AS NativeStatus, g.Trimmed AS NativeTrimmed
+        FROM WinUICompositionCreations w CROSS JOIN SessionInfo s
+        LEFT JOIN WinUICompositionCandidates c ON c.WinUISeq = w.Seq AND c.CandidateRank = 1
+        LEFT JOIN CompositionLifetimes g ON g.NativeResourceId = c.NativeResourceId AND c.CandidateCount = 1;
+        CREATE VIEW GraphicsResourceAllocations AS
+        -- Resource -> device allocation -> adapter allocation, only while the observed links overlap. A missing adapter
+        -- allocation stays null (for example a shared allocation owned by another process); it is not fabricated.
+        -- Historical bridge values come from links, not the objects' mutable latest metadata.
+        WITH ResourceLinks AS (
+            SELECT * FROM GraphicsLinks WHERE Kind = 'ResourceAllocation' AND (EndSeq IS NULL OR StartSeq < EndSeq)),
+        Boundaries AS (
+            SELECT SourceId, TargetId, StartSeq AS ResourceStart, StartSeq AS Seq FROM ResourceLinks
+            UNION
+            SELECT rd.SourceId, rd.TargetId, rd.StartSeq, da.StartSeq
+            FROM ResourceLinks rd JOIN GraphicsLinks da ON da.SourceId = rd.TargetId AND da.Kind = 'AllocationGlobal'
+            WHERE (da.EndSeq IS NULL OR da.StartSeq < da.EndSeq)
+                AND da.StartSeq > rd.StartSeq AND (rd.EndSeq IS NULL OR da.StartSeq < rd.EndSeq)
+            UNION
+            SELECT rd.SourceId, rd.TargetId, rd.StartSeq, da.EndSeq
+            FROM ResourceLinks rd JOIN GraphicsLinks da ON da.SourceId = rd.TargetId AND da.Kind = 'AllocationGlobal'
+            WHERE da.StartSeq < da.EndSeq
+                AND da.EndSeq > rd.StartSeq AND (rd.EndSeq IS NULL OR da.EndSeq < rd.EndSeq)),
+        Intervals AS (
+            SELECT b.SourceId, b.TargetId, b.ResourceStart, b.Seq AS StartSeq,
+                LEAD(b.Seq, 1, rd.EndSeq) OVER (PARTITION BY b.SourceId, b.TargetId, b.ResourceStart ORDER BY b.Seq) AS EndSeq
+            FROM Boundaries b JOIN ResourceLinks rd
+                ON rd.SourceId = b.SourceId AND rd.TargetId = b.TargetId AND rd.StartSeq = b.ResourceStart)
+        SELECT s.ProcessId, r.GraphicsObjectId AS ResourceId, r.DeviceId, r.Kind AS ResourceKind, r.Handle AS ResourceHandle,
+            rd.Handle AS KernelResource, d.GraphicsObjectId AS DeviceAllocationId, d.Handle AS DeviceAllocationHandle,
+            d.hDevice AS KernelDevice, da.Handle AS GlobalAllocation, da.Qualifier AS Adapter,
+            a.GraphicsObjectId AS AdapterAllocationId, a.SizeBytes,
+            i.StartSeq, i.EndSeq,
+            rd.Trimmed OR COALESCE(da.Trimmed, 0) OR r.Trimmed OR d.Trimmed OR COALESCE(a.Trimmed, 0) AS Trimmed
+        FROM Intervals i
+        JOIN ResourceLinks rd ON rd.SourceId = i.SourceId AND rd.TargetId = i.TargetId AND rd.StartSeq = i.ResourceStart
+        JOIN GraphicsObjects r ON r.GraphicsObjectId = rd.SourceId
+        JOIN GraphicsObjects d ON d.GraphicsObjectId = rd.TargetId AND d.Kind = 'DeviceAllocation'
+        LEFT JOIN GraphicsLinks da ON da.SourceId = d.GraphicsObjectId AND da.Kind = 'AllocationGlobal'
+            AND da.StartSeq <= i.StartSeq AND (da.EndSeq IS NULL OR i.StartSeq < da.EndSeq)
+        LEFT JOIN GraphicsObjects a ON a.GraphicsObjectId = da.TargetId AND a.Kind = 'AdapterAllocation'
+        CROSS JOIN SessionInfo s
+        WHERE r.Kind IN ('Buffer', 'Texture1D', 'Texture2D', 'Texture3D');
         CREATE VIEW QueryCatalog (Name, Shows, RowsAreIdentifiedBy, Example) AS
         -- What each view shows, how its rows are identified, and an example. Start here.
         VALUES
@@ -360,6 +649,38 @@ internal static class SessionSchema
                 'SELECT * FROM FrameList WHERE InInteresting ORDER BY ListIndex'),
             ('LaunchSummary', 'When the first 10 ticks that drew ended, from process start or recording start', 'Position',
                 'SELECT * FROM LaunchSummary'),
+            ('DllLoads', 'Observed DLL paths, load timestamps, and attributed hard page faults', 'Seq',
+                'SELECT LoadTimeMs, FaultCount, DllPath FROM DllLoads ORDER BY Qpc, Seq'),
+            ('CpuSampleDetails', 'Every CPU sample of the target''s threads: its time, thread and the frame it was in', 'SampleId',
+                'SELECT Ms, Frame, StackId FROM CpuSampleDetails WHERE ThreadId = :thread AND Ms BETWEEN :from AND :to ORDER BY Ms'),
+            ('HotFunctions', 'CPU samples by thread and the frame they were in, most first', 'ThreadId, then Frame',
+                'SELECT Frame, Samples, Ms FROM HotFunctions WHERE ThreadId = :thread LIMIT 20'),
+            ('CpuFrames', 'The sampled call stacks: each node''s frame and its caller''s node', 'StackId',
+                'WITH RECURSIVE s (Node, Depth) AS (SELECT :stack, 0 UNION ALL SELECT f.ParentId, s.Depth + 1 FROM s JOIN CpuFrames f ON f.StackId = s.Node WHERE f.ParentId IS NOT NULL) SELECT s.Depth, f.Frame FROM s JOIN CpuFrames f ON f.StackId = s.Node ORDER BY s.Depth'),
+            ('GraphicsLifetimes', 'Observed DirectX lifetimes, unknown endpoints, handle reuse and capture completeness', 'GraphicsObjectId',
+                'SELECT * FROM GraphicsLifetimes WHERE Kind = ''Texture2D'' ORDER BY FirstSeq'),
+            ('CompositionLifetimes', 'Native composition resource/proxy releases, generation identities and unknown endpoints',
+                'NativeResourceId (a GraphicsObjectId, not a COM object ID)',
+                'SELECT * FROM CompositionLifetimes ORDER BY CreationQpc, NativeResourceId'),
+            ('WinUICompositionCandidates', 'All same-thread sequence candidates within 1 ms; never confirmed WinUI ownership',
+                'WinUISeq, NativeCreationSeq',
+                'SELECT * FROM WinUICompositionCandidates WHERE WinUISeq = :seq ORDER BY CandidateRank'),
+            ('WinUICompositionLifetimes', 'WinUI creation counters with inferred, ambiguous or missing native associations',
+                'WinUISeq',
+                'SELECT * FROM WinUICompositionLifetimes ORDER BY WinUISeq'),
+            ('GraphicsResourceAllocations', 'Time-bounded process-local resource and allocation correlations',
+                'ResourceId, DeviceAllocationId, AdapterAllocationId, StartSeq',
+                'SELECT * FROM GraphicsResourceAllocations WHERE ResourceId = :resource ORDER BY StartSeq'),
+            ('SnapshotSummary', 'Stored tree captures, resource status and signed allocator counters', 'CaptureId',
+                'SELECT * FROM SnapshotSummary ORDER BY EndQpc'),
+            ('SnapshotRoots', 'Captured XamlRoots and their thread identities and time intervals', 'CaptureId, RootId',
+                'SELECT * FROM SnapshotRoots WHERE CaptureId = :capture'),
+            ('SnapshotNodes', 'Captured XAML and Composition nodes with complete JSON properties', 'CaptureId, Tree, NodeId',
+                'SELECT * FROM SnapshotNodes WHERE CaptureId = :capture AND Tree = ''Xaml'''),
+            ('SnapshotCorrelations', 'Captured object-to-visual links', 'CaptureId, XamlNodeId, VisualNodeId',
+                'SELECT * FROM SnapshotCorrelations WHERE CaptureId = :capture'),
+            ('SnapshotResources', 'Captured graphics counters as exact unsigned decimal text', 'CaptureId, ResourceIndex',
+                'SELECT * FROM SnapshotResources WHERE CaptureId = :capture'),
             ('QueryCatalog', 'This list', 'Name', 'SELECT * FROM QueryCatalog');
         """;
 }

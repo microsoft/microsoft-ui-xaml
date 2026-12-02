@@ -103,6 +103,7 @@
     <ClInclude Include="graphics\rendering\AlphaMaskTests.h" />
     <ClInclude Include="graphics\rendering\BorderTests.h" />
     <ClInclude Include="graphics\rendering\BrushTests.h" />
+    <ClInclude Include="graphics\rendering\ColorStringTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingTests.h" />
     <ClInclude Include="graphics\rendering\ChromeFocusRectangleTests.h" />
@@ -128,6 +129,7 @@
     <ClInclude Include="graphics\rendering\ShutdownTests.h" />
     <ClInclude Include="graphics\rendering\SISTests.h" />
     <ClInclude Include="graphics\rendering\SuspendResumeTests.h" />
+    <ClInclude Include="graphics\rendering\SystemCompositionEngineTests.h" />
     <ClInclude Include="graphics\rendering\TextBlockClippingTests.h" />
     <ClInclude Include="graphics\rendering\TextBlockTests.h" />
     <ClInclude Include="graphics\rendering\TextBoxTests.h" />
@@ -154,12 +156,15 @@
     <ClInclude Include="input\DManip\Redirection.h" />
     <ClInclude Include="input\DManip\RichEditBox.h" />
     <ClInclude Include="input\DManip\ScrollContentPresenter.h" />
+    <ClInclude Include="input\DManip\ScrollContentPresenterHeaderFocusTests.h" />
+    <ClInclude Include="input\DManip\ScrollContentPresenterPublicApiTests.h" />
     <ClInclude Include="input\DManip\ScrollViewerHeaders.h" />
     <ClInclude Include="input\DManip\SetContact.h" />
     <ClInclude Include="input\DManip\StickyHeaders.h" />
     <ClInclude Include="input\DManip\Sync.h" />
     <ClInclude Include="input\DManip\TextBox.h" />
     <ClInclude Include="input\DragDrop\BasicDragDropTests.h" />
+    <ClInclude Include="input\ElementSoundPlayer\ElementSoundPlayerTests.h" />
     <ClInclude Include="input\Engagement\BasicEngagementTests.h" />
     <ClInclude Include="input\Focus\AllowFocusOnInteractionTests.h" />
     <ClInclude Include="input\Focus\AllowFocusWhenDisabledTests.h" />
@@ -248,6 +253,7 @@
     <ClCompile Include="graphics\rendering\CompNodeTests.cpp" />
     <ClCompile Include="graphics\rendering\BorderTests.cpp" />
     <ClCompile Include="graphics\rendering\BrushTests.cpp" />
+    <ClCompile Include="graphics\rendering\ColorStringTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorTextTests.cpp" />
     <ClCompile Include="graphics\rendering\DownloadableTextTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderPropertyTests.cpp" />
@@ -266,6 +272,7 @@
     <ClCompile Include="graphics\rendering\ShapeTests.cpp" />
     <ClCompile Include="graphics\rendering\Matrix3DProjectionTests.cpp" />
     <ClCompile Include="graphics\rendering\SuspendResumeTests.cpp" />
+    <ClCompile Include="graphics\rendering\SystemCompositionEngineTests.cpp" />
     <ClCompile Include="graphics\rendering\CompositionTargetTests.cpp" />
     <ClCompile Include="graphics\rendering\DebugCounterTests.cpp" />
     <ClCompile Include="graphics\rendering\ShutdownTests.cpp" />
@@ -294,6 +301,8 @@
     <ClCompile Include="input\DManip\AutoScrollBehaviorTests.cpp" />
     <ClCompile Include="input\DManip\BasicScrollViewerManipulationTests.cpp" />
     <ClCompile Include="input\DManip\ScrollContentPresenter.cpp" />
+    <ClCompile Include="input\DManip\ScrollContentPresenterHeaderFocusTests.cpp" />
+    <ClCompile Include="input\DManip\ScrollContentPresenterPublicApiTests.cpp" />
     <ClCompile Include="input\DManip\ScrollViewerHeaders.cpp" />
     <ClCompile Include="input\DManip\Redirection.cpp" />
     <ClCompile Include="input\DManip\StickyHeaders.cpp" />
@@ -307,6 +316,7 @@
     <ClCompile Include="input\DManip\SetContact.cpp" />
     <ClCompile Include="input\DManip\Sync.cpp" />
     <ClCompile Include="input\DragDrop\BasicDragDropTests.cpp" />
+    <ClCompile Include="input\ElementSoundPlayer\ElementSoundPlayerTests.cpp" />
     <ClCompile Include="input\Engagement\BasicEngagementTests.cpp" />
     <ClCompile Include="input\Focus\BasicFocusTests.cpp" />
     <ClCompile Include="input\Focus\FocusInputActivationTests.cpp" />
