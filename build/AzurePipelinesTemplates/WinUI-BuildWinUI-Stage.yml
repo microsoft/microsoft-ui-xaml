@@ -91,26 +91,6 @@ stages:
             buildOutput: 'x86'
             normalizedConfiguration: 'chk'
             shouldPgo: false
-          Release_x86:
-            buildPlatform: 'x86'
-            buildOutput: 'x86'
-            normalizedConfiguration: 'fre'
-            shouldPgo: false
-          Release_x64:
-            buildPlatform: 'x64'
-            buildOutput: 'amd64'
-            normalizedConfiguration: 'fre'
-            shouldPgo: false
-          Release_arm64:
-            buildPlatform: 'arm64'
-            buildOutput: 'arm64'
-            normalizedConfiguration: 'fre'
-            shouldPgo: false
-          Release_arm64ec:
-            buildPlatform: 'arm64ec'
-            buildOutput: 'arm64ec'
-            normalizedConfiguration: 'fre'
-            shouldPgo: false
         ${{ if and(in( parameters.pipelineKind, 'Official', 'Nightly', 'PR', 'Preview'), ne(parameters.collectCodeCoverage, true)) }}:
           Debug_x86:
             buildPlatform: 'x86'

@@ -103,6 +103,9 @@ foreach($projFile in $projFiles)
     }
 }
 
+# Temporary stress validation branch: run only NavigationViewTests 10 times in one job.
+$workItems = @($workItems | Where-Object { $_.Include -eq 'MUXControls.ApiTests.NavigationViewTests' })
+
 # We choose a 'slice' of work items to run based on JobPositionInPhase/TotalJobsInPhase
 $workItemsToRun = @()
 $i = $JobPositionInPhase - 1; # JobPositionInPhase starts at 1.
@@ -394,71 +397,75 @@ try
     $workItemsWithoutResults = @()
     $workItemsWithIncompleteRuns = @()
     $hungWorkItems = @()
+    $repeatCount = 10
     foreach($workItem in $workItemsToRun)
     {
-        $command = $workItem.Command
-        $precommand = $workItem.PreCommands
-        $workItemName = $workItem.Include
-        $resultsFileName = ".\testResults-$workItemName.xml"
-        $workItemUploadRoot = Join-Path $uploadRoot $workItemName
-        mkdir $workItemUploadRoot
-
-        $consoleLogOutputFile = Join-Path $workItemUploadRoot "console.log"
-
-        $env:HELIX_CORRELATION_PAYLOAD = $TestPayloadDir
-        $env:HELIX_WORKITEM_UPLOAD_ROOT = $workItemUploadRoot
-        $env:rerunPassesRequiredToAvoidFailure = $RerunPassesRequiredToAvoidFailure
-        $env:HELIX_DUMP_FOLDER = $dumpsDir
-        $env:WINUI_TE_HANG_TIMEOUT_MINUTES = $TeHangTimeoutMinutes.ToString([Globalization.CultureInfo]::InvariantCulture)
-
-        Write-Host "Running $workItemName work item"
-
-        # Due to the presence of quotes, symbols, etc. we cannot directly invoke $command from Powershell. So instead we write it to
-        # a .cmd file and invoke that.
-        $fullCommand = "@echo off`n$precommand`n$command"
-        Write-Host $fullCommand
-        Out-File -FilePath "temp-runworkitem.cmd" -Encoding ascii -InputObject $fullCommand
-        try
+        for ($iter = 1; $iter -le $repeatCount; $iter++)
         {
-            & ./temp-runworkitem.cmd | Tee-Object -file $consoleLogOutputFile
-        }
-        finally
-        {
-            Remove-Item -LiteralPath ".\temp-runworkitem.cmd" -Force
-        }
+            $command = $workItem.Command
+            $precommand = $workItem.PreCommands
+            $workItemName = "$($workItem.Include)-iter$iter"
+            $resultsFileName = ".\testResults-$workItemName.xml"
+            $workItemUploadRoot = Join-Path $uploadRoot $workItemName
+            mkdir $workItemUploadRoot
 
-        if(!$SkipCopyTestResultsXml)
-        {
-            if (Test-Path ".\testResults.xml")
+            $consoleLogOutputFile = Join-Path $workItemUploadRoot "console.log"
+
+            $env:HELIX_CORRELATION_PAYLOAD = $TestPayloadDir
+            $env:HELIX_WORKITEM_UPLOAD_ROOT = $workItemUploadRoot
+            $env:rerunPassesRequiredToAvoidFailure = $RerunPassesRequiredToAvoidFailure
+            $env:HELIX_DUMP_FOLDER = $dumpsDir
+            $env:WINUI_TE_HANG_TIMEOUT_MINUTES = $TeHangTimeoutMinutes.ToString([Globalization.CultureInfo]::InvariantCulture)
+
+            Write-Host "Running $workItemName work item ($iter/$repeatCount)"
+
+            # Due to the presence of quotes, symbols, etc. we cannot directly invoke $command from Powershell. So instead we write it to
+            # a .cmd file and invoke that.
+            $fullCommand = "@echo off`n$precommand`n$command"
+            Write-Host $fullCommand
+            Out-File -FilePath "temp-runworkitem.cmd" -Encoding ascii -InputObject $fullCommand
+            try
             {
-                Move-Item .\testResults.xml $resultsFileName
+                & ./temp-runworkitem.cmd | Tee-Object -file $consoleLogOutputFile
+            }
+            finally
+            {
+                Remove-Item -LiteralPath ".\temp-runworkitem.cmd" -Force
+            }
 
-                # Its results are published, but a work item that didn't run every selected test can't pass.
-                $incompleteReason = Get-IncompleteRunReason -WorkItemUploadRoot $workItemUploadRoot
-                if ($incompleteReason)
+            if(!$SkipCopyTestResultsXml)
+            {
+                if (Test-Path ".\testResults.xml")
                 {
-                    Write-Host "##vso[task.logissue type=error]Work item '$workItemName' didn't run every selected test: $incompleteReason"
-                    $workItemsWithIncompleteRuns += $workItemName
+                    Move-Item .\testResults.xml $resultsFileName
+
+                    # Its results are published, but a work item that didn't run every selected test can't pass.
+                    $incompleteReason = Get-IncompleteRunReason -WorkItemUploadRoot $workItemUploadRoot
+                    if ($incompleteReason)
+                    {
+                        Write-Host "##vso[task.logissue type=error]Work item '$workItemName' didn't run every selected test: $incompleteReason"
+                        $workItemsWithIncompleteRuns += $workItemName
+                    }
+                }
+                else
+                {
+                    # Report it and carry on with the rest of the slice; the step fails after every work item has run.
+                    $reason = Get-MissingResultsReason -WorkItemUploadRoot $workItemUploadRoot
+                    Write-Host "##vso[task.logissue type=error]Work item '$workItemName' produced no test results: $reason"
+                    $workItemsWithoutResults += $workItemName
                 }
             }
-            else
+
+            # RunHelixWorkItem.ps1 writes TaefHang.txt when the hang watchdog had to end te.exe. Keep going so the rest of
+            # the slice still runs, and fail once it has.
+            if (Test-Path -LiteralPath (Join-Path $workItemUploadRoot "TaefHang.txt"))
             {
-                # Report it and carry on with the rest of the slice; the step fails after every work item has run.
-                $reason = Get-MissingResultsReason -WorkItemUploadRoot $workItemUploadRoot
-                Write-Host "##vso[task.logissue type=error]Work item '$workItemName' produced no test results: $reason"
-                $workItemsWithoutResults += $workItemName
+                $hungWorkItems += $workItemName
+                Write-Host "##vso[task.logissue type=error]$workItemName hung: te.exe was ended after $TeHangTimeoutMinutes minutes. Its dumps and logs are in the $workItemName folder of this job's test output artifact."
             }
-        }
 
-        # RunHelixWorkItem.ps1 writes TaefHang.txt when the hang watchdog had to end te.exe. Keep going so the rest of
-        # the slice still runs, and fail once it has.
-        if (Test-Path -LiteralPath (Join-Path $workItemUploadRoot "TaefHang.txt"))
-        {
-            $hungWorkItems += $workItemName
-            Write-Host "##vso[task.logissue type=error]$workItemName hung: te.exe was ended after $TeHangTimeoutMinutes minutes. Its dumps and logs are in the $workItemName folder of this job's test output artifact."
+            Get-ChildItem -Path $workItemUploadRoot -Filter *_subresults.json | Move-Item -Destination $uploadRoot
         }
-
-        Get-ChildItem -Path $workItemUploadRoot -Filter *_subresults.json | Move-Item -Destination $uploadRoot
     }
 
     $sliceFailures = @()

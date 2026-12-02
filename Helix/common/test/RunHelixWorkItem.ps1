@@ -7,9 +7,8 @@ Param(
 
 $rerunFailed=$True
 if ($noRerunFailed.IsPresent)  { $rerunFailed=$false }
-# Uncomment to debug tests: start
-# $rerunFailed=$false
-# Uncomment to debug tests: end
+# Temporary stress validation branch: fail immediately without silent reruns so any flake surfaces.
+$rerunFailed=$false
 
 Write-Host "WorkItemStartTime: $(Get-Date)"
 
