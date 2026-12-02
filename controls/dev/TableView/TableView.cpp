@@ -2101,7 +2101,13 @@ void TableView::AdoptItemsSource()
     std::shared_ptr<TableViewRowFlattener> flattener;
     if (view)
     {
-        flattener = std::make_shared<TableViewRowFlattener>(view);
+        flattener = std::make_shared<TableViewRowFlattener>(this,
+            [weakThis = get_weak()]() -> winrt::IInspectable
+            {
+                auto const strongThis = weakThis.get();
+                return strongThis && !strongThis->IsReleased() ? static_cast<winrt::TableView>(*strongThis) : nullptr;
+            },
+            view);
         flattener->Start();
     }
 
@@ -2117,7 +2123,7 @@ void TableView::AdoptItemsSource()
     }
     m_internalViewSource.set(internalViewSource);
     m_telemetrySourceKinds = sourceKinds;
-    m_collectionViewShaping = nullptr;
+    m_collectionViewShaping.set(nullptr);
     m_collectionViewCustomSort = nullptr;
     m_collectionViewSortByTable = false;
     m_collectionViewSortChangedRevoker.revoke();
@@ -2147,7 +2153,7 @@ void TableView::AdoptItemsSource()
     // and a CollectionViewSource's View. The arrow follows a sort applied to the view directly.
     if (auto const shaping = view.try_as<data::ICollectionViewShaping>())
     {
-        m_collectionViewShaping = shaping;
+        m_collectionViewShaping.set(shaping);
         auto const sortDescriptions = shaping.SortDescriptions();
         if (adoption != m_itemsSourceAdoption)
         {
@@ -2182,7 +2188,7 @@ void TableView::RefreshRowsPipeline()
     {
         // Subscribe BEFORE the repeater adopts the view: handlers run in subscription order, so we
         // see a Reset while the focused row is still realized.
-        UpdateReshapeFocusDetectorSubscription(m_rowsItemsSourceView);
+        UpdateReshapeFocusDetectorSubscription(m_rowsItemsSourceView.get());
 
         // ItemsRepeater has no identity short-circuit: re-assigning the same source tears down
         // every container and resets scroll. Guard so a theme-change or Loaded repump does not
@@ -2211,13 +2217,13 @@ void TableView::RefreshCachedProjection()
 
     if (auto const flattener = m_rowFlattener)
     {
-        m_rowsItemsSourceView = flattener->ItemsSourceView();
+        m_rowsItemsSourceView.set(flattener->ItemsSourceView());
         m_tableViewSourceRowMetadata = flattener->RowMetadata();
     }
     else
     {
         // Null ItemsSource: nothing to project, so the repeater empties out.
-        m_rowsItemsSourceView = nullptr;
+        m_rowsItemsSourceView.set(nullptr);
     }
 
     // Bump only when the provider that produced previously handed-out row identities has actually
@@ -2317,20 +2323,20 @@ void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*send
 
 void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceView& view)
 {
-    if (m_reshapeFocusDetectorRevoker && SameInspectableIdentity(view, m_reshapeFocusDetectorView))
+    if (m_reshapeFocusDetectorRevoker && SameInspectableIdentity(view, m_reshapeFocusDetectorView.get()))
     {
         // Re-subscribing would move us behind the repeater.
         return;
     }
 
     m_reshapeFocusDetectorRevoker = {};
-    m_reshapeFocusDetectorView = nullptr;
+    m_reshapeFocusDetectorView.set(nullptr);
 
     if (view)
     {
         m_reshapeFocusDetectorRevoker = view.CollectionChanged(
             winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForFocus });
-        m_reshapeFocusDetectorView = view;
+        m_reshapeFocusDetectorView.set(view);
     }
 }
 

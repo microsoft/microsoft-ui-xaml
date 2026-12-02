@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -54,6 +55,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "only the collapsed group's row is hidden");
             });
         }
+
         [TestMethod]
         [TestProperty("Description", "Verifies the group of items whose group value is null has a null Key, on its header and in GroupCollapsed, and CollapseGroup(null) addresses it.")]
         public void VerifyNullGroupValueIsANullKey()
@@ -87,6 +89,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsFalse(GetProjectedItems(tableView).OfType<ShapedPerson>().Any(person => person.Name == "Kai"), "The null role's row is hidden.");
             });
         }
+
         [TestMethod]
         [TestProperty("Description", "Verifies an app's bottom-level subgroup whose Group is its name (not the vector of its items) shows its GroupItems as rows, and follows a change to them.")]
         public void VerifyAppSubgroupWithNamedGroupShowsItsGroupItems()
@@ -367,6 +370,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an owner (a page) holding a TableView over a CollectionViewSource view whose Filter captures the owner is collected after the table is unloaded: the table's references to the view are visible to the GC.")]
+        public void VerifyViewFilterCapturingItsOwnerDoesNotKeepItAlive()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() => CreateAndLoadFilteringOwner(tracked));
+
+            TableViewLifetimeTestHelpers.SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadFilteringOwner(Dictionary<string, WeakReference> tracked)
+        {
+            var owner = new FilteringOwner();
+            owner.Source = new CollectionViewSource { Source = new ObservableCollection<ShapedPerson>(MakeShapedPeople()) };
+            ((ICollectionViewShaping)owner.Source.View).Filter = item => owner.Accepts(item);
+            owner.Table = CreateBindingTable(owner.Source.View);
+            LoadContent(owner.Table);
+            owner.Table.UpdateLayout();
+            Verify.AreEqual(6, GetProjectedItems(owner.Table).Count, "Precondition: the filtered view's rows are shown.");
+
+            tracked["Owner"] = new WeakReference(owner);
+            tracked["TableView"] = new WeakReference(owner.Table);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a loaded TableView over a CollectionViewSource view whose Filter captures its owner keeps filtering and following the view after collections: the tracked references are walked while the owner is alive.")]
+        public void VerifyViewFilterCapturingItsOwnerKeepsWorkingWhileOwnerIsAlive()
+        {
+            FilteringOwner owner = null;
+            ObservableCollection<ShapedPerson> people = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                owner = new FilteringOwner { Source = new CollectionViewSource { Source = people } };
+                SetCapturingFilter(owner);
+                owner.Table = CreateBindingTable(owner.Source.View);
+                LoadContent(owner.Table);
+            });
+
+            TableViewLifetimeTestHelpers.SettleAfterLoad();
+            TableViewLifetimeTestHelpers.CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                people.Add(new ShapedPerson("Zoe", "Architect", "Platform"));
+                people.Add(null);
+                owner.Table.UpdateLayout();
+                Verify.AreEqual(7, GetProjectedItems(owner.Table).Count, "The Filter still runs and the table follows the view.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetCapturingFilter(FilteringOwner owner)
+        {
+            ((ICollectionViewShaping)owner.Source.View).Filter = item => owner.Accepts(item);
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {
@@ -424,6 +491,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public global::Windows.Foundation.Collections.IObservableVector<object> GroupItems { get; } = new AppObservableVector<object>();
         public int ItemCount => GroupItems.Count;
         public bool IsBottomLevel => true;
+    }
+
+    // A page-like owner: it holds the table and the view, and the view's Filter calls back into it.
+    internal sealed class FilteringOwner
+    {
+        public CollectionViewSource Source { get; set; }
+        public TableView Table { get; set; }
+        public bool Accepts(object item) => item != null;
     }
 
     internal sealed class RatedPerson

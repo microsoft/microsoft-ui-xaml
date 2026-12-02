@@ -41,7 +41,7 @@ void TableView::SampleInstanceTelemetry() noexcept
         if (CanUserSortColumns() && anySortable) { sample.enabledFeatures |= TableViewTelemetry::Feature::Sorting; }
         if (auto const flattener = m_rowFlattener)
         {
-            if (m_collectionViewShaping && m_collectionViewShaping.Filter()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Filtering; }
+            if (m_collectionViewShaping && m_collectionViewShaping.get().Filter()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Filtering; }
             if (flattener->IsGrouped()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Grouping; }
             sample.sourceRows = flattener->SourceRowCount();
             sample.dataRows = sample.sourceRows;

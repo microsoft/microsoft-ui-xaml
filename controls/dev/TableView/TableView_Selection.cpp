@@ -106,11 +106,11 @@ void TableView::EnsureSelectionModel()
         return;
     }
 
-    m_selectionModel = winrt::SelectionModel{};
-    m_selectionModel.SingleSelect(true);
+    m_selectionModel.set(winrt::SelectionModel{});
+    m_selectionModel.get().SingleSelect(true);
 
     auto weakThis = get_weak();
-    m_selectionModelChangedRevoker = m_selectionModel.SelectionChanged(
+    m_selectionModelChangedRevoker = m_selectionModel.get().SelectionChanged(
         winrt::auto_revoke,
         [weakThis](winrt::SelectionModel const& sender, winrt::SelectionModelSelectionChangedEventArgs const& args)
         {
@@ -138,9 +138,9 @@ void TableView::UpdateSelectionModelSource()
     }
 
     // Source has no identity short-circuit: assigning the same source again clears the selection.
-    if (m_selectionModel.Source() != rowsSource)
+    if (m_selectionModel.get().Source() != rowsSource)
     {
-        CallSelectionModel([&]() { m_selectionModel.Source(rowsSource); });
+        CallSelectionModel([&]() { m_selectionModel.get().Source(rowsSource); });
     }
 }
 
@@ -149,7 +149,7 @@ int32_t TableView::SelectedIndexInternal() const
     if (m_selectionModel)
     {
         // Flat source, so the path is one deep when there is a selection.
-        if (auto const path = m_selectionModel.SelectedIndex(); path && path.GetSize() > 0)
+        if (auto const path = m_selectionModel.get().SelectedIndex(); path && path.GetSize() > 0)
         {
             return path.GetAt(0);
         }
@@ -172,7 +172,7 @@ winrt::IInspectable TableView::SelectedItemForIndex(int32_t index) const
         return nullptr;
     }
 
-    return m_selectionModel.SelectedItem();
+    return m_selectionModel.get().SelectedItem();
 }
 
 // ----- Deferred reload request -----
@@ -292,11 +292,11 @@ void TableView::ApplySelection(int32_t index, bool measureTip)
 
         if (index < 0)
         {
-            CallSelectionModel([&]() { m_selectionModel.ClearSelection(); });
+            CallSelectionModel([&]() { m_selectionModel.get().ClearSelection(); });
         }
         else
         {
-            CallSelectionModel([&]() { m_selectionModel.Select(index); });
+            CallSelectionModel([&]() { m_selectionModel.get().Select(index); });
         }
 
         // Capture the intentional selection by object identity. This is the single selection writer, so
@@ -581,20 +581,20 @@ void TableView::UpdateSelectionCollectionChangedSubscription()
         view = repeater.ItemsSourceView();
     }
 
-    if (m_selectionCollectionChangedRevoker && SameInspectableIdentity(view, m_selectionCollectionChangedView))
+    if (m_selectionCollectionChangedRevoker && SameInspectableIdentity(view, m_selectionCollectionChangedView.get()))
     {
         return;
     }
 
     // auto_revoke drops the prior source's subscription.
     m_selectionCollectionChangedRevoker = {};
-    m_selectionCollectionChangedView = nullptr;
+    m_selectionCollectionChangedView.set(nullptr);
 
     if (view)
     {
         m_selectionCollectionChangedRevoker = view.CollectionChanged(
             winrt::auto_revoke, { get_weak(), &TableView::OnSelectionItemsSourceCollectionChanged });
-        m_selectionCollectionChangedView = view;
+        m_selectionCollectionChangedView.set(view);
     }
 }
 
@@ -606,20 +606,20 @@ void TableView::UpdateSelectionResetDetectorSubscription()
         view = repeater.ItemsSourceView();
     }
 
-    if (m_selectionResetDetectorRevoker && SameInspectableIdentity(view, m_selectionResetDetectorView))
+    if (m_selectionResetDetectorRevoker && SameInspectableIdentity(view, m_selectionResetDetectorView.get()))
     {
         return;
     }
 
     // auto_revoke drops the prior source's subscription.
     m_selectionResetDetectorRevoker = {};
-    m_selectionResetDetectorView = nullptr;
+    m_selectionResetDetectorView.set(nullptr);
 
     if (view)
     {
         m_selectionResetDetectorRevoker = view.CollectionChanged(
             winrt::auto_revoke, { get_weak(), &TableView::OnSelectionSourceReset });
-        m_selectionResetDetectorView = view;
+        m_selectionResetDetectorView.set(view);
     }
 }
 
@@ -795,7 +795,7 @@ bool TableView::IsItemInViewSource(winrt::IInspectable const& item) const
     try
     {
         uint32_t index = 0;
-        auto const source = m_collectionViewShaping.SourceCollection();
+        auto const source = m_collectionViewShaping.get().SourceCollection();
         if (auto const vector = source.try_as<winrt::Windows::Foundation::Collections::IVector<winrt::IInspectable>>())
         {
             return vector.IndexOf(item, index);
@@ -1029,7 +1029,7 @@ bool TableView::IsSelected(int32_t index)
         return false;
     }
 
-    auto const selected = m_selectionModel.IsSelected(index);
+    auto const selected = m_selectionModel.get().IsSelected(index);
     return selected && selected.Value();
 }
 
@@ -1075,7 +1075,7 @@ winrt::ItemsSourceView TableView::DisplayedRowsView() const
     }
     if (m_rowsItemsSourceView)
     {
-        return m_rowsItemsSourceView;
+        return m_rowsItemsSourceView.get();
     }
     if (auto const flattener = m_rowFlattener)
     {

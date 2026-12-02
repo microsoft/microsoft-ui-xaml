@@ -715,7 +715,7 @@ private:
     // Select / Deselect / DeselectAll and user gestures: supersede any held or pending restore.
     void ApplyExplicitSelection(int32_t index);
 
-    winrt::SelectionModel m_selectionModel{ nullptr };
+    tracker_ref<winrt::SelectionModel> m_selectionModel{ this };
     winrt::SelectionModel::SelectionChanged_revoker m_selectionModelChangedRevoker{};
     // The app fault that left OnSelectionModelSelectionChanged during the CallSelectionModel in progress (depth).
     TableViewTip::AppFaultHop m_selectionModelAppFault;
@@ -772,8 +772,8 @@ private:
     // (it clears the selection unconditionally) and so always keeps its original registration.
     // Re-registering these two against the same view would move them behind the model's and invert
     // the detector -> model -> restamp order ResolveSelectionAfterSourceChange documents.
-    winrt::ItemsSourceView m_selectionCollectionChangedView{ nullptr };
-    winrt::ItemsSourceView m_selectionResetDetectorView{ nullptr };
+    tracker_ref<winrt::ItemsSourceView> m_selectionCollectionChangedView{ this };
+    tracker_ref<winrt::ItemsSourceView> m_selectionResetDetectorView{ this };
 
 private:
     // Keyboard/focus position.
@@ -1001,8 +1001,9 @@ private:
     // --- Rows ---
     //
     // The rows the repeater is driven from: the view itself for flat rows, else the flattener's grouped
-    // rows. Cached because the flattener can switch rows underneath us.
-    winrt::ItemsSourceView m_rowsItemsSourceView{ nullptr };
+    // rows. Cached because the flattener can switch rows underneath us. A tracker_ref, as every reference here that leads
+    // to the view: a view whose Filter captures the page holding this table must not keep them alive.
+    tracker_ref<winrt::ItemsSourceView> m_rowsItemsSourceView{ this };
 
     // The CollectionViewSource this table wraps a plain ItemsSource in; null when the app supplied an
     // ICollectionView. A tracker_ref, so the GC's cycle walker sees this edge into the app's collection.
@@ -1015,7 +1016,7 @@ private:
     // or CustomSort for a CustomSortComparer column). Null for a view that cannot be sorted this way (an
     // app's own ICollectionView, an IsSourceGrouped view): a header click then raises Sorting only, and the
     // app sorts, as WPF's DataGrid sorts only a view that CanSort.
-    winrt::Microsoft::UI::Xaml::Data::ICollectionViewShaping m_collectionViewShaping{ nullptr };
+    tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewShaping> m_collectionViewShaping{ this };
     winrt::Windows::Foundation::Collections::IObservableVector<winrt::Microsoft::UI::Xaml::Data::SortDescription>::VectorChanged_revoker m_collectionViewSortChangedRevoker{};
     bool m_updatingCollectionViewSort{ false };
     // The view's CustomSort this table installed for a CustomSortComparer column; the arrow stays
@@ -1412,7 +1413,7 @@ private:
     bool m_reshapeFocusWaitForLayout{ false };
     // Subscribed before the repeater so a Reset is observed while the rows are still realized.
     winrt::ItemsSourceView::CollectionChanged_revoker m_reshapeFocusDetectorRevoker{};
-    winrt::ItemsSourceView m_reshapeFocusDetectorView{ nullptr };
+    tracker_ref<winrt::ItemsSourceView> m_reshapeFocusDetectorView{ this };
     // ActualThemeChanged refreshes imperatively-resolved brushes that ItemsRepeater rows do not re-pump.
     winrt::event_token m_actualThemeChangedToken{};
 

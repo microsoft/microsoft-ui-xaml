@@ -2550,23 +2550,23 @@ void TableView::BeginPendingBodyFocus(
 
 bool TableView::IsPendingBodyFocusItemAt(int32_t row) const
 {
-    if (!m_rowsItemsSourceView || row < 0 || row >= m_rowsItemsSourceView.Count())
+    if (!m_rowsItemsSourceView || row < 0 || row >= m_rowsItemsSourceView.get().Count())
     {
         return false;
     }
 
     auto const target = m_pendingBodyFocusItem.try_as<::IUnknown>();
-    auto const candidate = m_rowsItemsSourceView.GetAt(row).try_as<::IUnknown>();
+    auto const candidate = m_rowsItemsSourceView.get().GetAt(row).try_as<::IUnknown>();
     return target && candidate && target.get() == candidate.get();
 }
 
 winrt::IInspectable TableView::GetRowsSourceItemAt(int32_t index) const
 {
-    if (!m_rowsItemsSourceView || index < 0 || index >= m_rowsItemsSourceView.Count())
+    if (!m_rowsItemsSourceView || index < 0 || index >= m_rowsItemsSourceView.get().Count())
     {
         return nullptr;
     }
-    return m_rowsItemsSourceView.GetAt(index);
+    return m_rowsItemsSourceView.get().GetAt(index);
 }
 
 // A synchronous layout runs app code (SizeChanged, bindings) that can edit the source or recycle
@@ -2575,7 +2575,7 @@ bool TableView::ArrangeAndRevalidate(
     winrt::UIElement const& element, int32_t index, winrt::IInspectable const& expectedItem)
 {
     auto const repeater = m_rowsRepeater.get();
-    auto const view = m_rowsItemsSourceView;
+    auto const view = m_rowsItemsSourceView.get();
     if (!element || !repeater || index < 0)
     {
         return false;

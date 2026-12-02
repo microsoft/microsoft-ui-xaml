@@ -30,20 +30,25 @@
 class TableViewRowFlattener : public std::enable_shared_from_this<TableViewRowFlattener>
 {
 public:
-    explicit TableViewRowFlattener(winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view);
+    // owner (the TableView) holds the references to the view as tracker references. pinOwner returns it while it is
+    // alive and not released (null after): only then are those references valid.
+    TableViewRowFlattener(
+        ITrackerHandleManager const* owner,
+        std::function<winrt::IInspectable()> pinOwner,
+        winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view);
     ~TableViewRowFlattener();
 
     // Subscribes to the view and builds the first rows.
     void Start();
 
-    winrt::Microsoft::UI::Xaml::Data::ICollectionView const& View() const noexcept { return m_view; }
+    winrt::Microsoft::UI::Xaml::Data::ICollectionView const& View() const noexcept { return m_view.get(); }
 
     // True when the rows include group headers.
     bool IsGrouped() const noexcept { return m_viewGroups != nullptr; }
     // True when the view's groups have subgroups (more than one GroupDescription), collapsed or not.
     bool HasSubgroups() const noexcept { return IsGrouped() && m_hasSubgroupRows; }
 
-    winrt::ItemsSourceView ItemsSourceView() const noexcept { return m_itemsSourceView; }
+    winrt::ItemsSourceView ItemsSourceView() const noexcept { return m_itemsSourceView.get(); }
     // Null for flat rows: a row is its item. A new provider whenever the kind of rows changes.
     TableViewRowMetadataProvider RowMetadata();
 
@@ -155,8 +160,10 @@ private:
     void UnsubscribeFromGroupItems();
     static winrt::hstring GroupIntentKey(winrt::hstring const& groupIdentity);
 
-    winrt::Microsoft::UI::Xaml::Data::ICollectionView m_view{ nullptr };
-    winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged m_viewNotify{ nullptr };
+    // Tracker references, so the GC sees the edges into the view: a view whose Filter captures the page that holds the
+    // table must not keep them alive. Their handles belong to the owner, which each callback of the view pins.
+    tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionView> m_view;
+    std::function<winrt::IInspectable()> m_pinOwner;
     winrt::event_token m_viewPropertyChangedToken{};
     // The view implements ICollectionViewShaping: it raises a regroup as one Reset of complete groups.
     bool m_isShapingView{ false };
@@ -164,8 +171,8 @@ private:
     winrt::weak_ref<winrt::Microsoft::UI::Dispatching::DispatcherQueue> m_uiQueue{ nullptr };
 
     Kind m_kind{ Kind::None };
-    winrt::ItemsSourceView m_flatView{ nullptr };
-    winrt::ItemsSourceView m_itemsSourceView{ nullptr };
+    tracker_ref<winrt::ItemsSourceView> m_flatView;
+    tracker_ref<winrt::ItemsSourceView> m_itemsSourceView;
     // Weak: the provider holds this flattener. TableView keeps the current one alive.
     std::weak_ptr<ITableViewRowMetadataProvider> m_rowMetadata{};
     bool m_rowMetadataStale{ true };

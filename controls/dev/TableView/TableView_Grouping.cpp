@@ -520,7 +520,7 @@ void TableView::ApplyGroupExpansionByIdentity(
 
     // A GroupExpanding handler that changes the source (a lazy load, a Filter) is coalesced into one
     // reshape after the state change, so the expansion is not lost to it.
-    GroupExpansionDeferral deferral{ m_collectionViewShaping };
+    GroupExpansionDeferral deferral{ m_collectionViewShaping.get() };
     if (targetResolves)
     {
         TableViewGroupExpansionInfo info{};
@@ -884,7 +884,7 @@ void TableView::ApplyBulkExpansion(bool expand)
     });
 
     // GroupExpanding handlers that change the source are coalesced into one reshape after the change.
-    GroupExpansionDeferral deferral{ m_collectionViewShaping };
+    GroupExpansionDeferral deferral{ m_collectionViewShaping.get() };
 
     // The groups this command changes, for GroupExpanding before it and GroupCollapsed after.
     std::vector<TableViewGroupExpansionInfo> changingGroups;
@@ -1218,11 +1218,11 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
     // Resolve from the PROJECTION at `index`: a reshape can rebind a pooled header in place, so its
     // DataContext may still be the previous projection's entry. DataContext is only the fallback.
     winrt::IInspectable groupRow{ nullptr };
-    if (hasRowInfo && m_rowsItemsSourceView && index >= 0 && index < m_rowsItemsSourceView.Count())
+    if (hasRowInfo && m_rowsItemsSourceView && index >= 0 && index < m_rowsItemsSourceView.get().Count())
     {
         try
         {
-            groupRow = m_rowsItemsSourceView.GetAt(index);
+            groupRow = m_rowsItemsSourceView.get().GetAt(index);
         }
         catch (...)
         {

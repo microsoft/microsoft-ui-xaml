@@ -263,7 +263,7 @@ bool TableView::IsInstalledSortKeyFor(const winrt::TableViewColumn& column) cons
     // SortDescriptions change, so this is checked here rather than tracked.
     try
     {
-        auto const customSort = m_collectionViewShaping.CustomSort();
+        auto const customSort = m_collectionViewShaping.get().CustomSort();
         if (m_collectionViewCustomSort)
         {
             return customSort == m_collectionViewCustomSort;
@@ -272,7 +272,7 @@ bool TableView::IsInstalledSortKeyFor(const winrt::TableViewColumn& column) cons
         {
             return false;
         }
-        auto const descriptions = m_collectionViewShaping.SortDescriptions();
+        auto const descriptions = m_collectionViewShaping.get().SortDescriptions();
         if (descriptions.Size() != 1)
         {
             return false;
@@ -811,12 +811,12 @@ bool TableView::RaiseSortingAndCheckCanceled(
 bool TableView::CanSortThroughCollectionView(const winrt::TableViewColumn& column, winrt::SortDirection direction) const
 {
     // A SortMemberPath becomes a SortDescription; a CustomSortComparer becomes the view's CustomSort.
-    return m_collectionViewShaping && m_collectionViewShaping.CanSort() && (direction == winrt::SortDirection::None || CanSortColumn(column));
+    return m_collectionViewShaping && m_collectionViewShaping.get().CanSort() && (direction == winrt::SortDirection::None || CanSortColumn(column));
 }
 
 bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear)
 {
-    if (!m_collectionViewShaping || !m_collectionViewShaping.CanSort())
+    if (!m_collectionViewShaping || !m_collectionViewShaping.get().CanSort())
     {
         return false;
     }
@@ -824,7 +824,7 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
     // An implicit clear (a column leaving) removes only a sort this table wrote, not the app's. An app that set
     // the view's CustomSort itself raised no SortDescriptions change, so the installed comparer is read back.
     if (!trigger && !explicitClear &&
-        (!m_collectionViewSortByTable || m_collectionViewShaping.CustomSort() != m_collectionViewCustomSort))
+        (!m_collectionViewSortByTable || m_collectionViewShaping.get().CustomSort() != m_collectionViewCustomSort))
     {
         return false;
     }
@@ -885,7 +885,7 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
     {
         return false;
     }
-    auto const shaping = m_collectionViewShaping;
+    auto const shaping = m_collectionViewShaping.get();
     auto const sortDescriptions = shaping.SortDescriptions();
     auto const previousCustomSort = shaping.CustomSort();
     std::vector<data::SortDescription> previousDescriptions;
@@ -995,8 +995,8 @@ void TableView::ReconcileSortStateWithSource()
     namespace data = winrt::Microsoft::UI::Xaml::Data;
     winrt::TableViewColumn matchedColumn{ nullptr };
     auto direction = winrt::SortDirection::None;
-    auto const sortDescriptions = m_collectionViewShaping.SortDescriptions();
-    if (sortDescriptions.Size() == 0 && m_collectionViewCustomSort && m_collectionViewShaping.CustomSort() == m_collectionViewCustomSort)
+    auto const sortDescriptions = m_collectionViewShaping.get().SortDescriptions();
+    if (sortDescriptions.Size() == 0 && m_collectionViewCustomSort && m_collectionViewShaping.get().CustomSort() == m_collectionViewCustomSort)
     {
         // The view still sorts with the comparer this table installed; its column stays lit.
         return;
@@ -1114,10 +1114,10 @@ int32_t TableView::FindEntryIndexForDataItem(const winrt::IInspectable& item) co
         return -1;
     }
 
-    const auto count = m_rowsItemsSourceView.Count();
+    const auto count = m_rowsItemsSourceView.get().Count();
     for (int32_t i = 0; i < count; ++i)
     {
-        if (auto const candidate = m_rowsItemsSourceView.GetAt(i).try_as<::IUnknown>();
+        if (auto const candidate = m_rowsItemsSourceView.get().GetAt(i).try_as<::IUnknown>();
             candidate && candidate.get() == target.get())
         {
             return i;
@@ -1227,7 +1227,7 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
         bool keptSourceSort = false;
         if (!trigger && !explicitClear && m_collectionViewShaping)
         {
-            keptSourceSort = m_collectionViewShaping.SortDescriptions().Size() > 0 || m_collectionViewShaping.CustomSort();
+            keptSourceSort = m_collectionViewShaping.get().SortDescriptions().Size() > 0 || m_collectionViewShaping.get().CustomSort();
         }
 
         if (m_sortedEventSource && !keptSourceSort)

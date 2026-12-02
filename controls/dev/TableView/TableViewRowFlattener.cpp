@@ -141,8 +141,14 @@ namespace
     }
 }
 
-TableViewRowFlattener::TableViewRowFlattener(winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view) :
-    m_view(view)
+TableViewRowFlattener::TableViewRowFlattener(
+    ITrackerHandleManager const* owner,
+    std::function<winrt::IInspectable()> pinOwner,
+    winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view) :
+    m_view(owner, view),
+    m_pinOwner(std::move(pinOwner)),
+    m_flatView(owner),
+    m_itemsSourceView(owner)
 {
     if (!view)
     {
@@ -165,9 +171,13 @@ TableViewRowFlattener::TableViewRowFlattener(winrt::Microsoft::UI::Xaml::Data::I
 
 TableViewRowFlattener::~TableViewRowFlattener()
 {
-    if (m_viewNotify && m_viewPropertyChangedToken.value)
+    if (m_viewPropertyChangedToken.value)
     {
-        ShapingHelpers::SafeRevokeWith([&] { m_viewNotify.PropertyChanged(m_viewPropertyChangedToken); });
+        // safe_get: the owner can be releasing its tracker references.
+        if (auto const notify = m_view.safe_get().try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>())
+        {
+            ShapingHelpers::SafeRevokeWith([&] { notify.PropertyChanged(m_viewPropertyChangedToken); });
+        }
     }
     if (m_viewGroups && m_viewGroupsChangedToken.value)
     {
@@ -204,13 +214,17 @@ void TableViewRowFlattener::Start()
     // Subscribed before the groups are read: the getters can replace them, and Update attaches that change.
     if (auto const notify = m_view.try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>())
     {
-        m_viewNotify = notify;
         m_viewPropertyChangedToken = notify.PropertyChanged(
             [weakThis](winrt::IInspectable const&, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
             {
+                // The owner is released after the flattener, whose tracker references it owns.
+                winrt::IInspectable owner{ nullptr };
                 if (auto strongThis = weakThis.lock(); strongThis && args.PropertyName() == L"CollectionGroups")
                 {
-                    strongThis->AttachViewGroups();
+                    if ((owner = strongThis->m_pinOwner()))
+                    {
+                        strongThis->AttachViewGroups();
+                    }
                 }
             });
     }
@@ -279,7 +293,7 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
     auto const done = wil::scope_exit([this]() noexcept { m_attachingViewGroups = false; });
     try
     {
-        auto const groups = m_view.CollectionGroups();
+        auto const groups = m_view.get().CollectionGroups();
         if (groups == m_viewGroups)
         {
             return false;
@@ -303,9 +317,13 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
                 [weakThis](winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const&,
                     winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& args)
                 {
+                    winrt::IInspectable owner{ nullptr };
                     if (auto strongThis = weakThis.lock())
                     {
-                        strongThis->OnViewGroupsChanged(args.CollectionChange());
+                        if ((owner = strongThis->m_pinOwner()))
+                        {
+                            strongThis->OnViewGroupsChanged(args.CollectionChange());
+                        }
                     }
                 });
             ReadViewGroups();
@@ -371,7 +389,7 @@ void TableViewRowFlattener::SetKind(Kind kind, winrt::ItemsSourceView const& row
     {
         m_rowMetadataStale = true;
     }
-    m_itemsSourceView = rows;
+    m_itemsSourceView.set(rows);
     m_kind = kind;
 }
 
@@ -382,10 +400,10 @@ void TableViewRowFlattener::UpdateCore()
         DetachGroupRows();
         if (!m_flatView)
         {
-            m_flatView = winrt::ItemsSourceView{ m_view };
+            m_flatView.set(winrt::ItemsSourceView{ m_view.get() });
         }
         // The view itself: its fine-grained changes reach the repeater as they are.
-        SetKind(Kind::Flat, m_flatView);
+        SetKind(Kind::Flat, m_flatView.get());
     }
     else if (m_kind != Kind::Grouped)
     {
@@ -451,7 +469,7 @@ std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForKey(winrt
 
 uint32_t TableViewRowFlattener::SourceRowCount() const
 {
-    return m_view.Size();
+    return m_view.get().Size();
 }
 
 // --- The view's groups ----------------------------------------------------------------------------
@@ -522,7 +540,10 @@ void TableViewRowFlattener::OnViewGroupsChanged(winrt::Windows::Foundation::Coll
         std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
         m_readGroupsQueued = queue.TryEnqueue([weakThis, generation = m_viewGroupsGeneration]()
         {
-            if (auto const strongThis = weakThis.lock(); strongThis && strongThis->m_viewGroupsGeneration == generation)
+            winrt::IInspectable owner{ nullptr };
+            auto const strongThis = weakThis.lock();
+            owner = strongThis ? strongThis->m_pinOwner() : nullptr;
+            if (owner && strongThis->m_viewGroupsGeneration == generation)
             {
                 strongThis->m_readGroupsQueued = false;
                 strongThis->ReadViewGroupsNow();
@@ -867,9 +888,13 @@ void TableViewRowFlattener::RebuildGroupRows()
                 subscription.Token = slice.Observed.VectorChanged(
                     [weakThis = weak_from_this()](auto&&, auto&&)
                     {
+                        winrt::IInspectable owner{ nullptr };
                         if (auto strongThis = weakThis.lock())
                         {
-                            strongThis->RebuildGroupRows();
+                            if ((owner = strongThis->m_pinOwner()))
+                            {
+                                strongThis->RebuildGroupRows();
+                            }
                         }
                     });
                 m_groupItemsSubscriptions.push_back(std::move(subscription));
