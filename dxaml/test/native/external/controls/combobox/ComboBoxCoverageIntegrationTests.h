@@ -120,9 +120,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that editable and non-editable ComboBoxes without items and zero-height ComboBoxes (with and without a Background template part) open and close, raising DropDownOpened/Closed once each.")
         END_TEST_METHOD()
 
-                    BEGIN_TEST_METHOD(RetemplatedComboBoxKeepsSelectionAndUsesNewPopup)
-                        TEST_METHOD_PROPERTY(L"Description", L"Validates that removing and re-applying the template of a ComboBox that was opened before keeps its selection and opens and closes the new template's popup, leaving the old popup closed.")
-                    END_TEST_METHOD()
+        BEGIN_TEST_METHOD(RetemplatedComboBoxKeepsSelectionAndUsesNewPopup)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that removing and re-applying the template of a ComboBox that was opened before keeps its selection and opens and closes the new template's popup, leaving the old popup closed.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
