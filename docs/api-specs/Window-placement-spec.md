@@ -132,8 +132,8 @@ for an example that opens a window at a custom position and size.
 
 You can also manage placement without WinUI's storage, including in apps that do not use
 WinUI. Capture placement with `GetCurrentPlacement`, or reconstruct
-[AppWindowPlacementDetails](#44-appwindowplacementdetails) from your own records, then call
-[ApplyPlacement](#42-appwindowapplyplacement). Your app chooses the record format and when
+[AppWindowPlacementDetails](#44-appwindowplacementdetails) from your own saved data, then call
+[ApplyPlacement](#42-appwindowapplyplacement). Your app chooses the storage format and when
 to load and save. In a WinUI app, set [PlacementMode](#413-windowplacementmode) to `None` to
 disable automatic restoration and saving; explicit operations remain available.
 `Window.SavePlacementDetails` writes to WinUI's store, not to your custom store.
@@ -308,7 +308,7 @@ for a cascade source.
 Your app must detect the restart and load its own list of open windows and their contents. This example
 registers for Windows restart and recognizes the relaunched process through an app-defined argument.
 
-The example assumes WinUI has already saved placement records; see
+The example assumes WinUI has already saved placement data; see
 [automatic saving](#automatic-saving). Registering for restart does not save placement
 or document contents. Your app must persist its document list and contents separately.
 `LoadSavedDocuments` is a placeholder for loading that list, not a list WinUI maintains.
@@ -425,16 +425,12 @@ code. See section 3 for C# usage and section 5 for the combined API definitions.
 
 ### 4.1. AppWindow.GetCurrentPlacement
 
-Call this method to capture an AppWindow's placement in an `AppWindowPlacementDetails` object.
-Your app can pass the placement data to `ApplyPlacement` when placing a new or existing window.
+Returns an independent snapshot of the window's position, size, state, and display information.
+You can edit it and pass it to `ApplyPlacement`.
 
 ```cs but actually midl3
 AppWindowPlacementDetails GetCurrentPlacement();
 ```
-
-AppWindow returns independent placement data containing the window's position,
-size, state, and display information. Your app can edit the placement data before applying it.
-See [Customize window placement](#23-customize-window-placement).
 
 The captured placement depends on the window's presenter:
 
@@ -444,9 +440,6 @@ The captured placement depends on the window's presenter:
   rectangles to return to when leaving full screen.
 - **CompactOverlay:** AppWindow returns the underlying overlapped placement with
   `IsFullScreen = false`, not the overlay rectangle or mode.
-
-If you minimize a snapped window, AppWindow may omit its snapped restore intent from
-the placement data. Use known placement data when you need to retain that information.
 
 AppWindow does not record visibility, activation, Z-order, or general presenter configuration.
 It attempts to capture `VirtualDesktopId`. If that query fails, AppWindow returns otherwise
@@ -485,9 +478,8 @@ When you call this method, AppWindow:
   [PlacementReason](#49-placementreason) for startup overrides.
 - Does not discover cascade sources, load or save placement, show, or activate.
 
-You can call the method multiple times before or after showing the window. Set WinUI's
-`PlacementMode` to `SaveOnly` or `None` before first activation to avoid a second automatic
-placement operation. Later Windows startup or Shell presentation policy may override a
+You can call the method multiple times before or after showing the window.
+Later Windows startup or Shell presentation policy may override a
 prepared state, even one restricted during `ApplyPlacement`.
 
 If you pass null for `placementDetails` while the window is full-screen or in
@@ -510,9 +502,6 @@ and DPI:
 | Displays are rearranged | Try to find the saved display by name, then adapt bounds to its current position, work area, and scale. |
 | The saved display is disconnected | Choose the connected display with the largest intersection with saved normal bounds, or the nearest display if none intersects. |
 
-You can use `AppWindow.Resize` to choose a fallback size before showing the window.
-Applying saved, custom or cascaded placement replaces that fallback size.
-
 **Errors**
 
 Call on the AppWindow's owning UI thread.
@@ -522,16 +511,13 @@ Call on the AppWindow's owning UI thread.
 - **Reentrant call:** If an event handler calls `ApplyPlacement` on the same AppWindow
   before an earlier call returns, the nested call throws before making changes.
 - **Placement failure:** AppWindow attempts the documented adjustments and supported
-  fallback mechanisms, including monitor fallback. If it cannot complete placement,
-  the method throws an exception. The window may have partially changed; the method
-  does not roll back those changes.
+  fallbacks, including monitor fallback. If placement cannot complete, it throws without
+  rolling back partial changes.
 
 Normal return means placement completed under the documented adaptation and restoration
-permission rules, not that it exactly matches the supplied data. Display adaptation,
+permission rules, not that it exactly matches the input. Display adaptation,
 monitor fallback, and restoration restrictions are not errors. Failure of optional
 virtual-desktop movement does not by itself cause an exception.
-
-The supplied placement data remains unchanged.
 
 <a id="414-appwindowplacementrestorationbehavior"></a>
 
@@ -559,9 +545,7 @@ is off by default.
 The window can still be minimized when this property is `None`; minimization follows
 [PlacementReason](#49-placementreason). `None` does not disable desktop restoration,
 the maximize button, other presenter APIs, or later Windows presentation policy.
-WinUI saves and loads IsFullScreen independently of this property. AppWindow does not edit
-the supplied placement data or storage when full-screen permission is off; WinUI captures the
-current window when it next saves.
+AppWindow does not modify the supplied placement data when full-screen permission is off.
 
 Setting undefined bits (outside `0x7`) throws.
 
@@ -612,33 +596,33 @@ You can edit all properties. Specify rectangles in physical pixels using screen 
 all displays. Negative screen coordinates are valid. An empty GUID normalizes to null.
 Editing this detached object does not move a live window or update storage.
 
-The saved `WorkArea` and `Dpi` describe the coordinate context of the saved rectangles.
-AppWindow uses them to adapt offsets and size to the selected display's current work area
-and scale. Replacing them with current values before applying placement would lose that context.
+When reconstructing saved placement, preserve all eight properties. AppWindow uses the
+saved `WorkArea` and `Dpi` to adapt placement to current displays.
 
-The constructor stores its three arguments unchanged and uses the initial property values
-listed above. The arguments must meet all of these conditions:
+**Validation**
+
+The constructor preserves its arguments and uses the initial property values listed above.
+Invalid arguments throw. All of these conditions must hold:
 
 - `NormalRect` and `WorkArea` have positive dimensions.
 - Their right and bottom endpoints fit in signed 32-bit integers.
 - `NormalRect` and `WorkArea` have a nonempty intersection.
 - `Dpi` is at least 96.
 
-Invalid arguments throw.
+**Editing and use**
 
-Construction validates saved data without querying windows, displays or desktops.
-A disconnected saved display is valid; an empty `DeviceName` permits display selection
-from geometry. When reconstructing saved placement, preserve all eight properties,
-including the saved work area and DPI.
+- The constructor does not query windows, displays or desktops. A disconnected saved display
+  is valid; an empty `DeviceName` permits display selection from geometry.
+- Setters reject individually invalid values but allow temporary cross-field inconsistency,
+  such as setting `State` to `Snapped` before setting `SnappedRect`.
+- `ApplyPlacement` and `MoveToDisplayArea` validate complete data before use, including
+  required snapped bounds.
 
-Setters reject individually invalid values but allow temporary cross-field inconsistency,
-such as setting `State` to `Snapped` before setting `SnappedRect`.
-`ApplyPlacement` and `MoveToDisplayArea` validate complete data before use, including
-required snapped bounds.
+**Threading**
 
-You can read and edit the detached object on any thread, but must synchronize concurrent
-access. This does not change the calling-thread requirements of live-window, cascade
-or display operations.
+- You can read and edit the detached object on any thread. If multiple threads use the
+  same object, your app must coordinate reads and writes so they do not happen at the same time.
+- Live-window, cascade and display operations retain their calling-thread requirements.
 
 <a id="410-appwindowplacementdetailstrygetdisplayarea"></a>
 
@@ -695,18 +679,16 @@ Creates detached normal placement offset from a specified live source window.
 static AppWindowPlacementDetails TryCreateCascadedFrom(Microsoft.UI.WindowId sourceWindow);
 ```
 
-This AppWindow factory performs geometry, not WinUI group discovery. It inherits the
-source's normal size, display metadata and optional desktop ID, offsets down/right using
-the title-bar and window-border sizes at the source DPI. If the proposed position crosses
-the work area's right edge, it restarts at the left edge; crossing the bottom edge restarts
-at the top edge.
-The result is Normal, IsFullScreen false and SnappedRect empty. It moves no window.
+The method uses the specified source window without searching for other windows.
+It offsets the source's normal position down and to the right, preserving its normal size,
+display information and optional desktop ID. It returns placement for a normal, windowed state.
 
 Returns null for a nonzero stale ID or an unavailable/ineligible source, including a child,
-hidden, cloaked, minimized, full-screen or CompactOverlay window. Maximized/snapped
-overlapped sources supply normal bounds. A zero ID is invalid usage (`E_INVALIDARG`);
+hidden, cloaked, minimized, full-screen or CompactOverlay window. For a maximized or snapped
+source window, the method uses the position and size it would return to when restored to its normal state.
+A zero ID is invalid usage (`E_INVALIDARG`);
 unexpected platform failures remain errors rather than ordinary null results.
-The factory does not enforce WinUI placement-group or current-desktop policy.
+The source does not need to belong to a placement group or be on the current virtual desktop.
 
 The factory follows the activation and calling-thread conventions of existing AppWindow
 window-ID queries.
@@ -731,14 +713,14 @@ enum AppWindowPlacementState
 };
 ```
 
-| Value | Number | Minimized | Restore or visible state |
-| --- | --- | --- | --- |
-| `Normal` | 0 | No | Normal |
-| `Maximized` | 1 | No | Maximized |
-| `Minimized` | 2 | Yes | Normal |
-| `Snapped` | 3 | No | Snapped |
-| `MinimizedFromMaximized` | 4 | Yes | Maximized |
-| `MinimizedFromSnapped` | 5 | Yes | Snapped |
+| Value | Minimized | Restore or visible state |
+| --- | --- | --- |
+| `Normal` | No | Normal |
+| `Maximized` | No | Maximized |
+| `Minimized` | Yes | Normal |
+| `Snapped` | No | Snapped |
+| `MinimizedFromMaximized` | Yes | Maximized |
+| `MinimizedFromSnapped` | Yes | Snapped |
 
 <a id="413-placementreason"></a>
 
@@ -746,8 +728,7 @@ enum AppWindowPlacementState
 
 ### 4.9. PlacementReason
 
-Use a reason to tell AppWindow why you are placing a window. WinUI forwards the reason
-when it [applies automatic placement or launch adjustments](#412-windowactivate).
+Use a reason to tell AppWindow why you are placing a window.
 
 ```cs but actually midl3
 enum PlacementReason
@@ -759,14 +740,14 @@ enum PlacementReason
 };
 ```
 
-Pass a reason to `AppWindow.ApplyPlacement` or `Window.Activate`:
+Pass a reason to `AppWindow.ApplyPlacement`:
 
 | Value | Behavior |
 | --- | --- |
-| `Normal` | Un-minimize the input to its underlying normal, maximized or snapped state. Ignore startup hints and the desktop ID. Default context for parameterless Window.Activate. |
+| `Normal` | Un-minimize the input to its underlying normal, maximized or snapped state. Ignore startup hints and the desktop ID. |
 | `AppLaunch` | Do Normal's preparation, then incorporate process startup show-state and valid monitor hints. Ignore the desktop ID. Startup minimization has no separate permission check. |
-| `AppRestart` | Preserve the supplied state, ignore startup hints, and attempt best-effort movement to the optional desktop ID. WinUI's automatic restoration loads saved placement without cascading. Every WinUI Activate(AppRestart) presents without requesting activation. |
-| `PreserveState` | Same ApplyPlacement rules as AppRestart, without declaring restart context. Unlike AppRestart, WinUI requests activation normally and still tries cascading first during automatic restoration. Not the default. |
+| `AppRestart` | Preserve the supplied state, ignore startup hints, and attempt best-effort movement to the optional desktop ID. |
+| `PreserveState` | Same ApplyPlacement rules as AppRestart, without declaring restart context. |
 
 For every reason, AppWindow follows the validation, display adaptation and restoration
 permissions described under [ApplyPlacement](#42-appwindowapplyplacement).
@@ -829,7 +810,7 @@ placement mode.
 
 If you change the ID after first activation, WinUI uses the new ID for later saves and
 cascade-group membership, but does not restore again. If two windows share an ID,
-WinUI keeps the last successfully saved record.
+WinUI keeps the last successfully saved placement data.
 
 If you show the window through `AppWindow.Show()` instead, WinUI does not apply automatic
 placement. Use `AppWindow.ApplyPlacement` explicitly when your app controls placement.
@@ -838,20 +819,18 @@ for saving; WinUI does not require a call to `Window.Activate` or input activati
 
 **Storage**
 
-An app has **package identity** when Windows associates its process with a registered
-package. This spec calls an app without that identity **unpackaged**; see
+An **unpackaged** app has no package identity; see
 [Package identity](https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview).
 
-For packaged apps, WinUI uses `ApplicationData.GetDefault().LocalSettings`. Windows removes
-these settings when you uninstall the app.
-
-For unpackaged apps, first set the process-wide publisher/product context using
-`ApplicationData.SetContextForUnpackaged`. WinUI uses parameterless
-`Microsoft.Windows.Storage.ApplicationData.GetForUnpackaged().LocalSettings` to access
-per-user registry storage scoped to that context. Initialize the context before any
-placement-storage access, including explicit helpers; it is not a per-window setting.
-Use the same context across processes and app versions that should share placement data.
-Your app's uninstaller is responsible for removing the unpackaged settings.
+- **Packaged apps:** WinUI uses `ApplicationData.GetDefault().LocalSettings`. Windows
+  removes these settings when you uninstall the app.
+- **Unpackaged apps:** Initialize the process-wide publisher/product context with
+  `ApplicationData.SetContextForUnpackaged` before any placement-storage access,
+  including explicit helpers. WinUI uses parameterless
+  `Microsoft.Windows.Storage.ApplicationData.GetForUnpackaged().LocalSettings` for
+  per-user registry storage scoped to that context. Use the same context across processes
+  and app versions that should share placement data. Your app's uninstaller is responsible
+  for removing the settings.
 
 WinUI may evict older placement entries. Treat saved placement as a preference, not as the
 only copy of application state.
@@ -873,9 +852,9 @@ Saving requires all of the following:
 
 WinUI can save the underlying placement of a CompactOverlay window.
 WinUI does not save for a cancelled session end (`wParam = FALSE`).
-Automatic saving is best effort. If a save fails, WinUI leaves the previous saved record
-unchanged. It does not recreate windows or guarantee persistence
-after a crash, forced termination or power loss.
+Automatic saving is best effort. If a save fails, WinUI leaves the previous saved placement
+data unchanged. It does not recreate windows or guarantee persistence after a crash,
+forced termination or power loss.
 
 <a id="43-windowactivate"></a>
 
@@ -914,7 +893,8 @@ WinUI performs no placement operation for parameterless activation.
 
 `SaveOnly` and `None` do not automatically load or cascade. Their ordinary activation
 does not reapply placement. The first explicit `Activate(AppLaunch)` still applies launch
-adjustments to the current placement when no automatic restore runs, including with no ID or saved record.
+adjustments to the current placement when no automatic restore runs, including with no ID
+or saved placement data.
 It can change a current full-screen or CompactOverlay window to windowed placement under
 the same `ApplyPlacement` rules.
 
@@ -923,20 +903,23 @@ the same `ApplyPlacement` rules.
 - Once the first activation completes, later calls do not repeat placement or startup
   adjustments.
 - A failed initial activation can be retried while the window remains open.
-- If automatic `ApplyPlacement` encounters an operational placement error, WinUI handles
-  the exception and continues activation best effort using the window's current placement,
-  which may include partial changes. It does not claim a successful restore or promise
-  default bounds. Invalid API usage and activation failures can still throw.
+- WinUI handles operational errors from automatic `ApplyPlacement` and continues activation
+  best effort with the current placement, including any partial changes. It does not
+  promise default bounds. Invalid API usage and activation failures can still throw.
 - Calling explicit `ApplyPlacement(..., AppLaunch)` followed by first `Activate(AppLaunch)`
   can prepare startup placement twice. After explicit application, normally call `Activate()`.
+- To prevent automatic placement from replacing placement you applied explicitly, set
+  `PlacementMode` to `SaveOnly` or `None` before first activation.
 
-The nonactivating behavior of `Activate(AppRestart)` applies in every mode and on later
-calls, whether or not saved placement is available. It does not deactivate an already-active
-window. `PreserveState` retains ordinary activation and cascade-first discovery.
+**Presentation behavior**
 
-An initially minimized window can remain minimized on the taskbar without being brought
-to the foreground. `ApplyPlacement` prepares placement; subsequent Windows presentation policy may
-still change its state. This API does not guarantee foreground activation.
+- Every `Activate(AppRestart)` call presents without requesting activation, in every mode
+  and with or without saved placement. It does not deactivate an already-active window.
+- `PreserveState` retains ordinary activation and cascade-first discovery.
+- An initially minimized window can remain minimized on the taskbar without coming to
+  the foreground.
+- Windows presentation policy may change the prepared state. Foreground activation is
+  not guaranteed.
 
 **Errors**
 
@@ -989,7 +972,7 @@ enum WindowPlacementMode
 | --- | --- |
 | `RestoreAndSave` | Default. Let WinUI [restore placement on first activation](#412-windowactivate) and [save automatically](#automatic-saving). |
 | `SaveOnly` | Let WinUI [save automatically](#automatic-saving), without automatically restoring or cascading this window. |
-| `None` | Do not let WinUI automatically restore, cascade or save this window. You do not have to manage its placement yourself. |
+| `None` | Do not automatically restore, cascade or save placement. |
 
 This is not a flags enum. Set
 [Window.PlacementMode](#413-windowplacementmode) to choose a value for a window.
@@ -1006,15 +989,16 @@ Loads saved placement for an app-scoped placement ID.
 static Microsoft.UI.Windowing.AppWindowPlacementDetails TryLoadPlacementDetails(String placementId);
 ```
 
-This method belongs to `Microsoft.UI.Xaml.Window`. Call on your app's WinUI UI thread
-after WinUI has started, for example in `OnLaunched`; no live Window instance is required.
-It uses PlacementId's case-sensitive scope and 260-character
-limit; null or empty IDs return null, and overlength IDs are invalid usage.
+Call on your app's WinUI UI thread after WinUI has started, for example in `OnLaunched`;
+no live Window instance is required.
 
-`TryLoadPlacementDetails` returns a detached copy without adapting it to today's displays.
-It preserves saved State, IsFullScreen and optional VirtualDesktopId, independently of any
-window's `PlacementRestorationBehavior`. Missing, evicted or invalid data returns null. Older records without
-full-screen intent load false; absent desktop identity loads null.
+- IDs use PlacementId's case-sensitive scope and 260-character limit. Null or empty IDs
+  return null; overlength IDs are invalid usage.
+- Returns a detached copy without adapting it to current displays. It preserves saved State,
+  IsFullScreen and optional VirtualDesktopId, independently of any window's
+  `PlacementRestorationBehavior`.
+- Missing, evicted or invalid data returns null.
+- Older saved data without full-screen intent loads false; absent desktop identity loads null.
 
 Unexpected platform failures are not ordinary null results. Unpackaged callers must first
 initialize the ApplicationData context described under [Window.PlacementId](#411-windowplacementid).
@@ -1033,11 +1017,11 @@ static Microsoft.UI.Windowing.AppWindowPlacementDetails TryGetCascadedPlacementD
 Follow the [WinUI initialization, UI-thread and ID requirements](#415-windowtryloadplacementdetails)
 documented for `TryLoadPlacementDetails`.
 
-`TryGetCascadedPlacementDetails` and automatic placement share bounded, best-effort source
-discovery. Automatic `AppRestart` placement does not call this query; it loads saved placement
-directly. The explicit query remains available regardless of the reason an app later applies.
-WinUI prefers the topmost eligible source found within an implementation-defined
-search budget. Sources must meet all of these conditions:
+WinUI prefers the topmost eligible source found within a bounded, best-effort search.
+Automatic placement uses the same search, except `AppRestart` loads saved placement directly.
+You can call this method regardless of the reason you later apply.
+
+Sources must meet all of these conditions:
 
 - Use `OverlappedPresenter`.
 - Be visible, non-cloaked, and non-minimized.
@@ -1047,15 +1031,10 @@ search budget. Sources must meet all of these conditions:
 Windows can **cloak** a window: prevent it from appearing on screen without changing
 its visibility state.
 If the source window is maximized or snapped, WinUI calculates the offset from the
-position and size the window would return to when restored to its normal state. WinUI uses
-`AppWindowPlacementDetails.TryCreateCascadedFrom` to calculate the placement.
+position and size the window would return to when restored to its normal state.
 WinUI may stop searching before checking every window, so this method can return null
 even when an eligible source window exists.
 Invalid arguments and unexpected platform failures remain errors.
-
-> **Spec note - Cascading performance:** Confirm WinUI's search budget and startup cost.
-> WinUI returns null when it exhausts the budget without finding a source; it does not
-> guarantee that it checks every window or that the search has no startup cost.
 
 This query does not load saved placement as a fallback. Explicit callers can combine it
 with `TryLoadPlacementDetails`, as [automatic placement](#412-windowactivate) does.
@@ -1065,22 +1044,6 @@ display metadata and optional desktop identity. It does not move a window or res
 position; concurrent queries can return overlapping placements. Query before constructing
 or first activating your destination, since the query does not exclude it as a source.
 WinUI's automatic placement queries before making the destination available as a source.
-
-```csharp
-using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-
-const string placementId = "Contoso.Editor";
-AppWindowPlacementDetails? details = Window.TryGetCascadedPlacementDetails(placementId)
-    ?? Window.TryLoadPlacementDetails(placementId);
-Window window = new MainWindow
-{
-    PlacementId = placementId,
-    PlacementMode = WindowPlacementMode.SaveOnly,
-};
-window.AppWindow.ApplyPlacement(details, PlacementReason.Normal);
-window.Activate();
-```
 
 <a id="416-windowsaveplacementdetails"></a>
 
@@ -1096,13 +1059,12 @@ void SavePlacementDetails();
 
 You can call this method with any `PlacementMode` value (`RestoreAndSave`, `SaveOnly`, or
 `None`), independently of [automatic saving](#automatic-saving).
-WinUI captures placement data through AppWindow and saves all eight fields, including IsFullScreen and
+WinUI captures all eight placement fields through AppWindow, including IsFullScreen and
 optional VirtualDesktopId.
 
-Call on the window's UI thread, including from its `Closed` event handler. If you save
-from `Closed`, call `SavePlacementDetails` before the handler returns rather than scheduling
-it to run later. WinUI keeps the placement data and AppWindow available during the handler,
-but cannot capture placement after the underlying window has been destroyed.
+Call on the window's UI thread. You can save from its `Closed` event handler: WinUI keeps
+placement data and AppWindow available until the handler returns. Call the method directly
+in the handler; do not schedule it to run later.
 To save placement, your window must meet all of these conditions:
 
 - `PlacementId` is nonempty.
@@ -1110,13 +1072,15 @@ To save placement, your window must meet all of these conditions:
 - For a full-screen window, usable underlying windowed bounds are available, as described
   under [automatic saving](#automatic-saving).
 
-PlacementMode does not block explicit save.
+**Errors**
 
-An ineligible call throws. Capture or storage failure also throws. If a save fails,
-WinUI leaves the previous saved record unchanged; normal return means the placement was saved.
-Unlike automatic saving, explicit
-save is not best effort. Calls after the underlying window has been destroyed or without required unpackaged
-storage initialization are errors.
+- Ineligible calls, calls after the underlying window has been destroyed, and calls without
+  required unpackaged storage initialization throw.
+- Capture or storage failure throws.
+- If a save fails, WinUI leaves the previous saved placement data unchanged.
+
+Unlike automatic saving, explicit save is not best effort. Normal return means placement
+was saved.
 
 ## 5. API details
 
