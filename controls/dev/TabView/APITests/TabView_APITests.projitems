@@ -10,6 +10,7 @@
     <Import_RootNamespace>TabView_APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TabViewItemShapeTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabViewTests.cs" />
   </ItemGroup>
 </Project>
