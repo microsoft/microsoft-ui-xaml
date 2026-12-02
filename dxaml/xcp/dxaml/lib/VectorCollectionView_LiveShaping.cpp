@@ -1099,6 +1099,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         const bool isFiltering = m_isLiveFiltering && hasFilter;
         std::vector<Entry> entries;
         std::vector<UINT> leavingSourceIndices;
+        std::vector<UINT> leavingSlots;
         std::vector<bool> isInView(itemCount, false);
         HRESULT hr = S_OK;
 
@@ -1125,6 +1126,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     if (!isAccepted)
                     {
                         leavingSourceIndices.push_back(entry.sourceIndex);
+                        leavingSlots.push_back(entry.slot);
                         continue;
                     }
                     if (isSorting && (flags & LiveShapingFlag_Sorting))
@@ -1326,9 +1328,9 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             return S_OK;
         }
 
-        for (const UINT sourceIndex : leavingSourceIndices)
+        for (const UINT slot : leavingSlots)
         {
-            spSort->keys.Free(slots[positionOf(sourceIndex)]);
+            spSort->keys.Free(slot);
         }
 
         std::vector<UINT> sourceIndices;
