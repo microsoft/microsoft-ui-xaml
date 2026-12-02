@@ -1037,6 +1037,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             ItemsRepeater repeater = null;
             LinedFlowLayout layout = null;
             ScrollPresenter scrollPresenter = null;
+            LayoutPanel nonVirtPanel = null;
             using var scrollCompletedEvent = new AutoResetEvent(false);
             TypedEventHandler<ScrollPresenter, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (s, e) => scrollCompletedEvent.Set();
 
@@ -1150,26 +1151,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     double reRealizedSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
                     Verify.IsGreaterThan(reRealizedSlotWidth, initialSlotWidth + 80.0, "Re-realized item keeps its updated desired width.");
 
-                    // Also verify a non-virtualizing host (ElementManager non-virtualizing cached path).
-                    var nonVirtLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight, MinItemSpacing = 5.0 });
+                    // Also verify a true non-virtualizing host (LayoutPanel -> LayoutContextAdapter with infinite RealizationRect).
+                    var nonVirtLayout = KeepAlive(new LinedFlowLayout() { ItemsStretch = LinedFlowLayoutItemsStretch.Fill, LineHeight = c_lineHeight, MinItemSpacing = 5.0 });
                     var nonVirtItems = CreateItems(new double[] { 80.0, 120.0, 100.0 });
-                    var nonVirtRepeater = new ItemsRepeater()
+                    nonVirtPanel = new LayoutPanel()
                     {
                         Layout = nonVirtLayout,
-                        ItemsSource = nonVirtItems,
                         Width = 350.0,
                         HorizontalAlignment = HorizontalAlignment.Left,
                         VerticalAlignment = VerticalAlignment.Top
                     };
-                    _repeaters.Add(nonVirtRepeater);
-                    Content = nonVirtRepeater;
+                    foreach (var item in nonVirtItems)
+                    {
+                        nonVirtPanel.Children.Add(item);
+                    }
+                    Content = nonVirtPanel;
                     Content.UpdateLayout();
 
                     for (int i = 0; i < nonVirtItems.Count; i++)
                     {
-                        var offset = GetOffset(nonVirtItems[i], nonVirtRepeater);
+                        var offset = GetOffset(nonVirtItems[i], nonVirtPanel);
                         Verify.IsGreaterThanOrEqual(offset.X, 0.0, $"Non-virtualizing item {i} arranged.");
                     }
+
+                    // Re-measure on the non-virtualizing host after mutating an item's width.
+                    ((Border)nonVirtItems[0]).Width = 200.0;
+                    nonVirtPanel.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot((FrameworkElement)nonVirtItems[0]).Width, 150.0, "Non-virtualizing item width change triggers relayout.");
                 });
             }
             finally
@@ -1179,6 +1188,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     if (scrollPresenter != null)
                     {
                         scrollPresenter.ScrollCompleted -= scrollCompletedHandler;
+                    }
+                    if (nonVirtPanel != null)
+                    {
+                        nonVirtPanel.Layout = null;
                     }
                     DetachLayoutsCore();
                 });
