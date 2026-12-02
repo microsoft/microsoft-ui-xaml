@@ -81,6 +81,9 @@ internal static class GpuToolTests
         var objectId = surfaces[0].Long("ElementObjectId");
         Expect.Equal(2L, Run(() => GpuTools.Gpu(sessionPath: path, objectId: objectId)).Long("total"),
             "Element 0x7010's textures, by object");
+        var paired = Run(() => GpuTools.Gpu(view: "TextureElements", sessionPath: path, element: "0x7010", objectId: objectId));
+        Contains(paired.Text("computed"), "What the paired element filters read", string.Create(CultureInfo.InvariantCulture,
+            $"of the TextureElements view of the element 0x0000000000007010 with objectId {objectId},"));
         Expect.Equal("6,10", Join(Run(() => GpuTools.Gpu(sessionPath: path, surface: "0x5000")).Items("rows"), "BindingSeq"),
             "Surface 0x5000's element textures");
         Expect.Equal(3L, Run(() => GpuTools.Gpu(sessionPath: path, texture: MaxHandle)).Long("total"),

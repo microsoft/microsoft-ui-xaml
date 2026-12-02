@@ -37,6 +37,7 @@ internal static class GpuViewTests
         ReorderedThunkResource();
         ReorderedGlobalAllocation();
         AllocationSizeAtUpdate();
+        AllocationTotal();
         ReusedSurfaceCount();
         OlderFiles();
         Cli();
@@ -132,6 +133,13 @@ internal static class GpuViewTests
         Equal(1L, Read(path, GpuView.TextureElements, new(ElementAddress: 0x7010)).Total, "Textures element 0x7010 shares");
         Equal(0L, Read(path, GpuView.TextureElements, new(ElementAddress: 0x1)).Total, "Textures an unknown element shares");
         Equal(1L, Read(path, GpuView.TextureElements, new(ElementObjectId: objectId)).Total, "Textures element 0x7010 shares, by object");
+        Equal(1L, Read(path, GpuView.TextureElements, new(ElementAddress: 0x7010, ElementObjectId: objectId)).Total,
+            "Textures element 0x7010 shares, by address and object");
+        foreach (var view in Enum.GetValues<GpuView>())
+        {
+            Equal(0L, Read(path, view, new(ElementAddress: 0x7000, ElementObjectId: objectId)).Total,
+                $"{view} rows of element 0x7000's address and element 0x7010's object");
+        }
 
         var last = Read(path, GpuView.ElementTextures, offset: 4, count: 2);
         Equal("11", Column(last, "BindingSeq"), "The last page");
@@ -696,6 +704,49 @@ internal static class GpuViewTests
                 var texture = Read(path, GpuView.TextureElements);
                 Equal("1", Column(texture, "AllocationCount"), $"The texture's adapter allocations ({bytes})");
                 Equal(largest, Column(texture, "AllocationBytes"), $"The texture's allocation size ({bytes})");
+            });
+        }
+    }
+
+    // TextureElements adds a texture's distinct adapter allocations exactly, also above 2^53, caps a total above
+    // long.MaxValue instead of failing, also when the high 32 bits' total times 2^32 overflows, and leaves a total of
+    // unknown sizes null: the device allocation's rundown moves it to a second adapter allocation between the texture's
+    // two updates.
+    private static void AllocationTotal()
+    {
+        const string capped = "9223372036854775807";
+        (ulong? First, ulong? Second, string Bytes, string Total)[] cases =
+        [
+            (4096, 8192, "4096,8192", "12288"),
+            ((1UL << 62) + 1, (1UL << 61) + 3, "4611686018427387905,2305843009213693955", "6917529027641081860"),
+            ((1UL << 63) - 4097, 4096, "9223372036854771711,4096", capped),
+            ((1UL << 63) - 4096, 4096, "9223372036854771712,4096", capped),
+            (1UL << 62, 1UL << 62, "4611686018427387904,4611686018427387904", capped),
+            (ulong.MaxValue, 4096, $"{capped},4096", capped),
+            (null, null, "null,null", "null"),
+        ];
+        foreach (var (first, second, bytes, total) in cases)
+        {
+            WithRecording(
+            [
+                Texture(12, 0x1000),
+                With(Allocation(33, 0x3000), ("allocSize", first)),
+                Allocation(36, 0x4000),
+                Surface(0x5000),
+                Binding(0x6000, 0x7000, 0x5000),
+                Update(0x5000, 0x1000),
+                With(Allocation(33, 0x3100), ("hVidMmGlobalAlloc", 0x3100UL), ("allocSize", second)),
+                With(Allocation(38, 0x4000), ("hVidMmGlobalAlloc", 0x3100UL)),
+                Update(0x5000, 0x1000)
+            ], path =>
+            {
+                var rows = Read(path, GpuView.ElementTextures);
+                Equal($"{ObjectId(path, "AdapterAllocation", 0x3000)},{ObjectId(path, "AdapterAllocation", 0x3100)}",
+                    Column(rows, "AdapterAllocationId"), $"The adapter allocations at the updates ({bytes})");
+                Equal(bytes, Column(rows, "AllocationBytes"), "The allocation sizes at the updates");
+                var texture = Read(path, GpuView.TextureElements);
+                Equal("2", Column(texture, "AllocationCount"), $"The texture's adapter allocations ({bytes})");
+                Equal(total, Column(texture, "AllocationBytes"), $"The texture's allocation total ({bytes})");
             });
         }
     }

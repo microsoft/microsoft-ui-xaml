@@ -133,7 +133,8 @@ internal static partial class CliApplication
         if (result.View != GpuView.ElementSurfaces)
         {
             notes.Add("AllocationBytes is the texture's adapter allocation, shared by every element linked to the texture: " +
-                "never add it up per element.");
+                "never add it up per element. TextureElements adds each allocation once, at its largest size, and caps " +
+                "the total at 2^63-1.");
         }
 
         if (result.Total == 0 && filter == new GpuFilter())

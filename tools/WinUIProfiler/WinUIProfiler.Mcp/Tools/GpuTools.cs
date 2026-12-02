@@ -45,7 +45,8 @@ internal static class GpuTools
             "as a decimal number. TextureElements keeps the textures it is one of the elements of.")]
         string? element = null,
         [Description("Only the rows of this element, by the objectId the objects tool gives (ElementObjectId). " +
-            "TextureElements keeps the textures it is one of the elements of.")]
+            "TextureElements keeps the textures it is one of the elements of. With element, the same element must " +
+            "match both.")]
         long? objectId = null,
         [Description("ElementSurfaces and ElementTextures: only the rows of this DCompSurface, by its address (SurfaceId).")]
         string? surface = null,
@@ -123,14 +124,13 @@ internal static class GpuTools
     private static List<string> Filters(GpuFilter filter)
     {
         var filters = new List<string>();
-        if (filter.ElementAddress is { } element)
+        if (filter.ElementAddress is not null || filter.ElementObjectId is not null)
         {
-            filters.Add($"of the element {Hex(element)}");
-        }
-
-        if (filter.ElementObjectId is { } objectId)
-        {
-            filters.Add(string.Create(CultureInfo.InvariantCulture, $"of the element with objectId {objectId}"));
+            // The element filters name one element.
+            var address = filter.ElementAddress is { } element ? $" {Hex(element)}" : "";
+            var objectId = filter.ElementObjectId is { } id
+                ? string.Create(CultureInfo.InvariantCulture, $" with objectId {id}") : "";
+            filters.Add($"of the element{address}{objectId}");
         }
 
         if (filter.SurfaceAddress is { } surface)
@@ -164,8 +164,8 @@ internal static class GpuTools
         if (result.View != GpuView.ElementSurfaces)
         {
             notes.Add("AllocationBytes is the size of the texture's adapter allocation at the update, which every element " +
-                "linked to the texture shares (such as an atlas): never add it up per element. TextureElements counts each " +
-                "allocation once, at its largest size.");
+                "linked to the texture shares (such as an atlas): never add it up per element. TextureElements adds each " +
+                "allocation once, at its largest size, and caps the total at 2^63-1.");
         }
 
         if (result.Total == 0 && !filtered)

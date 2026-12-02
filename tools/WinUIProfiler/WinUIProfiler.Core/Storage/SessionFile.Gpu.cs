@@ -17,8 +17,8 @@ public enum GpuView
 
 /// <summary>
 /// Which rows of a GPU view to read: those that match every filter given. An address is compared as the views write it,
-/// 0x and 16 lowercase hex digits. TextureElements matches an element filter when any of its elements does; it has no
-/// surface, and ElementSurfaces has no texture.
+/// 0x and 16 lowercase hex digits. TextureElements matches the element filters when one of its elements matches them
+/// all; it has no surface, and ElementSurfaces has no texture.
 /// </summary>
 public sealed record GpuFilter(long? ElementAddress = null, long? ElementObjectId = null, long? SurfaceAddress = null,
     long? TextureAddress = null, long? TextureGraphicsObjectId = null);
@@ -166,19 +166,26 @@ public static partial class SessionFile
             parameters.Add((name, value));
         }
 
+        // The element filters must match the same element: a row's in the other views, one of its elements' in
+        // TextureElements.
         var perElement = view == GpuView.TextureElements;
-        if (filter.ElementAddress is { } element)
+        var element = new List<string>();
+        if (filter.ElementAddress is { } address)
         {
-            Add(perElement
-                ? "EXISTS (SELECT 1 FROM json_each(Elements) WHERE json_extract(value, '$.ElementId') = $element)"
-                : "ElementId = $element", "$element", Hex(element));
+            element.Add(perElement ? "json_extract(value, '$.ElementId') = $element" : "ElementId = $element");
+            parameters.Add(("$element", Hex(address)));
         }
 
         if (filter.ElementObjectId is { } objectId)
         {
-            Add(perElement
-                ? "EXISTS (SELECT 1 FROM json_each(Elements) WHERE json_extract(value, '$.ElementObjectId') = $object)"
-                : "ElementObjectId = $object", "$object", objectId);
+            element.Add(perElement ? "json_extract(value, '$.ElementObjectId') = $object" : "ElementObjectId = $object");
+            parameters.Add(("$object", objectId));
+        }
+
+        if (element.Count > 0)
+        {
+            var all = string.Join(" AND ", element);
+            conditions.Add(perElement ? $"EXISTS (SELECT 1 FROM json_each(Elements) WHERE {all})" : all);
         }
 
         if (filter.SurfaceAddress is { } surface)

@@ -1007,11 +1007,11 @@ time. The views read the stored events, so they add no work to recording.
 - `AllocationBytes` is the adapter allocation's `allocSize` at the update,
   from its latest start or rundown with a nonnegative one, and at most
   2^63-1. It's shared by every element linked to the texture: never add it
-  up or divide it per element. `TextureElements` counts each allocation
-  once, at the largest size an update saw, and its `SurfaceCount` counts a
-  surface pointer again when a new surface reuses it. It groups a texture
-  without a `TextureGraphicsObjectId` by its handle, which can stand for
-  several textures over time.
+  up or divide it per element. `TextureElements` adds each allocation once,
+  at the largest size an update saw, and caps the total at 2^63-1; its
+  `SurfaceCount` counts a surface pointer again when a new surface reuses
+  it. It groups a texture without a `TextureGraphicsObjectId` by its handle,
+  which can stand for several textures over time.
 - Addresses are text, `0x` and 16 lowercase hex digits, exact for every
   64-bit pointer. `ElementId` is the core UI element pointer that `objects`
   shows, not its peer.
@@ -1033,7 +1033,9 @@ dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --view TextureEle
 
 `--element`, `--surface` and `--texture` take an address, in hex with `0x` or
 as a decimal number, `--object` an element's object ID and `--texture-object`
-a `TextureGraphicsObjectId`. `--count` defaults to 1000; 0 reads all. The
+a `TextureGraphicsObjectId`. A row matches every filter given, and a
+`TextureElements` row matches `--element` and `--object` together when one
+of its elements matches both. `--count` defaults to 1000; 0 reads all. The
 Copilot plugin's `gpu` tool reads the same rows with the same filters (see
 Copilot plugin below), and any SQLite reader can query the views:
 

@@ -1121,8 +1121,11 @@ internal static class SessionSchema
         -- a shared texture, such as an atlas, has several. A texture without TextureGraphicsObjectId is grouped by its
         -- handle, which can stand for several textures over time. SurfaceCount counts surface generations: a surface
         -- pointer reused by a new surface counts again. AllocationBytes adds each distinct adapter allocation once, at the
-        -- largest size an update saw: the elements share that memory, so never sum or divide it per element.
+        -- largest size an update saw, and caps the total at 2^63-1: the elements share that memory, so never sum or divide
+        -- it per element.
         WITH Links AS MATERIALIZED (SELECT * FROM ElementTextures),
+        -- ObjectIndex records every element that a VisualSurfaceChanged names, so ElementObjectId is null only on the
+        -- links that name no element.
         PerElement AS (
             SELECT TextureGraphicsObjectId, TextureHandle, ElementObjectId,
                 json_object('ElementId', ElementId, 'ElementType', ElementType, 'ElementName', ElementName,
@@ -1134,8 +1137,12 @@ internal static class SessionSchema
             SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS ElementCount,
                 json_group_array(json(Element)) AS Elements
             FROM PerElement GROUP BY TextureGraphicsObjectId, TextureHandle),
+        -- SUM fails when a total of integers overflows, so the sizes' high and low 32 bits are added apart, neither of
+        -- which can: a total above 2^63-1 then becomes a REAL, which MIN caps, and a smaller one stays exact.
         Memory AS MATERIALIZED (
-            SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS AllocationCount, SUM(AllocationBytes) AS AllocationBytes
+            SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS AllocationCount,
+                MIN(SUM(AllocationBytes >> 32) * 4294967296 + SUM(AllocationBytes & 4294967295), 9223372036854775807)
+                    AS AllocationBytes
             FROM (SELECT TextureGraphicsObjectId, TextureHandle, AdapterAllocationId, MAX(AllocationBytes) AS AllocationBytes
                 FROM Links WHERE AdapterAllocationId IS NOT NULL
                 GROUP BY TextureGraphicsObjectId, TextureHandle, AdapterAllocationId)
