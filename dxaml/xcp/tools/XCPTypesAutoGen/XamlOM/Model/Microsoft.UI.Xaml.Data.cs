@@ -753,8 +753,9 @@ namespace Microsoft.UI.Xaml.Data
         OrdinalIgnoreCase = 5,
     }
 
-    // Optional capability of an ICollectionView (like ICollectionViewFactory or ISupportIncrementalLoading):
-    // a view a CollectionViewSource shapes forwards these to the owning CollectionViewSource.
+    // Shaping capability of an ICollectionView, which it requires: a view a CollectionViewSource shapes forwards
+    // these to the owning CollectionViewSource.
+    [Implements(typeof(Microsoft.UI.Xaml.Data.ICollectionView))]
     [DXamlIdlGroup("coretypes2")]
     [HideFromOldCodeGen]
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]

@@ -2315,10 +2315,10 @@ void MoCoGroupingIntegrationTests::AddToEmptyGroupAtBegining()
     // ICollectionViewShaping::DeferRefresh's return type (Windows.Foundation.IClosable), which C++/CX does not name.
     using RefreshDeferral = decltype(std::declval<xaml_data::ICollectionViewShaping^>()->DeferRefresh());
 
-    // The app's own view (ICollectionView with ICollectionViewShaping, as a toolkit view): it presents its source in
+    // The app's own view (ICollectionViewShaping, which requires ICollectionView, as a toolkit view): it presents its source in
     // order and only records the rules it is given, so a ListView sees it as sorted once it has a SortDescription.
     // Changes (a reorder's RemoveAt and InsertAt) go to the source, whose changes it raises as its own.
-    ref class RecordingShapingView sealed : public xaml_data::ICollectionView, public xaml_data::ICollectionViewShaping
+    ref class RecordingShapingView sealed : public xaml_data::ICollectionViewShaping
     {
     internal:
         RecordingShapingView(Platform::Collections::Vector<Platform::Object^>^ source)

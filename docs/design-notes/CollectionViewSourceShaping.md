@@ -114,10 +114,11 @@ runtimeclass CollectionViewSource : DependencyObject
     }
 };
 
-// Optional capability of an ICollectionView, like ICollectionViewFactory or ISupportIncrementalLoading. The view a
-// CollectionViewSource creates over a vector implements it, and so can an app's own view (see "Extensibility").
+// Shaping capability of an ICollectionView, which it requires. Optional for a view, like ICollectionViewFactory or
+// ISupportIncrementalLoading. The view a CollectionViewSource creates over a vector implements it, and so can an
+// app's own view (see "Extensibility").
 [contract(Microsoft.UI.Xaml.WinUIContract, 12)] [feature(Feature_ExperimentalApi)]
-interface ICollectionViewShaping
+interface ICollectionViewShaping requires ICollectionView
 {
     IObservableVector<SortDescription> SortDescriptions { get; };
     IObservableVector<GroupDescription> GroupDescriptions { get; };
@@ -536,7 +537,7 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
 ### Extensibility: views other than the framework's
 
 - **Implementing the interfaces.** `ICollectionViewShaping` and `ICollectionViewLiveShaping` are not `exclusiveto`;
-  an app or toolkit view can implement them next to `ICollectionView`. Consumers use only the interfaces: TableView
+  an app or toolkit view can implement them next to `ICollectionView`, which `ICollectionViewShaping` requires. Consumers use only the interfaces: TableView
   sorts any `ItemsSource` that answers `ICollectionViewShaping` by writing its `SortDescriptions` (or `CustomSort`)
   under one `DeferRefresh`, and lights the arrow for a sort the view's owner writes there; `ItemsControl` regroups when
   such a view raises `PropertyChanged("CollectionGroups")`. `TableView_DataBinding_APITests`
