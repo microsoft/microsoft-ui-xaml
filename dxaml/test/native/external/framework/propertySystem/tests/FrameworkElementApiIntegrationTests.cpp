@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <collection.h>
 #include <cmath>
 #include <limits>
 
@@ -507,6 +508,122 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml_automation::AutomationProperties::SetName(button, L"explicit");
             VERIFY_ARE_EQUAL(0, wcscmp(L"explicit", peer->GetName()->Data()));
         });
+    }
+
+    void FrameworkElementApiIntegrationTests::KeyboardNavigationBetweenGroupItemsKeepsColumn()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A StackPanel items panel makes the grouped ListView create GroupItem containers whose group panels are
+        // one-row VariableSizedWrapGrids with fixed 80x40 cells: three groups of four items.
+        const UINT itemsPerGroup = 4;
+        xaml_controls::ListView^ listView = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"      Width='420' Height='420' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <ListView x:Name='listView' Width='400' Height='400'>"
+                L"    <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='MinWidth' Value='0'/>"
+                L"        <Setter Property='MinHeight' Value='0'/>"
+                L"        <Setter Property='Padding' Value='0'/>"
+                L"        <Setter Property='Margin' Value='0'/>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"    <ListView.ItemTemplate><DataTemplate><TextBlock Text='{Binding}'/></DataTemplate></ListView.ItemTemplate>"
+                L"    <ListView.GroupStyle>"
+                L"      <GroupStyle>"
+                L"        <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='Group' Height='20'/></DataTemplate></GroupStyle.HeaderTemplate>"
+                L"        <GroupStyle.Panel>"
+                L"          <ItemsPanelTemplate>"
+                L"            <VariableSizedWrapGrid Orientation='Horizontal' MaximumRowsOrColumns='4' ItemWidth='80' ItemHeight='40'/>"
+                L"          </ItemsPanelTemplate>"
+                L"        </GroupStyle.Panel>"
+                L"      </GroupStyle>"
+                L"    </ListView.GroupStyle>"
+                L"  </ListView>"
+                L"</Grid>"));
+            listView = safe_cast<xaml_controls::ListView^>(root->FindName(L"listView"));
+
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (wchar_t groupName : { L'A', L'B', L'C' })
+            {
+                auto group = ref new Platform::Collections::Vector<Platform::Object^>();
+                for (UINT i = 0; i < itemsPerGroup; ++i)
+                {
+                    const wchar_t text[] = { groupName, static_cast<wchar_t>(L'0' + i), L'\0' };
+                    group->Append(ref new Platform::String(text));
+                }
+                groups->Append(group);
+            }
+            auto source = ref new xaml_data::CollectionViewSource();
+            source->IsSourceGrouped = true;
+            source->Source = groups;
+            listView->ItemsSource = source->View;
+
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool hasGroupItems = false;
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3u * itemsPerGroup, listView->Items->Size);
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::StackPanel^>(listView->ItemsPanelRoot));
+            auto source = dynamic_cast<xaml_controls::Control^>(listView->ContainerFromIndex(2));
+            VERIFY_IS_NOT_NULL(source);
+            xaml_controls::GroupItem^ groupItem = nullptr;
+            for (auto ancestor = source ? xaml_media::VisualTreeHelper::GetParent(source) : nullptr; ancestor && !groupItem; ancestor = xaml_media::VisualTreeHelper::GetParent(ancestor))
+            {
+                groupItem = dynamic_cast<xaml_controls::GroupItem^>(ancestor);
+            }
+            VERIFY_IS_NOT_NULL(groupItem);
+            if (source && groupItem)
+            {
+                hasGroupItems = true;
+                VERIFY_IS_TRUE(source->Focus(xaml::FocusState::Keyboard));
+            }
+        });
+        if (!hasGroupItems)
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getFocusedIndex = [&listView]()
+        {
+            int index = -1;
+            RunOnUIThread([&]()
+            {
+                auto focused = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(listView->XamlRoot));
+                if (focused)
+                {
+                    index = listView->IndexFromContainer(focused);
+                }
+            });
+            return index;
+        };
+
+        LOG_OUTPUT(L"Item 2 of group A has keyboard focus.");
+        VERIFY_ARE_EQUAL(2, getFocusedIndex());
+
+        LOG_OUTPUT(L"Down moves to item 2 of group B, then of group C.");
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<int>(itemsPerGroup + 2), getFocusedIndex());
+
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<int>(2 * itemsPerGroup + 2), getFocusedIndex());
+
+        LOG_OUTPUT(L"Up moves back to item 2 of group B.");
+        TestServices::KeyboardHelper->Up();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<int>(itemsPerGroup + 2), getFocusedIndex());
     }
 
 } } } } } }

@@ -52,6 +52,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(ContentAutomationNameUsesStringableContent)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the automation name of a Button whose content is a non-XAML object comes from the object's IStringable.ToString and follows content changes.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeyboardNavigationBetweenGroupItemsKeepsColumn)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that in a grouped ListView with a StackPanel items panel (GroupItem containers) and one-row VariableSizedWrapGrid group panels, Down and Up arrows move keyboard focus to the item in the same column of the next and previous group.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
