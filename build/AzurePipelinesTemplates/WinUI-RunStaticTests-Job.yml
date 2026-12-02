@@ -36,6 +36,47 @@ jobs:
     displayName: 'Authenticate to WinUI.Dependencies'
     condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
 
+  # Write a temporary nuget.config pointing at the authenticated WinUI.Dependencies feed
+  # (which proxies nuget.org upstream). Writing it via config rather than passing -Source
+  # directly on the command line avoids exposing the secret URI on the CLI and trims any
+  # stray whitespace/control characters that nuget.exe rejects on -Source.
+  - powershell: |
+      $ErrorActionPreference = 'Stop'
+      $feedUri = $env:WinUILKGDependenciesFeedUri
+      if ($null -ne $feedUri) {
+        $feedUri = $feedUri.Trim().Trim([char]0xFEFF)
+      }
+      [Uri]$parsedUri = $null
+      if ([string]::IsNullOrWhiteSpace($feedUri) -or
+          -not [Uri]::TryCreate($feedUri, [UriKind]::Absolute, [ref]$parsedUri) -or
+          $parsedUri.Scheme -notin @('http', 'https')) {
+        throw "WinUILKGDependenciesFeedUri is missing or not a valid HTTP(S) URI."
+      }
+      $configDir = "$(Agent.TempDirectory)\WinUI-RunStaticTests-Job"
+      New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+      $configPath = Join-Path $configDir "nuget.config"
+      $escapedUri = [System.Security.SecurityElement]::Escape($feedUri)
+      $xml = @"
+      <?xml version="1.0" encoding="utf-8"?>
+      <configuration>
+        <fallbackPackageFolders>
+          <clear />
+        </fallbackPackageFolders>
+        <disabledPackageSources>
+          <clear />
+        </disabledPackageSources>
+        <packageSources>
+          <clear />
+          <add key="WinUI.Dependencies" value="$escapedUri" />
+        </packageSources>
+      </configuration>
+      "@
+      [System.IO.File]::WriteAllText($configPath, $xml, [System.Text.UTF8Encoding]::new($false))
+    displayName: 'Prepare authenticated NuGet config'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    env:
+      WinUILKGDependenciesFeedUri: $(WinUILKGDependenciesFeedUri)
+
   # In this pipeline configuration, 'NuGetCommand' is ambiguous so the specific task guid must be used instead
   # See known NuGet task issue notes.
   # Install the latest public release from the authenticated WinUI.Dependencies feed
@@ -47,7 +88,7 @@ jobs:
     retryCountOnTaskFailure: 3
     inputs:
       command: 'custom'
-      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config -Source $(WinUILKGDependenciesFeedUri) -NoCache -NonInteractive'
+      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Agent.TempDirectory)\WinUI-RunStaticTests-Job\nuget.config -NoCache -NonInteractive'
 
   - task: DownloadPackage@1
     displayName: 'Download latest WinMDVersionVerifyLcr'
