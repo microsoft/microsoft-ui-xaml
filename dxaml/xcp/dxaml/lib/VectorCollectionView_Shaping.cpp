@@ -113,7 +113,8 @@ _Check_return_ HRESULT VectorCollectionView::OnGroupDescriptionChanged(_In_ Grou
 }
 
 // The descriptions are copied into collections of the view's own; the host keeps the ones it shared. The
-// copy changes no rule, so it recomputes nothing.
+// copy changes no rule, so it recomputes nothing. As in WPF, whose view keeps the Filter delegate that raises the
+// CollectionViewSource's Filter event, the view keeps filtering through that event.
 _Check_return_ HRESULT VectorCollectionView::DetachFromHost()
 {
     ctl::ComPtr<wfc::IVector<xaml_data::SortDescription*>> spSortDescriptions;
@@ -121,8 +122,6 @@ _Check_return_ HRESULT VectorCollectionView::DetachFromHost()
     const bool wasRefreshPending = m_isRefreshPending;
     HRESULT hr = S_OK;
 
-    m_hostRef = ctl::WeakRefPtr();
-    SetFilterEvents(nullptr);
     if (!m_tpSortDescriptions || !m_tpGroupDescriptions)
     {
         return S_OK;

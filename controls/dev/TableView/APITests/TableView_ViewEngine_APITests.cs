@@ -760,6 +760,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a view the CollectionViewSource replaced (a new Source) keeps filtering through its Filter event, as WPF's view keeps the wrapped filter: an item the event rejects stays out of it.")]
+        public void VerifyReplacedViewKeepsFilterEvent()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = MakeEngineRows(); // Kai Ada Lin Bo Eve
+                var cvs = new CollectionViewSource { Source = rows };
+                cvs.Filter += (sender, args) => args.Accepted = ((EngineRow)args.Item).Score >= 30;
+                var view = cvs.View;
+                Verify.AreEqual("Kai Bo", EngineNames(view), "Precondition.");
+                cvs.Source = new ObservableCollection<EngineRow>();
+                Verify.AreNotSame(view, cvs.View);
+
+                rows.Add(new EngineRow(6, "Low", 5, "X"));
+                rows.Add(new EngineRow(7, "High", 50, "X"));
+                Verify.AreEqual("Kai Bo High", EngineNames(view), "The replaced view still filters the items added to its source.");
+                ((ICollectionViewShaping)view).Refresh();
+                Verify.AreEqual("Kai Bo High", EngineNames(view), "And on a refresh.");
+            });
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {
