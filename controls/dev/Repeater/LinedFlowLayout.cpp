@@ -244,6 +244,7 @@ void LinedFlowLayout::UninitializeForContextCore(
         m_elementManager.ClearRealizedRange();
     }
     ClearElementWidths();
+    m_forceRelayout = true;
 
     InvalidateMeasureTimerStop(false /*isForDestructor*/);
     UnlockItems();

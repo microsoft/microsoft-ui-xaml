@@ -1151,6 +1151,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     double reRealizedSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
                     Verify.IsGreaterThan(reRealizedSlotWidth, initialSlotWidth + 80.0, "Re-realized item keeps its updated desired width.");
 
+                    // Detach and reattach the measured virtualizing layout at the same viewport width with an oversized item
+                    // to verify stale line state does not skip relayout and leave re-realized items unconstrained.
+                    first.Width = 500.0;
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                });
+
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    Verify.IsLessThanOrEqual(first.DesiredSize.Width, 401.0, "Oversized item is constrained to viewport width before detach.");
+
+                    repeater.Layout = null;
+                    Content.UpdateLayout();
+                    repeater.Layout = layout;
+                    Content.UpdateLayout();
+                });
+
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    Verify.AreSame(repeater, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(first), "Item 0 is realized after reattach.");
+                    Verify.IsLessThanOrEqual(first.DesiredSize.Width, 401.0, "Oversized item remains constrained to viewport width after detach and reattach.");
+
                     // Also verify a true non-virtualizing host (LayoutPanel -> LayoutContextAdapter with infinite RealizationRect).
                     var nonVirtLayout = KeepAlive(new LinedFlowLayout() { ItemsStretch = LinedFlowLayoutItemsStretch.Fill, LineHeight = c_lineHeight, MinItemSpacing = 5.0 });
                     var nonVirtItems = CreateItems(new double[] { 80.0, 120.0, 100.0 });
