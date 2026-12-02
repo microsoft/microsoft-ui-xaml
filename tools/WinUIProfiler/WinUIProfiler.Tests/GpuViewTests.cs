@@ -31,6 +31,13 @@ internal static class GpuViewTests
         ReorderedAllocationStarts();
         ReorderedAllocationStops();
         AmbiguousAllocation();
+        UnlinkedCompetingResource();
+        TrimmedCompetingResource();
+        ReorderedKernelResource();
+        ReorderedThunkResource();
+        ReorderedGlobalAllocation();
+        AllocationSizeAtUpdate();
+        ReusedSurfaceCount();
         OlderFiles();
         Cli();
         Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
@@ -513,6 +520,203 @@ internal static class GpuViewTests
         Equal("4096,null", Column(rows, "AllocationBytes"), "The allocation size, until another resource claims it");
     });
 
+    // Another resource with the texture's kernel handle claims it while alive even if it never links to the device
+    // allocation: its Stop arrives before its Start, so the index never saw it alive.
+    private static void UnlinkedCompetingResource() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Texture(13, 0x1100) with { TimestampQpc = 9000 },
+        Texture(12, 0x1100) with { TimestampQpc = 6000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 5500 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 }
+    ], path =>
+    {
+        Equal("0", Query(path, $"""
+            SELECT COUNT(*) FROM GraphicsLinks l JOIN GraphicsObjects g ON g.GraphicsObjectId = l.SourceId
+            WHERE g.Handle = '{H(0x1100)}'
+            """), "Links from the competing resource");
+        var (device, _) = Allocations(path);
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("8,9", Column(rows, "ObservationSeq"), "The updates");
+        Equal($"{device},null", Column(rows, "DeviceAllocationId"), "The device allocation, until another resource claims it");
+        Equal("4096,null", Column(rows, "AllocationBytes"), "The allocation size, until another resource claims it");
+    });
+
+    // A live buffer whose Start was trimmed, so its kernel handle is unknown, could claim the texture's: allocations
+    // wait for its Stop, or for a rundown that gives its handle.
+    private static void TrimmedCompetingResource()
+    {
+        foreach (var rundown in new[] { false, true })
+        {
+            var events = new List<ProfilerEvent> { With(Texture(6, 0x20), ("hKMResource", 0x2600UL)) };
+            events.AddRange(Enumerable.Range(0, 6000).Select(_ =>
+                new ProfilerEvent(0, 0, 1, 7, XamlProvider.Xaml, false, "Filler", 0, [new("Value", new string('x', 256))])));
+            events.AddRange([Texture(12, 0x1000), Allocation(33, 0x3000), Allocation(36, 0x4000), Surface(0x5000),
+                Binding(0x6000, 0x7000, 0x5000)]);
+            if (rundown)
+            {
+                events.Add(With(Texture(8, 0x20), ("hKMResource", 0UL)));
+            }
+
+            events.AddRange([Update(0x5000, 0x1000), Texture(7, 0x20), Update(0x5000, 0x1000)]);
+            WithRecording([.. events], path =>
+            {
+                Equal("1", Query(path, """
+                    SELECT COUNT(*) FROM GraphicsObjects g WHERE g.Kind = 'Buffer' AND g.Trimmed
+                        AND NOT EXISTS (SELECT 1 FROM GraphicsObjectEvents e
+                            WHERE e.GraphicsObjectId = g.GraphicsObjectId AND e.Role = 'Start')
+                    """), "Buffers whose Start was trimmed");
+                var (device, _) = Allocations(path);
+                var rows = Read(path, GpuView.ElementTextures);
+                var what = rundown ? "after a rundown gives the buffer's handle" : "until the buffer's Stop";
+                Equal(rundown ? $"{device},{device}" : $"null,{device}", Column(rows, "DeviceAllocationId"),
+                    $"The device allocation, {what}");
+                Equal(rundown ? "4096,4096" : "null,4096", Column(rows, "AllocationBytes"), $"The allocation size, {what}");
+            }, limitBytes: 1024 * 1024);
+        }
+    }
+
+    // The texture's later kernel handle arrives before an update that happened earlier, and the index links the texture
+    // to a device allocation with that handle; the update keeps the allocation with the handle it had then.
+    private static void ReorderedKernelResource() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        With(Texture(14, 0x1000), ("hKMResource", 0x2600UL)) with { TimestampQpc = 9000 },
+        With(Allocation(33, 0x3100), ("hVidMmGlobalAlloc", 0x3100UL), ("allocSize", 8192UL)) with { TimestampQpc = 6000 },
+        With(Allocation(36, 0x4100), ("hVidMmGlobalAlloc", 0x3100UL), ("hThunkResource", 0x2600UL)) with { TimestampQpc = 6500 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 }
+    ], path =>
+    {
+        var later = ObjectId(path, "DeviceAllocation", 0x4100);
+        Equal("1", Query(path, $"SELECT COUNT(*) FROM GraphicsLinks WHERE TargetId = {later} AND Kind = 'ResourceAllocation'"),
+            "Links to the later device allocation");
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal(ObjectId(path, "DeviceAllocation", 0x4000), Column(rows, "DeviceAllocationId"),
+            "The device allocation with the texture's kernel handle at the update");
+        Equal(ObjectId(path, "AdapterAllocation", 0x3000), Column(rows, "AdapterAllocationId"), "Its adapter allocation");
+        Equal("4096", Column(rows, "AllocationBytes"), "Its size");
+    });
+
+    // A rundown that happened earlier changes the device allocation's hThunkResource but arrives after a later one, so
+    // the index keeps its link to the texture; the update between the two drops the device allocation, whose
+    // hThunkResource then wasn't the texture's kernel handle.
+    private static void ReorderedThunkResource() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Allocation(38, 0x4000) with { TimestampQpc = 9000 },
+        With(Allocation(38, 0x4000), ("hThunkResource", 0x2700UL)) with { TimestampQpc = 6000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 }
+    ], path =>
+    {
+        Equal("1", Query(path, "SELECT COUNT(*) FROM GraphicsLinks WHERE Kind = 'ResourceAllocation' AND EndSeq IS NULL"),
+            "The open link to the device allocation");
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal("ObservedLifetime", Column(rows, "TextureResolution"), "The texture at the update");
+        Equal("null", Column(rows, "DeviceAllocationId"), "No device allocation with the texture's kernel handle then");
+        Equal("null", Column(rows, "AllocationBytes"), "No size");
+    });
+
+    // The device allocation's later global allocation arrives before an update that happened earlier, and the index
+    // links it to a second adapter allocation; the update keeps the adapter allocation it had then.
+    private static void ReorderedGlobalAllocation() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Allocation(33, 0x3000),
+        Allocation(36, 0x4000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        With(Allocation(38, 0x4000), ("hVidMmGlobalAlloc", 0x3100UL)) with { TimestampQpc = 9000 },
+        With(Allocation(33, 0x3100), ("hVidMmGlobalAlloc", 0x3100UL), ("allocSize", 8192UL)) with { TimestampQpc = 6000 },
+        Update(0x5000, 0x1000) with { TimestampQpc = 7000 }
+    ], path =>
+    {
+        var later = ObjectId(path, "AdapterAllocation", 0x3100);
+        Equal("1", Query(path, $"SELECT COUNT(*) FROM GraphicsLinks WHERE TargetId = {later} AND Kind = 'AllocationGlobal'"),
+            "Links to the later adapter allocation");
+        var rows = Read(path, GpuView.ElementTextures);
+        Equal(ObjectId(path, "DeviceAllocation", 0x4000), Column(rows, "DeviceAllocationId"), "The device allocation");
+        Equal(ObjectId(path, "AdapterAllocation", 0x3000), Column(rows, "AdapterAllocationId"),
+            "The adapter allocation with the device allocation's global handle at the update");
+        Equal("4096", Column(rows, "AllocationBytes"), "Its size");
+    });
+
+    // AllocationBytes is the adapter allocation's size at each update, from its latest Start or rundown then, also with
+    // a signed kernel handle, an unsigned global handle above long.MaxValue and a zero size. A negative size is skipped
+    // and one above long.MaxValue is capped. TextureElements adds each adapter allocation once, at the largest size an
+    // update saw.
+    private static void AllocationSizeAtUpdate()
+    {
+        const ulong global = ulong.MaxValue - 9;
+        const string capped = "9223372036854775807";
+        (ProfilerEvent[] Events, string Bytes, string Largest)[] cases =
+        [
+            ([Texture(12, 0x1000), Allocation(33, 0x3000), Allocation(36, 0x4000), With(Allocation(35, 0x3000), ("allocSize", 8192UL))],
+                "4096,8192", "8192"),
+            ([Texture(12, 0x1000), With(Allocation(33, 0x3000), ("allocSize", null)), Allocation(36, 0x4000),
+                With(Allocation(35, 0x3000), ("allocSize", 8192UL))], "null,8192", "8192"),
+            ([With(Texture(12, 0x1000), ("hKMResource", -1)), With(Allocation(33, 0x3000), ("hVidMmGlobalAlloc", global)),
+                With(Allocation(36, 0x4000), ("hVidMmGlobalAlloc", global), ("hThunkResource", (ulong)uint.MaxValue)),
+                With(Allocation(35, 0x3000), ("hVidMmGlobalAlloc", global), ("allocSize", 0UL))], "4096,0", "4096"),
+            ([Texture(12, 0x1000), Allocation(33, 0x3000), Allocation(36, 0x4000), With(Allocation(35, 0x3000), ("allocSize", -1L))],
+                "4096,4096", "4096"),
+            ([Texture(12, 0x1000), Allocation(33, 0x3000), Allocation(36, 0x4000),
+                With(Allocation(35, 0x3000), ("allocSize", ulong.MaxValue))], $"4096,{capped}", capped),
+        ];
+        foreach (var (events, bytes, largest) in cases)
+        {
+            WithRecording(
+            [
+                events[0],
+                events[1],
+                events[2],
+                Surface(0x5000),
+                Binding(0x6000, 0x7000, 0x5000),
+                Update(0x5000, 0x1000),
+                events[3],
+                Update(0x5000, 0x1000)
+            ], path =>
+            {
+                var (device, adapter) = Allocations(path);
+                var rows = Read(path, GpuView.ElementTextures);
+                Equal($"{device},{device}", Column(rows, "DeviceAllocationId"), $"The device allocations ({bytes})");
+                Equal($"{adapter},{adapter}", Column(rows, "AdapterAllocationId"), $"The adapter allocations ({bytes})");
+                Equal(bytes, Column(rows, "AllocationBytes"), "The allocation sizes at the updates");
+                var texture = Read(path, GpuView.TextureElements);
+                Equal("1", Column(texture, "AllocationCount"), $"The texture's adapter allocations ({bytes})");
+                Equal(largest, Column(texture, "AllocationBytes"), $"The texture's allocation size ({bytes})");
+            });
+        }
+    }
+
+    // TextureElements counts each generation of a reused surface pointer that showed the texture as a surface.
+    private static void ReusedSurfaceCount() => WithRecording(
+    [
+        Texture(12, 0x1000),
+        Surface(0x5000),
+        Binding(0x6000, 0x7000, 0x5000),
+        Update(0x5000, 0x1000),
+        Surface(0x5000),
+        Binding(0x6010, 0x7010, 0x5000),
+        Update(0x5000, 0x1000)
+    ], path =>
+    {
+        var rows = Read(path, GpuView.TextureElements);
+        Equal("2", Column(rows, "SurfaceCount"), "The surfaces that showed the texture");
+        Equal("2", Column(rows, "ElementCount"), "The elements that showed the texture");
+    });
+
     // A file written before the views (and before EventTypes.Launcher and SessionInfo.ProcessStartQpc) gets them as TEMP
     // views, without changing it.
     private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
@@ -622,14 +826,34 @@ internal static class GpuViewTests
             [new("hVidMmGlobalAlloc", 0x3000UL), new("hVidMmAlloc", allocation), new("pDxgAdapter", 0x3500UL),
                 new("hDevice", 0x4500UL), new("hThunkResource", 0x2500UL), new("allocSize", 4096UL)], EventId: id);
 
+    // Sets fields of an event; a null value removes the field.
+    private static ProfilerEvent With(ProfilerEvent e, params (string Name, object? Value)[] changes)
+    {
+        var fields = e.Fields.ToList();
+        foreach (var (name, value) in changes)
+        {
+            var index = fields.FindIndex(field => field.Name == name);
+            if (value is null)
+            {
+                fields.RemoveAt(index);
+            }
+            else
+            {
+                fields[index] = new(name, value);
+            }
+        }
+
+        return e with { Fields = fields };
+    }
+
     private static void WithRecording(ProfilerEvent[] events, Action<string> inspect,
-        SessionCoverage coverage = SessionCoverage.ProcessStart)
+        SessionCoverage coverage = SessionCoverage.ProcessStart, long limitBytes = SessionWriter.DefaultLimitBytes)
     {
         var directory = Directory.CreateTempSubdirectory("WinUIProfiler-Gpu-");
         try
         {
             var path = Path.Combine(directory.FullName, "session.sqlite");
-            using (var writer = SessionWriter.Create(path, new(1, "GpuTests", Created, 1000, 1, coverage)))
+            using (var writer = SessionWriter.Create(path, new(1, "GpuTests", Created, 1000, 1, coverage), limitBytes))
             {
                 for (var i = 0; i < events.Length; i++)
                 {
@@ -652,6 +876,9 @@ internal static class GpuViewTests
     private static (string Device, string Adapter) Allocations(string path) =>
         (Query(path, "SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = 'DeviceAllocation'"),
             Query(path, "SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = 'AdapterAllocation'"));
+
+    private static string ObjectId(string path, string kind, ulong handle) =>
+        Query(path, $"SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = '{kind}' AND Handle = '{H(handle)}'");
 
     private static int Index(GpuRows rows, string name)
     {

@@ -993,16 +993,25 @@ time. The views read the stored events, so they add no work to recording.
   Direct3D11 lifetime held the handle at the update, `AddressOnly` when none
   did and `AmbiguousLifetime` otherwise. Only `ObservedLifetime` rows have a
   `TextureGraphicsObjectId` and allocations. Allocations, like the texture,
-  are resolved at the update's QPC, with `Seq` breaking ties, so events that
-  arrive out of time order don't move them: each device allocation alive then
-  whose `GraphicsLinks` link to the texture held then, unless another live
-  resource's link to it also held, and its adapter allocation. They're null
-  when none was recorded or the link was ambiguous.
-- `AllocationBytes` is the texture's adapter allocation, shared by every
-  element linked to the texture: never add it up or divide it per element.
-  `TextureElements` counts each allocation once. It groups a texture without
-  a `TextureGraphicsObjectId` by its handle, which can stand for several
-  textures over time.
+  are resolved at the update's QPC, with `Seq` breaking ties, from each
+  object's latest start or rundown values then, so events that arrive out of
+  time order don't move them: each device allocation alive then whose
+  `GraphicsLinks` link to the texture held then, when its `hThunkResource`
+  was the texture's `hKMResource` and no other live buffer or texture had
+  that `hKMResource`, and its adapter allocation. They're null when none was
+  recorded, the handle was ambiguous, or a live resource whose history was
+  trimmed could have had it. The adapter allocation, and so
+  `AllocationBytes`, is also null unless exactly one was alive and linked to
+  the device allocation by `AllocationGlobal` then, with the link's
+  `hVidMmGlobalAlloc` and `pDxgAdapter` as both allocations' values then.
+- `AllocationBytes` is the adapter allocation's `allocSize` at the update,
+  from its latest start or rundown with a nonnegative one, and at most
+  2^63-1. It's shared by every element linked to the texture: never add it
+  up or divide it per element. `TextureElements` counts each allocation
+  once, at the largest size an update saw, and its `SurfaceCount` counts a
+  surface pointer again when a new surface reuses it. It groups a texture
+  without a `TextureGraphicsObjectId` by its handle, which can stand for
+  several textures over time.
 - Addresses are text, `0x` and 16 lowercase hex digits, exact for every
   64-bit pointer. `ElementId` is the core UI element pointer that `objects`
   shows, not its peer.

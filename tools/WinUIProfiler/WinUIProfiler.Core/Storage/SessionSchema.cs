@@ -714,6 +714,16 @@ internal static class SessionSchema
             ELSE f.atom END
         """;
 
+    // The value of field s (an integer slot of e's type) of e.Payload at full precision, as ExactField reads it, with an
+    // Int32 as the unsigned value GraphicsIndex stores: an hKMResource of -1 is the handle 0xffffffff.
+    private const string SlotValue = """
+        CASE WHEN typeof(e.Payload ->> s.At) = 'real'
+            THEN (CAST(substr(e.Payload -> s.At, 1, length(e.Payload -> s.At) - 9) AS INTEGER) - 18446744072) * 1000000000
+                + CAST(substr(e.Payload -> s.At, -9) AS INTEGER) - 1709551616
+            WHEN s.Type = 'Int32' AND e.Payload ->> s.At < 0 THEN (e.Payload ->> s.At) & 4294967295
+            ELSE e.Payload ->> s.At END
+        """;
+
     // The CTEs the GPU views share: each XamlProfiler event type's field positions, and every DCompSurfaceInit
     // numbered per surface pointer (InitIndex). Pointers are read with ExactField.
     private const string GpuEventFields = $"""
@@ -905,6 +915,8 @@ internal static class SessionSchema
         LEFT JOIN Inits i ON i.Surface = b.Surface AND i.InitIndex = b.Generation
         """;
 
+    // Allocations follow SessionFile.ReadTextureSnapshots, except that times are ordered by (QPC, Seq), a link whose
+    // start was trimmed still holds, and a device allocation keeps an adapter allocation only when exactly one qualifies.
     private const string ElementTexturesView = $"""
         CREATE VIEW ElementTextures AS
         -- The element/texture link: one row per ElementSurfaces binding, DCompSurfaceTextureObserved update of its surface
@@ -913,13 +925,16 @@ internal static class SessionSchema
         -- ObservationTiming is DuringBinding, or BeforeBinding for the surface's last update before the binding (the
         -- content it then showed). TextureResolution is ObservedLifetime when exactly one recorded Direct3D11 lifetime held
         -- the handle at the update (TextureGraphicsObjectId), AddressOnly when none did, AmbiguousLifetime otherwise.
-        -- Allocations are resolved at the update's QPC, with Seq breaking ties, as the texture is: each device allocation
-        -- alive then whose ResourceAllocation link to the texture held then, unless a link from another live resource
-        -- also held (an ambiguous bridge), and its adapter allocation, alive and linked to it by AllocationGlobal then,
-        -- when exactly one was. A link holds from the QPC of the event at its StartSeq (or from before the recording
-        -- kept, once trimmed) to that of the event at its EndSeq. Missing ones stay null. AllocationBytes is the adapter
-        -- allocation's size, shared by every element linked to the texture: never sum it per element. Updates are
-        -- recorded only at the XamlProfiler provider's verbose level.
+        -- Allocations are resolved at the update's QPC, with Seq breaking ties, as the texture is, from each object's
+        -- latest Start or rundown values then rather than the order its links arrived in: each device allocation alive
+        -- then whose ResourceAllocation link from the texture held then, when the texture's nonzero hKMResource equals the
+        -- link's handle and the allocation's hThunkResource, no other live buffer or texture had that hKMResource, and
+        -- every live one whose history was trimmed had a known hKMResource. Its adapter allocation is the one alive and
+        -- linked to it by AllocationGlobal then, with the link's hVidMmGlobalAlloc and pDxgAdapter on both ends, when
+        -- exactly one was. A link holds from the QPC of the event at its StartSeq (or from before the recording kept,
+        -- once trimmed) to that of the event at its EndSeq. Missing ones stay null. AllocationBytes is the adapter
+        -- allocation's allocSize then (at most 2^63-1), shared by every element linked to the texture: never sum it per
+        -- element. Updates are recorded only at the XamlProfiler provider's verbose level.
         WITH {GpuEventFields},
         Updates AS (
             SELECT e.Seq, e.Qpc, (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.SurfaceAt) AS Surface,
@@ -966,49 +981,122 @@ internal static class SessionSchema
                         AND (p.Qpc < b.StartQpc OR p.Qpc = b.StartQpc AND p.Seq < b.BindingSeq)
                     ORDER BY p.Qpc DESC, p.Seq DESC LIMIT 1)
                 AND o.InitSeq IS b.SurfaceInitSeq),
-        Claims AS MATERIALIZED (
-            -- Each resource whose ResourceAllocation link and lifetime held, at the update, a device allocation that the
-            -- texture ever linked to.
-            SELECT r.Seq AS ObservationSeq, k.TargetId AS DeviceAllocationId, k.SourceId AS ResourceId,
-                MAX(k.Trimmed OR c.Trimmed) AS Trimmed
-            FROM Resolved r
-            JOIN GraphicsLinks t ON t.SourceId = r.Texture AND t.Kind = 'ResourceAllocation'
-            JOIN GraphicsLinks k ON k.TargetId = t.TargetId AND k.Kind = 'ResourceAllocation'
-            JOIN GraphicsObjects c ON c.GraphicsObjectId = k.SourceId
-            LEFT JOIN Events ks ON ks.Seq = k.StartSeq
-            LEFT JOIN Events ke ON ke.Seq = k.EndSeq
-            WHERE r.Lifetimes = 1
-                AND (ks.Qpc IS NULL OR ks.Qpc < r.Qpc OR ks.Qpc = r.Qpc AND k.StartSeq <= r.Seq)
-                AND (k.EndSeq IS NULL OR r.Qpc < ke.Qpc OR r.Qpc = ke.Qpc AND r.Seq < k.EndSeq)
-                AND (COALESCE(c.StartQpc, c.KnownFromQpc) < r.Qpc OR COALESCE(c.StartQpc, c.KnownFromQpc) = r.Qpc
-                    AND COALESCE(c.StartSeq, c.KnownFromSeq) <= r.Seq)
-                AND (c.EndQpc IS NULL OR r.Qpc < c.EndQpc OR r.Qpc = c.EndQpc AND r.Seq < c.EndSeq)
-            GROUP BY r.Seq, k.TargetId, k.SourceId),
+        Slots AS MATERIALIZED (
+            -- Each Direct3D11 or DxgKrnl event type's integer hKMResource and allocation fields, by position. Other
+            -- providers' field names may not form valid JSON.
+            SELECT * FROM (
+                SELECT t.TypeId, n.value AS Name, n.key AS At,
+                    json_extract('["' || replace(t.FieldTypes, ',', '","') || '"]', '$[' || n.key || ']') AS Type
+                FROM EventTypes t, json_each('["' || replace(t.FieldNames, ',', '","') || '"]') n
+                WHERE t.Provider IN ('Direct3D11', 'DxgKrnl')
+                    AND n.value IN ('hKMResource', 'hThunkResource', 'hVidMmGlobalAlloc', 'pDxgAdapter', 'allocSize'))
+            WHERE Type IN ('Int32', 'UInt32', 'Int64', 'UInt64')),
+        Resources AS MATERIALIZED (
+            SELECT GraphicsObjectId AS Id, Trimmed, COALESCE(StartQpc, KnownFromQpc) AS FromQpc,
+                COALESCE(StartSeq, KnownFromSeq) AS FromSeq, EndQpc, EndSeq
+            FROM GraphicsObjects WHERE Kind IN ('Buffer', 'Texture1D', 'Texture2D', 'Texture3D')),
+        Kernel AS MATERIALIZED (
+            -- Each buffer or texture's hKMResource from each of its Starts and rundowns until the next, with its lifetime.
+            SELECT v.*, CASE WHEN v.Value <> 0 THEN printf('0x%016x', v.Value) END AS Hex,
+                LEAD(v.Qpc) OVER w AS NextQpc, LEAD(v.Seq) OVER w AS NextSeq, ROW_NUMBER() OVER w AS Revision
+            FROM (
+                SELECT r.Id, r.FromQpc, r.FromSeq, r.EndQpc, r.EndSeq, e.Qpc, e.Seq, {SlotValue} AS Value
+                FROM Resources r
+                JOIN GraphicsObjectEvents ge ON ge.GraphicsObjectId = r.Id AND ge.Role IN ('Start', 'Rundown')
+                JOIN Events e ON e.Seq = ge.Seq JOIN Slots s ON s.TypeId = e.TypeId AND s.Name = 'hKMResource') v
+            WINDOW w AS (PARTITION BY v.Id ORDER BY v.Qpc, v.Seq)),
+        Fields AS MATERIALIZED (
+            -- Each device and adapter allocation's allocation fields from each of its Starts and rundowns until the next.
+            SELECT v.*, CASE WHEN v.Value <> 0 THEN printf('0x%016x', v.Value) END AS Hex,
+                LEAD(v.Qpc) OVER w AS NextQpc, LEAD(v.Seq) OVER w AS NextSeq
+            FROM (
+                SELECT ge.GraphicsObjectId AS Id, s.Name, e.Qpc, e.Seq,
+                    CASE WHEN s.Name = 'allocSize' THEN CAST(e.Payload -> s.At AS INTEGER) ELSE {SlotValue} END AS Value
+                FROM GraphicsObjectEvents ge JOIN Events e ON e.Seq = ge.Seq
+                JOIN Slots s ON s.TypeId = e.TypeId AND s.Name <> 'hKMResource'
+                WHERE ge.Role IN ('Start', 'Rundown') AND ge.GraphicsObjectId IN (SELECT GraphicsObjectId FROM GraphicsObjects
+                        WHERE Kind IN ('DeviceAllocation', 'AdapterAllocation'))
+                    AND (s.Name <> 'allocSize' OR e.Payload -> s.At NOT LIKE '-%')) v
+            WINDOW w AS (PARTITION BY v.Id, v.Name ORDER BY v.Qpc, v.Seq)),
+        Keyed AS MATERIALIZED (
+            -- Each update of an observed texture whose hKMResource then was nonzero, with it.
+            SELECT r.Seq, r.Qpc, r.Texture, c.Value AS Km, c.Hex
+            FROM Resolved r JOIN Kernel c ON c.Id = r.Texture AND (c.Qpc, c.Seq) <= (r.Qpc, r.Seq)
+                AND (c.NextSeq IS NULL OR (r.Qpc, r.Seq) < (c.NextQpc, c.NextSeq))
+            WHERE r.Lifetimes = 1 AND c.Value <> 0),
+        Blind AS (
+            -- Each span in which a buffer or texture whose history was trimmed was alive without a known hKMResource.
+            SELECT * FROM (
+                SELECT r.FromQpc, r.FromSeq,
+                    CASE WHEN c.Seq IS NOT NULL AND (r.EndQpc IS NULL OR (c.Qpc, c.Seq) < (r.EndQpc, r.EndSeq))
+                        THEN c.Qpc ELSE r.EndQpc END AS ToQpc,
+                    CASE WHEN c.Seq IS NOT NULL AND (r.EndQpc IS NULL OR (c.Qpc, c.Seq) < (r.EndQpc, r.EndSeq))
+                        THEN c.Seq ELSE r.EndSeq END AS ToSeq
+                FROM Resources r LEFT JOIN Kernel c ON c.Id = r.Id AND c.Revision = 1
+                WHERE r.Trimmed)
+            WHERE ToSeq IS NULL OR (FromQpc, FromSeq) < (ToQpc, ToSeq)),
+        Sole AS MATERIALIZED (
+            -- The keyed updates outside every such span, where no unknown hKMResource could match the texture's, at which
+            -- no other live buffer or texture had it. The CASTs restore the INTEGER affinity that the UNION ALL loses, so
+            -- that later joins on Seq can use an automatic index.
+            SELECT CAST(k.Seq AS INTEGER) AS Seq, CAST(k.Qpc AS INTEGER) AS Qpc, k.Texture, k.Hex
+            FROM (
+                SELECT * FROM (
+                    SELECT *, SUM(Delta) OVER (ORDER BY Qpc, Seq, Kind ROWS UNBOUNDED PRECEDING) AS Unknown
+                    FROM (SELECT FromQpc AS Qpc, FromSeq AS Seq, 0 AS Kind, 1 AS Delta, NULL AS Texture, NULL AS Km,
+                            NULL AS Hex FROM Blind
+                        UNION ALL SELECT ToQpc, ToSeq, 0, -1, NULL, NULL, NULL FROM Blind WHERE ToSeq IS NOT NULL
+                        UNION ALL SELECT Qpc, Seq, 1, 0, Texture, Km, Hex FROM Keyed))
+                WHERE Kind = 1 AND Unknown = 0) k
+            JOIN Kernel c ON c.Value = k.Km AND (c.Qpc, c.Seq) <= (k.Qpc, k.Seq)
+                AND (c.NextSeq IS NULL OR (k.Qpc, k.Seq) < (c.NextQpc, c.NextSeq))
+                AND (c.FromQpc, c.FromSeq) <= (k.Qpc, k.Seq) AND (c.EndQpc IS NULL OR (k.Qpc, k.Seq) < (c.EndQpc, c.EndSeq))
+            GROUP BY k.Seq HAVING COUNT(DISTINCT c.Id) = 1),
         Devices AS MATERIALIZED (
-            -- The device allocations alive at the update that the texture alone claimed then.
-            SELECT m.ObservationSeq, m.DeviceAllocationId, MAX(m.Trimmed) OR MAX(d.Trimmed) AS Trimmed
-            FROM Claims m JOIN Resolved r ON r.Seq = m.ObservationSeq
-            JOIN GraphicsObjects d ON d.GraphicsObjectId = m.DeviceAllocationId AND d.Kind = 'DeviceAllocation'
-            WHERE (COALESCE(d.StartQpc, d.KnownFromQpc) < r.Qpc OR COALESCE(d.StartQpc, d.KnownFromQpc) = r.Qpc
-                    AND COALESCE(d.StartSeq, d.KnownFromSeq) <= r.Seq)
-                AND (d.EndQpc IS NULL OR r.Qpc < d.EndQpc OR r.Qpc = d.EndQpc AND r.Seq < d.EndSeq)
-            GROUP BY m.ObservationSeq, m.DeviceAllocationId
-            HAVING COUNT(*) = 1 AND MIN(m.ResourceId) = MIN(r.Texture)),
-        Globals AS MATERIALIZED (
-            -- Each of those device allocations' adapter allocation, when exactly one was alive and linked at the update.
-            SELECT v.ObservationSeq, v.DeviceAllocationId, MIN(k.TargetId) AS AdapterAllocationId, MIN(k.Qualifier) AS Adapter,
-                MAX(k.Trimmed OR a.Trimmed) AS Trimmed
-            FROM Devices v JOIN Resolved r ON r.Seq = v.ObservationSeq
-            JOIN GraphicsLinks k ON k.SourceId = v.DeviceAllocationId AND k.Kind = 'AllocationGlobal'
-            JOIN GraphicsObjects a ON a.GraphicsObjectId = k.TargetId AND a.Kind = 'AdapterAllocation'
+            -- The device allocations alive at the update whose link from the texture held then, with the texture's
+            -- hKMResource as their hThunkResource then, and their hVidMmGlobalAlloc and pDxgAdapter then.
+            SELECT u.Seq, u.Qpc, k.TargetId AS DeviceAllocationId, MAX(k.Trimmed OR d.Trimmed OR t.Trimmed) AS Trimmed,
+                MAX(fg.Hex) AS GlobalHandle, MAX(fa.Hex) AS AdapterHandle
+            FROM Sole u JOIN GraphicsObjects t ON t.GraphicsObjectId = u.Texture
+            JOIN GraphicsLinks k ON k.SourceId = u.Texture AND k.Kind = 'ResourceAllocation' AND k.Handle = u.Hex
+            JOIN GraphicsObjects d ON d.GraphicsObjectId = k.TargetId AND d.Kind = 'DeviceAllocation'
+            JOIN Fields ft ON ft.Id = k.TargetId AND ft.Name = 'hThunkResource' AND ft.Hex = u.Hex
+                AND (ft.Qpc, ft.Seq) <= (u.Qpc, u.Seq) AND (ft.NextSeq IS NULL OR (u.Qpc, u.Seq) < (ft.NextQpc, ft.NextSeq))
+            LEFT JOIN Fields fg ON fg.Id = k.TargetId AND fg.Name = 'hVidMmGlobalAlloc'
+                AND (fg.Qpc, fg.Seq) <= (u.Qpc, u.Seq) AND (fg.NextSeq IS NULL OR (u.Qpc, u.Seq) < (fg.NextQpc, fg.NextSeq))
+            LEFT JOIN Fields fa ON fa.Id = k.TargetId AND fa.Name = 'pDxgAdapter'
+                AND (fa.Qpc, fa.Seq) <= (u.Qpc, u.Seq) AND (fa.NextSeq IS NULL OR (u.Qpc, u.Seq) < (fa.NextQpc, fa.NextSeq))
             LEFT JOIN Events ks ON ks.Seq = k.StartSeq
             LEFT JOIN Events ke ON ke.Seq = k.EndSeq
-            WHERE (ks.Qpc IS NULL OR ks.Qpc < r.Qpc OR ks.Qpc = r.Qpc AND k.StartSeq <= r.Seq)
-                AND (k.EndSeq IS NULL OR r.Qpc < ke.Qpc OR r.Qpc = ke.Qpc AND r.Seq < k.EndSeq)
-                AND (COALESCE(a.StartQpc, a.KnownFromQpc) < r.Qpc OR COALESCE(a.StartQpc, a.KnownFromQpc) = r.Qpc
-                    AND COALESCE(a.StartSeq, a.KnownFromSeq) <= r.Seq)
-                AND (a.EndQpc IS NULL OR r.Qpc < a.EndQpc OR r.Qpc = a.EndQpc AND r.Seq < a.EndSeq)
-            GROUP BY v.ObservationSeq, v.DeviceAllocationId
+            WHERE (ks.Qpc IS NULL OR (ks.Qpc, k.StartSeq) <= (u.Qpc, u.Seq))
+                AND (k.EndSeq IS NULL OR (u.Qpc, u.Seq) < (ke.Qpc, k.EndSeq))
+                AND (COALESCE(d.StartQpc, d.KnownFromQpc), COALESCE(d.StartSeq, d.KnownFromSeq)) <= (u.Qpc, u.Seq)
+                AND (d.EndQpc IS NULL OR (u.Qpc, u.Seq) < (d.EndQpc, d.EndSeq))
+            GROUP BY u.Seq, k.TargetId),
+        Globals AS MATERIALIZED (
+            -- Each one's adapter allocation, when exactly one alive then was linked to it by AllocationGlobal then, with
+            -- the link's hVidMmGlobalAlloc and pDxgAdapter on both, and its allocSize then. The CROSS JOINs fix the
+            -- order to device allocation, link, adapter allocation; the planner otherwise starts from every
+            -- adapter allocation or field revision, which is quadratic in the number of allocations.
+            SELECT v.Seq, v.DeviceAllocationId, MIN(k.TargetId) AS AdapterAllocationId, MIN(k.Qualifier) AS Adapter,
+                MIN(fs.Value) AS Bytes, MAX(k.Trimmed OR a.Trimmed) AS Trimmed
+            FROM Devices v
+            CROSS JOIN GraphicsLinks k ON k.SourceId = v.DeviceAllocationId AND k.Kind = 'AllocationGlobal'
+                AND k.Handle = v.GlobalHandle AND k.Qualifier = v.AdapterHandle
+            CROSS JOIN GraphicsObjects a ON a.GraphicsObjectId = k.TargetId AND a.Kind = 'AdapterAllocation'
+            CROSS JOIN Fields fg ON fg.Id = k.TargetId AND fg.Name = 'hVidMmGlobalAlloc' AND fg.Hex = k.Handle
+                AND (fg.Qpc, fg.Seq) <= (v.Qpc, v.Seq) AND (fg.NextSeq IS NULL OR (v.Qpc, v.Seq) < (fg.NextQpc, fg.NextSeq))
+            CROSS JOIN Fields fa ON fa.Id = k.TargetId AND fa.Name = 'pDxgAdapter' AND fa.Hex = k.Qualifier
+                AND (fa.Qpc, fa.Seq) <= (v.Qpc, v.Seq) AND (fa.NextSeq IS NULL OR (v.Qpc, v.Seq) < (fa.NextQpc, fa.NextSeq))
+            LEFT JOIN Fields fs ON fs.Id = k.TargetId AND fs.Name = 'allocSize'
+                AND (fs.Qpc, fs.Seq) <= (v.Qpc, v.Seq) AND (fs.NextSeq IS NULL OR (v.Qpc, v.Seq) < (fs.NextQpc, fs.NextSeq))
+            LEFT JOIN Events ks ON ks.Seq = k.StartSeq
+            LEFT JOIN Events ke ON ke.Seq = k.EndSeq
+            WHERE (ks.Qpc IS NULL OR (ks.Qpc, k.StartSeq) <= (v.Qpc, v.Seq))
+                AND (k.EndSeq IS NULL OR (v.Qpc, v.Seq) < (ke.Qpc, k.EndSeq))
+                AND (COALESCE(a.StartQpc, a.KnownFromQpc), COALESCE(a.StartSeq, a.KnownFromSeq)) <= (v.Qpc, v.Seq)
+                AND (a.EndQpc IS NULL OR (v.Qpc, v.Seq) < (a.EndQpc, a.EndSeq))
+            GROUP BY v.Seq, v.DeviceAllocationId
             HAVING COUNT(DISTINCT k.TargetId) = 1)
         SELECT b.BindingSeq, b.ElementState, b.ElementObjectId, b.ElementId, b.ElementType, b.ElementName, b.PeerHandle,
             b.CompNodeId, b.VisualObjectId, b.VisualId, b.VisualType, b.Role, b.SurfaceId, b.SurfaceInitSeq,
@@ -1019,21 +1107,21 @@ internal static class SessionSchema
             CASE WHEN r.Lifetimes = 1 AND r.Texture IS NOT NULL THEN 'ObservedLifetime' WHEN r.Lifetimes = 0 THEN 'AddressOnly'
                 ELSE 'AmbiguousLifetime' END AS TextureResolution,
             r.Width, r.Height, r.MipLevels, r.ArraySize, r.Format, r.SampleCount, r.OffsetX, r.OffsetY,
-            v.DeviceAllocationId, g.AdapterAllocationId, g.Adapter, CAST(ga.SizeBytes AS INTEGER) AS AllocationBytes,
+            v.DeviceAllocationId, g.AdapterAllocationId, g.Adapter, g.Bytes AS AllocationBytes,
             v.Trimmed OR COALESCE(g.Trimmed, 0) AS AllocationTrimmed, s.LostByEtw, s.DroppedByProfiler, s.CompleteFromSeq
         FROM Linked l JOIN Bindings b ON b.BindingSeq = l.BindingSeq JOIN Resolved r ON r.Seq = l.ObservationSeq
         CROSS JOIN SessionInfo s
-        LEFT JOIN Devices v ON v.ObservationSeq = r.Seq
-        LEFT JOIN Globals g ON g.ObservationSeq = v.ObservationSeq AND g.DeviceAllocationId = v.DeviceAllocationId
-        LEFT JOIN GraphicsObjects ga ON ga.GraphicsObjectId = g.AdapterAllocationId
+        LEFT JOIN Devices v ON v.Seq = r.Seq
+        LEFT JOIN Globals g ON g.Seq = v.Seq AND g.DeviceAllocationId = v.DeviceAllocationId
         """;
 
     private const string TextureElementsView = """
         CREATE VIEW TextureElements AS
         -- One row per texture that ElementTextures links to elements, with the distinct elements whose surfaces showed it:
         -- a shared texture, such as an atlas, has several. A texture without TextureGraphicsObjectId is grouped by its
-        -- handle, which can stand for several textures over time. AllocationBytes adds each distinct adapter allocation
-        -- once: the elements share that memory, so never sum or divide it per element.
+        -- handle, which can stand for several textures over time. SurfaceCount counts surface generations: a surface
+        -- pointer reused by a new surface counts again. AllocationBytes adds each distinct adapter allocation once, at the
+        -- largest size an update saw: the elements share that memory, so never sum or divide it per element.
         WITH Links AS MATERIALIZED (SELECT * FROM ElementTextures),
         PerElement AS (
             SELECT TextureGraphicsObjectId, TextureHandle, ElementObjectId,
@@ -1048,12 +1136,14 @@ internal static class SessionSchema
             FROM PerElement GROUP BY TextureGraphicsObjectId, TextureHandle),
         Memory AS MATERIALIZED (
             SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS AllocationCount, SUM(AllocationBytes) AS AllocationBytes
-            FROM (SELECT DISTINCT TextureGraphicsObjectId, TextureHandle, AdapterAllocationId, AllocationBytes
-                FROM Links WHERE AdapterAllocationId IS NOT NULL)
+            FROM (SELECT TextureGraphicsObjectId, TextureHandle, AdapterAllocationId, MAX(AllocationBytes) AS AllocationBytes
+                FROM Links WHERE AdapterAllocationId IS NOT NULL
+                GROUP BY TextureGraphicsObjectId, TextureHandle, AdapterAllocationId)
             GROUP BY TextureGraphicsObjectId, TextureHandle),
         Textures AS (
             SELECT TextureGraphicsObjectId, TextureHandle, group_concat(DISTINCT TextureResolution) AS TextureResolution,
-                MAX(Width) AS Width, MAX(Height) AS Height, MAX(Format) AS Format, COUNT(DISTINCT SurfaceId) AS SurfaceCount,
+                MAX(Width) AS Width, MAX(Height) AS Height, MAX(Format) AS Format,
+                COUNT(DISTINCT json_array(SurfaceId, SurfaceInitSeq)) AS SurfaceCount,
                 COUNT(DISTINCT BindingSeq) AS BindingCount, COUNT(DISTINCT ObservationSeq) AS ObservationCount,
                 MIN(ObservationMs) AS FirstObservationMs, MAX(ObservationMs) AS LastObservationMs
             FROM Links GROUP BY TextureGraphicsObjectId, TextureHandle)

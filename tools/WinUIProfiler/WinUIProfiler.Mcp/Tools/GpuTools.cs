@@ -35,9 +35,9 @@ internal static class GpuTools
         "started and ended and why, the element (never inferred: ElementState says whether the event reported one), its " +
         "peer and composition node, the visual, its role, and the surface's DCompSurfaceInit. \"TextureElements\": one row " +
         "per texture, with the distinct elements that showed it (a shared texture, such as an atlas, has several) and " +
-        "its allocations' bytes, each allocation counted once. A texture's AllocationBytes is shared by all its elements: " +
-        "never add it up per element. Addresses (ElementId, PeerHandle, CompNodeId, VisualId, SurfaceId, TextureHandle) " +
-        "are 0x and 16 lowercase hex digits; times are in ms (see the session's timeBase).")]
+        "its allocations' bytes, each allocation counted once, at its largest size. A texture's AllocationBytes is shared " +
+        "by all its elements: never add it up per element. Addresses (ElementId, PeerHandle, CompNodeId, VisualId, " +
+        "SurfaceId, TextureHandle) are 0x and 16 lowercase hex digits; times are in ms (see the session's timeBase).")]
     public static Task<object> Gpu(
         [Description("\"ElementTextures\" (the default), \"ElementSurfaces\" or \"TextureElements\".")] string? view = null,
         [Description(SessionCatalog.SessionPathDescription)] string? sessionPath = null,
@@ -163,8 +163,9 @@ internal static class GpuTools
 
         if (result.View != GpuView.ElementSurfaces)
         {
-            notes.Add("AllocationBytes is the size of the texture's adapter allocation, which every element linked to the " +
-                "texture shares (such as an atlas): never add it up per element. TextureElements counts each allocation once.");
+            notes.Add("AllocationBytes is the size of the texture's adapter allocation at the update, which every element " +
+                "linked to the texture shares (such as an atlas): never add it up per element. TextureElements counts each " +
+                "allocation once, at its largest size.");
         }
 
         if (result.Total == 0 && !filtered)
