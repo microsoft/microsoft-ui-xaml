@@ -59,6 +59,7 @@ enum TableViewSortCycle
 [webhosthidden]
 interface ITableViewSortComparer
 {
+    // Returns the ascending order as a consistent total order; only the sign is used, and the control flips it for Descending.
     Int32 Compare(Object left, Object right);
 };
 
