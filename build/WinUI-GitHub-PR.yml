@@ -165,7 +165,8 @@ extends:
                   }
                   $build = Invoke-RestMethod -Headers $headers -Uri "$base/$($phase.Id)?api-version=7.1"
                   if ($build.definition.id -ne [int]$env:SYSTEM_DEFINITIONID -or
-                      $build.repository.name -ne 'microsoft/microsoft-ui-xaml' -or
+                      $build.repository.type -ne 'GitHub' -or
+                      $build.repository.id -ne 'microsoft/microsoft-ui-xaml' -or
                       $build.sourceVersion -ne $phase.Sha)
                   {
                     throw "The $($phase.Name) payload does not match the requested repository, pipeline and source SHA."
