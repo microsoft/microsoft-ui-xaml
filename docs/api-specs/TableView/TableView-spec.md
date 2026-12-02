@@ -628,7 +628,10 @@ Template parts:
 | `PART_EmptyStatePresenter` | `ContentControl` | Optional presenter for `EmptyTemplate`. |
 
 The default table template's `PART_HeaderGridLine` paints an always-present bottom rule with
-`TabularSurfaceHeaderSeparatorBrush`. The overlay does not consume header layout space.
+`TabularSurfaceHeaderSeparatorBrush` in a separate, always-reserved 1px strip below the header
+content, matching body rows and section headers. The content retains its density-specific
+24/32/40px minimum height and text padding; the separator adds to the total header-band height.
+The strip remains reserved when the rule is hidden or transparent.
 
 Scrolling is structural rather than a named part. The header scroller and the body scroller are the nearest `ScrollViewer` ancestors of `PART_HeaderHost` / `PART_RowsRepeater` **inside the template**; their names are not looked up. The search stops at the `TableView`, so a template that omits them never latches onto a `ScrollViewer` in the app's own tree. The header scroller is horizontal-only and kept in sync with the body. The body scroller supplies the viewport for `*` column widths, the offset for frozen-column pinning, and the target of keyboard paging and scroll-into-view; without it, `*` columns keep their provisional width, frozen columns are not pinned, and the header is not scroll-synced. The default template supplies both, named `PART_HeaderScroller` and `PART_BodyScroller` for readability only.
 

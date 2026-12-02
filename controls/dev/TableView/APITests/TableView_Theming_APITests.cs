@@ -863,7 +863,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             if (headerRow != null)
                             {
                                 Verify.AreEqual(new Thickness(0, 0, 0, 1), headerRow.BorderThickness,
-                                    $"The header bottom rule is a 1px overlay ({context}).");
+                                    $"The header bottom rule is 1px ({context}).");
                                 Verify.AreEqual(separatorColor, (headerRow.BorderBrush as SolidColorBrush)?.Color ?? default,
                                     $"The header bottom rule remains visible ({context}).");
                             }
@@ -886,6 +886,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 RunOnUIThread.Execute(() => ClearApplicationResource("TabularSurfaceHeaderSeparatorBrush"));
+            }
+        }
+
+        [TestMethod]
+        public void VerifyHeaderSeparatorStaysOutsideContent()
+        {
+            foreach (var density in DensityCases)
+            foreach (var rounding in new[] { true, false })
+            foreach (var tall in new[] { false, true })
+            {
+                TableView table = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    table = CreateThemingTable();
+                    table.Density = density.Density;
+                    table.UseLayoutRounding = rounding;
+                    table.IsTextScaleFactorEnabled = false;
+                    LoadContent(table);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    if (tall)
+                    {
+                        RequireColumnHeader(table, 0).Content = new Border { MinHeight = 64 };
+                    }
+                });
+                SettleLayout(table);
+
+                double bandHeight = 0;
+                Rect contentBounds = default;
+                foreach (var lines in new[] { TableViewGridLinesVisibility.All, TableViewGridLinesVisibility.None })
+                foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        table.GridLinesVisibility = lines;
+                        ((Border)table.FindVisualChildByName("PART_HeaderGridLine")).Visibility = visibility;
+                    });
+                    SettleLayout(table);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var band = (FrameworkElement)table.FindVisualChildByName("PART_HeaderRow");
+                        var header = GetHeaderCell(table, 0);
+                        var presenter = GetHeaderPresenter(table, 0);
+                        var line = (Border)table.FindVisualChildByName("PART_HeaderGridLine");
+                        var currentBounds = presenter.TransformToVisual(band).TransformBounds(
+                            new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                        var context = $"{density.Density}, rounding={rounding}, tall={tall}, {lines}, {visibility}";
+                        if (lines == TableViewGridLinesVisibility.All && visibility == Visibility.Visible)
+                        {
+                            bandHeight = band.ActualHeight;
+                            contentBounds = currentBounds;
+                        }
+                        Verify.AreEqual(bandHeight, band.ActualHeight,
+                            $"Hiding the rule must not change header-band height: {context}");
+                        Verify.AreEqual(contentBounds, currentBounds,
+                            $"Hiding the rule must not reposition header content: {context}");
+                        var scale = table.XamlRoot.RasterizationScale;
+                        var stripHeight = rounding ? Math.Floor(scale + 0.5) / scale : 1.0;
+                        Verify.IsLessThanOrEqual(Math.Abs(band.ActualHeight - header.ActualHeight - stripHeight), 0.001,
+                            $"The separator strip must be additional to the content slot: {context}");
+                        if (!tall)
+                        {
+                            Verify.AreEqual(density.RowMinHeight, header.ActualHeight,
+                                $"The separator must not reduce the density's content minimum: {context}");
+                        }
+                        else
+                        {
+                            Verify.IsGreaterThanOrEqual(header.ActualHeight, 64.0,
+                                $"Custom header content must grow without overlapping the separator: {context}");
+                        }
+                        if (visibility == Visibility.Visible)
+                        {
+                            var headerBottom = header.TransformToVisual(band).TransformPoint(new Point()).Y + header.ActualHeight;
+                            var lineTop = line.TransformToVisual(band).TransformPoint(new Point()).Y;
+                            Verify.IsLessThanOrEqual(Math.Abs(lineTop - headerBottom), 0.001,
+                                $"The separator must start below the full header content slot: {context}");
+                        }
+                    });
+                }
             }
         }
 
@@ -3799,8 +3880,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             double interiorBottom;
                             if (target == header)
                             {
-                                interiorBottom = header.ActualHeight -
-                                    ((Border)table.FindVisualChildByName("PART_HeaderGridLine")).BorderThickness.Bottom;
+                                interiorBottom = header.ActualHeight;
                                 Verify.AreEqual(density.TextPadding, GetHeaderPresenter(table, 0).Padding);
                             }
                             else

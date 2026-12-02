@@ -40,6 +40,10 @@
                                     Grid.Row="0"
                                     Background="{ThemeResource TabularSurfaceHeaderBackgroundBrush}">
                                 <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="1" />
+                                    </Grid.RowDefinitions>
                                     <ScrollViewer x:Name="PART_HeaderScroller"
                                                   HorizontalScrollMode="Disabled"
                                                   VerticalScrollMode="Disabled"
@@ -52,6 +56,7 @@
                                                                       HorizontalAlignment="Left" />
                                     </ScrollViewer>
                                     <Border x:Name="PART_HeaderGridLine"
+                                            Grid.Row="1"
                                             BorderBrush="{ThemeResource TabularSurfaceHeaderSeparatorBrush}"
                                             BorderThickness="0,0,0,1"
                                             IsHitTestVisible="False"
