@@ -814,6 +814,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies removing the current item, the only item of a group, moves the currency to the item now at its place (WPF: MoveCurrencyOffDeletedElement), not back to the removed item: the group goes after the item left it.")]
+        public void VerifyRemovingLastItemOfCurrentGroupMovesCurrency()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new ObservableCollection<EngineRow>
+                {
+                    new EngineRow(1, "A1", 1, "X"), new EngineRow(2, "B1", 2, "Y"), new EngineRow(3, "C1", 3, "Z"), new EngineRow(4, "C2", 4, "Z"),
+                };
+                var cvs = new CollectionViewSource { Source = rows };
+                var team = new PropertyGroupDescription("Team");
+                team.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                cvs.GroupDescriptions.Add(team);
+                var view = cvs.View;
+                Verify.IsTrue(view.MoveCurrentToPosition(1));
+                Verify.AreEqual("B1", ((EngineRow)view.CurrentItem).Name, "Precondition.");
+
+                rows.RemoveAt(1);
+                Verify.AreEqual("A1 C1 C2", EngineNames(view));
+                Verify.AreEqual(2, view.CollectionGroups.Count, "The emptied group is removed.");
+                Verify.AreEqual("C1", ((EngineRow)view.CurrentItem).Name, "The currency is on the item now at the removed item's place.");
+                Verify.AreEqual(1, view.CurrentPosition);
+            });
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {

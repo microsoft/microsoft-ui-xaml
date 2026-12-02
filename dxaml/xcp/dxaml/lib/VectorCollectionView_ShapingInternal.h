@@ -3193,29 +3193,16 @@ namespace DirectUI::ShapingEngine
         return S_OK;
     }
 
-    // An item leaves its group (WPF: RemoveFromSubgroups); the groups it was the last item of go with it.
+    // An item leaves its group (WPF: RemoveFromSubgroups); the groups it was the last item of go with it, after it
+    // left them (as in WPF), so a handler of either change reads a tree and a flat view that agree.
     inline _Check_return_ HRESULT ApplyGroupedRemoval(_In_ CollectionViewGroupRoot* pRoot, _Inout_ SortState& sort, _In_ CollectionViewGroupInternal* pGroup, UINT position)
     {
         auto removeLeaf = [](CollectionViewGroupInternal* pAncestor, UINT index) { return pAncestor->RemoveLeaf(index); };
         // Explicit groups stay when they empty (WPF: EmptyGroupRemover skips them); their non-explicit ancestors go.
-        CollectionViewGroupInternal* pEmptied = FindGroupEmptiedByRemoval(pGroup);
+        ctl::ComPtr<CollectionViewGroupInternal> spEmptied = FindGroupEmptiedByRemoval(pGroup);
 
         pRoot->SetLeafGroup(pGroup->SourceIndices()[position], nullptr);
         sort.keys.Free(pGroup->KeySlots()[position]);
-
-        if (pEmptied)
-        {
-            auto pParent = pEmptied->GetParentNoRef();
-            const UINT offset = pParent->IsRoot() ? 0 : pParent->LeafCountBefore(pEmptied);
-            const UINT index = pParent->IndexOfSubgroup(pEmptied);
-            IFC_RETURN(pParent->RemoveSubgroup(index));
-            if (!pParent->IsRoot())
-            {
-                IFC_RETURN(pParent->RemoveLeaf(offset));
-                IFC_RETURN(ChangeAncestorLeaves(pParent, offset, removeLeaf));
-            }
-            return S_OK;
-        }
 
         auto& sourceIndices = pGroup->SourceIndices();
         auto& slots = pGroup->KeySlots();
@@ -3223,6 +3210,12 @@ namespace DirectUI::ShapingEngine
         slots.erase(slots.begin() + position);
         IFC_RETURN(pGroup->RemoveLeaf(position));
         IFC_RETURN(ChangeAncestorLeaves(pGroup, position, removeLeaf));
+
+        if (spEmptied)
+        {
+            auto pParent = spEmptied->GetParentNoRef();
+            IFC_RETURN(pParent->RemoveSubgroup(pParent->IndexOfSubgroup(spEmptied.Get())));
+        }
         return S_OK;
     }
 
