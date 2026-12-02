@@ -2071,7 +2071,7 @@ void TableView::RefreshRealizedRowsAfterGroupExpansion()
 void TableView::AdoptItemsSource()
 {
     namespace data = winrt::Microsoft::UI::Xaml::Data;
-    ++m_itemsSourceAdoption;
+    const uint64_t adoption = ++m_itemsSourceAdoption;
     auto const itemsSource = ItemsSource();
 
     // Every source is shown through a view, as WPF's ItemsControl shows every ItemsSource through one:
@@ -2103,6 +2103,12 @@ void TableView::AdoptItemsSource()
     {
         flattener = std::make_shared<TableViewRowFlattener>(view);
         flattener->Start();
+    }
+
+    // App code above (the collection, the view's getters) set ItemsSource again: that adoption is complete and current.
+    if (adoption != m_itemsSourceAdoption)
+    {
+        return;
     }
 
     if (auto const previous = std::exchange(m_rowFlattener, flattener))
@@ -2142,7 +2148,12 @@ void TableView::AdoptItemsSource()
     if (auto const shaping = view.try_as<data::ICollectionViewShaping>())
     {
         m_collectionViewShaping = shaping;
-        m_collectionViewSortChangedRevoker = shaping.SortDescriptions().VectorChanged(winrt::auto_revoke,
+        auto const sortDescriptions = shaping.SortDescriptions();
+        if (adoption != m_itemsSourceAdoption)
+        {
+            return;
+        }
+        m_collectionViewSortChangedRevoker = sortDescriptions.VectorChanged(winrt::auto_revoke,
             [weakThis](auto const&, auto const&)
             {
                 if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())

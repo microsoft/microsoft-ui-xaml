@@ -265,6 +265,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an ItemsSource set by the new view's group getter while TableView adopts that view wins: the rows show the source set last.")]
+        public void VerifyItemsSourceSetWhileAdoptingAViewWins()
+        {
+            TableView tableView = null;
+            var replacement = new ObservableCollection<ShapedPerson> { new ShapedPerson("Zoe", "Designer", "Studio") };
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateBindingTable(new ObservableCollection<ShapedPerson>(MakeShapedPeople()));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                var reentered = false;
+                var group = new HookedAppViewGroup("All", people);
+                group.OnGroupItemsRead = () =>
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        tableView.ItemsSource = replacement;
+                    }
+                };
+                var groups = new AppObservableVector<object>();
+                groups.Add(group);
+                tableView.ItemsSource = new AppCollectionView(people, groups);
+                Verify.IsTrue(reentered, "Precondition: ItemsSource was set while the view was adopted.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(replacement, tableView.ItemsSource, "The source set last stays the ItemsSource.");
+                VerifyRowItems(tableView, replacement.ToList(), "the rows are the source set last");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {
