@@ -782,6 +782,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CurrentChanging handler that throws while a Filter change recomputes the view does not stop it: the view is recomputed, its Reset is raised, the currency is on an item, and the exception reaches the caller.")]
+        public void VerifyThrowingCurrentChangingDuringRecompute()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending)); // Ada Bo Eve Kai Lin
+                var view = cvs.View;
+                Verify.IsTrue(view.MoveCurrentToPosition(1), "Precondition: Bo is current.");
+                var resets = 0;
+                view.VectorChanged += (sender, args) => resets += args.CollectionChange == CollectionChange.Reset ? 1 : 0;
+                var isArmed = true;
+                view.CurrentChanging += (sender, args) =>
+                {
+                    if (isArmed)
+                    {
+                        isArmed = false;
+                        throw new InvalidOperationException("CurrentChanging failed.");
+                    }
+                };
+
+                Verify.AreNotEqual("no exception", ThrownTypeName(() => ((ICollectionViewShaping)view).Filter = item => ((EngineRow)item).Score >= 20),
+                    "The handler's exception reaches the caller.");
+                Verify.IsFalse(isArmed, "Precondition: the handler threw.");
+                Verify.AreEqual("Bo Eve Kai Lin", EngineNames(view), "The view was recomputed.");
+                Verify.AreEqual(1, resets, "Its Reset was raised.");
+                Verify.AreEqual("Bo", ((EngineRow)view.CurrentItem).Name, "The currency followed its item.");
+                Verify.AreEqual(0, view.CurrentPosition);
+            });
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {
