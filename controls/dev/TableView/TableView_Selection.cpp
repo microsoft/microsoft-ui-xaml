@@ -741,11 +741,7 @@ void TableView::OnSelectionItemsSourceCollectionChanged(
         m_resetSelectionRestorePending = false;
         DrainPendingSelection();
         m_isRestoringSelection = false;
-
-        m_lastPublishedIndex = SelectedIndexInternal();
-        RestampAllRealizedRowSelection(m_lastPublishedIndex);
-        PushSelectionProperties();
-        RaiseSelectionChanged(SelectedItemInternal());
+        PublishRestoredSelection();
         return;
     }
 
@@ -769,11 +765,23 @@ void TableView::FinishMoveSelectionRestore()
     // live view moved stays selected without a SelectionChanged.
     DrainPendingSelection();
     m_isRestoringSelection = false;
+    PublishRestoredSelection();
+}
 
+void TableView::PublishRestoredSelection()
+{
     m_lastPublishedIndex = SelectedIndexInternal();
     RestampAllRealizedRowSelection(m_lastPublishedIndex);
     PushSelectionProperties();
-    RaiseSelectionChanged(SelectedItemInternal());
+
+    // The restore suppressed the model's own UIA events; announce only a real change of item, so a
+    // row that merely moved stays silent.
+    auto const item = SelectedItemInternal();
+    if (!SameInspectableIdentity(m_lastRaisedSelectedItem.get(), item))
+    {
+        RaiseSelectionAutomationEvents(nullptr, nullptr, FindRealizedRowForIndex(m_lastPublishedIndex), UnwrapDataItem(item));
+    }
+    RaiseSelectionChanged(item);
 }
 
 // A deleted item has left the view's source collection; an item the view only moved or filtered out has not.

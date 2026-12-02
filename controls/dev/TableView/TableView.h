@@ -749,6 +749,8 @@ private:
     bool m_moveSelectionRestorePending{ false };
     bool IsItemInViewSource(winrt::IInspectable const& item) const;
     void FinishMoveSelectionRestore();
+    // Publishes the outcome of a suppressed restore once: properties, chrome, UIA and SelectionChanged.
+    void PublishRestoredSelection();
 
     // Bumped on every publish so a re-entrant one can tell that a newer selection overtook it and
     // it must not finish its own (now stale) notification.
