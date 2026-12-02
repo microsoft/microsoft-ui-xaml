@@ -417,26 +417,30 @@ void TableViewRowFlattener::RaiseRowsChanged() const
     }
 }
 
-std::optional<winrt::hstring> TableViewRowFlattener::TryGetGroupIdentityForKey(winrt::IInspectable const& key) const
+std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForKey(winrt::IInspectable const& key) const
 {
-    if (!m_viewGroups)
+    if (!m_viewGroups || m_kind != Kind::Grouped)
     {
         return std::nullopt;
     }
-    return IdentityForKey(key);
-}
 
-std::vector<TableViewRowFlattener::GroupInfo> TableViewRowFlattener::CurrentGroups() const
-{
-    std::vector<GroupInfo> groups;
-    if (m_kind == Kind::Grouped)
+    auto const keyIdentity = IdentityForKey(key);
+    GroupInfo const* subgroup = nullptr;
+    bool ambiguous = false;
+    for (auto const& group : m_liveGroups)
     {
-        for (auto const& group : m_groups)
+        if (group.KeyIdentity != keyIdentity)
         {
-            groups.push_back({ group.Identity, group.Key });
+            continue;
         }
+        if (group.Level == 0)
+        {
+            return group.Identity;
+        }
+        ambiguous = ambiguous || subgroup;
+        subgroup = &group;
     }
-    return groups;
+    return subgroup && !ambiguous ? std::optional<winrt::hstring>{ subgroup->Identity } : std::nullopt;
 }
 
 uint32_t TableViewRowFlattener::SourceRowCount() const
@@ -575,7 +579,8 @@ void TableViewRowFlattener::ReadViewGroups()
 
             ViewGroup group;
             group.Key = GroupKey(groupObject);
-            group.Identity = IdentityForKey(group.Key);
+            group.KeyIdentity = IdentityForKey(group.Key);
+            group.Identity = group.KeyIdentity;
             // Two groups with one key stay two groups.
             if (auto const count = ++identityCounts[group.Identity]; count > 1)
             {
@@ -661,7 +666,7 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
         slices.reserve(groups.size());
         for (auto const& group : groups)
         {
-            GroupSlice slice{ group.Identity, group.Key };
+            GroupSlice slice{ group.Identity, group.Key, group.KeyIdentity };
             if (group.Items)
             {
                 slice.Items = ShapingHelpers::EnumerateInspectableItems(group.Items);
@@ -759,7 +764,8 @@ void TableViewRowFlattener::AppendSubgroupSlices(
 
         GroupSlice child;
         child.Key = GroupKey(subgroup);
-        auto const childIdentity = frame.Identity + L"/" + IdentityForKey(child.Key);
+        child.KeyIdentity = IdentityForKey(child.Key);
+        auto const childIdentity = frame.Identity + L"/" + child.KeyIdentity;
         child.Identity = childIdentity;
         if (auto const count = ++frame.IdentityCounts[childIdentity]; count > 1)
         {
@@ -831,7 +837,7 @@ void TableViewRowFlattener::RebuildGroupRows()
         {
             auto const intentKey = GroupIntentKey(slice.Identity);
             liveKeys.insert(intentKey);
-            liveGroups.push_back({ slice.Identity, slice.Key });
+            liveGroups.push_back({ slice.Identity, slice.Key, slice.KeyIdentity, slice.Level });
             hasSubgroupRows = hasSubgroupRows || slice.Level > 0;
 
             const bool isExpanded = m_groupExpansion.IsExpanded(intentKey);

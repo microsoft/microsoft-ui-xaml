@@ -975,22 +975,13 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         }
     }
 
-    auto const groupIdentity = flattener->TryGetGroupIdentityForKey(groupKey);
+    auto const groupIdentity = flattener->TryResolveGroupForKey(groupKey);
     if (!groupIdentity)
     {
         return;
     }
 
-    winrt::hstring expansionIdentity;
-    for (auto const& group : flattener->CurrentGroups())
-    {
-        if (group.Identity == *groupIdentity)
-        {
-            expansionIdentity = provider->GetGroupExpansionIdentity(group.Identity);
-            break;
-        }
-    }
-
+    auto const expansionIdentity = provider->GetGroupExpansionIdentity(*groupIdentity);
     TableViewGroupExpansionInfo info{};
     if (expansionIdentity.empty() || !provider->TryGetGroupExpansionInfo(expansionIdentity, info) || info.IsExpanded == expand)
     {

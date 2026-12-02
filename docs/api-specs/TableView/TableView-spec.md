@@ -763,7 +763,7 @@ Grouping itself is declared on the data (`CollectionViewSource.GroupDescriptions
 | Member | Kind | Description |
 |---|---|---|
 | `GroupHeaderTemplate` | `DataTemplate` DP | Content template for the group-header band. The data context is a `TableViewGroupInfo`. |
-| `ExpandGroup(Object groupKey)` | method | Expands the group whose key matches. The key is matched by value against the view's group keys, so a null key and `""` never match each other. An unknown key, or a group already expanded, is a no-op and raises no event. |
+| `ExpandGroup(Object groupKey)` | method | Expands the group whose key matches. The key is matched by value against the view's group keys, so a null key and `""` never match each other. A top-level group is matched first; otherwise a subgroup of a multi-level view matches when it is the only one with that key. An unknown or ambiguous key, or a group already expanded, is a no-op and raises no event. |
 | `CollapseGroup(Object groupKey)` | method | Collapses the matching group, on the same terms. |
 | `ExpandAllGroups()` | method | Expands every group, including groups that do not exist yet — it moves the default rather than looping over the realized headers. No-op when the source is not grouped. |
 | `CollapseAllGroups()` | method | Collapses every group, on the same terms. No-op when the source is not grouped. |

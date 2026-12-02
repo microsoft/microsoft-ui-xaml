@@ -176,6 +176,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies CollapseGroup and ExpandGroup address a subgroup of a multi-level view whose key no other subgroup has, and leave a key that names several subgroups alone.")]
+        public void VerifyExpandAndCollapseGroupAddressAUniqueSubgroup()
+        {
+            TableView tableView = null;
+            ObservableCollection<ShapedPerson> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                var cvs = MakeShapingView(items, groupPath: "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateBindingTable(cvs.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Engineer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyProjection(tableView,
+                    new List<string> { "#Studio(2)", "#Designer(2)", "Asha", "Ines", "#Platform(3)", "#Engineer(3)", "#Research(1)", "#Architect(1)", "Mei" },
+                    "the only Engineer subgroup collapsed");
+                tableView.ExpandGroup("Engineer");
+                items.Add(new ShapedPerson("Zoe", "Designer", "Platform"));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(4, GetProjectedItems(tableView).OfType<ShapedPerson>().Count(person => person.DepartmentName == "Platform"), "The Engineer subgroup expanded again.");
+                // Designer is now a subgroup of Studio and of Platform.
+                tableView.CollapseGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(items.Count, GetProjectedItems(tableView).OfType<ShapedPerson>().Count(), "An ambiguous subgroup key collapses nothing."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {

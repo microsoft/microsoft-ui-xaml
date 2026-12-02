@@ -47,14 +47,17 @@ public:
     // Null for flat rows: a row is its item. A new provider whenever the kind of rows changes.
     TableViewRowMetadataProvider RowMetadata();
 
-    // The identity a group with this key has, as group expansion is keyed. nullopt when not grouped.
-    std::optional<winrt::hstring> TryGetGroupIdentityForKey(winrt::IInspectable const& key) const;
     struct GroupInfo
     {
         winrt::hstring Identity;
         winrt::IInspectable Key{ nullptr };
+        // The key's value identity, without the parent path or a duplicate suffix.
+        winrt::hstring KeyIdentity;
+        int32_t Level{ 0 };
     };
-    std::vector<GroupInfo> CurrentGroups() const;
+    // The identity of the live group with this key: the first top-level group with it, else the only subgroup with it.
+    // nullopt when not grouped, or when no top-level group and several subgroups have the key.
+    std::optional<winrt::hstring> TryResolveGroupForKey(winrt::IInspectable const& key) const;
 
     // The view's items.
     uint32_t SourceRowCount() const;
@@ -95,6 +98,7 @@ private:
     {
         winrt::hstring Identity;
         winrt::IInspectable Key{ nullptr };
+        winrt::hstring KeyIdentity;
         // The group's GroupItems; null for a group that is only enumerable, read once into Snapshot.
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Items{ nullptr };
         std::vector<winrt::IInspectable> Snapshot;
@@ -129,6 +133,7 @@ private:
     {
         winrt::hstring Identity;
         winrt::IInspectable Key{ nullptr };
+        winrt::hstring KeyIdentity;
         std::vector<winrt::IInspectable> Items;
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Observed{ nullptr };
         // Depth in a multi-level view; a group above the bottom level shows its subgroups, not its items.
