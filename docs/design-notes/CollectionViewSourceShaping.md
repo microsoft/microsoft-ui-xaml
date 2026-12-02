@@ -686,6 +686,26 @@ shared view. Editing (`IEditableCollectionView`) is out of scope: TableView does
 | `ItemCollection` shaping, nested groups in ListView | Skip | Separate proposals |
 | `IEditableCollectionView`, `NewItemPlaceholder` | Skip | TableView does not edit |
 
+### Porting from WPF
+
+Code that ports from WPF compiles against the same names but behaves differently in these places:
+
+- **Description changes reach only the framework's views.** `GroupDescription` has no public `PropertyChanged`
+  (row `GroupDescription.OnPropertyChanged` above), and its properties have no public `DependencyProperty`
+  identifiers, so a third-party `ICollectionViewShaping` view sees changes to the `GroupDescriptions` collection but
+  not to a description in it (`PropertyName`, `Converter`, a subclass's `OnPropertyChanged`). Only the framework's
+  views regroup for those; a third-party view has to be told another way (for example, by its own `Refresh()`).
+- **`CustomSort` is set in code.** It is a `CollectionViewComparer` delegate, not WPF's `IComparer`, so markup cannot
+  set it (decision 4 under "Design decisions and precedents").
+- **`SortDescription` has no value equality.** `SortDescriptions.Contains(new SortDescription("Name", ...))` and
+  `IndexOf` compare identity, so they fail where WPF's struct matches; find a level by its `PropertyName` instead.
+- **Descriptors are UI-thread objects**, where WPF's are free-threaded: see "Descriptors are UI-thread objects" under
+  "Known risks".
+- **The CVS `Filter` event always wins** over `view.Filter` while it has handlers (row `CollectionViewSource.Filter`
+  event in "Changes from the first API draft"). WPF installs the event's wrapper into `view.Filter`, so a later
+  `view.Filter` assignment replaces it there; here the assignment takes effect only once the last handler is removed.
+  This difference is deliberate.
+
 ## How controls consume it
 
 - **ListView / GridView / ItemsControl.** They read `ICollectionView.CollectionGroups` when a `GroupStyle`
