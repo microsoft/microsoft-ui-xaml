@@ -64,7 +64,7 @@ TableView has no shaping type of its own. `ItemsSource` takes a plain collection
 | `SortDescriptions` | Ordered `SortDescription(propertyName, direction)` levels. A header sort writes the column's sort path as the single level. |
 | `CustomSort` | `CollectionViewComparer`. A header sort of a `CustomSortComparer` column writes it instead of `SortDescriptions`. |
 | `Filter` | `CollectionViewFilter` predicate; `null` shows every row. |
-| `GroupDescriptions` | `PropertyGroupDescription(propertyName)` levels. Groups are keyed by value. |
+| `GroupDescriptions` | `PropertyGroupDescription(propertyName)` levels. Group keys match as in §2.6. |
 | `Refresh()`, `DeferRefresh()` | Re-run filter, sort and grouping; batch changes into one reshape. |
 
 **`TableViewSource` removed.** The earlier preview shipped a table-specific `TableViewSource` (fluent `Filter`/`Sort`/`ThenSort`/`GroupBy`/`SortGroups`/`ParentBy`, `IsLiveShaping`, `DeferRefresh`). It is removed so that TableView's public data-shaping story is `CollectionViewSource` only. Open items are in §6.
@@ -157,7 +157,7 @@ TableView is a read-only table: it has no editing API, edit mode or edit gesture
 | `TableView.GroupHeaderTemplate` | `DataTemplate` | Content of the control-owned band; data context `TableViewGroupInfo`. |
 | `TableViewGroupInfo` | INPC; `Key`, `ItemCount`, `IsExpandable`, `IsExpanded`, `KeyText`, `ItemCountText` | Updated in place on recycle; `KeyText`/`ItemCountText` lazily culture-formatted. |
 | `TableViewGroupHeader` | unsealed `ContentControl`; `IsExpanded`, `IsExpandable` read-only DPs (`false`) | Realized band; written internally only. An external `SetValue` is reverted (observers may see a transient change notification); bind `OneWay` only. |
-| `ExpandGroup(Object key)` / `CollapseGroup(Object key)` | `void` | The key is matched by value against the group keys (scalars by type and value); a null key and `""` never collide. Unknown key or already in state: no-op, no event. |
+| `ExpandGroup(Object key)` / `CollapseGroup(Object key)` | `void` | Scalar keys (string, number, `Boolean`, `Char16`, `DateTime`, `TimeSpan`, `Guid`) match by type and value (floating point at full precision, `-0` = `0`, NaN = NaN), so `1` ≠ `"1"`; a null key matches a null-keyed group, never `""`; other keys by identity, except a key whose readable `Key` custom property (`IGrouping` idiom) holds a scalar or null, which matches by that value (for an object-valued `Key`, pass the value). A top-level group wins (the first, if two share a key); otherwise a subgroup at any depth matches when it is the only subgroup with the key. Unknown key, a key only shared by several subgroups, or already in state: no-op, no event. |
 | `ExpandAllGroups()` / `CollapseAllGroups()` | `void` | Moves the default (applies to groups that appear later) and resets per-group exceptions. No-op when not grouped. |
 | `GroupExpanding` | args `GroupKey` | Always synchronous, before the state changes. Not cancellable. |
 | `GroupCollapsed` | args `GroupKey` | After the state changes. |
