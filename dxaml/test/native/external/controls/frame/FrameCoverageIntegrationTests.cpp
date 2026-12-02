@@ -691,6 +691,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto log = std::make_shared<FailureLog>();
         auto throwOnNavigated = std::make_shared<bool>(false);
+        auto handleFailure = std::make_shared<bool>(true);
         xaml_controls::Frame^ frame = nullptr;
         Platform::Object^ firstPage = nullptr;
         wf::EventRegistrationToken failedTokens[2] = {};
@@ -709,8 +710,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(GetIdentity(frame), log->failedSender[index]);
         };
 
-        // Both NavigationFailed handlers set Handled, so no unhandled error is expected; this handler only keeps a
-        // regression from failing the app. Its count is logged, not asserted.
+        // The NavigationFailed handlers set Handled except in the unhandled step; Application.UnhandledException only
+        // keeps an unhandled navigation failure from failing the app. Whether it is delivered depends on the test host,
+        // so its count is logged, not asserted.
         auto removeUnhandledHandler = wil::scope_exit([&unhandledToken]()
         {
             try
@@ -755,13 +757,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             for (int index = 0; index < 2; ++index)
             {
                 failedTokens[index] = frame->NavigationFailed += ref new xaml_navigation::NavigationFailedEventHandler(
-                    [log, index](Platform::Object^ sender, xaml_navigation::NavigationFailedEventArgs^ e)
+                    [log, index, handleFailure](Platform::Object^ sender, xaml_navigation::NavigationFailedEventArgs^ e)
                     {
                         ++log->failedCount[index];
                         log->failedSourcePageType[index] = TypeNameText(e->SourcePageType);
                         log->failedHResult[index] = e->Exception.Value;
                         log->failedSender[index] = GetIdentity(sender);
-                        e->Handled = true;
+                        e->Handled = *handleFailure;
                     });
             }
             TestServices::WindowHelper->WindowContent = frame;
@@ -810,6 +812,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
+        LOG_OUTPUT(L"Fail again while the remaining NavigationFailed handler leaves the failure unhandled.");
+        RunOnUIThread([&]()
+        {
+            *handleFailure = false;
+
+            // The unhandled failure is returned from Navigate, and the page that was already shown stays.
+            const HRESULT navigateResult = TryNavigate(frame, SecondTestPage::typeid, L"Second unhandled");
+            *handleFailure = true;
+            VERIFY_FAILED(navigateResult);
+            VERIFY_ARE_EQUAL(4, log->navigatedCount);
+            verifyFailedHandler(0, 1, secondPageName);
+            verifyFailedHandler(1, 3, secondPageName);
+            VERIFY_IS_TRUE(IsSameObject(firstPage, frame->Content));
+            VERIFY_IS_NULL(dynamic_cast<SecondTestPage^>(frame->Content));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
         LOG_OUTPUT(L"Remove the last NavigationFailed handler, stop failing and navigate.");
         RunOnUIThread([&]()
         {
@@ -817,12 +836,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             *throwOnNavigated = false;
 
             VERIFY_SUCCEEDED(TryNavigate(frame, ThirdTestPage::typeid, L"Third again"));
-            VERIFY_ARE_EQUAL(4, log->navigatedCount);
+            VERIFY_ARE_EQUAL(5, log->navigatedCount);
             auto thirdPage = dynamic_cast<ThirdTestPage^>(frame->Content);
             VERIFY_IS_NOT_NULL(thirdPage);
             VERIFY_ARE_EQUAL(3, thirdPage->InstanceCounter);
             VERIFY_ARE_EQUAL(1, log->failedCount[0]);
-            VERIFY_ARE_EQUAL(2, log->failedCount[1]);
+            VERIFY_ARE_EQUAL(3, log->failedCount[1]);
             LOG_OUTPUT(L"Application.UnhandledException was raised %d time(s).", log->unhandledCount);
         });
     }

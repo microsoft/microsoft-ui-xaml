@@ -27,7 +27,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(NavigatedHandlerFailureRestoresPreviousContent)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a Navigated handler fails, NavigationFailed handlers get the target type and failure code and can handle it, Content returns to the previous page, a removed handler is not invoked, and later navigation works.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a Navigated handler fails, NavigationFailed handlers get the target type and failure code and can handle it, an unhandled failure is returned from Navigate, Content returns to the previous page in both cases, a removed handler is not invoked, and later navigation works.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(NavigatingCancelRaisesNavigationStopped)

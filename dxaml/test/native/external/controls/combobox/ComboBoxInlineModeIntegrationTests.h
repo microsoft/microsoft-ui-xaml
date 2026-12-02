@@ -45,7 +45,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(FullModeTemplateOpensListPickerAndCancelsOnClose)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a small-form-factor ComboBox with more than five items opens a ListPickerFlyout, and that a programmatic close cancels it, raising DropDownClosed once without changing the selection.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a small-form-factor ComboBox with more than five items opens a ListPickerFlyout, that a programmatic close cancels it, raising DropDownClosed once without changing the selection, and that picking an item in the reopened picker selects it and closes the ComboBox.")
         END_TEST_METHOD()
     };
 

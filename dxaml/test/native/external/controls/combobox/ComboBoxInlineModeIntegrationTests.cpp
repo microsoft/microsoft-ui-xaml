@@ -808,6 +808,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, dd->closedCount);
             VERIFY_ARE_EQUAL(1, dd->openedCount);
         });
+
+        LOG_OUTPUT(L"Picking an item in the reopened picker selects it and closes the ComboBox.");
+        dd.SetOpenAndWait(true);
+        xaml::FrameworkElement^ fourthItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, dd->openedCount);
+            auto presenter = TreeHelper::GetVisualChildByTypeFromOpenPopups<xaml_controls::ListPickerFlyoutPresenter>(comboBox);
+            VERIFY_IS_NOT_NULL(presenter);
+            auto list = presenter ? TreeHelper::GetVisualChildByType<xaml_controls::ListView>(presenter) : nullptr;
+            VERIFY_IS_NOT_NULL(list);
+            fourthItem = list ? dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(3)) : nullptr;
+            VERIFY_IS_NOT_NULL(fourthItem);
+        });
+        if (fourthItem == nullptr)
+        {
+            return;
+        }
+
+        dd->closed.Reset();
+        TestServices::InputHelper->LeftMouseClick(fourthItem);
+        dd->closed.WaitForDefault();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, dd->openedCount);
+            VERIFY_ARE_EQUAL(2, dd->closedCount);
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByTypeFromOpenPopups<xaml_controls::ListPickerFlyoutPresenter>(comboBox));
+            VERIFY_ARE_EQUAL(3, comboBox->SelectedIndex);
+            VerifyString(L"Four", comboBox->SelectionBoxItem, L"SelectionBoxItem");
+        });
     }
 
 } } } } } }

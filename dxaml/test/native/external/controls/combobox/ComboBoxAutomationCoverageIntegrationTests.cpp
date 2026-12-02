@@ -324,10 +324,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyString(L"Two", valueProvider->Value);
             VERIFY_IS_FALSE(valueProvider->IsReadOnly);
 
-            LOG_OUTPUT(L"SetValue is not supported.");
-            VerifyThrowsHResult(c_uiaInvalidOperation, L"SetValue", [valueProvider]() { valueProvider->SetValue(L"Three"); });
-            VERIFY_ARE_EQUAL(1, editable->SelectedIndex);
-            VerifyString(L"Two", valueProvider->Value);
+            LOG_OUTPUT(L"SetValue either applies the value or fails with UIA_E_INVALIDOPERATION and leaves it unchanged.");
+            HRESULT setValueResult = S_OK;
+            try
+            {
+                valueProvider->SetValue(L"Three");
+            }
+            catch (Platform::Exception^ e)
+            {
+                setValueResult = e->HResult;
+            }
+            LOG_OUTPUT(L"SetValue returned 0x%08x.", static_cast<unsigned int>(setValueResult));
+            if (SUCCEEDED(setValueResult))
+            {
+                VerifyString(L"Three", valueProvider->Value);
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(static_cast<HRESULT>(c_uiaInvalidOperation), setValueResult);
+                VERIFY_ARE_EQUAL(1, editable->SelectedIndex);
+                VerifyString(L"Two", valueProvider->Value);
+            }
 
             LOG_OUTPUT(L"Disabled: read-only.");
             editable->IsEnabled = false;

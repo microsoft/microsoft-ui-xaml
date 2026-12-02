@@ -97,6 +97,8 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         WheelDisables,
         PointerPressedDisables,
         PointerReleasedDisables,
+        PointerPressedHandled,
+        PointerReleasedHandled,
     };
 
     // What the next matching input override does before it calls the base ComboBox implementation. The action is
@@ -145,12 +147,20 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         virtual void OnPointerPressed(xaml_input::PointerRoutedEventArgs^ e) override
         {
             DisableIf(InputOverrideMode::PointerPressedDisables);
+            if (TryApply(InputOverrideMode::PointerPressedHandled))
+            {
+                e->Handled = true;
+            }
             xaml_controls::ComboBox::OnPointerPressed(e);
         }
 
         virtual void OnPointerReleased(xaml_input::PointerRoutedEventArgs^ e) override
         {
             DisableIf(InputOverrideMode::PointerReleasedDisables);
+            if (TryApply(InputOverrideMode::PointerReleasedHandled))
+            {
+                e->Handled = true;
+            }
             xaml_controls::ComboBox::OnPointerReleased(e);
         }
 
@@ -215,6 +225,24 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         }
 
         virtual Platform::String^ GetStringRepresentation()
+        {
+            return m_text;
+        }
+
+    private:
+        Platform::String^ m_text;
+    };
+
+    // An item whose IStringable text is set at construction; an empty text is returned as a null string.
+    ref class CbCovStringableItem sealed : public ::Windows::Foundation::IStringable
+    {
+    internal:
+        CbCovStringableItem(Platform::String^ text)
+            : m_text(text)
+        {}
+
+    public:
+        virtual Platform::String^ ToString()
         {
             return m_text;
         }
@@ -327,6 +355,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 root->Children->Append(child);
             }
             TestServices::WindowHelper->WindowContent = root;
+        }
+
+        // Compares WinRT object identity through IUnknown.
+        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
+        {
+            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+            return first != nullptr && second != nullptr
+                && SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)))
+                && SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)))
+                && firstIdentity.Get() == secondIdentity.Get();
         }
 
         // Bounds of the element in the coordinate space of the XAML root.
@@ -904,6 +943,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         CbCovInputOverrideComboBox^ comboBox = nullptr;
+        xaml_controls::Button^ otherButton = nullptr;
         auto inputLog = std::make_shared<InputOverrideLog>();
         DropDownTracker dd;
 
@@ -914,7 +954,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             AppendStrings(comboBox, { L"Zero", L"One", L"Two", L"Three", L"Four" });
             comboBox->SelectedIndex = 0;
             dd.Attach(comboBox);
-            SetContent(ref new xaml_controls::StackPanel(), { comboBox, ref new xaml_controls::Button() });
+            otherButton = ref new xaml_controls::Button();
+            otherButton->Content = ref new Platform::String(L"Other");
+            SetContent(ref new xaml_controls::StackPanel(), { comboBox, otherButton });
         });
         WaitForIdle();
 
@@ -1025,6 +1067,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        LOG_OUTPUT(L"A left click does not open the enabled ComboBox when the override marks PointerPressed or PointerReleased handled.");
+        for (auto mode : { InputOverrideMode::PointerPressedHandled, InputOverrideMode::PointerReleasedHandled })
+        {
+            setMode(mode);
+            // Entering the ComboBox from outside clears a press left over from an earlier step.
+            TestServices::InputHelper->MoveMouse(otherButton);
+            WaitForIdle();
+            TestServices::InputHelper->LeftMouseClick(comboBox);
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                verifyApplied(++expectedApplied, mode);
+                VERIFY_IS_TRUE(comboBox->IsEnabled);
+                VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(0, dd->openedCount);
+                VERIFY_ARE_EQUAL(selectedAfterWheel, comboBox->SelectedIndex);
+            });
+        }
+
         LOG_OUTPUT(L"Once enabled again, a left click opens the drop-down (control case).");
         setMode(InputOverrideMode::None);
         dd->opened.Reset();
@@ -1035,7 +1096,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
             VERIFY_ARE_EQUAL(1, dd->openedCount);
-            VERIFY_ARE_EQUAL(6, inputLog->appliedCount);
+            VERIFY_ARE_EQUAL(8, inputLog->appliedCount);
         });
         dd.SetOpenAndWait(false);
     }
@@ -1461,7 +1522,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Shift+F4 is not an open gesture and is left unhandled.");
         FocusAndWait(comboBox);
-        const int unhandledF4Before = CountUnhandled(*keyLog, c_keyF4);
+        int unhandledF4Before = 0;
+        RunOnUIThread([&]() { unhandledF4Before = CountUnhandled(*keyLog, c_keyF4); });
         PressKeys(L"$d$_shift#$d$_f4#$u$_f4#$u$_shift");
         RunOnUIThread([&]()
         {
@@ -2344,6 +2406,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::ComboBox^ uriComboBox = nullptr;
         xaml_controls::ComboBox^ providerComboBox = nullptr;
+        xaml_controls::ComboBox^ emptyTextComboBox = nullptr;
 
         RunOnUIThread([&]()
         {
@@ -2359,7 +2422,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 providerComboBox->Items->Append(ref new CbCovStringRepresentationItem(ref new Platform::String(text)));
             }
-            SetContent(ref new xaml_controls::StackPanel(), { uriComboBox, providerComboBox });
+
+            emptyTextComboBox = NewComboBox(300, {});
+            for (auto text : { L"Apple", L"", L"Avocado" })
+            {
+                emptyTextComboBox->Items->Append(ref new CbCovStringableItem(ref new Platform::String(text)));
+            }
+            emptyTextComboBox->SelectedIndex = 0;
+            SetContent(ref new xaml_controls::StackPanel(), { uriComboBox, providerComboBox, emptyTextComboBox });
         });
         WaitForIdle();
 
@@ -2391,6 +2461,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"matches no item leaves the selection unchanged.");
         FocusAndWait(providerComboBox);
         typeAndVerify(providerComboBox, { { L"c", 1 }, { L"a", 2 }, { L"z", 2 } });
+
+        LOG_OUTPUT(L"The search stops at an item without text: typing 'a' from Apple does not reach Avocado behind the empty item.");
+        FocusAndWait(emptyTextComboBox);
+        typeAndVerify(emptyTextComboBox, { { L"a", 0 } });
     }
 
     void ComboBoxCoverageIntegrationTests::MaxDropDownHeightUpdatesOpenPopup()
@@ -2595,6 +2669,146 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, flatDd->openedCount);
             VERIFY_ARE_EQUAL(1, flatDd->closedCount);
             VERIFY_ARE_EQUAL(-1, flatComboBox->SelectedIndex);
+        });
+
+        xaml_controls::ComboBox^ emptyListComboBox = nullptr;
+        xaml_controls::ComboBox^ flatPartlessComboBox = nullptr;
+        DropDownTracker emptyListDd;
+        DropDownTracker flatPartlessDd;
+        RunOnUIThread([&]()
+        {
+            emptyListComboBox = NewComboBox(200, {});
+            emptyListDd.Attach(emptyListComboBox);
+
+            // Without a Background part the drop-down is placed from the ComboBox's own size, which is zero here.
+            flatPartlessComboBox = LoadComboBox(
+                L"<ComboBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"    Width='200' Height='0' MinHeight='0'>"
+                L"<ComboBox.Template>"
+                L"<ControlTemplate TargetType='ComboBox'>"
+                L"<Grid Background='Transparent'>"
+                L"<ContentPresenter x:Name='ContentPresenter' />"
+                L"<Popup x:Name='Popup'>"
+                L"<Border x:Name='PopupBorder' Background='White'>"
+                L"<ScrollViewer x:Name='ScrollViewer'><ItemsPresenter /></ScrollViewer>"
+                L"</Border>"
+                L"</Popup>"
+                L"</Grid>"
+                L"</ControlTemplate>"
+                L"</ComboBox.Template>"
+                L"<x:String>One</x:String><x:String>Two</x:String>"
+                L"</ComboBox>");
+            flatPartlessDd.Attach(flatPartlessComboBox);
+            SetContent(ref new xaml_controls::StackPanel(), { emptyListComboBox, flatPartlessComboBox });
+        });
+        WaitForIdle();
+
+        LOG_OUTPUT(L"A non-editable ComboBox without items opens and closes its drop-down.");
+        emptyListDd.SetOpenAndWait(true);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(emptyListComboBox->IsDropDownOpen);
+            VERIFY_IS_TRUE(GetTemplatePopup(emptyListComboBox)->IsOpen);
+            VERIFY_ARE_EQUAL(1, emptyListDd->openedCount);
+            VERIFY_IS_NOT_NULL(GetOpenPopupPart(emptyListComboBox, L"PopupBorder"));
+        });
+        emptyListDd.SetOpenAndWait(false);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(emptyListComboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(1, emptyListDd->openedCount);
+            VERIFY_ARE_EQUAL(1, emptyListDd->closedCount);
+            VERIFY_ARE_EQUAL(-1, emptyListComboBox->SelectedIndex);
+        });
+
+        LOG_OUTPUT(L"A zero-height ComboBox whose template has no Background part opens and closes its drop-down.");
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0.0, flatPartlessComboBox->ActualHeight); });
+        flatPartlessDd.SetOpenAndWait(true);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flatPartlessComboBox->IsDropDownOpen);
+            VERIFY_IS_TRUE(GetTemplatePopup(flatPartlessComboBox)->IsOpen);
+            VERIFY_ARE_EQUAL(1, flatPartlessDd->openedCount);
+            VERIFY_ARE_EQUAL(0, flatPartlessDd->closedCount);
+        });
+        flatPartlessDd.SetOpenAndWait(false);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(flatPartlessComboBox->IsDropDownOpen);
+            VERIFY_IS_FALSE(GetTemplatePopup(flatPartlessComboBox)->IsOpen);
+            VERIFY_ARE_EQUAL(1, flatPartlessDd->openedCount);
+            VERIFY_ARE_EQUAL(1, flatPartlessDd->closedCount);
+        });
+    }
+
+    void ComboBoxCoverageIntegrationTests::RetemplatedComboBoxKeepsSelectionAndUsesNewPopup()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_primitives::Popup^ firstPopup = nullptr;
+        DropDownTracker dd;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = NewComboBox(200, { L"One", L"Two", L"Three" });
+            comboBox->SelectedIndex = 1;
+            dd.Attach(comboBox);
+            SetContent(ref new xaml_controls::StackPanel(), { comboBox });
+        });
+        WaitForIdle();
+
+        LOG_OUTPUT(L"Open and close once with the original template.");
+        dd.SetOpenAndWait(true);
+        RunOnUIThread([&]()
+        {
+            firstPopup = GetTemplatePopup(comboBox);
+            VERIFY_IS_NOT_NULL(firstPopup);
+            VERIFY_IS_TRUE(firstPopup != nullptr && firstPopup->IsOpen);
+        });
+        dd.SetOpenAndWait(false);
+
+        LOG_OUTPUT(L"Remove the template and apply it again.");
+        RunOnUIThread([&]()
+        {
+            auto originalTemplate = comboBox->Template;
+            VERIFY_IS_NOT_NULL(originalTemplate);
+            comboBox->Template = nullptr;
+            comboBox->UpdateLayout();
+            VERIFY_IS_NULL(GetTemplatePopup(comboBox));
+            comboBox->Template = originalTemplate;
+            comboBox->UpdateLayout();
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VerifyString(L"Two", comboBox->SelectionBoxItem, L"SelectionBoxItem");
+            auto newPopup = GetTemplatePopup(comboBox);
+            VERIFY_IS_NOT_NULL(newPopup);
+            VERIFY_IS_FALSE(IsSameObject(firstPopup, newPopup));
+            VERIFY_IS_FALSE(firstPopup->IsOpen);
+        });
+
+        LOG_OUTPUT(L"The re-templated ComboBox opens its new popup and closes once.");
+        dd.SetOpenAndWait(true);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, dd->openedCount);
+            auto newPopup = GetTemplatePopup(comboBox);
+            VERIFY_IS_TRUE(newPopup != nullptr && newPopup->IsOpen);
+            VERIFY_IS_FALSE(firstPopup->IsOpen);
+            VERIFY_IS_NOT_NULL(GetOpenPopupPart(comboBox, L"PopupBorder"));
+        });
+        dd.SetOpenAndWait(false);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, dd->openedCount);
+            VERIFY_ARE_EQUAL(2, dd->closedCount);
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_IS_FALSE(GetTemplatePopup(comboBox)->IsOpen);
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
         });
     }
 
