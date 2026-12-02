@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using SQLitePCL;
 using WinUIProfiler.Cli;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Storage;
@@ -40,6 +41,7 @@ internal static class GpuViewTests
         AllocationTotal();
         ReusedSurfaceCount();
         OlderFiles();
+        Cancellation();
         Cli();
         Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
     }
@@ -802,6 +804,29 @@ internal static class GpuViewTests
         ExpectThrows<InvalidDataException>(() => Read(path, GpuView.TextureElements), "TextureElements of a file without graphics links");
     });
 
+    // Cancelling a read interrupts the statement it runs, which does a view's work before its first row, and the count of
+    // a page past the last row; a cancel after the last statement still throws rather than return the page. Each read is
+    // cancelled as it reports a statement: the session's is its first and the page's its second.
+    private static void Cancellation() => WithRecording([.. Enumerable.Range(0, 300).SelectMany(ShownTexture)], path =>
+    {
+        var none = new GpuFilter(ElementAddress: 0x1);
+        foreach (var view in Enum.GetValues<GpuView>())
+        {
+            var (page, reported) = ReadCancelled(path, view, none, 0, after: 1);
+            Expect(page.InnerException is SqliteException { SqliteErrorCode: raw.SQLITE_INTERRUPT },
+                $"Cancelling {view} interrupts its page's statement.");
+            Equal(1, reported, $"The statements {view} finished before its page's was interrupted");
+
+            var (count, counted) = ReadCancelled(path, view, null, 1_000_000, after: 2);
+            Expect(count.InnerException is SqliteException { SqliteErrorCode: raw.SQLITE_INTERRUPT },
+                $"Cancelling {view} interrupts its count of a page past the last row.");
+            Equal(2, counted, $"The statements {view} finished before its count was interrupted");
+
+            var (last, _) = ReadCancelled(path, view, none, 0, after: 2);
+            Expect(last.InnerException is null, $"Cancelling {view} after its last statement throws.");
+        }
+    });
+
     private static void Cli() => WithRecording(SharedTextureEvents, path =>
     {
         var json = RunJson("gpu", path, "--json");
@@ -897,6 +922,19 @@ internal static class GpuViewTests
         return e with { Fields = fields };
     }
 
+    // The nth of many textures, each shown by its own element through its own surface.
+    private static ProfilerEvent[] ShownTexture(int n)
+    {
+        var at = (ulong)n << 12;
+        return
+        [
+            With(Texture(12, 0x1000_0000UL + at), ("hKMResource", 0x2000_0000UL + at)),
+            Surface(0x5000_0000UL + at),
+            Update(0x5000_0000UL + at, 0x1000_0000UL + at),
+            Binding(0x6000_0000UL + at, 0x7000_0000UL + at, 0x5000_0000UL + at),
+        ];
+    }
+
     private static void WithRecording(ProfilerEvent[] events, Action<string> inspect,
         SessionCoverage coverage = SessionCoverage.ProcessStart, long limitBytes = SessionWriter.DefaultLimitBytes)
     {
@@ -923,6 +961,34 @@ internal static class GpuViewTests
 
     private static GpuRows Read(string path, GpuView view, GpuFilter? filter = null, int offset = 0, int count = 0) =>
         SessionFile.ReadGpu(path, view, filter, offset, count);
+
+    // Reads a page of 50 rows, cancelled as the read reports its statement number after, and returns the exception it
+    // threw for the cancel and the statements it reported.
+    private static (OperationCanceledException Error, int Reported) ReadCancelled(string path, GpuView view,
+        GpuFilter? filter, int offset, int after)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var reported = 0;
+        using var observer = SessionQueries.Observe(_ =>
+        {
+            if (++reported == after)
+            {
+                cancellation.Cancel();
+            }
+        });
+        try
+        {
+            SessionFile.ReadGpu(path, view, filter, offset, 50, cancellation.Token);
+        }
+        catch (OperationCanceledException error)
+        {
+            Expect(error.CancellationToken == cancellation.Token, $"Cancelling {view} throws for the read's token.");
+            return (error, reported);
+        }
+
+        throw new InvalidOperationException($"Cancelling {view} as it reports statement {after} throws " +
+            "OperationCanceledException.");
+    }
 
     private static (string Device, string Adapter) Allocations(string path) =>
         (Query(path, "SELECT GraphicsObjectId FROM GraphicsObjects WHERE Kind = 'DeviceAllocation'"),

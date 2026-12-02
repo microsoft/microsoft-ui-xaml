@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace WinUIProfiler.Engine.Storage;
 
@@ -34,7 +35,10 @@ public sealed record GpuRows(SessionFileInfo Session, GpuView View, IReadOnlyLis
 
 public static partial class SessionFile
 {
-    /// <summary>Reads a page of a GPU view's rows; a count of 0 reads them all.</summary>
+    /// <summary>
+    /// Reads a page of a GPU view's rows; a count of 0 reads them all. Cancelling throws OperationCanceledException, also
+    /// while a statement runs.
+    /// </summary>
     public static GpuRows ReadGpu(string path, GpuView view, GpuFilter? filter = null, int offset = 0, int count = 0,
         CancellationToken cancellationToken = default)
     {
@@ -50,57 +54,81 @@ public static partial class SessionFile
         using var connection = Open(path);
         var created = EnsureGpuViews(connection);
         using var transaction = connection.BeginTransaction(deferred: true);
-        var (info, _, _) = ReadSession(connection, transaction);
-        var name = view.ToString();
-        if (!HasView(connection, transaction, name))
-        {
-            throw new InvalidDataException($"'{path}' was written before WinUI Profiler recorded graphics objects, so it " +
-                $"has no {name} view. Record it again.");
-        }
 
-        var columns = new List<string>();
-        var rows = new List<IReadOnlyList<object?>>();
-        long total = 0;
-        using (var command = Command(connection, transaction, $"""
-            SELECT *, COUNT(*) OVER () AS TotalRows FROM {name}{where}
-            ORDER BY {GpuOrder(view)} LIMIT $count OFFSET $offset
-            """, [.. parameters, ("$count", count == 0 ? -1 : count), ("$offset", offset)]))
+        // A view's statement does all its work before its first row, so a check per row comes too late: SQLite asks every
+        // 1000 instructions whether to go on, and cancelling interrupts the statement it runs, the count of a page past the
+        // last row too. SQLite calls the handler from native code, where an exception would end the process, so it only
+        // reads the token.
+        raw.sqlite3_progress_handler(connection.Handle, 1000, _ => cancellationToken.IsCancellationRequested ? 1 : 0, null);
+        try
         {
-            using var reader = command.ExecuteReader();
-            var fields = reader.FieldCount - 1;
-            for (var field = 0; field < fields; field++)
+            var (info, _, _) = ReadSession(connection, transaction);
+            var name = view.ToString();
+            if (!HasView(connection, transaction, name))
             {
-                columns.Add(reader.GetName(field));
+                throw new InvalidDataException($"'{path}' was written before WinUI Profiler recorded graphics objects, so " +
+                    $"it has no {name} view. Record it again.");
             }
 
-            var elements = view == GpuView.TextureElements ? columns.IndexOf("Elements") : -1;
-            while (reader.Read())
+            var columns = new List<string>();
+            var rows = new List<IReadOnlyList<object?>>();
+            long total = 0;
+
+            // The count is written in, not bound: SQLite plans with a LIMIT's value, so binding one compiles the statement
+            // again at its first step, a compile the progress handler rarely gets to interrupt.
+            var limit = count == 0 ? "-1" : count.ToString(CultureInfo.InvariantCulture);
+            using (var command = Command(connection, transaction, $"""
+                SELECT *, COUNT(*) OVER () AS TotalRows FROM {name}{where}
+                ORDER BY {GpuOrder(view)} LIMIT {limit} OFFSET $offset
+                """, [.. parameters, ("$offset", offset)]))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var row = new object?[fields];
+                using var reader = command.ExecuteReader();
+                var fields = reader.FieldCount - 1;
                 for (var field = 0; field < fields; field++)
                 {
-                    row[field] = reader.IsDBNull(field) ? null
-                        : field == elements ? ParseJson(reader.GetString(field))
-                        : reader.GetValue(field);
+                    columns.Add(reader.GetName(field));
                 }
 
-                rows.Add(row);
-                total = reader.GetInt64(fields);
+                var elements = view == GpuView.TextureElements ? columns.IndexOf("Elements") : -1;
+                while (reader.Read())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var row = new object?[fields];
+                    for (var field = 0; field < fields; field++)
+                    {
+                        row[field] = reader.IsDBNull(field) ? null
+                            : field == elements ? ParseJson(reader.GetString(field))
+                            : reader.GetValue(field);
+                    }
+
+                    rows.Add(row);
+                    total = reader.GetInt64(fields);
+                }
+
+                SessionQueries.Report(command, rows.Count);
             }
 
-            SessionQueries.Report(command, rows.Count);
-        }
+            // A page past the last row has no row to give the total.
+            if (rows.Count == 0 && offset > 0)
+            {
+                using var command = Command(connection, transaction, $"SELECT COUNT(*) FROM {name}{where}", [.. parameters]);
+                total = command.ExecuteScalar() is long value ? value : 0;
+                SessionQueries.Report(command, 1);
+            }
 
-        // A page past the last row has no row to give the total.
-        if (rows.Count == 0 && offset > 0)
+            // A cancel since SQLite last asked would otherwise return the page.
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(info, view, columns, rows, total, created.Count > 0);
+        }
+        catch (SqliteException error) when (error.SqliteErrorCode == raw.SQLITE_INTERRUPT &&
+            cancellationToken.IsCancellationRequested)
         {
-            using var command = Command(connection, transaction, $"SELECT COUNT(*) FROM {name}{where}", [.. parameters]);
-            total = command.ExecuteScalar() is long value ? value : 0;
-            SessionQueries.Report(command, 1);
+            throw new OperationCanceledException("The operation was canceled.", error, cancellationToken);
         }
-
-        return new(info, view, columns, rows, total, created.Count > 0);
+        finally
+        {
+            raw.sqlite3_progress_handler(connection.Handle, 0, null, null);
+        }
     }
 
     /// <summary>
