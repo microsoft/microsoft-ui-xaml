@@ -49,8 +49,8 @@ jobs:
       [Uri]$parsedUri = $null
       if ([string]::IsNullOrWhiteSpace($feedUri) -or
           -not [Uri]::TryCreate($feedUri, [UriKind]::Absolute, [ref]$parsedUri) -or
-          $parsedUri.Scheme -notin @('http', 'https')) {
-        throw "WinUILKGDependenciesFeedUri is missing or not a valid HTTP(S) URI."
+          $parsedUri.Scheme -ne 'https') {
+        throw "WinUILKGDependenciesFeedUri is missing or not a valid HTTPS URI."
       }
       $configDir = "$(Agent.TempDirectory)\WinUI-RunStaticTests-Job"
       New-Item -ItemType Directory -Path $configDir -Force | Out-Null
