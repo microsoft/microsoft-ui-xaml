@@ -76,8 +76,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     {
                         return;
                     }
-                    activated++;
-                    VerifyInspectable(instance, type.FullName, Catalog.GetDefaultInterface(type), result, type.FullName, verifyIidsQueryable: false);
+                    try
+                    {
+                        activated++;
+                        VerifyInspectable(instance, type.FullName, Catalog.GetDefaultInterface(type), result, type.FullName, verifyIidsQueryable: false);
+                    }
+                    finally
+                    {
+                        (instance as IDisposable)?.Dispose();
+                    }
                 });
             }
 
@@ -238,6 +245,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     finally
                     {
                         InspectableAbiHelper.Release(inspectable);
+                        (instance as IDisposable)?.Dispose();
                         GC.KeepAlive(instance);
                     }
                 });
@@ -614,49 +622,46 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             var result = new SweepResult(SweepCategory.EnumTextConversion);
             int attributeValues = 0, objectElementValues = 0, enumTypes = 0;
 
-            using (var pool = new InstancePool(result))
+            // Static DependencyProperty identifiers are thread-affine, so discover hosts on the UI thread.
+            IEnumerable<EnumHost> hosts = null;
+            UIExecutor.Execute(() => hosts = GetEnumHosts(result));
+            foreach (EnumHost host in hosts)
             {
-                // Static DependencyProperty identifiers are thread-affine, so discover hosts on the UI thread.
-                IEnumerable<EnumHost> hosts = null;
-                UIExecutor.Execute(() => hosts = GetEnumHosts(pool));
-                foreach (EnumHost host in hosts)
+                enumTypes++;
+                UIExecutor.Execute(() =>
                 {
-                    enumTypes++;
-                    UIExecutor.Execute(() =>
+                    Type enumType = host.Property.PropertyType;
+                    foreach (string name in Enum.GetNames(enumType))
                     {
-                        Type enumType = host.Property.PropertyType;
-                        foreach (string name in Enum.GetNames(enumType))
+                        attributeValues++;
+                        VerifyEnumAttribute(host, name, Enum.Parse(enumType, name), result);
+                    }
+
+                    if (enumType.IsDefined(typeof(FlagsAttribute), false))
+                    {
+                        ulong[] singleBits = Enum.GetValues(enumType).Cast<object>().Select(v => Convert.ToUInt64(v))
+                            .Where(v => v != 0 && (v & (v - 1)) == 0).Distinct().Take(2).ToArray();
+                        if (singleBits.Length == 2)
                         {
-                            attributeValues++;
-                            VerifyEnumAttribute(host, name, Enum.Parse(enumType, name), result);
+                            string text = $"{Enum.ToObject(enumType, singleBits[0])},{Enum.ToObject(enumType, singleBits[1])}";
+                            VerifyEnumAttribute(host, text, Enum.ToObject(enumType, singleBits[0] | singleBits[1]), result);
                         }
+                    }
 
-                        if (enumType.IsDefined(typeof(FlagsAttribute), false))
-                        {
-                            ulong[] singleBits = Enum.GetValues(enumType).Cast<object>().Select(v => Convert.ToUInt64(v))
-                                .Where(v => v != 0 && (v & (v - 1)) == 0).Distinct().Take(2).ToArray();
-                            if (singleBits.Length == 2)
-                            {
-                                string text = $"{Enum.ToObject(enumType, singleBits[0])},{Enum.ToObject(enumType, singleBits[1])}";
-                                VerifyEnumAttribute(host, text, Enum.ToObject(enumType, singleBits[0] | singleBits[1]), result);
-                            }
-                        }
+                    Exception invalid = CatchException(() => XamlReader.Load(EnumAttributeXaml(host, "NotAGeneratedEnumValue")));
+                    result.Check(invalid != null && invalid.HResult == InspectableAbiHelper.E_XAMLPARSEFAILED,
+                        $"{host.Key}=\"NotAGeneratedEnumValue\": expected E_XAMLPARSEFAILED, got {DescribeException(invalid)}");
 
-                        Exception invalid = CatchException(() => XamlReader.Load(EnumAttributeXaml(host, "NotAGeneratedEnumValue")));
-                        result.Check(invalid != null && invalid.HResult == InspectableAbiHelper.E_XAMLPARSEFAILED,
-                            $"{host.Key}=\"NotAGeneratedEnumValue\": expected E_XAMLPARSEFAILED, got {DescribeException(invalid)}");
+                    if (enumType.Namespace.StartsWith("Microsoft.UI.Xaml", StringComparison.Ordinal))
+                    {
+                        objectElementValues += VerifyEnumObjectElements(enumType, result);
+                    }
+                });
+            }
 
-                        if (enumType.Namespace.StartsWith("Microsoft.UI.Xaml", StringComparison.Ordinal))
-                        {
-                            objectElementValues += VerifyEnumObjectElements(enumType, result);
-                        }
-                    });
-                }
-
-                foreach (string splitKey in ApiSurfaceAllowList.KnownPropertyStoreSplits.Keys.Where(k => !hosts.Any(h => h.Key == k)))
-                {
-                    result.Fail($"{splitKey}: KnownPropertyStoreSplits entry was not exercised (property is no longer an enum host) - update or remove the entry");
-                }
+            foreach (string splitKey in ApiSurfaceAllowList.KnownPropertyStoreSplits.Keys.Where(k => !hosts.Any(h => h.Key == k)))
+            {
+                result.Fail($"{splitKey}: KnownPropertyStoreSplits entry was not exercised (property is no longer an enum host) - update or remove the entry");
             }
 
             Log.Comment($"Enum types={enumTypes}, attribute values={attributeValues}, object-element values={objectElementValues}.");
@@ -1288,27 +1293,39 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         #region Enum and parser helpers
 
-        private static IEnumerable<EnumHost> GetEnumHosts(InstancePool pool)
+        private static IEnumerable<EnumHost> GetEnumHosts(SweepResult result)
         {
+            var visited = new HashSet<Type>();
             var hosts = new Dictionary<Type, EnumHost>();
-            foreach (SweepTarget target in pool.SweepTargets)
+            foreach (Type elementType in Catalog.ActivatableClasses.OrderBy(Catalog.Depth).ThenBy(t => t.FullName, StringComparer.Ordinal))
             {
-                Type elementType = target.Instance.GetType();
-                if (!Catalog.IsXamlElementNameUnique(elementType))
+                if (ApiSurfaceAllowList.InstanceSweepExclusions.TryGetValue(elementType.FullName, out string reason))
                 {
+                    result.Exclude(elementType.FullName, reason);
                     continue;
                 }
-                foreach (PropertyInfo property in Catalog.GetInstanceProperties(target.DeclaringType))
+                for (Type declaringType = elementType; declaringType != null && Catalog.IsProjectedClass(declaringType); declaringType = declaringType.BaseType)
                 {
-                    Type enumType = property.PropertyType;
-                    string key = $"{target.DeclaringType.FullName}.{property.Name}";
-                    if (!enumType.IsEnum || hosts.ContainsKey(enumType) || property.SetMethod == null || !property.SetMethod.IsPublic ||
-                        Catalog.FindDependencyProperty(target.DeclaringType, property.Name) == null ||
-                        ApiSurfaceAllowList.PropertyWriteExclusions.ContainsKey(key) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Get) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Set))
+                    if (!visited.Add(declaringType))
                     {
                         continue;
                     }
-                    hosts.Add(enumType, new EnumHost(elementType, property, key));
+                    if (!Catalog.IsXamlElementNameUnique(elementType))
+                    {
+                        continue;
+                    }
+                    foreach (PropertyInfo property in Catalog.GetInstanceProperties(declaringType))
+                    {
+                        Type enumType = property.PropertyType;
+                        string key = $"{declaringType.FullName}.{property.Name}";
+                        if (!enumType.IsEnum || hosts.ContainsKey(enumType) || property.SetMethod == null || !property.SetMethod.IsPublic ||
+                            Catalog.FindDependencyProperty(declaringType, property.Name) == null ||
+                            ApiSurfaceAllowList.PropertyWriteExclusions.ContainsKey(key) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Get) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Set))
+                        {
+                            continue;
+                        }
+                        hosts.Add(enumType, new EnumHost(elementType, property, key));
+                    }
                 }
             }
             return hosts.Values.OrderBy(h => h.Property.PropertyType.FullName, StringComparer.Ordinal).ToList();
@@ -1778,11 +1795,11 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         private sealed class InstancePool : IDisposable
         {
             private readonly List<object> _instances = new List<object>();
+            private readonly List<SweepTarget> _targets = new List<SweepTarget>();
 
             public InstancePool(SweepResult result)
             {
                 var visited = new HashSet<Type>();
-                var targets = new List<SweepTarget>();
                 foreach (Type type in Catalog.ActivatableClasses.OrderBy(Catalog.Depth).ThenBy(t => t.FullName, StringComparer.Ordinal))
                 {
                     if (ApiSurfaceAllowList.InstanceSweepExclusions.TryGetValue(type.FullName, out string reason))
@@ -1802,15 +1819,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                         {
                             if (visited.Add(current))
                             {
-                                targets.Add(new SweepTarget(current, instance));
+                                _targets.Add(new SweepTarget(current, instance));
                             }
                         }
                     });
                 }
-                SweepTargets = targets;
             }
 
-            public IReadOnlyList<SweepTarget> SweepTargets { get; }
+            public IReadOnlyList<SweepTarget> SweepTargets => _targets;
 
             public object GetInstanceAssignableTo(Type type)
             {
@@ -1819,7 +1835,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
             public void Dispose()
             {
-                UIExecutor.Execute(() => _instances.Clear());
+                UIExecutor.Execute(() =>
+                {
+                    foreach (object instance in _instances)
+                    {
+                        (instance as IDisposable)?.Dispose();
+                    }
+                    _targets.Clear();
+                    _instances.Clear();
+                });
             }
         }
 

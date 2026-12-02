@@ -408,6 +408,11 @@ namespace Private.Infrastructure.Hosting.WPF
 
         public void GCCollect()
         {
+            // CsWinRT RCWs and dispatcher-callback CCWs can take two GC/finalization passes to release
+            // their native peers, so match CommonTestSetupHelper.CommonTestClassCleanup and UIThreadProc
+            // to ensure all dead peers are queued before CleanupReleaseQueue runs.
+            GC.Collect(2, GCCollectionMode.Forced, true);
+            GC.WaitForPendingFinalizers();
             GC.Collect(2, GCCollectionMode.Forced, true);
             GC.WaitForPendingFinalizers();
         }
