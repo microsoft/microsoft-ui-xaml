@@ -181,6 +181,36 @@ void LinedFlowLayoutItemCollectionTransitionProvider::StartMoveTransitions(
             visual.Opacity(1.0f);
             visual.Scale(ScaleVisible);
             Translate(animationGroup, compositor, oldBounds, newBounds, waitBeforeAnimations + QuickAnimationDuration / 2, true /* presetInitialValue */);
+
+            // The element has already been arranged at its new size. If it grew, we'll clip it back to its old size
+            // and animate the clip away alongside the translation. A clip cannot show more than the new size,
+            // so a shrinking element still snaps. We leave any existing clip alone.
+            const float rightInset = std::max(0.0f, newBounds.Width - oldBounds.Width);
+            const float bottomInset = std::max(0.0f, newBounds.Height - oldBounds.Height);
+
+            if ((rightInset > Epsilon || bottomInset > Epsilon) && !visual.Clip())
+            {
+                auto clip = compositor.CreateInsetClip(0.0f, 0.0f, rightInset, bottomInset);
+                visual.Clip(clip);
+
+                auto clipAnimation = compositor.CreateScalarKeyFrameAnimation();
+                clipAnimation.InsertKeyFrame(1.0f, 0.0f, GetEaseInFunction(compositor));
+                clipAnimation.Duration(DefaultAnimationDuration);
+                clipAnimation.DelayTime(waitBeforeAnimations + QuickAnimationDuration / 2);
+                clip.StartAnimation(L"RightInset", clipAnimation);
+                clip.StartAnimation(L"BottomInset", clipAnimation);
+
+                finishedAction = [visual, clip, progress]()
+                {
+                    // Only remove the clip if it is still ours.
+                    if (visual.Clip() == clip)
+                    {
+                        visual.Clip(nullptr);
+                    }
+
+                    progress.Complete();
+                };
+            }
         }
         else
         {

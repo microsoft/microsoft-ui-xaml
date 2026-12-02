@@ -347,6 +347,157 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() => { Content = null; });
         }
 
+        // Scenario: remove an item from an ItemsRepeater whose LinedFlowLayout stretches its lines, so some items stay in
+        //           their line while sliding and growing. A LinedFlowLayoutItemCollectionTransitionProvider subclass inspects
+        //           the item visuals right after the base StartTransitions call.
+        // Expected: each same-line Move whose element grew has an InsetClip whose right inset is the width increase, every
+        //           other Move has no clip, and each clip is gone when TransitionCompleted is raised for its element.
+        // A failure means: items snap to their new size and overlap their neighbors while sliding, or keep a stale clip.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items back to their old size and removes the clip when the transition completes.")]
+        public void VerifyLinedFlowLayoutMoveClipsGrowingItems()
+        {
+            ItemsRepeater repeater = null;
+            var aspectRatios = new ObservableCollection<double>(Enumerable.Range(0, 40).Select(i => 0.6 + (i * 37 % 13) / 10.0));
+            var pending = new HashSet<ItemCollectionTransition>();
+            var clippedElements = new HashSet<UIElement>();
+            var failures = new List<string>();
+            var completedEvent = new AutoResetEvent(false);
+            bool recording = false;
+            bool animationsEnabled = false;
+            int grownCount = 0;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+                    Log.Comment("System animations enabled: " + animationsEnabled);
+
+                    var layout = new LinedFlowLayout() { LineHeight = 100, LineSpacing = 8, MinItemSpacing = 8, ItemsStretch = LinedFlowLayoutItemsStretch.Fill };
+                    layout.ItemsInfoRequested += (sender, args) =>
+                    {
+                        args.ItemsRangeStartIndex = 0;
+                        args.SetDesiredAspectRatios(aspectRatios.ToArray());
+                    };
+
+                    var provider = new LinedFlowLayoutItemCollectionTransitionProviderDerived();
+                    provider.AfterStartTransitions = (transitions) =>
+                    {
+                        if (!recording)
+                        {
+                            return;
+                        }
+
+                        foreach (var transition in transitions.Where(t => t.HasStarted))
+                        {
+                            pending.Add(transition);
+
+                            if (transition.Operation != ItemCollectionTransitionOperation.Move)
+                            {
+                                continue;
+                            }
+
+                            var element = transition.Start().Element;
+                            var clip = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element).Clip;
+                            var oldBounds = transition.OldBounds;
+                            var newBounds = transition.NewBounds;
+                            float growth = (float)(newBounds.Width - oldBounds.Width);
+
+                            if (Math.Abs(oldBounds.Y - newBounds.Y) < 0.001 && growth > 0.5f)
+                            {
+                                grownCount++;
+                                clippedElements.Add(element);
+
+                                if (!(clip is Microsoft.UI.Composition.InsetClip insetClip) || Math.Abs(insetClip.RightInset - growth) > 0.01f)
+                                {
+                                    failures.Add($"A Move from {oldBounds} to {newBounds} has clip {clip} instead of an InsetClip with RightInset {growth}.");
+                                }
+                            }
+                            else if (clip != null)
+                            {
+                                failures.Add($"A Move from {oldBounds} to {newBounds} has an unexpected clip.");
+                            }
+                        }
+                    };
+                    provider.TransitionCompleted += (sender, args) =>
+                    {
+                        if (!pending.Remove(args.Transition))
+                        {
+                            return;
+                        }
+
+                        if (clippedElements.Contains(args.Element) &&
+                            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(args.Element).Clip != null)
+                        {
+                            failures.Add($"The clip is still set when the Move to {args.Transition.NewBounds} completes.");
+                        }
+
+                        if (pending.Count == 0)
+                        {
+                            completedEvent.Set();
+                        }
+                    };
+
+                    repeater = new ItemsRepeater()
+                    {
+                        Layout = layout,
+                        ItemsSource = aspectRatios,
+                        ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Background='Red'/></DataTemplate>"),
+                        ItemTransitionProvider = provider,
+                        Width = 1000,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+
+                if (!animationsEnabled)
+                {
+                    Log.Warning("System animations are off, so StartTransitions is never called and there is nothing to verify.");
+                    return;
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    recording = true;
+                    aspectRatios.RemoveAt(1);
+                });
+
+                Verify.IsTrue(completedEvent.WaitOne(DefaultWaitTimeInMS), "Every started transition completed within " + DefaultWaitTimeInMS + "ms.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Same-line Moves that grew: {grownCount}");
+                    Verify.IsGreaterThan(grownCount, 0, "Removing the item makes at least one item grow within its line.");
+
+                    foreach (var failure in failures)
+                    {
+                        Log.Error(failure);
+                    }
+
+                    Verify.AreEqual(0, failures.Count);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null)
+                    {
+                        // Stops LinedFlowLayout's measure timer before the next test starts.
+                        repeater.Layout = null;
+                    }
+
+                    Content = null;
+                });
+            }
+        }
+
         struct CallInfo
         {
             public CallInfo(int index, ItemCollectionTransition transition)
@@ -363,5 +514,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 return $"Index: {Index} Operation: {Transition.Operation} Triggers: {Transition.Triggers} OldBounds: {Transition.OldBounds} NewBounds {Transition.NewBounds}";
             }
         };
+    }
+
+    // Calls the built-in LinedFlowLayout transitions, then lets the test inspect the item visuals they changed.
+    internal partial class LinedFlowLayoutItemCollectionTransitionProviderDerived : LinedFlowLayoutItemCollectionTransitionProvider
+    {
+        public Action<IList<ItemCollectionTransition>> AfterStartTransitions { get; set; }
+
+        protected override void StartTransitions(IList<ItemCollectionTransition> transitions)
+        {
+            base.StartTransitions(transitions);
+            AfterStartTransitions?.Invoke(transitions);
+        }
     }
 }
