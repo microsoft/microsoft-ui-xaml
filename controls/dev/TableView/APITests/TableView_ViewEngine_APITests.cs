@@ -680,6 +680,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a getter that turns live shaping off while a live property path (Child.Score) follows a changed Child leaves the view usable: the path's listener no longer reports to the observer it removed.")]
+        public void VerifyGetterTurningLiveShapingOffDuringPathChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new ObservableCollection<ChildReadingRow> { new ChildReadingRow("b"), new ChildReadingRow("a") };
+                var cvs = new CollectionViewSource { Source = rows, IsLiveSortingRequested = true };
+                cvs.SortDescriptions.Add(new SortDescription(nameof(ChildReadingRow.Name), CollectionViewSortDirection.Ascending));
+                cvs.LiveSortingProperties.Add("Child.Score");
+                var view = cvs.View;
+                var isTurnedOff = false;
+                rows[0].ChildRead = () =>
+                {
+                    if (!isTurnedOff)
+                    {
+                        isTurnedOff = true;
+                        cvs.IsLiveSortingRequested = false;
+                    }
+                };
+                rows[0].ReplaceChild(new NotifyingChild { Score = 5 });
+                Verify.IsTrue(isTurnedOff, "The path read Child again.");
+                Verify.AreEqual("a b", string.Join(" ", view.Cast<ChildReadingRow>().Select(r => r.Name)));
+            });
+        }
+
+        // Runs ChildRead when Child is read.
+        private sealed class ChildReadingRow : INotifyPropertyChanged
+        {
+            private NotifyingChild _child = new NotifyingChild();
+
+            public ChildReadingRow(string name) => Name = name;
+
+            public string Name { get; }
+
+            public NotifyingChild Child
+            {
+                get
+                {
+                    ChildRead?.Invoke();
+                    return _child;
+                }
+            }
+
+            internal Action ChildRead { get; set; }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            public void ReplaceChild(NotifyingChild child)
+            {
+                _child = child;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Child)));
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Reset handler that moves the currency to an item (MoveCurrentTo) is respected, as in WPF, while one that moves it before the first item (a synchronized Selector clearing) gets the followed item back.")]
         public void VerifyResetHandlerCurrencyMoveSticks()
         {
