@@ -766,7 +766,7 @@ cvs.Refresh();                                                                  
   keeps that `View` when the sort starts.
 - **Group identity.** A CVS recomputes its group objects on every `Refresh` or source change, so TableView keys a
   group by its key **value** (the group's `Key` property, else `ICollectionViewGroup.Group`; scalars compare by type
-  and value), not by the group object's address. Expansion state therefore survives a recompute: a collapsed group
+  and value, losslessly: floating-point keys at round-trip precision, strings length-prefixed, so distinct keys and subgroup paths never share an identity), not by the group object's address. Expansion state therefore survives a recompute: a collapsed group
   stays collapsed after a source change or `Refresh()`.
 - **Sample.** `Samples\TableViewSampleApp`, page "CollectionViewSource shaping" (`CollectionViewShapingPage`):
   Task Manager-style flat data; the `CollectionViewSource`, its `PropertyGroupDescription` and its `Filter` handler

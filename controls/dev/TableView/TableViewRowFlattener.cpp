@@ -12,6 +12,7 @@
 #include "TVDiag.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cwchar>
 #include <limits>
 #include <string>
@@ -73,6 +74,23 @@ namespace
         return key;
     }
 
+    // Round-trip precision, so distinct values never share an identity; -0 and 0 (and every NaN) are one key, as Equals.
+    std::wstring FloatingPointText(double value, int digits)
+    {
+        if (std::isnan(value))
+        {
+            return L"nan";
+        }
+        if (value == 0)
+        {
+            value = 0;
+        }
+        wchar_t buffer[40]{};
+        swprintf_s(buffer, L"%.*g", digits, value);
+        return buffer;
+    }
+
+    // A string is length-prefixed, so a key containing '/' or '#' cannot imitate a subgroup path or a duplicate suffix.
     std::optional<winrt::hstring> ScalarIdentity(winrt::IInspectable const& value)
     {
         using winrt::Windows::Foundation::PropertyType;
@@ -86,7 +104,13 @@ namespace
         std::wstring text;
         switch (type)
         {
-        case PropertyType::String: text = scalar.GetString(); break;
+        case PropertyType::String:
+        {
+            auto const chars = scalar.GetString();
+            text = std::to_wstring(chars.size()) + L":";
+            text.append(chars.c_str(), chars.size());
+            break;
+        }
         case PropertyType::Boolean: text = scalar.GetBoolean() ? L"1" : L"0"; break;
         case PropertyType::Char16: text = std::to_wstring(static_cast<uint32_t>(scalar.GetChar16())); break;
         case PropertyType::UInt8: text = std::to_wstring(scalar.GetUInt8()); break;
@@ -96,8 +120,8 @@ namespace
         case PropertyType::UInt32: text = std::to_wstring(scalar.GetUInt32()); break;
         case PropertyType::Int64: text = std::to_wstring(scalar.GetInt64()); break;
         case PropertyType::UInt64: text = std::to_wstring(scalar.GetUInt64()); break;
-        case PropertyType::Single: text = std::to_wstring(scalar.GetSingle()); break;
-        case PropertyType::Double: text = std::to_wstring(scalar.GetDouble()); break;
+        case PropertyType::Single: text = FloatingPointText(scalar.GetSingle(), 9); break;
+        case PropertyType::Double: text = FloatingPointText(scalar.GetDouble(), 17); break;
         case PropertyType::DateTime: text = std::to_wstring(scalar.GetDateTime().time_since_epoch().count()); break;
         case PropertyType::TimeSpan: text = std::to_wstring(scalar.GetTimeSpan().count()); break;
         case PropertyType::Guid:
@@ -539,7 +563,8 @@ void TableViewRowFlattener::ReadViewGroups()
         }
 
         std::vector<ViewGroup> groups;
-        std::unordered_set<winrt::hstring> identities;
+        // Identities are unambiguous (ScalarIdentity), so "#n" cannot collide with another key: no probing.
+        std::unordered_map<winrt::hstring, uint32_t> identityCounts;
         uint32_t const groupCount = m_viewGroups.Size();
         groups.reserve(groupCount);
         for (uint32_t g = 0; g < groupCount; ++g)
@@ -554,11 +579,10 @@ void TableViewRowFlattener::ReadViewGroups()
             group.Key = GroupKey(groupObject);
             group.Identity = IdentityForKey(group.Key);
             // Two groups with one key stay two groups.
-            for (uint32_t suffix = 2; identities.contains(group.Identity); ++suffix)
+            if (auto const count = ++identityCounts[group.Identity]; count > 1)
             {
-                group.Identity = IdentityForKey(group.Key) + L"#" + winrt::to_hstring(suffix);
+                group.Identity = group.Identity + L"#" + winrt::to_hstring(count);
             }
-            identities.insert(group.Identity);
 
             if (auto const viewGroup = groupObject.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>())
             {
@@ -680,7 +704,7 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         uint32_t Next{ 0 };
         winrt::hstring Identity;
         int32_t Level{ 0 };
-        std::unordered_set<winrt::hstring> Identities;
+        std::unordered_map<winrt::hstring, uint32_t> IdentityCounts;
     };
     std::vector<Frame> stack;
     // Holds each visited group for the walk, so an app vector that hands out a new group object per GetAt cannot free one
@@ -729,11 +753,10 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         child.Key = GroupKey(subgroup);
         auto const childIdentity = frame.Identity + L"/" + IdentityForKey(child.Key);
         child.Identity = childIdentity;
-        for (uint32_t suffix = 2; frame.Identities.contains(child.Identity); ++suffix)
+        if (auto const count = ++frame.IdentityCounts[childIdentity]; count > 1)
         {
-            child.Identity = childIdentity + L"#" + winrt::to_hstring(suffix);
+            child.Identity = childIdentity + L"#" + winrt::to_hstring(count);
         }
-        frame.Identities.insert(child.Identity);
         child.Level = frame.Level + 1;
         // Not observed: every change below a top-level group reaches its leaves last, and those are observed.
         if (auto const leaves = subgroup.Group().try_as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>())
