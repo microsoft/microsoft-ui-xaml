@@ -447,20 +447,12 @@ _Check_return_ HRESULT VariableSizedWrapGrid::GetRowAndColumnSpan(
                             _Out_ XUINT32* rowSpan,
                             _Out_ XUINT32* columnSpan)
 {
-    HRESULT hr = S_OK;
     INT rowspan = 0;
     INT columnspan = 0;
 
-    ctl::ComPtr<xaml_controls::IVariableSizedWrapGridStatics> spStatics;
-    ctl::ComPtr<IActivationFactory> spActivationFactory;
-
-    IFCPTR(spItem);
-    spActivationFactory.Attach(ctl::ActivationFactoryCreator<DirectUI::VariableSizedWrapGridFactory>::CreateActivationFactory());
-
-    IFC(spActivationFactory.As(&spStatics));
-
-    IFC(spStatics->GetRowSpan(spItem.Get(), &rowspan));
-    IFC(spStatics->GetColumnSpan(spItem.Get(), &columnspan));
+    IFCPTR_RETURN(spItem);
+    IFC_RETURN(VariableSizedWrapGridFactory::GetRowSpanStatic(spItem.Get(), &rowspan));
+    IFC_RETURN(VariableSizedWrapGridFactory::GetColumnSpanStatic(spItem.Get(), &columnspan));
 
     if(columnspan <= 0)
     {
@@ -475,8 +467,7 @@ _Check_return_ HRESULT VariableSizedWrapGrid::GetRowAndColumnSpan(
     *columnSpan = static_cast<XUINT32>(columnspan);
     *rowSpan = static_cast<XUINT32>(rowspan);
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 _Check_return_ HRESULT VariableSizedWrapGrid::SupportsKeyNavigationAction(
