@@ -122,6 +122,7 @@
     <ClInclude Include="commandbar\CommandBarAutomationIntegrationTests.h" />
     <ClInclude Include="commandbar\CommandBarGamepadOrRemoteTests.h" />
     <ClInclude Include="commandbar\CommandBarIntegrationTests.h" />
+    <ClInclude Include="commandbar\CommandBarWrappedCommandsIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingContainerIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingIntegrationTests.h" />
     <ClInclude Include="contentcontrol\ContentControlIntegrationTests.h" />
@@ -130,6 +131,7 @@
     <ClInclude Include="contentpresenter\ContentPresenterIntegrationTests.h" />
     <ClInclude Include="contentpresenter\DataContextEventRecorder.h" />
     <ClInclude Include="control\ControlIntegrationTests.h" />
+    <ClInclude Include="control\ControlApiIntegrationTests.h" />
     <ClInclude Include="datatemplateselector\BasicDataTemplateSelector.h" />
     <ClInclude Include="datatemplateselector\DataTemplateSelectorIntegrationTests.h" />
     <ClInclude Include="datepicker\DatePickerIntegrationTests.h" />
@@ -242,6 +244,7 @@
     <ClCompile Include="commandbar\CommandBarIntegrationTests.cpp" />
     <ClCompile Include="commandbar\CommandBarAutomationIntegrationTests.cpp" />
     <ClCompile Include="commandbar\CommandBarGamepadOrRemoteTests.cpp" />
+    <ClCompile Include="commandbar\CommandBarWrappedCommandsIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingContainerIntegrationTests.cpp" />
     <ClCompile Include="contentcontrol\ContentControlIntegrationTests.cpp" />
@@ -250,6 +253,7 @@
     <ClCompile Include="contentpresenter\ContentPresenterIntegrationTests.cpp" />
     <ClCompile Include="contentpresenter\DataContextEventRecorder.cpp" />
     <ClCompile Include="control\ControlIntegrationTests.cpp" />
+    <ClCompile Include="control\ControlApiIntegrationTests.cpp" />
     <ClCompile Include="datatemplateselector\DataTemplateSelectorIntegrationTests.cpp" />
     <ClCompile Include="datepicker\DatePickerIntegrationTests.cpp" />
     <ClCompile Include="datepickerflyout\DatePickerFlyoutIntegrationTests.cpp" />
