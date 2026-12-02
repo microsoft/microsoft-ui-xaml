@@ -38,16 +38,21 @@ jobs:
 
   # In this pipeline configuration, 'NuGetCommand' is ambiguous so the specific task guid must be used instead
   # See known NuGet task issue notes.
-  # Install the latest public release.
+  # Install the latest public release from the authenticated WinUI.Dependencies feed
+  # (which proxies nuget.org upstream). Using the unauthenticated public feed in nuget.config
+  # fails with HTTP 401 when a newly published upstream package has not yet been ingested there.
   - task: NuGetCommand@2
     displayName: 'NuGet install Microsoft.WindowsAppSDK'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    retryCountOnTaskFailure: 3
     inputs:
       command: 'custom'
-      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config -NonInteractive'
+      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config -Source $(WinUILKGDependenciesFeedUri) -NoHttpCache -NonInteractive'
 
   - task: DownloadPackage@1
     displayName: 'Download latest WinMDVersionVerifyLcr'
     condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    retryCountOnTaskFailure: 2
     inputs:
       packageType: 'nuget'
       feed: 'WinUI.Dependencies'
