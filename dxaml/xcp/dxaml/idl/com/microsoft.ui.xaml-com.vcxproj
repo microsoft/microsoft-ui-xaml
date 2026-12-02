@@ -26,6 +26,8 @@
         <Midl Include="microsoft.ui.xaml.compositiontarget-private.idl"/>
         <Midl Include="microsoft.ui.xaml.window.idl"/>
         <Midl Include="microsoft.ui.xaml.xamlroot.idl" />
+        <!-- Private to the framework and TableView: not copied to the public headers nor packaged. -->
+        <Midl Include="microsoft.ui.xaml.collectionviewnoderows-private.idl" />
     </ItemGroup>
 
     <Import Project="$([MSBuild]::GetPathOfFileAbove(Microsoft.UI.Xaml.Build.targets))" />

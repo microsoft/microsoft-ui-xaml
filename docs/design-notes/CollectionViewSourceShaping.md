@@ -783,8 +783,71 @@ the same view code on a header click (see "One engine").
 
 ### Hierarchy
 
-TableView shows no tree rows. Hierarchy is a separate change, as a hierarchy description in the
-`CollectionViewSource` view (`CollectionViewSource.HierarchyDescription`).
+The view builds trees; TableView has no hierarchy of its own. A `CollectionViewSource.HierarchyDescription`
+(`PropertyHierarchyDescription { ItemKeyPath, ParentKeyPath }`) turns the flat source into a tree: an item whose
+`ParentKeyPath` value equals another item's `ItemKeyPath` value is its child. The view answers the experimental
+`ICollectionViewHierarchy` (`HierarchyDescription`, `CanBuildHierarchy`, `CollectionNodes`, `NodeFromItem`); a node is
+an `ICollectionViewNode` (`Item`, `Key`, `Parent`, `Children`, `IsContext`, `HasChildren`).
+
+```xml
+<CollectionViewSource x:Name="Processes" IsLiveSortingRequested="True">
+  <CollectionViewSource.HierarchyDescription>
+    <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+  </CollectionViewSource.HierarchyDescription>
+</CollectionViewSource>
+<tv:TableView ItemsSource="{x:Bind Processes.View}"/>   <!-- tree rows -->
+<ListView ItemsSource="{x:Bind Processes.View}"/>       <!-- the same nodes, depth first -->
+```
+
+| Rule | Behavior |
+|---|---|
+| Keys | Read once per item with the view's property path reader. Typed: `Int32` 5 ≠ `Int64` 5, strings ordinal, `Guid` by value, other objects by identity. A null or empty parent key, or one no item has, makes a root. |
+| Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsContext`. The key index covers the unfiltered source, so a filtered-out parent never orphans its children. |
+| Sort | `SortDescriptions`/`CustomSort` order every sibling list, roots included; ties in source order. |
+| Grouping | Not with a hierarchy. The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. |
+| The view's list | Every kept node, depth first (pre-order), context nodes included; read-only. |
+| Source changes | Add, Remove and Replace update the tree in place: a node and its subtree move as one; a removed parent's children become roots and are adopted again when the key returns. A Replace with the same keys updates in place; a same-object Replace raises `ItemChanged` on the flat list (a refresh, as a flat view does). Changes are published per vector (node lists first, then the flat list; a node arrives with its subtree complete). Over 64 rows of one change, the flat list raises one `Reset`. A node whose parent changes (orphaned or adopted) raises `PropertyChanged("Parent")`. |
+| Live shaping | A live sort moves the node (with its subtree) among its siblings; a live filter change brings context ancestors in or out. Key changes are seen on `Replace`/`Refresh()`, not live. |
+| Bad data | Never throws: a later duplicate key is a root that cannot be a parent, and its node's `Key` is null (only the owner reports the key, so a control that keys rows by `Key` never takes the duplicate for the owner); the member of a cycle that comes first in the source becomes a root. Logged once per recompute (binding debug output and a `CollectionViewHierarchyDataError` trace). A change that touches a duplicate owner or a cycle recomputes. |
+| Recompute | `Refresh()`, a rule or description change, or a source `Reset`: one `Reset` on the flat list and on `CollectionNodes`; node objects are new. The old nodes are inert: each is detached first (`HasChildren` false, `Parent` null, without `PropertyChanged`), then its `Children` list empties and raises a `Reset` (after the roots' `Reset`, so a consumer that rebuilt from the new roots has already let go of them). `CollectionNodes` is one object for the view's lifetime (null while flat), and `PropertyChanged("CollectionNodes")` precedes the `Reset` when the hierarchy is turned on or off. |
+
+A `HierarchyDescription` can be shared, as a `GroupDescription` can: one instance on several `CollectionViewSource`s (in code or as a markup resource) builds each view's tree, and a key path change rebuilds every view built with it. A view that its `CollectionViewSource` replaced keeps the shared description (it is not copied).
+
+Engine: one native node per source item (`VectorCollectionView_Hierarchy.cpp`, `_HierarchyInternal.h`): key and
+parent-key maps, waiting orphans by parent key, sorted kept-children lists, kept-subtree counts for pre-order index
+math, and filter counts for context. Public nodes and their `Children` lists are created on first read and held
+weakly by the store: one nobody references is released, and the next read makes a new node object (the same `Children`
+list while that is referenced). `HasChildren` (raising `PropertyChanged("HasChildren")` when it changes) tells a consumer
+whether to draw a chevron without making the `Children` list (a consumer of an app's nodes that lack `INotifyPropertyChanged` watches `Children` instead, as TableView does); `Children.Size` and `IndexOf` read the store, and
+`NodeFromItem` uses an identity index built on its first call, so none of them makes other node objects. One source change
+publishes at most 64 rows of fine-grained flat-list changes; once its running total passes 64, the rest is one `Reset`
+(so a consumer may see some inserts, then the `Reset`). For TableView, a node list also implements a private interface
+(`ICollectionViewNodeRows`, declared once in the private COM IDL
+`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnoderows-private.idl`, which TableView includes): it reads a
+range of the list's nodes as rows (item, the key as the framework formats it, `HasChildren`, `IsContext`) without
+making node objects, formats any key the same way (`FormatKey`, so TableView has one key encoder per view), and reports
+a node's `HasChildren` change to the handlers of the list the node is in.
+
+TableView (`TableViewRowFlattener_Tree.cpp`) shows `CollectionNodes` and the children of each expanded node, follows
+those lists' changes as row splices (a splice of more than 64 rows is published as one `Reset`), and keeps expansion
+intent keyed by the node's `Key` (collapsed baseline; context rows start expanded). Over the framework view's lists it
+reads rows in bulk: a leaf row holds no node object and follows nothing, and a row learns `HasChildren` from the list it
+is in. Over an app's view a collapsed row follows its node's `HasChildren`, and subscriptions are kept across rebuilds
+for rows whose node stays. New TableView API: `ExpandRow`/`CollapseRow` (expanding also expands the ancestors),
+`ExpandAllRows`/`CollapseAllRows`, `TableViewRow.Level`/`IsExpandable`/`IsExpanded`, and the row peer's
+`IExpandCollapseProvider`. Two tables over one view keep their own expansion.
+
+Performance (fre, VM, 100k items as 10k roots × 9 children): TableView settled load 847 ms (main 903 ms), one
+settled insert into the expanded tree 11 ms (main 965 ms), view-only build 889 ms. A WPR profile of the view build
+puts the engine's own code at ~3% of samples; the per-item key reads (two `ICustomPropertyProvider` reads through the
+property path reader, boxed keys, GC) dominate, so a faster load needs a cheaper shared key reader, not tree changes.
+Expanding a node with n children (settled, through the row peer), 100k / 500k: 128 / 413 ms (main 226 / 1,071), its
+collapse 46 / 129 ms (main 45 / 148), `ExpandAllRows` over n/10 roots 158 / 594 ms (main 177 / 728); before the bulk
+rows and one-Reset splices these were 705 / 3,663, 197 / 968 and 341 / 1,629 ms.
+
+Flat and grouped tables pay nothing for the tree: `VerifyFlatAndGroupedTablesNeverRestampTreeState` asserts they never
+restamp tree state (a `TableViewTestHooks` counter), and `BenchFlatAndGroupedPrepare` (Ignore; 10k rows, settled load and
+scroll step, flat and grouped) is the timing baseline.
 
 ### One engine: every ItemsSource goes through a view
 
@@ -858,7 +921,7 @@ only. TableView and the CVS shaping API therefore have to leave experimental tog
 
 #### Separate changes
 
-- Hierarchy, in the `CollectionViewSource` view (see "Hierarchy").
+- Hierarchy V2: grouping of roots, a children-path description, live reparenting, delegate key selectors (see "Hierarchy").
 
 ## Performance
 
@@ -983,7 +1046,6 @@ The expected effect is stated; the benchmarks that measure it are `BenchIncremen
 - `GroupNames` in markup is supported; nested groups in ListView / GridView (they show the first level) are not.
 - A public composable `ListCollectionView` (see "Extensibility") and editing (`IEditableCollectionView`, see "WPF
   parity pass").
-- Hierarchy on CVS (see "Hierarchy").
 - `Move` as a single change (a live move is a remove and an insert), and coalescing a burst of source changes (live
   property changes are coalesced per dispatcher turn, as in WPF).
 - WPF's insertion-sort path for a restore where most items are marked: the cost-based restore replaces it (see
@@ -992,6 +1054,28 @@ The expected effect is stated; the benchmarks that measure it are `BenchIncremen
 
 ## Known risks
 
+- **Private framework/TableView ABI.** `ICollectionViewNodeRows` and `ICollectionViewNodeRowsHandler`
+  (`microsoft.ui.xaml.collectionviewnoderows-private.idl`) are not for third parties and are not in the SDK. Change the
+  IIDs on any change to them or to `CollectionViewNodeRow`. TableView keeps its per-node path for a list that does not
+  answer them (an app's view) or that does not take its handler, so the interface can be withdrawn without breaking it.
+- **Stable XBF indexes.** The hierarchy types and properties take stable XBF indexes 989/990 and
+  2492–2494, appended after the shaping API's. They are append-only and persist in app `.xbf`: if another change
+  takes those values first, they must be appended again after the new last index (regenerate, then
+  check that no existing index moved), never renumbered.
+- **`HierarchyDescription` factory.** MIDL emits an empty composable factory (`IHierarchyDescriptionFactory`) for any
+  unsealed runtime class, with or without `constructor_name` (as for `SetterBase`, `Transition`, `UIElement`). A
+  protected constructor added later goes into a new, versioned factory interface. Evidence: MIDL
+  10.0.26100 on `unsealed runtimeclass Base { Int32 Value { get; }; }`, once with `[constructor_name("T.IBaseFactory")]`
+  and once without, gives two winmds whose types (`IBase`, `IBaseFactory`, `Base`), interface lists, methods and
+  attributes (`ComposableAttribute(T.IBaseFactory)`, the same factory GUID) are identical; the files differ only in
+  the module MVID and the PE timestamp (17 bytes). Dropping `constructor_name` would change nothing.
+- **Shaping QIs and the feature gate.** The view's `ICollectionViewHierarchy` QI, the hierarchy/grouping exclusivity
+  checks and the TableView tree path require `Feature_ExperimentalApi`. The `ICollectionViewShaping` and live-shaping
+  QIs belong to the shaping API and keep its gating (see "Dependency on the experimental CVS shaping API").
+- **Telemetry registration.** The tree adds TableView feature bit `1 << 6` (`Hierarchy`; `1 << 4` stays retired),
+  TiP reason 26 (`hierarchy_expansion_failed`) and measure 64745039 (`TableViewTreeExpansionTest`); the operation
+  test's data version is 2 for the new reason. Before this ships: register the measure and reason with TiP, and make
+  the usage dashboards decode bit `1 << 6` as the tree.
 - **Codegen.** Generated outputs come from `dxaml\xcp\runcodegen.cmd`. See "Regeneration" below.
 - **Flat/grouped switch.** Adding the first or removing the last `GroupDescription` keeps `View`; ListView, GridView
   and `ItemsControl` regenerate their containers as for a new `ItemsSource` (scroll position and realized containers
