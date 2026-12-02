@@ -1875,6 +1875,46 @@ bool TableView::IsInRecycledRow(const winrt::DependencyObject& element) const
     return false;
 }
 
+// The row showing the item a followed-focus landing aims at.
+bool TableView::IsInPendingFocusItemRow(const winrt::DependencyObject& element) const
+{
+    auto const repeater = m_rowsRepeater.get();
+    auto const target = m_pendingBodyFocusItem.try_as<::IUnknown>();
+    if (!repeater || !target || !element)
+    {
+        return false;
+    }
+    auto const repeaterObject = repeater.try_as<winrt::DependencyObject>();
+    auto node = element;
+    while (node)
+    {
+        auto const parent = winrt::VisualTreeHelper::GetParent(node);
+        if (parent == repeaterObject)
+        {
+            auto const row = node.try_as<winrt::UIElement>();
+            if (!row)
+            {
+                return false;
+            }
+            auto const candidate = GetRowsSourceItemAt(repeater.GetElementIndex(row)).try_as<::IUnknown>();
+            return candidate && candidate.get() == target.get();
+        }
+        node = parent;
+    }
+    return false;
+}
+
+// Until a followed item's landing completes, focus the app or the user moves elsewhere wins over it; ItemsRepeater's
+// rescue off a recycled row and the landing itself do not count.
+void TableView::CancelFollowedFocusLandingForNewerFocus(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus)
+{
+    if (!newFocus || IsInRecycledRow(oldFocus) || IsInPendingFocusItemRow(newFocus))
+    {
+        return;
+    }
+    CancelReshapeFocusRestore();
+}
+
 void TableView::RecordFocusRescueSource()
 {
     auto const focused = GetFocusedBodyElement();
@@ -1914,6 +1954,7 @@ bool TableView::RestoreBodyFocusToCapturedItem()
     RestoreBodyFocusAfterReshape();
     // Landing follows the item if more changes shift it before its row is realized.
     m_pendingBodyFocusItem = GetRowsSourceItemAt(index);
+    m_pendingFocusFollowsItem = true;
     return true;
 }
 
@@ -2074,6 +2115,10 @@ void TableView::OnTableViewLosingFocusForBodyTracking(
     {
         NoteFocusChangeWhileFollowingItem(args.OldFocusedElement(), args.NewFocusedElement());
     }
+    else if (m_pendingFocusFollowsItem && m_pendingReshapeFocusRow >= 0)
+    {
+        CancelFollowedFocusLandingForNewerFocus(args.OldFocusedElement(), args.NewFocusedElement());
+    }
 
     if (m_suppressBodyFocusTracking)
     {
@@ -2203,6 +2248,7 @@ void TableView::RestoreBodyFocusAfterReshape()
     m_pendingReshapeFocusRow = row;
     m_pendingReshapeFocusAlign.reset();
     m_pendingBodyFocusItem = nullptr;
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = false;
     m_pendingBodyFocusOrigin = nullptr;
 
@@ -2301,6 +2347,7 @@ void TableView::CancelReshapeFocusRestore()
 {
     m_pendingReshapeFocusRow = -1;
     m_pendingBodyFocusItem = nullptr;
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = false;
     m_pendingBodyFocusOrigin = nullptr;
     m_requestedBodyVerticalOffset.reset();
@@ -2494,6 +2541,7 @@ void TableView::BeginPendingBodyFocus(
     m_pendingReshapeFocusAlign = alignRatio;
     // A caller that ran layout passes the item it captured before; the row may now hold another.
     m_pendingBodyFocusItem = item ? item : GetRowsSourceItemAt(row);
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = true;
     m_pendingBodyFocusOrigin = nullptr;
     m_reshapeFocusAttemptsLeft = s_keyboardFocusAttempts;

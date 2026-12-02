@@ -1363,6 +1363,8 @@ private:
     bool IsInRecycledRow(const winrt::DependencyObject& element) const;
     void RecordFocusRescueSource();
     void NoteFocusChangeWhileFollowingItem(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus);
+    bool IsInPendingFocusItemRow(const winrt::DependencyObject& element) const;
+    void CancelFollowedFocusLandingForNewerFocus(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus);
     // The element ItemsRepeater moves focus away from when it recycles the focused row; any other focus move
     // while focus follows an item is the app's or the user's, and wins.
     winrt::weak_ref<winrt::DependencyObject> m_focusRescueFrom{ nullptr };
@@ -1383,6 +1385,8 @@ private:
     std::optional<double> m_pendingReshapeFocusAlign{};
     // Keyboard pending focus follows its item, so source edits above it cannot retarget the move.
     winrt::IInspectable m_pendingBodyFocusItem{ nullptr };
+    // The pending landing is a followed item's: a newer focus move elsewhere cancels it.
+    bool m_pendingFocusFollowsItem{ false };
     // Set by BeginPendingBodyFocus: a keyboard move scrolling to its row, not a re-shape restore.
     bool m_pendingBodyFocusFromKeyboard{ false };
     // Where a pending keyboard move started (the header for Down); focus still there does not cancel it.

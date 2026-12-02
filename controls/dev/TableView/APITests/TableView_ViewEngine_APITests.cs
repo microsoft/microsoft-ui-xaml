@@ -1742,6 +1742,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an app that focuses another row after a live move, while focus is still on its way to the moved item, keeps that focus.")]
+        public void VerifyAppFocusDuringLiveMoveLandingIsKept()
+        {
+            var list = new ObservableCollection<LiveRow>(Enumerable.Range(1, 30).Select(i => new LiveRow { Id = i, Name = $"R{i:0000}", Score = i, Team = "X" }));
+            var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out _);
+            var movedItem = list[2];
+            // Not a neighbor of the moved row: ItemsRepeater moves focus to one when it clears that row, and focusing the
+            // row that already has focus is no move at all.
+            var appItem = list[5];
+            RunOnUIThread.Execute(() => Verify.IsTrue(GetRowForItem(tableView, movedItem).Focus(FocusState.Keyboard), "Precondition: the row takes focus."));
+            SettleLayout(tableView);
+
+            var appFocused = false;
+            object focusedBeforeApp = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var queued = false;
+                GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) =>
+                {
+                    if (!queued && args.Action.ToString() == "Add")
+                    {
+                        queued = true;
+                        // Queued after the table's own end-of-turn work, so it runs once focus is on its way to the item.
+                        tableView.DispatcherQueue.TryEnqueue(() =>
+                        {
+                            focusedBeforeApp = FocusedRowItem(tableView);
+                            appFocused = GetRowForItem(tableView, appItem).Focus(FocusState.Programmatic);
+                            tableView.UpdateLayout();
+                        });
+                    }
+                };
+                movedItem.Score = 25;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(appFocused, "Precondition: the app focused its row.");
+                Verify.AreNotSame(appItem, focusedBeforeApp, "Precondition: the app moved focus.");
+                Verify.AreSame(appItem, FocusedRowItem(tableView), "The app's focus stays.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies removing another row at the index the focused row had before an insert above it neither moves focus nor scrolls back to it.")]
         public void VerifyUnrelatedRemoveDoesNotScrollBackToFocus()
         {
