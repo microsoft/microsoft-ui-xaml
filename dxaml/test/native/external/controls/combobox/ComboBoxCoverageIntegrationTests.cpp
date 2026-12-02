@@ -233,7 +233,7 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         Platform::String^ m_text;
     };
 
-    // An item whose IStringable text is set at construction; an empty text is returned as a null string.
+    // An item whose only string form is its IStringable text.
     ref class CbCovStringableItem sealed : public ::Windows::Foundation::IStringable
     {
     internal:
@@ -2047,7 +2047,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, *textSubmittedCount);
         });
 
-        LOG_OUTPUT(L"Type text that matches no item, without Enter, then Escape on the closed ComboBox: the edit is discarded, not submitted.");
+        LOG_OUTPUT(L"Type text that matches no item, without Enter, then Escape on the closed ComboBox: nothing is submitted and the committed custom value stays selected.");
         TypeCharacters({ L"x", L"y", L"z" });
         WaitForIdle();
         RunOnUIThread([&]()
@@ -2406,7 +2406,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::ComboBox^ uriComboBox = nullptr;
         xaml_controls::ComboBox^ providerComboBox = nullptr;
-        xaml_controls::ComboBox^ emptyTextComboBox = nullptr;
+        xaml_controls::ComboBox^ unstringableComboBox = nullptr;
 
         RunOnUIThread([&]()
         {
@@ -2423,13 +2423,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 providerComboBox->Items->Append(ref new CbCovStringRepresentationItem(ref new Platform::String(text)));
             }
 
-            emptyTextComboBox = NewComboBox(300, {});
-            for (auto text : { L"Apple", L"", L"Avocado" })
-            {
-                emptyTextComboBox->Items->Append(ref new CbCovStringableItem(ref new Platform::String(text)));
-            }
-            emptyTextComboBox->SelectedIndex = 0;
-            SetContent(ref new xaml_controls::StackPanel(), { uriComboBox, providerComboBox, emptyTextComboBox });
+            // The middle item is neither IStringable, an IPropertyValue nor an ICustomPropertyProvider, so it has no string form.
+            unstringableComboBox = NewComboBox(300, {});
+            unstringableComboBox->Items->Append(ref new CbCovStringableItem(L"Apple"));
+            unstringableComboBox->Items->Append(ref new ::Windows::Foundation::Collections::PropertySet());
+            unstringableComboBox->Items->Append(ref new CbCovStringableItem(L"Avocado"));
+            unstringableComboBox->SelectedIndex = 0;
+            SetContent(ref new xaml_controls::StackPanel(), { uriComboBox, providerComboBox, unstringableComboBox });
         });
         WaitForIdle();
 
@@ -2462,9 +2462,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FocusAndWait(providerComboBox);
         typeAndVerify(providerComboBox, { { L"c", 1 }, { L"a", 2 }, { L"z", 2 } });
 
-        LOG_OUTPUT(L"The search stops at an item without text: typing 'a' from Apple does not reach Avocado behind the empty item.");
-        FocusAndWait(emptyTextComboBox);
-        typeAndVerify(emptyTextComboBox, { { L"a", 0 } });
+        LOG_OUTPUT(L"The search stops at an item without a string form: typing 'a' from Apple does not reach Avocado behind it.");
+        FocusAndWait(unstringableComboBox);
+        typeAndVerify(unstringableComboBox, { { L"a", 0 } });
     }
 
     void ComboBoxCoverageIntegrationTests::MaxDropDownHeightUpdatesOpenPopup()

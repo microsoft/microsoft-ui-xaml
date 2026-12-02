@@ -104,7 +104,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(TypeAheadHandlesStringableAndUnstringableItems)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates type-ahead on IStringable items and on custom property provider items with a null display member, that an unmatched character keeps the selection, and that the search stops at an item without text.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates type-ahead on IStringable items and on custom property provider items with a null display member, that an unmatched character keeps the selection, and that the search stops at an item without a string form.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 

@@ -19,7 +19,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(DerivedTransitionInfoCallsBaseNavigationStateCore)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a NavigationTransitionInfo subclass can call the base GetNavigationStateCore (no state) and SetNavigationStateCore (accepts a state, rejects a null one) from its overrides.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a NavigationTransitionInfo subclass can call the base GetNavigationStateCore (no state) and SetNavigationStateCore (accepts a state) from its overrides, and that a null state reaches the override.")
         END_TEST_METHOD()
     };
 

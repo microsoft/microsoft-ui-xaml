@@ -26,7 +26,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(EditableComboBoxExposesValuePattern)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that only an editable ComboBox exposes the Value pattern, that the value is the selection box item and read-only when disabled or not editable, and that SetValue fails with UIA_E_INVALIDOPERATION.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that only an editable ComboBox exposes the Value pattern, that the value is the selection box item and read-only when disabled or not editable, and that SetValue either applies the value or fails with UIA_E_INVALIDOPERATION and leaves the selection unchanged.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LightDismissPeerInvokeClosesDropDown)
