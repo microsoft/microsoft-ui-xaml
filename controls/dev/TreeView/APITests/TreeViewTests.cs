@@ -603,6 +603,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode, Single selection; SelectedItem = items[1] set before the TreeView is templated, as
+        //   a binding initialized before the page loads does (issue #10120).
+        // Expected: After layout SelectedItem, SelectedNode and SelectedItems all refer to items[1] and its container
+        //   is selected.
+        // Failure means: A SelectedItem set before TreeView::OnApplyTemplate is no longer applied to the ViewModel
+        //   once the list control exists.
+        [TestMethod]
+        public void TreeViewPendingSelectedItemTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = CreateTreeViewItemsSource();
+                treeView.ItemsSource = items;
+                treeView.SelectedItem = items[1];
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(items[1], treeView.SelectedItem);
+                Verify.IsNotNull(treeView.SelectedNode);
+                Verify.AreEqual(items[1], treeView.SelectedNode.Content);
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(items[1], treeView.SelectedItems[0]);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromItem(items[1])).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromItem(items[0])).IsSelected);
+            });
+        }
+
+        // Scenario: Node mode, Single selection; both SelectedNodes (node1) and SelectedItem (node2) set before the
+        //   TreeView is templated.
+        // Expected: The pending SelectedNodes entry wins, as it did before pending SelectedItem was applied: node1 is
+        //   the only selected node and container.
+        // Failure means: TreeView::OnApplyTemplate now lets a pending SelectedItem replace pending SelectedNodes.
+        [TestMethod]
+        public void TreeViewPendingSelectedNodesTakePrecedenceOverSelectedItem()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var node1 = new TreeViewNode() { Content = "Node1" };
+                var node2 = new TreeViewNode() { Content = "Node2" };
+                treeView.RootNodes.Add(node1);
+                treeView.RootNodes.Add(node2);
+                treeView.SelectedNodes.Add(node1);
+                treeView.SelectedItem = node2;
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(node1, treeView.SelectedNode);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromNode(node1)).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromNode(node2)).IsSelected);
+            });
+        }
+
         // Scenario: Node mode TreeView (400x400, one node) set as visual-tree root and compared against the stored
         //   "TreeView" visual-tree master; gated by TestPass:MaxOSVer 22H2.
         // Expected: The dumped visual tree (elements and properties) matches the master file.
