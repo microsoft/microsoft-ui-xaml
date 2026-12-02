@@ -47,7 +47,7 @@ jobs:
     retryCountOnTaskFailure: 3
     inputs:
       command: 'custom'
-      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config -Source $(WinUILKGDependenciesFeedUri) -NoHttpCache -NonInteractive'
+      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config -Source $(WinUILKGDependenciesFeedUri) -NoCache -NonInteractive'
 
   - task: DownloadPackage@1
     displayName: 'Download latest WinMDVersionVerifyLcr'
