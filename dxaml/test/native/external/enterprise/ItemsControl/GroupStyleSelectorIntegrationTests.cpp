@@ -243,13 +243,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             IID* iids = nullptr;
             auto inspectable = reinterpret_cast<IInspectable*>(selector);
             VERIFY_SUCCEEDED(inspectable->GetIids(&iidCount, &iids));
+            auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(iids); });
             VERIFY_IS_GREATER_THAN(iidCount, static_cast<ULONG>(0));
             for (ULONG i = 0; i < iidCount; ++i)
             {
                 Microsoft::WRL::ComPtr<IUnknown> queried;
                 VERIFY_SUCCEEDED(inspectable->QueryInterface(iids[i], reinterpret_cast<void**>(queried.GetAddressOf())));
             }
-            CoTaskMemFree(iids);
         });
         auto list = LoadList(selector);
 

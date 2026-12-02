@@ -62,7 +62,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ControlsPeersAndFactoriesListQueryableInterfaces)
-            TEST_METHOD_PROPERTY(L"Description", L"IInspectable.GetIids on ListView, Hub, SemanticZoom, ScrollBar and GroupStyleSelector instances, the ListView, Hub, SemanticZoom and ScrollBar automation peers and the activation factories of these types and of ListViewBase and its peer lists only interfaces the object implements, including the public interfaces each type documents.")
+            TEST_METHOD_PROPERTY(L"Description", L"IInspectable.GetIids lists only queryable interfaces on ListView, Hub, SemanticZoom, ScrollBar and GroupStyleSelector instances, on the ListView, Hub, SemanticZoom and ScrollBar automation peers, and on the activation factories of ListViewBase, Hub, SemanticZoom, ScrollBar, GroupStyleSelector and of the ListViewBase, Hub, SemanticZoom and ScrollBar peers; ListView and Hub list ISemanticZoomInformation and the SemanticZoom peer lists IToggleProvider.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SemanticZoomInformationMakeVisibleHonorsBoundsAndWaitsForLoad)

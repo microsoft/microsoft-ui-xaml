@@ -87,20 +87,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     namespace
     {
 
-        // Must run on the UI thread. Verifies every IID reported by GetIids can be queried.
-        void VerifyIidsAreQueryable(Platform::Object^ object)
+        // Must run on the UI thread. Returns the IIDs reported by GetIids after verifying that each one can be queried.
+        std::vector<GUID> VerifyIidsAreQueryable(IInspectable* inspectable)
         {
-            auto inspectable = reinterpret_cast<IInspectable*>(object);
             ULONG count = 0;
             IID* iids = nullptr;
             VERIFY_SUCCEEDED(inspectable->GetIids(&count, &iids));
+            auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(iids); });
             VERIFY_IS_GREATER_THAN(count, static_cast<ULONG>(0));
-            for (ULONG i = 0; i < count; ++i)
+            std::vector<GUID> result(iids, iids + count);
+            for (const auto& iid : result)
             {
                 Microsoft::WRL::ComPtr<IUnknown> queried;
-                VERIFY_SUCCEEDED(inspectable->QueryInterface(iids[i], reinterpret_cast<void**>(queried.GetAddressOf())));
+                VERIFY_SUCCEEDED(inspectable->QueryInterface(iid, reinterpret_cast<void**>(queried.GetAddressOf())));
             }
-            CoTaskMemFree(iids);
+            return result;
         }
 
         Platform::Collections::Vector<Platform::Object^>^ MakeItems(unsigned int count, const wchar_t* prefix = L"i")
@@ -614,7 +615,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(safe_cast<xaml_controls::ListViewSelectionMode>(asBase->GetValue(xaml_controls::ListViewBase::SelectionModeProperty)) == xaml_controls::ListViewSelectionMode::Multiple);
             asBase->Items->Append(ref new Platform::String(L"x"));
             VERIFY_ARE_EQUAL(1u, asBase->Items->Size);
-            VerifyIidsAreQueryable(derived);
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(derived));
 
             // The runtime class name is the derived class, not ListViewBase.
             auto className = derived->GetType()->FullName;
@@ -739,7 +740,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto peer = ref new xaml_automation_peers::ListViewBaseAutomationPeer(list);
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(list, peer->Owner));
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Microsoft.UI.Xaml.Automation.Peers.ListViewBaseAutomationPeer"), peer->GetType()->FullName);
-            VerifyIidsAreQueryable(peer);
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(peer));
             VERIFY_IS_TRUE(peer->GetAutomationControlType() == xaml_automation_peers::AutomationControlType::List);
 
             auto namedPeer = ref new NamedListViewBasePeer(list);
@@ -903,22 +904,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
-        // Must run on the UI thread. Returns the IIDs GetIids reports after checking that each one can be queried.
-        auto verifiedIids = [](IInspectable* object)
-        {
-            ULONG count = 0;
-            IID* iids = nullptr;
-            VERIFY_SUCCEEDED(object->GetIids(&count, &iids));
-            auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(iids); });
-            std::vector<GUID> result(iids, iids + count);
-            VERIFY_IS_FALSE(result.empty());
-            for (const auto& iid : result)
-            {
-                Microsoft::WRL::ComPtr<IUnknown> queried;
-                VERIFY_SUCCEEDED(object->QueryInterface(iid, reinterpret_cast<void**>(queried.GetAddressOf())));
-            }
-            return result;
-        };
         auto contains = [](const std::vector<GUID>& iids, const GUID& iid)
         {
             return std::find(iids.begin(), iids.end(), iid) != iids.end();
@@ -933,18 +918,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto groupStyleSelector = ref new xaml_controls::GroupStyleSelector();
 
             LOG_OUTPUT(L"Control instances.");
-            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(listView)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
-            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(hub)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
-            verifiedIids(reinterpret_cast<IInspectable*>(semanticZoom));
-            verifiedIids(reinterpret_cast<IInspectable*>(scrollBar));
-            verifiedIids(reinterpret_cast<IInspectable*>(groupStyleSelector));
+            VERIFY_IS_TRUE(contains(VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(listView)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
+            VERIFY_IS_TRUE(contains(VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(hub)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(semanticZoom));
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(scrollBar));
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(groupStyleSelector));
 
             LOG_OUTPUT(L"Automation peers.");
-            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ListViewAutomationPeer(listView)));
-            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::HubAutomationPeer(hub)));
-            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::SemanticZoomAutomationPeer(semanticZoom))),
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ListViewAutomationPeer(listView)));
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::HubAutomationPeer(hub)));
+            VERIFY_IS_TRUE(contains(VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::SemanticZoomAutomationPeer(semanticZoom))),
                 __uuidof(Microsoft::UI::Xaml::Automation::Provider::IToggleProvider^)));
-            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ScrollBarAutomationPeer(scrollBar)));
+            VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ScrollBarAutomationPeer(scrollBar)));
 
             LOG_OUTPUT(L"Activation factories.");
             for (auto className : {
@@ -966,7 +951,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     reinterpret_cast<void**>(factory.GetAddressOf())));
                 if (factory)
                 {
-                    verifiedIids(factory.Get());
+                    VerifyIidsAreQueryable(factory.Get());
                 }
             }
         });

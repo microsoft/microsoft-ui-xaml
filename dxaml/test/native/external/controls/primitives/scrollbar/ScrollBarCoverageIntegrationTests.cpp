@@ -497,7 +497,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"UpdateLayout result 0x%08x after %d size changes; final width %f", hr, log->sizeChanges, finalWidth);
-        // The layout cycle is reported as E_LAYOUTCYCLE (0x802B0014) or as the internal AG_E_LAYOUT_CYCLE (0x88000FA8).
+        // UIElement.UpdateLayout returns the core layout error without mapping it to the documented E_LAYOUTCYCLE (0x802B0014):
+        // in this host the cycle surfaces as AG_E_LAYOUT_CYCLE (0x88000FA8, observed on the VM). Accept either code so the test
+        // checks that a layout cycle is reported, not which of the two equivalent codes the projection uses.
         VERIFY_IS_TRUE(hr == static_cast<HRESULT>(0x802B0014) || hr == static_cast<HRESULT>(0x88000FA8));
         VERIFY_IS_GREATER_THAN(log->sizeChanges, 2);
         VERIFY_ARE_EQUAL(350.0, finalWidth);

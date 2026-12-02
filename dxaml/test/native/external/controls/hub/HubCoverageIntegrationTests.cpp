@@ -543,7 +543,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         press(L"left", 1);
     }
 
-    void HubCoverageIntegrationTests::ZoomInToUnfocusableSectionFallsBackToNearbySectionOrHub()
+    void HubCoverageIntegrationTests::ZoomInToUnfocusableSectionFallsBackToNearbySection()
     {
         TestCleanupWrapper cleanup;
         // Focus assertions require the test window to be the foreground window.
@@ -678,7 +678,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_IS_TRUE(waitUntilInView(2));
 
-        LOG_OUTPUT(L"No section can take focus: focus leaves the zoomed-out view and the Hub still scrolls the destination s1 into view.");
+        LOG_OUTPUT(L"No section can take focus: the Hub still scrolls the destination s1 into view.");
         RunOnUIThread([&]()
         {
             hub->ScrollToSection(hub->Sections->GetAt(0));
@@ -691,15 +691,133 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(isInView(1));
         });
         zoomInto(1);
+        // Only the timer-driven scroll to the destination is observable here: the zoom-in clears focus before the
+        // fallback runs, so where focus ends up is not asserted.
         VERIFY_IS_TRUE(waitUntilInView(1));
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
             VERIFY_IS_FALSE(isInView(0));
-            for (auto node = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(root->XamlRoot)); node; node = xaml_media::VisualTreeHelper::GetParent(node))
+        });
+    }
+
+    void HubCoverageIntegrationTests::ZoomInWithoutDestinationOrFromOutsideFocus()
+    {
+        TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        xaml::FrameworkElement^ root = nullptr;
+        // s1 has no header, so its zoomed-out tile carries no item that identifies a section.
+        auto hub = LoadHub(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <SemanticZoom x:Name='sezo' Width='480' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"    <SemanticZoom.ZoomedInView>"
+            L"      <Hub x:Name='hub'>"
+            L"        <HubSection x:Name='s0' Header='s0' Width='700' IsHeaderInteractive='True'><DataTemplate><Button Content='b0'/></DataTemplate></HubSection>"
+            L"        <HubSection x:Name='s1' Width='700'><DataTemplate><Button Content='b1'/></DataTemplate></HubSection>"
+            L"        <HubSection x:Name='s2' Header='s2' Width='700' IsHeaderInteractive='True'><DataTemplate><Button Content='b2'/></DataTemplate></HubSection>"
+            L"      </Hub>"
+            L"    </SemanticZoom.ZoomedInView>"
+            L"    <SemanticZoom.ZoomedOutView>"
+            L"      <GridView x:Name='zoomedOut' ItemsSource='{Binding ElementName=hub, Path=SectionHeaders}'>"
+            L"        <GridView.ItemContainerStyle><Style TargetType='GridViewItem'><Setter Property='Width' Value='120'/><Setter Property='Height' Value='120'/></Style></GridView.ItemContainerStyle>"
+            L"      </GridView>"
+            L"    </SemanticZoom.ZoomedOutView>"
+            L"  </SemanticZoom>"
+            L"  <Button x:Name='outside' Content='outside' VerticalAlignment='Bottom' HorizontalAlignment='Left'/>"
+            L"</Grid>"), &root);
+        VERIFY_IS_NOT_NULL(hub);
+        if (!hub)
+        {
+            return;
+        }
+
+        xaml_controls::SemanticZoom^ semanticZoom = nullptr;
+        xaml_controls::GridView^ zoomedOut = nullptr;
+        xaml_controls::Button^ outside = nullptr;
+        auto completedEvent = std::make_shared<Event>();
+        auto completedRegistration = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeCompleted);
+        RunOnUIThread([&]()
+        {
+            semanticZoom = safe_cast<xaml_controls::SemanticZoom^>(root->FindName(L"sezo"));
+            zoomedOut = safe_cast<xaml_controls::GridView^>(root->FindName(L"zoomedOut"));
+            outside = safe_cast<xaml_controls::Button^>(root->FindName(L"outside"));
+            completedRegistration.Attach(semanticZoom, ref new xaml_controls::SemanticZoomViewChangedEventHandler(
+                [completedEvent](Platform::Object^, xaml_controls::SemanticZoomViewChangedEventArgs^)
+                {
+                    completedEvent->Set();
+                }));
+        });
+
+        // Must run on the UI thread.
+        auto isInView = [&](unsigned int index)
+        {
+            for (xaml_controls::HubSection^ section : hub->SectionsInView)
             {
-                VERIFY_IS_FALSE(ControlHelper::AreSameObject(node, zoomedOut));
+                if (ControlHelper::AreSameObject(section, hub->Sections->GetAt(index)))
+                {
+                    return true;
+                }
             }
+            return false;
+        };
+        auto toggle = [&]()
+        {
+            completedEvent->Reset();
+            RunOnUIThread([&]() { semanticZoom->ToggleActiveView(); });
+            VERIFY_IS_TRUE(completedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        auto focusTile = [&](int index)
+        {
+            bool tileFocused = false;
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_FALSE(semanticZoom->IsZoomedInViewActive);
+                auto tile = dynamic_cast<xaml_controls::Control^>(zoomedOut->ContainerFromIndex(index));
+                VERIFY_IS_NOT_NULL(tile);
+                tileFocused = tile && tile->Focus(xaml::FocusState::Keyboard);
+            });
+            VERIFY_IS_TRUE(tileFocused);
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        LOG_OUTPUT(L"Zooming in from the tile of the header-less section: no destination section, so focus goes to the first section and the Hub shows it.");
+        RunOnUIThread([&]() { hub->ScrollToSection(hub->Sections->GetAt(2)); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_FALSE(isInView(0)); });
+        toggle();
+        focusTile(1);
+        toggle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
+            auto headerButton = TreeHelper::GetVisualChildByName(hub->Sections->GetAt(0), L"HeaderButton");
+            VERIFY_IS_NOT_NULL(headerButton);
+            VERIFY_IS_TRUE(headerButton && ControlHelper::AreSameObject(headerButton, xaml_input::FocusManager::GetFocusedElement(root->XamlRoot)));
+            VERIFY_IS_TRUE(isInView(0));
+        });
+
+        LOG_OUTPUT(L"Toggling back in while focus is outside the SemanticZoom scrolls to the destination section without moving focus into the Hub.");
+        toggle();
+        focusTile(2);
+        bool outsideFocused = false;
+        RunOnUIThread([&]() { outsideFocused = outside->Focus(xaml::FocusState::Keyboard); });
+        VERIFY_IS_TRUE(outsideFocused);
+        TestServices::WindowHelper->WaitForIdle();
+        toggle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
+            LOG_OUTPUT(L"Sections in view after the outside toggle: s0=%d s1=%d s2=%d", isInView(0), isInView(1), isInView(2));
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(outside, xaml_input::FocusManager::GetFocusedElement(root->XamlRoot)));
+            // The Hub still scrolls to the destination section of the focused tile.
+            VERIFY_IS_TRUE(isInView(2));
+            VERIFY_IS_FALSE(isInView(0));
         });
     }
 

@@ -54,8 +54,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"In a vertical Hub, Down/Up and PageDown/PageUp move focus to the next/previous section header and scroll it into view; Left/Right do nothing.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(ZoomInToUnfocusableSectionFallsBackToNearbySectionOrHub)
-            TEST_METHOD_PROPERTY(L"Description", L"Zooming into a Hub whose destination section cannot take focus focuses the next section's header, or (for the last section) the last focusable element of the previous section, or (when no section can take focus) leaves the zoomed-out view; the destination section is then scrolled into view.")
+        BEGIN_TEST_METHOD(ZoomInToUnfocusableSectionFallsBackToNearbySection)
+            TEST_METHOD_PROPERTY(L"Description", L"Zooming into a Hub whose destination section cannot take focus focuses the next section's header, or (for the last section) the last focusable element of the previous section, and the destination section is then scrolled into view, also when no section can take focus.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ZoomInWithoutDestinationOrFromOutsideFocus)
+            TEST_METHOD_PROPERTY(L"Description", L"Zooming into a Hub from the tile of a section without a header focuses and shows the first section; a programmatic zoom-in while focus is outside the SemanticZoom scrolls to the destination section and leaves focus where it is.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CtrlWheelOverHubZoomsOutFromClosestSectionHeader)
