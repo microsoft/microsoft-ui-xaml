@@ -2742,6 +2742,18 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         RaiseSelectionChangedEvent(nextItem, isSettingsItem, recommendedDirection);
         ClosePaneIfNeccessaryAfterItemIsClicked(nvi);
     }
+    else if (!nextItem)
+    {
+        // Clearing selection has no container to wait for; complete it immediately so
+        // m_activeIndicator is cleared and SelectionChanged does not depend on Low-priority work.
+        m_isSelectionChangedPending = false;
+        m_pendingSelectionChangedItem = nullptr;
+        m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
+        m_selectedItemLayoutUpdatedRevoker.revoke();
+
+        AnimateSelectionChanged(nullptr);
+        RaiseSelectionChangedEvent(nullptr, false /* isSettingsItem */, recommendedDirection);
+    }
     else
     {
         // Otherwise, we'll wait until a container gets realized for this item and raise it then.
