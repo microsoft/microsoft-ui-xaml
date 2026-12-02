@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
     private bool closeAllowed;
     private bool refreshing;
     private bool? settingsFoldedFor;
+    private object? selectedWorkspaceTab;
     private bool initialSnapshotPending;
     private CancellationTokenSource? snapshotOperation;
     // The trace named in the target box, once its processes are listed; the list's items are traceProcesses.
@@ -58,6 +59,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Bindings.Initialize();
         Title = Text("AppTitle");
         AppWindow.Resize(new SizeInt32(1280, 1050));
         Root.Loaded += SizeToDisplay;
@@ -79,6 +81,14 @@ public sealed partial class MainWindow : Window
             TelemetryNotice.Message = notice;
             TelemetryNotice.IsOpen = true;
         }
+        LatencyPanel.Source = session;
+        selectedWorkspaceTab = Tabs.SelectedItem;
+        Tabs.SelectionChanged += (_, args) =>
+        {
+            if (ReferenceEquals(selectedWorkspaceTab, Tabs.SelectedItem)) return;
+            selectedWorkspaceTab = Tabs.SelectedItem;
+            FocusAnalysis.IsChecked = ReferenceEquals(Tabs.SelectedItem, LatencyTab) && model.Recording is not null;
+        };
         FramesPanel.ObjectRequested += (_, mention) =>
         {
             Tabs.SelectedItem = ObjectsTab;
@@ -87,6 +97,8 @@ public sealed partial class MainWindow : Window
         UpdateTargetSummary();
         Refresh();
     }
+
+    private Visibility UnfocusedVisibility(bool? value) => value == true ? Visibility.Collapsed : Visibility.Visible;
 
     // Resize takes physical pixels, so at the display's scaling the window is 1280 x 1050, within the work area.
     private void SizeToDisplay(object sender, RoutedEventArgs args)
@@ -157,6 +169,7 @@ public sealed partial class MainWindow : Window
         closing = true;
         snapshotOperation?.Cancel();
         traceScan?.Cancel();
+        await LatencyPanel.StopAsync();
         connectionGeneration++;
         model.PropertyChanged -= Model_PropertyChanged;
         foreach (var viewer in snapshotWindows.Values.ToArray()) viewer.Close();
@@ -345,11 +358,12 @@ public sealed partial class MainWindow : Window
         {
             _ = EndRecordingUsage(force: false);
             var idle = model.CanConnect && !initialSnapshotPending && snapshotOperation is null;
-            if (settingsFoldedFor != model.CanConnect)
+            var expandSettings = model.CanConnect && model.Recording is null;
+            if (settingsFoldedFor != expandSettings)
             {
                 // The settings can't change while connecting or connected, so they fold away to give the tabs room.
-                TargetSettings.IsExpanded = model.CanConnect;
-                settingsFoldedFor = model.CanConnect;
+                TargetSettings.IsExpanded = expandSettings;
+                settingsFoldedFor = expandSettings;
             }
 
             foreach (var control in new Control[]
@@ -373,6 +387,7 @@ public sealed partial class MainWindow : Window
             SnapshotButton.IsEnabled = model.State == "Connected" && !model.IsBusy &&
                 !initialSnapshotPending && snapshotOperation is null;
             CompareSnapshotsButton.IsEnabled = Snapshots.Count >= 2;
+            SnapshotHistorySection.Visibility = Snapshots.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Visibility = snapshotOperation is null ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Text = snapshotOperation is not null ? Text("SnapshotCapturing") :
                 snapshot is null ? "" : Format("SnapshotSavedFormat", snapshot.XamlNodes, snapshot.CompositionNodes, snapshot.Path);
@@ -446,6 +461,7 @@ public sealed partial class MainWindow : Window
 
             Error.IsOpen = model.ErrorMessage.Length > 0;
             Error.Message = model.ErrorMessage;
+            if (Error.IsOpen) FocusAnalysis.IsChecked = false;
             var etw = model.Etw;
             EtwSummary.Visibility = model.TracePath is not null || model.EtwError is not null ||
                 etw is { LostEvents: > 0 } or { DroppedEvents: > 0 } ? Visibility.Visible : Visibility.Collapsed;
@@ -490,11 +506,15 @@ public sealed partial class MainWindow : Window
 
             var (cpuText, cpuDetails) = CpuLine();
             CpuSummary.Visibility = cpuText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            RecordingDetailsPanel.Visibility = EtwSummary.Visibility == Visibility.Visible ||
+                RecordingSummary.Visibility == Visibility.Visible || CpuSummary.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
             SetLine(CpuSummary, cpuText, cpuDetails);
 
             // The CPU tab names a recording's functions from the symbol path while it records, and reads the session file
             // again once the symbol path has named them in it; it doesn't read a file while that file is being named.
             CpuPanel.SymbolPath = model.SymbolPath;
+            LatencyPanel.SymbolPath = model.SymbolPath;
             CpuPanel.SymbolizingPath = model.SymbolizingPath;
 
             // A trace's session file grows while it is read, so the tabs follow it as they follow a connection's.

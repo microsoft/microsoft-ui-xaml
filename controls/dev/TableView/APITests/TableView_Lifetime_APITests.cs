@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
+using Microsoft.UI.Xaml.Data;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
@@ -119,6 +120,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
             Verify.AreEqual(40, items.Count, "The items must still be alive after the table was collected.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies rebuilding cells on recycled rows releases the old item's PropertyChanged binding subscriptions.")]
+        public void VerifyRecycledCellsReleaseDataItemBindingSubscriptions()
+        {
+            var allItems = Enumerable.Range(0, 100)
+                .Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" })
+                .ToList();
+            var items = new ObservableCollection<NotifyingPerson>(allItems);
+            TableView tableView = null;
+            int baselineSubscriptions = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableView(items, headers: new[] { "Name", "Role" }, width: 400, height: 240);
+                tableView.Columns[1].DisplayMemberBinding =
+                    new Binding { Source = allItems[0], Path = new PropertyPath("Role") };
+                tableView.Columns[0].CellToolTipBinding =
+                    new Binding { Source = allItems[0], Path = new PropertyPath("Name") };
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    GetCellPeer(row, 0);
+                }
+
+                baselineSubscriptions = allItems.Sum(item => item.PropertyChangedSubscriberCount);
+                Verify.IsGreaterThan(baselineSubscriptions, 0, "Realized bindings must subscribe to their source items.");
+            });
+
+            foreach (var cycle in Enumerable.Range(0, 3))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    while (items.Count > 1)
+                    {
+                        items.RemoveAt(items.Count - 1);
+                    }
+                    tableView.UpdateLayout();
+                });
+                SettleAfterLoad();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in allItems.Skip(1))
+                    {
+                        items.Add(item);
+                    }
+                    tableView.UpdateLayout();
+                });
+                SettleAfterLoad();
+            }
+
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(
+                    baselineSubscriptions,
+                    allItems.Sum(item => item.PropertyChangedSubscriberCount),
+                    "Repeatedly filtering and restoring the source must not retain discarded cell bindings.");
+            });
+            GC.KeepAlive(tableView);
         }
 
         [TestMethod]
@@ -588,8 +657,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private string _name;
         private string _role;
+        private PropertyChangedEventHandler _propertyChanged;
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler PropertyChanged
+        {
+            add
+            {
+                _propertyChanged += value;
+                PropertyChangedSubscriberCount++;
+            }
+            remove
+            {
+                _propertyChanged -= value;
+                PropertyChangedSubscriberCount--;
+            }
+        }
+
+        public int PropertyChangedSubscriberCount { get; private set; }
 
         public string Name
         {
@@ -603,7 +687,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             set { _role = value; Raise(nameof(Role)); }
         }
 
-        private void Raise(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+        private void Raise(string property) => _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 
     internal static class TableViewLifetimeTestHelpers
