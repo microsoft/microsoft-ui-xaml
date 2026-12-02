@@ -18,7 +18,9 @@ Describe 'RunTestPassSliceOnBuildAgent harness hang handling' {
         $workDir = Join-Path $Root 'work'
         $projDir = Join-Path $Root 'proj'
         $uploadDir = Join-Path $Root 'upload'
-        foreach ($d in @($payloadDir, $workDir, $projDir, $uploadDir))
+        $dumpsDir = Join-Path $Root 'dumps'
+        $picturesDir = Join-Path $Root 'pictures'
+        foreach ($d in @($payloadDir, $workDir, $projDir, $uploadDir, $dumpsDir, $picturesDir))
         {
             New-Item -ItemType Directory -Path $d -Force | Out-Null
         }
@@ -165,6 +167,8 @@ public static class FakeTe
             WorkDir = $workDir
             ProjDir = $projDir
             UploadDir = $uploadDir
+            DumpsDir = $dumpsDir
+            PicturesDir = $picturesDir
         }
     }
 
@@ -209,7 +213,7 @@ $($xmlItems -join "`r`n")
         $psExe = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $psExe
-        $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$sliceRunner`" -WorkItemProjDir `"$($Harness.ProjDir)`" -WorkItemProjFileNameFilter `"*.proj`" -TestPayloadDir `"$($Harness.PayloadDir)`" -UploadRoot `"$($Harness.UploadDir)`" -JobPositionInPhase 1 -TotalJobsInPhase 1 -TeHangTimeoutMinutes $TeHangTimeoutMinutes -MaxConsecutiveHangs $MaxConsecutiveHangs"
+        $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$sliceRunner`" -WorkItemProjDir `"$($Harness.ProjDir)`" -WorkItemProjFileNameFilter `"*.proj`" -TestPayloadDir `"$($Harness.PayloadDir)`" -UploadRoot `"$($Harness.UploadDir)`" -DumpsDir `"$($Harness.DumpsDir)`" -JobPositionInPhase 1 -TotalJobsInPhase 1 -TeHangTimeoutMinutes $TeHangTimeoutMinutes -MaxConsecutiveHangs $MaxConsecutiveHangs"
         $psi.WorkingDirectory = $Harness.WorkDir
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
@@ -217,6 +221,7 @@ $($xmlItems -join "`r`n")
         $psi.RedirectStandardError = $true
         $psi.EnvironmentVariables['FAKE_TE_PING_PATH'] = $ping
         $psi.EnvironmentVariables['FAKE_TE_PID_DIR'] = $PidDir
+        $psi.EnvironmentVariables['WINUI_TEST_PICTURES_DIR'] = $Harness.PicturesDir
         $psi.EnvironmentVariables['WINUI_TE_HANG_GRACE_SECONDS'] = '0.5'
         $psi.EnvironmentVariables['WINUI_TE_LIST_TIMEOUT_SECONDS'] = $ListTimeoutSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
 
@@ -289,6 +294,7 @@ $($xmlItems -join "`r`n")
 
             $wi1Console = Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_HangOrphan\console.log') -Raw
             $wi1Console | Should Match 'WorkItemEndTime:'
+            $wi1Console.Contains((Join-Path $harness.PicturesDir 'XamlTaefOutput')) | Should Be $true
             $wi2Console = Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI2_ExitOrphan\console.log') -Raw
             $wi2Console | Should Match 'WorkItemEndTime:'
         }

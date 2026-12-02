@@ -143,7 +143,7 @@ $script:teConsoleLog = Join-Path (Get-Location) "te_console.log"
 $script:taefRuns = @()
 Delete-IfExists $script:teConsoleLog
 
-$picturesPath = [Environment]::GetFolderPath("mypictures")
+$picturesPath = if ($env:WINUI_TEST_PICTURES_DIR) { $env:WINUI_TEST_PICTURES_DIR } else { [Environment]::GetFolderPath("mypictures") }
 $xamlTaefOutputPath = Join-Path $picturesPath "XamlTaefOutput"
 Write-Host "xamlTaefOutputPath = $xamlTaefOutputPath"
 Delete-IfExists "$xamlTaefOutputPath\*"

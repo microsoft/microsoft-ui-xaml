@@ -265,17 +265,25 @@ public static class Program
 }
 '@
 
-        Start-TaefHangWatchdog -TimeoutMinutes 0.05 -DumpFolder $dumpFolder -ProcessNames @('WatchdogTreeStandIn') `
-            -RegistryHive CurrentUser -LocalDumpsRegistryPath $script:testLocalDumpsRegistryPath
-
         $standIn = Start-Process -FilePath $cmdStandIn -ArgumentList @($ping, $childPidFile) -WindowStyle Hidden -PassThru
         try
         {
-            $ended = $standIn.WaitForExit(120000)
+            # Wait until the newly-compiled stand-in has actually spawned its child before arming the short timer,
+            # so antivirus scanning on startup can't make the 3-second watchdog fire before the process exists.
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((-not (Test-Path -LiteralPath $childPidFile)) -and ((Get-Date) -lt $deadline))
+            {
+                Start-Sleep -Milliseconds 100
+            }
+            Test-Path -LiteralPath $childPidFile | Should Be $true
+
+            Start-TaefHangWatchdog -TimeoutMinutes 0.05 -DumpFolder $dumpFolder -ProcessNames @('WatchdogTreeStandIn') `
+                -RegistryHive CurrentUser -LocalDumpsRegistryPath $script:testLocalDumpsRegistryPath
+
+            $ended = $standIn.WaitForExit(30000)
             $report = (Stop-TaefHangWatchdog) -join "`n"
 
             $ended | Should Be $true
-            Test-Path -LiteralPath $childPidFile | Should Be $true
             $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
             $childRunning = Get-Process -Id $childPid -ErrorAction SilentlyContinue
             $childRunning | Should BeNullOrEmpty

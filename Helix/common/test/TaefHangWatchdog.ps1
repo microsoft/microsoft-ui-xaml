@@ -81,7 +81,7 @@ namespace WinUITestInfra
             public Process Process;
             public string ProcessName;
             public int Id;
-            public DateTime StartTime;
+            public long CreationTimeFileTime;
             public bool IsTe;
 
             public string Name
@@ -106,6 +106,17 @@ namespace WinUITestInfra
             public string szExeFile;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_BASIC_INFORMATION
+        {
+            public IntPtr Reserved1;
+            public IntPtr PebBaseAddress;
+            public IntPtr Reserved2_0;
+            public IntPtr Reserved2_1;
+            public IntPtr UniqueProcessId;
+            public IntPtr InheritedFromUniqueProcessId;
+        }
+
         [DllImport("dbghelp.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool MiniDumpWriteDump(IntPtr process, uint processId, SafeHandle file, uint dumpType,
@@ -125,6 +136,20 @@ namespace WinUITestInfra
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool Process32NextW(IntPtr hSnapshot, ref PROCESSENTRY32W lppe);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetProcessTimes(IntPtr hProcess, out long lpCreationTime, out long lpExitTime,
+            out long lpKernelTime, out long lpUserTime);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsProcessInJob(IntPtr hProcess, IntPtr hJob,
+            [MarshalAs(UnmanagedType.Bool)] out bool result);
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtQueryInformationProcess(IntPtr processHandle, int processInformationClass,
+            ref PROCESS_BASIC_INFORMATION processInformation, int processInformationLength, out int returnLength);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -213,9 +238,45 @@ namespace WinUITestInfra
             return error;
         }
 
-        internal static List<string> KillProcessIds(IEnumerable<int> processIds, bool excludeExplorer)
+        internal static bool TryGetCreationTime(IntPtr processHandle, out long creationTimeFileTime)
+        {
+            long exitTime;
+            long kernelTime;
+            long userTime;
+            return GetProcessTimes(processHandle, out creationTimeFileTime, out exitTime, out kernelTime, out userTime);
+        }
+
+        private static bool TryGetParentAndCreationTime(IntPtr processHandle, out int parentProcessId, out long creationTimeFileTime)
+        {
+            parentProcessId = 0;
+            creationTimeFileTime = 0;
+            if (!TryGetCreationTime(processHandle, out creationTimeFileTime))
+            {
+                return false;
+            }
+
+            PROCESS_BASIC_INFORMATION info = new PROCESS_BASIC_INFORMATION();
+            int returnLength;
+            int status = NtQueryInformationProcess(processHandle, 0, ref info, Marshal.SizeOf(typeof(PROCESS_BASIC_INFORMATION)), out returnLength);
+            if (status != 0)
+            {
+                return false;
+            }
+
+            parentProcessId = (int)info.InheritedFromUniqueProcessId.ToInt64();
+            return true;
+        }
+
+        // Terminates processes from a Job Object's PID list, verifying via IsProcessInJob on each opened handle before
+        // killing so a reused PID belonging to an unrelated process can never be terminated.
+        internal static List<string> KillJobProcessIds(IntPtr jobHandle, IEnumerable<int> processIds, bool excludeExplorer)
         {
             List<string> ended = new List<string>();
+            if (jobHandle == IntPtr.Zero)
+            {
+                return ended;
+            }
+
             HashSet<int> protectedIds = GetProtectedProcessIds();
             HashSet<int> seen = new HashSet<int>(protectedIds);
 
@@ -230,6 +291,12 @@ namespace WinUITestInfra
                 try
                 {
                     proc = Process.GetProcessById(pid);
+                    bool inJob;
+                    if (!IsProcessInJob(proc.Handle, jobHandle, out inJob) || !inJob)
+                    {
+                        continue;
+                    }
+
                     if (excludeExplorer && string.Equals(proc.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
@@ -258,12 +325,12 @@ namespace WinUITestInfra
             return ended;
         }
 
-        internal static List<string> KillDescendants(int rootProcessId, DateTime rootStartTime, bool excludeExplorer)
+        internal static List<string> KillDescendants(int rootProcessId, long rootCreationTimeFileTime, bool excludeExplorer)
         {
             List<string> ended = new List<string>();
             HashSet<int> protectedIds = GetProtectedProcessIds();
-            List<KeyValuePair<int, DateTime>> roots = new List<KeyValuePair<int, DateTime>>();
-            roots.Add(new KeyValuePair<int, DateTime>(rootProcessId, rootStartTime));
+            List<KeyValuePair<int, long>> roots = new List<KeyValuePair<int, long>>();
+            roots.Add(new KeyValuePair<int, long>(rootProcessId, rootCreationTimeFileTime));
 
             // Two passes catch children spawned right as an intermediate parent was terminated.
             for (int pass = 0; pass < 2; pass++)
@@ -298,48 +365,6 @@ namespace WinUITestInfra
             return ended;
         }
 
-        internal static void KillProcessTree(Process rootProcess, int rootProcessId, DateTime rootStartTime, bool excludeExplorer)
-        {
-            // Snapshot descendants before terminating the root so we still catch any children whose parent exits first.
-            HashSet<int> protectedIds = GetProtectedProcessIds();
-            List<KeyValuePair<int, DateTime>> roots = new List<KeyValuePair<int, DateTime>>();
-            roots.Add(new KeyValuePair<int, DateTime>(rootProcessId, rootStartTime));
-
-            List<Target> initialDescendants = FindDescendants(roots, protectedIds, excludeExplorer);
-            try
-            {
-                if (rootProcess != null && !rootProcess.HasExited)
-                {
-                    rootProcess.Kill();
-                    rootProcess.WaitForExit(10000);
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            foreach (Target descendant in initialDescendants)
-            {
-                try
-                {
-                    if (!descendant.Process.HasExited)
-                    {
-                        descendant.Process.Kill();
-                        descendant.Process.WaitForExit(10000);
-                    }
-                }
-                catch (Exception)
-                {
-                }
-                finally
-                {
-                    descendant.Process.Dispose();
-                }
-            }
-
-            KillDescendants(rootProcessId, rootStartTime, excludeExplorer);
-        }
-
         private static void OnTimeout(object generation)
         {
             lock (s_lock)
@@ -370,18 +395,18 @@ namespace WinUITestInfra
                 }
 
                 HashSet<int> teIds = new HashSet<int>();
-                List<KeyValuePair<int, DateTime>> nonTeRoots = new List<KeyValuePair<int, DateTime>>();
-                List<KeyValuePair<int, DateTime>> allRoots = new List<KeyValuePair<int, DateTime>>();
+                List<KeyValuePair<int, long>> nonTeRoots = new List<KeyValuePair<int, long>>();
+                List<KeyValuePair<int, long>> allRoots = new List<KeyValuePair<int, long>>();
                 foreach (Target target in targets)
                 {
-                    allRoots.Add(new KeyValuePair<int, DateTime>(target.Id, target.StartTime));
+                    allRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
                     if (target.IsTe)
                     {
                         teIds.Add(target.Id);
                     }
                     else
                     {
-                        nonTeRoots.Add(new KeyValuePair<int, DateTime>(target.Id, target.StartTime));
+                        nonTeRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
                     }
                 }
 
@@ -433,7 +458,7 @@ namespace WinUITestInfra
                         if (seenStragglers.Add(watched.Id))
                         {
                             stragglers.Add(watched);
-                            allRoots.Add(new KeyValuePair<int, DateTime>(watched.Id, watched.StartTime));
+                            allRoots.Add(new KeyValuePair<int, long>(watched.Id, watched.CreationTimeFileTime));
                         }
                         else
                         {
@@ -527,7 +552,7 @@ namespace WinUITestInfra
             return protectedIds;
         }
 
-        private static List<Target> FindDescendants(List<KeyValuePair<int, DateTime>> roots, HashSet<int> excludeIds, bool excludeExplorer)
+        private static List<Target> FindDescendants(List<KeyValuePair<int, long>> roots, HashSet<int> excludeIds, bool excludeExplorer)
         {
             List<Target> descendants = new List<Target>();
             if (roots.Count == 0)
@@ -550,8 +575,8 @@ namespace WinUITestInfra
             }
 
             HashSet<int> visited = new HashSet<int>(excludeIds);
-            Queue<KeyValuePair<int, DateTime>> queue = new Queue<KeyValuePair<int, DateTime>>();
-            foreach (KeyValuePair<int, DateTime> root in roots)
+            Queue<KeyValuePair<int, long>> queue = new Queue<KeyValuePair<int, long>>();
+            foreach (KeyValuePair<int, long> root in roots)
             {
                 visited.Add(root.Key);
                 queue.Enqueue(root);
@@ -559,14 +584,13 @@ namespace WinUITestInfra
 
             while (queue.Count > 0)
             {
-                KeyValuePair<int, DateTime> parent = queue.Dequeue();
+                KeyValuePair<int, long> parent = queue.Dequeue();
                 List<int> children;
                 if (!parentToChildren.TryGetValue(parent.Key, out children))
                 {
                     continue;
                 }
 
-                DateTime notBefore = parent.Value.AddSeconds(-5);
                 foreach (int childId in children)
                 {
                     if (!visited.Add(childId))
@@ -584,10 +608,14 @@ namespace WinUITestInfra
                             continue;
                         }
 
-                        DateTime childStartTime = child.StartTime;
-                        if (childStartTime < notBefore)
+                        // Re-verify parent PID and exact kernel creation time on the opened handle so a reused PID
+                        // between snapshot and GetProcessById can never be mistaken for our child.
+                        int actualParentPid;
+                        long childCreationTime;
+                        if (!TryGetParentAndCreationTime(child.Handle, out actualParentPid, out childCreationTime) ||
+                            actualParentPid != parent.Key ||
+                            childCreationTime < parent.Value)
                         {
-                            // Guard against OS PID reuse.
                             child.Dispose();
                             continue;
                         }
@@ -596,10 +624,10 @@ namespace WinUITestInfra
                         target.Process = child;
                         target.ProcessName = child.ProcessName;
                         target.Id = child.Id;
-                        target.StartTime = childStartTime;
+                        target.CreationTimeFileTime = childCreationTime;
                         target.IsTe = string.Equals(child.ProcessName, "te", StringComparison.OrdinalIgnoreCase);
                         descendants.Add(target);
-                        queue.Enqueue(new KeyValuePair<int, DateTime>(childId, childStartTime));
+                        queue.Enqueue(new KeyValuePair<int, long>(childId, childCreationTime));
                         child = null;
                     }
                     catch (Exception)
@@ -628,13 +656,14 @@ namespace WinUITestInfra
                     if (!excludeIds.Contains(process.Id) && IsWatched(process.ProcessName))
                     {
                         DateTime startTime = process.StartTime;
-                        if (startTime >= notBefore)
+                        long creationTimeFileTime;
+                        if (startTime >= notBefore && TryGetCreationTime(process.Handle, out creationTimeFileTime))
                         {
                             target = new Target();
                             target.Process = process;
                             target.ProcessName = process.ProcessName;
                             target.Id = process.Id;
-                            target.StartTime = startTime;
+                            target.CreationTimeFileTime = creationTimeFileTime;
                             target.IsTe = string.Equals(process.ProcessName, "te", StringComparison.OrdinalIgnoreCase);
                         }
                     }
@@ -821,6 +850,54 @@ namespace WinUITestInfra
     {
         private const int JobObjectBasicProcessIdList = 3;
         private const int ErrorMoreData = 234;
+        private const uint CREATE_SUSPENDED = 0x00000004;
+        private const uint CREATE_NO_WINDOW = 0x08000000;
+        private const uint STARTF_USESTDHANDLES = 0x00000100;
+        private const uint HANDLE_FLAG_INHERIT = 0x00000001;
+        private const int STD_INPUT_HANDLE = -10;
+        private const uint WAIT_OBJECT_0 = 0x00000000;
+        private const uint INFINITE = 0xFFFFFFFF;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SECURITY_ATTRIBUTES
+        {
+            public int nLength;
+            public IntPtr lpSecurityDescriptor;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool bInheritHandle;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public string lpReserved;
+            public string lpDesktop;
+            public string lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public uint dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -844,6 +921,46 @@ namespace WinUITestInfra
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CreatePipe(out IntPtr hReadPipe, out IntPtr hWritePipe,
+            ref SECURITY_ATTRIBUTES lpPipeAttributes, uint nSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GetStdHandle(int nStdHandle);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CreateProcessW(
+            string lpApplicationName,
+            StringBuilder lpCommandLine,
+            IntPtr lpProcessAttributes,
+            IntPtr lpThreadAttributes,
+            [MarshalAs(UnmanagedType.Bool)] bool bInheritHandles,
+            uint dwCreationFlags,
+            IntPtr lpEnvironment,
+            string lpCurrentDirectory,
+            ref STARTUPINFO lpStartupInfo,
+            out PROCESS_INFORMATION lpProcessInformation);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint ResumeThread(IntPtr hThread);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetExitCodeProcess(IntPtr hProcess, out uint lpExitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CloseHandle(IntPtr hObject);
 
         public static BoundedCommandResult Run(
@@ -860,16 +977,6 @@ namespace WinUITestInfra
             bool stopWatchdogOnExit)
         {
             BoundedCommandResult result = new BoundedCommandResult();
-            ProcessStartInfo startInfo = new ProcessStartInfo(filePath, arguments ?? string.Empty);
-            startInfo.UseShellExecute = false;
-            startInfo.CreateNoWindow = true;
-            startInfo.RedirectStandardOutput = true;
-            startInfo.RedirectStandardError = true;
-            if (!string.IsNullOrEmpty(workingDirectory))
-            {
-                startInfo.WorkingDirectory = workingDirectory;
-            }
-
             object writeLock = new object();
             bool writerClosed = false;
             List<string> outputLines = captureOutput ? new List<string>() : null;
@@ -887,82 +994,122 @@ namespace WinUITestInfra
             }
 
             // Track the whole process tree in a Job Object (without KILL_ON_JOB_CLOSE so normal runs never kill
-            // intentional background processes). If the command times out or leaves an orphaned descendant holding
-            // stdout/stderr open after exit, the job still knows every descendant even after intermediate parents exit.
+            // intentional background processes). The root process is created suspended and assigned to the job before
+            // its main thread resumes, so even children spawned immediately on startup are guaranteed to join the job.
             IntPtr jobHandle = CreateJobObjectW(IntPtr.Zero, null);
             bool assignedToJob = false;
 
-            Process process = null;
+            IntPtr stdoutReadRaw = IntPtr.Zero;
+            IntPtr stdoutWriteRaw = IntPtr.Zero;
+            IntPtr stderrReadRaw = IntPtr.Zero;
+            IntPtr stderrWriteRaw = IntPtr.Zero;
+            SafeFileHandle stdoutReadHandle = null;
+            SafeFileHandle stderrReadHandle = null;
+            StreamReader stdoutReader = null;
+            StreamReader stderrReader = null;
+            PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
             Thread stdoutThread = null;
             Thread stderrThread = null;
-            SafeFileHandle stdoutHandle = null;
-            SafeFileHandle stderrHandle = null;
 
             try
             {
-                process = Process.Start(startInfo);
+                SECURITY_ATTRIBUTES sa = new SECURITY_ATTRIBUTES();
+                sa.nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES));
+                sa.bInheritHandle = true;
+
+                if (!CreatePipe(out stdoutReadRaw, out stdoutWriteRaw, ref sa, 0) ||
+                    !SetHandleInformation(stdoutReadRaw, HANDLE_FLAG_INHERIT, 0) ||
+                    !CreatePipe(out stderrReadRaw, out stderrWriteRaw, ref sa, 0) ||
+                    !SetHandleInformation(stderrReadRaw, HANDLE_FLAG_INHERIT, 0))
+                {
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                }
+
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                si.dwFlags = STARTF_USESTDHANDLES;
+                si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+                si.hStdOutput = stdoutWriteRaw;
+                si.hStdError = stderrWriteRaw;
+
+                StringBuilder cmdLine = new StringBuilder(BuildCommandLine(filePath, arguments));
+                string workDir = string.IsNullOrEmpty(workingDirectory) ? null : workingDirectory;
+                if (!CreateProcessW(null, cmdLine, IntPtr.Zero, IntPtr.Zero, true,
+                        CREATE_SUSPENDED | CREATE_NO_WINDOW, IntPtr.Zero, workDir, ref si, out pi))
+                {
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                }
+
+                // Close parent copies of the write ends immediately so only the child tree holds them open.
+                CloseHandle(stdoutWriteRaw);
+                stdoutWriteRaw = IntPtr.Zero;
+                CloseHandle(stderrWriteRaw);
+                stderrWriteRaw = IntPtr.Zero;
+
                 if (jobHandle != IntPtr.Zero)
                 {
-                    try
-                    {
-                        assignedToJob = AssignProcessToJobObject(jobHandle, process.Handle);
-                    }
-                    catch (Exception)
-                    {
-                    }
+                    assignedToJob = AssignProcessToJobObject(jobHandle, pi.hProcess);
                 }
 
-                int processId = process.Id;
-                DateTime processStartTime = DateTime.Now;
-                try
+                int processId = pi.dwProcessId;
+                long processCreationTime;
+                TaefHangWatchdog.TryGetCreationTime(pi.hProcess, out processCreationTime);
+
+                if (ResumeThread(pi.hThread) == unchecked((uint)-1))
                 {
-                    processStartTime = process.StartTime;
-                }
-                catch (Exception)
-                {
+                    int resumeError = Marshal.GetLastWin32Error();
+                    TerminateProcess(pi.hProcess, 1);
+                    throw new System.ComponentModel.Win32Exception(resumeError);
                 }
 
-                stdoutHandle = GetPipeHandle(process.StandardOutput);
-                stderrHandle = GetPipeHandle(process.StandardError);
+                CloseHandle(pi.hThread);
+                pi.hThread = IntPtr.Zero;
+
+                Encoding consoleEncoding = GetConsoleEncoding();
+                stdoutReadHandle = new SafeFileHandle(stdoutReadRaw, true);
+                stdoutReadRaw = IntPtr.Zero;
+                stderrReadHandle = new SafeFileHandle(stderrReadRaw, true);
+                stderrReadRaw = IntPtr.Zero;
+
+                stdoutReader = new StreamReader(new FileStream(stdoutReadHandle, FileAccess.Read, 4096, false), consoleEncoding);
+                stderrReader = new StreamReader(new FileStream(stderrReadHandle, FileAccess.Read, 4096, false), consoleEncoding);
 
                 stdoutThread = new Thread(delegate ()
                 {
-                    ReadLines(process.StandardOutput, true, writeLock, ref writerClosed, outputLines, logWriter, echoToConsole, mergeStdErr);
+                    ReadLines(stdoutReader, true, writeLock, ref writerClosed, outputLines, logWriter, echoToConsole, mergeStdErr);
                 });
                 stdoutThread.IsBackground = true;
                 stdoutThread.Start();
 
                 stderrThread = new Thread(delegate ()
                 {
-                    ReadLines(process.StandardError, false, writeLock, ref writerClosed, outputLines, logWriter, echoToConsole, mergeStdErr);
+                    ReadLines(stderrReader, false, writeLock, ref writerClosed, outputLines, logWriter, echoToConsole, mergeStdErr);
                 });
                 stderrThread.IsBackground = true;
                 stderrThread.Start();
 
-                bool exited = WaitForProcessExit(process, timeoutSeconds);
+                bool exited = WaitForProcessExit(pi.hProcess, timeoutSeconds);
                 if (!exited)
                 {
                     result.TimedOut = true;
-                    TaefHangWatchdog.KillProcessTree(process, processId, processStartTime, false);
+                    TerminateProcess(pi.hProcess, 1);
+                    WaitForSingleObject(pi.hProcess, 5000);
                     if (assignedToJob)
                     {
                         KillJobProcesses(jobHandle, false);
                     }
-
-                    try
+                    else
                     {
-                        process.WaitForExit(5000);
-                    }
-                    catch (Exception)
-                    {
+                        TaefHangWatchdog.KillDescendants(processId, processCreationTime, false);
                     }
                 }
 
-                try
+                uint rawExitCode;
+                if (GetExitCodeProcess(pi.hProcess, out rawExitCode))
                 {
-                    result.ExitCode = process.HasExited ? process.ExitCode : -1;
+                    result.ExitCode = unchecked((int)rawExitCode);
                 }
-                catch (Exception)
+                else
                 {
                     result.ExitCode = -1;
                 }
@@ -981,13 +1128,9 @@ namespace WinUITestInfra
                     if (!result.TimedOut)
                     {
                         result.PipeDrainTimedOut = true;
-                        List<string> endedOrphans = new List<string>();
-                        if (assignedToJob)
-                        {
-                            endedOrphans.AddRange(KillJobProcesses(jobHandle, true));
-                        }
-
-                        endedOrphans.AddRange(TaefHangWatchdog.KillDescendants(processId, processStartTime, true));
+                        List<string> endedOrphans = assignedToJob
+                            ? KillJobProcesses(jobHandle, true)
+                            : TaefHangWatchdog.KillDescendants(processId, processCreationTime, true);
                         result.EndedOrphanProcesses = endedOrphans.ToArray();
                         if (endedOrphans.Count > 0)
                         {
@@ -997,12 +1140,12 @@ namespace WinUITestInfra
 
                     if (stdoutThread.IsAlive)
                     {
-                        CancelPipeRead(stdoutHandle);
+                        CancelPipeRead(stdoutReadHandle);
                     }
 
                     if (stderrThread.IsAlive)
                     {
-                        CancelPipeRead(stderrHandle);
+                        CancelPipeRead(stderrReadHandle);
                     }
 
                     WaitForReaders(stdoutThread, stderrThread, 2000);
@@ -1010,10 +1153,20 @@ namespace WinUITestInfra
             }
             finally
             {
-                if (jobHandle != IntPtr.Zero)
+                if (stdoutWriteRaw != IntPtr.Zero) { CloseHandle(stdoutWriteRaw); }
+                if (stderrWriteRaw != IntPtr.Zero) { CloseHandle(stderrWriteRaw); }
+                if (stdoutReadRaw != IntPtr.Zero) { CloseHandle(stdoutReadRaw); }
+                if (stderrReadRaw != IntPtr.Zero) { CloseHandle(stderrReadRaw); }
+                if (pi.hThread != IntPtr.Zero)
                 {
-                    CloseHandle(jobHandle);
+                    if (pi.hProcess != IntPtr.Zero)
+                    {
+                        TerminateProcess(pi.hProcess, 1);
+                    }
+                    CloseHandle(pi.hThread);
                 }
+                if (pi.hProcess != IntPtr.Zero) { CloseHandle(pi.hProcess); }
+                if (jobHandle != IntPtr.Zero) { CloseHandle(jobHandle); }
 
                 lock (writeLock)
                 {
@@ -1030,14 +1183,37 @@ namespace WinUITestInfra
                     }
                 }
 
-                bool readersDone = (stdoutThread == null || !stdoutThread.IsAlive) && (stderrThread == null || !stderrThread.IsAlive);
-                if (process != null && readersDone)
+                if (stdoutReader != null && (stdoutThread == null || !stdoutThread.IsAlive))
                 {
-                    process.Dispose();
+                    stdoutReader.Dispose();
+                }
+
+                if (stderrReader != null && (stderrThread == null || !stderrThread.IsAlive))
+                {
+                    stderrReader.Dispose();
                 }
             }
 
             return result;
+        }
+
+        private static string BuildCommandLine(string filePath, string arguments)
+        {
+            string trimmed = filePath.Trim();
+            string quoted = (trimmed.StartsWith("\"") && trimmed.EndsWith("\"")) ? trimmed : ("\"" + trimmed + "\"");
+            return string.IsNullOrEmpty(arguments) ? quoted : (quoted + " " + arguments);
+        }
+
+        private static Encoding GetConsoleEncoding()
+        {
+            try
+            {
+                return Console.OutputEncoding;
+            }
+            catch (Exception)
+            {
+                return Encoding.Default;
+            }
         }
 
         private static List<string> KillJobProcesses(IntPtr jobHandle, bool excludeExplorer)
@@ -1051,7 +1227,7 @@ namespace WinUITestInfra
                     break;
                 }
 
-                List<string> passEnded = TaefHangWatchdog.KillProcessIds(pids, excludeExplorer);
+                List<string> passEnded = TaefHangWatchdog.KillJobProcessIds(jobHandle, pids, excludeExplorer);
                 if (passEnded.Count == 0)
                 {
                     break;
@@ -1102,12 +1278,11 @@ namespace WinUITestInfra
             return pids;
         }
 
-        private static bool WaitForProcessExit(Process process, double timeoutSeconds)
+        private static bool WaitForProcessExit(IntPtr processHandle, double timeoutSeconds)
         {
             if (timeoutSeconds <= 0)
             {
-                process.WaitForExit();
-                return true;
+                return WaitForSingleObject(processHandle, INFINITE) == WAIT_OBJECT_0;
             }
 
             TimeSpan totalTimeout = TimeSpan.FromSeconds(timeoutSeconds);
@@ -1117,11 +1292,11 @@ namespace WinUITestInfra
                 TimeSpan remaining = totalTimeout - sw.Elapsed;
                 if (remaining <= TimeSpan.Zero)
                 {
-                    return process.HasExited;
+                    return WaitForSingleObject(processHandle, 0) == WAIT_OBJECT_0;
                 }
 
-                int sliceMs = (int)Math.Min(int.MaxValue, Math.Ceiling(remaining.TotalMilliseconds));
-                if (process.WaitForExit(sliceMs))
+                uint sliceMs = (uint)Math.Min(int.MaxValue, Math.Ceiling(remaining.TotalMilliseconds));
+                if (WaitForSingleObject(processHandle, sliceMs) == WAIT_OBJECT_0)
                 {
                     return true;
                 }
@@ -1151,12 +1326,6 @@ namespace WinUITestInfra
             }
 
             return true;
-        }
-
-        private static SafeFileHandle GetPipeHandle(StreamReader reader)
-        {
-            FileStream fs = reader != null ? reader.BaseStream as FileStream : null;
-            return fs != null ? fs.SafeFileHandle : null;
         }
 
         private static void CancelPipeRead(SafeFileHandle handle)

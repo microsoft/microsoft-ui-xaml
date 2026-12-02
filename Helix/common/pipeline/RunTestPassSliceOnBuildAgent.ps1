@@ -28,6 +28,9 @@ param(
     # machine where every work item hangs before running tests, this avoids burning the full pipeline job timeout.
     [int]$MaxConsecutiveHangs = 2,
 
+    # Shared per-slice crash dump folder. Defaults to C:\dumps on pipeline agents; tests override it into TestDrive.
+    [string]$DumpsDir = "C:\dumps",
+
     [switch]$SkipCopyTestResultsXml,
 
     # Code coverage (lab): collect VS static coverage around this slice's te.exe runs.
@@ -80,10 +83,9 @@ if(!(Test-Path $UploadRoot))
     mkdir $UploadRoot
 }
 
-$dumpsDir = "C:\dumps"
-if(!(Test-Path $dumpsDir))
+if(!(Test-Path $DumpsDir))
 {
-    mkdir $dumpsDir
+    mkdir $DumpsDir
 }
 
 
