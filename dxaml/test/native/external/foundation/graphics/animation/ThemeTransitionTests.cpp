@@ -861,7 +861,6 @@ void ThemeTransitionTests::ValidateStaggeredEntranceVisibilityTiming()
     wh->SetTimeManagerClockOverrideConstant(0);
 
     xaml_controls::StackPanel^ panel = nullptr;
-    auto transitionTargets = ref new Platform::Collections::Vector<xaml::UIElement^>();
     auto startedStoryboards = ref new StoryboardVector();
     auto storyboardMonitor = ref new StoryboardMonitorWrapper();
     storyboardMonitor->AttachStartedHandler([&](xaml_animation::Storyboard^ storyboard, xaml::UIElement^ target)
@@ -892,14 +891,6 @@ void ThemeTransitionTests::ValidateStaggeredEntranceVisibilityTiming()
                     L"    <Rectangle Width='100' Height='50' Fill='Blue' />"
                     L"</StackPanel>"));
                 safe_cast<xaml_animation::EntranceThemeTransition^>(panel->ChildrenTransitions->GetAt(0))->IsStaggeringEnabled = staggeringEnabled;
-                transitionTargets->Clear();
-
-                // Deferred storyboard creation uses TryGetPeer, so keep the children's managed peers alive.
-                for (auto child : panel->Children)
-                {
-                    transitionTargets->Append(child);
-                }
-
                 wh->WindowContent = panel;
             });
 
