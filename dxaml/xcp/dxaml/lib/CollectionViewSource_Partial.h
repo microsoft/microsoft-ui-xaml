@@ -117,6 +117,8 @@ namespace DirectUI
 
         // View, when it is a VectorCollectionView that shapes (WPF: the view of the ViewRecord).
         TrackerPtr<xaml_data::ICollectionView> m_tpShapingView;
+        // Counts EnsureView calls, so one that app code it ran superseded publishes nothing.
+        UINT m_viewGeneration = 0;
 
         // Open DeferRefresh deferrals taken through this source. While any is open, the shaping view holds
         // one deferral of its own (m_spViewDeferral).

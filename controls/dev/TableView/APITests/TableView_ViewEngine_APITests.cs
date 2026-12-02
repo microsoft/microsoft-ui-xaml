@@ -705,6 +705,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Filter handler that sets Source while the view of the previous Source is created leaves View the view of the new Source, shaped by the CollectionViewSource's rules.")]
+        public void VerifyFilterHandlerReplacingSourceDuringViewCreation()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var first = MakeEngineRows();
+                var second = new ObservableCollection<EngineRow> { new EngineRow(9, "Zed", 1, "X"), new EngineRow(10, "Amy", 5, "X") };
+                var cvs = new CollectionViewSource();
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Descending));
+                var isArmed = true;
+                cvs.Filter += (sender, args) =>
+                {
+                    if (isArmed)
+                    {
+                        isArmed = false;
+                        cvs.Source = second;
+                    }
+                    args.Accepted = ((EngineRow)args.Item).Score != 20;
+                };
+                cvs.Source = first;
+                Verify.IsFalse(isArmed, "Precondition: the handler set Source.");
+                Verify.AreSame(second, cvs.Source);
+                Verify.AreEqual("Amy Zed", EngineNames(cvs.View), "View is the new Source's, sorted.");
+                second.Add(new EngineRow(11, "Lia", 3, "X"));
+                second.Add(new EngineRow(12, "Hid", 20, "X"));
+                Verify.AreEqual("Amy Lia Zed", EngineNames(cvs.View), "View follows the new Source with the rules and the Filter.");
+                cvs.SortDescriptions[0] = new SortDescription("Score", CollectionViewSortDirection.Ascending);
+                Verify.AreEqual("Zed Lia Amy", EngineNames(cvs.View), "View hears the CollectionViewSource's rule changes.");
+            });
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {

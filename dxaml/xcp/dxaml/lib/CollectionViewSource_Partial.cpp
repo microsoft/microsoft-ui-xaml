@@ -167,8 +167,16 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     BOOLEAN valid = false;
     bool isShapingRequested = false;
     bool isShapeable = false;
+    // App code this runs (a Filter handler, a CurrentChanging handler) may set Source, ItemsPath or IsSourceGrouped,
+    // whose own EnsureView publishes the newer view; this one is then superseded and publishes nothing.
+    const UINT generation = ++m_viewGeneration;
+    auto isSuperseded = [&]() { return generation != m_viewGeneration; };
 
     IFC(DetachShapingView());
+    if (isSuperseded())
+    {
+        goto Cleanup;
+    }
 
     // Only try to create a collection view if we have a source
     // otherwise we will just set the value to NULL
@@ -191,12 +199,20 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
             auto pShapingView = static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView));
             pShapingView->SetSourceCollection(pNewSource);
             IFC(ApplyPropertiesToView(pShapingView));
+            if (isSuperseded())
+            {
+                goto Cleanup;
+            }
         }
 #endif
 
         // Move the item to the first position on the newly created collection
         // if we have one
         IFC(pView->MoveCurrentToFirst(&valid));
+        if (isSuperseded())
+        {
+            goto Cleanup;
+        }
     }
 
     // Set the read only property
