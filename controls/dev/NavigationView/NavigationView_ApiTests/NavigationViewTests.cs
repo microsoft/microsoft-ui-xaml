@@ -1924,6 +1924,310 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyClearingSelectionResetsIndicatorImmediatelyAndDispatchesSelectionChanged()
+        {
+            Log.Comment($"AnimationsEnabled={new UISettings().AnimationsEnabled}");
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                var navView = SetupNavigationView(mode);
+                NavigationViewItem first = null;
+                NavigationViewItem second = null;
+                Rectangle firstIndicator = null;
+                Rectangle secondIndicator = null;
+                ScalarTransition transition = null;
+                var events = new List<NavigationViewSelectionChangedEventArgs>();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    first = (NavigationViewItem)navView.MenuItems[0];
+                    second = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = first;
+                });
+                IdleSynchronizer.Wait();
+
+                // Same-turn clear then reselect: indicator resets immediately (avoiding GetElementVisual on
+                // OpacityTransition), and the superseded null notification does not raise an extra SelectionChanged.
+                RunOnUIThread.Execute(() =>
+                {
+                    firstIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(first, "SelectionIndicator");
+                    secondIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(second, "SelectionIndicator");
+                    Verify.IsNotNull(firstIndicator);
+                    Verify.IsNotNull(secondIndicator);
+
+                    transition = new ScalarTransition();
+                    firstIndicator.OpacityTransition = transition;
+                    secondIndicator.OpacityTransition = transition;
+                    navView.SelectionChanged += (sender, args) => events.Add(args);
+
+                    navView.SelectedItem = null;
+                    Verify.AreEqual(0.0, firstIndicator.Opacity, "Indicator must hide synchronously when SelectedItem is cleared.");
+
+                    navView.SelectedItem = second;
+                    Verify.AreEqual(second, navView.SelectedItem);
+                    Verify.IsFalse(first.IsSelected);
+                    Verify.IsTrue(second.IsSelected);
+                    Verify.AreEqual(0.0, firstIndicator.Opacity);
+                    Verify.AreEqual(1.0, secondIndicator.Opacity);
+                    Verify.AreEqual(transition, firstIndicator.OpacityTransition);
+                    Verify.AreEqual(transition, secondIndicator.OpacityTransition);
+                    Verify.AreEqual(1, events.Count, "Same-turn clear followed by reselect should raise SelectionChanged only for the final selection.");
+                    if (events.Count > 0)
+                    {
+                        Verify.AreEqual(second, events[0].SelectedItem);
+                    }
+                });
+                DrainLowPriorityDispatcherWork(navView);
+
+                // Standalone clear: indicator resets synchronously and Normal-priority SelectionChanged runs
+                // before IdleSynchronizer.Wait() returns (without draining Low-priority dispatcher work).
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, events.Count);
+                    events.Clear();
+                    navView.SelectedItem = null;
+                    Verify.AreEqual(0.0, secondIndicator.Opacity, "Indicator must hide synchronously when SelectedItem is cleared.");
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, events.Count, "Clearing selection must raise SelectionChanged at Normal priority.");
+                    if (events.Count > 0)
+                    {
+                        Verify.IsNull(events[0].SelectedItem);
+                        Verify.IsNull(events[0].SelectedItemContainer);
+                        Verify.IsFalse(events[0].IsSettingsSelected);
+                        Verify.IsTrue(events[0].RecommendedNavigationTransitionInfo is Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo);
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyClearingSelectionWithUnrealizedItemsAndCollapsedParent()
+        {
+            var (navView, parentItem, childItem, otherItem) = SetupDataBoundHierarchyNavigationView();
+            NavigationViewItem parentContainer = null;
+            Rectangle parentIndicator = null;
+            var events = new List<NavigationViewSelectionChangedEventArgs>();
+
+            // 1. Pending unrealized selection cancelled by SelectedItem = null: only the null SelectionChanged fires.
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
+                Verify.IsNotNull(parentContainer);
+                parentIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(parentContainer, "SelectionIndicator");
+                Verify.IsNotNull(parentIndicator);
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem));
+
+                navView.SelectionChanged += (sender, args) => events.Add(args);
+                navView.SelectedItem = childItem;
+                Verify.AreEqual(0, events.Count);
+                navView.SelectedItem = null;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events.Count, "Clearing selection must raise SelectionChanged at Normal priority.");
+                if (events.Count > 0)
+                {
+                    Verify.IsNull(events[0].SelectedItem);
+                    Verify.IsNull(events[0].SelectedItemContainer);
+                    Verify.IsFalse(events[0].IsSettingsSelected);
+                }
+            });
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events.Count, "The superseded unrealized selection must not raise a stale SelectionChanged.");
+                events.Clear();
+            });
+
+            // 2. Clearing when a collapsed parent holds the active indicator resets the parent's indicator synchronously.
+            RunOnUIThread.Execute(() => navView.SelectedItem = childItem);
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(parentContainer.IsChildSelected);
+                Verify.AreEqual(1.0, parentIndicator.Opacity);
+                events.Clear();
+
+                navView.SelectedItem = null;
+                Verify.IsFalse(parentContainer.IsChildSelected);
+                Verify.AreEqual(0.0, parentIndicator.Opacity, "Collapsed parent indicator must hide synchronously when SelectedItem is cleared.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events.Count);
+                if (events.Count > 0)
+                {
+                    Verify.IsNull(events[0].SelectedItem);
+                    Verify.IsNull(events[0].SelectedItemContainer);
+                }
+            });
+
+            // 3. Same-turn clear followed by selecting an unrealized item: the stale Normal-priority clear callback
+            // must not prematurely complete or overwrite the pending unrealized selection.
+            var (navView2, _, unrealizedChild, otherItem2) = SetupDataBoundHierarchyNavigationView();
+            var events2 = new List<NavigationViewSelectionChangedEventArgs>();
+            RunOnUIThread.Execute(() => navView2.SelectedItem = otherItem2);
+            IdleSynchronizer.Wait();
+
+            int eventsAfterNormalTick = -1;
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView2.ContainerFromMenuItem(unrealizedChild), "Precondition: target child has no realized container.");
+                navView2.SelectionChanged += (sender, args) => events2.Add(args);
+                navView2.SelectedItem = null;
+                navView2.SelectedItem = unrealizedChild;
+                Verify.AreEqual(0, events2.Count, "Precondition: unrealized selection must remain pending.");
+                // Same-priority callbacks execute FIFO, so this probe runs right after the stale clear callback.
+                navView2.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () =>
+                {
+                    eventsAfterNormalTick = events2.Count;
+                });
+            });
+            DrainLowPriorityDispatcherWork(navView2);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, eventsAfterNormalTick, "Stale Normal-priority clear callback must not prematurely complete the pending unrealized selection.");
+                Verify.AreEqual(unrealizedChild, navView2.SelectedItem);
+                Verify.AreEqual(1, events2.Count, "Only the final unrealized selection should raise SelectionChanged.");
+                if (events2.Count > 0)
+                {
+                    Verify.AreEqual(unrealizedChild, events2[0].SelectedItem);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyClearingSelectionInTopOverflowItemInvokedDoesNotLightIndicator()
+        {
+            var items = new ObservableCollection<Category>
+            {
+                NewCategory("Primary Item Alpha"),
+                NewCategory("Primary Item Beta"),
+                NewCategory("Primary Item Gamma"),
+                NewCategory("Overflow Item Delta"),
+                NewCategory("Overflow Item Epsilon"),
+                NewCategory("Overflow Item Zeta")
+            };
+            var navView = SetupDataBoundNavigationView(items, NavigationViewPaneDisplayMode.Top, 220);
+            Button overflowButton = null;
+            Category invokedOverflowItem = null;
+            var events = new List<NavigationViewSelectionChangedEventArgs>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectedItem = items[0];
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                Verify.IsNotNull(overflowButton);
+                Verify.AreEqual(Visibility.Visible, overflowButton.Visibility, "Precondition: items overflow");
+                (FrameworkElementAutomationPeer.CreatePeerForElement(overflowButton)
+                    .GetPattern(PatternInterface.Invoke) as IInvokeProvider).Invoke();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var overflowRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(
+                    ((Flyout)overflowButton.Flyout).Content, "TopNavMenuItemsOverflowHost");
+                Verify.IsNotNull(overflowRepeater);
+                Verify.IsGreaterThan(overflowRepeater.ItemsSourceView.Count, 0, "Precondition: overflow has items");
+                invokedOverflowItem = (Category)overflowRepeater.ItemsSourceView.GetAt(0);
+                var overflowContainer = overflowRepeater.TryGetElement(0) as NavigationViewItem;
+                Verify.IsNotNull(overflowContainer);
+
+                navView.SelectionChanged += (sender, args) => events.Add(args);
+                navView.ItemInvoked += (sender, args) => navView.SelectedItem = null;
+
+                (FrameworkElementAutomationPeer.CreatePeerForElement(overflowContainer) as IInvokeProvider).Invoke();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem);
+                Verify.AreEqual(1, events.Count);
+                if (events.Count > 0)
+                {
+                    Verify.IsNull(events[0].SelectedItem);
+                    Verify.IsNull(events[0].SelectedItemContainer);
+                }
+            });
+            Verify.IsFalse(ItemHasSelectionIndicator(navView, invokedOverflowItem.Content),
+                "Clearing selection during top-nav overflow invocation must not leave the invoked item's indicator lit after layout.");
+            Verify.IsFalse(ItemHasSelectionIndicator(navView, items[0].Content),
+                "Previously selected primary item's indicator must be hidden.");
+        }
+
+        [TestMethod]
+        public void VerifyRemovingSelectedItemDispatchesSelectionChangedAfterCollectionUpdate()
+        {
+            var items = new ObservableCollection<Category>
+            {
+                NewCategory("First"),
+                NewCategory("Second"),
+                NewCategory("Third")
+            };
+            var navView = SetupDataBoundNavigationView(items);
+            bool inRemove = false;
+            bool raisedDuringRemove = false;
+            var selectedItems = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectedItem = items[0];
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectionChanged += (sender, args) =>
+                {
+                    if (inRemove)
+                    {
+                        raisedDuringRemove = true;
+                    }
+                    selectedItems.Add(args.SelectedItem);
+                    if (args.SelectedItem == null && items.Count > 0)
+                    {
+                        navView.SelectedItem = items[0];
+                    }
+                };
+
+                inRemove = true;
+                try
+                {
+                    items.RemoveAt(0);
+                }
+                finally
+                {
+                    inRemove = false;
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(raisedDuringRemove, "SelectionChanged(null) must not re-enter synchronously during CollectionChanged.");
+                Verify.AreEqual(items[0], navView.SelectedItem);
+                Verify.AreEqual(2, selectedItems.Count);
+                if (selectedItems.Count >= 2)
+                {
+                    Verify.IsNull(selectedItems[0]);
+                    Verify.AreEqual(items[0], selectedItems[1]);
+                }
+            });
+        }
+
+        [TestMethod]
         public void VerifySelectionIndicatorVisualResetAfterAnimation()
         {
             if (!new UISettings().AnimationsEnabled)
