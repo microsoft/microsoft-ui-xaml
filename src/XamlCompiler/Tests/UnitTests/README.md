@@ -104,7 +104,7 @@ by `src\XamlCompiler\runtests-native.cmd` (see below).
 - `XamlCompilerProxies\XamlCompilerProxies.csproj` wraps the internal compiler
   types through reflection (see `ProxyHelper`, which loads `XamlCompiler.dll`).
 - The test process runs with invariant globalization, like the native compiler.
-- `runtests-net10.cmd` is an obsolete alias of `runtests.cmd`.
+
 ## CompileXaml task
 
 `TaskTests` runs the CompileXaml MSBuild task (`Tasks\Microsoft.UI.Xaml.Markup.Compiler.Tasks.csproj`,
