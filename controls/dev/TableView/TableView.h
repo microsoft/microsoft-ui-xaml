@@ -1024,6 +1024,8 @@ private:
     // The view's current sort is one this table wrote (not the app's): only then does an implicit
     // clear remove it, or a new CustomSortComparer re-sort it.
     bool m_collectionViewSortByTable{ false };
+    // Bumped by AdoptItemsSource, so a sort whose callbacks replaced ItemsSource can tell its view is gone.
+    uint64_t m_itemsSourceAdoption{ 0 };
     // Row semantics for the current projection (row kind, identity, group expansion). Null for flat rows,
     // where a row is its item.
     TableViewRowMetadataProvider m_tableViewSourceRowMetadata{};

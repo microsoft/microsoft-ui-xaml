@@ -829,6 +829,7 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
         return false;
     }
 
+    const auto adoption = m_itemsSourceAdoption;
     namespace data = winrt::Microsoft::UI::Xaml::Data;
     data::SortDescription description{ nullptr };
     data::CollectionViewComparer customSort{ nullptr };
@@ -878,9 +879,15 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
 
     // Last writer wins, as with the control's own sort: the column's sort becomes the view's only sort.
     // The view reshapes in place, once for the whole change, and raises Reset, which the projection
-    // over it follows.
-    auto const sortDescriptions = m_collectionViewShaping.SortDescriptions();
-    auto const previousCustomSort = m_collectionViewShaping.CustomSort();
+    // over it follows. App code run by it (a comparer, a Filter, a handler of the view's changes) can replace
+    // ItemsSource: only the view this started on is written and rolled back, and a replaced one is not published.
+    if (adoption != m_itemsSourceAdoption)
+    {
+        return false;
+    }
+    auto const shaping = m_collectionViewShaping;
+    auto const sortDescriptions = shaping.SortDescriptions();
+    auto const previousCustomSort = shaping.CustomSort();
     std::vector<data::SortDescription> previousDescriptions;
     for (auto const& previous : sortDescriptions)
     {
@@ -891,12 +898,12 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
     auto const resetUpdating = wil::scope_exit([this]() noexcept { m_updatingCollectionViewSort = false; });
     try
     {
-        auto const deferral = m_collectionViewShaping.DeferRefresh();
+        auto const deferral = shaping.DeferRefresh();
         auto closeOnThrow = wil::scope_exit([&deferral]() noexcept { try { deferral.Close(); } catch (...) {} });
         if (customSort)
         {
             // Replaces the SortDescriptions.
-            m_collectionViewShaping.CustomSort(customSort);
+            shaping.CustomSort(customSort);
         }
         else
         {
@@ -913,7 +920,7 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
                 sortDescriptions.Clear();
                 sortDescriptions.Append(description);
             }
-            m_collectionViewShaping.CustomSort(nullptr);
+            shaping.CustomSort(nullptr);
         }
         closeOnThrow.release();
         deferral.Close();
@@ -936,13 +943,13 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
         // previous sort and arrow stay, as on any other source.
         try
         {
-            auto const deferral = m_collectionViewShaping.DeferRefresh();
+            auto const deferral = shaping.DeferRefresh();
             sortDescriptions.Clear();
             for (auto const& previous : previousDescriptions)
             {
                 sortDescriptions.Append(previous);
             }
-            m_collectionViewShaping.CustomSort(previousCustomSort);
+            shaping.CustomSort(previousCustomSort);
             deferral.Close();
         }
         catch (...)
@@ -950,6 +957,11 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
             TVDiag::LogRetailF(L"[TableView] Restoring the view's sort after a comparer fault failed.");
         }
         m_sortAbortedByComparerFault = TableViewTip::ContainedFaults{ faults->count, faults->firstError };
+        return false;
+    }
+
+    if (adoption != m_itemsSourceAdoption)
+    {
         return false;
     }
 
@@ -1163,6 +1175,7 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
         // Selection is index-based, and a re-sort moves every index. Capture the item, then re-find it
         // afterwards so the selection follows the row rather than the slot.
         const auto preservedSelection = SelectedItemInternal();
+        const auto adoption = m_itemsSourceAdoption;
         m_sortAbortedByComparerFault.reset();
         const bool reshaped = SyncCollectionViewSort(trigger, requestedDirection, explicitClear || static_cast<bool>(trigger));
         if (reshaped)
@@ -1180,6 +1193,12 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
                 TableViewTip::IgnoreOperation(m_tip, tipGeneration, TableViewTip::IgnoreReason::ApplicationFault,
                     aborted->firstError, TableViewTip::AppFaultKind::Callback);
             }
+            completed = true;
+            return false;
+        }
+        if (adoption != m_itemsSourceAdoption)
+        {
+            // The arrow, selection and Sorted now belong to the replacement source.
             completed = true;
             return false;
         }

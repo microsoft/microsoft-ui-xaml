@@ -2071,6 +2071,7 @@ void TableView::RefreshRealizedRowsAfterGroupExpansion()
 void TableView::AdoptItemsSource()
 {
     namespace data = winrt::Microsoft::UI::Xaml::Data;
+    ++m_itemsSourceAdoption;
     auto const itemsSource = ItemsSource();
 
     // Every source is shown through a view, as WPF's ItemsControl shows every ItemsSource through one:

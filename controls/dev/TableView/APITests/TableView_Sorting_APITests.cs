@@ -560,6 +560,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a sort whose own SortDescriptions change makes the app replace ItemsSource publishes nothing for the replacement: no arrow, no Sorted, and the new rows keep their order.")]
+        public void VerifySortThatReplacesItemsSourceIsNotPublished()
+        {
+            TableView tableView = null;
+            CollectionViewSource source = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = MakeShapingView(MakeShapedPeople());
+                tableView = CreateSortTable(source.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var replaced = false;
+                ((ICollectionViewShaping)source.View).SortDescriptions.VectorChanged += (sender, args) =>
+                {
+                    if (!replaced)
+                    {
+                        replaced = true;
+                        tableView.ItemsSource = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                    }
+                };
+                tableView.Sorting += (sender, args) => events.Add($"Sorting:{args.Direction}");
+                tableView.Sorted += (sender, args) => events.Add($"Sorted:{args.Direction}");
+
+                Verify.IsFalse(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "The sort is not reported as applied.");
+                Verify.IsTrue(replaced, "Precondition: the handler replaced ItemsSource.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "Sorting:Ascending" }, events, "no Sorted for a replaced source");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "The column shows no arrow for the replacement rows.");
+                VerifySequence(new[] { "Asha", "Diego", "Mei", "Rafa", "Ines", "Owen" }, RowValues(tableView, person => person.Name), "the replacement rows keep their order");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies an app that flips the Direction of the table's SortDescription in place on its view (no SortDescriptions change is raised) makes the sort the app's: a later change to the column's sort key starts no sort and the view keeps the flipped description. Kept is the control: the same key change re-sorts the table's own sort.")]
         [TestProperty("data:Flip", "{Flipped, Kept}")]
         public void VerifyKeyChangeAfterDirectionFlippedOnViewDoesNotReSort()
