@@ -251,6 +251,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies with two GroupDescriptions TableViewGroupInfo.Level is 0 for top-level group headers and 1 for nested ones, also through ICustomPropertyProvider.")]
+        public void VerifyGroupInfoReportsNestingLevel()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeShapingView(MakeShapedPeople(), "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Header ordinals: Studio 0, Designer 1, Platform 2, Engineer 3.
+                var expected = new[] { ("Studio", 0), ("Designer", 1), ("Platform", 0), ("Engineer", 1) };
+                for (var i = 0; i < expected.Length; i++)
+                {
+                    var (key, level) = expected[i];
+                    var info = GetGroupInfo(tableView, i);
+                    if (info == null)
+                    {
+                        return;
+                    }
+
+                    Verify.AreEqual(key, info.Key as string, $"Precondition: header {i} is the {key} group.");
+                    Verify.AreEqual(level, info.Level, $"Header {i} ('{key}') must report its 0-based nesting depth.");
+                    Verify.AreEqual(level, ((ICustomPropertyProvider)(object)info).GetCustomProperty("Level")?.GetValue(info), $"Header {i} ('{key}'): {{Binding Level}} reads the same depth.");
+                }
+            });
+        }
+
         #endregion
 
         #region 9.2 Group header rendering

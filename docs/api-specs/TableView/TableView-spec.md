@@ -782,6 +782,7 @@ The read-only projection a `GroupHeaderTemplate` binds against. It implements `I
 |---|---|---|
 | `Key` | `Object` | The group key: the value at the `PropertyGroupDescription` path (or `ICollectionViewGroup.Group` for any other grouped view). |
 | `ItemCount` | `Int32` | Number of members in the group. |
+| `Level` | `Int32` | The group's 0-based nesting depth: `0` for a top-level group, `1` for a group nested under it (one level per `GroupDescription`). A template can use it to indent nested headers. |
 | `IsExpandable` | `Boolean` | `false` when the group cannot expand: it has no members and no subgroups. |
 | `IsExpanded` | `Boolean` | Current expansion state. |
 | `KeyText` | `String` | Culture-formatted display text for `Key`, computed lazily. |
@@ -1686,6 +1687,7 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Boolean IsExpanded { get; };
         String KeyText { get; };
         String ItemCountText { get; };
+        Int32 Level { get; };
     };
 
     [MUX_PREVIEW, webhosthidden]

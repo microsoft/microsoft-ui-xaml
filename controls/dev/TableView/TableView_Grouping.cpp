@@ -1248,7 +1248,7 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
         itemCount = hasRowInfo ? rowInfo.ChildCount : entry->GroupItemCount();
         isExpanded = hasRowInfo ? rowInfo.IsExpanded : entry->IsExpanded();
         isExpandable = hasRowInfo ? rowInfo.IsExpandable : entry->IsExpandable();
-        level = hasRowInfo ? std::max(0, rowInfo.Level) : 0;
+        level = hasRowInfo ? std::max(0, rowInfo.Level) : entry->Level();
     }
     else
     {
