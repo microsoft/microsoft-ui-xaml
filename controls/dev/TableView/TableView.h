@@ -1040,6 +1040,8 @@ private:
     // per-group request that predates the bulk is dropped instead of re-creating the exception the
     // bulk set erases, while one made after it survives.
     uint64_t m_groupBulkExpansionGeneration{ 0 };
+    // Bulk requests posted to the DispatcherQueue and not yet run.
+    uint32_t m_deferredBulkExpansions{ 0 };
 
     void RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired);
     void QueueGroupExpansionByIdentity(
@@ -1059,8 +1061,10 @@ private:
     std::unordered_map<winrt::hstring, winrt::AutomationPeer> m_groupAutomationElements;
 
     void SetBulkExpansion(bool expand);
+    bool DeferBulkExpansionIfBusy(bool expand, uint64_t bulkGeneration);
     void ApplyBulkExpansion(bool expand);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand);
+    void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
     // Never raised inside measure or arrange: every caller runs on a later turn or is posted out of layout.
     void RaiseGroupExpanding(winrt::IInspectable const& groupKey);
     void RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey);

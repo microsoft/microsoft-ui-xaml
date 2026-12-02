@@ -451,7 +451,7 @@ void TableView::QueueGroupExpansionByIdentity(
         // A refused enqueue means the thread is shutting down and the UI is going away regardless.
         queue.TryEnqueue([weakThis, identity, desired, generation, bulkGeneration]()
             {
-                if (auto strongThis = weakThis.get())
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                 {
                     strongThis->ApplyGroupExpansionByIdentity(identity, desired, generation, bulkGeneration);
                 }
@@ -822,30 +822,48 @@ void TableView::SetBulkExpansion(bool expand)
         return;
     }
 
-    // The group events must not run app code inside measure or arrange, and a bulk request from a
-    // GroupExpanding handler waits for the request that raised it.
-    if (IsInLayoutCallback() || !m_groupsRaisingExpanding.empty())
-    {
-        if (auto const queue = DispatcherQueue())
-        {
-            if (queue.TryEnqueue([weakThis = get_weak(), expand]()
-                {
-                    if (auto const strongThis = weakThis.get())
-                    {
-                        strongThis->SetBulkExpansion(expand);
-                    }
-                }))
-            {
-                return;
-            }
-        }
-    }
-
     // Stamped at the request, so a per-group request made after this one - even while this one is
     // deferred - is not mistaken for an older intent.
-    ++m_groupBulkExpansionGeneration;
+    const uint64_t bulkGeneration = ++m_groupBulkExpansionGeneration;
 
-    ApplyBulkExpansion(expand);
+    if (!DeferBulkExpansionIfBusy(expand, bulkGeneration))
+    {
+        ApplyBulkExpansion(expand);
+    }
+}
+
+// The group events must not run app code inside measure or arrange, and a bulk request from a GroupExpanding
+// handler waits for the request that raised it. Posted again while that still holds; not restamped, so a bulk
+// request made after this one supersedes it.
+bool TableView::DeferBulkExpansionIfBusy(bool expand, uint64_t bulkGeneration)
+{
+    if (!IsInLayoutCallback() && m_groupsRaisingExpanding.empty())
+    {
+        return false;
+    }
+    auto const queue = DispatcherQueue();
+    if (!queue)
+    {
+        return false;
+    }
+    ++m_deferredBulkExpansions;
+    if (!queue.TryEnqueue([weakThis = get_weak(), expand, bulkGeneration]()
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                --strongThis->m_deferredBulkExpansions;
+                if (!strongThis->IsReleased() && bulkGeneration == strongThis->m_groupBulkExpansionGeneration &&
+                    !strongThis->DeferBulkExpansionIfBusy(expand, bulkGeneration))
+                {
+                    strongThis->ApplyBulkExpansion(expand);
+                }
+            }
+        }))
+    {
+        --m_deferredBulkExpansions;
+        return false;
+    }
+    return true;
 }
 
 void TableView::ApplyBulkExpansion(bool expand)
@@ -951,6 +969,11 @@ void TableView::ApplyBulkExpansion(bool expand)
 // O(groups).
 void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand)
 {
+    SetGroupExpansionByKey(groupKey, expand, m_groupBulkExpansionGeneration);
+}
+
+void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration)
+{
     auto const provider = m_tableViewSourceRowMetadata;
     auto const flattener = m_rowFlattener;
     if (!provider || !flattener || !IsGroupedRowSource())
@@ -958,15 +981,16 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         return;
     }
 
-    if (IsInLayoutCallback())
+    // Also posted behind a deferred bulk request made before it, so the two apply in the order they were made.
+    if (IsInLayoutCallback() || m_deferredBulkExpansions > 0)
     {
         if (auto const queue = DispatcherQueue())
         {
-            if (queue.TryEnqueue([weakThis = get_weak(), groupKey, expand]()
+            if (queue.TryEnqueue([weakThis = get_weak(), groupKey, expand, bulkGeneration]()
                 {
-                    if (auto const strongThis = weakThis.get())
+                    if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                     {
-                        strongThis->SetGroupExpansionByKey(groupKey, expand);
+                        strongThis->SetGroupExpansionByKey(groupKey, expand, bulkGeneration);
                     }
                 }))
             {
@@ -988,7 +1012,7 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         return;
     }
 
-    ApplyGroupExpansionByIdentity(expansionIdentity, expand, m_rowMetadataGeneration, m_groupBulkExpansionGeneration);
+    ApplyGroupExpansionByIdentity(expansionIdentity, expand, m_rowMetadataGeneration, bulkGeneration);
 }
 
 void TableView::ExpandGroup(winrt::IInspectable const& groupKey)

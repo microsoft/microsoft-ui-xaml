@@ -308,6 +308,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a CollapseAllGroups posted from a GroupExpanding handler does not override an expand requested after it, by ExpandGroup or by UI Automation.")]
+        [TestProperty("data:Trigger", "{ExpandGroup, Automation}")]
+        public void VerifyPostedBulkCollapseDoesNotOverrideALaterExpand()
+        {
+            var trigger = ((string)TestContext.DataRow["Trigger"]).Trim();
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateBindingTable(MakeShapingView(MakeShapedPeople(), groupPath: "Role").View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Designer");
+                tableView.CollapseGroup("Engineer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var engineer = GetExpandCollapseProvider(tableView, 1);
+                var posted = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if (!posted && (string)e.GroupKey == "Designer")
+                    {
+                        posted = true;
+                        // Posted: a bulk request from a GroupExpanding handler waits for the request that raised it.
+                        tableView.CollapseAllGroups();
+                    }
+                };
+                tableView.ExpandGroup("Designer");
+                Verify.IsTrue(posted, "Precondition: the bulk collapse was requested from the handler.");
+
+                if (trigger == "ExpandGroup")
+                {
+                    tableView.ExpandGroup("Engineer");
+                }
+                else
+                {
+                    engineer.Expand();
+                }
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(GetGroupInfo(tableView, 0).IsExpanded, $"{trigger}: the bulk collapse applied to Designer.");
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, $"{trigger}: Engineer, expanded after the bulk request, stays expanded.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {
