@@ -117,7 +117,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tests\Reader.Tests.ps1') `
     -Destination (Join-Path $OutputDirectory 'tests\Reader.Tests.ps1')
 
 $profilerRoot = Join-Path $repoRoot 'tools\WinUIProfiler'
-$managedConfig = Join-Path $profilerRoot 'NuGet.Config'
+$managedConfig = Join-Path $PSScriptRoot 'Reader\NuGet.Config'
 Push-Location $profilerRoot
 try
 {

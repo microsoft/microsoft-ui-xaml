@@ -26,6 +26,8 @@ From the repository root:
 
 `-DependencySources` can supply additional local NuGet sources for the native SDK restore. Outputs must be fresh directories. The supplied WinUI component package is used exactly; an installed runtime is not a substitute.
 
+The managed reader uses its own single-source NuGet.org configuration. The PR pipeline checks its dependencies with a clean cache before starting the framework build.
+
 The PR stage consumes that run's `drop_amd64fre` component package, builds the payload separately, and runs it on one Windows 11 worker. Each scenario is a fresh process. Correctness/capture failures fail the job; timings are informational.
 
 ## Evidence and measurements
