@@ -72,5 +72,7 @@ private:
     tracker_ref<winrt::IObservableVector<winrt::IInspectable>> m_observableVector{ this };
     tracker_ref<winrt::IBindableObservableVector> m_bindableObservableVector{ this };
     winrt::event_token m_eventToken{ };
+    // Set when a revival found the source unreachable; see OnRevived.
+    bool m_readSourceSafely{ false };
     winrt::IKeyIndexMapping m_uniqueIdMaping{ nullptr };
 };
