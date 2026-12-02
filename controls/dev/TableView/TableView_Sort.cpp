@@ -821,8 +821,10 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
         return false;
     }
 
-    // An implicit clear (a column leaving) removes only a sort this table wrote, not the app's.
-    if (!trigger && !explicitClear && !m_collectionViewSortByTable)
+    // An implicit clear (a column leaving) removes only a sort this table wrote, not the app's. An app that set
+    // the view's CustomSort itself raised no SortDescriptions change, so the installed comparer is read back.
+    if (!trigger && !explicitClear &&
+        (!m_collectionViewSortByTable || m_collectionViewShaping.CustomSort() != m_collectionViewCustomSort))
     {
         return false;
     }

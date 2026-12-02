@@ -524,6 +524,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that once the app replaces the CustomSort this table installed on the view, removing the sorted column does not clear the app's comparer.")]
+        public void VerifyRemovingSortedColumnKeepsAppCustomSortOnView()
+        {
+            TableView tableView = null;
+            CollectionViewSource source = null;
+            CollectionViewComparer appSort = (left, right) => string.CompareOrdinal(((ShapedPerson)left).Role, ((ShapedPerson)right).Role);
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = MakeShapingView(MakeShapedPeople());
+                tableView = CreateSortTable(source.View);
+                tableView.Columns[0].CustomSortComparer = new LengthThenOrdinalComparer();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Baseline: the column must sort.");
+                Verify.AreEqual(0, source.SortDescriptions.Count, "Precondition: the comparer sorts without a SortDescription.");
+                ((ICollectionViewShaping)source.View).CustomSort = appSort;
+                tableView.Columns.RemoveAt(0);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(((ICollectionViewShaping)source.View).CustomSort, "The app's CustomSort stays on the view.");
+                var roles = RowValues(tableView, person => person.Role);
+                VerifySequence(roles.OrderBy(role => role, StringComparer.Ordinal).ToList(), roles, "the rows keep the app's CustomSort (by Role)");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies an app that flips the Direction of the table's SortDescription in place on its view (no SortDescriptions change is raised) makes the sort the app's: a later change to the column's sort key starts no sort and the view keeps the flipped description. Kept is the control: the same key change re-sorts the table's own sort.")]
         [TestProperty("data:Flip", "{Flipped, Kept}")]
         public void VerifyKeyChangeAfterDirectionFlippedOnViewDoesNotReSort()
