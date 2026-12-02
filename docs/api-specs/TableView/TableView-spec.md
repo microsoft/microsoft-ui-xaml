@@ -162,8 +162,8 @@ public sealed record Order(string OrderNumber, string Customer, string Status);
 
 Both header strokes paint `TabularSurfaceHeaderSeparatorBrush`; overriding that brush with `Transparent` still hides both. In High Contrast, body and column-header gridlines use `SystemColorGrayTextColor` (the system disabled color), while the outer border retains `SystemColorWindowTextColor`. `Density` controls row and cell spacing. Column-header height matches row height and header content is vertically centered; a text-cell template should centre its `TextBlock` too, as `TableCellTextStyle` does. `Density` does not reach the padding inside a `CellTemplate`; a `DisplayMemberBinding` cell's padding follows it.
 
-`Compact`, `Standard`, and `Comfortable` have 24/32/40px minimum row, column-header, and
-section-header heights. Larger text or custom content can grow them. Built-in text is 14px
+`Compact`, `Standard`, and `Comfortable` have 24/32/40px minimum body-row content,
+column-header, and section-header heights. Larger text or custom content can grow them. Built-in text is 14px
 at every density; Standard is the default. App metric overrides and column-header font styles take precedence.
 `TableViewCellFontSizeSmall` and `TableViewHeaderFontSizeSmall` customize the
 Compact fonts. Density restamps preserve custom text-column fonts and bindings.
@@ -172,8 +172,9 @@ Cell/header control padding is `12,2,12,2`, `12,6,12,6`, or `12,10,12,10`, respe
 Generated text uses the literal asymmetric [text-padding resources](#tableviewcolumnheader-class).
 Section-host padding is `4,2,12,2`, `4,6,12,6`, or `4,10,12,10`; its 12px chevron gutter
 and 4px gap put the title 20px from the leading edge.
-Gridlines are overlays within the row slot. Selection and native focus have separate chrome;
-neither changes content layout. Built-in editors account for their border thickness.
+Body rows reserve an additional 1px bottom-separator strip, even when body gridlines are hidden.
+Selection and native focus have separate chrome; neither changes content layout.
+Built-in editors account for their border thickness.
 
 `TabularControlsResources` exposes `DefaultTableViewStyle` (Standard), `CompactTableViewStyle`,
 and `ComfortableTableViewStyle`. These styles select only `Density`, retaining the shared default
@@ -192,6 +193,16 @@ Density selects size metric resources: Compact uses `Small`, Standard uses `Medi
 and Comfortable uses `Large`. Metric resources use these explicit suffixes, for example
 `TableViewRowMinHeightMedium` and `TableViewCellTextPaddingSmall`. Theme-independent
 metrics are defined once outside the theme dictionaries.
+
+`TableViewSelectionIndicatorMarginSmall` is `3,1,3,1`, paired with
+`TableViewRowFocusVisualMarginSmall` at `0,-2,0,-2`. Standard and Comfortable share
+the unsuffixed `TableViewSelectionIndicatorMargin` and `TableViewRowFocusVisualMargin`
+resources at `3,2,3,2` and `0,-1,0,-1`, respectively, following the font-size resource pattern.
+These resources update realized rows and cell focus margins when `Density` changes.
+An app's local value, binding, or row-style setter for `FocusVisualMargin` takes precedence.
+With layout rounding enabled, selection-indicator top and bottom insets are individually
+snapped to the current display's pixel grid so equal resource values retain equal rendered gaps.
+The row backplate shares these snapped bounds; content placement and native focus are unchanged.
 
 Padding metrics require finite, non-negative edges. Invalid padding resource
 overrides emit a diagnostic and use the matching density's defaults. App-set
@@ -1399,8 +1410,9 @@ Template parts:
 | Part | Type | Description |
 |---|---|---|
 | `PART_RootBorder` | `Border` | Row backplate. Its `Background` is driven by `CommonStates`; hover, pressed, and selected states inset it to the selection outline. Only selected states reserve the 1px stroke with `BorderThickness`. |
-| `PART_RowChrome` | `Grid` | Optional native-focus target and selection host. Its margin excludes effective horizontal separator thickness, including terminal-line suppression. Templates without this part retain full-row focus geometry. |
+| `PART_RowChrome` | `Grid` | Optional native-focus target and selection host. The default template places it above the always-reserved 1px separator strip; gridline visibility and terminal-line suppression do not change its margin. Templates without this part retain full-row focus geometry. |
 | `PART_CellsHost` | `TableViewCellsPanel` (typed `Panel`) | Host for generated cell elements. See [TableViewCellsPanel class](#tableviewcellspanel-class). |
+| `PART_VerticalGridLinesHost` | `TableViewCellsPanel` (typed `Panel`) | Optional decorative divider host. The default template stretches it across the full row, including the separator strip. It follows resolved column widths and horizontal row padding; vertical padding and cell-content height do not shorten the dividers. Templates without it retain cell-owned vertical separators. |
 | `PART_SelectionIndicator` | `Border` | **Required by the default state definitions.** Rounded whole-row interaction/selection outline. `Selected*` and `HighContrast*` interaction states show it; `SelectedDisabled` and the HC states also set its brush. Custom templates using other indicator types must adapt the corresponding state targets. |
 
 Visual states:
@@ -1413,14 +1425,19 @@ Selected states share the one group rather than living in a second, overlapping 
 
 In Light/Dark, hover and press change the selected row's backplate, not its selection outline. `Selected`, `SelectedPointerOver`, and `SelectedPressed` all use `TabularSurfaceSelectionIndicatorBrush`; `SelectedDisabled` uses `TabularSurfaceSelectionIndicatorDisabledBrush`.
 
-Row backplates share the `TableViewSelectionIndicatorMargin` inset and rounded outer corners.
+Row backplates share the density-specific selection-indicator inset and rounded outer corners.
 Selected fills reserve the outline's 1px stroke; unselected fills reach its outer edge.
 
-The selection outline uses a `3,2,3,2` inset (`TableViewSelectionIndicatorMargin`) and remains
+The selection outline uses a `3,2,3,2` inset (`TableViewSelectionIndicatorMargin`),
+or `3,1,3,1` in Compact (`TableViewSelectionIndicatorMarginSmall`), and remains
 separate from native keyboard focus.
 `TableViewFocusVisualMargin` controls column and section headers,
 `TableViewRowFocusVisualMargin` controls rows and their generated cells. Their values are
-`0` and `0,-1,0,-1`, respectively, in Light/Dark and High Contrast.
+`0` and `0,-1,0,-1`, respectively, in Light/Dark and High Contrast. Compact rows and cells
+use `TableViewRowFocusVisualMarginSmall` at `0,-2,0,-2` instead.
+Generated cell focus margins additionally account for vertical `TableViewRow.Padding`,
+including layout rounding, to cover the same vertical area as row focus. Body separators
+do not offset cell text, hierarchy chevrons, or cell focus margins.
 
 Enabled HC rows use a 1px Highlight interaction outline, or ButtonText when a selected row is
 hovered/pressed. Normal hides it. These states retain resting backgrounds, foregrounds, and

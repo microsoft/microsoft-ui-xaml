@@ -47,6 +47,7 @@ public:
 
     // Set by TableViewRow when it captures PART_CellsHost; null for the header host, which has no row.
     void SetOwningRowInternal(winrt::TableViewRow const& row);
+    void SetIsGridLineHostInternal() { m_isGridLineHost = true; }
 
     // Each cell is Tagged with its owning TableViewColumn; this reads it (or null).
     static winrt::TableViewColumn ColumnForCell(winrt::UIElement const& child);
@@ -88,4 +89,5 @@ private:
 
     // The row that owns this panel, or null for the header host. Weak: the row owns the panel.
     winrt::weak_ref<winrt::TableViewRow> m_owningRow{ nullptr };
+    bool m_isGridLineHost{ false };
 };

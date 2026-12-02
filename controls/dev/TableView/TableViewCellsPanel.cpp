@@ -155,6 +155,15 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
 
         const float columnWidth = static_cast<float>(std::max(0.0, column.ActualWidth()));
 
+        // Decorative dividers follow resolved widths; they must not participate in Auto sizing.
+        if (m_isGridLineHost)
+        {
+            child.Measure({ columnWidth, availableSize.Height });
+            height = std::max(height, child.DesiredSize().Height);
+            width += columnWidth;
+            continue;
+        }
+
         if (column.Width().GridUnitType == winrt::GridUnitType::Auto)
         {
             // Only Auto columns depend on content width. Measure unconstrained to discover the cell's

@@ -302,41 +302,12 @@ void TableViewGroupHeader::RefreshDensity()
             m_densityStyle.set(style);
             m_densityStyleInspected = true;
         }
-        const auto update = [this](winrt::DependencyProperty const& property, auto value, auto& appliedBinding, bool styleSetsProperty)
-        {
-            using Value = std::decay_t<decltype(value)>;
-            auto const local = ReadLocalValue(property);
-            auto const expression = GetBindingExpression(property);
-            const bool ownsLocal = expression && expression.ParentBinding() == appliedBinding.get();
-
-            // Binding identity distinguishes app overrides even when the effective value is unchanged.
-            if (styleSetsProperty)
-            {
-                if (ownsLocal)
-                {
-                    ClearValue(property);
-                }
-                appliedBinding.set(nullptr);
-            }
-            else if (local == winrt::DependencyProperty::UnsetValue() || ownsLocal)
-            {
-                if (!ownsLocal || winrt::unbox_value<Value>(appliedBinding.get().Source()) != value)
-                {
-                    winrt::Binding binding;
-                    binding.Source(box_value(value));
-                    binding.Mode(winrt::BindingMode::OneWay);
-                    appliedBinding.set(binding);
-                    SetBinding(property, binding);
-                }
-            }
-            else
-            {
-                appliedBinding.set(nullptr);
-            }
-        };
-        update(winrt::FrameworkElement::MinHeightProperty(), ownerImpl->GetDensityGroupHeaderMinHeight(), m_densityMinHeightBinding, m_styleSetsMinHeight);
-        update(winrt::Control::PaddingProperty(), ownerImpl->GetDensityGroupHeaderPadding(), m_densityPaddingBinding, m_styleSetsPadding);
-        update(winrt::Control::FontSizeProperty(), ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
+        TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::MinHeightProperty(),
+            ownerImpl->GetDensityGroupHeaderMinHeight(), m_densityMinHeightBinding, m_styleSetsMinHeight);
+        TableView::ApplyDensityMetric(*this, winrt::Control::PaddingProperty(),
+            ownerImpl->GetDensityGroupHeaderPadding(), m_densityPaddingBinding, m_styleSetsPadding);
+        TableView::ApplyDensityMetric(*this, winrt::Control::FontSizeProperty(),
+            ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
     }
     RefreshContentAlignment();
 }

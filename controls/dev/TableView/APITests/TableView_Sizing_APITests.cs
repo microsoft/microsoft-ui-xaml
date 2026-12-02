@@ -1192,6 +1192,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(startWidth + 70.0, tableView.Columns[0].ActualWidth,
                     "ActualWidth must follow the width the drag wrote.");
+
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    var lines = row.FindVisualChildByName("PART_VerticalGridLinesHost") as Panel;
+                    Verify.IsNotNull(lines);
+                    var divider = (FrameworkElement)lines.Children[0];
+                    VerifyNear(tableView.Columns[0].ActualWidth, divider.ActualWidth, 0.5,
+                        "The vertical divider must follow the resized column.");
+                }
             });
         }
 

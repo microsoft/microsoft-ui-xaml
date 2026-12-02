@@ -119,7 +119,6 @@ public:
     void SyncExpanderGutterWithLeadCell(winrt::Panel const& host);
     // Cells panel reports the lead cell's arranged slot to confine the chevron. leadWidth < 0: none.
     void OnCellsArrangedInternal(double leadLeft, double leadWidth, double height);
-    double GetContentVerticalOffset() const { return m_contentVerticalOffset; }
     void RefreshDensity();
     void RefreshCells();
 
@@ -220,7 +219,6 @@ private:
     void InvalidateCellsCurrent();
     void UpdateVisualState(bool useTransitions);
     void RefreshCellVisualGeometry();
-    double m_contentVerticalOffset{ 0.0 };
     struct CellVisualGeometry
     {
         winrt::Thickness focusMargin;
@@ -230,8 +228,11 @@ private:
     std::optional<CellVisualGeometry> m_cellVisualGeometry;
 
     tracker_ref<winrt::Panel> m_cellsHost{ this };
+    tracker_ref<winrt::Panel> m_verticalGridLinesHost{ this };
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
+    tracker_ref<winrt::FrameworkElement> m_selectionIndicator{ this };
+    tracker_ref<winrt::Binding> m_densityFocusVisualMarginBinding{ this };
     // Chevron hit target. Null if a re-template drops the part (indent still applies).
     tracker_ref<winrt::FrameworkElement> m_rowExpanderGutter{ this };
     // Transparent cell wrapper fill, created on first use and shared by this row's cells.

@@ -140,7 +140,7 @@ TableViewRow::TableViewRow()
         {
             if (auto row = weakRow.get())
             {
-                row->RefreshCellVisualGeometry();
+                row->RefreshGridLines();
             }
         });
     RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(),
@@ -148,7 +148,7 @@ TableViewRow::TableViewRow()
         {
             if (auto row = weakRow.get())
             {
-                row->RefreshCellVisualGeometry();
+                row->RefreshGridLines();
             }
         });
 
@@ -203,7 +203,7 @@ TableViewRow::TableViewRow()
         {
             if (auto strongRow = weakRow.get())
             {
-                strongRow->RefreshCellVisualGeometry();
+                strongRow->RefreshGridLines();
                 strongRow->RefreshVisualState();
             }
         });
@@ -237,9 +237,16 @@ void TableViewRow::OnApplyTemplate()
     auto const host = GetTemplateChild(hstring{ s_CellsHostPartName }).try_as<winrt::Panel>();
     m_cellVisualGeometry.reset();
     m_cellsHost.set(host);
+    auto const verticalGridLinesHost = GetTemplateChild(L"PART_VerticalGridLinesHost").try_as<winrt::Panel>();
+    m_verticalGridLinesHost.set(verticalGridLinesHost);
+    if (auto const panel = verticalGridLinesHost.try_as<winrt::TableViewCellsPanel>())
+    {
+        winrt::get_self<TableViewCellsPanel>(panel)->SetIsGridLineHostInternal();
+    }
     m_gridLineBorder.set(GetTemplateChild(hstring{ s_GridLineBorderPartName }).try_as<winrt::Border>());
     auto const chrome = GetTemplateChild(L"PART_RowChrome").try_as<winrt::FrameworkElement>();
     m_rowChrome.set(chrome);
+    m_selectionIndicator.set(GetTemplateChild(L"PART_SelectionIndicator").try_as<winrt::FrameworkElement>());
     m_rowExpanderGutter.set(GetTemplateChild(hstring{ s_RowExpanderGutterPartName }).try_as<winrt::FrameworkElement>());
 
     // Revoke unconditionally so a re-template that drops the gutter leaves no stale subscription.
@@ -1626,7 +1633,7 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
         if (isLead && alignSectionContent)
         {
             const auto cellPadding = TableViewColumn::UsesDisplayMemberText(column)
-                ? ownerImpl->GetDisplayCellPadding(m_contentVerticalOffset)
+                ? ownerImpl->GetDisplayCellPadding()
                 : ownerImpl->GetDensityCellPadding();
             reserved = std::max(0.0, sectionContentOffset - Padding().Left - cellPadding.Left);
         }
@@ -1843,6 +1850,10 @@ void TableViewRow::RefreshColumnVisibility(const winrt::TableViewColumn& column,
     {
         cell.Visibility(visibility);
     }
+    if (auto line = TableViewCellsPanel::CellForColumn(m_verticalGridLinesHost.get(), column))
+    {
+        line.Visibility(visibility);
+    }
 
     // Lead cell may have changed. Indent only: runs from a column property callback, so no
     // visual-state transitions.
@@ -1865,6 +1876,10 @@ double TableViewRow::MeasuredWidthForColumn(const winrt::TableViewColumn& column
 void TableViewRow::InvalidateCells()
 {
     if (auto host = m_cellsHost.get())
+    {
+        host.InvalidateMeasure();
+    }
+    if (auto host = m_verticalGridLinesHost.get())
     {
         host.InvalidateMeasure();
     }
@@ -2023,6 +2038,11 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
         MinHeight(rowMinHeight);
     }
 
+    auto const focusMarginProperty = winrt::FrameworkElement::FocusVisualMarginProperty();
+    auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
+        winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
+    TableView::ApplyDensityMetric(*this, focusMarginProperty, ownerImpl->GetDensityRowFocusVisualMargin(),
+        m_densityFocusVisualMarginBinding, TableView::StyleSetsProperty(style, focusMarginProperty));
     auto columns = owner.Columns();
     auto isOwnedColumn = [&owner](winrt::TableViewColumn const& column)
     {
@@ -2032,6 +2052,10 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
     {
         ResetCellAutomationNames();
         host.Children().Clear();
+        if (auto const lines = m_verticalGridLinesHost.get())
+        {
+            lines.Children().Clear();
+        }
         return false;
     }
 
@@ -2112,8 +2136,8 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
                 if (auto textBlock = cellElement.try_as<winrt::TextBlock>())
                 {
                     auto const alignedPadding = TableViewColumn::UsesDisplayMemberText(column)
-                        ? ownerImpl->GetDisplayCellPadding(m_contentVerticalOffset)
-                        : TableViewDetails::OffsetContentPadding(cellPadding, m_contentVerticalOffset);
+                        ? ownerImpl->GetDisplayCellPadding()
+                        : cellPadding;
                     if (textBlock.Padding() != alignedPadding)
                     {
                         textBlock.Padding(alignedPadding);
@@ -2129,15 +2153,11 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
             ++childIndex;
         }
 
-        // Pin immediately so recycled frozen cells do not wait for the next scroll.
-        if (auto owningView = GetOwningTableView())
-        {
-            winrt::get_self<TableView>(owningView)->PinFrozenColumnsForRow(*this);
-        }
-
         ApplyFocusLevelInternal();
 
         RefreshGridLines();
+        // Include the refreshed divider layer when pinning recycled frozen cells.
+        ownerImpl->PinFrozenColumnsForRow(*this);
         RefreshRowBackground();
         ApplyHierarchyAffordance();
         return true;
@@ -2192,17 +2212,12 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
         host.Children().Append(cellWrapper);
     }
 
-    // Pin immediately so rebuilt frozen cells do not wait for the next scroll.
-    if (auto owningView = GetOwningTableView())
-    {
-        winrt::get_self<TableView>(owningView)->PinFrozenColumnsForRow(*this);
-    }
-
     // New wrappers default to IsTabStop(true); restamp the current level so rebuilds do not reopen
     // the row-to-first-cell Tab leak.
     ApplyFocusLevelInternal();
 
     RefreshGridLines();
+    ownerImpl->PinFrozenColumnsForRow(*this);
     RefreshRowBackground();
     ApplyHierarchyAffordance();
     return true;
@@ -2333,27 +2348,23 @@ void TableViewRow::RefreshCellVisualGeometry()
         return;
     }
 
-    auto const chrome = m_rowChrome.get();
-    auto const insets = TableViewDetails::GetRowChromeSeparatorInsets(chrome);
-    m_contentVerticalOffset = (insets.Top - insets.Bottom) / 2.0;
     auto margin = FocusVisualMargin();
-    if (chrome)
+    if (m_rowChrome.get())
     {
         const auto rowPadding = Padding();
         const auto paddingTop = TableViewDetails::RoundLayoutValue(*this, rowPadding.Top);
         // Border deflates by unrounded padding before the child's remaining height is rounded.
         const auto paddingHeight = -TableViewDetails::RoundLayoutValue(*this,
             -(static_cast<float>(rowPadding.Top) + static_cast<float>(rowPadding.Bottom)));
-        margin.Top += insets.Top - paddingTop;
-        margin.Bottom += insets.Bottom - (paddingHeight - paddingTop);
+        margin.Top -= paddingTop;
+        margin.Bottom -= paddingHeight - paddingTop;
     }
     auto const owner = GetOwningTableView();
     auto const padding = owner
-        ? TableViewDetails::OffsetContentPadding(
-            winrt::get_self<TableView>(owner)->GetDensityCellPadding(), m_contentVerticalOffset)
+        ? winrt::get_self<TableView>(owner)->GetDensityCellPadding()
         : winrt::Thickness{};
     auto const displayPadding = owner
-        ? winrt::get_self<TableView>(owner)->GetDisplayCellPadding(m_contentVerticalOffset)
+        ? winrt::get_self<TableView>(owner)->GetDisplayCellPadding()
         : winrt::Thickness{};
     if (m_cellVisualGeometry &&
         m_cellVisualGeometry->focusMargin == margin &&
@@ -2389,28 +2400,32 @@ void TableViewRow::RefreshCellVisualGeometry()
             }
         }
     }
-    if (auto const gutter = m_rowExpanderGutter.get().try_as<winrt::Border>())
-    {
-        if (auto const icon = gutter.Child().try_as<winrt::FrameworkElement>())
-        {
-            auto translation = icon.Translation();
-            if (translation.y != static_cast<float>(m_contentVerticalOffset))
-            {
-                translation.y = static_cast<float>(m_contentVerticalOffset);
-                icon.Translation(translation);
-            }
-        }
-    }
 }
 
 // Grid lines: the row's horizontal bottom line and the vertical per-cell separators (driven by
 // GridLinesVisibility). Row background / alternating banding lives in RefreshRowBackground.
 void TableViewRow::RefreshGridLines()
 {
+    RefreshCellVisualGeometry();
     auto owner = GetOwningTableView();
     if (!owner)
     {
         return;
+    }
+
+    if (auto const indicator = m_selectionIndicator.get())
+    {
+        auto margin = winrt::get_self<TableView>(owner)->GetDensitySelectionIndicatorMargin();
+        if (indicator.UseLayoutRounding())
+        {
+            // Snap each inset before layout rounds the total margin, keeping equal gaps equal.
+            margin.Top = TableViewDetails::RoundLayoutValue(indicator, margin.Top);
+            margin.Bottom = TableViewDetails::RoundLayoutValue(indicator, margin.Bottom);
+        }
+        if (indicator.Margin() != margin)
+        {
+            indicator.Margin(margin);
+        }
     }
 
     const auto visibility = owner.GridLinesVisibility();
@@ -2434,9 +2449,7 @@ void TableViewRow::RefreshGridLines()
         {
             gridLineBorder.BorderThickness(thickness);
         }
-        TableViewDetails::SetRowChromeSeparatorInsets(m_rowChrome.get(), thickness);
     }
-    RefreshCellVisualGeometry();
     auto host = m_cellsHost.get();
     if (!host)
     {
@@ -2454,6 +2467,26 @@ void TableViewRow::RefreshGridLines()
 
     const auto children = host.Children();
     const uint32_t childCount = children.Size();
+    auto const verticalHost = m_verticalGridLinesHost.get();
+    if (verticalHost)
+    {
+        // Padding aligns column slots horizontally; divider height belongs to the whole row.
+        auto const padding = Padding();
+        SetThicknessIfChanged(verticalHost, winrt::FrameworkElement::MarginProperty(),
+            { padding.Left, 0, padding.Right, 0 });
+        auto const lines = verticalHost.Children();
+        while (lines.Size() > childCount)
+        {
+            lines.RemoveAtEnd();
+        }
+        while (lines.Size() < childCount)
+        {
+            winrt::Border line;
+            line.IsHitTestVisible(false);
+            winrt::AutomationProperties::SetAccessibilityView(line, winrt::AccessibilityView::Raw);
+            lines.Append(line);
+        }
+    }
     uint32_t lastVisibleCell = childCount;
     // The cell wrapper is a composed Grid. Border is sealed and cannot host a custom
     // automation peer, so both loops in RefreshGridLines must cast cell wrappers to Grid.
@@ -2476,6 +2509,12 @@ void TableViewRow::RefreshGridLines()
     {
         if (auto cellWrapper = children.GetAt(i).try_as<winrt::Grid>())
         {
+            auto const brush =
+                m_suppressTrailingGridLine &&
+                cellWrapper.Visibility() == winrt::Visibility::Visible &&
+                i == lastVisibleCell
+                    ? nullptr
+                    : gridLineBrush;
             if (wantVertical)
             {
                 // RTL-aware thickness, not the LTR-only static: the separator must sit on the
@@ -2486,21 +2525,37 @@ void TableViewRow::RefreshGridLines()
                 }
                 // Keep the separator's layout thickness stable and suppress only its brush when
                 // the terminal cell actually meets the inner viewport edge.
-                auto const brush =
-                    m_suppressTrailingGridLine &&
-                    cellWrapper.Visibility() == winrt::Visibility::Visible &&
-                    i == lastVisibleCell
-                        ? nullptr
-                        : gridLineBrush;
-                if (cellWrapper.BorderBrush() != brush)
+                auto const cellBrush = verticalHost ? winrt::Brush{ nullptr } : brush;
+                if (cellWrapper.BorderBrush() != cellBrush)
                 {
-                    cellWrapper.BorderBrush(brush);
+                    cellWrapper.BorderBrush(cellBrush);
                 }
             }
             else
             {
                 ClearLocalValueIfSet(cellWrapper, winrt::Grid::BorderThicknessProperty());
                 ClearLocalValueIfSet(cellWrapper, winrt::Grid::BorderBrushProperty());
+            }
+            if (verticalHost)
+            {
+                auto const line = verticalHost.Children().GetAt(i).as<winrt::Border>();
+                if (line.Tag() != cellWrapper.Tag())
+                {
+                    line.Tag(cellWrapper.Tag());
+                }
+                if (line.Visibility() != cellWrapper.Visibility())
+                {
+                    line.Visibility(cellWrapper.Visibility());
+                }
+                auto const thickness = wantVertical ? verticalThickness : s_zeroThickness;
+                if (line.BorderThickness() != thickness)
+                {
+                    line.BorderThickness(thickness);
+                }
+                if (line.BorderBrush() != brush)
+                {
+                    line.BorderBrush(brush);
+                }
             }
         }
     }
@@ -2554,6 +2609,10 @@ void TableViewRow::RefreshRowBackground()
 
 void TableViewRow::RefreshFrozenColumnLayout(double horizontalOffset, double leadingFrozenWidth)
 {
+    if (auto const host = m_verticalGridLinesHost.get())
+    {
+        TableViewCellsPanel::ApplyFrozenColumnLayout(host, horizontalOffset, leadingFrozenWidth);
+    }
     if (auto host = m_cellsHost.get())
     {
         TableViewCellsPanel::ApplyFrozenColumnLayout(host, horizontalOffset, leadingFrozenWidth);

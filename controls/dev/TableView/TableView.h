@@ -165,6 +165,10 @@ struct TableViewResourceCache
     {
         bool hasRowMinHeight{ false };
         double rowMinHeight{ 0.0 };
+        bool hasRowFocusVisualMargin{ false };
+        winrt::Thickness rowFocusVisualMargin{};
+        bool hasSelectionIndicatorMargin{ false };
+        winrt::Thickness selectionIndicatorMargin{};
         bool hasCellPadding{ false };
         winrt::Thickness cellPadding{};
         bool hasCellTextPadding{ false };
@@ -269,13 +273,53 @@ public:
 
     // Density resources fall back to the selected preset; rows and columns call these via get_self.
     double GetDensityRowMinHeight();
+    winrt::Thickness GetDensityRowFocusVisualMargin();
+    winrt::Thickness GetDensitySelectionIndicatorMargin();
     winrt::Thickness GetDensityCellPadding();
     winrt::Thickness GetDensityHeaderCellPadding();
     double GetDensityGroupHeaderMinHeight();
     winrt::Thickness GetDensityGroupHeaderPadding();
     winrt::Style GetGroupHeaderStyle(winrt::TableViewGroupHeader const& header);
+    winrt::Style GetContainerStyle(winrt::FrameworkElement const& container, winrt::TypeName const& type);
     static bool IsDefaultGroupHeaderContentTemplate(winrt::TableViewGroupHeader const& header);
     static bool StyleSetsProperty(const winrt::Style& style, const winrt::DependencyProperty& property);
+    template <typename T, typename BindingReference>
+    static void ApplyDensityMetric(
+        winrt::FrameworkElement const& target,
+        winrt::DependencyProperty const& property,
+        T const& value,
+        BindingReference& appliedBinding,
+        bool styleSetsProperty)
+    {
+        auto const local = target.ReadLocalValue(property);
+        auto const expression = target.GetBindingExpression(property);
+        const bool ownsLocal = expression && expression.ParentBinding() == appliedBinding.get();
+
+        // Binding identity preserves app overrides even when the effective value is unchanged.
+        if (styleSetsProperty)
+        {
+            if (ownsLocal)
+            {
+                target.ClearValue(property);
+            }
+            appliedBinding.set(nullptr);
+        }
+        else if (local == winrt::DependencyProperty::UnsetValue() || ownsLocal)
+        {
+            if (!ownsLocal || winrt::unbox_value<T>(appliedBinding.get().Source()) != value)
+            {
+                winrt::Binding binding;
+                binding.Source(winrt::box_value(value));
+                binding.Mode(winrt::BindingMode::OneWay);
+                appliedBinding.set(binding);
+                target.SetBinding(property, binding);
+            }
+        }
+        else
+        {
+            appliedBinding.set(nullptr);
+        }
+    }
     double GetCellFontSize();
     winrt::Thickness GetDensityCellTextPadding();
     winrt::Thickness GetDensityHeaderTextPadding();

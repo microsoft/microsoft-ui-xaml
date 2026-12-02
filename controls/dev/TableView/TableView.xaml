@@ -4,8 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
-    <!-- Abuts the inner native focus stroke; vertical focus extends 1px outside the row. -->
-    <Thickness x:Key="TableViewSelectionIndicatorMargin">3,2,3,2</Thickness>
     <Thickness x:Key="TableViewGroupHeaderInteractionMargin">0,2,0,2</Thickness>
 
     <!-- TabularControlsResources is required to supply TabularSurface* brushes for all themes. -->
@@ -334,9 +332,6 @@
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
-                                    </VisualState.Setters>
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_RootBorder" Storyboard.TargetProperty="Background">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TabularSurfaceRowBackgroundPointerOverBrush}" />
@@ -350,9 +345,6 @@
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
-                                    </VisualState.Setters>
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_RootBorder" Storyboard.TargetProperty="Background">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TabularSurfaceRowBackgroundPressedBrush}" />
@@ -382,7 +374,6 @@
                                      and ItemContainer use. -->
                                 <VisualState x:Name="Selected">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
                                         <Setter Target="PART_RootBorder.BorderThickness" Value="1" />
                                     </VisualState.Setters>
                                     <Storyboard>
@@ -402,7 +393,6 @@
                                 </VisualState>
                                 <VisualState x:Name="SelectedPointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
                                         <Setter Target="PART_RootBorder.BorderThickness" Value="1" />
                                     </VisualState.Setters>
                                     <Storyboard>
@@ -422,7 +412,6 @@
                                 </VisualState>
                                 <VisualState x:Name="SelectedPressed">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
                                         <Setter Target="PART_RootBorder.BorderThickness" Value="1" />
                                     </VisualState.Setters>
                                     <Storyboard>
@@ -442,7 +431,6 @@
                                 </VisualState>
                                 <VisualState x:Name="SelectedDisabled">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_RootBorder.Margin" Value="{ThemeResource TableViewSelectionIndicatorMargin}" />
                                         <Setter Target="PART_RootBorder.BorderThickness" Value="1" />
                                     </VisualState.Setters>
                                     <Storyboard>
@@ -499,15 +487,21 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
 
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="1" />
+                        </Grid.RowDefinitions>
+
                         <Border Margin="{Binding Margin, ElementName=PART_RowChrome}"
                                 IsHitTestVisible="False">
                             <!-- Unselected interaction fills reach the outline's outer edge; selected fills reserve its stroke. -->
                             <Border x:Name="PART_RootBorder"
-                                    Margin="{ThemeResource TableViewSelectionIndicatorMargin}"
+                                    Margin="{Binding Margin, ElementName=PART_SelectionIndicator}"
                                     Background="{TemplateBinding Background}"
                                     CornerRadius="{TemplateBinding CornerRadius}" />
                         </Border>
-                        <Border Padding="{TemplateBinding Padding}">
+                        <Border MinHeight="{TemplateBinding MinHeight}"
+                                Padding="{TemplateBinding Padding}">
                         <Grid>
                             <!-- Cell host. TableViewRow populates PART_CellsHost with one cell wrapper
                                  per TableViewColumn, in Columns order, laid out left-to-right.
@@ -547,11 +541,16 @@
                         </Grid>
                         </Border>
                         <Border x:Name="PART_GridLineBorder"
-                                Grid.Row="0"
+                                Grid.Row="1"
                                 Grid.Column="0"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 IsHitTestVisible="False" />
+                        <controls:TableViewCellsPanel x:Name="PART_VerticalGridLinesHost"
+                                                      Grid.RowSpan="2"
+                                                      HorizontalAlignment="Left"
+                                                      IsHitTestVisible="False"
+                                                      AutomationProperties.AccessibilityView="Raw" />
                         <!-- The separator remains within the row pitch, outside its interactive visuals. -->
                         <Grid x:Name="PART_RowChrome"
                               CornerRadius="{TemplateBinding CornerRadius}"
