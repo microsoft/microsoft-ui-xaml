@@ -437,7 +437,13 @@ void RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
 
 void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state)
 {
-    for (winrt::UIElement child : stackPanel.Children())
+    const auto children = stackPanel.Children();
+    // Keep the font's peer alive across the loop. Each item still reads FontFamily
+    // so a re-entrant font change is respected.
+    [[maybe_unused]] const auto fontFamilyPeer =
+        IsItemInfoPresentAndFontInfo() && children.Size() > 1 ? FontFamily() : nullptr;
+
+    for (winrt::UIElement child : children)
     {
         CustomizeRatingItem(child, state);
     }
