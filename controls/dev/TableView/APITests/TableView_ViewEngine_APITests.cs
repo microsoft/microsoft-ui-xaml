@@ -2059,6 +2059,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a Select made after a live filter or move removed the selected row, before its restore ran, wins: the restore neither clears it nor re-selects the old item.")]
+        public void VerifySelectDuringLiveRestoreIsKept()
+        {
+            var list = MakeLiveFlat();
+            var tableView = PlaceLive(list, s =>
+            {
+                ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 100;
+                s.IsLiveFilteringRequested = true;
+                s.LiveFilteringProperties.Add("Score");
+                s.IsLiveSortingRequested = true;
+            }, out _);
+
+            var events = new List<string>();
+            var selectOnRemove = -1;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(1);
+                Verify.AreEqual("B", NameOf(tableView.SelectedItem), "Precondition: B is selected.");
+                tableView.SelectionChanged += (s, e) =>
+                    events.Add($"-{string.Join(",", e.RemovedItems.Select(NameOf))}+{string.Join(",", e.AddedItems.Select(NameOf))}");
+                // Subscribed after the table, so it runs once the table has armed its restore for the removed row.
+                GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) =>
+                {
+                    if (args.Action.ToString() == "Remove" && selectOnRemove >= 0)
+                    {
+                        var index = selectOnRemove;
+                        selectOnRemove = -1;
+                        tableView.Select(index);
+                    }
+                };
+
+                selectOnRemove = 1;
+                Named(list, "B").Score = 200;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("A C D", RowLabels(tableView), "Precondition: B left the filter.");
+                Verify.AreEqual("C", NameOf(tableView.SelectedItem), "The app's selection after B left the filter is kept.");
+                Verify.AreEqual(1, tableView.SelectedIndex);
+                Verify.AreEqual("-B+C", string.Join(" ", events), "One SelectionChanged, from B to C.");
+
+                events.Clear();
+                selectOnRemove = 0;
+                Named(list, "C").Score = 50;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("A D C", RowLabels(tableView), "Precondition: C moved to the end.");
+                Verify.AreEqual("A", NameOf(tableView.SelectedItem), "The app's selection made during the move is kept.");
+                Verify.AreEqual(0, tableView.SelectedIndex);
+                Verify.AreEqual("-C+A", string.Join(" ", events), "One SelectionChanged, from C to A.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a live group key edit moves the TableView row to its group, creating it, and removes the group it emptied.")]
         public void VerifyLiveGroupingInTableView()
         {

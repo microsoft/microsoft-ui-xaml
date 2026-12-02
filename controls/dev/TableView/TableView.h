@@ -712,6 +712,8 @@ private:
     bool ShouldDeferSelectionRequest();
     void ClearPendingSelection();
     bool DrainPendingSelection();
+    // Select / Deselect / DeselectAll and user gestures: supersede any held or pending restore.
+    void ApplyExplicitSelection(int32_t index);
 
     winrt::SelectionModel m_selectionModel{ nullptr };
     winrt::SelectionModel::SelectionChanged_revoker m_selectionModelChangedRevoker{};

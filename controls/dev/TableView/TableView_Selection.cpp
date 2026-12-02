@@ -969,15 +969,13 @@ void TableView::SelectRowIndexFromInteraction(int32_t index, bool toggle)
     }
 
     // An explicit gesture settles the question - drop anything held for a reload.
-    ClearPendingSelection();
-
     if (toggle && IsSelected(index))
     {
-        ApplySelection(-1, true);
+        ApplyExplicitSelection(-1);
         return;
     }
 
-    ApplySelection(index, true);
+    ApplyExplicitSelection(index);
 }
 
 void TableView::SelectRowIndexFromKeyboardFocus(int32_t index)
@@ -1010,7 +1008,7 @@ void TableView::Select(int32_t index)
         return;
     }
 
-    ApplySelection(index, true);
+    ApplyExplicitSelection(index);
 }
 
 void TableView::Deselect(int32_t index)
@@ -1018,7 +1016,7 @@ void TableView::Deselect(int32_t index)
     // Only clears when `index` IS the selection, so a stale call cannot clobber a newer one.
     if (IsSelected(index))
     {
-        ApplySelection(-1, true);
+        ApplyExplicitSelection(-1);
     }
 }
 
@@ -1037,8 +1035,30 @@ bool TableView::IsSelected(int32_t index)
 
 void TableView::DeselectAll()
 {
+    ApplyExplicitSelection(-1);
+}
+
+void TableView::ApplyExplicitSelection(int32_t index)
+{
+    // An accepted request outranks a held or pending restore: drop the stash, and end the restore's
+    // suppression so it neither re-selects the old item nor clears this one when it completes.
     ClearPendingSelection();
-    ApplySelection(-1, true);
+    const bool wasMoveRestore = std::exchange(m_moveSelectionRestorePending, false);
+    const bool wasResetRestore = std::exchange(m_resetSelectionRestorePending, false);
+    const bool supersedesRestore = wasMoveRestore || wasResetRestore;
+    if (supersedesRestore)
+    {
+        m_isRestoringSelection = false;
+    }
+
+    ApplySelection(index, true);
+
+    if (supersedesRestore)
+    {
+        // The model may not have changed (a clear of a selection it already dropped); publish what the
+        // suppressed restore withheld.
+        PublishRestoredSelection();
+    }
 }
 
 // ----- Item lookup and bring-into-view -----
