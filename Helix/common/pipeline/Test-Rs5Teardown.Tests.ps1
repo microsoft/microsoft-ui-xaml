@@ -94,6 +94,9 @@ The XAML app exited.
 </collection></assembly></assemblies>
 '@
         (Get-TeardownRunResult -Directory $script:directory -LauncherExitCode 1).Succeeded | Should Be $false
+        $result = Get-TeardownRunResult -Directory $script:directory -LauncherExitCode 0
+        $result.Succeeded | Should Be $false
+        $result.TeardownSucceeded | Should Be $true
     }
 
     It 'accounts for skipped tests only when clean teardown still occurs' {

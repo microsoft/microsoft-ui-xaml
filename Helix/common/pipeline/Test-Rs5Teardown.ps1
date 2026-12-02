@@ -61,12 +61,6 @@ function Get-TeardownRunResult
 
     if ($LauncherExitCode -ne 0) { $errors.Add("Work-item runner exited with code $LauncherExitCode.") }
     if ($runs.Count -ne 1 -or $runs[0].run -ne 'original') { $errors.Add('Expected exactly one original TAEF run, with no retries.') }
-    if ($realTests.Count -eq 0 -or $unexpected.Count -gt 0 -or
-        $document.SelectNodes('//error | //assembly[@errors > 0]').Count -gt 0)
-    {
-        $errors.Add("Tests did not pass: $($passed.Count) passed, $($failed.Count) failed.")
-    }
-
     $cleanExit = [regex]::Match($console, 'The XAML app exited\.', 'IgnoreCase')
     if (-not $cleanExit.Success) { $errors.Add('The clean XAML app-exit marker is missing.') }
     $signature = [regex]::Match(
@@ -91,15 +85,23 @@ function Get-TeardownRunResult
         if ($dumps.Count -gt 0) { $errors.Add('The run produced a crash or hang dump.') }
         foreach ($run in $runs)
         {
-            if ($run.teExitCode -ne 0 -or $run.logState -ne 'Complete' -or $run.endedByHangWatchdog -or $run.selectionCheckFailure)
+            if ($run.teExitCode -lt 0 -or $run.logState -ne 'Complete' -or $run.endedByHangWatchdog -or $run.selectionCheckFailure)
             {
                 $errors.Add("TAEF did not complete normally: exit=$($run.teExitCodeHex), log=$($run.logState).")
             }
         }
     }
+    $teardownSucceeded = -not $Baseline -and $errors.Count -eq 0
+    $taefReportedFailures = -not $Baseline -and @($runs | Where-Object { $_.teExitCode -gt 0 }).Count -gt 0
+    if ($realTests.Count -eq 0 -or $unexpected.Count -gt 0 -or $taefReportedFailures -or
+        $document.SelectNodes('//error | //assembly[@errors > 0]').Count -gt 0)
+    {
+        $errors.Add("Tests did not pass: $($passed.Count) passed, $($failed.Count) failed.")
+    }
 
     [pscustomobject]@{
         Succeeded = $errors.Count -eq 0
+        TeardownSucceeded = $teardownSucceeded
         BaselineReproduced = $baselineReproduced
         PassedTests = $passed.Count
         FailedTests = $failed.Count
@@ -116,7 +118,7 @@ function Get-RunTaefProcesses
 
     Get-CimInstance -ClassName Win32_Process -Filter (
         "Name='TE.exe' OR Name='TE.ProcessHost.exe' OR Name='TE.ProcessHost.UAP.exe'") |
-        Where-Object { $_.CreationDate -ge $Started }
+        Where-Object { $_.CreationDate.ToUniversalTime() -ge $Started.ToUniversalTime() }
 }
 
 function Invoke-TeardownWorkItem
@@ -219,6 +221,7 @@ function Invoke-TeardownWorkItem
         if ($hosts.Count -eq 0 -or $remaining.Count -gt 0)
         {
             $result.Succeeded = $false
+            $result.TeardownSucceeded = $false
             $result.Errors += "Host lifecycle was not verified: $($hosts.Count) observed hosts; $($remaining.Count) remaining TAEF processes."
         }
         $result | Add-Member -NotePropertyName Name -NotePropertyValue $Name
@@ -311,6 +314,7 @@ $control = @($baselineItems | Where-Object { $_.Include -eq 'MUXControls.ApiTest
 if ($control.Count -ne 1) { throw 'The baseline control work item is missing or ambiguous.' }
 $summary = [ordered]@{
     Completed = $false
+    AllFixedRunsPassed = $false
     BaselineReproduced = $false
     AbsentReportedClasses = $absent
     ExcludedIntentionalCrashWorkItems = @($intentionalCrashers | ForEach-Object { $_.Include })
@@ -340,13 +344,14 @@ try
     }
     if (-not $summary.BaselineReproduced) { throw 'The baseline did not reproduce the original failure in three attempts; validation is inconclusive.' }
 
-    $plan = @($fixedItems | Sort-Object Include | ForEach-Object {
-        [pscustomobject]@{ Kind = 'Suite'; Item = $_; Timeout = 30 }
-    })
+    $plan = @()
     for ($i = 0; $i -lt $TargetedRuns; $i++)
     {
         $plan += [pscustomobject]@{ Kind = 'Repeat'; Item = $targets[$i % $targets.Count]; Timeout = 10 }
     }
+    $plan += @($fixedItems | Sort-Object Include | ForEach-Object {
+        [pscustomobject]@{ Kind = 'Suite'; Item = $_; Timeout = 30 }
+    })
     for ($i = 0; $i -lt $plan.Count; $i++)
     {
         $entry = $plan[$i]
@@ -358,9 +363,16 @@ try
         Copy-Item -LiteralPath (Join-Path $directory 'testResults.xml') `
             -Destination (Join-Path (Get-Location) "testResults-$name.xml")
         $summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $UploadRoot 'summary.json') -Encoding UTF8
-        if (-not $result.Succeeded) { throw "Fixed-build validation failed in '$Name': $($result.Errors -join ' ')" }
+        if (-not $result.TeardownSucceeded) { throw "Fixed-build teardown failed in '$Name': $($result.Errors -join ' ')" }
+        if (-not $result.Succeeded) { Write-Host "Test failures retained in '$Name'; teardown completed, so continuing independent fresh-host cycles." }
     }
     $summary.Completed = $true
+    $failures = @($summary.Runs | Where-Object { $_.Name -like 'Fixed.*' -and -not $_.Succeeded })
+    $summary.AllFixedRunsPassed = $failures.Count -eq 0
+    if ($failures.Count -gt 0)
+    {
+        throw "All teardown cycles completed, but $($failures.Count) work-item invocation(s) had test failures. They remain gating failures; see summary.json and per-run results."
+    }
     Write-Host "Validated $($fixedItems.Count) API work items plus $TargetedRuns targeted fresh-host repetitions with no retries."
 }
 finally
