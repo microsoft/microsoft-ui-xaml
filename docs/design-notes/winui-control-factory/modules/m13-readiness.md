@@ -16,7 +16,7 @@ To be defined using the [shared contract structure](../winui-control-software-fa
 
 ## Tools
 
-Required capabilities and tool selections will be recorded in the [tool catalog](tool-catalog.md).
+Required capabilities and tool selections will be recorded in the [tool catalog](../tools/tool-catalog.md).
 
 ## Open decisions
 

@@ -16,7 +16,7 @@ Define a separate contract for each review/preparation activity using the
 
 ## Tools
 
-Required capabilities and tool selections will be recorded in the [tool catalog](tool-catalog.md).
+Required capabilities and tool selections will be recorded in the [tool catalog](../tools/tool-catalog.md).
 
 ## Open decisions
 

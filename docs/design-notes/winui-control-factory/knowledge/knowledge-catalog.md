@@ -6,8 +6,8 @@ selections, storage, and tools remain to be defined. Usage by other modules is p
 contracts are discussed.
 
 [Factory overview](../winui-control-software-factory.md) |
-[M1: Intent and Scope](m01-intent-and-scope.md) | [M5: UX Review](m05-ux-review.md) |
-[M6: Accessibility Review](m06-accessibility-review.md)
+[M1: Intent and Scope](../modules/m01-intent-and-scope.md) | [M5: UX Review](../modules/m05-ux-review.md) |
+[M6: Accessibility Review](../modules/m06-accessibility-review.md)
 
 - [Purpose and boundary](#purpose-and-boundary)
 - [Capability outline](#capability-outline)
@@ -58,20 +58,20 @@ retrieving newer knowledge must not silently change those requirements.
 
 | Module | Knowledge consumed or relationship to the catalog |
 | --- | --- |
-| [M1: Intent and Scope](m01-intent-and-scope.md) | Reference APIs, behavior, capability mappings, and request-specific context support reuse assessment and the scenario baseline S. |
-| [M2: Deliverability and Feasibility](m02-deliverability-and-feasibility.md) | Reference capabilities and known gaps may inform approach options. Actual feasibility and dependency evidence must be established separately. |
-| [M3: Functional and UX Design](m03-functional-and-ux-design.md) | Design rules, interaction patterns, approved visual references, and applicable accessibility requirements inform behavior and visuals D. |
-| [M4: API, IDL, and Low-Level Design](m04-api-idl-and-low-level-design.md) | Reference APIs, behavioral distinctions, interaction requirements, and UIAutomation semantic profiles inform engineering contract A without prescribing copied APIs. |
-| [M5: UX Review](m05-ux-review.md) | All three UX catalogs support design review and runtime assessment against the approved design and integrated payload P. |
-| [M6: Accessibility Review](m06-accessibility-review.md) | Accessibility requirements, UIAutomation semantic profiles, and assistive-technology task scenarios support design review and implementation assessment/retest, sharing relevant rules with M5. |
-| [M7: Scenario Coverage and Validation Contract](m07-validation-contract.md) | Applicable rules, interaction and assistive-technology scenarios, UIAutomation expectations, and visual assessment recipes can inform coverage and validation contract T. |
-| [M8: Implementation Slices](m08-implementation-slices.md) | Relevant guidance and examples support implementation of approved D, A, and T; catalog discovery must not expand the implementation scope. |
-| [M9: Samples, Fixtures, and Documentation](m09-samples-fixtures-and-documentation.md) | Interaction and accessibility task scenarios, visual capture recipes, and source citations can support the review harness H. |
-| [M10: Upstream Dependencies and Integration](m10-dependencies-and-integration.md) | No direct knowledge lookup is assumed. Integration may preserve references to the knowledge revisions used by the harness or assessment configuration. |
-| [M11: Verification](m11-verification.md) | Versioned expectations, UIAutomation profiles, scenarios, and visual references selected through T can support verification. Human-only assessments remain with the designated reviewers; current-run results belong in execution evidence, not the catalog. |
-| [M12: API, Code, and Compliance Review](m12-api-code-and-compliance-review.md) | Source citations, reviewed guidance, and reference contracts may support reviews. Compliance applicability and review decisions are not inferred from examples. |
-| [M13: Readiness](m13-readiness.md) | No independent discovery is assumed. Readiness consumes evidence tied to approved requirements and their knowledge revisions rather than substituting a catalog lookup for a gate decision. |
-| [M14: Authorized Delivery](m14-authorized-delivery.md) | No direct lookup is assumed. Delivery may retain knowledge provenance with the approved evidence, subject to the delivery-bundle contract. |
+| [M1: Intent and Scope](../modules/m01-intent-and-scope.md) | Reference APIs, behavior, capability mappings, and request-specific context support reuse assessment and the scenario baseline S. |
+| [M2: Deliverability and Feasibility](../modules/m02-deliverability-and-feasibility.md) | Reference capabilities and known gaps may inform approach options. Actual feasibility and dependency evidence must be established separately. |
+| [M3: Functional and UX Design](../modules/m03-functional-and-ux-design.md) | Design rules, interaction patterns, approved visual references, and applicable accessibility requirements inform behavior and visuals D. |
+| [M4: API, IDL, and Low-Level Design](../modules/m04-api-idl-and-low-level-design.md) | Reference APIs, behavioral distinctions, interaction requirements, and UIAutomation semantic profiles inform engineering contract A without prescribing copied APIs. |
+| [M5: UX Review](../modules/m05-ux-review.md) | All three UX catalogs support design review and runtime assessment against the approved design and integrated payload P. |
+| [M6: Accessibility Review](../modules/m06-accessibility-review.md) | Accessibility requirements, UIAutomation semantic profiles, and assistive-technology task scenarios support design review and implementation assessment/retest, sharing relevant rules with M5. |
+| [M7: Scenario Coverage and Validation Contract](../modules/m07-validation-contract.md) | Applicable rules, interaction and assistive-technology scenarios, UIAutomation expectations, and visual assessment recipes can inform coverage and validation contract T. |
+| [M8: Implementation Slices](../modules/m08-implementation-slices.md) | Relevant guidance and examples support implementation of approved D, A, and T; catalog discovery must not expand the implementation scope. |
+| [M9: Samples, Fixtures, and Documentation](../modules/m09-samples-fixtures-and-documentation.md) | Interaction and accessibility task scenarios, visual capture recipes, and source citations can support the review harness H. |
+| [M10: Upstream Dependencies and Integration](../modules/m10-dependencies-and-integration.md) | No direct knowledge lookup is assumed. Integration may preserve references to the knowledge revisions used by the harness or assessment configuration. |
+| [M11: Verification](../modules/m11-verification.md) | Versioned expectations, UIAutomation profiles, scenarios, and visual references selected through T can support verification. Human-only assessments remain with the designated reviewers; current-run results belong in execution evidence, not the catalog. |
+| [M12: API, Code, and Compliance Review](../modules/m12-api-code-and-compliance-review.md) | Source citations, reviewed guidance, and reference contracts may support reviews. Compliance applicability and review decisions are not inferred from examples. |
+| [M13: Readiness](../modules/m13-readiness.md) | No independent discovery is assumed. Readiness consumes evidence tied to approved requirements and their knowledge revisions rather than substituting a catalog lookup for a gate decision. |
+| [M14: Authorized Delivery](../modules/m14-authorized-delivery.md) | No direct lookup is assumed. Delivery may retain knowledge provenance with the approved evidence, subject to the delivery-bundle contract. |
 
 ## M5: UX review catalogs
 
@@ -387,7 +387,7 @@ These are proposed pilot boundaries, not completed catalog contents or selected 
 
 Define capability contracts using the
 [shared contract structure](../winui-control-software-factory.md#next-contracts-and-tools).
-Record tool requirements and selections in the [tool catalog](tool-catalog.md).
+Record tool requirements and selections in the [tool catalog](../tools/tool-catalog.md).
 
 ## Open decisions
 

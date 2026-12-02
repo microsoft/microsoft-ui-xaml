@@ -16,7 +16,7 @@ Define separate design-review and runtime-review contracts using the
 
 ## Tools
 
-Required capabilities and tool selections will be recorded in the [tool catalog](tool-catalog.md).
+Required capabilities and tool selections will be recorded in the [tool catalog](../tools/tool-catalog.md).
 
 ## Open decisions
 

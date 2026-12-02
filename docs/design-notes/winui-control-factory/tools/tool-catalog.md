@@ -2,7 +2,7 @@
 
 **Status:** Placeholder. No factory tool selections or implementations are finalized.
 
-[Factory overview](../winui-control-software-factory.md) | [Knowledge catalog](knowledge-catalog.md)
+[Factory overview](../winui-control-software-factory.md) | [Knowledge catalog](../knowledge/knowledge-catalog.md)
 
 ## Purpose and boundary
 
@@ -28,7 +28,7 @@ This catalog does not grant tool permissions or imply one AI agent per module.
 
 To be populated as the individual contracts are discussed.
 The [module inventory](../winui-control-software-factory.md#module-inventory) links all M1-M14 documents.
-The [knowledge catalog capability outline](knowledge-catalog.md#capability-outline) lists shared knowledge needs.
+The [knowledge catalog capability outline](../knowledge/knowledge-catalog.md#capability-outline) lists shared knowledge needs.
 
 ## Open decisions
 

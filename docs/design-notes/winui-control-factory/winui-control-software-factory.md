@@ -32,9 +32,9 @@ The module documents are placeholders for contract and tool discussions, not fin
 
 Shared capabilities have separate documents:
 
-- [Knowledge catalog](winui-control-factory/knowledge-catalog.md): reference sources, API and behavior
+- [Knowledge catalog](knowledge/knowledge-catalog.md): reference sources, API and behavior
   knowledge, capability mappings, context generation, and retrieval quality.
-- [Tool catalog](winui-control-factory/tool-catalog.md): required tool capabilities and their eventual
+- [Tool catalog](tools/tool-catalog.md): required tool capabilities and their eventual
   mapping to module responsibilities.
 
 ## Proposed workflow
@@ -43,9 +43,9 @@ The following is the original supplied diagram. Its module identifiers and repea
 preserved. A module identifier represents a responsibility; it does not imply a separate AI agent.
 
 ![WinUI control software factory workflow, from control request through design, implementation,
-verification, authorized delivery, and findings-driven re-entry.](../images/winui-control-software-factory-workflow.png)
+verification, authorized delivery, and findings-driven re-entry.](../../images/winui-control-software-factory-workflow.png)
 
-[Open the original workflow diagram](../images/winui-control-software-factory-workflow.png).
+[Open the original workflow diagram](../../images/winui-control-software-factory-workflow.png).
 
 ## Workflow walkthrough
 
@@ -130,20 +130,20 @@ This inventory makes the diagram searchable without changing its identifiers.
 
 | Identifier | Responsibility shown in the workflow |
 | --- | --- |
-| [M1](winui-control-factory/m01-intent-and-scope.md) | Intent and scope |
-| [M2](winui-control-factory/m02-deliverability-and-feasibility.md) | Deliverability and feasibility |
-| [M3](winui-control-factory/m03-functional-and-ux-design.md) | Functional and UX design |
-| [M4](winui-control-factory/m04-api-idl-and-low-level-design.md) | API, Interface Definition Language (IDL), and low-level design (LLD) |
-| [M5](winui-control-factory/m05-ux-review.md) | UX design review and UX runtime review |
-| [M6](winui-control-factory/m06-accessibility-review.md) | Accessibility (A11y) design review and implementation assessment/retest |
-| [M7](winui-control-factory/m07-validation-contract.md) | Draft scenario coverage and validation contract |
-| [M8](winui-control-factory/m08-implementation-slices.md) | Implementation slices |
-| [M9](winui-control-factory/m09-samples-fixtures-and-documentation.md) | Samples, fixtures, and documentation |
-| [M10](winui-control-factory/m10-dependencies-and-integration.md) | Upstream dependencies and integrated payload |
-| [M11](winui-control-factory/m11-verification.md) | Functional, API, and performance verification |
-| [M12](winui-control-factory/m12-api-code-and-compliance-review.md) | Public API review, code review, compliance preparation, and compliance evidence |
-| [M13](winui-control-factory/m13-readiness.md) | Readiness evaluation at G2 |
-| [M14](winui-control-factory/m14-authorized-delivery.md) | Authorized delivery and post-merge/payload check |
+| [M1](modules/m01-intent-and-scope.md) | Intent and scope |
+| [M2](modules/m02-deliverability-and-feasibility.md) | Deliverability and feasibility |
+| [M3](modules/m03-functional-and-ux-design.md) | Functional and UX design |
+| [M4](modules/m04-api-idl-and-low-level-design.md) | API, Interface Definition Language (IDL), and low-level design (LLD) |
+| [M5](modules/m05-ux-review.md) | UX design review and UX runtime review |
+| [M6](modules/m06-accessibility-review.md) | Accessibility (A11y) design review and implementation assessment/retest |
+| [M7](modules/m07-validation-contract.md) | Draft scenario coverage and validation contract |
+| [M8](modules/m08-implementation-slices.md) | Implementation slices |
+| [M9](modules/m09-samples-fixtures-and-documentation.md) | Samples, fixtures, and documentation |
+| [M10](modules/m10-dependencies-and-integration.md) | Upstream dependencies and integrated payload |
+| [M11](modules/m11-verification.md) | Functional, API, and performance verification |
+| [M12](modules/m12-api-code-and-compliance-review.md) | Public API review, code review, compliance preparation, and compliance evidence |
+| [M13](modules/m13-readiness.md) | Readiness evaluation at G2 |
+| [M14](modules/m14-authorized-delivery.md) | Authorized delivery and post-merge/payload check |
 | Unnumbered | Consumer validation, authorization, checkpoint/resume, findings routing, and learning candidates |
 
 ## Artifact vocabulary
@@ -209,7 +209,7 @@ Tool selection will follow the capability requirements rather than assuming one 
 
 ## Repository references
 
-- [Authoring a new XAML control](../how-to-author-a-xaml-control.md)
-- [Controls developer guide](../building/controls-developer-guide.md)
-- [API review for WinUI](../api-specs/api-review-process.md)
-- [Test code in WinUI](../testing/test-code-in-WinUI.md)
+- [Authoring a new XAML control](../../how-to-author-a-xaml-control.md)
+- [Controls developer guide](../../building/controls-developer-guide.md)
+- [API review for WinUI](../../api-specs/api-review-process.md)
+- [Test code in WinUI](../../testing/test-code-in-WinUI.md)

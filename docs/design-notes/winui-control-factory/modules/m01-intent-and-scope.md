@@ -11,7 +11,7 @@ Clarify the requested control's purpose, users, scenarios, priorities, constrain
 Use reference knowledge to identify existing WinUI reuse options and capability gaps without treating
 every discovered feature as a requirement. Produce the scenario baseline, S, for G0 with M2.
 
-The [knowledge catalog](knowledge-catalog.md) describes available capabilities and reference behavior.
+The [knowledge catalog](../knowledge/knowledge-catalog.md) describes available capabilities and reference behavior.
 M1 uses that knowledge to determine the requested scope. Shared catalog preparation is separate from
 per-request scope work; a generated context card does not replace S or its approval.
 
@@ -23,7 +23,7 @@ explicit exclusions, and observable scenario outcomes.
 
 ## Tools
 
-Required capabilities and tool selections will be recorded in the [tool catalog](tool-catalog.md).
+Required capabilities and tool selections will be recorded in the [tool catalog](../tools/tool-catalog.md).
 Knowledge retrieval and request-specific context generation are supporting capabilities, not scope approvers.
 
 ## Open decisions
