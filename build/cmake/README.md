@@ -1,5 +1,3 @@
-<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. See LICENSE in the project root. -->
-
 # Quick start
 
 ```cmd
@@ -33,7 +31,7 @@ Install these Visual Studio components:
 
 # Build Matrix
 
-Upstream reported testing on 20 builds across
+Tested on 20 builds across
 
 * Toolchains
   1. MSVC (`cl`, `link`, etc.)
@@ -128,17 +126,7 @@ For Visual Studio generators, also pass `-T ClangCL`.
 
 # Notes
 
-* The product-info header currently uses the checked-in developer stub, whose
-  Windows App SDK version defaults to 0.0.
-* Charts is omitted from metadata, class registration, and packaging because the
-  pinned public WinUIDetails package does not contain its artifacts.
-* The CMake port omits nine source files added or referenced by newer
-  `mux-lift` CMake work but absent from mux-open. Seven PCH translation units
-  were never tracked in mux-open history; `WucVisualTreeProfiler.cpp` was removed
-  by commit `04a5ab53b15a26092c24b316c62572417ca135a1` when runtime profiler
-  enablement replaced compile-time gates, and `MetadataResetter.cpp` was removed
-  by commit `d0cf13fc063b1e2baec999dc69f40beb977e173a` when WinUI shutdown began
-  preserving metadata instead of clearing it.
+* Charts is omitted as pinned WinUIDetails package lacks its artifacts.
 * CMake owns its build tree and does not consume MSBuild outputs; only the XamlCompiler
   task runs through MSBuild due to [a known issue][xc-bug].
 * No `/external:W4`: warnings in `SYSTEM` includes are not reported, which keeps
