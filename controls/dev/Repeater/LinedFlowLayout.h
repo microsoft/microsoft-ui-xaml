@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <unordered_map>
+
 #include "ElementManager.h"
 #include "VirtualizingLayout.h"
 #include "LinedFlowLayoutTrace.h"
@@ -217,6 +219,22 @@ private:
         double m_maxWidth{ -1.0 };
     };
 
+    struct ElementWidthEntry
+    {
+        ElementWidthEntry(const ITrackerHandleManager* owner, winrt::UIElement const& element)
+            : m_element(owner, element)
+        {
+        }
+
+        tracker_ref<winrt::UIElement> m_element;
+        float m_desiredWidth{ -1.0f };
+        float m_previousDesiredWidth{ -1.0f };
+        float m_availableWidth{ -1.0f };
+        uint64_t m_desiredWidthGeneration{ 0 };
+        uint64_t m_previousDesiredWidthGeneration{ 0 };
+        uint64_t m_availableWidthGeneration{ 0 };
+    };
+
     struct ItemsLayout
     {
     public:
@@ -259,8 +277,7 @@ private:
     bool ComputeFrozenItemsAndLayout(
         winrt::VirtualizingLayoutContext const& context,
         std::vector<int>& oldLineItemCounts,
-        std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementAvailableWidths,
-        std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementDesiredWidths,
+        bool hasOldElementWidths,
         double scrollViewport,
         double scrollOffset,
         double lineSpacing,
@@ -368,9 +385,9 @@ private:
         double actualLineHeight,
         double lineSpacing);
 
-    void EnsureElementAvailableWidths();
-
-    void EnsureElementDesiredWidths();
+    void ClearElementWidths();
+    void PruneStaleElementWidths();
+    static void* GetElementKey(winrt::UIElement const& element);
 
     void EnsureElementRealized(
         bool forward,
@@ -589,7 +606,6 @@ private:
         winrt::VirtualizingLayoutContext const& context) const;
 
     std::tuple<bool, bool, bool> ItemRangesHaveNewDesiredWidths(
-        std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementDesiredWidths,
         int beginRealizedItemIndex,
         int endRealizedItemIndex);
 
@@ -647,7 +663,6 @@ private:
         int endRealizedItemIndex);
 
     void MeasureItemRangeRegularPath(
-        std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> elementAvailableWidths,
         double actualLineHeight,
         int beginRealizedItemIndex,
         int endRealizedItemIndex);
@@ -759,8 +774,10 @@ private:
     int m_anchorIndexRetentionCountdown{ 0 };
 
     // Keep track of the measured items width. The heights are always equal to LineHeight.
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> m_elementAvailableWidths;
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> m_elementDesiredWidths;
+    // Keyed by canonical IUnknown* identity while m_element keeps each UIElement tracked.
+    std::unordered_map<void*, ElementWidthEntry> m_elementWidths;
+    uint64_t m_elementWidthsGeneration{ 0 };
+    bool m_hasElementWidths{ false };
 
     std::vector<int> m_lineItemCounts;
     std::vector<float> m_itemsInfoArrangeWidths;

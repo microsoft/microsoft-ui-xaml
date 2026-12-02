@@ -1024,6 +1024,168 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
+        // Scenario: run LinedFlowLayout on the regular path (no ItemsInfoRequested handler) with ItemsStretch.Fill
+        //           across viewport resizes, an in-place non-relayout measure pass, a realized item width mutation,
+        //           scrolling away and back (pruning and re-realizing elements), and a non-virtualizing host.
+        // Expected: stretched widths are preserved across non-relayout passes, item desired-width changes still
+        //           trigger relayout so the resized item's slot grows, and scrolled/re-realized items lay out cleanly.
+        [TestMethod]
+        [TestProperty("Description", "Verifies regular-path element width tracking across resize, scroll, item width changes, and non-virtualizing contexts.")]
+        public void VerifyRegularPathWidthTrackingAcrossResizeScrollAndItemWidthChange()
+        {
+            ObservableCollection<UIElement> items = null;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout layout = null;
+            ScrollPresenter scrollPresenter = null;
+            using var scrollCompletedEvent = new AutoResetEvent(false);
+            TypedEventHandler<ScrollPresenter, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (s, e) => scrollCompletedEvent.Set();
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    layout = KeepAlive(new LinedFlowLayout()
+                    {
+                        ItemsStretch = LinedFlowLayoutItemsStretch.Fill,
+                        LineHeight = c_lineHeight,
+                        LineSpacing = 5.0,
+                        MinItemSpacing = 5.0
+                    });
+
+                    items = new ObservableCollection<UIElement>();
+                    for (int i = 0; i < 120; i++)
+                    {
+                        items.Add(new Border()
+                        {
+                            Width = 70.0 + (i % 5) * 15.0,
+                            MinWidth = 40.0,
+                            Height = c_lineHeight
+                        });
+                    }
+
+                    repeater = new ItemsRepeater()
+                    {
+                        Layout = layout,
+                        ItemsSource = items,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    _repeaters.Add(repeater);
+
+                    scrollPresenter = new ScrollPresenter()
+                    {
+                        Content = repeater,
+                        ContentOrientation = ScrollingContentOrientation.Vertical,
+                        Width = 400.0,
+                        Height = 160.0
+                    };
+                    scrollPresenter.ScrollCompleted += scrollCompletedHandler;
+                    Content = scrollPresenter;
+                });
+
+                SettleLayout();
+
+                double initialSlotWidth = 0.0;
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    Verify.AreSame(repeater, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(first), "Item 0 is realized initially.");
+                    initialSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
+                    Verify.IsGreaterThan(initialSlotWidth, 0.0, "Item 0 has positive arranged width.");
+
+                    // Resize viewport wider and back, then trigger an extra non-relayout measure pass.
+                    scrollPresenter.Width = 460.0;
+                    Content.UpdateLayout();
+                    scrollPresenter.Width = 400.0;
+                    Content.UpdateLayout();
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                });
+
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    double postResizeSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
+                    Verify.IsLessThan(Math.Abs(postResizeSlotWidth - initialSlotWidth), 2.0, "Restored viewport preserves stretched item width.");
+
+                    // Mutate item 0's desired width without resizing viewport so ItemRangesHaveNewDesiredWidths must detect it.
+                    first.Width = 220.0;
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                });
+
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    double mutatedSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
+                    Verify.IsGreaterThan(mutatedSlotWidth, initialSlotWidth + 80.0, "Mutated item desired width triggers relayout and grows arranged slot.");
+
+                    // Scroll down far enough to virtualize out leading items (pruning stale entries), then scroll back to top.
+                    scrollCompletedEvent.Reset();
+                    scrollPresenter.ScrollTo(0.0, 900.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                });
+
+                Verify.IsTrue(scrollCompletedEvent.WaitOne(TimeSpan.FromSeconds(10)), "Downward ScrollTo completed.");
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(items[0]), "Item 0 is virtualized out when scrolled down.");
+
+                    scrollCompletedEvent.Reset();
+                    scrollPresenter.ScrollTo(0.0, 0.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                });
+
+                Verify.IsTrue(scrollCompletedEvent.WaitOne(TimeSpan.FromSeconds(10)), "Return ScrollTo completed.");
+                SettleLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var first = (Border)items[0];
+                    Verify.AreSame(repeater, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(first), "Item 0 is re-realized after scrolling back.");
+                    double reRealizedSlotWidth = LayoutInformation.GetLayoutSlot(first).Width;
+                    Verify.IsGreaterThan(reRealizedSlotWidth, initialSlotWidth + 80.0, "Re-realized item keeps its updated desired width.");
+
+                    // Also verify a non-virtualizing host (ElementManager non-virtualizing cached path).
+                    var nonVirtLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight, MinItemSpacing = 5.0 });
+                    var nonVirtItems = CreateItems(new double[] { 80.0, 120.0, 100.0 });
+                    var nonVirtRepeater = new ItemsRepeater()
+                    {
+                        Layout = nonVirtLayout,
+                        ItemsSource = nonVirtItems,
+                        Width = 350.0,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    _repeaters.Add(nonVirtRepeater);
+                    Content = nonVirtRepeater;
+                    Content.UpdateLayout();
+
+                    for (int i = 0; i < nonVirtItems.Count; i++)
+                    {
+                        var offset = GetOffset(nonVirtItems[i], nonVirtRepeater);
+                        Verify.IsGreaterThanOrEqual(offset.X, 0.0, $"Non-virtualizing item {i} arranged.");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (scrollPresenter != null)
+                    {
+                        scrollPresenter.ScrollCompleted -= scrollCompletedHandler;
+                    }
+                    DetachLayoutsCore();
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
         private static void SetAspectRatios(LinedFlowLayoutItemsInfoRequestedEventArgs args, Func<int, double> widthOf)
         {
             int start = args.ItemsRangeStartIndex;

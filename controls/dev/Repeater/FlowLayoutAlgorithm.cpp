@@ -20,6 +20,7 @@ void FlowLayoutAlgorithm::InitializeForContext(
 void FlowLayoutAlgorithm::UninitializeForContext(
     const winrt::VirtualizingLayoutContext& context)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
     if (IsVirtualizingContext())
     {
         // This layout is about to be detached. Let go of all elements
@@ -41,6 +42,7 @@ winrt::Size FlowLayoutAlgorithm::Measure(
     const wstring_view& layoutId)
 {
     SetScrollOrientation(orientation);
+    m_elementManager.ResetIsVirtualizingContextCache();
 
     // If minor size is infinity, there is only one line and no need to align that line.
     m_scrollOrientationSameAsFlow = Minor(availableSize) == std::numeric_limits<float>::infinity();
@@ -114,6 +116,7 @@ winrt::Size FlowLayoutAlgorithm::Arrange(
     FlowLayoutAlgorithm::LineAlignment lineAlignment,
     const wstring_view& layoutId)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
 #ifdef DBG
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_IND_STR_STR_FLT_FLT, METH_NAME, this,
         winrt::get_self<VirtualizingLayoutContext>(context)->Indent(), layoutId.data(),
@@ -164,6 +167,7 @@ void FlowLayoutAlgorithm::OnItemsSourceChanged(
     winrt::NotifyCollectionChangedEventArgs const& args,
     const winrt::IVirtualizingLayoutContext& /*context*/)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
     m_elementManager.DataSourceChanged(source, args);
     m_collectionChangePending = true;
 }
