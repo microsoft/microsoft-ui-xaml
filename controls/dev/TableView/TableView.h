@@ -1516,6 +1516,7 @@ private:
     bool m_reshapeFocusArmedThisTurn{ false };
     bool m_reshapeFocusTurnQueued{ false };
     winrt::event_token m_reshapeFocusLayoutToken{};
+    winrt::FrameworkElement::Loaded_revoker m_reshapeFocusLoadedRevoker{};
     // Covers realize -> arrange -> deferred re-shape work, yet bounded so a restore never fights
     // the user for focus.
     static constexpr int32_t s_reshapeFocusRestoreAttempts{ 24 };

@@ -2059,6 +2059,9 @@ void TableView::RestoreBodyFocusAfterReshape()
     // Budgeted retry: ItemsRepeater is still unwinding its Reset, so nothing is realized at the
     // index yet, and deferred re-shape work can drop focus again after a single attempt.
     m_reshapeFocusAttemptsLeft = s_reshapeFocusRestoreAttempts;
+    // A wait left by a restore this one replaces must not hold back its first attempt.
+    m_reshapeFocusWaitForLayout = false;
+    m_reshapeFocusLoadedRevoker.revoke();
     ArmReshapeFocusAttempt();
 }
 
@@ -2121,6 +2124,7 @@ void TableView::ArmReshapeFocusAttempt()
 
 void TableView::CancelReshapeFocusRestore()
 {
+    m_reshapeFocusLoadedRevoker.revoke();
     m_pendingReshapeFocusRow = -1;
     m_pendingBodyFocusItem = nullptr;
     EndPendingTabEditMove();
@@ -2322,8 +2326,28 @@ bool TableView::TryLandReshapeFocus()
 
     if (!IsRowElementArranged(element))
     {
-        // Realized but not arranged yet; Focus() would be refused.
-        m_reshapeFocusWaitForLayout = m_pendingBodyFocusFromKeyboard;
+        // Realized but not arranged yet; Focus() would be refused. Only a layout pass arranges it: dispatcher turns run
+        // back to back before one, so retrying on them spent the whole budget (seen after a live tick's Reset).
+        m_reshapeFocusWaitForLayout = true;
+        // A new container can be arranged before its Loaded runs, with no layout pass after it; retry on Loaded too.
+        if (auto const frameworkElement = element.try_as<winrt::FrameworkElement>(); frameworkElement && !frameworkElement.IsLoaded())
+        {
+            m_reshapeFocusLoadedRevoker = frameworkElement.Loaded(winrt::auto_revoke,
+                [weakThis = get_weak()](winrt::IInspectable const&, winrt::RoutedEventArgs const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        strongThis->m_reshapeFocusLoadedRevoker.revoke();
+                        try
+                        {
+                            strongThis->OnReshapeFocusAttempt();
+                        }
+                        catch (...)
+                        {
+                        }
+                    }
+                });
+        }
         return false;
     }
 
