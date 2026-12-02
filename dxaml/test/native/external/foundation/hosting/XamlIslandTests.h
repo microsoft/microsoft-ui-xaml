@@ -219,6 +219,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validate Application behavior before shutdown, after shutdown, and after restart.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(FocusVisualKindUpdatesEachUIThreadCore)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")  // Changes the process-wide Application.FocusVisualKind.
+        TEST_METHOD_PROPERTY(L"Description", L"Validate Application.FocusVisualKind reaches the Xaml core of every UI thread, including cores created after it was set.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ValidateCallbackErrorPropagatesInDesktopApp)
         TEST_METHOD_PROPERTY(L"Description", L"Verify that an app callback failure in Application.Start propagates as an error return instead of fail-fasting inside WinUI.")
     END_TEST_METHOD()
