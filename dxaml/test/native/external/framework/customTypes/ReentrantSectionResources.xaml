@@ -1,0 +1,34 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. -->
+<!-- Licensed under the MIT License. See LICENSE in the project root for license information. -->
+
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Tests.Native.External.Framework">
+    <Style x:Key="DetailItemsControlStyle" TargetType="ItemsControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <DataTemplate x:Key="ItemTemplate">
+        <ItemsControl x:Name="ExpectedItems"
+                      Style="{StaticResource DetailItemsControlStyle}"
+                      ItemTemplateSelector="{StaticResource LockupTemplateSelector}">
+            <local:ReentrantLeafItem />
+        </ItemsControl>
+    </DataTemplate>
+    <DataTemplate x:Key="FixedDetailListSectionTemplate">
+        <ContentControl x:Name="ExpectedContent"
+                        ContentTemplateSelector="{StaticResource LockupTemplateSelector}">
+            <local:ReentrantContentItem />
+        </ContentControl>
+    </DataTemplate>
+    <local:ReentrantResourceTemplateSelector x:Key="SectionTemplateSelector">
+        <local:ReentrantTemplateEntry Type="local:ReentrantSectionItem"
+                                     ItemTemplate="{StaticResource FixedDetailListSectionTemplate}" />
+    </local:ReentrantResourceTemplateSelector>
+</ResourceDictionary>

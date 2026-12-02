@@ -6,6 +6,9 @@
 #include "MergedDictionariesTests.h"
 #include <TestCleanupWrapper.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <TreeHelper.h>
+#include <CustomTypeMetadataProvider.h>
+#include "ReentrantResourceTemplateSelector.h"
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -32,7 +35,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
      
         bool MergedDictionariesTests::TestSetup()
         {
-            test_infra::TestServices::WindowHelper->InitializeXaml();
+            test_infra::TestServices::WindowHelper->InitializeXaml(ref new MetadataProvider());
             return true;
         }
 
@@ -50,6 +53,85 @@ namespace Microsoft { namespace UI { namespace Xaml {
         test_infra::TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
+    }
+
+    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelectorWithOptimizeApplyStyles()
+    {
+        VerifyReentrantMergedDictionaryTemplateSelector(true);
+    }
+
+    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelectorWithoutOptimizeApplyStyles()
+    {
+        VerifyReentrantMergedDictionaryTemplateSelector(false);
+    }
+
+    void MergedDictionariesTests::VerifyReentrantMergedDictionaryTemplateSelector(bool optimizeApplyStyles)
+    {
+        using namespace ::Tests::Native::External::Framework;
+
+        RuntimeEnabledFeatureOverride enforceXbfV2(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        ResourceDictionary^ originalResources;
+        UIElement^ originalContent;
+        ResourceDictionary^ selectorResources;
+        ContentControl^ root;
+
+        RunOnUIThread([&]
+        {
+            originalResources = Application::Current->Resources;
+            originalContent = TestServices::WindowHelper->WindowContent;
+        });
+        TestCleanupWrapper cleanup([&]
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            RunOnUIThread([&]
+            {
+                Application::Current->Resources = originalResources;
+                TestServices::WindowHelper->WindowContent = originalContent;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        });
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(optimizeApplyStyles,
+                (bool)xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+            VERIFY_IS_FALSE(Application::Current->DebugSettings->IsXamlResourceReferenceTracingEnabled,
+                L"Resource tracing must not bypass the negative cache in this regression.");
+
+            Application::Current->Resources = ref new ResourceDictionary();
+            selectorResources = ref new ResourceDictionary();
+            selectorResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantSelectorResources.xaml");
+            Application::Current->Resources->MergedDictionaries->Append(selectorResources);
+            auto sectionResources = ref new ResourceDictionary();
+            sectionResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantSectionResources.xaml");
+            Application::Current->Resources->MergedDictionaries->Append(sectionResources);
+
+            // Only request the outer selector: its deferred templates must drive the recursive lookup.
+            root = ref new ContentControl();
+            root->Content = ref new ReentrantSectionItem();
+            root->ContentTemplateSelector = safe_cast<DataTemplateSelector^>(
+                Application::Current->Resources->Lookup(L"SectionTemplateSelector"));
+            TestServices::WindowHelper->WindowContent = root;
+            root->UpdateLayout();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto leaf = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(root, L"ExpectedLeaf"));
+            VERIFY_IS_NOT_NULL(leaf, L"The leaf template must actually materialize without a XAML exception.");
+            VERIFY_ARE_EQUAL(L"Resource lookup succeeded.", leaf->Text->Data());
+
+            auto contentControl = safe_cast<ContentControl^>(TreeHelper::GetVisualChildByName(root, L"ExpectedContent"));
+            auto itemsControl = safe_cast<ItemsControl^>(TreeHelper::GetVisualChildByName(root, L"ExpectedItems"));
+            auto contentItem = safe_cast<ReentrantContentItem^>(contentControl->Content);
+            auto leafItem = safe_cast<ReentrantLeafItem^>(itemsControl->Items->GetAt(0));
+            auto selector = contentItem->SelectedBy;
+            VERIFY_IS_NOT_NULL(selector);
+            VERIFY_IS_TRUE(selector == leafItem->SelectedBy, L"Both item types must use the same selector instance.");
+            VERIFY_IS_TRUE(selector == selectorResources->Lookup(L"LockupTemplateSelector"));
+            VERIFY_IS_TRUE(selector == Application::Current->Resources->Lookup(L"LockupTemplateSelector"));
+        });
     }
 
     // Validates that if a key is present in both the primary and merged 

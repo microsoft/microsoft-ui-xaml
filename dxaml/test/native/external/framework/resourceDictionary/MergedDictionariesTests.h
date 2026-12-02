@@ -88,7 +88,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"OneCore")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelectorWithOptimizeApplyStyles)
+                TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelectorWithoutOptimizeApplyStyles)
+                TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
         private:
+            void VerifyReentrantMergedDictionaryTemplateSelector(bool optimizeApplyStyles);
+
             // Helper method which creates the primary resource dictionary,
             // containing the keys 'KeyAlpha', 'KeyBeta', and 'KeyGamma'
             ResourceDictionary^ CreatePrimaryDictionary();

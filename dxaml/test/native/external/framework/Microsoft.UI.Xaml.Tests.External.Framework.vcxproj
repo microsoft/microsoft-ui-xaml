@@ -96,6 +96,9 @@
     <ClInclude Include="customTypes\DataItem.h">
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
+    <ClInclude Include="customTypes\ReentrantResourceTemplateSelector.h">
+      <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="customTypes\DataSource.h">
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
@@ -280,6 +283,8 @@
     <Page Include="customTypes\XDeferCustomPageNested.xaml" />
     <Page Include="customTypes\XDeferCustomPageResourcesDT.xaml" />
     <Page Include="customTypes\ResourceReferenceTraceDeferredTemplates.xaml" />
+    <Page Include="customTypes\ReentrantSelectorResources.xaml" />
+    <Page Include="customTypes\ReentrantSectionResources.xaml" />
     <Page Include="customTypes\DuplicateDefaultStyle.xaml" />
   </ItemGroup>
   <Import Project="$(DetoursPath)\build\native\Detours.targets" />
