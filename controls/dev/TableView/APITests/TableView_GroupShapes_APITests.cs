@@ -222,6 +222,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an app's ICollectionView whose group getter replaces CollectionGroups (raising PropertyChanged) while TableView first reads the groups shows the new groups.")]
+        public void VerifyGroupsReplacedDuringTheFirstReadAreShown()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                var departments = new AppObservableVector<object>();
+                AppCollectionView view = null;
+                var swapped = false;
+                foreach (var department in people.GroupBy(person => ((ShapedPerson)person).DepartmentName))
+                {
+                    var group = new HookedAppViewGroup(department.Key, department);
+                    group.OnGroupItemsRead = () =>
+                    {
+                        if (swapped)
+                        {
+                            return;
+                        }
+                        swapped = true;
+                        var roles = new AppObservableVector<object>();
+                        foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                        {
+                            roles.Add(AppViewGroup.WithItems(role.Key, role));
+                        }
+                        view.ReplaceGroups(roles);
+                    };
+                    departments.Add(group);
+                }
+                view = new AppCollectionView(people, departments);
+                tableView = CreateBindingTable(view);
+                LoadContent(tableView);
+                Verify.IsTrue(swapped, "Precondition: the groups were replaced while they were read.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                VerifySequence(new[] { "Designer", "Engineer", "Architect" }, GroupKeys(tableView), "the rows show the replacement groups"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a bottom-level group (ICollectionViewGroup2.IsBottomLevel) whose items are themselves ICollectionViewGroups shows them as data rows, not as subgroup headers.")]
         public void VerifyBottomLevelGroupItemsThatAreGroupsAreRows()
         {

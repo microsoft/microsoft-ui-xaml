@@ -198,10 +198,10 @@ void TableViewRowFlattener::Start()
 {
     std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
     m_isShapingView = static_cast<bool>(m_view.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewShaping>());
-    AttachViewGroupsNow();
 
     // A shaping view keeps its identity when it starts or stops grouping (WPF): CollectionGroups turns
     // non-null or null and PropertyChanged("CollectionGroups") is raised before the view's Reset.
+    // Subscribed before the groups are read: the getters can replace them, and Update attaches that change.
     if (auto const notify = m_view.try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>())
     {
         m_viewNotify = notify;
@@ -215,6 +215,7 @@ void TableViewRowFlattener::Start()
             });
     }
 
+    AttachViewGroupsNow();
     Update();
 }
 
@@ -297,7 +298,7 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
         if (groups)
         {
             m_viewGroups = groups;
-            ReadViewGroups();
+            // Before the read, whose app getters can change the groups.
             m_viewGroupsChangedToken = groups.VectorChanged(
                 [weakThis](winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const&,
                     winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& args)
@@ -307,12 +308,17 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
                         strongThis->OnViewGroupsChanged(args.CollectionChange());
                     }
                 });
+            ReadViewGroups();
         }
     }
     catch (...)
     {
         TVDiag::LogRetailF(L"[TableView] The ICollectionView's groups could not be read (HRESULT 0x%08X); showing its items ungrouped.",
             static_cast<unsigned int>(winrt::to_hresult()));
+        if (m_viewGroups && m_viewGroupsChangedToken.value)
+        {
+            ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.VectorChanged(m_viewGroupsChangedToken); });
+        }
         m_viewGroups = nullptr;
         m_viewGroupsChangedToken = {};
         m_groups.clear();
