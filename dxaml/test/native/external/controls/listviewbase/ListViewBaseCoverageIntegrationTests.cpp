@@ -899,6 +899,165 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifySelection(list, L"0,1,2,3,4");
     }
 
+    void ListViewBaseCoverageIntegrationTests::ControlsPeersAndFactoriesListQueryableInterfaces()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Must run on the UI thread. Returns the IIDs GetIids reports after checking that each one can be queried.
+        auto verifiedIids = [](IInspectable* object)
+        {
+            ULONG count = 0;
+            IID* iids = nullptr;
+            VERIFY_SUCCEEDED(object->GetIids(&count, &iids));
+            auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(iids); });
+            std::vector<GUID> result(iids, iids + count);
+            VERIFY_IS_FALSE(result.empty());
+            for (const auto& iid : result)
+            {
+                Microsoft::WRL::ComPtr<IUnknown> queried;
+                VERIFY_SUCCEEDED(object->QueryInterface(iid, reinterpret_cast<void**>(queried.GetAddressOf())));
+            }
+            return result;
+        };
+        auto contains = [](const std::vector<GUID>& iids, const GUID& iid)
+        {
+            return std::find(iids.begin(), iids.end(), iid) != iids.end();
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto listView = ref new xaml_controls::ListView();
+            auto hub = ref new xaml_controls::Hub();
+            auto semanticZoom = ref new xaml_controls::SemanticZoom();
+            auto scrollBar = ref new xaml_primitives::ScrollBar();
+            auto groupStyleSelector = ref new xaml_controls::GroupStyleSelector();
+
+            LOG_OUTPUT(L"Control instances.");
+            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(listView)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
+            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(hub)), __uuidof(xaml_controls::ISemanticZoomInformation^)));
+            verifiedIids(reinterpret_cast<IInspectable*>(semanticZoom));
+            verifiedIids(reinterpret_cast<IInspectable*>(scrollBar));
+            verifiedIids(reinterpret_cast<IInspectable*>(groupStyleSelector));
+
+            LOG_OUTPUT(L"Automation peers.");
+            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ListViewAutomationPeer(listView)));
+            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::HubAutomationPeer(hub)));
+            VERIFY_IS_TRUE(contains(verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::SemanticZoomAutomationPeer(semanticZoom))),
+                __uuidof(Microsoft::UI::Xaml::Automation::Provider::IToggleProvider^)));
+            verifiedIids(reinterpret_cast<IInspectable*>(ref new xaml_automation_peers::ScrollBarAutomationPeer(scrollBar)));
+
+            LOG_OUTPUT(L"Activation factories.");
+            for (auto className : {
+                L"Microsoft.UI.Xaml.Controls.ListViewBase",
+                L"Microsoft.UI.Xaml.Controls.Hub",
+                L"Microsoft.UI.Xaml.Controls.SemanticZoom",
+                L"Microsoft.UI.Xaml.Controls.Primitives.ScrollBar",
+                L"Microsoft.UI.Xaml.Controls.GroupStyleSelector",
+                L"Microsoft.UI.Xaml.Automation.Peers.ListViewBaseAutomationPeer",
+                L"Microsoft.UI.Xaml.Automation.Peers.HubAutomationPeer",
+                L"Microsoft.UI.Xaml.Automation.Peers.SemanticZoomAutomationPeer",
+                L"Microsoft.UI.Xaml.Automation.Peers.ScrollBarAutomationPeer" })
+            {
+                LOG_OUTPUT(L"Factory of %s", className);
+                Microsoft::WRL::ComPtr<IInspectable> factory;
+                VERIFY_SUCCEEDED(::RoGetActivationFactory(
+                    Microsoft::WRL::Wrappers::HStringReference(className).Get(),
+                    __uuidof(IInspectable),
+                    reinterpret_cast<void**>(factory.GetAddressOf())));
+                if (factory)
+                {
+                    verifiedIids(factory.Get());
+                }
+            }
+        });
+    }
+
+    void ListViewBaseCoverageIntegrationTests::SemanticZoomInformationMakeVisibleHonorsBoundsAndWaitsForLoad()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 600));
+        auto items = MakeItems(20);
+
+        // A horizontal list with 100px items in a 300px viewport: MakeVisible places the item at the requested X.
+        auto horizontal = LoadNamed<xaml_controls::ListView>(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='400' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <ListView x:Name='list' Width='300' Height='60' Padding='0' BorderThickness='0' HorizontalAlignment='Left' VerticalAlignment='Top'"
+            L"            ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Hidden'"
+            L"            ScrollViewer.VerticalScrollMode='Disabled' ScrollViewer.VerticalScrollBarVisibility='Disabled'>"
+            L"    <ListView.ItemsPanel><ItemsPanelTemplate><ItemsStackPanel Orientation='Horizontal'/></ItemsPanelTemplate></ListView.ItemsPanel>"
+            L"    <ListView.ItemContainerStyle><Style TargetType='ListViewItem'>"
+            L"      <Setter Property='Width' Value='100'/><Setter Property='MinWidth' Value='0'/><Setter Property='Height' Value='40'/><Setter Property='MinHeight' Value='0'/>"
+            L"      <Setter Property='Padding' Value='0'/><Setter Property='Margin' Value='0'/>"
+            L"    </Style></ListView.ItemContainerStyle>"
+            L"  </ListView>"
+            L"</Grid>"), items);
+        VERIFY_IS_NOT_NULL(horizontal);
+        if (!horizontal)
+        {
+            return;
+        }
+
+        RunOnUIThread([&]()
+        {
+            auto location = ref new xaml_controls::SemanticZoomLocation();
+            location->Item = items->GetAt(8);
+            location->Bounds = wf::Rect(100, 0, 100, 40);
+            safe_cast<xaml_controls::ISemanticZoomInformation^>(horizontal)->MakeVisible(location);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto container = dynamic_cast<xaml::UIElement^>(horizontal->ContainerFromIndex(8));
+            VERIFY_IS_NOT_NULL(container);
+            if (container)
+            {
+                const auto position = container->TransformToVisual(horizontal)->TransformPoint(wf::Point(0, 0));
+                LOG_OUTPUT(L"Item 8 is at (%f, %f) in the horizontal list", position.X, position.Y);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(position.X - 100.0f), 1.0f);
+            }
+        });
+
+        // MakeVisible on a list that has no template yet is deferred until its items panel exists, then the
+        // item is scrolled to the top (leading alignment).
+        xaml_controls::ListView^ vertical = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml::FrameworkElement, Loaded);
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(ListMarkup(L"Height='200' Padding='0' BorderThickness='0'", L"")));
+                vertical = safe_cast<xaml_controls::ListView^>(root->FindName(L"list"));
+                vertical->ItemsSource = MakeItems(30, L"v");
+                auto location = ref new xaml_controls::SemanticZoomLocation();
+                location->Item = vertical->Items->GetAt(15);
+                safe_cast<xaml_controls::ISemanticZoomInformation^>(vertical)->MakeVisible(location);
+                loadedRegistration.Attach(root, [loadedEvent]() { loadedEvent->Set(); });
+                TestServices::WindowHelper->WindowContent = root;
+            }
+            catch (Platform::Exception^ e)
+            {
+                // A failure must fail the test (the Loaded wait times out), not escape the UI-thread callback.
+                LOG_OUTPUT(L"Loading the deferred list failed: 0x%08x", e->HResult);
+            }
+        });
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(vertical);
+            auto container = dynamic_cast<xaml::UIElement^>(vertical->ContainerFromIndex(15));
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            VERIFY_IS_NOT_NULL(container);
+            if (scrollViewer && container)
+            {
+                const auto top = container->TransformToVisual(scrollViewer)->TransformPoint(wf::Point(0, 0)).Y;
+                LOG_OUTPUT(L"Vertical offset %f; item 15 top %f", scrollViewer->VerticalOffset, top);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(top), 1.0f);
+            }
+        });
+    }
+
     void ListViewBaseCoverageIntegrationTests::GridViewDataItemScrollItemScrollsUnrealizedItemIntoView()
     {
         TestCleanupWrapper cleanup;

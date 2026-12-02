@@ -54,6 +54,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"In a vertical Hub, Down/Up and PageDown/PageUp move focus to the next/previous section header and scroll it into view; Left/Right do nothing.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ZoomInToUnfocusableSectionFallsBackToNearbySectionOrHub)
+            TEST_METHOD_PROPERTY(L"Description", L"Zooming into a Hub whose destination section cannot take focus focuses the next section's header, or (for the last section) the last focusable element of the previous section, or (when no section can take focus) leaves the zoomed-out view; the destination section is then scrolled into view.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CtrlWheelOverHubZoomsOutFromClosestSectionHeader)
             TEST_METHOD_PROPERTY(L"Description", L"Ctrl+wheel over a section of a Hub used as SemanticZoom.ZoomedInView zooms out and reports that section's header as the destination item (the Hub provides no source item).")
         END_TEST_METHOD()

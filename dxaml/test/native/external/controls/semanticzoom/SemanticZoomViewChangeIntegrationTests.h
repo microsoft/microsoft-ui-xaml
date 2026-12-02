@@ -59,6 +59,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"SemanticZoomAutomationPeer exposes the Toggle pattern: ToggleState follows IsZoomedInViewActive, Toggle switches views unless CanChangeViews is false, and fails when the control is disabled.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(UiaClientIsNotifiedWhenToggleStateChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"A UI Automation client listening for ToggleState property changes on a SemanticZoom is notified each time the Toggle pattern switches views, and reads the new ToggleState.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(AutomationChildrenFollowActiveView)
             TEST_METHOD_PROPERTY(L"Description", L"The peer's children are the active view's peer, before and after a view change and a resize; a SemanticZoom without a template has no children.")
         END_TEST_METHOD()

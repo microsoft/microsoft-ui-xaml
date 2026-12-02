@@ -61,6 +61,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"When the selection anchor item is removed or replaced and nothing stays selected, Shift+Space selects from the first item to the focused item.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ControlsPeersAndFactoriesListQueryableInterfaces)
+            TEST_METHOD_PROPERTY(L"Description", L"IInspectable.GetIids on ListView, Hub, SemanticZoom, ScrollBar and GroupStyleSelector instances, the ListView, Hub, SemanticZoom and ScrollBar automation peers and the activation factories of these types and of ListViewBase and its peer lists only interfaces the object implements, including the public interfaces each type documents.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SemanticZoomInformationMakeVisibleHonorsBoundsAndWaitsForLoad)
+            TEST_METHOD_PROPERTY(L"Description", L"ISemanticZoomInformation.MakeVisible on a loaded horizontal ListView scrolls the item to the X position of the requested bounds; on a ListView that is not loaded yet it scrolls the item to the top once the list is loaded.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(GridViewDataItemScrollItemScrollsUnrealizedItemIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"IScrollItemProvider.ScrollIntoView on a GridViewItemDataAutomationPeer for an item outside the viewport scrolls the GridView so the item is realized and visible.")
         END_TEST_METHOD()

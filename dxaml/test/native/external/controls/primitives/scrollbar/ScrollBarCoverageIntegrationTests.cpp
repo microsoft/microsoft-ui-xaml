@@ -10,6 +10,7 @@
 #include <TreeHelper.h>
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
+#include <DisableErrorReportingScopeGuard.h>
 
 #undef GetClassName // Conflicts with automation peer method of the same name
 
@@ -192,6 +193,314 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(std::find(log->types.begin(), log->types.end(), xaml_primitives::ScrollEventType::ThumbTrack) != log->types.end());
             VERIFY_IS_TRUE(std::find(log->types.begin(), log->types.end(), xaml_primitives::ScrollEventType::EndScroll) != log->types.end());
         });
+    }
+
+    void ScrollBarCoverageIntegrationTests::DetachedOldThumbNoLongerDrivesScrollBar()
+    {
+        TestCleanupWrapper cleanup;
+        auto root = LoadScrollBars();
+        xaml_primitives::ScrollBar^ scrollBar = nullptr;
+        xaml_primitives::Thumb^ oldThumb = nullptr;
+        double valueBefore = -1.0;
+
+        struct DragLog
+        {
+            int oldThumbDeltas = 0;
+            std::vector<xaml_primitives::ScrollEventType> scrolls;
+        };
+        auto log = std::make_shared<DragLog>();
+
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                scrollBar = safe_cast<xaml_primitives::ScrollBar^>(root->FindName(L"horizontal"));
+                auto thumb = dynamic_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(scrollBar, L"HorizontalThumb"));
+                VERIFY_IS_NOT_NULL(thumb);
+                if (!thumb)
+                {
+                    return;
+                }
+
+                // Re-template the ScrollBar; its old thumb is released from the template.
+                auto scrollBarTemplate = scrollBar->Template;
+                scrollBar->Template = nullptr;
+                scrollBar->UpdateLayout();
+                scrollBar->Template = scrollBarTemplate;
+                scrollBar->UpdateLayout();
+                auto newThumb = dynamic_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(scrollBar, L"HorizontalThumb"));
+                VERIFY_IS_NOT_NULL(newThumb);
+                VERIFY_IS_FALSE(ControlHelper::AreSameObject(thumb, newThumb));
+
+                // Move the old thumb out of the discarded template (if it is still attached to it) into a visible,
+                // hit-testable host.
+                auto oldParent = dynamic_cast<xaml_controls::Panel^>(xaml_media::VisualTreeHelper::GetParent(thumb));
+                unsigned int index = 0;
+                if (oldParent && oldParent->Children->IndexOf(thumb, &index))
+                {
+                    oldParent->Children->RemoveAt(index);
+                }
+                VERIFY_IS_NULL(xaml_media::VisualTreeHelper::GetParent(thumb));
+
+                auto host = ref new xaml_controls::Canvas();
+                host->Width = 300;
+                host->Height = 40;
+                host->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                host->VerticalAlignment = xaml::VerticalAlignment::Top;
+                host->Margin = xaml::ThicknessHelper::FromLengths(100, 200, 0, 0);
+                host->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Transparent);
+                thumb->Width = 60;
+                thumb->Height = 24;
+                thumb->Opacity = 1.0;
+                thumb->RenderTransform = nullptr;
+                thumb->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+                xaml_controls::Canvas::SetTop(thumb, 8);
+                host->Children->Append(thumb);
+                safe_cast<xaml_controls::Panel^>(root)->Children->Append(host);
+                oldThumb = thumb;
+
+                // Positive control: the old thumb still raises its own DragDelta when dragged.
+                oldThumb->DragDelta += ref new xaml_primitives::DragDeltaEventHandler([log](Platform::Object^, xaml_primitives::DragDeltaEventArgs^)
+                {
+                    ++log->oldThumbDeltas;
+                });
+                scrollBar->Scroll += ref new xaml_primitives::ScrollEventHandler([log](Platform::Object^, xaml_primitives::ScrollEventArgs^ args)
+                {
+                    log->scrolls.push_back(args->ScrollEventType);
+                });
+                valueBefore = scrollBar->Value;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Moving the old thumb failed: 0x%08x", e->HResult);
+                oldThumb = nullptr;
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(oldThumb);
+        if (!oldThumb)
+        {
+            return;
+        }
+
+        wf::Point start{};
+        RunOnUIThread([&]()
+        {
+            start = oldThumb->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(oldThumb->ActualWidth / 2), static_cast<float>(oldThumb->ActualHeight / 2)));
+        });
+        const wf::Point end(start.X + 60, start.Y);
+        TestServices::InputHelper->MoveMouse(start);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MouseButtonDown(start, test_infra::MouseButton::Left);
+        {
+            auto release = wil::scope_exit([&]()
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(end, test_infra::MouseButton::Left);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the mouse button.");
+                }
+            });
+            TestServices::InputHelper->MoveMouse(wf::Point(start.X + 30, start.Y));
+            TestServices::InputHelper->MoveMouse(end);
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Old thumb DragDelta events: %d; ScrollBar Value %f -> %f; Scroll events: %d",
+                log->oldThumbDeltas, valueBefore, scrollBar->Value, static_cast<int>(log->scrolls.size()));
+            VERIFY_IS_GREATER_THAN(log->oldThumbDeltas, 0);
+            VERIFY_ARE_EQUAL(valueBefore, scrollBar->Value);
+            VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(log->scrolls.size()));
+        });
+    }
+
+    void ScrollBarCoverageIntegrationTests::ProgrammaticScrollDuringThumbDragShiftsTheDrag()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml::FrameworkElement, Loaded);
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 400));
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(
+                    L"<Grid " XAML_NAMESPACES L" Width='500' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Transparent'>"
+                    L"  <ScrollViewer x:Name='scrollViewer' Width='300' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'"
+                    L"                VerticalScrollBarVisibility='Visible' VerticalScrollMode='Enabled' HorizontalScrollBarVisibility='Disabled' ZoomMode='Disabled'>"
+                    L"    <Border Height='3000' Background='Gray'/>"
+                    L"  </ScrollViewer>"
+                    L"</Grid>"));
+                scrollViewer = safe_cast<xaml_controls::ScrollViewer^>(root->FindName(L"scrollViewer"));
+                loadedRegistration.Attach(root, [loadedEvent]() { loadedEvent->Set(); });
+                TestServices::WindowHelper->WindowContent = root;
+            }
+            catch (Platform::Exception^ e)
+            {
+                // A load failure must fail the test (the Loaded wait times out), not escape the UI-thread callback.
+                LOG_OUTPUT(L"Loading the test content failed: 0x%08x", e->HResult);
+            }
+        });
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Moving the mouse over the ScrollViewer shows its mouse indicators (the full ScrollBar with a draggable thumb).
+        TestServices::InputHelper->MoveMouse(scrollViewer);
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_primitives::ScrollBar^ scrollBar = nullptr;
+        xaml_primitives::Thumb^ thumb = nullptr;
+        double scale = 0.0;
+        wf::Point start{};
+        RunOnUIThread([&]()
+        {
+            scrollBar = dynamic_cast<xaml_primitives::ScrollBar^>(TreeHelper::GetVisualChildByName(scrollViewer, L"VerticalScrollBar"));
+            VERIFY_IS_NOT_NULL(scrollBar);
+            thumb = scrollBar ? dynamic_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalThumb")) : nullptr;
+            VERIFY_IS_NOT_NULL(thumb);
+            if (!thumb)
+            {
+                return;
+            }
+            double repeatButtons = 0.0;
+            for (auto name : { L"VerticalSmallDecrease", L"VerticalSmallIncrease" })
+            {
+                auto button = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(scrollBar, ref new Platform::String(name)));
+                if (button)
+                {
+                    repeatButtons += button->ActualHeight + button->Margin.Top + button->Margin.Bottom;
+                }
+            }
+            const double freeTrack = scrollBar->ActualHeight - repeatButtons - thumb->ActualHeight;
+            // Contract of a thumb drag: one pixel of drag moves the value by range / free track length.
+            scale = freeTrack > 0 ? (scrollBar->Maximum - scrollBar->Minimum) / freeTrack : 0.0;
+            start = thumb->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(thumb->ActualWidth / 2), static_cast<float>(thumb->ActualHeight / 2)));
+            LOG_OUTPUT(L"ScrollBar %f high, repeat buttons %f, thumb %f, range %f, scale %f, indicator mode %d",
+                scrollBar->ActualHeight, repeatButtons, thumb->ActualHeight, scrollBar->Maximum - scrollBar->Minimum, scale, static_cast<int>(scrollBar->IndicatorMode));
+            VERIFY_ARE_EQUAL(0.0, scrollViewer->VerticalOffset);
+        });
+        VERIFY_IS_GREATER_THAN(scale, 0.0);
+        if (!thumb || scale <= 0.0)
+        {
+            return;
+        }
+
+        const float firstDrag = 20.0f;
+        const float secondDrag = 20.0f;
+        const double programmaticOffset = 1000.0;
+        double offsetDuringDrag = -1.0;
+        double offsetAfterChangeView = -1.0;
+        const wf::Point end(start.X, start.Y + firstDrag + secondDrag);
+        TestServices::InputHelper->MoveMouse(start);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MouseButtonDown(start, test_infra::MouseButton::Left);
+        {
+            auto release = wil::scope_exit([&]()
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(end, test_infra::MouseButton::Left);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the mouse button.");
+                }
+            });
+            TestServices::InputHelper->MoveMouse(wf::Point(start.X, start.Y + firstDrag / 2));
+            TestServices::InputHelper->MoveMouse(wf::Point(start.X, start.Y + firstDrag));
+            TestServices::WindowHelper->WaitForIdle();
+
+            // A programmatic scroll arrives while the thumb is still being dragged.
+            RunOnUIThread([&]()
+            {
+                offsetDuringDrag = scrollViewer->VerticalOffset;
+                scrollViewer->ChangeView(nullptr, programmaticOffset, nullptr, true /*disableAnimation*/);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { offsetAfterChangeView = scrollViewer->VerticalOffset; });
+
+            TestServices::InputHelper->MoveMouse(wf::Point(start.X, start.Y + firstDrag + secondDrag / 2));
+            TestServices::InputHelper->MoveMouse(end);
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Injected input lands on whole pixels: allow 2px of drag error.
+            const double tolerance = 2.0 * scale;
+            LOG_OUTPUT(L"Offsets: during drag %f (expected %f), after ChangeView %f, final %f (expected %f +/- %f)",
+                offsetDuringDrag, firstDrag * scale, offsetAfterChangeView, scrollViewer->VerticalOffset, programmaticOffset + secondDrag * scale, tolerance);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(offsetDuringDrag - firstDrag * scale), tolerance);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(offsetAfterChangeView - programmaticOffset), 1.0);
+            // The rest of the drag continues from the programmatic offset instead of jumping back to the dragged position.
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(scrollViewer->VerticalOffset - (programmaticOffset + secondDrag * scale)), tolerance);
+        });
+    }
+
+    void ScrollBarCoverageIntegrationTests::LayoutCycleThroughScrollBarSizeFailsUpdateLayoutAndRecovers()
+    {
+        TestCleanupWrapper cleanup;
+        auto root = LoadScrollBars();
+        struct CycleLog
+        {
+            int sizeChanges = 0;
+            bool toggle = true;
+        };
+        auto log = std::make_shared<CycleLog>();
+        HRESULT hr = S_OK;
+        double finalWidth = 0.0;
+
+        RunOnUIThread([&]()
+        {
+            auto scrollBar = safe_cast<xaml_primitives::ScrollBar^>(root->FindName(L"horizontal"));
+            // Every size change of the ScrollBar changes its width again: layout never settles.
+            auto token = scrollBar->SizeChanged += ref new xaml::SizeChangedEventHandler([log, scrollBar](Platform::Object^, xaml::SizeChangedEventArgs^)
+            {
+                ++log->sizeChanges;
+                if (log->toggle)
+                {
+                    scrollBar->Width = (scrollBar->Width == 400.0) ? 401.0 : 400.0;
+                }
+            });
+            try
+            {
+                DisableErrorReportingScopeGuard errorGuard;
+                scrollBar->Width = 401.0;
+                root->UpdateLayout();
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+
+            // Once the handler stops resizing, layout settles at the last requested width.
+            log->toggle = false;
+            scrollBar->SizeChanged -= token;
+            scrollBar->Width = 350.0;
+            try
+            {
+                root->UpdateLayout();
+                finalWidth = scrollBar->ActualWidth;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"UpdateLayout after removing the cycle failed: 0x%08x", e->HResult);
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"UpdateLayout result 0x%08x after %d size changes; final width %f", hr, log->sizeChanges, finalWidth);
+        // The layout cycle is reported as E_LAYOUTCYCLE (0x802B0014) or as the internal AG_E_LAYOUT_CYCLE (0x88000FA8).
+        VERIFY_IS_TRUE(hr == static_cast<HRESULT>(0x802B0014) || hr == static_cast<HRESULT>(0x88000FA8));
+        VERIFY_IS_GREATER_THAN(log->sizeChanges, 2);
+        VERIFY_ARE_EQUAL(350.0, finalWidth);
     }
 
     void ScrollBarCoverageIntegrationTests::DoubleTapIsHandledAndPeerReportsOrientation()

@@ -543,6 +543,166 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         press(L"left", 1);
     }
 
+    void HubCoverageIntegrationTests::ZoomInToUnfocusableSectionFallsBackToNearbySectionOrHub()
+    {
+        TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        xaml::FrameworkElement^ root = nullptr;
+        // Sections are wider than the Hub, so at most one section and a sliver of the next are in view.
+        auto hub = LoadHub(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <SemanticZoom x:Name='sezo' Width='480' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"    <SemanticZoom.ZoomedInView>"
+            L"      <Hub x:Name='hub'>"
+            L"        <HubSection x:Name='s0' Header='s0' Width='700' IsHeaderInteractive='True'><DataTemplate><Button x:Name='b0' Content='b0'/></DataTemplate></HubSection>"
+            L"        <HubSection x:Name='s1' Header='s1' Width='700' IsHeaderInteractive='True'><DataTemplate><Button x:Name='b1' Content='b1'/></DataTemplate></HubSection>"
+            L"        <HubSection x:Name='s2' Header='s2' Width='700' IsHeaderInteractive='True'><DataTemplate><Button x:Name='b2' Content='b2'/></DataTemplate></HubSection>"
+            L"      </Hub>"
+            L"    </SemanticZoom.ZoomedInView>"
+            L"    <SemanticZoom.ZoomedOutView>"
+            L"      <GridView x:Name='zoomedOut' ItemsSource='{Binding ElementName=hub, Path=SectionHeaders}'>"
+            L"        <GridView.ItemContainerStyle><Style TargetType='GridViewItem'><Setter Property='Width' Value='120'/><Setter Property='Height' Value='120'/></Style></GridView.ItemContainerStyle>"
+            L"      </GridView>"
+            L"    </SemanticZoom.ZoomedOutView>"
+            L"  </SemanticZoom>"
+            L"</Grid>"), &root);
+        VERIFY_IS_NOT_NULL(hub);
+        if (!hub)
+        {
+            return;
+        }
+
+        xaml_controls::SemanticZoom^ semanticZoom = nullptr;
+        xaml_controls::GridView^ zoomedOut = nullptr;
+        auto completedEvent = std::make_shared<Event>();
+        auto completedRegistration = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeCompleted);
+        RunOnUIThread([&]()
+        {
+            semanticZoom = safe_cast<xaml_controls::SemanticZoom^>(root->FindName(L"sezo"));
+            zoomedOut = safe_cast<xaml_controls::GridView^>(root->FindName(L"zoomedOut"));
+            completedRegistration.Attach(semanticZoom, ref new xaml_controls::SemanticZoomViewChangedEventHandler(
+                [completedEvent](Platform::Object^, xaml_controls::SemanticZoomViewChangedEventArgs^)
+                {
+                    completedEvent->Set();
+                }));
+        });
+
+        // Must run on the UI thread.
+        auto isInView = [&](unsigned int index)
+        {
+            for (xaml_controls::HubSection^ section : hub->SectionsInView)
+            {
+                if (ControlHelper::AreSameObject(section, hub->Sections->GetAt(index)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
+        // Must run on the UI thread.
+        auto setEnabled = [&](bool s0, bool s1, bool s2)
+        {
+            hub->Sections->GetAt(0)->IsEnabled = s0;
+            hub->Sections->GetAt(1)->IsEnabled = s1;
+            hub->Sections->GetAt(2)->IsEnabled = s2;
+        };
+        auto toggle = [&]()
+        {
+            completedEvent->Reset();
+            RunOnUIThread([&]() { semanticZoom->ToggleActiveView(); });
+            VERIFY_IS_TRUE(completedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        // Zooms out, focuses the zoomed-out tile of the destination section and zooms back in
+        // (a programmatic zoom-in starts from the zoomed-out view's focused item).
+        auto zoomInto = [&](int destination)
+        {
+            toggle();
+            bool tileFocused = false;
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_FALSE(semanticZoom->IsZoomedInViewActive);
+                auto tile = dynamic_cast<xaml_controls::Control^>(zoomedOut->ContainerFromIndex(destination));
+                VERIFY_IS_NOT_NULL(tile);
+                tileFocused = tile && tile->Focus(xaml::FocusState::Keyboard);
+            });
+            VERIFY_IS_TRUE(tileFocused);
+            TestServices::WindowHelper->WaitForIdle();
+            toggle();
+        };
+        // The destination section is scrolled into view by a timer after focus moved into the Hub.
+        auto waitUntilInView = [&](unsigned int index)
+        {
+            bool inView = false;
+            for (int attempt = 0; attempt < 20 && !inView; ++attempt)
+            {
+                RunOnUIThread([&]() { inView = isInView(index); });
+                if (!inView)
+                {
+                    Sleep(100);
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+            }
+            return inView;
+        };
+        // Must run on the UI thread.
+        auto focusedIs = [&](unsigned int sectionIndex, const wchar_t* name)
+        {
+            auto expected = TreeHelper::GetVisualChildByName(hub->Sections->GetAt(sectionIndex), ref new Platform::String(name));
+            VERIFY_IS_NOT_NULL(expected);
+            return expected && ControlHelper::AreSameObject(expected, xaml_input::FocusManager::GetFocusedElement(root->XamlRoot));
+        };
+
+        LOG_OUTPUT(L"Destination s1 cannot take focus: focus moves forward to the header of s2, then s1 is scrolled into view.");
+        RunOnUIThread([&]() { setEnabled(true, false, true); });
+        zoomInto(1);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
+            VERIFY_IS_TRUE(focusedIs(2, L"HeaderButton"));
+        });
+        VERIFY_IS_TRUE(waitUntilInView(1));
+
+        LOG_OUTPUT(L"Destination s2 (the last section) cannot take focus: the last focusable element of s1 is focused, then s2 is scrolled into view.");
+        RunOnUIThread([&]() { setEnabled(true, true, false); });
+        zoomInto(2);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
+            VERIFY_IS_TRUE(focusedIs(1, L"b1"));
+        });
+        VERIFY_IS_TRUE(waitUntilInView(2));
+
+        LOG_OUTPUT(L"No section can take focus: focus leaves the zoomed-out view and the Hub still scrolls the destination s1 into view.");
+        RunOnUIThread([&]()
+        {
+            hub->ScrollToSection(hub->Sections->GetAt(0));
+            setEnabled(false, false, false);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(isInView(0));
+            VERIFY_IS_FALSE(isInView(1));
+        });
+        zoomInto(1);
+        VERIFY_IS_TRUE(waitUntilInView(1));
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(semanticZoom->IsZoomedInViewActive);
+            VERIFY_IS_FALSE(isInView(0));
+            for (auto node = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(root->XamlRoot)); node; node = xaml_media::VisualTreeHelper::GetParent(node))
+            {
+                VERIFY_IS_FALSE(ControlHelper::AreSameObject(node, zoomedOut));
+            }
+        });
+    }
+
     void HubCoverageIntegrationTests::CtrlWheelOverHubZoomsOutFromClosestSectionHeader()
     {
         TestCleanupWrapper cleanup;

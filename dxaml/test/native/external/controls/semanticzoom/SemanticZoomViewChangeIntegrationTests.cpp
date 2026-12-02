@@ -13,6 +13,8 @@
 #include <FocusTestHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <BackButtonHelper.h>
+#include <AutomationClient\AutomationClientManager.h>
+#include <AutomationClient\AutomationEventHandler.h>
 
 #undef GetClassName // Conflicts with automation peer method of the same name
 
@@ -649,6 +651,93 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(scene.semanticZoom->IsZoomedInViewActive);
             VERIFY_IS_TRUE(toggle->ToggleState == xaml_automation::ToggleState::On);
         });
+    }
+
+    void SemanticZoomViewChangeIntegrationTests::UiaClientIsNotifiedWhenToggleStateChanges()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadPlainScene(L"AutomationProperties.Name='toggleSemanticZoom'");
+        auto log = std::make_shared<ViewChangeLog>();
+        auto started = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeStarted);
+        auto completed = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeCompleted);
+        Microsoft::UI::Xaml::Automation::Provider::IToggleProvider^ toggle = nullptr;
+        namespace AC = Microsoft::UI::Xaml::Tests::Automation::AutomationClient;
+
+        RunOnUIThread([&]()
+        {
+            started.Attach(scene.semanticZoom, StartedHandler(log));
+            completed.Attach(scene.semanticZoom, CompletedHandler(log));
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.semanticZoom);
+            VERIFY_IS_NOT_NULL(peer);
+            toggle = peer ? dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::IToggleProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Toggle)) : nullptr;
+            VERIFY_IS_NOT_NULL(toggle);
+        });
+        if (!toggle)
+        {
+            return;
+        }
+
+        auto toggleStateChanged = std::make_shared<Event>();
+        wrl::ComPtr<AC::AutomationPropertyChangedHandler<1>> handler;
+        std::shared_ptr<AC::AutomationClientManager> clientManager;
+        AC::UIAElementInfo uiaInfo;
+        uiaInfo.m_Name = L"toggleSemanticZoom";
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            const std::array<PROPERTYID, 1> propertyIds = { UIA_ToggleToggleStatePropertyId };
+            clientManager = AC::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+            handler.Attach(new AC::AutomationPropertyChangedHandler<1>(clientManager, toggleStateChanged, TreeScope_Element, propertyIds));
+            handler->AttachEventHandler();
+        });
+        auto removeHandler = wil::scope_exit([&]()
+        {
+            try
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]() { handler->RemoveEventHandler(); });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to remove the UIA property-changed handler.");
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Reads the ToggleState the UIA client sees for the SemanticZoom element.
+        auto clientToggleState = [&]()
+        {
+            LONG state = -1;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                wrl::ComPtr<IUIAutomationElement> element;
+                clientManager->GetCurrentUIAutomationElement(&element);
+                VARIANT value;
+                ::VariantInit(&value);
+                if (element && SUCCEEDED(element->GetCurrentPropertyValue(UIA_ToggleToggleStatePropertyId, &value)) && value.vt == VT_I4)
+                {
+                    state = value.lVal;
+                }
+                ::VariantClear(&value);
+            });
+            return state;
+        };
+
+        for (int round = 1; round <= 2; ++round)
+        {
+            const bool expectZoomedIn = (round == 2);
+            toggleStateChanged->Reset();
+            RunOnUIThread([&]() { toggle->Toggle(); });
+            WaitForViewChange(log);
+            VERIFY_IS_TRUE(toggleStateChanged->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(round, log->started);
+                VERIFY_ARE_EQUAL(expectZoomedIn, scene.semanticZoom->IsZoomedInViewActive);
+            });
+            const LONG state = clientToggleState();
+            LOG_OUTPUT(L"Round %d: client ToggleState %d", round, static_cast<int>(state));
+            VERIFY_ARE_EQUAL(static_cast<LONG>(expectZoomedIn ? ::ToggleState_On : ::ToggleState_Off), state);
+        }
     }
 
     void SemanticZoomViewChangeIntegrationTests::AutomationChildrenFollowActiveView()

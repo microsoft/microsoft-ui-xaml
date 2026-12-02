@@ -7,7 +7,7 @@
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Primitives { namespace ScrollBar {
 
-    // ScrollBar re-templating, horizontal thumb dragging, double-tap handling and its automation peer.
+    // ScrollBar re-templating, thumb dragging (also inside a ScrollViewer), double-tap handling and its automation peer.
     class ScrollBarCoverageIntegrationTests : public WEX::TestClass<ScrollBarCoverageIntegrationTests>
     {
     public:
@@ -23,6 +23,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ReappliedTemplateUsesNewPartsAndHorizontalThumbDrags)
             TEST_METHOD_PROPERTY(L"Description", L"After its template is removed and applied again, a horizontal ScrollBar scrolls through the new parts (one LargeIncrement per click) and dragging its thumb to the right raises ThumbTrack and increases Value within range.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DetachedOldThumbNoLongerDrivesScrollBar)
+            TEST_METHOD_PROPERTY(L"Description", L"After a horizontal ScrollBar is re-templated, dragging its previous HorizontalThumb (moved into the window) raises the thumb's own drag events but no longer changes the ScrollBar's Value or raises Scroll.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ProgrammaticScrollDuringThumbDragShiftsTheDrag)
+            TEST_METHOD_PROPERTY(L"Description", L"When a ScrollViewer is scrolled programmatically while its vertical ScrollBar thumb is being dragged with the mouse, the rest of the drag continues from the new offset.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LayoutCycleThroughScrollBarSizeFailsUpdateLayoutAndRecovers)
+            TEST_METHOD_PROPERTY(L"Description", L"A SizeChanged handler that keeps resizing a ScrollBar makes UpdateLayout fail with a layout cycle error; once the handler is removed the ScrollBar lays out at its requested width.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DoubleTapIsHandledAndPeerReportsOrientation)
