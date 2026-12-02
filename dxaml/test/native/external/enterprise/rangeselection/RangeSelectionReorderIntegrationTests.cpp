@@ -13,10 +13,122 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Enterprise { namespace RangeSelection {
 
+    ref class ItemsChangedArgs sealed : public wfc::IVectorChangedEventArgs
+    {
+    public:
+        ItemsChangedArgs(wfc::CollectionChange change, unsigned int index) : m_change(change), m_index(index) {}
+
+        virtual property wfc::CollectionChange CollectionChange { wfc::CollectionChange get() { return m_change; } }
+        virtual property unsigned int Index { unsigned int get() { return m_index; } }
+
+    private:
+        wfc::CollectionChange m_change;
+        unsigned int m_index;
+    };
+
+    // Items source of Color values that boxes a value again on every GetAt, like a .NET collection of
+    // a value type does, so the same item is never returned as the same object twice.
+    // "Item n" is stored as a Color with R = n.
+    ref class ColorItems sealed : public wfc::IObservableVector<Platform::Object^>
+    {
+    internal:
+        ColorItems(const std::vector<std::wstring>& names)
+        {
+            for (const auto& name : names)
+            {
+                ::Windows::UI::Color color = { 255, static_cast<unsigned char>(std::stoi(name.substr(5))), 0, 0 };
+                m_colors.push_back(color);
+            }
+        }
+
+    public:
+        virtual event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged;
+
+        virtual wfc::IIterator<Platform::Object^>^ First() { return Snapshot()->First(); }
+        virtual property unsigned int Size { unsigned int get() { return static_cast<unsigned int>(m_colors.size()); } }
+        virtual Platform::Object^ GetAt(unsigned int index) { return ref new Platform::Box<::Windows::UI::Color>(m_colors.at(index)); }
+        virtual wfc::IVectorView<Platform::Object^>^ GetView() { return Snapshot()->GetView(); }
+
+        virtual bool IndexOf(Platform::Object^ value, unsigned int* index)
+        {
+            *index = 0;
+            auto color = dynamic_cast<Platform::IBox<::Windows::UI::Color>^>(value);
+            for (unsigned int i = 0; color != nullptr && i < m_colors.size(); ++i)
+            {
+                if (m_colors[i].A == color->Value.A && m_colors[i].R == color->Value.R && m_colors[i].G == color->Value.G && m_colors[i].B == color->Value.B)
+                {
+                    *index = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        virtual void SetAt(unsigned int index, Platform::Object^ value)
+        {
+            m_colors.at(index) = safe_cast<Platform::IBox<::Windows::UI::Color>^>(value)->Value;
+            VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemChanged, index));
+        }
+
+        virtual void InsertAt(unsigned int index, Platform::Object^ value)
+        {
+            m_colors.insert(m_colors.begin() + index, safe_cast<Platform::IBox<::Windows::UI::Color>^>(value)->Value);
+            VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemInserted, index));
+        }
+
+        virtual void RemoveAt(unsigned int index)
+        {
+            m_colors.erase(m_colors.begin() + index);
+            VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemRemoved, index));
+        }
+
+        virtual void Append(Platform::Object^ value) { InsertAt(Size, value); }
+        virtual void RemoveAtEnd() { RemoveAt(Size - 1); }
+
+        virtual void Clear()
+        {
+            m_colors.clear();
+            VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::Reset, 0));
+        }
+
+        virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items)
+        {
+            unsigned int count = 0;
+            for (; count < items->Length && startIndex + count < Size; ++count)
+            {
+                items[count] = GetAt(startIndex + count);
+            }
+            return count;
+        }
+
+        virtual void ReplaceAll(const Platform::Array<Platform::Object^>^ items)
+        {
+            m_colors.clear();
+            for (auto item : items)
+            {
+                m_colors.push_back(safe_cast<Platform::IBox<::Windows::UI::Color>^>(item)->Value);
+            }
+            VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::Reset, 0));
+        }
+
+    private:
+        Platform::Collections::Vector<Platform::Object^>^ Snapshot()
+        {
+            auto snapshot = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (unsigned int i = 0; i < Size; ++i)
+            {
+                snapshot->Append(GetAt(i));
+            }
+            return snapshot;
+        }
+
+        std::vector<::Windows::UI::Color> m_colors;
+    };
+
     namespace
     {
         using ItemVector = Platform::Collections::Vector<Platform::Object^>;
-        using ListViewHandler = std::function<void(xaml_controls::ListView^, ItemVector^)>;
+        using ListViewHandler = std::function<void(xaml_controls::ListView^, wfc::IVector<Platform::Object^>^)>;
 
         std::vector<std::wstring> ItemNames(std::initializer_list<int> indexes)
         {
@@ -38,9 +150,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return items;
         }
 
+        Platform::String^ ItemName(Platform::Object^ item)
+        {
+            auto color = dynamic_cast<Platform::IBox<::Windows::UI::Color>^>(item);
+            if (color != nullptr)
+            {
+                return ref new Platform::String((L"Item " + std::to_wstring(color->Value.R)).c_str());
+            }
+            return safe_cast<Platform::String^>(item);
+        }
+
         struct KeyboardReorderScenario
         {
             std::vector<std::wstring> items = ItemNames({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+            bool useColorItems = false;
             xaml_controls::ListViewSelectionMode selectionMode = xaml_controls::ListViewSelectionMode::Extended;
             std::vector<int> selectedIndexes = { 1, 2, 3 };
             int focusedIndex = 3;
@@ -55,7 +178,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             TestCleanupWrapper cleanup;
             xaml_controls::ListView^ listView = nullptr;
-            ItemVector^ items = nullptr;
+            wfc::IVector<Platform::Object^>^ items = nullptr;
             auto isArmed = std::make_shared<bool>(false);
             ::Windows::Foundation::EventRegistrationToken selectionChangedToken = {};
 
@@ -65,7 +188,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"<ListView Height='600' Width='200' CanDragItems='True' CanReorderItems='True' AllowDrop='True' "
                     L"xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' />"));
                 listView->SelectionMode = scenario.selectionMode;
-                items = CreateItems(scenario.items);
+                if (scenario.useColorItems)
+                {
+                    items = ref new ColorItems(scenario.items);
+                }
+                else
+                {
+                    items = CreateItems(scenario.items);
+                }
                 listView->ItemsSource = items;
                 TestServices::WindowHelper->WindowContent = listView;
             });
@@ -130,15 +260,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(
                         ref new Platform::String(scenario.expectedItems[i].c_str()),
-                        safe_cast<Platform::String^>(currentItems->GetAt(i))));
+                        ItemName(currentItems->GetAt(i))));
                 }
 
                 VERIFY_ARE_EQUAL(static_cast<unsigned int>(scenario.expectedSelectedIndexes.size()), listView->SelectedItems->Size);
                 for (unsigned int i = 0; i < scenario.expectedSelectedIndexes.size(); ++i)
                 {
                     VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(
-                        safe_cast<Platform::String^>(currentItems->GetAt(scenario.expectedSelectedIndexes[i])),
-                        safe_cast<Platform::String^>(listView->SelectedItems->GetAt(i))));
+                        ItemName(currentItems->GetAt(scenario.expectedSelectedIndexes[i])),
+                        ItemName(listView->SelectedItems->GetAt(i))));
                 }
 
                 unsigned int selectedRangesLength = 0;
@@ -229,13 +359,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunKeyboardReorderScenario(scenario);
     }
 
+    void RangeSelectionIntegrationTests::ValidateKeyboardReorderWithValueTypeItems()
+    {
+        // Item 2 is at index 0 and 2. Each GetAt returns a new box, so only the index identifies the moved one.
+        KeyboardReorderScenario scenario;
+        scenario.useColorItems = true;
+        scenario.items = ItemNames({ 2, 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+        scenario.selectedIndexes = { 2 };
+        scenario.focusedIndex = 2;
+        scenario.expectedItems = ItemNames({ 2, 1, 3, 2, 4, 5, 6, 7, 8, 9 });
+        scenario.expectedSelectedIndexes = { 3 };
+        scenario.expectedFocusedIndex = 3;
+        RunKeyboardReorderScenario(scenario);
+    }
+
     void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerRemovesItemBefore()
     {
         KeyboardReorderScenario scenario;
-        scenario.onReselect = [](xaml_controls::ListView^, ItemVector^ items) { items->RemoveAt(0); };
+        scenario.onReselect = [](xaml_controls::ListView^, wfc::IVector<Platform::Object^>^ items) { items->RemoveAt(0); };
         scenario.expectedItems = ItemNames({ 4, 1, 2, 3, 5, 6, 7, 8, 9 });
         scenario.expectedSelectedIndexes = { 1, 2, 3 };
         scenario.expectedFocusedIndex = 3;
+        RunKeyboardReorderScenario(scenario);
+    }
+
+    void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerRemovesMovedItemWithDuplicate()
+    {
+        // Item 2 is at index 2 and 6. The moved Item 2 is removed while Item 1 is selected again,
+        // and the other, equal Item 2 must not be selected instead.
+        KeyboardReorderScenario scenario;
+        scenario.useColorItems = true;
+        scenario.items = ItemNames({ 0, 1, 2, 3, 4, 5, 2, 7, 8, 9 });
+        scenario.onReselect = [](xaml_controls::ListView^, wfc::IVector<Platform::Object^>^ items) { items->RemoveAt(3); };
+        scenario.expectedItems = ItemNames({ 0, 4, 1, 3, 5, 2, 7, 8, 9 });
+        scenario.expectedSelectedIndexes = { 2, 3 };
+        scenario.expectedFocusedIndex = 3;
+        RunKeyboardReorderScenario(scenario);
+    }
+
+    void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerClearsSelection()
+    {
+        KeyboardReorderScenario scenario;
+        scenario.onReselect = [](xaml_controls::ListView^ listView, wfc::IVector<Platform::Object^>^ items)
+        {
+            listView->DeselectRange(ref new Microsoft::UI::Xaml::Data::ItemIndexRange(0, items->Size));
+        };
+        scenario.expectedSelectedIndexes = {};
         RunKeyboardReorderScenario(scenario);
     }
 
@@ -244,7 +413,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         KeyboardReorderScenario scenario;
         scenario.expectedItems = { L"New 0", L"New 1", L"New 2" };
         const auto replacement = scenario.expectedItems;
-        scenario.onReselect = [replacement](xaml_controls::ListView^ listView, ItemVector^)
+        scenario.onReselect = [replacement](xaml_controls::ListView^ listView, wfc::IVector<Platform::Object^>^)
         {
             listView->ItemsSource = CreateItems(replacement);
         };
@@ -256,7 +425,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerClearsItems()
     {
         KeyboardReorderScenario scenario;
-        scenario.onReselect = [](xaml_controls::ListView^, ItemVector^ items) { items->Clear(); };
+        scenario.onReselect = [](xaml_controls::ListView^, wfc::IVector<Platform::Object^>^ items) { items->Clear(); };
         scenario.expectedItems = {};
         scenario.expectedSelectedIndexes = {};
         scenario.expectedFocusedIndex = -1;
@@ -266,7 +435,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerSwitchesToSingleSelectionMode()
     {
         KeyboardReorderScenario scenario;
-        scenario.onReselect = [](xaml_controls::ListView^ listView, ItemVector^)
+        scenario.onReselect = [](xaml_controls::ListView^ listView, wfc::IVector<Platform::Object^>^)
         {
             listView->SelectionMode = xaml_controls::ListViewSelectionMode::Single;
             listView->SelectedIndex = 0;
@@ -279,13 +448,75 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void RangeSelectionIntegrationTests::ValidateReorderWhenReselectHandlerSwitchesToNoneSelectionMode()
     {
         KeyboardReorderScenario scenario;
-        scenario.onReselect = [](xaml_controls::ListView^ listView, ItemVector^)
+        scenario.onReselect = [](xaml_controls::ListView^ listView, wfc::IVector<Platform::Object^>^)
         {
             listView->SelectionMode = xaml_controls::ListViewSelectionMode::None;
         };
         scenario.expectedSelectedIndexes = {};
         scenario.expectedFocusedIndex = -1;
         RunKeyboardReorderScenario(scenario);
+    }
+
+    void RangeSelectionIntegrationTests::ValidateDragReorderOfSelectionPartlyDroppedInPlace()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ListView^ listView = nullptr;
+        ColorItems^ items = nullptr;
+        xaml::FrameworkElement^ draggedContainer = nullptr;
+        int dragOffset = 0;
+
+        RunOnUIThread([&]()
+        {
+            listView = safe_cast<xaml_controls::ListView^>(xaml_markup::XamlReader::Load(
+                L"<ListView Height='500' Width='200' SelectionMode='Extended' CanDragItems='True' CanReorderItems='True' AllowDrop='True' "
+                L"xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' />"));
+            items = ref new ColorItems(ItemNames({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }));
+            listView->ItemsSource = items;
+            TestServices::WindowHelper->WindowContent = listView;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            listView->SelectRange(ref new Microsoft::UI::Xaml::Data::ItemIndexRange(1, 2));
+            listView->SelectRange(ref new Microsoft::UI::Xaml::Data::ItemIndexRange(5, 1));
+            VERIFY_ARE_EQUAL(3u, listView->SelectedItems->Size);
+
+            // Drop Item 5 between Item 2 and Item 3, so Item 1 and Item 2 stay where they are.
+            draggedContainer = safe_cast<xaml::FrameworkElement^>(listView->ContainerFromIndex(5));
+            auto targetContainer = safe_cast<xaml::FrameworkElement^>(listView->ContainerFromIndex(3));
+            VERIFY_IS_NOT_NULL(draggedContainer);
+            VERIFY_IS_NOT_NULL(targetContainer);
+            dragOffset = static_cast<int>(targetContainer->TransformToVisual(draggedContainer)->TransformPoint(::Windows::Foundation::Point(0, 0)).Y
+                - draggedContainer->ActualHeight / 2);
+        });
+
+        LOG_OUTPUT(L"Dragging Item 5 by %d pixels...", dragOffset);
+        TestServices::InputHelper->DragFromCenter(draggedContainer, 0, dragOffset, 0.1);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            const auto expectedItems = ItemNames({ 0, 1, 2, 5, 3, 4, 6 });
+            for (unsigned int i = 0; i < expectedItems.size(); ++i)
+            {
+                VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(ref new Platform::String(expectedItems[i].c_str()), ItemName(items->GetAt(i))));
+            }
+
+            // Each selected row is listed once, even though every GetAt returns a new box.
+            VERIFY_ARE_EQUAL(3u, listView->SelectedItems->Size);
+            for (unsigned int i = 0; i < 7; ++i)
+            {
+                auto container = safe_cast<xaml_controls::ListViewItem^>(listView->ContainerFromIndex(i));
+                VERIFY_IS_NOT_NULL(container);
+                VERIFY_ARE_EQUAL(i >= 1 && i <= 3, container->IsSelected);
+            }
+        });
+
+        if (TestServices::Utilities->IsDesktop)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+        }
     }
 
 } } } } } }

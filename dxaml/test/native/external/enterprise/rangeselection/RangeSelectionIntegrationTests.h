@@ -101,6 +101,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateKeyboardReorderWithValueTypeItems)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a reorder keeps selection and focus on the moved item when the source boxes value types again on every read")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateReorderWhenReselectHandlerRemovesMovedItemWithDuplicate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an equal item is not selected instead of a moved item that a SelectionChanged handler removed")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateReorderWhenReselectHandlerClearsSelection)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that re-selection stops when a SelectionChanged handler clears the selection")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateDragReorderOfSelectionPartlyDroppedInPlace)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that selected items that a drop leaves in place are not selected again")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSelectAll)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectAll functions properly")
         END_TEST_METHOD()
