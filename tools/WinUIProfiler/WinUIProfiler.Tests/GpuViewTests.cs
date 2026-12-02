@@ -22,10 +22,12 @@ internal static class GpuViewTests
     {
         SharedTexture();
         PeerAndCompNode();
+        LatestPeerAndCompNode();
         UncertainTextureIdentity();
         ClockOrdering();
         ReusedSurfaceAndTexture();
         LateSurfaceInit();
+        UncertainLateSurfaceInit();
         ReorderedAllocationStarts();
         ReorderedAllocationStops();
         AmbiguousAllocation();
@@ -181,6 +183,92 @@ internal static class GpuViewTests
         Equal($"{H(0x5100)},{H(0x5110)}", Column(rows, "NativeSurfaceId"), "Native surfaces");
     });
 
+    // A peer or comp node report (CompPeerLinked is both) of an element, at its effective QPC.
+    private sealed record Mark(int Seq, long Qpc, ulong Element, ulong? Peer, ulong? CompNode, bool IsComp);
+
+    // Over many bindings of two elements, each binding's peer and comp node are its element's latest reports before its
+    // start by QPC, then Seq: including a report that arrives after the binding but happened before it, ties at the
+    // binding's QPC on either side, unlinks, and a ChildAdded (its child's report, not its parent's).
+    private static void LatestPeerAndCompNode()
+    {
+        List<ProfilerEvent> events = [Surface(0x5000), Surface(0x5010)];
+        List<Mark> marks = [];
+        List<(int Seq, long Qpc, ulong Element)> bindings = [];
+        int Add(ProfilerEvent profilerEvent)
+        {
+            events.Add(profilerEvent);
+            return events.Count;
+        }
+
+        long QpcOf(int seq) => events[seq - 1].TimestampQpc != 0 ? events[seq - 1].TimestampQpc : seq * 1000L;
+        void AddMark(ProfilerEvent profilerEvent, ulong element, ulong? peer, ulong? compNode, bool isComp)
+        {
+            var seq = Add(profilerEvent);
+            marks.Add(new(seq, QpcOf(seq), element, peer, compNode, isComp));
+        }
+
+        static ProfilerEvent Associate(ulong element, ulong peer) =>
+            Event("PeerAssociated", new("ElementId", element), new("PeerHandle", peer));
+        static ProfilerEvent Link(ulong element, ulong compNode, ulong peer) =>
+            Event("CompPeerLinked", new("UIElementId", element), new("CompNodeId", compNode),
+                new("ParentCompNodeId", 0UL), new("UIElementPeerHandle", peer));
+
+        for (var i = 0; i < 48; i++)
+        {
+            var (peer, compNode) = (0x9000UL + (ulong)i, 0x8000UL + (ulong)i);
+            var bound = Add(Binding(0x6000, 0x7000, i % 2 == 0 ? 0x5000UL : 0x5010UL));
+            bindings.Add((bound, QpcOf(bound), 0x7000));
+            var other = Add(Binding(0x6010, 0x7010, i % 2 == 0 ? 0x5010UL : 0x5000UL));
+            bindings.Add((other, QpcOf(other), 0x7010));
+            if (i % 4 == 1)
+            {
+                AddMark(Associate(0x7010, peer + 0x100), 0x7010, peer + 0x100, null, false);
+            }
+
+            switch (i % 6)
+            {
+                case 0:
+                    AddMark(Associate(0x7000, peer), 0x7000, peer, null, false);
+                    break;
+                case 1:
+                    AddMark(Link(0x7000, compNode, peer), 0x7000, peer, compNode, true);
+                    break;
+                case 2:
+                    AddMark(Associate(0x7000, peer) with { TimestampQpc = QpcOf(bound) - 500 }, 0x7000, peer, null, false);
+                    break;
+                case 3:
+                    AddMark(Event("CompPeerUnlinked", new("UIElementId", 0x7000UL), new("CompNodeId", compNode)),
+                        0x7000, null, null, true);
+                    break;
+                case 4:
+                    // At the QPC of the next event, the next binding.
+                    AddMark(Event("ChildAdded", new("ParentId", 0x7010UL), new("ChildId", 0x7000UL), new("ChildPeerHandle", peer))
+                        with { TimestampQpc = (events.Count + 2) * 1000L }, 0x7000, peer, null, false);
+                    break;
+                default:
+                    AddMark(Link(0x7000, compNode, peer) with { TimestampQpc = QpcOf(bound) }, 0x7000, peer, compNode, true);
+                    break;
+            }
+        }
+
+        Mark? Latest(int seq, long qpc, ulong element, Func<Mark, bool> kind) => marks
+            .Where(m => m.Element == element && kind(m) && (m.Qpc < qpc || m.Qpc == qpc && m.Seq < seq))
+            .OrderBy(m => m.Qpc).ThenBy(m => m.Seq).LastOrDefault();
+        var expected = bindings.OrderBy(b => b.Qpc).ThenBy(b => b.Seq).Select(b => (b.Seq,
+            Peer: Latest(b.Seq, b.Qpc, b.Element, m => m.Peer is not null), Comp: Latest(b.Seq, b.Qpc, b.Element, m => m.IsComp)))
+            .ToList();
+        string Expected(Func<(int Seq, Mark? Peer, Mark? Comp), object?> value) => string.Join(",", expected.Select(b => Format(value(b))));
+        WithRecording([.. events], path =>
+        {
+            var rows = Read(path, GpuView.ElementSurfaces);
+            Equal(Expected(b => b.Seq), Column(rows, "BindingSeq"), "Bindings");
+            Equal(Expected(b => b.Peer?.Seq), Column(rows, "PeerSeq"), "The reports giving the peers");
+            Equal(Expected(b => b.Peer?.Peer is { } peer ? H(peer) : null), Column(rows, "PeerHandle"), "Peers");
+            Equal(Expected(b => b.Comp?.Seq), Column(rows, "CompNodeSeq"), "The reports giving the comp nodes");
+            Equal(Expected(b => b.Comp?.CompNode is { } node ? H(node) : null), Column(rows, "CompNodeId"), "Comp nodes");
+        });
+    }
+
     // Two lifetimes at the texture's address make its identity ambiguous, rather than picking one.
     private static void UncertainTextureIdentity() => WithRecording(
     [
@@ -290,24 +378,73 @@ internal static class GpuViewTests
         Equal("AddressOnly,ObservedLifetime,ObservedLifetime", Column(shared, "TextureResolution"), "Texture resolutions");
     });
 
-    // A surface first initialized after a binding names it is the binding's surface, not a reuse.
-    private static void LateSurfaceInit() => WithRecording(
+    // A surface first initialized after a binding names it, before anything drew it.
+    private static ProfilerEvent[] LateSurfaceInitEvents =>
     [
         Binding(0x6000, 0x7000, 0x5000),
         Surface(0x5000),
         Update(0x5000, 0x1000),
         Binding(0x6000, 0x7000, 0x5000)
-    ], path =>
+    ];
+
+    // With the process's whole history, that is the binding's surface initialized late, not a reuse.
+    private static void LateSurfaceInit() =>
+        WithRecording(LateSurfaceInitEvents, path => ExpectLateInit(path, "A recording from the process's start"));
+
+    // Without it, the init can be a new surface reusing the pointer of one the recording never saw initialized, so it
+    // ends the binding like any other and whether it was late is unknown. A surface never initialized wasn't late.
+    private static void UncertainLateSurfaceInit()
+    {
+        WithRecording(LateSurfaceInitEvents, path => ExpectUncertainInit(path, "A recording connected to a running process"),
+            SessionCoverage.Connection);
+        WithRecording([Binding(0x6000, 0x7000, 0x5000)], path => Equal("0",
+            Column(Read(path, GpuView.ElementSurfaces), "SurfaceInitAfterBinding"),
+            "A surface never initialized, in a recording connected to a running process"), SessionCoverage.Connection);
+        WithRecording(LateSurfaceInitEvents, path =>
+        {
+            (string Change, string What)[] incomplete =
+            [
+                ("CompleteFromSeq = 2", "A trimmed recording"),
+                ("CompleteFromSeq = NULL, LostByEtw = 3", "A recording that lost events"),
+                ("LostByEtw = 0, DroppedByProfiler = 3", "A recording that dropped events"),
+                ("DroppedByProfiler = 0, Coverage = 'Trace'", "A recorded trace without the process's start"),
+            ];
+            foreach (var (change, what) in incomplete)
+            {
+                Execute(path, $"UPDATE SessionInfo SET {change}");
+                ExpectUncertainInit(path, what);
+            }
+
+            Execute(path, "UPDATE SessionInfo SET ProcessStartQpc = 500");
+            ExpectLateInit(path, "A recorded trace with the process's start");
+        });
+    }
+
+    private static void ExpectLateInit(string path, string what)
     {
         var surfaces = Read(path, GpuView.ElementSurfaces);
-        Equal("1", Column(surfaces, "BindingSeq"), "Bindings");
-        Equal("1", Column(surfaces, "SurfaceInitAfterBinding"), "A surface initialized after its binding");
-        Equal("2", Column(surfaces, "SurfaceInitSeq"), "The surface's generation");
-        Equal("null", Column(surfaces, "EndSeq"), "The binding's end");
+        Equal("1", Column(surfaces, "BindingSeq"), $"{what}: bindings");
+        Equal("1", Column(surfaces, "SurfaceInitAfterBinding"), $"{what}: a surface initialized after its binding");
+        Equal("2", Column(surfaces, "SurfaceInitSeq"), $"{what}: the surface's generation");
+        Equal("null", Column(surfaces, "EndSeq"), $"{what}: the binding's end");
         var textures = Read(path, GpuView.ElementTextures);
-        Equal("3", Column(textures, "ObservationSeq"), "The update");
-        Equal("DuringBinding", Column(textures, "ObservationTiming"), "The update's timing");
-    });
+        Equal("3", Column(textures, "ObservationSeq"), $"{what}: the update");
+        Equal("DuringBinding", Column(textures, "ObservationTiming"), $"{what}: the update's timing");
+    }
+
+    private static void ExpectUncertainInit(string path, string what)
+    {
+        var surfaces = Read(path, GpuView.ElementSurfaces);
+        Equal("1,4", Column(surfaces, "BindingSeq"), $"{what}: bindings");
+        Equal("null,0", Column(surfaces, "SurfaceInitAfterBinding"), $"{what}: whether each surface was initialized late");
+        Equal("null,2", Column(surfaces, "SurfaceInitSeq"), $"{what}: the surfaces' generations");
+        Equal("2,null", Column(surfaces, "EndSeq"), $"{what}: the bindings' ends");
+        Equal("SurfaceReused,null", Column(surfaces, "EndReason"), $"{what}: the bindings' end reasons");
+        var textures = Read(path, GpuView.ElementTextures);
+        Equal("4", Column(textures, "BindingSeq"), $"{what}: the binding with the update");
+        Equal("3", Column(textures, "ObservationSeq"), $"{what}: the update");
+        Equal("BeforeBinding", Column(textures, "ObservationTiming"), $"{what}: the update's timing");
+    }
 
     // Allocations are resolved at the update's QPC, not in arrival order: the device allocation's Start arrives before
     // the first update but happens after it, and the adapter allocation's arrives first but happens after the second.
@@ -376,7 +513,8 @@ internal static class GpuViewTests
         Equal("4096,null", Column(rows, "AllocationBytes"), "The allocation size, until another resource claims it");
     });
 
-    // A file written before the views (and before EventTypes.Launcher) gets them as TEMP views, without changing it.
+    // A file written before the views (and before EventTypes.Launcher and SessionInfo.ProcessStartQpc) gets them as TEMP
+    // views, without changing it.
     private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
     {
         var views = Enum.GetValues<GpuView>();
@@ -385,7 +523,9 @@ internal static class GpuViewTests
             DROP VIEW TextureElements;
             DROP VIEW ElementTextures;
             DROP VIEW ElementSurfaces;
+            DROP VIEW LaunchSummary;
             ALTER TABLE EventTypes RENAME COLUMN Launcher TO WasLauncher;
+            ALTER TABLE SessionInfo DROP COLUMN ProcessStartQpc;
             """);
         var bytes = File.ReadAllBytes(path);
         foreach (var view in views)
@@ -482,13 +622,14 @@ internal static class GpuViewTests
             [new("hVidMmGlobalAlloc", 0x3000UL), new("hVidMmAlloc", allocation), new("pDxgAdapter", 0x3500UL),
                 new("hDevice", 0x4500UL), new("hThunkResource", 0x2500UL), new("allocSize", 4096UL)], EventId: id);
 
-    private static void WithRecording(ProfilerEvent[] events, Action<string> inspect)
+    private static void WithRecording(ProfilerEvent[] events, Action<string> inspect,
+        SessionCoverage coverage = SessionCoverage.ProcessStart)
     {
         var directory = Directory.CreateTempSubdirectory("WinUIProfiler-Gpu-");
         try
         {
             var path = Path.Combine(directory.FullName, "session.sqlite");
-            using (var writer = SessionWriter.Create(path, new(1, "GpuTests", Created, 1000, 1, SessionCoverage.ProcessStart)))
+            using (var writer = SessionWriter.Create(path, new(1, "GpuTests", Created, 1000, 1, coverage)))
             {
                 for (var i = 0; i < events.Length; i++)
                 {

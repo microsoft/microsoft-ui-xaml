@@ -775,8 +775,11 @@ internal static class SessionSchema
         -- SurfaceInitSeq is the DCompSurfaceInit of the surface the binding showed. A DCompSurface initializes once, so
         -- another DCompSurfaceInit of its pointer is a new surface: it ends the binding (SurfaceReused), and the visual's
         -- next report of the pointer, even an identical one, starts a new binding. The exception is a pointer's first
-        -- DCompSurfaceInit when the pointer was bound before it but not drawn: that is taken as the bound surface's late
-        -- initialization (SurfaceInitAfterBinding).
+        -- DCompSurfaceInit when the pointer was bound before it but not drawn, in a recording of the process's whole
+        -- history (Coverage ProcessStart, or a recorded trace with the kernel's process start event, not trimmed and with
+        -- no lost events): that is the bound surface's late initialization (SurfaceInitAfterBinding 1). Without that
+        -- history it can be a new surface reusing the pointer of one the recording never saw initialized, so it ends the
+        -- binding like any other, and SurfaceInitAfterBinding is null: unknown.
         WITH {GpuEventFields},
         Changes AS MATERIALIZED (
             SELECT e.Seq, e.Qpc, (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.VisualAt) AS Visual,
@@ -793,16 +796,22 @@ internal static class SessionSchema
         LazyInits AS MATERIALIZED (
             SELECT i.Surface FROM Inits i WHERE i.InitIndex = 1 AND NOT EXISTS (SELECT 1 FROM Draws d
                 WHERE d.Surface = i.Surface AND (d.Qpc < i.Qpc OR d.Qpc = i.Qpc AND d.Seq < i.Seq))),
+        History AS (
+            SELECT (s.Coverage IS 'ProcessStart' OR s.Coverage IS 'Trace' AND s.ProcessStartQpc IS NOT NULL)
+                AND s.CompleteFromSeq IS NULL AND COALESCE(s.LostByEtw, 0) = 0 AND COALESCE(s.DroppedByProfiler, 0) = 0
+                AS Complete
+            FROM SessionInfo s),
         Counted AS (
             SELECT c.*, (SELECT COUNT(*) FROM Inits i WHERE i.Surface = c.Surface
-                AND (i.Qpc < c.Qpc OR i.Qpc = c.Qpc AND i.Seq <= c.Seq)) AS PriorInits
+                    AND (i.Qpc < c.Qpc OR i.Qpc = c.Qpc AND i.Seq <= c.Seq)) AS PriorInits,
+                EXISTS (SELECT 1 FROM LazyInits z WHERE z.Surface = c.Surface) AS LazySurface
             FROM Changes c),
         Keyed AS (
             SELECT c.*, COALESCE(c.VisualObjectId, -c.Visual) AS VisualKey,
                 CASE WHEN c.Element IS NOT NULL THEN COALESCE(c.ElementObjectId, -c.Element) END AS OwnerKey,
-                c.PriorInits + (c.PriorInits = 0 AND EXISTS (SELECT 1 FROM LazyInits z WHERE z.Surface = c.Surface))
-                    AS Generation
-            FROM Counted c),
+                CASE WHEN c.PriorInits > 0 OR NOT c.LazySurface THEN 0 WHEN h.Complete THEN 1 END AS LateInit,
+                c.PriorInits + (c.PriorInits = 0 AND c.LazySurface AND h.Complete) AS Generation
+            FROM Counted c CROSS JOIN History h),
         Flagged AS (
             SELECT k.*, LAG(k.Seq) OVER v IS NOT NULL AND k.OwnerKey IS NOT NULL
                 AND k.OwnerKey IS NOT LAG(k.OwnerKey) OVER v AS OwnerChanged
@@ -818,8 +827,7 @@ internal static class SessionSchema
         Starts AS (
             SELECT r.*, LEAD(r.Qpc) OVER s AS NextQpc, LEAD(r.Seq) OVER s AS NextSeq, LEAD(r.Surface) OVER s AS NextSurface
             FROM Runs r WHERE r.Starts WINDOW s AS (PARTITION BY r.VisualKey, r.Role ORDER BY r.Qpc, r.Seq)),
-        Bindings AS MATERIALIZED (
-            SELECT s.*, s.Generation > s.PriorInits AS Lazy FROM Starts s WHERE s.Surface <> 0),
+        Bindings AS MATERIALIZED (SELECT s.* FROM Starts s WHERE s.Surface <> 0),
         VisualEnds AS MATERIALIZED (
             SELECT g.ObjectId, (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq
                 WHERE m.ObjectId = g.NextObjectId ORDER BY e.Qpc, e.Seq LIMIT 1) AS Seq
@@ -845,18 +853,30 @@ internal static class SessionSchema
                 FROM Ends x JOIN Bindings b ON b.Seq = x.BindingSeq
                 WHERE x.Qpc > b.Qpc OR x.Qpc = b.Qpc AND x.Seq > b.Seq)
             WHERE EndRank = 1),
+        -- Each bound element's peer and comp node reports (marks) and bindings, in time order. A report starts a group of
+        -- the rows that follow it, so a binding's group holds the element's latest report at its start.
+        Marks AS (
+            SELECT x.*, SUM(x.IsPeer) OVER w AS PeerIndex, SUM(x.IsComp) OVER w AS CompIndex
+            FROM (
+                SELECT m.ObjectId, e.Qpc, e.Seq, NULL AS BindingSeq,
+                    m.Field IS p.PeerElementAt AND p.PeerAt IS NOT NULL AS IsPeer,
+                    m.Field IS p.UIElementAt AND p.Name IN ('CompPeerLinked', 'CompPeerUnlinked') AS IsComp
+                FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq JOIN Positions p ON p.TypeId = e.TypeId
+                WHERE m.ObjectId IN (SELECT ElementObjectId FROM Bindings WHERE ElementObjectId IS NOT NULL)
+                    AND (m.Field IS p.PeerElementAt AND p.PeerAt IS NOT NULL
+                        OR m.Field IS p.UIElementAt AND p.Name IN ('CompPeerLinked', 'CompPeerUnlinked'))
+                UNION ALL
+                SELECT ElementObjectId, Qpc, Seq, Seq, 0, 0 FROM Bindings WHERE ElementObjectId IS NOT NULL) x
+            WINDOW w AS (PARTITION BY x.ObjectId ORDER BY x.Qpc, x.Seq ROWS UNBOUNDED PRECEDING)),
+        Latest AS MATERIALIZED (
+            SELECT * FROM (
+                SELECT m.BindingSeq,
+                    MAX(CASE WHEN m.IsPeer THEN m.Seq END) OVER (PARTITION BY m.ObjectId, m.PeerIndex) AS PeerSeq,
+                    MAX(CASE WHEN m.IsComp THEN m.Seq END) OVER (PARTITION BY m.ObjectId, m.CompIndex) AS CompNodeSeq
+                FROM Marks m)
+            WHERE BindingSeq IS NOT NULL),
         Linked AS (
-            SELECT b.*,
-                (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq JOIN Positions p ON p.TypeId = e.TypeId
-                    WHERE m.ObjectId = b.ElementObjectId AND m.Field = p.PeerElementAt AND p.PeerAt IS NOT NULL
-                        AND (e.Qpc < b.Qpc OR e.Qpc = b.Qpc AND e.Seq <= b.Seq)
-                    ORDER BY e.Qpc DESC, e.Seq DESC LIMIT 1) AS PeerSeq,
-                (SELECT e.Seq FROM ObjectEvents m JOIN Events e ON e.Seq = m.Seq JOIN Positions p ON p.TypeId = e.TypeId
-                    WHERE m.ObjectId = b.ElementObjectId AND p.Name IN ('CompPeerLinked', 'CompPeerUnlinked')
-                        AND m.Field = p.UIElementAt
-                        AND (e.Qpc < b.Qpc OR e.Qpc = b.Qpc AND e.Seq <= b.Seq)
-                    ORDER BY e.Qpc DESC, e.Seq DESC LIMIT 1) AS CompNodeSeq
-            FROM Bindings b),
+            SELECT b.*, l.PeerSeq, l.CompNodeSeq FROM Bindings b LEFT JOIN Latest l ON l.BindingSeq = b.Seq),
         Comp AS (
             SELECT l.*,
                 (SELECT {ExactField} FROM Events e JOIN Positions p ON p.TypeId = e.TypeId, json_each(e.Payload) f
@@ -874,7 +894,7 @@ internal static class SessionSchema
             CASE WHEN b.CompNode IS NOT NULL THEN printf('0x%016x', b.CompNode) END AS CompNodeId, b.CompNodeSeq,
             b.VisualObjectId, CASE WHEN b.Visual IS NOT NULL THEN printf('0x%016x', b.Visual) END AS VisualId,
             vo.Type AS VisualType, CASE b.Role WHEN 0 THEN 'Brush' WHEN 1 THEN 'Mask' ELSE CAST(b.Role AS TEXT) END AS Role,
-            printf('0x%016x', b.Surface) AS SurfaceId, i.Seq AS SurfaceInitSeq, b.Lazy AS SurfaceInitAfterBinding,
+            printf('0x%016x', b.Surface) AS SurfaceId, i.Seq AS SurfaceInitSeq, b.LateInit AS SurfaceInitAfterBinding,
             CASE WHEN i.Native IS NOT NULL THEN printf('0x%016x', i.Native) END AS NativeSurfaceId,
             i.Width AS SurfaceWidth, i.Height AS SurfaceHeight, i.Format AS SurfaceFormat, i.IsVirtual AS SurfaceIsVirtual,
             i.RequestAtlas AS SurfaceRequestsAtlas, s.LostByEtw, s.DroppedByProfiler, s.CompleteFromSeq
@@ -1022,24 +1042,27 @@ internal static class SessionSchema
                     'Bindings', COUNT(DISTINCT BindingSeq)) AS Element
             FROM Links WHERE ElementObjectId IS NOT NULL
             GROUP BY TextureGraphicsObjectId, TextureHandle, ElementObjectId),
-        Elements AS (
+        Elements AS MATERIALIZED (
             SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS ElementCount,
                 json_group_array(json(Element)) AS Elements
             FROM PerElement GROUP BY TextureGraphicsObjectId, TextureHandle),
-        Memory AS (
+        Memory AS MATERIALIZED (
             SELECT TextureGraphicsObjectId, TextureHandle, COUNT(*) AS AllocationCount, SUM(AllocationBytes) AS AllocationBytes
             FROM (SELECT DISTINCT TextureGraphicsObjectId, TextureHandle, AdapterAllocationId, AllocationBytes
                 FROM Links WHERE AdapterAllocationId IS NOT NULL)
-            GROUP BY TextureGraphicsObjectId, TextureHandle)
-        SELECT l.TextureHandle, l.TextureGraphicsObjectId, group_concat(DISTINCT l.TextureResolution) AS TextureResolution,
-            MAX(l.Width) AS Width, MAX(l.Height) AS Height, MAX(l.Format) AS Format,
-            COALESCE(e.ElementCount, 0) AS ElementCount, COUNT(DISTINCT l.SurfaceId) AS SurfaceCount,
-            COUNT(DISTINCT l.BindingSeq) AS BindingCount, COUNT(DISTINCT l.ObservationSeq) AS ObservationCount,
-            MIN(l.ObservationMs) AS FirstObservationMs, MAX(l.ObservationMs) AS LastObservationMs,
-            m.AllocationCount, m.AllocationBytes, COALESCE(e.Elements, json_array()) AS Elements
-        FROM Links l
-        LEFT JOIN Elements e ON e.TextureGraphicsObjectId IS l.TextureGraphicsObjectId AND e.TextureHandle IS l.TextureHandle
-        LEFT JOIN Memory m ON m.TextureGraphicsObjectId IS l.TextureGraphicsObjectId AND m.TextureHandle IS l.TextureHandle
-        GROUP BY l.TextureGraphicsObjectId, l.TextureHandle
+            GROUP BY TextureGraphicsObjectId, TextureHandle),
+        Textures AS (
+            SELECT TextureGraphicsObjectId, TextureHandle, group_concat(DISTINCT TextureResolution) AS TextureResolution,
+                MAX(Width) AS Width, MAX(Height) AS Height, MAX(Format) AS Format, COUNT(DISTINCT SurfaceId) AS SurfaceCount,
+                COUNT(DISTINCT BindingSeq) AS BindingCount, COUNT(DISTINCT ObservationSeq) AS ObservationCount,
+                MIN(ObservationMs) AS FirstObservationMs, MAX(ObservationMs) AS LastObservationMs
+            FROM Links GROUP BY TextureGraphicsObjectId, TextureHandle)
+        SELECT t.TextureHandle, t.TextureGraphicsObjectId, t.TextureResolution, t.Width, t.Height, t.Format,
+            COALESCE(e.ElementCount, 0) AS ElementCount, t.SurfaceCount, t.BindingCount, t.ObservationCount,
+            t.FirstObservationMs, t.LastObservationMs, m.AllocationCount, m.AllocationBytes,
+            COALESCE(e.Elements, json_array()) AS Elements
+        FROM Textures t
+        LEFT JOIN Elements e ON e.TextureGraphicsObjectId IS t.TextureGraphicsObjectId AND e.TextureHandle IS t.TextureHandle
+        LEFT JOIN Memory m ON m.TextureGraphicsObjectId IS t.TextureGraphicsObjectId AND m.TextureHandle IS t.TextureHandle
         """;
 }

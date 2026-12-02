@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Storage;
 using WinUIProfiler.Mcp.Tools;
 using static WinUIProfiler.Tests.Mcp.SessionFixtures;
 using static WinUIProfiler.Tests.Mcp.ToolResults;
@@ -40,6 +41,7 @@ internal static class GpuToolTests
         new("gpu.filters", Filters),
         new("gpu.arguments", Arguments),
         new("gpu.empty", Empty),
+        new("gpu.uncertain", Uncertain),
     ];
 
     private static void Views(McpTestContext context)
@@ -136,6 +138,33 @@ internal static class GpuToolTests
         var none = SessionToolTests.Analysis(Run(() => SessionTools.Sessions(sessionPath: frames)), "gpu");
         Expect.True(!none.Bool("available"), "A session without visuals doesn't offer the gpu tool.");
         Expect.Equal(GpuTools.NoBindings, none.Text("why"), "Why a session without visuals doesn't offer the gpu tool");
+    }
+
+    // A surface first initialized after a binding names it: its late initialization in a recording from the process's
+    // start, and unknown in one connected to a running process, where the init can be a new surface reusing the pointer.
+    private static void Uncertain(McpTestContext context)
+    {
+        FixtureEvent[] events =
+        [
+            Binding(1.0, 0x6000, 0x7000, 0x5000),
+            Surface(2.0, 0x5000),
+            Update(3.0, 0x5000, 0x1000),
+            Binding(4.0, 0x6000, 0x7000, 0x5000),
+        ];
+        var connected = Write(Path.Combine(context.TempDirectory, "connected.sqlite"), events,
+            coverage: SessionCoverage.Connection);
+        var uncertain = Run(() => GpuTools.Gpu(view: "ElementSurfaces", sessionPath: connected));
+        var rows = uncertain.Items("rows");
+        Expect.Equal(2, rows.Count, "Bindings of a recording connected to a running process");
+        Expect.True(rows[0].IsNull("SurfaceInitAfterBinding"), "Whether a surface initialized after its binding was late is unknown.");
+        HasNote(uncertain, "SurfaceInitAfterBinding null");
+        LacksNote(uncertain, "SurfaceInitAfterBinding 1");
+
+        var started = Write(Path.Combine(context.TempDirectory, "started.sqlite"), events);
+        var late = Run(() => GpuTools.Gpu(view: "ElementSurfaces", sessionPath: started));
+        Expect.Equal(1L, late.Items("rows")[0].Long("SurfaceInitAfterBinding"), "A surface initialized after its binding");
+        HasNote(late, "SurfaceInitAfterBinding 1");
+        LacksNote(late, "SurfaceInitAfterBinding null");
     }
 
     private static string Join(IReadOnlyList<JsonElement> rows, string name) =>

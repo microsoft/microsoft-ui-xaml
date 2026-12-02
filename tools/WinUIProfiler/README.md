@@ -981,7 +981,12 @@ time. The views read the stored events, so they add no work to recording.
 - `SurfaceInitSeq` is the surface's `DCompSurfaceInit`. Another
   `DCompSurfaceInit` of the same pointer is a new surface, except a pointer's
   first one after a binding named it, which is that surface's late
-  initialization (`SurfaceInitAfterBinding`).
+  initialization (`SurfaceInitAfterBinding` 1) when the recording has the
+  process's whole history: `Coverage` `ProcessStart`, or a recorded trace with
+  the kernel's process start event, not trimmed and with no lost events.
+  Otherwise it can be a new surface reusing the pointer of one the recording
+  never saw initialized, so it ends the binding like any other
+  (`SurfaceReused`), and `SurfaceInitAfterBinding` is null.
 - `ObservationTiming` is `DuringBinding`, or `BeforeBinding` for the
   surface's last update before the binding: the content it then showed.
 - `TextureResolution` is `ObservedLifetime` when exactly one recorded
@@ -1037,8 +1042,10 @@ them first: take their `CREATE VIEW` statements from a newer recording's
 `sqlite_master`, and run them in the order `ElementSurfaces`,
 `ElementTextures`, `TextureElements`, as `CREATE TEMP VIEW`, which
 `sqlite3 -readonly` allows. On a file whose `EventTypes` has no `Launcher`
-column, replace `NOT t.Launcher` with `NOT 0`. `SessionFile.EnsureGpuViews`
-(`Storage\SessionFile.Gpu.cs`) does both. `ElementTextures` and
+column, replace `NOT t.Launcher` with `NOT 0`, and on one whose `SessionInfo`
+has no `ProcessStartQpc` column, replace `s.ProcessStartQpc` with `NULL`.
+`SessionFile.EnsureGpuViews` (`Storage\SessionFile.Gpu.cs`) does all of this.
+`ElementTextures` and
 `TextureElements` need the `GraphicsObjects` and `GraphicsLinks` tables; a
 file without them has only `ElementSurfaces`. The focused checks run with
 `--gpu-tests`:

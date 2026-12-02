@@ -195,6 +195,15 @@ internal static class GpuTools
                 "DCompSurfaceInit, so the init's size and format came after the binding started.");
         }
 
+        if (rows.Any(row => row.TryGetValue("SurfaceInitAfterBinding", out var lateInit) && lateInit is null))
+        {
+            notes.Add("SurfaceInitAfterBinding null: the recording doesn't have the process's whole history (it connected " +
+                "to a running process, is a trace without the process's start, was trimmed or lost events), so the " +
+                "surface's first DCompSurfaceInit, after the binding started, may be the surface's late initialization or " +
+                "a new surface reusing its pointer. The binding isn't linked to that init or the textures drawn after it, " +
+                "and the init ends the binding (SurfaceReused) unless it had already ended.");
+        }
+
         if (rows.Any(row => row.GetValueOrDefault("TextureResolution") is string resolution && resolution != "ObservedLifetime"))
         {
             notes.Add("TextureResolution AddressOnly or AmbiguousLifetime: no single recorded Direct3D11 lifetime held " +

@@ -112,6 +112,7 @@ public static partial class SessionFile
     {
         var created = new List<string>();
         bool? launcher = null;
+        bool? processStart = null;
         foreach (var (name, sql) in SessionSchema.GpuViews)
         {
             if (HasView(connection, null, name) ||
@@ -120,10 +121,13 @@ public static partial class SessionFile
                 continue;
             }
 
-            // Files written before EventTypes.Launcher was added have no launcher events.
+            // Files written before EventTypes.Launcher was added have no launcher events, and those written before
+            // SessionInfo.ProcessStartQpc was added have no recorded trace's process start.
             launcher ??= HasColumn(connection, null, "EventTypes", "Launcher");
+            processStart ??= HasColumn(connection, null, "SessionInfo", "ProcessStartQpc");
             var text = "CREATE TEMP VIEW" + sql["CREATE VIEW".Length..];
-            Sql.Execute(connection, launcher.Value ? text : text.Replace("NOT t.Launcher", "NOT 0", StringComparison.Ordinal));
+            text = launcher.Value ? text : text.Replace("NOT t.Launcher", "NOT 0", StringComparison.Ordinal);
+            Sql.Execute(connection, processStart.Value ? text : text.Replace("s.ProcessStartQpc", "NULL", StringComparison.Ordinal));
             created.Add(name);
         }
 
