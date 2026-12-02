@@ -16,6 +16,7 @@
 #include <generic\RangeBaseTests.h>
 
 #include <ControlHelper.h>
+#include <TreeHelper.h>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -284,6 +285,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationPropertyChangedEventHandler->RemoveEventHandler();
         });
 #endif
+    }
+
+    void SliderAutomationIntegrationTests::VerifyValuePropertyChangedEventReportsEverySeekOnMTC()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::MediaPlayerElement^ mediaPlayerElement = nullptr;
+        xaml_controls::Slider^ slider = nullptr;
+
+        auto valuePropertyChangedEvent = std::make_shared<Event>();
+        wrl::ComPtr<AutomationClient::AutomationPropertyChangedHandler<1>> spAutomationPropertyChangedEventHandler;
+
+        // The seek slider's automation name is localized, so the test finds it by an AutomationId it assigns.
+        Automation::AutomationClient::UIAElementInfo uiaInfo = {};
+        uiaInfo.m_AutomationID = L"SeekBurstTestProgressSlider";
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 400));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <MediaPlayerElement x:Name="mediaPlayerElement" AreTransportControlsEnabled="True" />
+                    </Grid>)"));
+
+            mediaPlayerElement = safe_cast<xaml_controls::MediaPlayerElement^>(rootPanel->FindName(L"mediaPlayerElement"));
+            VERIFY_IS_NOT_NULL(mediaPlayerElement->TransportControls);
+
+            // Keep the control panel shown, so the seek slider stays in the automation tree for the whole test.
+            mediaPlayerElement->TransportControls->ShowAndHideAutomatically = false;
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The transport controls' seek slider is visible and has no media position to report.");
+            slider = dynamic_cast<xaml_controls::Slider^>(TreeHelper::GetVisualChildByName(mediaPlayerElement, L"ProgressSlider"));
+            VERIFY_IS_NOT_NULL(slider);
+            if (slider)
+            {
+                VERIFY_IS_TRUE(slider->Visibility == xaml::Visibility::Visible);
+                VERIFY_ARE_EQUAL(0.0, slider->Value);
+                xaml_automation::AutomationProperties::SetAutomationId(slider, ref new Platform::String(uiaInfo.m_AutomationID));
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (!slider)
+        {
+            return;
+        }
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            const std::array<PROPERTYID, 1> propertyIds = { UIA_RangeValueValuePropertyId };
+            auto spAutomationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfoId(uiaInfo);
+            spAutomationPropertyChangedEventHandler.Attach(new AutomationClient::AutomationPropertyChangedHandler<1>(spAutomationClientManager, valuePropertyChangedEvent, TreeScope_Subtree, propertyIds));
+            spAutomationPropertyChangedEventHandler->AttachEventHandler();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The transport controls throttle their seek slider's RangeValue.Value notifications only for the position updates
+        // they make while media plays. A change of the slider's Value is a seek, and screen readers must hear every seek, so
+        // each change of a quick burst is reported, as for a plain Slider (VerifyValuePropertyChangedEventIsRaisedMultipleTimes).
+        // As in that test, an in-proc UIA client on a background thread receives each notification twice.
+        constexpr int ChangeCount = 20;
+        const int expectedNotificationCount =
+            UIAutomationHelper::DoesInProcClientRunOnBackgroundThread() ? ChangeCount * 2 : ChangeCount;
+
+        valuePropertyChangedEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < ChangeCount; i++)
+            {
+                slider->Value = i + 1;
+            }
+            VERIFY_ARE_EQUAL(static_cast<double>(ChangeCount), slider->Value);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        valuePropertyChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Give the remaining notifications time to arrive before counting.
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_ARE_EQUAL(expectedNotificationCount, valuePropertyChangedEvent->TimesFired());
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            spAutomationPropertyChangedEventHandler->RemoveEventHandler();
+        });
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
