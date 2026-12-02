@@ -70,7 +70,7 @@ stages:
     timeoutInMinutes: 30
     variables:
       ob_outputDirectory: '$(Build.ArtifactStagingDirectory)\treeview-perf-results'
-      ob_artifactBaseName: TreeViewPerfResults_amd64fre
+      ob_artifactBaseName: 'TreeViewPerfResults_amd64fre_attempt$(System.JobAttempt)'
     steps:
     - checkout: none
     - task: PowerShell@2
