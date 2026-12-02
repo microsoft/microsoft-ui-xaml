@@ -737,6 +737,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Filter handler that clears Source during CollectionViewSource.Refresh, while nothing else holds View, ends the refresh safely with no View.")]
+        public void VerifyFilterHandlerClearingSourceDuringRefresh()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                var isArmed = false;
+                cvs.Filter += (sender, args) =>
+                {
+                    if (isArmed)
+                    {
+                        isArmed = false;
+                        cvs.Source = null;
+                    }
+                };
+                isArmed = true;
+                cvs.Refresh();
+                Verify.IsFalse(isArmed, "Precondition: the handler cleared Source.");
+                Verify.IsNull(cvs.View);
+            });
+        }
+
         // Runs ChildRead when Child is read.
         private sealed class ChildReadingRow : INotifyPropertyChanged
         {

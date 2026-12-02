@@ -734,9 +734,9 @@ _Check_return_ HRESULT CollectionViewSource::put_CustomSortImpl(_In_opt_ xaml_da
 {
     UINT sortCount = 0;
 
-    if (m_tpShapingView)
+    if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->put_CustomSort(pValue));
+        IFC_RETURN(AsShapingView(spView.Get())->put_CustomSort(pValue));
         return S_OK;
     }
 
@@ -791,9 +791,9 @@ _Check_return_ HRESULT CollectionViewSource::OnCultureChanged(_In_ const Propert
         return S_OK;
     }
 
-    if (m_tpShapingView)
+    if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->put_Culture(culture.Get()));
+        IFC_RETURN(AsShapingView(spView.Get())->put_Culture(culture.Get()));
     }
     return S_OK;
 }
@@ -853,13 +853,13 @@ _Check_return_ HRESULT CollectionViewSource::EnsureLiveShapingProperties()
 
 _Check_return_ HRESULT CollectionViewSource::ApplyLiveShapingToView()
 {
-    if (m_tpShapingView)
+    if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
         bool isLiveSorting = false;
         bool isLiveFiltering = false;
         bool isLiveGrouping = false;
         IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->ApplyLiveShaping(isLiveSorting, isLiveFiltering, isLiveGrouping,
+        IFC_RETURN(AsShapingView(spView.Get())->ApplyLiveShaping(isLiveSorting, isLiveFiltering, isLiveGrouping,
             m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get()));
     }
 
@@ -1017,9 +1017,10 @@ _Check_return_ HRESULT CollectionViewSource::OnSortDescriptionsChanged()
 
 _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
 {
-    if (m_tpShapingView)
+    // Held here and in the other forwards to View: they run app code (a Filter) that can clear Source, which releases it.
+    if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->Refresh());
+        IFC_RETURN(AsShapingView(spView.Get())->Refresh());
     }
 
     return S_OK;
@@ -1079,9 +1080,9 @@ _Check_return_ HRESULT CollectionViewSource::OnShapingDescriptionsChanged()
         return S_OK;
     }
 
-    if (m_tpShapingView)
+    if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->OnShapingRulesChanged());
+        IFC_RETURN(AsShapingView(spView.Get())->OnShapingRulesChanged());
         return S_OK;
     }
 
