@@ -145,6 +145,30 @@ extends:
 
               Write-Host "GitHub PR context validation completed."
 
+        - ${{ if eq(parameters.runFullValidation, true) }}:
+          - task: UseDotNet@2
+            displayName: Install performance tool SDK for restore validation
+            inputs:
+              packageType: sdk
+              version: 10.0.403
+          - task: PowerShell@2
+            displayName: Verify performance reader dependencies from a clean cache
+            inputs:
+              pwsh: true
+              targetType: inline
+              script: |
+                Push-Location '$(Build.SourcesDirectory)\tools\WinUIProfiler'
+                try {
+                  & dotnet restore '$(Build.SourcesDirectory)\test\performance\Reader\TreeViewPerf.TraceReader.csproj' `
+                    --configfile '$(Build.SourcesDirectory)\tools\WinUIProfiler\NuGet.Config' `
+                    --packages '$(Agent.TempDirectory)\performance-restore-probe' --no-cache
+                  if ($LASTEXITCODE -ne 0) { throw 'Performance reader dependency restore failed.' }
+                } finally {
+                  Pop-Location
+                }
+            env:
+              DOTNET_CLI_HOME: '$(Agent.TempDirectory)\performance-dotnet-home'
+
     - ${{ if eq(parameters.runFullValidation, true) }}:
       - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
         parameters:
