@@ -19,9 +19,17 @@ function Assert-ReaderRejects
     param([string] $Name, [string] $TraceFile, [string] $RunId, [string] $Manifest, [string] $Reason)
 
     $log = Join-Path $negativeDirectory "$Name.log"
-    & $reader --trace $TraceFile --pid $trace.ProcessId --scenario BrowseWorkspace --run-id $RunId `
-        --manifest $Manifest --exit-code 0 --output (Join-Path $negativeDirectory "$Name.json") *> $log
-    if ($LASTEXITCODE -eq 0) { throw "The reader accepted invalid input: $Name" }
+    $previousPreference = $ErrorActionPreference
+    try
+    {
+        # Windows PowerShell turns native stderr into error records; these tests expect rejection.
+        $ErrorActionPreference = 'Continue'
+        & $reader --trace $TraceFile --pid $trace.ProcessId --scenario BrowseWorkspace --run-id $RunId `
+            --manifest $Manifest --exit-code 0 --output (Join-Path $negativeDirectory "$Name.json") *> $log
+        $exitCode = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $previousPreference }
+    if ($exitCode -eq 0) { throw "The reader accepted invalid input: $Name" }
     if ($Reason -and (Get-Content -LiteralPath $log -Raw) -notmatch $Reason)
     {
         throw "The reader rejected $Name for an unexpected reason. See $log."
@@ -38,3 +46,4 @@ Assert-ReaderRejects 'wrong-framework' $tracePath $trace.RunId $wrongManifestPat
 $badTrace = Join-Path $negativeDirectory 'invalid.etl'
 [IO.File]::WriteAllBytes($badTrace, [Text.Encoding]::ASCII.GetBytes('not a Windows ETL recording'))
 Assert-ReaderRejects 'invalid-etl' $badTrace $trace.RunId $manifestPath ''
+exit 0

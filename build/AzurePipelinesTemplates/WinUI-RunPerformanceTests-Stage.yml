@@ -73,6 +73,11 @@ stages:
       ob_artifactBaseName: TreeViewPerfResults_amd64fre
     steps:
     - checkout: none
+    - task: PowerShell@2
+      displayName: Prepare performance output directory
+      inputs:
+        targetType: inline
+        script: New-Item -ItemType Directory -Force -Path '$(ob_outputDirectory)' | Out-Null
     - template: WinUI-DownloadPipelineArtifacts-Steps.yml
       parameters:
         artifactName: TreeViewPerfPayload_amd64fre
@@ -108,3 +113,9 @@ stages:
         testRunTitle: TreeView performance capture x64fre
         failTaskOnFailedTests: true
         failTaskOnMissingResultsFile: true
+    - task: PublishPipelineArtifact@1
+      displayName: Publish ETLs and decoded performance results
+      condition: always()
+      inputs:
+        targetPath: '$(ob_outputDirectory)'
+        artifact: 'TreeViewPerfResults_amd64fre_attempt$(System.JobAttempt)'
