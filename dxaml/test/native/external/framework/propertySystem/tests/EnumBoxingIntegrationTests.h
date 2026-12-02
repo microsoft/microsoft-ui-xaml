@@ -56,6 +56,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(EqualEnumBoxStoredOnObjectPropertyDoesNotRaiseChangedCallback)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that storing on an Object-typed attached property an enum box equal to the stored one (converted from the member's decimal value instead of its name) does not invoke the property's PropertyMetadata changed callback, while storing a different member of the same enum invokes it once.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EnumBoxesOfEveryTableTypeCompareByValueOnObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates, for every enum type of the conversion tables except the input-validation types, that storing on an Object-typed attached property a second box of the stored member does not invoke the PropertyMetadata changed callback, while storing the last member and then the first member again invokes it once each.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

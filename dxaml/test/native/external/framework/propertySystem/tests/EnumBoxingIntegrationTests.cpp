@@ -269,6 +269,58 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL(0u, failedTypes);
             });
         }
+
+        // Stores the first member, a second box converted from the same member name, the last member and the first
+        // member again on 'property' of a fresh holder. The changed callback must run for the three value changes only.
+        void VerifyEnumValueEquality(const EnumCase& enumCase, xaml::DependencyProperty^ property, const std::shared_ptr<int>& changes)
+        {
+            LOG_OUTPUT(L"Enum type %s: %u, %u, %u, %u", enumCase.typeName,
+                enumCase.firstValue, enumCase.firstValue, enumCase.lastValue, enumCase.firstValue);
+
+            auto first = ConvertToEnum(enumCase.typeName, enumCase.firstMember);
+            auto equalToFirst = ConvertToEnum(enumCase.typeName, enumCase.firstMember);
+            auto last = ConvertToEnum(enumCase.typeName, enumCase.lastMember);
+            VerifyBoxIsEnumValue(equalToFirst, enumCase, enumCase.firstValue);
+            LOG_OUTPUT(L"  the two first-member boxes are %s", IsSameInstance(first, equalToFirst) ? L"the same instance" : L"distinct instances");
+
+            auto holder = ref new xaml_controls::Border();
+            *changes = 0;
+
+            holder->SetValue(property, first);
+            VERIFY_ARE_EQUAL(1, *changes);
+
+            holder->SetValue(property, equalToFirst);
+            VERIFY_ARE_EQUAL(1, *changes);
+            VerifyBoxIsEnumValue(holder->GetValue(property), enumCase, enumCase.firstValue);
+
+            holder->SetValue(property, last);
+            VERIFY_ARE_EQUAL(2, *changes);
+            VerifyBoxIsEnumValue(holder->GetValue(property), enumCase, enumCase.lastValue);
+
+            holder->SetValue(property, first);
+            VERIFY_ARE_EQUAL(3, *changes);
+            VerifyBoxIsEnumValue(holder->GetValue(property), enumCase, enumCase.firstValue);
+        }
+
+        // Runs VerifyEnumValueEquality for every case; a type whose conversion or store throws is logged and counted.
+        template <size_t N>
+        void VerifyEnumEqualityTable(const EnumCase (&cases)[N], xaml::DependencyProperty^ property, const std::shared_ptr<int>& changes,
+            UINT& checkedTypes, UINT& failedTypes)
+        {
+            for (const auto& enumCase : cases)
+            {
+                ++checkedTypes;
+                try
+                {
+                    VerifyEnumValueEquality(enumCase, property, changes);
+                }
+                catch (Platform::Exception^ e)
+                {
+                    ++failedTypes;
+                    LOG_OUTPUT(L"  FAILED: %s threw HRESULT 0x%08x", enumCase.typeName, static_cast<unsigned int>(e->HResult));
+                }
+            }
+        }
     }
 
     bool EnumBoxingIntegrationTests::ClassSetup()
@@ -564,6 +616,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     VERIFY_FAIL(L"Storing enum boxes on an Object-typed property must succeed.");
                 }
             }
+        });
+    }
+
+    void EnumBoxingIntegrationTests::EnumBoxesOfEveryTableTypeCompareByValueOnObjectProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            auto changes = std::make_shared<int>(0);
+            auto metadata = ref new xaml::PropertyMetadata(nullptr, ref new xaml::PropertyChangedCallback(
+                [changes](xaml::DependencyObject^, xaml::DependencyPropertyChangedEventArgs^)
+                {
+                    ++(*changes);
+                }));
+            auto property = xaml::DependencyProperty::RegisterAttached(
+                L"EnumBoxingIntegrationTests_ValueEquality", Platform::Object::typeid, xaml_controls::Border::typeid, metadata);
+
+            UINT checkedTypes = 0;
+            UINT failedTypes = 0;
+            VerifyEnumEqualityTable(c_automationEnums, property, changes, checkedTypes, failedTypes);
+            VerifyEnumEqualityTable(c_controlsEnums, property, changes, checkedTypes, failedTypes);
+            VerifyEnumEqualityTable(c_mediaAndAnimationEnums, property, changes, checkedTypes, failedTypes);
+            VerifyEnumEqualityTable(c_coreInputAndPlatformEnums, property, changes, checkedTypes, failedTypes);
+            // The input-validation enum types are left out: comparing two of their boxes fails with E_NOINTERFACE,
+            // because the known-type IID table has no IReference IID for them (c_aTypeUUIDs in StaticMetadata.g.cpp).
+            const EnumCase panelScrollingDirection[] =
+            {
+                FindEnumCase(c_privateFeatureEnums, L"Microsoft.UI.Xaml.Controls.PanelScrollingDirection")
+            };
+            VerifyEnumEqualityTable(panelScrollingDirection, property, changes, checkedTypes, failedTypes);
+
+            LOG_OUTPUT(L"%u of %u enum types threw.", failedTypes, checkedTypes);
+            VERIFY_ARE_EQUAL(0u, failedTypes);
         });
     }
 
