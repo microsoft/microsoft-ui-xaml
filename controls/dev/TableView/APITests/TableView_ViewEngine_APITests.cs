@@ -590,6 +590,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a source whose item read refreshes the view while a source change is applied leaves each item once, in sorted order: the refresh runs after the change.")]
+        public void VerifySourceReadThatRefreshesDuringChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var isGrouped in new[] { false, true })
+                {
+                    var rows = new ReadNotifyingRows(MakeEngineRows());
+                    var cvs = new CollectionViewSource { Source = rows };
+                    cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                    if (isGrouped)
+                    {
+                        cvs.GroupDescriptions.Add(new PropertyGroupDescription("Team"));
+                    }
+                    var view = cvs.View;
+                    var isRefreshed = false;
+                    rows.Read = () =>
+                    {
+                        if (!isRefreshed)
+                        {
+                            isRefreshed = true;
+                            ((ICollectionViewShaping)view).Refresh();
+                        }
+                    };
+                    rows.Add(new EngineRow(6, "Zed", 25, "X"));
+                    rows.Read = null;
+                    Verify.IsTrue(isRefreshed, "The view read the added item.");
+
+                    var fresh = new CollectionViewSource { Source = rows.ToList() };
+                    fresh.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                    if (isGrouped)
+                    {
+                        fresh.GroupDescriptions.Add(new PropertyGroupDescription("Team"));
+                    }
+                    Verify.AreEqual(Describe(fresh.View), Describe(view), $"Grouped {isGrouped}: each item once, in order.");
+                }
+            });
+        }
+
+        // Runs Read when the view reads an item through IList (IBindableVector.GetAt).
+        private sealed class ReadNotifyingRows : ObservableCollection<EngineRow>, global::System.Collections.IList
+        {
+            public ReadNotifyingRows(IEnumerable<EngineRow> rows) : base(rows) { }
+
+            public Action Read { get; set; }
+
+            object global::System.Collections.IList.this[int index]
+            {
+                get
+                {
+                    Read?.Invoke();
+                    return this[index];
+                }
+                set => this[index] = (EngineRow)value;
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Reset handler that moves the currency to an item (MoveCurrentTo) is respected, as in WPF, while one that moves it before the first item (a synchronized Selector clearing) gets the followed item back.")]
         public void VerifyResetHandlerCurrencyMoveSticks()
         {

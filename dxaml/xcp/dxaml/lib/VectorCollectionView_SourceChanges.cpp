@@ -105,7 +105,11 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
 
     *pIsApplied = false;
 
-    IFC_RETURN(m_tpSourceList->get_Size(&sourceSize));
+    // The source is app code too (a getter may call Refresh), so its reads are inside a BusyScope like the others.
+    {
+        BusyScope busy(m_shapeBusyDepth);
+        IFC_RETURN(m_tpSourceList->get_Size(&sourceSize));
+    }
     if (change != wfc::CollectionChange_ItemInserted && change != wfc::CollectionChange_ItemRemoved && change != wfc::CollectionChange_ItemChanged)
     {
         return S_OK;
@@ -153,14 +157,13 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
     SortKeys keys;
     if (change != wfc::CollectionChange_ItemRemoved)
     {
-        IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
-
         {
             BusyScope busy(m_shapeBusyDepth);
             hr = [&]() -> HRESULT
             {
                 bool isAccepted = true;
 
+                IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
                 ShapingFilterEvents filterEvents;
                 IFC_RETURN(GetFilterEvents(&filterEvents));
                 IFC_RETURN(PassesFilter(spItem.Get(), filterEvents, &isAccepted));
@@ -280,14 +283,13 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
     bool isInMultipleGroups = false;
     if (change != wfc::CollectionChange_ItemRemoved)
     {
-        IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
-
         {
             BusyScope busy(m_shapeBusyDepth);
             hr = [&]() -> HRESULT
             {
                 bool isAccepted = true;
                 std::vector<ctl::ComPtr<IInspectable>> names;
+                IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
                 ShapingFilterEvents filterEvents;
                 IFC_RETURN(GetFilterEvents(&filterEvents));
                 IFC_RETURN(PassesFilter(spItem.Get(), filterEvents, &isAccepted));
@@ -373,6 +375,7 @@ _Check_return_ HRESULT VectorCollectionView::CheckGroupOrderAfterChange(_Inout_ 
     if (*pIsApplied && m_isGrouping && pRoot && pRoot->HasVariableGroupOrder())
     {
         bool isValid = true;
+        BusyScope busy(m_shapeBusyDepth);
         IFC_RETURN(pRoot->IsGroupOrderValid(pRoot, 0, &isValid));
         *pIsApplied = isValid;
     }

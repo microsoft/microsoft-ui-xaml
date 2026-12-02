@@ -1595,7 +1595,10 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         if (flags != 0)
         {
             ctl::ComPtr<IInspectable> spItem;
-            hr = m_tpSourceList->GetAt(i, spItem.ReleaseAndGetAddressOf());
+            {
+                BusyScope busy(m_shapeBusyDepth);
+                hr = m_tpSourceList->GetAt(i, spItem.ReleaseAndGetAddressOf());
+            }
             if (SUCCEEDED(hr))
             {
                 hr = m_isGrouping ? restoreGrouped(i, flags, spItem.Get()) : restoreFlat(i, flags, spItem.Get());
