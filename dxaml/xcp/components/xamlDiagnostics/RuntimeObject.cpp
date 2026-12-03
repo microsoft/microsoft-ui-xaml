@@ -122,16 +122,10 @@ namespace Diagnostics
         return !m_parent.expired();
     }
 
-    std::shared_ptr<RuntimeObject> RuntimeObject::GetXamlRoot() const
+    bool RuntimeObject::TryGetXamlRoot(std::shared_ptr<RuntimeObject>& xamlRoot) const
     {
-        std::shared_ptr<RuntimeObject> xamlRoot;
-        if (m_xamlRoot == nullptr)
-        {
-            // Caller issue, should only be invoked for DesktopWindowXamlSource objects
-            XAML_FAIL_FAST();
-        }
-
-        return m_xamlRoot;
+        xamlRoot = m_xamlRoot;
+        return xamlRoot != nullptr;
     }
 
     void RuntimeObject::SetXamlRoot(std::shared_ptr<RuntimeObject> xamlRoot)

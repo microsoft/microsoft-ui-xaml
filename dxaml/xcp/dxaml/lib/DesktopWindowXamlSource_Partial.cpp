@@ -92,6 +92,7 @@ DesktopWindowXamlSource::DesktopWindowXamlSource()
 
 DesktopWindowXamlSource::~DesktopWindowXamlSource()
 {
+    m_inDestructor = true;
     VERIFYHR(Close());
 }
 
@@ -414,6 +415,15 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
     {
         IFCFAILFAST(m_xamlIsland->Close());
         m_xamlIsland = nullptr;
+    }
+
+    // Initialize reported this DesktopWindowXamlSource to XamlDiagnostics as a root. Remove it so the
+    // diagnostics cache doesn't keep the closed source alive, and so the tool gets the matching Remove.
+    // Skip this from the destructor: the cache holds a strong ref, so a source being destroyed isn't
+    // cached, and the signal would QI this object after its last release.
+    if (auto interop = !m_inDestructor ? Diagnostics::GetDiagnosticsInterop(false) : nullptr)
+    {
+        interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Remove);
     }
 
     // Dispose of the content bridge

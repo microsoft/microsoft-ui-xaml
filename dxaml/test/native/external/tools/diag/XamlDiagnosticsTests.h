@@ -426,6 +426,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             BEGIN_TEST_METHOD(ModifyMediaPlayerElementSource)
                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CloseWindowCreatedBeforeXamlRootCallbackAdvised)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify closing a Window that was created before an IVisualTreeServiceCallback3 callback was advised doesn't crash. (GitHub issue 10587)")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CloseWindowCreatedAfterXamlRootCallbackAdvised)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify closing a Window that was created after an IVisualTreeServiceCallback3 callback was advised sends exactly one XamlRoot Remove. (GitHub issue 10587)")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
             
         private:
             HRESULT DrawUI(Grid^ pGrid);

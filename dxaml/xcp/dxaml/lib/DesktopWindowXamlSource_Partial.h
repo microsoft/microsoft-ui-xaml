@@ -87,6 +87,7 @@ namespace DirectUI
 
         bool m_bClosed = false;
         bool m_initializedCalled = false;
+        bool m_inDestructor = false;
         bool m_bridgeClosed {false};
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
