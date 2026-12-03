@@ -341,6 +341,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             LOG_OUTPUT(L"UniformToFill: the whole element.");
             ResizeAndVerifyCaptionArea(scene, L"Caption area", xaml_media::Stretch::UniformToFill, 640, 300);
+
+            LOG_OUTPUT(L"Two Stretch changes in one UI-thread turn re-add the shown cue twice: it is still drawn once.");
+            RunOnUIThread([&]()
+            {
+                scene.mpe->Stretch = xaml_media::Stretch::Fill;
+                scene.mpe->Stretch = xaml_media::Stretch::UniformToFill;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VerifyRenderedCaption(scene.mpe, L"Caption area", L"after two Stretch changes in one turn", [](xaml_controls::TextBlock^ captionLine)
+            {
+                VERIFY_IS_GREATER_THAN(captionLine->ActualWidth, 0.0, L"The caption line is laid out");
+            });
             RunOnUIThread([&]() { item = nullptr; });
         }
 

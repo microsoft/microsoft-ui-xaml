@@ -6,6 +6,11 @@
 #include "TestCleanupWrapper.h"
 #include "MediaTransportControlsInteractionTests.h"
 #include "MediaTransportControlsTestHelpers.h"
+#include <AutomationClient\AutomationClientManager.h>
+#include <AutomationClient\AutomationClientInitializer.h>
+#include <AutoVariant.h>
+#include <UIAutomation.h>
+#include <wrl/implements.h>
 #include <wil/resource.h>
 #include <algorithm>
 #include <limits>
@@ -40,6 +45,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         namespace
         {
             namespace uia_provider = Microsoft::UI::Xaml::Automation::Provider;
+            namespace AutomationClient = ::Microsoft::UI::Xaml::Tests::Automation::AutomationClient;
+
+            // UI Automation client handler that records the new values of the Name property changes it receives. UIA calls
+            // it on its own threads, so the list is guarded by a lock.
+            class NameChangeRecorder : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IUIAutomationPropertyChangedEventHandler>
+            {
+            public:
+                IFACEMETHODIMP HandlePropertyChangedEvent(_In_opt_ IUIAutomationElement*, PROPERTYID propertyId, VARIANT newValue) override
+                {
+                    if (propertyId == UIA_NamePropertyId && newValue.vt == VT_BSTR && newValue.bstrVal != nullptr)
+                    {
+                        auto lock = m_lock.lock_exclusive();
+                        m_names.emplace_back(newValue.bstrVal);
+                    }
+                    return S_OK;
+                }
+
+                bool Contains(const wchar_t* name)
+                {
+                    auto lock = m_lock.lock_shared();
+                    return std::find(m_names.begin(), m_names.end(), name) != m_names.end();
+                }
+
+            private:
+                wil::srwlock m_lock;
+                std::vector<std::wstring> m_names;
+            };
 
             struct CommandState
             {
@@ -383,6 +415,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"Wide again: every command comes back; commands hidden through the API stay collapsed.");
             SetTransportControlsWidth(scene, chrome, wideWidth);
             verifyAllShown(L"Wide again");
+
+            LOG_OUTPUT(L"Without any DropoutOrder no command can drop: a width that is too narrow leaves every command shown.");
+            RunOnUIThread([&]()
+            {
+                for (unsigned int i = 0; i < commandBar->PrimaryCommands->Size; i++)
+                {
+                    xaml_controls::MediaTransportControlsHelper::SetDropoutOrder(safe_cast<xaml::UIElement^>(commandBar->PrimaryCommands->GetAt(i)), nullptr);
+                }
+            });
+            SetTransportControlsWidth(scene, chrome, slightlyNarrowWidth);
+            verifyAllShown(L"No DropoutOrder, slightly narrow");
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_GREATER_THAN(MeasureNaturalCommandBarWidth(commandBar), scene.mtc->ActualWidth, L"The command bar does not fit, but nothing can drop");
+            });
         }
 
         //------------------------------------------------------------------------
@@ -846,12 +893,156 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]() { VerifyText(L"ControlPanelFadeIn", GetCurrentStateName(scene.mtc, group), L"Panel while the pointer rests on it after the release"); });
 
+            LOG_OUTPUT(L"A press on the zoom button released over another command of the panel: no click, and the panel stays while the pointer rests on that command.");
+            xaml_controls::Button^ playPause = nullptr;
+            auto playPauseClicks = std::make_shared<std::atomic<int>>(0);
+            auto playPauseClickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+            RunOnUIThread([&]()
+            {
+                playPause = FindPart<xaml_controls::Button>(scene.mpe, L"PlayPauseButton");
+                playPauseClickRegistration.Attach(playPause, ref new xaml::RoutedEventHandler([playPauseClicks](Platform::Object^, xaml::RoutedEventArgs^) { ++(*playPauseClicks); }));
+            });
+            pressZoomAndReleaseElsewhere(
+                [&]() { TestServices::InputHelper->MoveMouse(playPause); },
+                [&]() { TestServices::InputHelper->MouseButtonUp(playPause, 0, 0, test_infra::MouseButton::Left); },
+                L"the play/pause button");
+            std::this_thread::sleep_for(std::chrono::milliseconds(5000)); // longer than the panel's hide timeout
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VerifyText(L"ControlPanelFadeIn", GetCurrentStateName(scene.mtc, group), L"Panel while the pointer rests on one of its commands after the release");
+                VERIFY_ARE_EQUAL(0, playPauseClicks->load(), L"Releasing over the play/pause button without pressing it does not click it");
+                VERIFY_ARE_EQUAL(wmpb::MediaPlaybackState::Playing, scene.player->PlaybackSession->PlaybackState, L"Playback continues");
+            });
+
             LOG_OUTPUT(L"A press on the zoom button released over the video: no click, and the panel hides with the pointer resting over the video.");
             pressZoomAndReleaseElsewhere(
                 [&]() { TestServices::InputHelper->MoveMouse(scene.mpe, 0, -100); },
                 [&]() { TestServices::InputHelper->MouseButtonUp(scene.mpe, 0, -100, test_infra::MouseButton::Left); },
                 L"the video");
             WaitForVisualState(scene.mtc, group, L"ControlPanelFadeOut", hideTimeout);
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: disengaging the seek bar ends scrubbing
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::LeavingSeekBarFocusEngagementEndsScrubbing()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.player->IsLoopingEnabled = true;
+                s.mtc->ShowAndHideAutomatically = false;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+            PlayAndWait(scene);
+
+            xaml_controls::Slider^ seekBar = nullptr;
+            RunOnUIThread([&]()
+            {
+                seekBar = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                VERIFY_IS_TRUE(seekBar->IsFocusEngagementEnabled, L"Precondition: the seek bar of the default template supports focus engagement");
+                VERIFY_ARE_EQUAL(1.0, scene.player->PlaybackSession->PlaybackRate, L"Precondition: normal playback rate");
+                VERIFY_IS_TRUE(seekBar->Focus(xaml::FocusState::Keyboard), L"Precondition: the seek bar takes keyboard focus");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto disengaged = std::make_shared<Event>();
+            auto disengagedRegistration = CreateSafeEventRegistration(xaml_controls::Control, FocusDisengaged);
+            RunOnUIThread([&]()
+            {
+                disengagedRegistration.Attach(seekBar, ref new wf::TypedEventHandler<xaml_controls::Control^, xaml_controls::FocusDisengagedEventArgs^>(
+                    [disengaged](xaml_controls::Control^, xaml_controls::FocusDisengagedEventArgs^) { disengaged->Set(); }));
+                seekBar->IsFocusEngaged = true;
+                VERIFY_IS_TRUE(seekBar->IsFocusEngaged, L"The focused seek bar is engaged");
+
+                LOG_OUTPUT(L"Moving the engaged seek bar forward by a tenth of its range.");
+                seekBar->Value = (std::min)(seekBar->Maximum, seekBar->Value + (seekBar->Maximum - seekBar->Minimum) / 10);
+            });
+            auto player = scene.player;
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; }, L"scrubbing to run at playback rate 0");
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(seekBar->IsFocusEngaged, L"The seek bar is still engaged while scrubbing"); });
+
+            LOG_OUTPUT(L"Disengaging the seek bar.");
+            RunOnUIThread([&]() { seekBar->RemoveFocusEngagement(); });
+            disengaged->WaitFor(c_eventTimeout);
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; }, L"the playback rate before scrubbing to be restored");
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_FALSE(seekBar->IsFocusEngaged, L"The seek bar is no longer engaged");
+                VERIFY_ARE_EQUAL(wmpb::MediaPlaybackState::Playing, scene.player->PlaybackSession->PlaybackState, L"Playback continues after scrubbing");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: automation clients are told about the play/pause name change
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::PlayPauseNameChangeIsReportedToAutomationClients()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.player->IsLoopingEnabled = true;
+                s.mtc->ShowAndHideAutomatically = false;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+            RunOnUIThread([&]()
+            {
+                VerifyText(L"Play", xaml_automation::AutomationProperties::GetName(FindPart<xaml::DependencyObject>(scene.mpe, L"PlayPauseButton")), L"Precondition: play/pause name while paused");
+                Platform::Object^ uiaWindow = nullptr;
+                TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
+                TestServices::Utilities->SetMockUIAClientsListening();
+            });
+            auto clearListening = wil::scope_exit([]()
+            {
+                try { RunOnUIThread([]() { TestServices::Utilities->ClearMockUIAClientsListening(); }); }
+                catch (...) { WEX::Logging::Log::Warning(L"Failed to clear the mock UIA listening state"); }
+            });
+            AutomationClient::AutomationClientInitializer::TEMP_WaitForDefault();
+
+            auto recorder = Microsoft::WRL::Make<NameChangeRecorder>();
+            std::shared_ptr<AutomationClient::AutomationClientManager> clientManager;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                clientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+                Microsoft::WRL::ComPtr<IUIAutomation> automation;
+                Microsoft::WRL::ComPtr<IUIAutomationElement> window;
+                clientManager->GetAutomation(&automation);
+                clientManager->GetCurrentUIAutomationElement(&window);
+                PROPERTYID nameProperty = UIA_NamePropertyId;
+                Common::AutoSafeArray<VT_I4> properties(1);
+                properties.AddElement(&nameProperty);
+                VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandler(window.Get(), TreeScope_Subtree, nullptr, recorder.Get(), properties.Get()));
+            });
+            auto removeHandler = wil::scope_exit([&]()
+            {
+                try
+                {
+                    UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                    {
+                        Microsoft::WRL::ComPtr<IUIAutomation> automation;
+                        Microsoft::WRL::ComPtr<IUIAutomationElement> window;
+                        clientManager->GetAutomation(&automation);
+                        clientManager->GetCurrentUIAutomationElement(&window);
+                        automation->RemovePropertyChangedEventHandler(window.Get(), recorder.Get());
+                    });
+                }
+                catch (...) { WEX::Logging::Log::Warning(L"Failed to remove the UIA property changed handler"); }
+            });
+
+            LOG_OUTPUT(L"Starting playback: the button is renamed to Pause.");
+            PlayAndWait(scene);
+            WaitUntil([recorder]() { return recorder->Contains(L"Pause"); }, L"a Name property change to 'Pause'");
+
+            LOG_OUTPUT(L"Pausing: the button is renamed to Play.");
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { RunOnUIThread([&]() { scene.player->Pause(); }); });
+            WaitUntil([recorder]() { return recorder->Contains(L"Play"); }, L"a Name property change to 'Play'");
+            RunOnUIThread([&]()
+            {
+                VerifyText(L"Play", xaml_automation::AutomationProperties::GetName(FindPart<xaml::DependencyObject>(scene.mpe, L"PlayPauseButton")), L"Play/pause name after pausing");
+            });
         }
 
     } } }

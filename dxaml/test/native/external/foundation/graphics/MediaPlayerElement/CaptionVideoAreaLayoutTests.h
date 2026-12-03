@@ -20,7 +20,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_CLEANUP(TestCleanup)
 
             BEGIN_TEST_METHOD(CaptionAreaFollowsVideoRectangleForEachStretch)
-                TEST_METHOD_PROPERTY(L"Description", L"The caption area covers the displayed video rectangle for Stretch None, Fill, Uniform (letterboxed) and UniformToFill, and a resize while a cue is shown redraws the line once.")
+                TEST_METHOD_PROPERTY(L"Description", L"The caption area covers the displayed video rectangle for Stretch None, Fill, Uniform (letterboxed) and UniformToFill, and a resize or two Stretch changes in one UI-thread turn while a cue is shown redraw the line once.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CaptionAreaStaysAboveShownTransportControls)

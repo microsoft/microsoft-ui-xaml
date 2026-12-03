@@ -44,7 +44,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ControlPanelAutoHidesAndPointerInputKeepsItVisible)
-                TEST_METHOD_PROPERTY(L"Description", L"While playing, the control panel hides after the pointer leaves, a pointer move shows it, a held mouse button keeps it visible, and a press released outside the panel lets it hide again.")
+                TEST_METHOD_PROPERTY(L"Description", L"While playing, the control panel hides after the pointer leaves, a pointer move shows it, a held mouse button keeps it visible, a press released over the panel or one of its commands keeps it visible, and a press released outside the panel lets it hide again.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LeavingSeekBarFocusEngagementEndsScrubbing)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving the engaged seek bar while playing scrubs at rate 0; disengaging the seek bar ends scrubbing and restores the playback rate.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(PlayPauseNameChangeIsReportedToAutomationClients)
+                TEST_METHOD_PROPERTY(L"Description", L"When playback starts and pauses, the play/pause button's automation name change is raised to UI Automation clients.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
         };
 
