@@ -162,6 +162,12 @@ set(_external_files
     "${WINUI_WinUIDetailsRoot}/runtimes/win10-${WINUI_NATIVE_ARCH}/native/WinUIEdit.dll"
     "${WINUI_FrameworkUdkRoot}/runtimes/win10-${WINUI_NATIVE_ARCH}/native/Microsoft.Internal.FrameworkUdk.dll"
 )
+foreach(_extension IN ITEMS dll pri)
+    set(_charts_file "${WINUI_WinUIDetailsRoot}/runtimes/win10-${WINUI_NATIVE_ARCH}/native/Microsoft.UI.Xaml.Controls.Charts.${_extension}")
+    if(EXISTS "${_charts_file}")
+        list(APPEND _external_files "${_charts_file}")
+    endif()
+endforeach()
 set(_ixp_runtime
     "${WINUI_IxpRoot}/${WINUI_ExternalRuntimePrefix}-${WINUI_NATIVE_ARCH}/native"
 )

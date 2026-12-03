@@ -62,6 +62,7 @@ set(_details_metadata "${_details_root}/lib/uap10.0")
 set(_webview_metadata "${_webview_root}/lib")
 set(_downlevel_metadata "${_contracts_root}/ref/netstandard2.0")
 set(_text_metadata "${_details_metadata}/Microsoft.UI.Text.winmd")
+set(_charts_metadata "${_details_metadata}/Microsoft.UI.Xaml.Controls.Charts.winmd")
 set(
     _webview_winmd
     "${_webview_metadata}/Microsoft.Web.WebView2.Core.winmd"
@@ -129,6 +130,9 @@ set(_public_inputs
     "${_core2_metadata}"
     "${_phone_metadata}"
 )
+if(EXISTS "${_charts_metadata}")
+    list(APPEND _public_inputs "${_charts_metadata}")
+endif()
 set(_private_inputs ${_public_inputs} "${_private_metadata}")
 
 set(_merge_directories
@@ -318,6 +322,10 @@ set(_registration_base_inputs
     "${_main_metadata}"
     "${_declarations_metadata}"
 )
+if(EXISTS "${_charts_metadata}")
+    list(APPEND _registration_base "${_charts_metadata}|Microsoft.UI.Xaml.Controls.Charts.dll")
+    list(APPEND _registration_base_inputs "${_charts_metadata}")
+endif()
 string(
     JOIN
     ";"
