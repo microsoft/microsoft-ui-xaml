@@ -61,6 +61,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(HorizontalGroupedListKeepsItemsInViewWhenGroupInsertedBefore)
             TEST_METHOD_PROPERTY(L"Description", L"A horizontal grouped ItemsStackPanel with GroupPadding and KeepItemsInView keeps the same items in view when a group is inserted or removed before the viewport.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HeaderHeightChangeWhileScrolledShiftsItemsByTheChange)
+            TEST_METHOD_PROPERTY(L"Description", L"When the ListView.Header of a scrolled ItemsStackPanel list (KeepItemsInView) grows by 100px, the item that was first visible moves down by exactly 100px in the viewport and stays realized; when the header shrinks back, it is first visible at its original position again.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

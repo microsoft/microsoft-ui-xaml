@@ -34,7 +34,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(GroupItemPeerExposesHeaderControlsAndReusesItemPeers)
-            TEST_METHOD_PROPERTY(L"Description", L"A GroupItem peer lists the peers of the controls in its header before its item peers, returns the same item peers on a second query, lists only header peers for an empty group, supports a derived peer class and rejects a null owner.")
+            TEST_METHOD_PROPERTY(L"Description", L"A GroupItem peer (class GroupItem, control type Group, its runtime class and activation factory answering QueryInterface for every IID they report) lists the peers of the controls in its header before its item peers, returns the same item peers on a second query, lists only header peers for an empty group, supports a derived peer class and rejects a null owner.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DerivedItemIndexRangeSelectsItsRange)
