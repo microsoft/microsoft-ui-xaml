@@ -20,7 +20,7 @@
 
         <!-- Runtime copy of the override shown in the table snippet, for the Header lines option. -->
         <ResourceDictionary x:Key="HiddenHeaderLinesResources">
-            <SolidColorBrush x:Key="TabularSurfaceHeaderSeparatorBrush" Color="Transparent"/>
+            <SolidColorBrush x:Key="TableViewHeaderSeparatorBrush" Color="Transparent"/>
         </ResourceDictionary>
 
         <!-- snippet -->
@@ -41,13 +41,13 @@
                                     <VisualState x:Name="PointerOver"/>
                                     <VisualState x:Name="Pressed">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
-                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPressedBrush}"/>
+                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TableViewHeaderBackgroundPressedBrush}"/>
+                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TableViewHeaderBorderPressedBrush}"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundDisabledBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewRowForegroundDisabledBrush}"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
@@ -73,25 +73,25 @@
                                     <VisualState x:Name="HighContrastNormal"/>
                                     <VisualState x:Name="HighContrastSortable">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundSortableBrush}"/>
-                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderSortableBrush}"/>
+                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TableViewHeaderBackgroundSortableBrush}"/>
+                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TableViewHeaderBorderSortableBrush}"/>
                                             <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource SystemColorButtonTextColorBrush}"/>
                                             <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="HighContrastPointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPointerOverBrush}"/>
-                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPointerOverBrush}"/>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPointerOverBrush}"/>
+                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TableViewHeaderBackgroundPointerOverBrush}"/>
+                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TableViewHeaderBorderPointerOverBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewHeaderForegroundPointerOverBrush}"/>
                                             <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="HighContrastPressed">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
-                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TabularSurfaceHeaderBorderPressedBrush}"/>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPressedBrush}"/>
+                                            <Setter Target="PART_Background.Background" Value="{ThemeResource TableViewHeaderBackgroundPressedBrush}"/>
+                                            <Setter Target="PART_Background.BorderBrush" Value="{ThemeResource TableViewHeaderBorderPressedBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewHeaderForegroundPressedBrush}"/>
                                             <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                         </VisualState.Setters>
                                     </VisualState>
@@ -201,7 +201,7 @@
                 <!-- To hide every header line (column separators and bottom rule), override the brush
                      both use; the Header lines option switches this at runtime:
                 <tv:TableView.Resources>
-                    <SolidColorBrush x:Key="TabularSurfaceHeaderSeparatorBrush" Color="Transparent"/>
+                    <SolidColorBrush x:Key="TableViewHeaderSeparatorBrush" Color="Transparent"/>
                 </tv:TableView.Resources>
                 -->
                 <tv:TableViewTemplateColumn Header="Photo" Width="56" CellTemplate="{StaticResource AvatarTemplate}" CanSort="False"/>
@@ -238,7 +238,7 @@
 
                 <controls:RailSection
                     Header="Header lines"
-                    Description="The header separators are always drawn; GridLinesVisibility affects only the body. Hide all header lines sets TabularSurfaceHeaderSeparatorBrush to Transparent in the table's Resources, which removes the column separators and the bottom rule. An app declares that brush in XAML; to switch it at runtime this page re-applies the table's template, which rebuilds the rows. Hide column separators sets ColumnHeaderStyle to a header template without PART_GridLine, so the bottom rule stays.">
+                    Description="The header separators are always drawn; GridLinesVisibility affects only the body. Hide all header lines sets TableViewHeaderSeparatorBrush to Transparent in the table's Resources, which removes the column separators and the bottom rule. An app declares that brush in XAML; to switch it at runtime this page re-applies the table's template, which rebuilds the rows. Hide column separators sets ColumnHeaderStyle to a header template without PART_GridLine, so the bottom rule stays.">
                     <ComboBox
                         x:Name="HeaderLinesSelector"
                         AutomationProperties.AutomationId="GridLinesVisibilityHeaderLinesSelector"

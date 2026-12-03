@@ -617,14 +617,17 @@ namespace UnitTests
                 }
             }
 
-            if (!cpx.IsPass1 && (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT))
+            if (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT)
             {
                 cpx.ProjectInfo.ClassToHeaderFileMap = new Dictionary<string, string>();
                 cpx.ProjectInfo.ClassToHeaderFileMap.Add(sharedCodeInfo.ClassName.FullName, sharedCodeInfo.ClassName.ShortName + ".h");
 
-                // It's hard to get the real type into the ClassType field - just use Page
-                XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
-                sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                if (!cpx.IsPass1)
+                {
+                    // It's hard to get the real type into the ClassType field - just use Page
+                    XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
+                    sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                }
             }
 
             var codeLang = GetCodeLanguage(cpx.IsPass1, lang);

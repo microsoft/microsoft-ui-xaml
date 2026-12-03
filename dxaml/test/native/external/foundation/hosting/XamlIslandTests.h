@@ -214,6 +214,10 @@ public:
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
     TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
 
+    BEGIN_TEST_METHOD(ValidateExitClosesAllWindowsInDesktopApp)
+        TEST_METHOD_PROPERTY(L"Description", L"Regression test for #12896: Application.Exit must close every open Window, not skip some while the window list changes.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ApplicationBehaviorAtCoreShutdown)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         TEST_METHOD_PROPERTY(L"Description", L"Validate Application behavior before shutdown, after shutdown, and after restart.")

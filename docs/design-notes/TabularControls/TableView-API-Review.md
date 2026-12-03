@@ -191,7 +191,7 @@ TableView is a read-only table: it has no editing API, edit mode or edit gesture
 | `XamlControlsTabularXamlMetaDataProvider` (`IXamlMetadataProvider`, `static Initialize()`) | XAML type metadata for the Tabular DLL. |
 | `SortDirection` namespace | Declared into `Microsoft.UI.Xaml.Controls.Tabular`, not `Microsoft.UI.Xaml.Data` (C# consumers would hit `CS0234`). |
 | xmlns | `using:Microsoft.UI.Xaml.Controls.Tabular` |
-| Implicit surface | `TabularSurface*` and `TableView*` theme keys and template parts; which are contract is open (§6). |
+| Implicit surface | `TableView*` theme keys and template parts; which are contract is open (§6). |
 
 ## 3. Parity
 
@@ -329,6 +329,6 @@ Data-shaping parity is reviewed with the proposed data-shaping surface. The one 
 | **Incremental loading** | No `ISupportIncrementalLoading` story. | Define how the shaped projection interacts with partial data. |
 | **Data shaping** | `TableViewSource` open items (declared-state read-back, source comparers, callback errors, key types, sharing, live-shaping cost, callback lifetime, `CollectionViewSource` interop, row identity selector). | Handled by the proposed data-shaping surface, which moves data shaping to `CollectionViewSource`. |
 | Peer `ClassName` | Mixed fully qualified vs short names. | Pick one before stabilizing. |
-| Theme keys / template parts | Which `TabularSurface*`/`TableView*` keys and parts are contract. | Publish the supported list. |
+| Theme keys / template parts | Which `TableView*` keys and parts are contract. | Publish the supported list. |
 | `TableViewRowTemplateSelector` | `[MUX_INTERNAL]` type in the public namespace. | Move to `Microsoft.UI.Private.Controls`. |
 | Tabular resource/provider names | `TabularControlsResources` vs `XamlControlsTabularXamlMetaDataProvider` vs MUXC names. | Settle before stabilizing. |

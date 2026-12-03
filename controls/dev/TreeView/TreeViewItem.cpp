@@ -700,6 +700,13 @@ void TreeViewItem::OnExpandCollapseChevronPointerPressed(
     const winrt::PointerRoutedEventArgs& args)
 {
     const winrt::TreeViewNode targetNode = TreeNode();
+    const bool hasChildren = targetNode.HasChildren() || (IsInContentMode() && HasUnrealizedChildren());
+    if (!hasChildren)
+    {
+        // Let presses in a leaf's hidden chevron area reach the item's normal input handling.
+        return;
+    }
+
     const auto isExpanded = !targetNode.IsExpanded();
     targetNode.IsExpanded(isExpanded);
 

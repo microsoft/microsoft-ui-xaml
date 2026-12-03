@@ -47,10 +47,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             {
                 string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
                 _fieldModifier = new LanguageSpecificString(
-                    () => modifier.ToLower(),
-                    () => modifier.ToLower(),
-                    () => modifier.ToLower(),
-                    () => modifier.ToTitleCase()
+                    () => modifier.ToLowerInvariant(),
+                    () => modifier.ToLowerInvariant(),
+                    () => modifier.ToLowerInvariant(),
+                    () => modifier.ToLowerInvariant().ToTitleCase()
                     );
             }
         }

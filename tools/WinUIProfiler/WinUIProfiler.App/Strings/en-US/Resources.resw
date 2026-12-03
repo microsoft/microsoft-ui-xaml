@@ -500,7 +500,7 @@
   <data name="SnapshotVisualNotFoundFormat" xml:space="preserve"><value>{0} isn't in this session file. The recording may have started after it was inserted, or its events were trimmed.</value></data>
   <data name="SnapshotXamlTree.AutomationProperties.HelpText" xml:space="preserve"><value>Double-click a node to see its element's history in the Objects tab.</value></data>
   <data name="SnapshotCompositionTree.AutomationProperties.HelpText" xml:space="preserve"><value>Double-click a node to see its visual's history in the Objects tab.</value></data>
-  <data name="CpuTab.Header" xml:space="preserve"><value>CPU</value></data>
+  <data name="CpuTab.Header" xml:space="preserve"><value>CPU (Sampled)</value></data>
   <data name="CpuViewThreads.AutomationProperties.Name" xml:space="preserve"><value>Thread</value></data>
   <data name="CpuViewRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="CpuViewRefresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Read the session file's call stacks again.</value></data>
@@ -582,4 +582,129 @@
   <data name="SnapshotCompositionInferredSequence" xml:space="preserve"><value>Inferred (sequence)</value></data>
   <data name="SnapshotCompositionAmbiguous" xml:space="preserve"><value>Ambiguous</value></data>
   <data name="SnapshotCompositionUnattributed" xml:space="preserve"><value>Unattributed</value></data>
+  <data name="LatencyTab.Header" xml:space="preserve"><value>CPU (Precise)</value></data>
+  <data name="LatencyScope.Text" xml:space="preserve"><value>Select an existing frame or scenario, then Analyze. Its UI thread is the ending thread. This analyzes the original ETL, not sampled CPU or presentation-to-screen latency.</value></data>
+  <data name="LatencyReadError.Title" xml:space="preserve"><value>CPU Precise analysis failed</value></data>
+  <data name="LatencyFilter.AutomationProperties.Name" xml:space="preserve"><value>Interval type</value></data>
+  <data name="LatencyFilterAll.Content" xml:space="preserve"><value>Frames and scenarios</value></data>
+  <data name="LatencyFilterFrames.Content" xml:space="preserve"><value>Frames</value></data>
+  <data name="LatencyFilterScenarios.Content" xml:space="preserve"><value>Scenarios</value></data>
+  <data name="LatencyRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="LatencyRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh intervals</value></data>
+  <data name="LatencyIntervals.AutomationProperties.Name" xml:space="preserve"><value>Recorded frames and scenarios</value></data>
+  <data name="LatencyAnalyze.Content" xml:space="preserve"><value>Analyze</value></data>
+  <data name="LatencyCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="LatencySegments.AutomationProperties.Name" xml:space="preserve"><value>UI thread scheduling intervals</value></data>
+  <data name="LatencyCpaHeading.Text" xml:space="preserve"><value>Critical path</value></data>
+  <data name="LatencyCpaNotice.Text" xml:space="preserve"><value>Expand dependencies for their contributors. Parent durations include their children; do not add both.</value></data>
+  <data name="LatencyDependencyTree.AutomationProperties.Name" xml:space="preserve"><value>Critical path dependencies</value></data>
+  <data name="LatencyStackDetails.AutomationProperties.Name" xml:space="preserve"><value>Selected scheduling or dependency stacks</value></data>
+  <data name="LatencyStackNotice.Text" xml:space="preserve"><value>Select an interval for its switch-in and readying stacks, when captured. For off-CPU intervals, switch-in is the following dispatch. These are not sampled executing stacks.</value></data>
+  <data name="LatencyStorageNotice.Text" xml:space="preserve"><value>CPU Precise intervals, their stacks and the critical path are computed from the original ETL and kept in memory, not saved in SQLite. Sampled CPU and its deduplicated call stacks share the session database's size limit. Keep the original ETL to analyze these intervals again.</value></data>
+  <data name="LatencyNoTrace" xml:space="preserve"><value>Open a recorded ETL or a session imported from one. Live recordings do not retain an ETL.</value></data>
+  <data name="LatencyImporting" xml:space="preserve"><value>Wait for the ETL import to finish. Live recordings cannot be analyzed here.</value></data>
+  <data name="LatencyNoIntervals" xml:space="preserve"><value>No recorded WinUI frames or scenarios were found in this trace.</value></data>
+  <data name="LatencyTraceFormat" xml:space="preserve"><value>{0} (PID {1}) | {2}</value></data>
+  <data name="LatencyIntervalFormat" xml:space="preserve"><value>{0} | UI thread {1} | {2:N3} ms</value></data>
+  <data name="LatencyCpuFormat" xml:space="preserve"><value>CPU Precise: {0} | Running {1:N3} ms | Ready {2:N3} ms | Waiting {3:N3} ms | Unknown {4:N3} ms</value></data>
+  <data name="LatencyTimingFormat" xml:space="preserve"><value>{0:N3}-{1:N3} ms</value></data>
+  <data name="LatencySegmentFormat" xml:space="preserve"><value>{0:N3} ms | {1} | readying PID {2} TID {3}</value></data>
+  <data name="LatencyCpaFormat" xml:space="preserve"><value>CPA: {0}</value></data>
+  <data name="LatencyCpaNodeFormat" xml:space="preserve"><value>{0}: {1} | {2:N3} ms | PID {3} TID {4}</value></data>
+  <data name="LatencyCancelled" xml:space="preserve"><value>Analysis cancelled.</value></data>
+  <data name="LatencyAvailabilityAvailable" xml:space="preserve"><value>Available</value></data>
+  <data name="LatencyAvailabilityPartial" xml:space="preserve"><value>Partial</value></data>
+  <data name="LatencyAvailabilityUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="LatencyStateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="LatencyStateReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="LatencyStateWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="LatencyStateUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="LatencySwitchInStack" xml:space="preserve"><value>Switch-in stack</value></data>
+  <data name="LatencyReadyingStack" xml:space="preserve"><value>Readying-thread stack</value></data>
+  <data name="LatencyNoStack" xml:space="preserve"><value>Not captured or unavailable.</value></data>
+  <data name="RecordingDetails.Header" xml:space="preserve"><value>Recording details and symbols</value></data>
+  <data name="SnapshotHistorySection.Header" xml:space="preserve"><value>Snapshot history</value></data>
+  <data name="LatencyIntervalHeading.Text" xml:space="preserve"><value>Intervals</value></data>
+  <data name="LatencyIntervalSearch.PlaceholderText" xml:space="preserve"><value>Find a frame, scenario or UI thread</value></data>
+  <data name="LatencyIntervalSearch.AutomationProperties.Name" xml:space="preserve"><value>Search recorded intervals</value></data>
+  <data name="LatencyIntervalCountFormat" xml:space="preserve"><value>{0:N0} of {1:N0} intervals</value></data>
+  <data name="LatencySelectInterval.Text" xml:space="preserve"><value>Select a frame or scenario</value></data>
+  <data name="LatencySelectedFormat" xml:space="preserve"><value>{0:N3} ms total · UI thread {1} · {2} (PID {3})</value></data>
+  <data name="LatencyMissingValue" xml:space="preserve"><value>-</value></data>
+  <data name="LatencyMetricPrompt" xml:space="preserve"><value>Analyze to show time</value></data>
+  <data name="LatencyMillisecondsFormat" xml:space="preserve"><value>{0:N3} ms</value></data>
+  <data name="LatencyPercentFormat" xml:space="preserve"><value>{0:N1}% of interval</value></data>
+  <data name="LatencyTreePercentFormat" xml:space="preserve"><value>{0:N1}%</value></data>
+  <data name="LatencyRunningLabel.Text" xml:space="preserve"><value>Running</value></data>
+  <data name="LatencyReadyLabel.Text" xml:space="preserve"><value>Ready</value></data>
+  <data name="LatencyWaitingLabel.Text" xml:space="preserve"><value>Waiting</value></data>
+  <data name="LatencyUnknownLabel.Text" xml:space="preserve"><value>Unknown</value></data>
+  <data name="LatencyRunningCard.ToolTipService.ToolTip" xml:space="preserve"><value>Executing on a CPU. Click to show Running intervals.</value></data>
+  <data name="LatencyRunningCard.AutomationProperties.Name" xml:space="preserve"><value>Show Running intervals</value></data>
+  <data name="LatencyReadyCard.ToolTipService.ToolTip" xml:space="preserve"><value>Runnable, but waiting for CPU time. Click to show Ready intervals.</value></data>
+  <data name="LatencyReadyCard.AutomationProperties.Name" xml:space="preserve"><value>Show Ready intervals</value></data>
+  <data name="LatencyWaitingCard.ToolTipService.ToolTip" xml:space="preserve"><value>Blocked or sleeping. Click to show Waiting intervals.</value></data>
+  <data name="LatencyWaitingCard.AutomationProperties.Name" xml:space="preserve"><value>Show Waiting intervals</value></data>
+  <data name="LatencyUnknownCard.ToolTipService.ToolTip" xml:space="preserve"><value>Missing or conflicting scheduling evidence, not assumed to be waiting. Click to show Unknown intervals.</value></data>
+  <data name="LatencyUnknownCard.AutomationProperties.Name" xml:space="preserve"><value>Show Unknown intervals</value></data>
+  <data name="LatencyEvidenceCommand.Content" xml:space="preserve"><value>Evidence and scope</value></data>
+  <data name="FocusAnalysis.Content" xml:space="preserve"><value>Focus analysis</value></data>
+  <data name="FocusAnalysis.ToolTipService.ToolTip" xml:space="preserve"><value>Hide connection settings and recording metadata to give the analysis more space. Turn off to show them again.</value></data>
+  <data name="LatencyPartialNotice.Title" xml:space="preserve"><value>Incomplete analysis</value></data>
+  <data name="LatencyPartialNotice.Message" xml:space="preserve"><value>Some results are partial or unavailable. Open Evidence and scope for recording-quality and capability details.</value></data>
+  <data name="LatencySchedulingTab.Header" xml:space="preserve"><value>CPU scheduling</value></data>
+  <data name="LatencyCpaTab.Header" xml:space="preserve"><value>Critical path</value></data>
+  <data name="LatencyStateFilter.AutomationProperties.Name" xml:space="preserve"><value>Filter CPU scheduling state</value></data>
+  <data name="LatencyAllStates.Content" xml:space="preserve"><value>All states</value></data>
+  <data name="LatencyRunningOption.Content" xml:space="preserve"><value>Running</value></data>
+  <data name="LatencyReadyOption.Content" xml:space="preserve"><value>Ready</value></data>
+  <data name="LatencyWaitingOption.Content" xml:space="preserve"><value>Waiting</value></data>
+  <data name="LatencyUnknownOption.Content" xml:space="preserve"><value>Unknown</value></data>
+  <data name="LatencySegmentOrder.AutomationProperties.Name" xml:space="preserve"><value>Scheduling interval order</value></data>
+  <data name="LatencyChronological.Content" xml:space="preserve"><value>Chronological</value></data>
+  <data name="LatencyLongestFirst.Content" xml:space="preserve"><value>Longest first</value></data>
+  <data name="LatencySegmentSearch.PlaceholderText" xml:space="preserve"><value>Filter wait reason, PID, TID or function</value></data>
+  <data name="LatencySegmentSearch.AutomationProperties.Name" xml:space="preserve"><value>Search scheduling intervals</value></data>
+  <data name="LatencyHeaderTime.Text" xml:space="preserve"><value>Relative time</value></data>
+  <data name="LatencyHeaderDuration.Text" xml:space="preserve"><value>Duration</value></data>
+  <data name="LatencyHeaderState.Text" xml:space="preserve"><value>State and readying thread</value></data>
+  <data name="LatencyHeaderDependency.Text" xml:space="preserve"><value>Dependency / process and thread</value></data>
+  <data name="LatencyHeaderInclusive.Text" xml:space="preserve"><value>Inclusive</value></data>
+  <data name="LatencyHeaderInclusive.ToolTipService.ToolTip" xml:space="preserve"><value>Includes child dependencies. Do not add parent and child durations together.</value></data>
+  <data name="LatencyHeaderShare.Text" xml:space="preserve"><value>% interval</value></data>
+  <data name="LatencyCpaSearch.PlaceholderText" xml:space="preserve"><value>Find a process, thread or function</value></data>
+  <data name="LatencyCpaSearch.AutomationProperties.Name" xml:space="preserve"><value>Search critical path dependencies</value></data>
+  <data name="LatencyFind.Content" xml:space="preserve"><value>Find</value></data>
+  <data name="LatencyReset.Content" xml:space="preserve"><value>Clear</value></data>
+  <data name="LatencyCollapseTree.Content" xml:space="preserve"><value>Collapse all</value></data>
+  <data name="LatencyCpaEmpty" xml:space="preserve"><value>Analyze an interval to inspect its causal dependencies.</value></data>
+  <data name="LatencyTreeSummaryFormat" xml:space="preserve"><value>CPA: {0}. Expand a dependency to inspect its contributors. Inclusive times include children.</value></data>
+  <data name="LatencyTreeSearchFormat" xml:space="preserve"><value>{0:N0} nodes on matching paths. Ancestors and causal order are preserved.</value></data>
+  <data name="LatencyOwnerFormat" xml:space="preserve"><value>PID {0} · TID {1}</value></data>
+  <data name="LatencyReadyingOwnerFormat" xml:space="preserve"><value>Readying PID {0}, TID {1}</value></data>
+  <data name="LatencyReadyingThreadFormat" xml:space="preserve"><value>Readying TID {0}</value></data>
+  <data name="LatencyDetailsHeading.Text" xml:space="preserve"><value>Selection details</value></data>
+  <data name="LatencySelectRow.Text" xml:space="preserve"><value>Select a scheduling interval or dependency</value></data>
+  <data name="LatencyCopyDetails.Content" xml:space="preserve"><value>Copy</value></data>
+  <data name="LatencyCopyDetails.AutomationProperties.Name" xml:space="preserve"><value>Copy selected interval details and stacks</value></data>
+  <data name="LatencyPrimaryStackTab.Header" xml:space="preserve"><value>Switch-in stack</value></data>
+  <data name="LatencyReadyingStackTab.Header" xml:space="preserve"><value>Readying stack</value></data>
+  <data name="LatencyReadyingStackDetails.AutomationProperties.Name" xml:space="preserve"><value>Selected interval readying-thread stack</value></data>
+  <data name="LatencyDependencyStack" xml:space="preserve"><value>Dependency stack</value></data>
+  <data name="LatencySegmentSelectionFormat" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="LatencyDependencySelectionFormat" xml:space="preserve"><value>{0}
+{1} inclusive · {2} of the interval
+{3}</value></data>
+  <data name="LatencyIntervalSplitter.AutomationProperties.Name" xml:space="preserve"><value>Resize intervals pane</value></data>
+  <data name="LatencyIntervalSplitter.ToolTipService.ToolTip" xml:space="preserve"><value>Drag to resize the intervals pane, or focus here and use Left and Right arrow keys.</value></data>
+  <data name="LatencyDetailsSplitter.AutomationProperties.Name" xml:space="preserve"><value>Resize analysis and selection panes</value></data>
+  <data name="LatencyDetailsSplitter.ToolTipService.ToolTip" xml:space="preserve"><value>Drag to resize the analysis and selection panes, or focus here and use arrow keys.</value></data>
+  <data name="LatencyPaneSize.Content" xml:space="preserve"><value>Pane size</value></data>
+  <data name="LatencyPaneSize.AutomationProperties.Name" xml:space="preserve"><value>Change stack pane size</value></data>
+  <data name="LatencyPaneBalanced.Text" xml:space="preserve"><value>Balanced panes (40% stacks)</value></data>
+  <data name="LatencyPaneWider.Text" xml:space="preserve"><value>Wider stacks (60%)</value></data>
+  <data name="LatencyPaneReset.Text" xml:space="preserve"><value>Reset pane sizes</value></data>
+  <data name="LatencyWrapStacks.Content" xml:space="preserve"><value>Wrap</value></data>
+  <data name="LatencyWrapStacks.AutomationProperties.Name" xml:space="preserve"><value>Wrap stack lines</value></data>
+  <data name="LatencyWrapStacks.ToolTipService.ToolTip" xml:space="preserve"><value>Wrap long function names to fit the stack pane. Turn off for one frame per line with horizontal scrolling.</value></data>
 </root>
