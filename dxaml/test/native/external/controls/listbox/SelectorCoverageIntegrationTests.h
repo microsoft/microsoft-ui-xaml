@@ -91,6 +91,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyPageDownWithScrollViewerTemplateWithoutPresenter)
             TEST_METHOD_PROPERTY(L"Description", L"When the ListBox's ScrollViewer template has no ScrollContentPresenter, PageDown/PageUp use the ScrollViewer's own bounds as the page: PageDown selects and focuses the last fully visible item and PageUp the first.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNullItemContainersShowDataPlaceholderState)
+            TEST_METHOD_PROPERTY(L"Description", L"With a StackPanel and an ItemsStackPanel items panel, a ListView item container whose data item is null (replaced or inserted as null) is in the DataPlaceholder state and every other container (including one whose item was restored) in DataAvailable.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

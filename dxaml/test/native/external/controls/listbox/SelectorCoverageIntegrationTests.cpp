@@ -1660,4 +1660,81 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifySelectedAndFocused(scene.list, 0);
     }
 
+    void SelectorCoverageIntegrationTests::VerifyNullItemContainersShowDataPlaceholderState()
+    {
+        TestCleanupWrapper cleanup;
+        // Must run on the UI thread. Current state of the container's DataVirtualizationStates group.
+        auto dataState = [](xaml_controls::ItemsControl^ list, int index)
+        {
+            auto container = dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(index));
+            if (!container || xaml_media::VisualTreeHelper::GetChildrenCount(container) == 0)
+            {
+                return std::wstring(L"<no container>");
+            }
+            auto root = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(container, 0));
+            if (root)
+            {
+                for (auto group : xaml::VisualStateManager::GetVisualStateGroups(root))
+                {
+                    if (group->Name == L"DataVirtualizationStates")
+                    {
+                        return group->CurrentState ? std::wstring(group->CurrentState->Name->Data()) : std::wstring(L"<no state>");
+                    }
+                }
+            }
+            return std::wstring(L"<no group>");
+        };
+
+        // A null data item is a data-virtualization placeholder: its container shows DataPlaceholder, every other one DataAvailable.
+        for (const wchar_t* panel : { L"<StackPanel/>", L"<ItemsStackPanel/>" })
+        {
+            LOG_OUTPUT(L"Items panel %s.", panel);
+            auto items = Numbered(5);
+            auto scene = LoadList<xaml_controls::ListView>(
+                L"<ListView x:Name='list' Width='200' Height='300' Padding='0' BorderThickness='0'>"
+                L"<ListView.ItemContainerStyle><Style TargetType='ListViewItem'><Setter Property='Height' Value='30'/><Setter Property='MinHeight' Value='0'/>"
+                L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListViewItem'><Grid>"
+                L"<VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='DataVirtualizationStates'>"
+                L"<VisualState x:Name='DataAvailable'/><VisualState x:Name='DataPlaceholder'/></VisualStateGroup></VisualStateManager.VisualStateGroups>"
+                L"<ContentPresenter/></Grid></ControlTemplate></Setter.Value></Setter></Style></ListView.ItemContainerStyle>"
+                + ItemsPanel(L"ListView", panel) + L"</ListView>",
+                SetItemsSource(items));
+            if (!scene.list)
+            {
+                return;
+            }
+            auto verifyStates = [&](const wchar_t* expected)
+            {
+                RunOnUIThread([&]()
+                {
+                    std::wstring actual;
+                    for (int i = 0; i < static_cast<int>(scene.list->Items->Size); ++i)
+                    {
+                        const auto state = dataState(scene.list, i);
+                        actual += state == L"DataPlaceholder" ? L'P' : (state == L"DataAvailable" ? L'A' : L'?');
+                        if (state != L"DataPlaceholder" && state != L"DataAvailable")
+                        {
+                            LOG_OUTPUT(L"Container %d: '%s'", i, state.c_str());
+                        }
+                    }
+                    LOG_OUTPUT(L"Data states: %s (expected %s)", actual.c_str(), expected);
+                    VERIFY_ARE_EQUAL(std::wstring(expected), actual);
+                });
+            };
+            verifyStates(L"AAAAA");
+
+            RunOnUIThread([&]() { items->SetAt(1, nullptr); });
+            Idle();
+            verifyStates(L"APAAA");
+
+            RunOnUIThread([&]() { items->SetAt(1, Str(L"back")); });
+            Idle();
+            verifyStates(L"AAAAA");
+
+            RunOnUIThread([&]() { items->InsertAt(3, nullptr); });
+            Idle();
+            verifyStates(L"AAAPAA");
+        }
+    }
+
 } } } } } }
