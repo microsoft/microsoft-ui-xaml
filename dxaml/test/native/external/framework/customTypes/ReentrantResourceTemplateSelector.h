@@ -84,4 +84,26 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
             return SelectTemplateCore(item);
         }
     };
+
+    // Mirrors the selector from the issue 12780 repro: a single template property that the
+    // template itself refers back to through the selector's resource key.
+    [::Windows::Foundation::Metadata::WebHostHidden]
+    [Microsoft::UI::Xaml::Data::Bindable]
+    public ref class ReentrantGroupTemplateSelector sealed : public Microsoft::UI::Xaml::Controls::DataTemplateSelector
+    {
+    public:
+        property Microsoft::UI::Xaml::DataTemplate^ Group;
+
+    protected:
+        virtual Microsoft::UI::Xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override
+        {
+            return Group;
+        }
+
+        virtual Microsoft::UI::Xaml::DataTemplate^ SelectTemplateCore(
+            Platform::Object^ item, Microsoft::UI::Xaml::DependencyObject^ container) override
+        {
+            return Group;
+        }
+    };
 } } } }
