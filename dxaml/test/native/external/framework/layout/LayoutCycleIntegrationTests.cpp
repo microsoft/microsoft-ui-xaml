@@ -125,6 +125,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             tree.outer->Child = tree.inner;
 
             tree.root = ref new xaml_controls::Grid();
+            tree.root->UseLayoutRounding = false;
             tree.root->Children->Append(tree.outer);
 
             return tree;

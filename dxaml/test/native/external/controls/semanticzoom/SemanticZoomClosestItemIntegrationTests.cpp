@@ -175,8 +175,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             { L"horizontal gap: near wide item beats farther narrow item", { { -35, -30, 20, 60 }, { 10, -30, 100, 60 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 1 },
             // Corners: small i0 at (15, 15) (21.2 away), tall i1 at (10, 10) (14.1 away); i1's far edge is 90 away in y.
             { L"corner: near tall item beats farther small item", { { -35, -35, 20, 20 }, { 10, 10, 20, 80 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 1 },
-            // The pointer is inside i0; i1 starts half a pixel to the right of it (distance 0.5). Inside wins.
-            { L"inside i0 with i1 half a pixel away", { { -10, -10, 20, 20 }, { 0.5, -10, 20, 20 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 0 },
+            // i0 ends half a pixel to the left of the pointer (distance 0.5); the pointer is inside i1. i0 is examined first,
+            // so a nonzero subpixel distance must not end the search early: inside wins.
+            { L"inside i1 with i0 half a pixel away", { { -20.5, -10, 20, 20 }, { -10, -10, 20, 20 }, { 120, 80, 10, 10 }, { -140, 80, 10, 10 } }, 1 },
         };
 
         // Where the pointer is injected for the distance cases, in panel coordinates (leaves room for every case).

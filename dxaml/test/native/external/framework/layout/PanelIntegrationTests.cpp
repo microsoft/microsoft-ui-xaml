@@ -101,6 +101,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto panel = ref new xaml_controls::StackPanel();
             panel->VerticalAlignment = xaml::VerticalAlignment::Top;
             panel->Width = c_childWidth;
+            panel->UseLayoutRounding = false;
 
             for (int i = 0; i < c_childCount; ++i)
             {

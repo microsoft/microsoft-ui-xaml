@@ -19,7 +19,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Platform::String^ PanelMarkup(Platform::String^ panelAttributes, Platform::String^ children)
         {
             auto markup = ref new Platform::String(
-                L"<RelativePanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' ");
+                L"<RelativePanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' UseLayoutRounding='False' ");
             return markup + panelAttributes + L">" + children + L"</RelativePanel>";
         }
 
