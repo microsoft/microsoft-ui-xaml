@@ -51,6 +51,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"GroupItems recycled by a VirtualizingStackPanel show the correct group, items and HidesIfEmpty visibility after being reused.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(KeyboardNavigationBetweenGroupItemsKeepsColumn)
+            TEST_METHOD_PROPERTY(L"Description", L"In a grouped ListView with a StackPanel items panel and one-row VariableSizedWrapGrid group panels, Down and Up arrows move keyboard focus to the item in the same column of the next and previous group.")
+        END_TEST_METHOD()
+
     private:
         static Platform::Collections::Vector<Platform::Object^>^ MakeGroup(std::initializer_list<const wchar_t*> items);
         static xaml_controls::GroupItem^ FindGroupItem(xaml::FrameworkElement^ itemsControl, Platform::Object^ group);
