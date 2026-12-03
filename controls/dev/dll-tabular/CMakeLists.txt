@@ -557,6 +557,7 @@ set(_tabular_sources
     dev/TableView/TableViewRowInfo.cpp
     dev/TableView/RowMetadataProvider.cpp
     dev/TableView/TableViewSource.cpp
+    dev/TableView/TableView_CurrentCell.cpp
     dev/TableView/TableView_Grouping.cpp
     dev/TableView/TableView_Sort.cpp
     dev/TableView/TableViewRowTemplateSelector.cpp

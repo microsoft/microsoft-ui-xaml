@@ -785,6 +785,7 @@ set(_muxc_sources
     NavigationView/NavigationViewItem.cpp
     NavigationView/NavigationViewItemAutomationPeer.cpp
     NavigationView/NavigationView.cpp
+    NavigationView/NavigationViewTip.cpp
     NavigationView/NavigationViewItemBase.cpp
     NavigationView/NavigationViewItemHeader.cpp
     NavigationView/NavigationViewItemInvokedEventArgs.cpp
