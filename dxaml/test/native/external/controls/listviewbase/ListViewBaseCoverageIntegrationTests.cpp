@@ -233,9 +233,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void SetPosition(xaml_controls::ListView^ list, Platform::String^ position, std::shared_ptr<std::vector<Platform::String^>> requestedKeys, Platform::Object^ itemForAnyKey)
         {
             auto completed = std::make_shared<Event>();
+            wf::IAsyncAction^ action = nullptr;
             RunOnUIThread([&]()
             {
-                auto action = xaml_controls::ListViewPersistenceHelper::SetRelativeScrollPositionAsync(list, position,
+                action = xaml_controls::ListViewPersistenceHelper::SetRelativeScrollPositionAsync(list, position,
                     ref new xaml_controls::ListViewKeyToItemHandler([requestedKeys, itemForAnyKey](Platform::String^ key) -> wf::IAsyncOperation<Platform::Object^>^
                     {
                         requestedKeys->push_back(key);
@@ -244,6 +245,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 action->Completed = ref new wf::AsyncActionCompletedHandler([completed](wf::IAsyncAction^, wf::AsyncStatus) { completed->Set(); });
             });
             VERIFY_IS_TRUE(completed->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, action->Status); });
             TestServices::WindowHelper->WaitForIdle();
         }
     }
