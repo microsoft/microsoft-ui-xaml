@@ -263,23 +263,20 @@ There Two types of MUXC Test: **Interaction Tests** and **API Tests**.
 
 #### API Tests
 
-Tests are compiled directly into MUXControlsTestApp.
+Tests are compiled directly into `MUXControlsTestApp.dll` and run in TAEF's desktop user host:
 
-They are executed by pointing TAEF directly at the .appx file:
-
-```
-te.exe MUXControlsTestApp.appx
+```powershell
+te.exe Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll
 ```
 
-(This might be unexpected to some, since TAEF is usually pointed to a .dll rather than to an appx.)
+`CoreClrProfile=localDotNet` selects the app's .NET runtime. The self-contained Windows App SDK module initializer
+and application manifest provide WinRT activation, including on RS5. The desktop API app does not require TAEF's
+`RunAs=UAP` package registration, activation, or removal. Using that host for this app can leave RS5 waiting indefinitely
+in package removal even after XAML has exited.
 
-TAEF installs the app, launches it, executes the test, and uninstalls the app when it is done. This functionality is all
-built in to TAEF.
-
-The test code executes in the app process (`MUXControlsTestApp.exe`).
-
-This model of test execution is fairly similar to the MUX tests, with the difference being that we are using a real appx
-for the app, instead of a 'sparse' package of loose files.
+`AssemblyInitialize` runs the XAML message loop on an owned STA thread. `AssemblyCleanup` requests
+`Application.Current.Exit()` and joins that thread before returning control to TAEF. The normal cleanup path does not
+kill the host process. The other MUX test suites retain their existing packaged hosting models.
 
 #### Interaction Tests
 
