@@ -51,7 +51,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MultiSelectGlyphFollowsCheckAndCheckDisabledBrushes)
-            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome and a distinct CheckPressedBrush set, the multi-select check glyph of a selected item follows runtime CheckBrush changes and uses CheckDisabledBrush while disabled.")
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome, the multi-select check glyph of a selected item follows runtime CheckBrush changes, uses CheckPressedBrush in PressedSelected and CheckDisabledBrush while disabled.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(OldStyleListViewItemChromeStates)

@@ -939,6 +939,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto checkPressed = MakeSolid(255, 0, 128, 0);
         auto checkDisabled = MakeSolid(255, 128, 128, 128);
         auto checkAgain = MakeSolid(255, 0, 0, 255);
+        auto checkThird = MakeSolid(255, 64, 0, 64);
         xaml_primitives::SelectorItem^ item = nullptr;
         RunOnUIThread([&]()
         {
@@ -971,8 +972,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return glyph ? glyph->Foreground : nullptr;
         };
 
-        // (The PressedSelected/CheckPressedBrush case is not covered: neither a VisualStateManager transition nor a held
-        // mouse button kept the item in that state on the test VMs.)
         GoToState(item, L"Selected");
         RunOnUIThread([&]() { PresenterOf(item)->CheckBrush = checkAgain; });
         TestServices::WindowHelper->WaitForIdle();
@@ -980,6 +979,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(glyphForeground(), checkAgain));
         });
+
+        // Pressed while selected: a CheckBrush change keeps the glyph in CheckPressedBrush.
+        GoToState(item, L"PressedSelected");
+        RunOnUIThread([&]() { PresenterOf(item)->CheckBrush = checkThird; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(glyphForeground(), checkPressed));
+        });
+        GoToState(item, L"Selected");
 
         GoToState(item, L"Disabled");
         RunOnUIThread([&]() { PresenterOf(item)->CheckBrush = check; });
@@ -1589,13 +1598,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         for (const auto& step : steps)
         {
             GoToState(item, step.state);
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            TestServices::WindowHelper->WaitForIdle();
-            auto capture = CaptureElement(item);
+            // The background transition animates the change: poll (bounded) until the capture shows the target color.
             ::Windows::UI::Color color = {};
-            VERIFY_IS_TRUE(PixelAt(*capture, 0.9, 0.5, &color));
+            bool matched = false;
+            for (int attempt = 0; attempt < 30 && !matched; ++attempt)
+            {
+                if (attempt > 0)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                }
+                TestServices::WindowHelper->WaitForIdle();
+                auto capture = CaptureElement(item);
+                matched = PixelAt(*capture, 0.9, 0.5, &color) && IsCloseTo(color, step.r, step.g, step.b);
+            }
             LOG_OUTPUT(L"%s pixel: %d %d %d %d", step.state, color.A, color.R, color.G, color.B);
-            VERIFY_IS_TRUE(IsCloseTo(color, step.r, step.g, step.b));
+            VERIFY_IS_TRUE(matched);
         }
     }
 
@@ -1667,7 +1684,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         verifyNoChromeFrame({ L"PressedSelected", 0, 200, 200 });
 
         // Once focus moves to another item, the chrome draws the state frame again.
-        RunOnUIThread([&]() { VERIFY_IS_TRUE(ItemAt(list, 1)->Focus(xaml::FocusState::Keyboard)); });
+        RunOnUIThread([&]()
+        {
+            auto other = ItemAt(list, 1);
+            VERIFY_IS_TRUE(other && other->Focus(xaml::FocusState::Keyboard));
+        });
         TestServices::WindowHelper->WaitForIdle();
         verifyFrame({ L"PointerOverSelected", 255, 0, 255 }, L"focus moved away");
         GoToState(item, L"Selected");
