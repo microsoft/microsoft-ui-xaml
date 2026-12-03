@@ -266,13 +266,15 @@ There Two types of MUXC Test: **Interaction Tests** and **API Tests**.
 Tests are compiled directly into `MUXControlsTestApp.dll` and run in TAEF's desktop user host:
 
 ```powershell
-te.exe Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll
+Test\UnpackagedApps\MUXControlsTestApp\te.exe Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll
 ```
 
 `CoreClrProfile=localDotNet` selects the app's .NET runtime. The self-contained Windows App SDK module initializer
 and application manifest provide WinRT activation, including on RS5. The desktop API app does not require TAEF's
 `RunAs=UAP` package registration, activation, or removal. Using that host for this app can leave RS5 waiting indefinitely
 in package removal even after XAML has exited.
+The work-item runner uses the app-local TAEF executable so its host has the app's embedded WinRT manifest and
+resolves unpackaged `ms-appx` resources relative to the app directory, not the shared test-payload directory.
 
 `AssemblyInitialize` runs the XAML message loop on an owned STA thread. `AssemblyCleanup` requests
 `Application.Current.Exit()` and joins that thread before returning control to TAEF. The normal cleanup path does not
