@@ -1372,6 +1372,7 @@ function(_winui_configure_muxc_compile_target target generated_directory)
         "${WINUI_BUILD_ROOT}/Temp"
     )
     target_include_directories("${target}" SYSTEM BEFORE PRIVATE
+        "${WINUI_TestInProductionStubRoot}/inc"
         "${WINUI_ControlsWilRoot}/include"
         "${WINUI_WebView2Root}/build/native/include-winrt"
         "${WINUI_WebView2Root}/build/native/include"
