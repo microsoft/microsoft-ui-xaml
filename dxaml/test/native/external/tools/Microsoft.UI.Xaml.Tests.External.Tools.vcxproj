@@ -82,6 +82,7 @@
     <ClInclude Include="diag\ResolveResourceTests.h" />
     <ClInclude Include="diag\SourceInfoTests.h" />
     <ClInclude Include="diag\StyleTests.h" />
+    <ClInclude Include="diag\TrackerCollectionDiagnosticsIntegrationTests.h" />
     <ClInclude Include="diag\Win32InteropTests.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestBase.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestHelpers.h" />
@@ -120,6 +121,7 @@
     <ClCompile Include="diag\MemoryInfoTests.cpp" />
     <ClCompile Include="diag\Win32InteropTests.cpp" />
     <ClCompile Include="diag\StyleTests.cpp" />
+    <ClCompile Include="diag\TrackerCollectionDiagnosticsIntegrationTests.cpp" />
     <ClCompile Include="ETW\InputEvents\PointerInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\TouchInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\DragInputTests.cpp" />

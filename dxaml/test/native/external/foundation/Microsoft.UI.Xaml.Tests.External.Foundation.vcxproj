@@ -112,6 +112,7 @@
     <ClInclude Include="graphics\rendering\CompositionTargetTests.h" />
     <ClInclude Include="graphics\rendering\DebugCounterTests.h" />
     <ClInclude Include="graphics\rendering\DownloadableTextTests.h" />
+    <ClInclude Include="graphics\rendering\ImageDownloadSchemeIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\FontFamilyModelTests.h" />
     <ClInclude Include="graphics\rendering\HighContrastAdjustmentTests.h" />
     <ClInclude Include="graphics\rendering\LTETests.h" />
@@ -256,6 +257,7 @@
     <ClCompile Include="graphics\rendering\ColorStringTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorTextTests.cpp" />
     <ClCompile Include="graphics\rendering\DownloadableTextTests.cpp" />
+    <ClCompile Include="graphics\rendering\ImageDownloadSchemeIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderPropertyTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderTargetBitmapTests.cpp" />
     <ClCompile Include="graphics\rendering\TextBoxTests.cpp" />
