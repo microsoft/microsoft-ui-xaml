@@ -132,6 +132,7 @@
     <ClInclude Include="control\ControlIntegrationTests.h" />
     <ClInclude Include="datatemplateselector\BasicDataTemplateSelector.h" />
     <ClInclude Include="datatemplateselector\DataTemplateSelectorIntegrationTests.h" />
+    <ClInclude Include="datepicker\DatePickerCoverageIntegrationTests.h" />
     <ClInclude Include="datepicker\DatePickerIntegrationTests.h" />
     <ClInclude Include="datepickerflyout\DatePickerFlyoutIntegrationTests.h" />
     <ClInclude Include="flipview\FlipViewIntegrationTests.h" />
@@ -203,6 +204,7 @@
     <ClInclude Include="textbox\ContextMenuEventArgsIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxAutomationIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxIntegrationTests.h" />
+    <ClInclude Include="timepicker\TimePickerCoverageIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerIntegrationTests.h" />
     <ClInclude Include="timepickerflyout\TimePickerFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="timepickerflyout\TimePickerFlyoutIntegrationTests.h" />
@@ -251,6 +253,7 @@
     <ClCompile Include="contentpresenter\DataContextEventRecorder.cpp" />
     <ClCompile Include="control\ControlIntegrationTests.cpp" />
     <ClCompile Include="datatemplateselector\DataTemplateSelectorIntegrationTests.cpp" />
+    <ClCompile Include="datepicker\DatePickerCoverageIntegrationTests.cpp" />
     <ClCompile Include="datepicker\DatePickerIntegrationTests.cpp" />
     <ClCompile Include="datepickerflyout\DatePickerFlyoutIntegrationTests.cpp" />
     <ClCompile Include="flipview\FlipViewIntegrationTests.cpp" />
@@ -321,6 +324,7 @@
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxAutomationIntegrationTests.cpp" />
+    <ClCompile Include="timepicker\TimePickerCoverageIntegrationTests.cpp" />
     <ClCompile Include="timepicker\TimePickerIntegrationTests.cpp" />
     <ClCompile Include="timepickerflyout\TimePickerFlyoutIntegrationTests.cpp" />
     <ClCompile Include="timepickerflyout\TimePickerFlyoutAutomationIntegrationTests.cpp" />
