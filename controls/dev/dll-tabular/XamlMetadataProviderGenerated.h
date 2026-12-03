@@ -413,6 +413,14 @@ Entry c_typeEntries[] =
                 (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
                 {
                     xamlType.AddMember(
+                        L"Group", /* propertyName */
+                        L"Object", /* propertyType */
+                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewGroupInfo>().Group(); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
                         L"IsExpandable", /* propertyName */
                         L"Boolean", /* propertyType */
                         [](winrt::IInspectable instance) { return box_value(instance.as<winrt::TableViewGroupInfo>().IsExpandable()); },

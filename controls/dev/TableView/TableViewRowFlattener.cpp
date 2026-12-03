@@ -467,6 +467,24 @@ std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForKey(winrt
     return subgroup && !ambiguous ? std::optional<winrt::hstring>{ subgroup->Identity } : std::nullopt;
 }
 
+std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForObject(winrt::IInspectable const& group) const
+{
+    if (!group || !m_viewGroups || m_kind != Kind::Grouped)
+    {
+        return std::nullopt;
+    }
+
+    auto const address = CanonicalAddress(group);
+    for (auto const& live : m_liveGroups)
+    {
+        if (CanonicalAddress(live.Group) == address || (live.InnerGroup && CanonicalAddress(live.InnerGroup) == address))
+        {
+            return live.Identity;
+        }
+    }
+    return std::nullopt;
+}
+
 uint32_t TableViewRowFlattener::SourceRowCount() const
 {
     return m_view.get().Size();
@@ -605,6 +623,7 @@ void TableViewRowFlattener::ReadViewGroups()
             }
 
             ViewGroup group;
+            group.Object = groupObject;
             group.Key = GroupKey(groupObject);
             group.KeyIdentity = IdentityForKey(group.Key);
             group.Identity = group.KeyIdentity;
@@ -694,6 +713,8 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
         for (auto const& group : groups)
         {
             GroupSlice slice{ group.Identity, group.Key, group.KeyIdentity };
+            slice.Group = group.Object;
+            slice.InnerGroup = group.Inner;
             if (group.Items)
             {
                 slice.Items = ShapingHelpers::EnumerateInspectableItems(group.Items);
@@ -790,6 +811,7 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         }
 
         GroupSlice child;
+        child.Group = subgroup;
         child.Key = GroupKey(subgroup);
         child.KeyIdentity = IdentityForKey(child.Key);
         auto const childIdentity = frame.Identity + L"/" + child.KeyIdentity;
@@ -864,7 +886,7 @@ void TableViewRowFlattener::RebuildGroupRows()
         {
             auto const intentKey = GroupIntentKey(slice.Identity);
             liveKeys.insert(intentKey);
-            liveGroups.push_back({ slice.Identity, slice.Key, slice.KeyIdentity, slice.Level });
+            liveGroups.push_back({ slice.Identity, slice.Key, slice.KeyIdentity, slice.Level, slice.Group, slice.InnerGroup });
             hasSubgroupRows = hasSubgroupRows || slice.Level > 0;
 
             const bool isExpanded = m_groupExpansion.IsExpanded(intentKey);
@@ -874,7 +896,7 @@ void TableViewRowFlattener::RebuildGroupRows()
 
                 // An empty group keeps its header: it stays targetable.
                 const int32_t groupItemCount = static_cast<int32_t>(slice.Items.size());
-                built.push_back(winrt::make<GroupedEntry>(slice.Identity, slice.Key, groupItemCount, isExpanded, slice.Level, !slice.IsBottomLevel));
+                built.push_back(winrt::make<GroupedEntry>(slice.Identity, slice.Key, groupItemCount, isExpanded, slice.Level, !slice.IsBottomLevel, slice.Group));
                 if (isExpanded && slice.IsBottomLevel)
                 {
                     built.insert(built.end(), slice.Items.begin(), slice.Items.end());
@@ -1033,7 +1055,7 @@ bool TableViewRowFlattener::TryApplyGroupExpansionSplice(winrt::hstring const& i
         const int32_t groupItemCount = entry->GroupItemCount();
 
         // GroupedEntry is immutable: one Replace refreshes the chevron without touching any other row.
-        m_groupRows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), entry->Key(), groupItemCount, expand));
+        m_groupRows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), entry->Key(), groupItemCount, expand, entry->Level(), false, entry->Group()));
 
         if (expand)
         {

@@ -37,6 +37,8 @@ struct TableViewGroupExpansionInfo
     winrt::hstring Identity;
     winrt::Windows::Foundation::IInspectable Key{ nullptr };
     bool IsExpanded{ false };
+    // The view's group object (the group events' Group).
+    winrt::Windows::Foundation::IInspectable Group{ nullptr };
 };
 
 struct ITableViewRowMetadataProvider

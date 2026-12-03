@@ -9,13 +9,16 @@ class TableViewGroupCollapsedEventArgs :
     public winrt::implementation::TableViewGroupCollapsedEventArgsT<TableViewGroupCollapsedEventArgs>
 {
 public:
-    explicit TableViewGroupCollapsedEventArgs(winrt::IInspectable const& groupKey)
+    TableViewGroupCollapsedEventArgs(winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
         : m_groupKey(groupKey)
+        , m_group(group)
     {
     }
 
     winrt::IInspectable GroupKey() { return m_groupKey; }
+    winrt::IInspectable Group() { return m_group; }
 
 private:
     winrt::IInspectable m_groupKey{ nullptr };
+    winrt::IInspectable m_group{ nullptr };
 };

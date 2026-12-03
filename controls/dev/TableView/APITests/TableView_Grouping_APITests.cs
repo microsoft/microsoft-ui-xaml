@@ -1997,6 +1997,207 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         #endregion
+
+        #region Group objects: TableViewGroupInfo.Group, the group events' Group, ExpandGroup(group)
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies TableViewGroupInfo.Group is the view's ICollectionViewGroup for the header, also through ICustomPropertyProvider, and GroupCollapsed reports the same object.")]
+        public void VerifyGroupInfoGroupIsTheViewsGroup()
+        {
+            TableView tableView = null;
+            ICollectionView view = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeShapingView(MakeShapedPeople(), "Role").View;
+                tableView = CreateGroupedTable(view);
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.Group);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3, view.CollectionGroups.Count, "Precondition: three groups.");
+                for (var i = 0; i < view.CollectionGroups.Count; i++)
+                {
+                    var info = GetGroupInfo(tableView, i);
+                    Verify.IsTrue(view.CollectionGroups[i] is ICollectionViewGroup, $"Precondition: group {i} is an ICollectionViewGroup.");
+                    Verify.AreSame(view.CollectionGroups[i], info.Group, $"Header {i} ('{info.Key}') must expose the view's group object.");
+                    Verify.AreSame(info.Group, ((ICustomPropertyProvider)(object)info).GetCustomProperty("Group")?.GetValue(info), $"Header {i}: {{Binding Group}} reads the same object.");
+                }
+
+                tableView.CollapseGroup("Engineer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, collapsed.Count, "One GroupCollapsed.");
+                Verify.AreSame(view.CollectionGroups[1], collapsed.FirstOrDefault(), "GroupCollapsed.Group must be the Engineer group object.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup and CollapseGroup given a group object (TableViewGroupInfo.Group, or the TableViewGroupInfo itself) change exactly that subgroup when another subgroup has the same key, and the group events report it.")]
+        public void VerifyExpandAndCollapseGroupByObjectTargetOneOfTwoSubgroupsWithOneKey()
+        {
+            TableView tableView = null;
+            var events = new List<(string Kind, object Key, object Group)>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople();
+                people.Add(new ShapedPerson("Zoe", "Designer", "Platform"));
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                tableView.GroupExpanding += (s, e) => events.Add(("E", e.GroupKey, e.Group));
+                tableView.GroupCollapsed += (s, e) => events.Add(("C", e.GroupKey, e.Group));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            TableViewGroupInfo studioDesigner = null;
+            TableViewGroupInfo platformDesigner = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Platform", "#Engineer", "Diego", "Rafa", "Owen", "#Designer", "Zoe", "#Research", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "precondition: Designer is a subgroup of Studio and of Platform");
+                studioDesigner = GetGroupInfo(tableView, 1);
+                platformDesigner = GetGroupInfo(tableView, 4);
+                Verify.IsNotNull(platformDesigner.Group, "A subgroup header exposes its group object.");
+                Verify.AreNotSame(studioDesigner.Group, platformDesigner.Group, "Precondition: two distinct Designer subgroups.");
+                Verify.AreEqual(1, platformDesigner.Level, "Precondition: a subgroup.");
+
+                tableView.CollapseGroup(platformDesigner.Group);
+            });
+
+            SettleLayout(tableView);
+
+            object platformDesignerGroup = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Platform", "#Engineer", "Diego", "Rafa", "Owen", "#Designer", "#Research", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "only Platform's Designer subgroup collapses");
+                Verify.AreEqual(1, events.Count, "One event.");
+                Verify.AreEqual("C", events[0].Kind, "GroupCollapsed.");
+                Verify.AreEqual("Designer", events[0].Key as string, "GroupCollapsed.GroupKey.");
+                Verify.AreSame(platformDesigner.Group, events[0].Group, "GroupCollapsed.Group is the subgroup that collapsed.");
+                platformDesignerGroup = platformDesigner.Group;
+                events.Clear();
+
+                // The projection itself names its group too.
+                tableView.ExpandGroup(GetGroupInfo(tableView, 4));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetProjectedLabels(tableView, includeCount: false).Contains("Zoe"), "Platform's Designer subgroup expands again.");
+                Verify.AreEqual(1, events.Count, "One event.");
+                Verify.AreEqual("E", events[0].Kind, "GroupExpanding.");
+                Verify.AreSame(platformDesignerGroup, events[0].Group, "GroupExpanding.Group is the subgroup that expands.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseGroup given a subgroup's group object collapses that subgroup when a top-level group has the same key, which CollapseGroup(key) would collapse instead.")]
+        public void VerifyCollapseGroupBySubgroupObjectWhenATopLevelGroupHasItsKey()
+        {
+            TableView tableView = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = new List<ShapedPerson>
+                {
+                    new ShapedPerson("Asha", "Designer", "Studio"),
+                    new ShapedPerson("Ines", "Designer", "Studio"),
+                    new ShapedPerson("Kai", "Engineer", "Designer"),
+                };
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.Group);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object subgroup = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Designer", "#Engineer", "Kai" },
+                    GetProjectedLabels(tableView, includeCount: false), "precondition: a Designer subgroup and a Designer department");
+                Verify.AreEqual(1, GetGroupInfo(tableView, 1).Level, "Precondition: header 1 is the subgroup.");
+                subgroup = GetGroupInfo(tableView, 1).Group;
+                tableView.CollapseGroup(subgroup);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "#Designer", "#Engineer", "Kai" },
+                    GetProjectedLabels(tableView, includeCount: false), "the subgroup collapses, not the top-level group with its key");
+                Verify.AreEqual(1, collapsed.Count, "One GroupCollapsed.");
+                Verify.AreSame(subgroup, collapsed.FirstOrDefault(), "GroupCollapsed.Group is the subgroup.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup and CollapseGroup given a group object the view replaced (Refresh) do nothing and raise no event.")]
+        public void VerifyStaleGroupObjectIsNoOp()
+        {
+            TableView tableView = null;
+            ICollectionView view = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeShapingView(MakeShapedPeople(), "Role").View;
+                tableView = CreateGroupedTable(view);
+                tableView.GroupExpanding += (s, e) => events++;
+                tableView.GroupCollapsed += (s, e) => events++;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object stale = null;
+            RunOnUIThread.Execute(() =>
+            {
+                stale = GetGroupInfo(tableView, 0).Group;
+                ((ICollectionViewShaping)view).Refresh();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(stale, "Precondition: the header exposed its group.");
+                Verify.AreNotSame(stale, view.CollectionGroups[0], "Precondition: Refresh replaced the group objects.");
+                Verify.AreSame(view.CollectionGroups[0], GetGroupInfo(tableView, 0).Group, "The header now exposes the new group object.");
+                tableView.CollapseGroup(stale);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, events, "A stale group object changes nothing.");
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "every group stays expanded");
+            });
+        }
+
+        #endregion
     }
 
     internal static class TableViewGroupingTestHelpers

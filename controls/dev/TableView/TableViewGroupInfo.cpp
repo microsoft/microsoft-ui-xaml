@@ -93,12 +93,16 @@ TableViewGroupInfo::TableViewGroupInfo(
     int32_t level,
     bool isExpandable,
     bool isExpanded,
-    winrt::hstring const& keyText)
+    winrt::hstring const& keyText,
+    winrt::IInspectable const& group,
+    winrt::hstring const& groupIdentity)
     : m_itemCount(itemCount)
     , m_level(level)
     , m_isExpandable(isExpandable)
     , m_isExpanded(isExpanded)
     , m_keyText(keyText)
+    , m_group(group)
+    , m_groupIdentity(groupIdentity)
 {
     m_key = key;
 }
@@ -106,6 +110,11 @@ TableViewGroupInfo::TableViewGroupInfo(
 winrt::IInspectable TableViewGroupInfo::Key()
 {
     return m_key;
+}
+
+winrt::IInspectable TableViewGroupInfo::Group()
+{
+    return m_group.get();
 }
 
 int32_t TableViewGroupInfo::ItemCount()
@@ -179,6 +188,7 @@ winrt::Microsoft::UI::Xaml::Data::ICustomProperty TableViewGroupInfo::GetCustomP
         { L"ItemCountText", &winrt::xaml_typename<winrt::hstring>, [](TableViewGroupInfo& info) { return winrt::box_value(info.ItemCountText()); } },
         { L"IsExpandable", &winrt::xaml_typename<bool>, [](TableViewGroupInfo& info) { return winrt::box_value(info.IsExpandable()); } },
         { L"IsExpanded", &winrt::xaml_typename<bool>, [](TableViewGroupInfo& info) { return winrt::box_value(info.IsExpanded()); } },
+        { L"Group", &winrt::xaml_typename<winrt::IInspectable>, [](TableViewGroupInfo& info) { return info.Group(); } },
     };
 
     for (auto const& property : properties)
@@ -292,12 +302,22 @@ void TableViewGroupInfo::UpdateInternal(
     winrt::IInspectable const& key,
     int32_t itemCount,
     int32_t level,
-    winrt::hstring const& keyText)
+    winrt::hstring const& keyText,
+    winrt::IInspectable const& group)
 {
     if (!SameGroupKey(m_key, key))
     {
         m_key = key;
         RaisePropertyChanged(L"Key");
+    }
+
+    // A view can recreate its group objects (a re-sort) while the header still shows the same group.
+    auto const current = m_group.get();
+    const bool sameGroup = current ? (group && current.as<::IUnknown>() == group.as<::IUnknown>()) : !group;
+    if (!sameGroup)
+    {
+        m_group = GroupObjectReference{ group };
+        RaisePropertyChanged(L"Group");
     }
 
     if (m_keyText != keyText)

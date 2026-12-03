@@ -9,13 +9,16 @@ class TableViewGroupExpandingEventArgs :
     public winrt::implementation::TableViewGroupExpandingEventArgsT<TableViewGroupExpandingEventArgs>
 {
 public:
-    explicit TableViewGroupExpandingEventArgs(winrt::IInspectable const& groupKey)
+    TableViewGroupExpandingEventArgs(winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
         : m_groupKey(groupKey)
+        , m_group(group)
     {
     }
 
     winrt::IInspectable GroupKey() { return m_groupKey; }
+    winrt::IInspectable Group() { return m_group; }
 
 private:
     winrt::IInspectable m_groupKey{ nullptr };
+    winrt::IInspectable m_group{ nullptr };
 };

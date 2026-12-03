@@ -4,6 +4,7 @@
 #pragma once
 
 #include "TableViewGroupInfo.g.h"
+#include "GroupedEntry.h"
 
 #include <string>
 
@@ -34,7 +35,9 @@ public:
         int32_t level,
         bool isExpandable,
         bool isExpanded,
-        winrt::hstring const& keyText);
+        winrt::hstring const& keyText,
+        winrt::IInspectable const& group = nullptr,
+        winrt::hstring const& groupIdentity = {});
 
     winrt::IInspectable Key();
     int32_t ItemCount();
@@ -43,6 +46,7 @@ public:
     bool IsExpanded();
     winrt::hstring KeyText();
     winrt::hstring ItemCountText();
+    winrt::IInspectable Group();
 
     winrt::event_token PropertyChanged(winrt::PropertyChangedEventHandler const& value);
     void PropertyChanged(winrt::event_token const& token);
@@ -61,7 +65,12 @@ public:
         winrt::IInspectable const& key,
         int32_t itemCount,
         int32_t level,
-        winrt::hstring const& keyText);
+        winrt::hstring const& keyText,
+        winrt::IInspectable const& group);
+
+    // The flattener's identity of the group (its key path); empty when not known. Distinguishes two
+    // subgroups with one key, so a recycled header never retargets a held projection between them.
+    winrt::hstring const& GroupIdentityInternal() const noexcept { return m_groupIdentity; }
 
     // Expansion is owned by the header's IsExpandable/IsExpanded DPs (they drive the
     // VisualStates) and mirrored here. The header is the only caller, so there is one
@@ -77,6 +86,8 @@ private:
     bool m_isExpandable{ false };
     bool m_isExpanded{ false };
     winrt::hstring m_keyText;
+    GroupObjectReference m_group;
+    winrt::hstring m_groupIdentity;
 
     // Formatted lazily so a template binding only Key / ItemCount never pays for it.
     winrt::hstring m_itemCountText;

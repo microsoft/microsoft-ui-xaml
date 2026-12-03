@@ -566,6 +566,13 @@ PeopleTable.CollapseAllGroups();
 
 `GroupExpanding` and `GroupCollapsed` are raised for every group whose state changes, whatever caused it.
 
+A key can name more than one group once groups nest: with grouping by department and then role, `"Designer"` can be a subgroup of several departments. To name exactly one group, pass its group object — `TableViewGroupInfo.Group` from a header, or `Group` from the event args:
+
+```csharp
+// info is the TableViewGroupInfo of the header the user picked.
+PeopleTable.ExpandGroup(info.Group);
+```
+
 Expansion is remembered as intent about a **group key**, not as state on a group object, so collapsing a group and then re-sorting, re-filtering or refreshing keeps that group collapsed — and a group that appears later inherits whatever `ExpandAllGroups`/`CollapseAllGroups` last established, rather than an intent nobody expressed about it.
 
 One thing to know when combining grouping with selection: group headers occupy the same index space as data rows, so under grouping `SelectedIndex` is **not** an index into `ItemsSource`. Use `IndexOf(item)` to get an item's index in that space. Headers themselves are never selectable — `Select(index)` on a header index is a no-op that keeps the current selection, `IsSelected` on it is `false`, and keyboard selection-follows-focus leaves the selection alone while focus is on a header. `StartBringItemIntoView` does accept a header index and brings the band into view.
@@ -763,16 +770,18 @@ Grouping itself is declared on the data (`CollectionViewSource.GroupDescriptions
 | Member | Kind | Description |
 |---|---|---|
 | `GroupHeaderTemplate` | `DataTemplate` DP | Content template for the group-header band. The data context is a `TableViewGroupInfo`. |
-| `ExpandGroup(Object groupKey)` | method | Expands the group whose key matches. A scalar key (a string, number, `Boolean`, `Char16`, `DateTime`, `TimeSpan` or `Guid`) matches by type and value, so `1` and `"1"` differ; `Single` and `Double` keys compare at full precision, with `-0` equal to `0` and every NaN equal. A null key matches a group whose key is null (items whose group value is null), never one keyed `""`. Any other key matches by object identity, except that a key exposing a readable `Key` property (the `IGrouping` idiom, through `ICustomPropertyProvider`, as a `CollectionViewSource` group's `Group` does) whose value is a scalar or null is matched by that value; when that value is an object, pass the value itself. A top-level group with the key wins (the first one, if several share it), even when a subgroup has the same key; otherwise a subgroup at any depth matches when it is the only subgroup with that key. An unknown key, a key two or more subgroups share (and no top-level group has), or a group already expanded, is a no-op and raises no event. |
-| `CollapseGroup(Object groupKey)` | method | Collapses the matching group, on the same terms. |
+| `ExpandGroup(Object groupKey)` | method | Expands the named group. A group object — such as `TableViewGroupInfo.Group`, `Group` from the group events, or an element of the view's `CollectionGroups` — names exactly that group, at any level, so it reaches one of several subgroups that share a key, or a subgroup whose key a top-level group also has. An `ICollectionViewGroup` that is not a group of the current rows (one the view replaced on a refresh, or from another view) is a no-op and raises no event. A `TableViewGroupInfo` names its group by its key and its parents' keys, so it still names the group after the view re-creates its group objects. Any other value is a key: the group whose key matches. A scalar key (a string, number, `Boolean`, `Char16`, `DateTime`, `TimeSpan` or `Guid`) matches by type and value, so `1` and `"1"` differ; `Single` and `Double` keys compare at full precision, with `-0` equal to `0` and every NaN equal. A null key matches a group whose key is null (items whose group value is null), never one keyed `""`. Any other key matches by object identity, except that a key exposing a readable `Key` property (the `IGrouping` idiom, through `ICustomPropertyProvider`, as a `CollectionViewSource` group's `Group` does) whose value is a scalar or null is matched by that value; when that value is an object, pass the value itself. A top-level group with the key wins (the first one, if several share it), even when a subgroup has the same key; otherwise a subgroup at any depth matches when it is the only subgroup with that key. An unknown key, a key two or more subgroups share (and no top-level group has), or a group already expanded, is a no-op and raises no event. |
+| `CollapseGroup(Object groupKey)` | method | Collapses the named group, on the same terms. |
 | `ExpandAllGroups()` | method | Expands every group, including groups that do not exist yet — it moves the default rather than looping over the realized headers. No-op when the source is not grouped. |
 | `CollapseAllGroups()` | method | Collapses every group, on the same terms. No-op when the source is not grouped. |
-| `GroupExpanding` | event (`TableViewGroupExpandingEventArgs`: `GroupKey`) | Raised synchronously before a group expands. Not cancellable. Once raised, the direction is pinned: a handler that calls `ExpandGroup` on the same group is a no-op. |
-| `GroupCollapsed` | event (`TableViewGroupCollapsedEventArgs`: `GroupKey`) | Raised after a group collapses. |
+| `GroupExpanding` | event (`TableViewGroupExpandingEventArgs`: `GroupKey`, `Group`) | Raised synchronously before a group expands. Not cancellable. Once raised, the direction is pinned: a handler that calls `ExpandGroup` on the same group is a no-op. |
+| `GroupCollapsed` | event (`TableViewGroupCollapsedEventArgs`: `GroupKey`, `Group`) | Raised after a group collapses. |
+
+Both event args carry `GroupKey`, the group's key (`TableViewGroupInfo.Key`), and `Group`, the view's group object (`TableViewGroupInfo.Group`). `GroupKey` alone cannot tell apart two subgroups with one key (Designer under Studio and Designer under Platform); `Group` can, and can be passed back to `ExpandGroup`/`CollapseGroup`.
 
 `GroupExpanding` and `GroupCollapsed` are raised for every group whose state changes, from any source: pointer, keyboard, UI Automation, `ExpandGroup`/`CollapseGroup`, and the bulk methods (once per group that changes). A request made during layout is posted whole to the next turn, so the events are never raised during measure or arrange or after the state has already changed. A bulk request made during layout or from a `GroupExpanding` handler is posted the same way, and an `ExpandGroup` or `CollapseGroup` made while it is still posted is posted behind it, so requests apply in the order they were made. Handlers may change the source (for example to load the group's rows lazily). An exception thrown by a group-event handler propagates, as `Sorting`'s and `Sorted`'s do: to the caller of `ExpandGroup`/`CollapseGroup` or the bulk methods, and, for a request posted to the next turn (from layout or UI Automation), out of the `DispatcherQueue` callback, which ends the app as an exception from any `DispatcherQueue` callback does (it is not raised as `Application.UnhandledException`). A throwing `GroupExpanding` handler stops that expansion (a bulk expansion expands nothing); a throwing `GroupCollapsed` handler is raised after the group collapsed, and the later groups of a bulk collapse are not reported.
 
-Expansion is stored as intent keyed by a group's **key**, so it survives a reshape (sort, filter, or refresh) that re-creates every group object. Setting the bulk state also resets per-group exceptions, which is what makes "collapse all, then expand two, then re-sort" behave the way the user expects.
+Expansion is stored as intent keyed by a group's **key path** (its key and its parents' keys), so it survives a reshape (sort, filter, or refresh) that re-creates every group object, whether the group was named by key or by group object. Setting the bulk state also resets per-group exceptions, which is what makes "collapse all, then expand two, then re-sort" behave the way the user expects.
 
 ## TableViewGroupInfo class
 
@@ -787,6 +796,7 @@ The read-only projection a `GroupHeaderTemplate` binds against. It implements `I
 | `IsExpanded` | `Boolean` | Current expansion state. |
 | `KeyText` | `String` | Culture-formatted display text for `Key`, computed lazily. |
 | `ItemCountText` | `String` | Culture-formatted display text for `ItemCount`, computed lazily. |
+| `Group` | `Object` | The view's group object for this header: the element of the view's `CollectionGroups` for a top-level group (an `ICollectionViewGroup` for a `CollectionViewSource` view, grouped or `IsSourceGrouped`; whatever object an app's own view exposes), or the subgroup's `ICollectionViewGroup` for a nested group. Pass it to `ExpandGroup`/`CollapseGroup` to name exactly this group. Held weakly: `null` once the view has released the group object, which happens only for a projection retained after its header moved on (a header that still shows the group is updated in place, with `PropertyChanged`, when the view re-creates the group object). |
 
 ## TableViewGroupHeader class
 
@@ -1688,6 +1698,7 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         String KeyText { get; };
         String ItemCountText { get; };
         Int32 Level { get; };
+        Object Group { get; };
     };
 
     [MUX_PREVIEW, webhosthidden]
@@ -1717,12 +1728,14 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
     runtimeclass TableViewGroupExpandingEventArgs
     {
         Object GroupKey { get; };
+        Object Group { get; };
     };
 
     [MUX_PREVIEW, webhosthidden]
     runtimeclass TableViewGroupCollapsedEventArgs
     {
         Object GroupKey { get; };
+        Object Group { get; };
     };
 
     [MUX_PREVIEW, webhosthidden]

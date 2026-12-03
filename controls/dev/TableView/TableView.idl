@@ -201,6 +201,7 @@ runtimeclass TableViewColumnReorderedEventArgs
 runtimeclass TableViewGroupExpandingEventArgs
 {
     Object GroupKey { get; };
+    Object Group { get; };
 }
 
 [MUX_PREVIEW]
@@ -208,6 +209,7 @@ runtimeclass TableViewGroupExpandingEventArgs
 runtimeclass TableViewGroupCollapsedEventArgs
 {
     Object GroupKey { get; };
+    Object Group { get; };
 }
 
 [MUX_PREVIEW]
@@ -254,6 +256,7 @@ runtimeclass TableViewGroupInfo : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     String KeyText { get; };
     String ItemCountText { get; };
     Int32 Level { get; };
+    Object Group { get; };
 }
 
 [MUX_PREVIEW]

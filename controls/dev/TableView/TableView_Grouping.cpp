@@ -531,7 +531,7 @@ void TableView::ApplyGroupExpansionByIdentity(
             {
                 // Pinned: once GroupExpanding is raised this request expands, never toggles.
                 desired = true;
-                RaiseGroupExpandingFor(identity, info.Key);
+                RaiseGroupExpandingFor(identity, info.Key, info.Group);
 
                 // The handler may have replaced the source or expanded the group itself.
                 provider = m_tableViewSourceRowMetadata;
@@ -608,7 +608,7 @@ void TableView::ApplyGroupExpansionByIdentity(
 
     if (changed && changingGroup && changingGroup->IsExpanded)
     {
-        RaiseGroupCollapsed(changingGroup->Key);
+        RaiseGroupCollapsed(changingGroup->Key, changingGroup->Group);
     }
 }
 
@@ -920,7 +920,7 @@ void TableView::ApplyBulkExpansion(bool expand)
                 {
                     continue;
                 }
-                RaiseGroupExpandingFor(info.Identity, current.Key);
+                RaiseGroupExpandingFor(info.Identity, current.Key, current.Group);
                 raised.push_back(current);
             }
             changingGroups = std::move(raised);
@@ -960,7 +960,7 @@ void TableView::ApplyBulkExpansion(bool expand)
     {
         for (auto const& info : changingGroups)
         {
-            RaiseGroupCollapsed(info.Key);
+            RaiseGroupCollapsed(info.Key, info.Group);
         }
     }
 }
@@ -999,7 +999,7 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         }
     }
 
-    auto const groupIdentity = flattener->TryResolveGroupForKey(groupKey);
+    auto const groupIdentity = ResolveGroupArgument(*flattener, groupKey);
     if (!groupIdentity)
     {
         return;
@@ -1013,6 +1013,32 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     }
 
     ApplyGroupExpansionByIdentity(expansionIdentity, expand, m_rowMetadataGeneration, bulkGeneration);
+}
+
+// The group ExpandGroup/CollapseGroup name. A TableViewGroupInfo names its group by key path, which survives a view that
+// re-creates its group objects. A group object names exactly that group, at any level; an ICollectionViewGroup that is
+// not a group of the current rows names none. Anything else is a key: the top-level group with it, else the only
+// subgroup with it.
+std::optional<winrt::hstring> TableView::ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument)
+{
+    if (auto const info = argument.try_as<winrt::TableViewGroupInfo>())
+    {
+        if (auto const& identity = winrt::get_self<TableViewGroupInfo>(info)->GroupIdentityInternal(); !identity.empty())
+        {
+            return flattener.TryGetLiveGroup(identity) ? std::optional<winrt::hstring>{ identity } : std::nullopt;
+        }
+        auto const group = info.Group();
+        return group ? flattener.TryResolveGroupForObject(group) : std::nullopt;
+    }
+    if (auto identity = flattener.TryResolveGroupForObject(argument))
+    {
+        return identity;
+    }
+    if (argument.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>())
+    {
+        return std::nullopt;
+    }
+    return flattener.TryResolveGroupForKey(argument);
 }
 
 void TableView::ExpandGroup(winrt::IInspectable const& groupKey)
@@ -1033,36 +1059,36 @@ bool TableView::IsRaisingGroupExpanding(winrt::hstring const& identity) const
         std::make_pair(identity, m_rowMetadataGeneration)) != m_groupsRaisingExpanding.end();
 }
 
-void TableView::RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey)
+void TableView::RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
 {
     m_groupsRaisingExpanding.emplace_back(identity, m_rowMetadataGeneration);
     auto const pop = wil::scope_exit([this]() noexcept { m_groupsRaisingExpanding.pop_back(); });
-    RaiseGroupExpanding(groupKey);
+    RaiseGroupExpanding(groupKey, group);
 }
 
 // A handler's exception propagates to the caller, as Sorting's and Sorted's do. A request posted to the DispatcherQueue
 // (from layout or UI Automation) has no caller: the exception leaves the dispatcher callback and ends the app, as any
 // DispatcherQueue callback's does (it does not reach Application.UnhandledException). GroupExpanding is raised before the change, so a throwing handler stops
 // the expansion; the callers' scope guards restore focus and end the deferral.
-void TableView::RaiseGroupExpanding(winrt::IInspectable const& groupKey)
+void TableView::RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
 {
     if (!m_groupExpandingEventSource)
     {
         return;
     }
-    auto const args = winrt::make<TableViewGroupExpandingEventArgs>(groupKey);
+    auto const args = winrt::make<TableViewGroupExpandingEventArgs>(groupKey, group);
     try { m_groupExpandingEventSource(*this, args); }
     catch (...) { TableViewTip::RethrowAppFault(TableViewTip::AppFaultKind::Callback); }
 }
 
-void TableView::RaiseGroupCollapsed(winrt::IInspectable const& groupKey)
+void TableView::RaiseGroupCollapsed(winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
 {
     if (!m_groupCollapsedEventSource)
     {
         return;
     }
     // Raised after the change, which a throwing handler does not undo.
-    auto const args = winrt::make<TableViewGroupCollapsedEventArgs>(groupKey);
+    auto const args = winrt::make<TableViewGroupCollapsedEventArgs>(groupKey, group);
     try { m_groupCollapsedEventSource(*this, args); }
     catch (...) { TableViewTip::RethrowAppFault(TableViewTip::AppFaultKind::Callback); }
 }
@@ -1185,7 +1211,7 @@ winrt::hstring TableView::GetGroupHeaderNameCandidate(GroupedEntry const& entry)
 {
     auto const key = entry.Key();
     return GroupInfoToName(winrt::make<::TableViewGroupInfo>(
-        key, entry.GroupItemCount(), 0, false, false, StringifyGroupKey(key)));
+        key, entry.GroupItemCount(), 0, false, false, StringifyGroupKey(key), entry.Group(), entry.Identity()));
 }
 
 void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& header, int32_t index)
@@ -1210,6 +1236,8 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
     headerImpl->RefreshDensity();
 
     winrt::IInspectable groupKey{ nullptr };
+    winrt::IInspectable group{ nullptr };
+    winrt::hstring groupIdentity;
     int32_t itemCount{ 0 };
     int32_t level{ 0 };
     bool isExpanded{ false };
@@ -1244,6 +1272,8 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
         // TableViewGroupInfo.Key is contracted (TableView.idl) as the group's key value, not the view's
         // group object, so an app template binding {Binding Key} sees the key.
         groupKey = entry->Key();
+        group = entry->Group();
+        groupIdentity = entry->Identity();
         // The entry is the fallback while metadata describes a different row.
         itemCount = hasRowInfo ? rowInfo.ChildCount : entry->GroupItemCount();
         isExpanded = hasRowInfo ? rowInfo.IsExpanded : entry->IsExpanded();
@@ -1270,9 +1300,13 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
     // different group when its header is recycled.
     auto const keyText = StringifyGroupKey(groupKey);
     auto const existing = header.Content().try_as<winrt::TableViewGroupInfo>();
+    // Two subgroups can share a key; their identities (key paths) tell them apart.
+    auto const existingIdentity = existing ? winrt::get_self<TableViewGroupInfo>(existing)->GroupIdentityInternal() : winrt::hstring{};
+    const bool sameGroup = existing && SameGroupKey(existing.Key(), groupKey) &&
+        (existingIdentity.empty() || groupIdentity.empty() || existingIdentity == groupIdentity);
 
     // Drop the previous group's content so held content peers go stale.
-    if (existing && !SameGroupKey(existing.Key(), groupKey) && headerImpl->HasContentAutomationPeersInternal())
+    if (existing && !sameGroup && headerImpl->HasContentAutomationPeersInternal())
     {
         header.ContentTemplate(nullptr);
     }
@@ -1303,7 +1337,6 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
     // Raised from here, not from the IsExpanded DP: a recycled container often already carries the
     // incoming value, so the DP never changes and a DP-based raise stays silent.
     // A toggled group may get another group's container, so its prior state comes from m_pendingGroupExpansionStates.
-    const bool sameGroup = existing && SameGroupKey(existing.Key(), groupKey);
     auto previousState = !existing ? winrt::ExpandCollapseState::LeafNode
         : GroupExpandCollapseState(existing.IsExpandable(), existing.IsExpanded());
     bool announce = sameGroup;
@@ -1333,12 +1366,12 @@ void TableView::PrepareGroupHeaderElement(winrt::TableViewGroupHeader const& hea
 
     if (sameGroup)
     {
-        winrt::get_self<TableViewGroupInfo>(existing)->UpdateInternal(groupKey, itemCount, level, keyText);
+        winrt::get_self<TableViewGroupInfo>(existing)->UpdateInternal(groupKey, itemCount, level, keyText, group);
     }
     else
     {
         header.Content(winrt::make<::TableViewGroupInfo>(
-            groupKey, itemCount, level, isExpandable, isExpanded, keyText));
+            groupKey, itemCount, level, isExpandable, isExpanded, keyText, group, groupIdentity));
     }
     headerImpl->SyncExpansionToContentInternal();
 

@@ -443,7 +443,7 @@ std::vector<TableViewGroupExpansionInfo> RowMetadataProvider::GetGroupExpansionI
 
     for (auto const& group : m_flattener->LiveGroups())
     {
-        infos.push_back({ GetGroupExpansionIdentity(group.Identity), group.Key, m_flattener->IsGroupExpanded(group.Identity) });
+        infos.push_back({ GetGroupExpansionIdentity(group.Identity), group.Key, m_flattener->IsGroupExpanded(group.Identity), group.Group });
     }
     return infos;
 }
@@ -469,6 +469,7 @@ bool RowMetadataProvider::TryGetGroupExpansionInfo(winrt::hstring const& identit
     info.Identity = identity;
     info.Key = group->Key;
     info.IsExpanded = m_flattener->IsGroupExpanded(group->Identity);
+    info.Group = group->Group;
     return true;
 }
 

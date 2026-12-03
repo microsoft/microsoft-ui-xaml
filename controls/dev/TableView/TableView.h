@@ -1066,13 +1066,14 @@ private:
     void ApplyBulkExpansion(bool expand);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
+    static std::optional<winrt::hstring> ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument);
     // Never raised inside measure or arrange: every caller runs on a later turn or is posted out of layout.
-    void RaiseGroupExpanding(winrt::IInspectable const& groupKey);
-    void RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey);
+    void RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
+    void RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
     bool IsRaisingGroupExpanding(winrt::hstring const& identity) const;
     // Identities whose GroupExpanding is being raised; a nested request for one of them is a no-op.
     std::vector<std::pair<winrt::hstring, uint64_t>> m_groupsRaisingExpanding;
-    void RaiseGroupCollapsed(winrt::IInspectable const& groupKey);
+    void RaiseGroupCollapsed(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
 
     void ForEachRealizedGroupHeader(std::function<void(winrt::TableViewGroupHeader const&, int32_t)> const& fn);
 

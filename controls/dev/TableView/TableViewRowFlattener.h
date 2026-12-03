@@ -59,10 +59,18 @@ public:
         // The key's value identity, without the parent path or a duplicate suffix.
         winrt::hstring KeyIdentity;
         int32_t Level{ 0 };
+        // The view's group object (TableViewGroupInfo.Group): the CollectionGroups element at the top level, else the
+        // subgroup's ICollectionViewGroup.
+        winrt::IInspectable Group{ nullptr };
+        // A top-level group's inner ICollectionViewGroup (a multi-level view's), which also names it.
+        winrt::IInspectable InnerGroup{ nullptr };
     };
     // The identity of the live group with this key: the first top-level group with it, else the only subgroup with it.
     // nullopt when not grouped, or when no top-level group and several subgroups have the key.
     std::optional<winrt::hstring> TryResolveGroupForKey(winrt::IInspectable const& key) const;
+    // The identity of the live group whose group object is this one (by COM identity), at any level.
+    // nullopt when not grouped or when the object is not a group of the current rows (a stale one).
+    std::optional<winrt::hstring> TryResolveGroupForObject(winrt::IInspectable const& group) const;
 
     // The view's items.
     uint32_t SourceRowCount() const;
@@ -107,6 +115,8 @@ private:
         // The group's GroupItems; null for a group that is only enumerable, read once into Snapshot.
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Items{ nullptr };
         std::vector<winrt::IInspectable> Snapshot;
+        // The CollectionGroups element.
+        winrt::IInspectable Object{ nullptr };
         // The group object when it is itself an ICollectionViewGroup: a multi-level view's group, whose
         // GroupItems are its subgroups above the bottom level.
         winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup Inner{ nullptr };
@@ -144,6 +154,8 @@ private:
         // Depth in a multi-level view; a group above the bottom level shows its subgroups, not its items.
         int32_t Level{ 0 };
         bool IsBottomLevel{ true };
+        winrt::IInspectable Group{ nullptr };
+        winrt::IInspectable InnerGroup{ nullptr };
     };
     static void AppendSubgroupSlices(
         winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup const& group,
