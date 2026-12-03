@@ -69,8 +69,7 @@ $runtimeManifest = Join-Path $OutputDirectory 'run-manifest.json'
     ProcessorCount = [Environment]::ProcessorCount
     CaptureProfileSha256 = (Get-FileHash -LiteralPath $profilePath -Algorithm SHA256).Hash
     ReaderSha256 = (Get-FileHash -LiteralPath (Join-Path $PayloadDirectory 'tools\reader\TreeViewPerf.TraceReader.dll') -Algorithm SHA256).Hash
-    ProfilerCoreSha256 = (Get-FileHash -LiteralPath (Join-Path $PayloadDirectory 'tools\reader\WinUIProfiler.Core.dll') -Algorithm SHA256).Hash
-    MarkerConfigSha256 = (Get-FileHash -LiteralPath (Join-Path $PayloadDirectory 'markers.json') -Algorithm SHA256).Hash
+    TraceEventSha256 = (Get-FileHash -LiteralPath (Join-Path $PayloadDirectory 'tools\reader\Microsoft.Diagnostics.Tracing.TraceEvent.dll') -Algorithm SHA256).Hash
     TimingPolicy = 'Informational; correctness and capture integrity are gates.'
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $runtimeManifest -Encoding utf8
 

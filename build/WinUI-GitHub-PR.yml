@@ -155,6 +155,7 @@ extends:
           variables:
             ob_outputDirectory: '$(Build.SourcesDirectory)\out\performance-restore'
           steps:
+          - task: NuGetAuthenticate@1
           - task: UseDotNet@2
             displayName: Install performance tool SDK for restore validation
             inputs:
@@ -167,18 +168,14 @@ extends:
               pwsh: true
               targetType: inline
               script: |
-                Push-Location '$(Build.SourcesDirectory)\tools\WinUIProfiler'
-                try {
-                  & dotnet restore '$(Build.SourcesDirectory)\test\performance\Reader\TreeViewPerf.TraceReader.csproj' `
-                    --configfile '$(Build.SourcesDirectory)\test\performance\Reader\NuGet.Config' `
-                    -r win-x64 -p:SelfContained=true `
-                    --packages '$(Agent.TempDirectory)\performance-restore-probe-$(System.JobAttempt)' --no-cache
-                  if ($LASTEXITCODE -ne 0) { throw 'Performance reader dependency restore failed.' }
-                } finally {
-                  Pop-Location
-                }
+                & dotnet restore '$(Build.SourcesDirectory)\test\performance\Reader\TreeViewPerf.TraceReader.csproj' `
+                  --configfile '$(Build.SourcesDirectory)\nuget.config' `
+                  -r win-x64 -p:SelfContained=true --locked-mode `
+                  --packages '$(Agent.TempDirectory)\performance-restore-probe-$(System.JobAttempt)' --no-http-cache
+                if ($LASTEXITCODE -ne 0) { throw 'Performance reader dependency restore failed.' }
             env:
               DOTNET_CLI_HOME: '$(Agent.TempDirectory)\performance-dotnet-home'
+              NUGET_HTTP_CACHE_PATH: '$(Agent.TempDirectory)\performance-http-cache-$(System.JobAttempt)'
 
     - ${{ if eq(parameters.runFullValidation, true) }}:
       - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml

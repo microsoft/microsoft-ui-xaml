@@ -2,8 +2,7 @@
 # Licensed under the MIT License.
 
 param(
-    [Parameter(Mandatory)] [string] $WinUIPackagePath,
-    [Parameter(Mandatory)] [string] $ProfilerCli
+    [Parameter(Mandatory)] [string] $WinUIPackagePath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,10 +35,7 @@ if (-not (Test-Path -LiteralPath $WinUIPackagePath -PathType Leaf))
 {
     throw "The supplied WinUI component package is unavailable: $WinUIPackagePath"
 }
-if (-not (Test-Path -LiteralPath $ProfilerCli -PathType Leaf))
-{
-    throw "The independent offline decoder is unavailable: $ProfilerCli"
-}
+$tracerpt = (Get-Command tracerpt.exe -ErrorAction Stop).Source
 
 $outputRoot = Join-Path $repoRoot ('BuildOutput\perf-pilot-acceptance\' + [guid]::NewGuid().ToString('N'))
 $payloadRoot = Join-Path $outputRoot 'payload'
@@ -53,8 +49,7 @@ if (-not $?)
 }
 
 $appPath = Join-Path $payloadRoot 'TreeViewPerfApp.exe'
-$markersPath = Join-Path $payloadRoot 'markers.json'
-foreach ($path in @($appPath, $markersPath))
+foreach ($path in @($appPath, (Join-Path $payloadRoot 'tools\reader\TreeViewPerf.TraceReader.exe')))
 {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf))
     {
@@ -87,16 +82,90 @@ if (-not $?)
 
 Import-Module (Join-Path $perfRoot 'TraceValidation.psm1') -Force
 
-function Read-IndependentTraceJson
+function Read-NativeTrace
 {
-    param([Parameter(Mandatory)] [string[]] $CliArguments)
+    param([string] $TracePath, [int] $TargetProcessId)
 
-    $json = & $ProfilerCli @CliArguments
+    $xmlPath = [IO.Path]::ChangeExtension($TracePath, 'native.xml')
+    $logPath = [IO.Path]::ChangeExtension($TracePath, 'tracerpt.log')
+    & $tracerpt $TracePath -o $xmlPath -of XML -y *> $logPath
     if ($LASTEXITCODE -ne 0)
     {
-        throw "The independent decoder failed: $($CliArguments -join ' ')"
+        throw "The native ETL decoder failed. See $logPath."
     }
-    ($json -join [Environment]::NewLine) | ConvertFrom-Json
+    $namespace = 'http://schemas.microsoft.com/win/2004/08/events/event'
+    $appProvider = '{c6f6a4f0-6e53-4b6b-9b61-9b9f6b6c8e21}'
+    $xamlProvider = '{531a35ab-63ce-4bcf-aa98-f88c7a89e455}'
+    $kernelProvider = '{9e814aad-3204-11d2-9a82-006008a86939}'
+    $events = [Collections.Generic.List[object]]::new()
+    $frameworkCount = 0
+    $header = $null
+    $reader = [Xml.XmlReader]::Create($xmlPath)
+    try
+    {
+        while ($reader.ReadToFollowing('Event', $namespace))
+        {
+            $event = $reader.ReadSubtree()
+            try
+            {
+                if (-not $event.ReadToFollowing('Provider', $namespace)) { throw 'An event has no provider.' }
+                $provider = $event.GetAttribute('Guid')
+                $isHeader = $provider -eq $kernelProvider -and $null -eq $header
+                if (-not $isHeader -and $provider -ne $appProvider -and $provider -ne $xamlProvider) { continue }
+                if (-not $isHeader)
+                {
+                    if (-not $event.ReadToFollowing('Execution', $namespace)) { throw 'An event has no process ID.' }
+                    if ([int]$event.GetAttribute('ProcessID') -ne $TargetProcessId) { continue }
+                    if ($provider -eq $xamlProvider)
+                    {
+                        $frameworkCount++
+                        continue
+                    }
+                }
+                if (-not $event.ReadToFollowing('EventData', $namespace)) { throw 'Required event data was not decoded.' }
+                $fields = [Collections.Generic.List[object]]::new()
+                $data = $event.ReadSubtree()
+                try
+                {
+                    while ($data.ReadToFollowing('Data', $namespace))
+                    {
+                        $name = $data.GetAttribute('Name')
+                        $value = $data.ReadElementContentAsString()
+                        $fields.Add([pscustomobject]@{ Name = $name; Value = $value })
+                    }
+                }
+                finally { $data.Dispose() }
+                if ($isHeader)
+                {
+                    $header = Get-EventFields ([pscustomobject]@{ Fields = $fields })
+                    continue
+                }
+                if (-not $event.ReadToFollowing('RenderingInfo', $namespace) -or
+                    -not $event.ReadToDescendant('Task', $namespace))
+                {
+                    throw 'An app event has no decoded name.'
+                }
+                $events.Add([pscustomobject]@{ Name = $event.ReadElementContentAsString(); Fields = $fields })
+            }
+            finally { $event.Dispose() }
+        }
+    }
+    finally
+    {
+        $reader.Dispose()
+        Remove-Item -LiteralPath $xmlPath
+    }
+    if ($null -eq $header -or -not $header.ContainsKey('EventsLost') -or
+        -not $header.ContainsKey('BuffersLost') -or -not $header.ContainsKey('PerfFreq') -or
+        [long]$header['EventsLost'] -ne 0 -or [long]$header['BuffersLost'] -ne 0)
+    {
+        throw 'The native decoder did not confirm a complete trace without loss.'
+    }
+    [pscustomobject]@{
+        QpcFrequency = [long]$header['PerfFreq']
+        FrameworkEventCount = $frameworkCount
+        Events = $events
+    }
 }
 
 function Get-EventFields
@@ -155,34 +224,24 @@ foreach ($scenario in $workloads.Keys)
         -ExpectedRunId $trace.RunId -ExpectedFrameworkModules $expectedModules `
         -ExpectedActionSequence $workloads[$scenario] | Out-Null
 
-    $decoded = Read-IndependentTraceJson @(
-        'summary', $etlPath, '--pid', [string]$trace.ProcessId,
-        '--markers', $markersPath, '--json'
-    )
-    if ($decoded.ProcessId -ne $trace.ProcessId -or $decoded.EventsLost -ne 0)
+    $decoded = Read-NativeTrace -TracePath $etlPath -TargetProcessId $trace.ProcessId
+    if ($decoded.QpcFrequency -ne $trace.QpcFrequency)
     {
-        throw "$scenario cannot be independently decoded without event loss."
+        throw "$scenario has inconsistent independently decoded clock metadata."
     }
-    $frameworkCount = ($decoded.Counts | Where-Object {
-        $_.ProviderId -eq '531a35ab-63ce-4bcf-aa98-f88c7a89e455' -and -not $_.Launcher
-    } | Measure-Object -Property Count -Sum).Sum
-    if ($null -eq $frameworkCount -or $frameworkCount -le 0)
+    if ($decoded.FrameworkEventCount -le 0 -or $decoded.FrameworkEventCount -ne $trace.XamlEventCount)
     {
         throw "$scenario has no independently decoded XAML events."
     }
 
-    $rawActions = @(Read-IndependentTraceJson @(
-        'dump', $etlPath, '--pid', [string]$trace.ProcessId,
-        '--markers', $markersPath, '--name', 'Action', '--max', '0', '--json'
-    ))
     $starts = @()
     $stops = @()
-    foreach ($event in $rawActions)
+    foreach ($event in $decoded.Events)
     {
         $fields = Get-EventFields $event
         if ($fields['RunId'] -ne $trace.RunId -or $fields['Scenario'] -ne $scenario)
         {
-            continue
+            throw "$scenario contains events from another trial."
         }
         if ($event.Name -eq 'ActionStart') { $starts += $fields }
         if ($event.Name -eq 'ActionStop') { $stops += $fields }
@@ -195,9 +254,21 @@ foreach ($scenario in $workloads.Keys)
     {
         if ($starts[$i]['ActionName'] -ne $workloads[$scenario][$i] -or
             $stops[$i]['ActionName'] -ne $workloads[$scenario][$i] -or
+            [long]$starts[$i]['ActionId'] -ne ($i + 1) -or
             $starts[$i]['ActionId'] -ne $stops[$i]['ActionId'])
         {
             throw "$scenario has inconsistent decoded action identities/order."
+        }
+        foreach ($field in @('StartQpc', 'StopQpc', 'LayoutStopQpc', 'FrameQpc', 'ExpectedRows', 'ActualRows'))
+        {
+            if ([long]$stops[$i][$field] -ne $trace.Actions[$i].$field)
+            {
+                throw "$scenario has an inconsistent decoded $field."
+            }
+        }
+        foreach ($field in @('OrderCorrect', 'SelectionCorrect', 'Succeeded'))
+        {
+            if ($stops[$i][$field] -cne 'true') { throw "$scenario reported an unsuccessful $field." }
         }
     }
     Write-Output "PASS: $scenario built, ran in a fresh process, and produced independently decoded ETL evidence."

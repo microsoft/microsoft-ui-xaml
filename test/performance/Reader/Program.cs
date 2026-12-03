@@ -4,8 +4,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Diagnostics.Tracing;
-using WinUIProfiler.Engine.Events;
-using WinUIProfiler.Engine.Ingestion;
 
 try
 {
@@ -34,30 +32,77 @@ try
         "RefreshFolder" => ["InsertEntries", "RemoveEntries", "ReplaceEntries"],
         _ => throw new ArgumentException("Unknown TreeView scenario.")
     };
-    var provider = new MarkerProvider("TreeViewPerfApp", Guid.Parse("c6f6a4f0-6e53-4b6b-9b61-9b9f6b6c8e21"));
-    var appEvents = new List<ProfilerEvent>();
+    var appProvider = Guid.Parse("c6f6a4f0-6e53-4b6b-9b61-9b9f6b6c8e21");
+    var xamlProvider = Guid.Parse("531a35ab-63ce-4bcf-aa98-f88c7a89e455");
+    var appEvents = new List<CapturedEvent>();
     var xamlTimes = new List<long>();
     var images = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var read = OfflineEtlSource.Read(tracePath, processId, [new(provider)], data =>
+    var processStarts = new List<long>();
+    var processExits = new List<ProcessExit>();
+    double traceFrequency = 0, clockEstimate = 0, clockMilliseconds = 0;
+    long? clockQpc = null;
+    int eventsLost;
+    using (var source = new ETWTraceEventSource(tracePath))
     {
-        if (data.ProviderId == provider.Id)
+#pragma warning disable CS0618 // The app records raw QPC values, not converted wall-clock timestamps.
+        source.Kernel.ProcessStart += data =>
         {
-            if (Text(data, "RunId") != runId || Text(data, "Scenario") != scenario)
+            if (data.ProcessID == processId) { processStarts.Add(data.TimeStampQPC); }
+        };
+        source.Kernel.ProcessStop += data =>
+        {
+            if (data.ProcessID == processId) { processExits.Add(new(data.TimeStampQPC, data.ExitStatus)); }
+        };
+        source.Kernel.ImageLoad += data =>
+        {
+            if (data.ProcessID == processId) { images.Add(Path.GetFileName(data.FileName)); }
+        };
+        source.AllEvents += data =>
+        {
+            if (data.ProcessID == processId && data.ProviderGuid == xamlProvider)
             {
-                throw new InvalidDataException("App events belong to another trial or scenario.");
+                xamlTimes.Add(data.TimeStampQPC);
             }
-            appEvents.Add(data);
-        }
-        else if (data.Provider == XamlProvider.Xaml)
+
+            // TraceEvent exposes converted milliseconds but not its header's QPC frequency.
+            // Require two agreeing ratios, separated by at least a millisecond, to recover it.
+            var milliseconds = data.TimeStampRelativeMSec;
+            if (traceFrequency == 0 && milliseconds > 0)
+            {
+                if (clockQpc is not { } previousQpc)
+                {
+                    clockQpc = data.TimeStampQPC;
+                    clockMilliseconds = milliseconds;
+                }
+                else if (Math.Abs(milliseconds - clockMilliseconds) >= 1)
+                {
+                    var ratio = Math.Round((data.TimeStampQPC - previousQpc) * 1000.0 /
+                        (milliseconds - clockMilliseconds));
+                    if (ratio is > 0 and < long.MaxValue && Math.Abs(ratio - clockEstimate) <= ratio / 1_000_000)
+                    {
+                        traceFrequency = ratio;
+                    }
+                    clockEstimate = ratio;
+                    clockQpc = data.TimeStampQPC;
+                    clockMilliseconds = milliseconds;
+                }
+            }
+        };
+        source.Dynamic.All += data =>
         {
-            xamlTimes.Add(data.TimestampQpc);
-        }
-        else if (data.Provider == XamlProvider.KernelImage)
-        {
-            images.Add(Path.GetFileName(Text(data, "ImageName")));
-        }
-    }, dllEvents: true);
-    if (read.EventsLost != 0) { throw new InvalidDataException($"ETW lost {read.EventsLost} events."); }
+            if (data.ProcessID != processId || data.ProviderGuid != appProvider) { return; }
+            appEvents.Add(new(data.EventName, data.TimeStampQPC, data.ThreadID,
+                data.PayloadNames.Select(name => new EventField(name, data.PayloadByName(name))).ToArray()));
+        };
+#pragma warning restore CS0618
+        source.Process();
+        eventsLost = source.EventsLost;
+    }
+    if (eventsLost != 0) { throw new InvalidDataException($"ETW lost {eventsLost} events."); }
+    if (appEvents.Any(data => Text(data, "RunId") != runId || Text(data, "Scenario") != scenario))
+    {
+        throw new InvalidDataException("App events belong to another trial or scenario.");
+    }
     var failure = appEvents.FirstOrDefault(data => data.Name == "Failure");
     if (failure is not null)
     {
@@ -66,7 +111,7 @@ try
     if (exitCode != 0) { throw new InvalidDataException($"The app exited with code {exitCode}."); }
     if (xamlTimes.Count == 0) { throw new InvalidDataException("No XAML framework events were recorded."); }
 
-    ProfilerEvent Single(string name)
+    CapturedEvent Single(string name)
     {
         var matches = appEvents.Where(data => data.Name == name).ToArray();
         return matches.Length == 1 ? matches[0] :
@@ -82,38 +127,17 @@ try
     {
         throw new InvalidDataException("The scenario did not finish correctly with valid clock metadata.");
     }
-    var traceFrequency = OfflineEtlSource.ReadQpcFrequency(tracePath)
-        ?? throw new InvalidDataException("The trace clock could not be determined.");
+    if (traceFrequency <= 0) { throw new InvalidDataException("The trace clock could not be determined."); }
     if (Math.Abs(traceFrequency - frequency) > Math.Max(1, frequency / 1_000_000))
     {
         throw new InvalidDataException("The app and trace clocks do not match.");
     }
 
-    long processStart = 0, processStop = 0;
-    int? recordedExitCode = null;
-    using (var source = new ETWTraceEventSource(tracePath))
-    {
-#pragma warning disable CS0618
-        source.Kernel.ProcessStart += data =>
-        {
-            if (data.ProcessID == processId && data.TimeStampQPC <= startQpc)
-            {
-                processStart = data.TimeStampQPC;
-            }
-        };
-        source.Kernel.ProcessStop += data =>
-        {
-            if (data.ProcessID == processId && data.TimeStampQPC >= stopQpc)
-            {
-                processStop = data.TimeStampQPC;
-                recordedExitCode = data.ExitStatus;
-            }
-        };
-#pragma warning restore CS0618
-        source.Process();
-        if (source.EventsLost != 0) { throw new InvalidDataException("Kernel event loss was reported."); }
-    }
-    if (processStart <= 0 || processStop < stopQpc || processStart > startQpc || recordedExitCode != exitCode)
+    var processStart = processStarts.Where(time => time <= startQpc).DefaultIfEmpty(0).Max();
+    var processExit = processExits.Where(data => data.TimestampQpc >= processStart)
+        .OrderBy(data => data.TimestampQpc).FirstOrDefault();
+    if (processStart <= 0 || processExit is null || processExit.TimestampQpc < stopQpc ||
+        processExit.ExitCode != exitCode)
     {
         throw new InvalidDataException("The ETL does not contain the expected clean process lifetime.");
     }
@@ -178,12 +202,12 @@ try
         RunId = runId,
         ProcessId = processId,
         ProcessStartQpc = processStart,
-        ProcessStopQpc = processStop,
+        ProcessStopQpc = processExit.TimestampQpc,
         ProcessExitCode = exitCode,
         QpcFrequency = frequency,
         ScenarioStartQpc = startQpc,
         ScenarioStopQpc = stopQpc,
-        EventsLost = read.EventsLost,
+        EventsLost = eventsLost,
         XamlEventCount = xamlTimes.Count,
         Succeeded = true,
         FrameworkModules = modules,
@@ -198,18 +222,18 @@ catch (Exception error) when (error is not OutOfMemoryException)
     return 1;
 }
 
-static object Value(ProfilerEvent data, string name)
+static object Value(CapturedEvent data, string name)
 {
     var fields = data.Fields.Where(field => field.Name == name).ToArray();
     return fields.Length == 1 && fields[0].Value is { } value ? value :
         throw new InvalidDataException($"Event {data.Name} has a missing or duplicate {name} field.");
 }
 
-static string Text(ProfilerEvent data, string name) =>
+static string Text(CapturedEvent data, string name) =>
     Value(data, name) is string text && text.Length != 0 ? text :
         throw new InvalidDataException($"Event {data.Name} has an invalid {name} string.");
 
-static long Number(ProfilerEvent data, string name) => Value(data, name) switch
+static long Number(CapturedEvent data, string name) => Value(data, name) switch
 {
     long number => number,
     int number => number,
@@ -218,12 +242,15 @@ static long Number(ProfilerEvent data, string name) => Value(data, name) switch
     _ => throw new InvalidDataException($"Event {data.Name} has an invalid {name} integer.")
 };
 
-static bool Flag(ProfilerEvent data, string name) =>
+static bool Flag(CapturedEvent data, string name) =>
     Value(data, name) is bool value ? value :
         throw new InvalidDataException($"Event {data.Name} has an invalid {name} boolean.");
 
 sealed record PayloadManifest(ModuleIdentity[] FrameworkModules);
 sealed record ModuleIdentity(string Name, string Path, string Sha256);
+sealed record CapturedEvent(string Name, long TimestampQpc, int ThreadId, EventField[] Fields);
+sealed record EventField(string Name, object? Value);
+sealed record ProcessExit(long TimestampQpc, int ExitCode);
 sealed record ActionMeasurement(int Id, string Name, long StartQpc, long StopQpc, long LayoutStopQpc,
     long FrameQpc, long ExpectedRows, long ActualRows, bool Succeeded, double SynchronousMilliseconds,
     double UpdateLayoutMilliseconds, double ThroughNextRenderingCallbackMilliseconds, int FrameworkEventCount);

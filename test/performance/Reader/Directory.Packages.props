@@ -1,3 +1,0 @@
-<Project>
-  <Import Project="..\..\..\tools\WinUIProfiler\Directory.Packages.props" />
-</Project>

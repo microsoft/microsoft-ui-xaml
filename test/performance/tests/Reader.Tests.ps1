@@ -16,7 +16,10 @@ New-Item -ItemType Directory -Force -Path $negativeDirectory | Out-Null
 
 function Assert-ReaderRejects
 {
-    param([string] $Name, [string] $TraceFile, [string] $RunId, [string] $Manifest, [string] $Reason)
+    param(
+        [string] $Name, [string] $TraceFile, [string] $RunId, [string] $Manifest, [string] $Reason,
+        [int] $TargetProcessId = $trace.ProcessId
+    )
 
     $log = Join-Path $negativeDirectory "$Name.log"
     $previousPreference = $ErrorActionPreference
@@ -24,7 +27,7 @@ function Assert-ReaderRejects
     {
         # Windows PowerShell turns native stderr into error records; these tests expect rejection.
         $ErrorActionPreference = 'Continue'
-        & $reader --trace $TraceFile --pid $trace.ProcessId --scenario BrowseWorkspace --run-id $RunId `
+        & $reader --trace $TraceFile --pid $TargetProcessId --scenario BrowseWorkspace --run-id $RunId `
             --manifest $Manifest --exit-code 0 --output (Join-Path $negativeDirectory "$Name.json") *> $log
         $exitCode = $LASTEXITCODE
     }
@@ -38,6 +41,8 @@ function Assert-ReaderRejects
 }
 
 Assert-ReaderRejects 'wrong-trial' $tracePath 'another-trial' $manifestPath 'trial|scenario'
+Assert-ReaderRejects 'wrong-process' $tracePath $trace.RunId $manifestPath 'process|ScenarioStart|XAML' `
+    -TargetProcessId ($trace.ProcessId + 1)
 $wrongManifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $wrongManifest.FrameworkModules[0].Sha256 = '0' * 64
 $wrongManifestPath = Join-Path $negativeDirectory 'wrong-framework.json'

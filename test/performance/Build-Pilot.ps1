@@ -108,7 +108,7 @@ $redist = Get-ChildItem -Path (Join-Path $vs 'VC\Redist\MSVC\*\x64\Microsoft.VC*
     Sort-Object FullName -Descending | Select-Object -First 1
 if (-not $redist) { throw 'The Visual C++ x64 redistributable files were not found.' }
 Copy-Item -Path (Join-Path $redist.FullName '*.dll') -Destination $OutputDirectory -Force
-foreach ($name in @('PerfCapture.wprp', 'markers.json', 'Run-Pilot.ps1', 'TraceValidation.psm1'))
+foreach ($name in @('PerfCapture.wprp', 'Run-Pilot.ps1', 'TraceValidation.psm1'))
 {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $OutputDirectory
 }
@@ -116,17 +116,11 @@ New-Item -ItemType Directory -Force -Path (Join-Path $OutputDirectory 'tests') |
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tests\Reader.Tests.ps1') `
     -Destination (Join-Path $OutputDirectory 'tests\Reader.Tests.ps1')
 
-$profilerRoot = Join-Path $repoRoot 'tools\WinUIProfiler'
-$managedConfig = Join-Path $PSScriptRoot 'Reader\NuGet.Config'
-Push-Location $profilerRoot
-try
-{
-    & dotnet publish (Join-Path $PSScriptRoot 'Reader\TreeViewPerf.TraceReader.csproj') -c Release `
-        -r win-x64 --self-contained true "-p:RestoreConfigFile=$managedConfig" `
-        -o (Join-Path $OutputDirectory 'tools\reader')
-    if ($LASTEXITCODE -ne 0) { throw 'Publishing the ETL reader failed.' }
-}
-finally { Pop-Location }
+& dotnet publish (Join-Path $PSScriptRoot 'Reader\TreeViewPerf.TraceReader.csproj') -c Release `
+    -r win-x64 --self-contained true "-p:RestoreConfigFile=$(Join-Path $repoRoot 'nuget.config')" `
+    -p:RestoreLockedMode=true `
+    -o (Join-Path $OutputDirectory 'tools\reader')
+if ($LASTEXITCODE -ne 0) { throw 'Publishing the ETL reader failed.' }
 $sourceVersion = $env:BUILD_SOURCEVERSION
 if (-not $sourceVersion)
 {

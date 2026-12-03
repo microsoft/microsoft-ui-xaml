@@ -26,7 +26,7 @@ From the repository root:
 
 `-DependencySources` can supply additional local NuGet sources for the native SDK restore. Outputs must be fresh directories. The supplied WinUI component package is used exactly; an installed runtime is not a substitute.
 
-The managed reader uses its own single-source NuGet.org configuration. The PR pipeline checks its dependencies with a clean cache before starting the framework build.
+The standalone managed reader references TraceEvent 3.2.6 directly and restores through the repository's root `nuget.config`, like the other CI projects. It does not depend on the profiler or add package feeds. The PR pipeline checks its dependencies with a clean cache before starting the framework build.
 
 The PR stage consumes that run's `drop_amd64fre` component package, builds the payload separately, and runs it on one Windows 11 worker. Each scenario is a fresh process. Correctness/capture failures fail the job; timings are informational.
 
@@ -34,7 +34,9 @@ The PR stage consumes that run's `drop_amd64fre` component package, builds the p
 
 Each scenario saves its raw `trace.etl`, decoded `trace.json`, and WPR/reader logs. The run also saves payload/module identity, source/build information, tool/profile hashes, machine metadata, and JUnit results.
 
-The reader reuses `WinUIProfiler.Core`'s offline event and image decoding. It requires complete matching app events, XAML activity, kernel process/image observations, no event loss, correct rows/selection, and the expected loaded framework paths and hashes. The app hashes the actual loaded modules before measurement. No app-written metrics sidecar is trusted.
+The reader decodes the ETL with TraceEvent. It requires complete matching app events, XAML activity, kernel process/image observations, no event loss, correct rows/selection, and the expected loaded framework paths and hashes. The app hashes the actual loaded modules before measurement. No app-written metrics sidecar is trusted.
+
+`tests\PilotAcceptance.Tests.ps1 -WinUIPackagePath <component.nupkg>` also builds and runs all three scenarios, then independently checks the raw ETLs with Windows' `tracerpt.exe`. It does not require the profiler CLI.
 
 `SynchronousMilliseconds` measures the public node mutation calls, excluding ETW writes, layout, and verification. `UpdateLayoutMilliseconds` measures the subsequent explicit `UpdateLayout` call. `ThroughNextRenderingCallbackMilliseconds` ends at the next rendering callback; it does **not** measure presentation to the display. Counts and durations are for that action, not whole-process startup. ETW instrumentation remains enabled during measurement.
 
