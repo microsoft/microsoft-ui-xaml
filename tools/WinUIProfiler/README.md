@@ -916,6 +916,9 @@ SELECT sql FROM cpu.sqlite_master WHERE type = 'view';
 | `CompositionLifetimes` | Native resource/proxy generations, observed releases, unknown ends, separate channel representations and capture completeness | `composition --view native`, SQLite analysis |
 | `WinUICompositionCandidates` | All bounded same-thread WinUI/native creation candidates, ranked by proximity; not confirmed ownership | SQLite analysis |
 | `WinUICompositionLifetimes` | One row per WinUI Composition creation counter, its inference confidence and a selected native generation only for a single candidate | `composition`, SQLite analysis |
+| `ElementSurfaces` | Each binding of a visual's brush or mask to a DCompSurface, with the UI element that rendered it, its peer and its composition node (see GPU links below) | `gpu`, agents |
+| `ElementTextures` | Each element/texture link: a binding, an update of its surface's texture, and that texture's allocations at the update | `gpu`, agents |
+| `TextureElements` | Each linked texture with the distinct elements that showed it, and its allocations' bytes, each counted once | `gpu`, agents |
 | `QueryCatalog` | The views and an example query each | Agents |
 
 ```sql
@@ -924,11 +927,13 @@ SELECT * FROM InterestingRows WHERE RegionId = :region ORDER BY StartSeq;       
 SELECT Seq, Ms, Name, Bucket, Fields FROM TickEvents WHERE TickId = :tick ORDER BY Seq;   -- a tick's events
 SELECT * FROM GraphicsLifetimes WHERE Kind = 'Texture2D' ORDER BY FirstSeq;      -- observed texture lifetimes
 SELECT * FROM GraphicsResourceAllocations WHERE ResourceId = :resource ORDER BY StartSeq;
+SELECT * FROM TextureElements ORDER BY ElementCount DESC;                       -- the textures most elements share
 ```
 
 `InterestingRows` uses the `EventsByType` index. On a 148 MB file, it takes
 about 0.15 s, and `FrameList` about 0.65 s. Files written before the views were
-added are not read; record them again.
+added are not read; record them again. A file written before the GPU views is
+still read: see GPU links below.
 
 SQLite 3.54.0 and 3.54.1 can't read `InterestingRows`, `InterestingRowEvents`
 or `FrameList`: they stop with "VIEWs and/or subqueries nested too deep", a
@@ -942,6 +947,123 @@ with its parameters' values written in, so that it runs as is in the `sqlite3`
 shell, and how many rows it read. The statements that check a file's version,
 views and columns, and statements that fail, aren't shown. The plugin uses it
 to show the SQL behind each answer (see Copilot plugin below).
+
+### GPU links
+
+Three views link each UI element to the GPU resources it showed: element →
+peer → composition node → visual → DCompSurface → texture → allocation. The
+links are many-to-many: one texture, such as an atlas, can serve many
+elements, and an element's visuals can show many surfaces and textures over
+time. The views read the stored events, so they add no work to recording.
+
+| View | One row per | Key columns |
+| --- | --- | --- |
+| `ElementSurfaces` | Binding of a visual's brush or mask to a DCompSurface (`VisualSurfaceChanged`), with the element that rendered it | `BindingSeq`, `StartMs`, `EndMs`, `EndReason`, `ElementState`, `ElementId`, `PeerHandle`, `CompNodeId`, `VisualId`, `Role`, `SurfaceId`, `SurfaceInitSeq` |
+| `ElementTextures` | Binding × update of its surface's texture (`DCompSurfaceTextureObserved`) × allocation of that texture at the update | The binding's columns and `ObservationMs`, `ObservationTiming`, `TextureHandle`, `TextureGraphicsObjectId`, `TextureResolution`, `Width`, `Height`, `Format`, `DeviceAllocationId`, `AdapterAllocationId`, `AllocationBytes` |
+| `TextureElements` | Texture, with the distinct elements that showed it | `TextureHandle`, `TextureGraphicsObjectId`, `ElementCount`, `SurfaceCount`, `AllocationCount`, `AllocationBytes`, and `Elements`, a JSON array of each element's `ElementId`, `ElementType`, `ElementName`, `ElementObjectId`, `Roles` and `Bindings` |
+
+- A binding starts with a visual's report of a surface for its `Brush` or
+  `Mask` (`Role`); identical reports extend it. `EndReason` is
+  `SurfaceChanged` or `SurfaceCleared` when that role changes,
+  `ElementChanged` or `ElementUnlinked` when the visual's element changes
+  (ending both roles), and `VisualReused` or `SurfaceReused` when a new object
+  reuses the pointer. A null end was not recorded. Equal QPCs are ordered by
+  `Seq`.
+- `ElementState` is `Reported`, `Unattributed` (the event named no element)
+  or `NotRecorded` (a WinUI build whose `VisualSurfaceChanged` has no
+  `UIElementId`). An element is never inferred.
+- `PeerHandle` is the element's latest reported peer when the binding
+  started: null when none was recorded, `0x0000000000000000` when the element
+  reported having none. `CompNodeId` is the composition node of the element's
+  latest `CompPeerLinked`, null when none was recorded or after a
+  `CompPeerUnlinked`. A composition node is not a visual: the views never join
+  `CompNodeId` to `VisualId`.
+- `SurfaceInitSeq` is the surface's `DCompSurfaceInit`. Another
+  `DCompSurfaceInit` of the same pointer is a new surface, except a pointer's
+  first one after a binding named it, which is that surface's late
+  initialization (`SurfaceInitAfterBinding` 1) when the recording has the
+  process's whole history: `Coverage` `ProcessStart`, or a recorded trace with
+  the kernel's process start event, not trimmed and with no lost events.
+  Otherwise it can be a new surface reusing the pointer of one the recording
+  never saw initialized, so it ends the binding like any other
+  (`SurfaceReused`), and `SurfaceInitAfterBinding` is null.
+- `ObservationTiming` is `DuringBinding`, or `BeforeBinding` for the
+  surface's last update before the binding: the content it then showed.
+- `TextureResolution` is `ObservedLifetime` when exactly one recorded
+  Direct3D11 lifetime held the handle at the update, `AddressOnly` when none
+  did and `AmbiguousLifetime` otherwise. Only `ObservedLifetime` rows have a
+  `TextureGraphicsObjectId` and allocations. Allocations, like the texture,
+  are resolved at the update's QPC, with `Seq` breaking ties, from each
+  object's latest start or rundown values then, so events that arrive out of
+  time order don't move them: each device allocation alive then whose
+  `GraphicsLinks` link to the texture held then, when its `hThunkResource`
+  was the texture's `hKMResource` and no other live buffer or texture had
+  that `hKMResource`, and its adapter allocation. They're null when none was
+  recorded, the handle was ambiguous, or a live resource whose history was
+  trimmed could have had it. The adapter allocation, and so
+  `AllocationBytes`, is also null unless exactly one was alive and linked to
+  the device allocation by `AllocationGlobal` then, with the link's
+  `hVidMmGlobalAlloc` and `pDxgAdapter` as both allocations' values then.
+- `AllocationBytes` is the adapter allocation's `allocSize` at the update,
+  from its latest start or rundown with a nonnegative one, and at most
+  2^63-1. It's shared by every element linked to the texture: never add it
+  up or divide it per element. `TextureElements` adds each allocation once,
+  at the largest size an update saw, and caps the total at 2^63-1; its
+  `SurfaceCount` counts a surface pointer again when a new surface reuses
+  it. It groups a texture without a `TextureGraphicsObjectId` by its handle,
+  which can stand for several textures over time.
+- Addresses are text, `0x` and 16 lowercase hex digits, exact for every
+  64-bit pointer. `ElementId` is the core UI element pointer that `objects`
+  shows, not its peer.
+- `LostByEtw`, `DroppedByProfiler` and `CompleteFromSeq` say whether events,
+  and so links, can be missing.
+
+The links come from Microsoft-Windows-XAML-Profiler's surface, peer and
+composition-node events, and the allocations from the Direct3D11 and DxgKrnl
+events (see XAML events below). The provider writes the texture updates only
+at Verbose level, at which the app enables it.
+
+Read them with the CLI:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --element <ElementId> --json
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --view ElementSurfaces --object <ElementObjectId>
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --view TextureElements --count 20 --json
+```
+
+`--element`, `--surface` and `--texture` take an address, in hex with `0x` or
+as a decimal number, `--object` an element's object ID and `--texture-object`
+a `TextureGraphicsObjectId`. A row matches every filter given, and a
+`TextureElements` row matches `--element` and `--object` together when one
+of its elements matches both. `--count` defaults to 1000; 0 reads all. The
+Copilot plugin's `gpu` tool reads the same rows with the same filters (see
+Copilot plugin below), and any SQLite reader can query the views:
+
+```sql
+SELECT * FROM ElementTextures WHERE ElementId = :element ORDER BY ObservationQpc, BindingSeq;
+SELECT t.TextureHandle, t.AllocationBytes, e.value ->> 'ElementId' AS ElementId, e.value ->> 'ElementType' AS ElementType
+FROM TextureElements t, json_each(t.Elements) e
+ORDER BY t.ElementCount DESC, t.TextureHandle;
+```
+
+A file written before the GPU views were added is still read: the app, the
+CLI and the plugin create them as TEMP views on their own read-only
+connection, and the file doesn't change. Another SQLite reader must create
+them first: take their `CREATE VIEW` statements from a newer recording's
+`sqlite_master`, and run them in the order `ElementSurfaces`,
+`ElementTextures`, `TextureElements`, as `CREATE TEMP VIEW`, which
+`sqlite3 -readonly` allows. On a file whose `EventTypes` has no `Launcher`
+column, replace `NOT t.Launcher` with `NOT 0`, and on one whose `SessionInfo`
+has no `ProcessStartQpc` column, replace `s.ProcessStartQpc` with `NULL`.
+`SessionFile.EnsureGpuViews` (`Storage\SessionFile.Gpu.cs`) does all of this.
+`ElementTextures` and
+`TextureElements` need the `GraphicsObjects` and `GraphicsLinks` tables; a
+file without them has only `ElementSurfaces`. The focused checks run with
+`--gpu-tests`:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --gpu-tests
+```
 
 ### UI elements
 
@@ -1907,11 +2029,13 @@ can report WMC1006 for existing reference DLLs whose paths exceed 260 characters
 
 This folder is also a plugin for GitHub Copilot CLI, `winui-profiler`. It
 answers questions about session files from what the app's processors stored:
-how the launch went, UI-thread ticks and slow ticks, regions of interest, and
-the UI elements and composition visuals the events mention. Its MCP server,
+how the launch went, UI-thread ticks and slow ticks, regions of interest, the
+UI elements and composition visuals the events mention, and the surfaces,
+textures and GPU allocations those elements showed. Its MCP server,
 `WinUIProfiler.Mcp`, reads session files with `SessionFile` and the views
 above, where they are and without changing them, even while the app is still
-recording one. It never returns the events' field values. It doesn't read
+recording one. It never returns the events' field values, except the
+addresses, sizes and formats the GPU views take from them. It doesn't read
 traces: read a trace into a session file first, with **Open trace** or the
 CLI's `record` command (see "Recorded, from a trace file" above).
 
@@ -1941,6 +2065,7 @@ that no session has started for 30 days.
 | `launch` | `milestones`, `frames` | How the launch went, from `LaunchSummary`, `InterestingRows` and `Ticks`, and how soon the first frames drew |
 | `frames` | `summary`, `slowest`, `regions`, `rows`, `tick` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, and what one tick did |
 | `objects` | `types`, `list`, `history` | The UI elements and visuals, as the Objects tab shows them, and what happened to one |
+| `gpu` | `ElementTextures`, `ElementSurfaces`, `TextureElements` | Which surfaces and textures each UI element showed, through its peer, composition node and visual, with the textures' allocations, and which elements share a texture (see GPU links above) |
 
 One skill, `analyze-session`, tells Copilot how to use the tools. Copilot
 reads it for questions about a WinUI app's performance, and
@@ -1965,11 +2090,13 @@ shows each call with its `queries` and `computed`, copied as returned, so the
 answer can be checked by running the statements.
 
 The plugin answers only what a processor stores. It doesn't answer questions
-about the events' field values, GPU memory, CPU samples, call stacks, thread
-waits or the XAML and composition trees; tools for them come with the
-processors that store them. Its `launch` milestones are its own, from
-`LaunchSummary`, `InterestingRows` and `Ticks`, not the Launch tab's: it
-doesn't give the marker configuration's milestones, such as an app's own
+about the events' field values, the process's GPU memory use, CPU samples,
+call stacks, thread waits or the XAML and composition trees; tools for them
+come with the processors that store them. `gpu` gives the allocations behind
+the textures an element showed, but their elements share them, so they
+aren't the element's own GPU memory. The plugin's `launch` milestones are its
+own, from `LaunchSummary`, `InterestingRows` and `Ticks`, not the Launch tab's:
+it doesn't give the marker configuration's milestones, such as an app's own
 markers, or the launcher's.
 
 The server's checks run with the other checks in WinUIProfiler.Tests (see
