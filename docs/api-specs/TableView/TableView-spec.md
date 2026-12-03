@@ -720,7 +720,7 @@ All mutators resolve immediately when selection is on and a source exists; other
 
 Named to match `ItemsView`, which ships `Select` / `Deselect` / `IsSelected` over an item index. Identity-based `Select` overloads are deliberately absent, matching `ItemsView`; use `IndexOf(item)` to map an item to an index.
 
-All index members (`Select`, `Deselect`, `IsSelected`, `SelectedIndex`, `IndexOf`, `StartBringItemIntoView`) use **display-projection indexes**: group headers take slots and rows under a collapsed group or parent are absent. Indexes shift whenever a group or row is expanded or collapsed and whenever the data is sorted, filtered, regrouped or changed, so call `IndexOf` immediately before `Select` or `StartBringItemIntoView` instead of caching an index. Data-index APIs (for example `GetItemFromDisplayIndex`, or item-based overloads) are deferred.
+All index members (`Select`, `Deselect`, `IsSelected`, `SelectedIndex`, `IndexOf`, `StartBringItemIntoView(Int32, …)`) use **display-projection indexes**: group headers take slots and rows under a collapsed group or parent are absent. This is a deliberate difference from WPF `DataGrid` and a grouped `ListView`, whose `SelectedIndex` is a data index into the view (no header slots, collapsed items included). Indexes shift whenever a group or row is expanded or collapsed and whenever the data is sorted, filtered, regrouped or changed, so call `IndexOf` immediately before `Select` or `StartBringItemIntoView` instead of caching an index. To reveal an item without an index — including one under a collapsed group — use `StartBringItemIntoView(Object item, …)`. Whether TableView should also offer data-index members (for example `GetItemFromDisplayIndex`, or a data-index `Select`) is an open API-review question.
 
 Group-header slots: `Select(headerIndex)` is a silent no-op that keeps the current selection (it neither selects the header nor clears); `IsSelected(headerIndex)` is always `false`, so `Deselect(headerIndex)` does nothing; `StartBringItemIntoView(headerIndex)` is valid and brings the group header band into view; `IndexOf` never returns a header slot (a `TableViewGroupInfo` or other header object returns `-1`). An out-of-range `Select` is also a no-op, while an out-of-range `StartBringItemIntoView` throws `E_INVALIDARG`.
 
@@ -732,6 +732,7 @@ Group-header slots: `Select(headerIndex)` is a silent no-op that keeps the curre
 | `DeselectAll()` | `void` | Clears the selection. Works regardless of `SelectionMode`, so turning selection off can always be made to stick. |
 | `IndexOf(Object item)` | `Int32` | The item's row index in TableView's displayed rows, the index space of `Select`, `SelectedIndex` and `StartBringItemIntoView`: each group header row takes an index, and rows under a collapsed group are absent. This is not the index the bound view's or collection's own `IndexOf` returns (that one counts no header rows and includes collapsed rows); the two agree only for a source with no groups. `-1` for null, or when the item is not displayed (absent, filtered out, or under a collapsed group). Value-typed items (boxed numbers, strings) match by value, reference items by identity; duplicates, including equal boxed values, resolve to the first displayed match. Works before `Loaded`. |
 | `StartBringItemIntoView(Int32 index, BringIntoViewOptions options)` | `void` | Asynchronously realizes the row at `index`, lays it out, and brings its real bounds into view, accounting for the sticky header and frozen columns. Same shape as `ItemsView`. `options` may be null; an out-of-range index throws `E_INVALIDARG`. Safe before `Loaded`. A pending request is cancelled when `ItemsSource` changes or the table unloads. |
+| `StartBringItemIntoView(Object item, BringIntoViewOptions options)` | `void` | Brings `item`'s row into view, expanding the groups that hide it first. The collapsed groups that contain the item are expanded outermost first, synchronously, each raising `GroupExpanding` as `ExpandGroup` does; the row is then realized and brought into view asynchronously, as by the index overload. The request follows the item: its row is found again on each attempt, so a reshape — for example a `GroupExpanding` handler that loads the group's rows — does not cancel it. A null item, or one the view does not show (absent or filtered out), is a no-op and raises no event. A later `StartBringItemIntoView` (either overload, even one that is a no-op) supersedes it; an `ItemsSource` change cancels it, also from a `GroupExpanding` handler, in which case the remaining groups stay collapsed. A call made during layout or from a `GroupExpanding` handler is posted whole to the next turn, so the groups still expand outermost first. In C#, an item whose type converts implicitly to `Int32` (an `int`, `short`, `byte` or `char`) binds to the index overload; cast it to `object` to pass it as an item. Value-typed items match by value, reference items by identity, as in `IndexOf`. WPF and Windows Community Toolkit `DataGrid` precedent: `ScrollIntoView(item)`, which in the toolkit also expands collapsed parent groups. |
 
 ## TableView selection events
 
@@ -1862,6 +1863,8 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Boolean IsSelected(Int32 index);
         void DeselectAll();
         Int32 IndexOf(Object item);
+        [default_overload]
+        [overload("StartBringItemIntoView")]
         void StartBringItemIntoView(Int32 index, Microsoft.UI.Xaml.BringIntoViewOptions options);
 
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.SelectionChangedEventArgs> SelectionChanged;
@@ -1882,6 +1885,9 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         Boolean CanUserReorderColumns;
 
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.Tabular.TableViewColumnReorderedEventArgs> ColumnReordered;
+
+        [overload("StartBringItemIntoView")]
+        void StartBringItemIntoViewByItem(Object item, Microsoft.UI.Xaml.BringIntoViewOptions options);
 
         // ----- Grouping -----
 

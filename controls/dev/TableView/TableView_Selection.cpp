@@ -1141,6 +1141,96 @@ void TableView::StartBringItemIntoView(int32_t index, winrt::BringIntoViewOption
         throw winrt::hresult_invalid_argument();
     }
 
+    ++m_bringIntoViewRequest;
+    m_pendingBringIntoViewByItem = false;
+    m_pendingBringIntoViewItem.set(nullptr);
+    StartPendingBringIntoView(index, options);
+}
+
+void TableView::StartBringItemIntoView(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options)
+{
+    const uint64_t request = ++m_bringIntoViewRequest;
+    // Supersedes an earlier request even when this one turns out to be a no-op.
+    CancelPendingBringItemIntoView();
+    if (!item)
+    {
+        return;
+    }
+
+    // Expanding raises the group events, which must not run inside measure or arrange; a bulk request posted
+    // before this one must apply first; and a GroupExpanding handler's own group expands only after it returns, so
+    // expanding from inside the handler would raise the inner group's event first. Posted whole, as ExpandGroup is.
+    if (IsInLayoutCallback() || m_deferredBulkExpansions > 0 || !m_groupsRaisingExpanding.empty())
+    {
+        if (auto const queue = DispatcherQueue())
+        {
+            if (queue.TryEnqueue([weakThis = get_weak(), item, options, request]()
+                {
+                    if (auto const strongThis = weakThis.get();
+                        strongThis && !strongThis->IsReleased() && request == strongThis->m_bringIntoViewRequest)
+                    {
+                        strongThis->BringItemIntoViewCore(item, options, request);
+                    }
+                }))
+            {
+                return;
+            }
+        }
+    }
+    BringItemIntoViewCore(item, options, request);
+}
+
+void TableView::BringItemIntoViewCore(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options, uint64_t request)
+{
+    auto const flattener = m_rowFlattener;
+    if (flattener && IsGroupedRowSource())
+    {
+        auto const target = UnwrapDataItem(item);
+        const bool isValue = static_cast<bool>(target.try_as<winrt::IPropertyValue>());
+        auto const path = flattener->TryGetGroupPathOfItem(
+            [this, &target, isValue](winrt::IInspectable const& row) { return IsDisplayedItemMatch(row, target, isValue); });
+        if (!path)
+        {
+            return;
+        }
+
+        // Outermost first. Each expansion raises GroupExpanding, whose handler can change the source, start another
+        // request, or swap ItemsSource; a superseded request stops, and a group the handler removed is skipped.
+        const uint64_t generation = m_rowMetadataGeneration;
+        for (auto const& groupIdentity : *path)
+        {
+            auto const provider = m_tableViewSourceRowMetadata;
+            if (!provider || generation != m_rowMetadataGeneration || request != m_bringIntoViewRequest)
+            {
+                return;
+            }
+            auto const expansionIdentity = provider->GetGroupExpansionIdentity(groupIdentity);
+            TableViewGroupExpansionInfo info{};
+            if (!expansionIdentity.empty() && provider->TryGetGroupExpansionInfo(expansionIdentity, info) && !info.IsExpanded)
+            {
+                ApplyGroupExpansionByIdentity(expansionIdentity, true, generation, m_groupBulkExpansionGeneration);
+            }
+        }
+        if (generation != m_rowMetadataGeneration || request != m_bringIntoViewRequest)
+        {
+            return;
+        }
+    }
+
+    // Under groups the request stays pending even when the item is still hidden (a GroupExpanding handler collapsed
+    // a group again); the first attempt drops it if it is.
+    const int32_t index = IndexOf(item);
+    if (index < 0 && !(flattener && IsGroupedRowSource()))
+    {
+        return;
+    }
+    m_pendingBringIntoViewItem.set(item);
+    m_pendingBringIntoViewByItem = true;
+    StartPendingBringIntoView(index, options);
+}
+
+void TableView::StartPendingBringIntoView(int32_t index, winrt::BringIntoViewOptions const& options)
+{
     // Always started on a later turn, as the name says: a source change made right after the call
     // (in the same turn) cancels it instead of scrolling the new rows.
     m_pendingBringIntoViewIndex = index;
@@ -1158,7 +1248,7 @@ void TableView::PostPendingBringIntoViewAttempt()
     {
         queue.TryEnqueue([weakThis = get_weak()]()
         {
-            if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased() && strongThis->m_pendingBringIntoViewIndex >= 0)
+            if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased() && strongThis->HasPendingBringIntoView())
             {
                 strongThis->RunPendingBringIntoViewAttempt();
             }
@@ -1179,7 +1269,7 @@ void TableView::RunPendingBringIntoViewAttempt()
 
     try
     {
-        if (m_pendingBringIntoViewIndex < 0 || TryBringPendingItemIntoView())
+        if (!HasPendingBringIntoView() || TryBringPendingItemIntoView())
         {
             CancelPendingBringItemIntoView();
         }
@@ -1214,6 +1304,8 @@ void TableView::CancelPendingBringItemIntoView()
 {
     m_pendingBringIntoViewIndex = -1;
     m_pendingBringIntoViewOptions = nullptr;
+    m_pendingBringIntoViewByItem = false;
+    m_pendingBringIntoViewItem.set(nullptr);
     m_bringIntoViewIssued = false;
     RevokePendingBringIntoViewLayout();
 }
@@ -1269,6 +1361,23 @@ bool TableView::TryBringPendingItemIntoView()
         return false;
     }
 
+    if (m_pendingBringIntoViewByItem)
+    {
+        const int32_t found = IndexOf(m_pendingBringIntoViewItem.get());
+        if (found < 0)
+        {
+            // Not displayed (removed, filtered out, or under a group collapsed since): nothing to bring into view.
+            return true;
+        }
+        if (found != m_pendingBringIntoViewIndex)
+        {
+            // The rows moved under the request: a scroll issued for the old row proves nothing about the new one.
+            m_pendingBringIntoViewIndex = found;
+            m_bringIntoViewIssued = false;
+        }
+    }
+
+    const uint64_t request = m_bringIntoViewRequest;
     const int32_t index = m_pendingBringIntoViewIndex;
     auto const requested = m_pendingBringIntoViewOptions;
     if (index < 0 || index >= view.Count())
@@ -1307,10 +1416,10 @@ bool TableView::TryBringPendingItemIntoView()
         return true;
     }
     element.UpdateLayout();
-    if (m_pendingBringIntoViewIndex != index)
+    if (m_pendingBringIntoViewIndex != index || m_bringIntoViewRequest != request)
     {
         // Cancelled or replaced by the app code that layout ran.
-        return m_pendingBringIntoViewIndex < 0;
+        return !HasPendingBringIntoView();
     }
     if (repeater.ItemsSourceView() != view || index >= view.Count())
     {

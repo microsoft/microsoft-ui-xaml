@@ -572,6 +572,8 @@ public:
     // Displayed-row index space, the one Select/SelectedIndex use: group headers take slots.
     int32_t IndexOf(winrt::IInspectable const& item);
     void StartBringItemIntoView(int32_t index, winrt::BringIntoViewOptions const& options);
+    // Expands the item's collapsed groups first; the index is found again on each attempt.
+    void StartBringItemIntoView(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options);
 
     // The peer resolves the row index of its header through the repeater rather than a tree walk.
     winrt::ItemsRepeater GetRowsRepeaterForPeer() const { return m_rowsRepeater.get(); }
@@ -657,6 +659,9 @@ private:
     // StartBringItemIntoView: one pending request, retried after layout until the rows can realize it.
     int32_t DisplayedRowCount() const;
     winrt::ItemsSourceView DisplayedRowsView() const;
+    bool HasPendingBringIntoView() const noexcept { return m_pendingBringIntoViewIndex >= 0 || m_pendingBringIntoViewByItem; }
+    void StartPendingBringIntoView(int32_t index, winrt::BringIntoViewOptions const& options);
+    void BringItemIntoViewCore(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options, uint64_t request);
     void ArmPendingBringIntoView();
     void CancelPendingBringItemIntoView();
     void RevokePendingBringIntoViewLayout();
@@ -675,6 +680,13 @@ private:
     int32_t m_pendingBringIntoViewIndex{ -1 };
     winrt::BringIntoViewOptions m_pendingBringIntoViewOptions{ nullptr };
     winrt::event_token m_pendingBringIntoViewLayoutToken{};
+    // The item overload's request follows its item: the index is resolved again on each attempt, so a reshape (a
+    // GroupExpanding handler's lazy load) does not cancel it. A source swap does.
+    bool m_pendingBringIntoViewByItem{ false };
+    tracker_ref<winrt::IInspectable> m_pendingBringIntoViewItem{ this };
+    // Bumped by each StartBringItemIntoView and by a source swap, so an item request that runs group handlers can tell
+    // it was superseded while they ran.
+    uint64_t m_bringIntoViewRequest{ 0 };
 
     void PushSelectionProperties();
     void RaiseSelectionChanged(winrt::IInspectable const& addedItem);

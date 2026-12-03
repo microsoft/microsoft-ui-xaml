@@ -2198,6 +2198,259 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         #endregion
+
+        #region StartBringItemIntoView(Object)
+
+        // Short, so a row near the end needs a scroll: Department, then Role.
+        private static TableView CreateShortNestedTable(List<ShapedPerson> people)
+        {
+            var cvs = MakeShapingView(people, "DepartmentName");
+            cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+            return CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 500, height: 150);
+        }
+
+        private static bool IsRowInViewport(TableView tableView, object item)
+        {
+            var index = tableView.IndexOf(item);
+            var row = index < 0 ? null : GetRowsRepeater(tableView).TryGetElement(index) as FrameworkElement;
+            if (row == null)
+            {
+                return false;
+            }
+
+            var scroller = GetBodyScroller(tableView);
+            var top = row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0.0, 0.0)).Y;
+            return top >= -0.5 && top + row.ActualHeight <= scroller.ViewportHeight + 0.5;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) for an item inside a collapsed subgroup of a collapsed group expands both, outermost first, raising GroupExpanding for each, and brings the item's row into view.")]
+        public void VerifyStartBringItemIntoViewExpandsCollapsedAncestors()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = new List<string>();
+            var groups = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object platform = null;
+            object engineer = null;
+            RunOnUIThread.Execute(() =>
+            {
+                // Groups: Studio, Platform, Research. A top-level group's Group is the group of its subgroups.
+                var view = (ICollectionView)tableView.ItemsSource;
+                platform = view.CollectionGroups[1];
+                engineer = ((ICollectionViewGroup)((ICollectionViewGroup)platform).Group).GroupItems[0];
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            var rafa = people.First(p => p.Name == "Rafa");
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(-1, tableView.IndexOf(rafa), "Precondition: Rafa is hidden under collapsed groups.");
+                tableView.GroupExpanding += (s, e) => { events.Add("E:" + e.GroupKey); groups.Add(e.Group); };
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.StartBringItemIntoView(rafa, null);
+                Verify.AreEqual("E:Platform,E:Engineer", string.Join(",", events), "The collapsed groups expand outermost first, synchronously.");
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, groups.Count, "Two GroupExpanding.");
+                Verify.AreSame(platform, groups.FirstOrDefault(), "The first GroupExpanding is Platform's.");
+                Verify.AreSame(engineer, groups.LastOrDefault(), "The second is Platform's Engineer subgroup.");
+                Verify.IsTrue(tableView.IndexOf(rafa) > 0, "Rafa is displayed.");
+                Verify.IsTrue(GetBodyScroller(tableView).VerticalOffset > 0, "Precondition: the row needed a scroll.");
+                Verify.IsTrue(IsRowInViewport(tableView, rafa), "Rafa's row is realized and in view.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) for an item the view does not show (filtered out, or never in the source) or null does nothing: no group expands, no event, no scroll.")]
+        public void VerifyStartBringItemIntoViewForItemNotInViewIsNoOp()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                ((ICollectionViewShaping)cvs.View).Filter = item => ((ShapedPerson)item).Name != "Owen";
+                tableView = CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 500, height: 150);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseAllGroups();
+                tableView.GroupExpanding += (s, e) => events++;
+                tableView.GroupCollapsed += (s, e) => events++;
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Owen"), null);
+                tableView.StartBringItemIntoView(new ShapedPerson("Nobody", "Engineer", "Platform"), null);
+                tableView.StartBringItemIntoView(null, null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, events, "No group expands for an item the view does not show.");
+                Verify.AreEqual(3, GetProjectedCount(tableView), "Every group stays collapsed: three headers.");
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "Nothing scrolls.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that replaces ItemsSource during StartBringItemIntoView(item) stops the request: no crash, the remaining groups are not expanded in the new source, and the new rows are not scrolled to the item.")]
+        public void VerifyStartBringItemIntoViewStopsWhenGroupExpandingHandlerSwapsItemsSource()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if (events++ == 0)
+                    {
+                        // The same people, so a stale request would still find the item in the new rows.
+                        tableView.ItemsSource = MakeShapingView(people, "Role").View;
+                    }
+                };
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Owen"), null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events, "Only the first GroupExpanding is raised; the request stops with the swap.");
+                Verify.AreEqual(9, GetProjectedCount(tableView), "The new source shows its own default state: three expanded groups over six rows.");
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The new rows are not scrolled to the item.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a later StartBringItemIntoView(item) that is a no-op (null, or an item the view does not show) still supersedes a pending request: nothing scrolls.")]
+        public void VerifyNoOpStartBringItemIntoViewSupersedesAPendingRequest()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Mei"), null);
+                tableView.StartBringItemIntoView(null, null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The superseded request must not scroll."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) called from the GroupExpanding handler of the item's outer group expands the inner group only after the outer one, and brings the item into view.")]
+        public void VerifyStartBringItemIntoViewFromGroupExpandingHandlerExpandsOutermostFirst()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            var rafa = people.First(p => p.Name == "Rafa");
+            RunOnUIThread.Execute(() =>
+            {
+                var inPlatformHandler = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events.Add((inPlatformHandler ? "nested " : "") + e.GroupKey);
+                    if ((string)e.GroupKey == "Platform")
+                    {
+                        inPlatformHandler = true;
+                        tableView.StartBringItemIntoView(rafa, null);
+                        inPlatformHandler = false;
+                    }
+                };
+                tableView.ExpandGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Platform,Engineer", string.Join(",", events), "Engineer expands after Platform, not inside Platform's handler.");
+                Verify.IsTrue(IsRowInViewport(tableView, rafa), "Rafa's row is realized and in view.");
+            });
+        }
+
+        #endregion
     }
 
     internal static class TableViewGroupingTestHelpers

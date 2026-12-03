@@ -485,6 +485,28 @@ std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForObject(wi
     return std::nullopt;
 }
 
+std::optional<std::vector<winrt::hstring>> TableViewRowFlattener::TryGetGroupPathOfItem(
+    std::function<bool(winrt::IInspectable const&)> const& matches) const
+{
+    if (!m_viewGroups || m_kind != Kind::Grouped)
+    {
+        return std::nullopt;
+    }
+
+    // Slices come depth first, each one level below its parent, with the identities the rows were built with.
+    std::vector<winrt::hstring> path;
+    for (auto const& slice : ReadGroupSlices())
+    {
+        path.resize((std::min)(path.size(), static_cast<size_t>((std::max)(slice.Level, 0))));
+        path.push_back(slice.Identity);
+        if (slice.IsBottomLevel && std::any_of(slice.Items.begin(), slice.Items.end(), matches))
+        {
+            return path;
+        }
+    }
+    return std::nullopt;
+}
+
 uint32_t TableViewRowFlattener::SourceRowCount() const
 {
     return m_view.get().Size();

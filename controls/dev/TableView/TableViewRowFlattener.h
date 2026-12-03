@@ -71,6 +71,9 @@ public:
     // The identity of the live group whose group object is this one (by COM identity), at any level.
     // nullopt when not grouped or when the object is not a group of the current rows (a stale one).
     std::optional<winrt::hstring> TryResolveGroupForObject(winrt::IInspectable const& group) const;
+    // The identities of the groups holding the first item that matches, outermost first. Reads every group's items
+    // (app code). nullopt when not grouped or no bottom-level group holds such an item.
+    std::optional<std::vector<winrt::hstring>> TryGetGroupPathOfItem(std::function<bool(winrt::IInspectable const&)> const& matches) const;
 
     // The view's items.
     uint32_t SourceRowCount() const;

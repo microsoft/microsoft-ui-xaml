@@ -757,7 +757,7 @@ void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const w
     SampleInstanceTelemetry();
 
     // A StartBringItemIntoView made before Loaded; posted so the rows have their first layout.
-    if (m_pendingBringIntoViewIndex >= 0)
+    if (HasPendingBringIntoView())
     {
         ArmPendingBringIntoView();
         PostPendingBringIntoViewAttempt();
@@ -1452,7 +1452,9 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
         return;
     }
 
-    // A pending StartBringItemIntoView index names a row of the data set being replaced.
+    // A pending StartBringItemIntoView names a row or item of the data set being replaced, and an item request still
+    // expanding its groups must stop.
+    ++m_bringIntoViewRequest;
     CancelPendingBringItemIntoView();
 
     // Until Initialize has its verdict, attaching a source is part of initialization rather than a tracked swap.
@@ -2244,7 +2246,11 @@ void TableView::RefreshCachedProjection()
 void TableView::OnFlattenedRowsChanged()
 {
     SupersedeTipOperation();
-    CancelPendingBringItemIntoView();
+    // An index names a row of the old rows; an item request finds its item again.
+    if (!m_pendingBringIntoViewByItem)
+    {
+        CancelPendingBringItemIntoView();
+    }
 
     // The repeater's focus rescue during recycling must not be mistaken for the user's position.
     SuppressBodyFocusTrackingForThisTurn();
@@ -3968,6 +3974,7 @@ void TableView::OnTableViewUnloaded()
     // A static FocusManager subscription; don't leave it to the destructor, which can run after XAML shutdown.
     m_headerCollapseFocusRevoker.revoke();
     RevokeTipInitializationLayout();
+    ++m_bringIntoViewRequest;
     CancelPendingBringItemIntoView();
 
     if (m_pendingGroupFocusLayoutToken.value)

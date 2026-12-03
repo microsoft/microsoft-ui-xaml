@@ -344,6 +344,8 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     Boolean IsSelected(Int32 index);
     void DeselectAll();
     Int32 IndexOf(Object item);
+    [default_overload]
+    [overload("StartBringItemIntoView")]
     void StartBringItemIntoView(Int32 index, Microsoft.UI.Xaml.BringIntoViewOptions options);
     void ExpandGroup(Object groupKey);
     void CollapseGroup(Object groupKey);
@@ -359,6 +361,10 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     event Windows.Foundation.TypedEventHandler<MU_XC_NAMESPACE.TableView, MU_XC_NAMESPACE.TableViewGroupExpandingEventArgs> GroupExpanding;
     event Windows.Foundation.TypedEventHandler<MU_XC_NAMESPACE.TableView, MU_XC_NAMESPACE.TableViewGroupCollapsedEventArgs> GroupCollapsed;
     event Windows.Foundation.TypedEventHandler<MU_XC_NAMESPACE.TableView, MU_XC_NAMESPACE.TableViewColumnReorderedEventArgs> ColumnReordered;
+
+    // Appended after the existing members, so their slots do not move.
+    [overload("StartBringItemIntoView")]
+    void StartBringItemIntoViewByItem(Object item, Microsoft.UI.Xaml.BringIntoViewOptions options);
 
     static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty ColumnsProperty { get; };
