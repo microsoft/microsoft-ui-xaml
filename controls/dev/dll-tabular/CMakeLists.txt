@@ -524,7 +524,6 @@ set(_tabular_sources
     dev/SortIndicator/SortIndicatorAutomationPeer.cpp
     dev/Generated/TableView.properties.cpp
     dev/Generated/TableViewColumn.properties.cpp
-    dev/Generated/TableViewTextColumn.properties.cpp
     dev/Generated/TableViewTemplateColumn.properties.cpp
     dev/Generated/TableViewRow.properties.cpp
     dev/Generated/TableViewCellsPanel.properties.cpp
@@ -544,7 +543,6 @@ set(_tabular_sources
     dev/TableView/TableView_Keyboard.cpp
     dev/TableView/TableView_Layout.cpp
     dev/TableView/TableViewColumn.cpp
-    dev/TableView/TableViewTextColumn.cpp
     dev/TableView/TableViewTemplateColumn.cpp
     dev/TableView/TableViewRow.cpp
     dev/TableView/TableViewCellsPanel.cpp
