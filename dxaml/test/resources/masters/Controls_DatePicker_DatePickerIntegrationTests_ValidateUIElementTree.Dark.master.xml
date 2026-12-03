@@ -7,7 +7,7 @@
       <Property Name="IsHitTestVisible" Value="False" />
       <Property Name="RenderSize" Value="500x600" />
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -23,18 +23,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -67,7 +67,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Rest ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -90,17 +90,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#0FFFFFFF" />
@@ -111,16 +111,16 @@
                 <Property Name="Foreground" Value="#FFFFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -128,8 +128,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -138,7 +138,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -147,8 +147,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -157,7 +157,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -165,8 +165,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -175,24 +175,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
@@ -203,7 +203,7 @@
         </Element>
       </Element>
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -219,18 +219,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -263,7 +263,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Hover ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -286,17 +286,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#15FFFFFF" />
@@ -307,16 +307,16 @@
                 <Property Name="Foreground" Value="#FFFFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -324,8 +324,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -334,7 +334,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -343,8 +343,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -353,7 +353,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -361,8 +361,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -371,24 +371,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
@@ -399,7 +399,7 @@
         </Element>
       </Element>
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -415,18 +415,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -459,7 +459,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Pressed ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -482,17 +482,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#08FFFFFF" />
@@ -503,16 +503,16 @@
                 <Property Name="Foreground" Value="#C5FFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -520,8 +520,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -530,7 +530,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -539,8 +539,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -549,7 +549,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -557,8 +557,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -567,24 +567,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
@@ -595,7 +595,7 @@
         </Element>
       </Element>
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -612,18 +612,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -656,7 +656,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Disabled ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -681,17 +681,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#0BFFFFFF" />
@@ -702,16 +702,16 @@
                 <Property Name="Foreground" Value="#5DFFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -719,8 +719,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -729,7 +729,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -738,8 +738,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -748,7 +748,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -756,8 +756,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -766,24 +766,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
@@ -794,7 +794,7 @@
         </Element>
       </Element>
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -810,18 +810,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -854,7 +854,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Focused ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -877,17 +877,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#0FFFFFFF" />
@@ -898,16 +898,16 @@
                 <Property Name="Foreground" Value="#FFFFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -915,8 +915,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -925,7 +925,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -934,8 +934,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -944,7 +944,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -952,8 +952,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -962,24 +962,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
@@ -990,7 +990,7 @@
         </Element>
       </Element>
       <Element Type="Microsoft.UI.Xaml.Controls.DatePicker">
-        <Property Name="ActualHeight" Value="58" />
+        <Property Name="ActualHeight" Value="59" />
         <Property Name="ActualWidth" Value="296" />
         <Property Name="Background" Value="#0FFFFFFF" />
         <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -1006,18 +1006,18 @@
         <Property Name="IsTabStop" Value="False" />
         <Property Name="LightDismissOverlayMode" Value="2" />
         <Property Name="Orientation" Value="1" />
-        <Property Name="RenderSize" Value="296x58" />
+        <Property Name="RenderSize" Value="296x59" />
         <Property Name="SelectedDate" Value="???" />
         <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
         <Property Name="UseSystemFocusVisuals" Value="True" />
         <Property Name="VerticalAlignment" Value="1" />
         <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-          <Property Name="ActualHeight" Value="58" />
+          <Property Name="ActualHeight" Value="59" />
           <Property Name="ActualWidth" Value="296" />
           <Property Name="FlowDirection" Value="0" />
           <Property Name="Margin" Value="0,0,0,0" />
           <Property Name="Name" Value="LayoutRoot" />
-          <Property Name="RenderSize" Value="296x58" />
+          <Property Name="RenderSize" Value="296x59" />
           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
             <Property Name="ActualHeight" Value="19" />
             <Property Name="ActualWidth" Value="296" />
@@ -1050,7 +1050,7 @@
             </Element>
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
-            <Property Name="ActualHeight" Value="31" />
+            <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
             <Property Name="AutomationProperties.Name" Value="Focused Hover ‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
@@ -1073,17 +1073,17 @@
             <Property Name="MinWidth" Value="296" />
             <Property Name="Name" Value="FlyoutButton" />
             <Property Name="Padding" Value="11,5,11,6" />
-            <Property Name="RenderSize" Value="296x31" />
+            <Property Name="RenderSize" Value="296x32" />
             <Property Name="Style" Value="[Microsoft.UI.Xaml.Style]" />
             <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
             <Property Name="UseSystemFocusVisuals" Value="True" />
             <Property Name="VerticalAlignment" Value="0" />
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-              <Property Name="ActualHeight" Value="31" />
+              <Property Name="ActualHeight" Value="32" />
               <Property Name="ActualWidth" Value="296" />
-              <Property Name="RenderSize" Value="296x31" />
+              <Property Name="RenderSize" Value="296x32" />
               <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                <Property Name="ActualHeight" Value="31" />
+                <Property Name="ActualHeight" Value="32" />
                 <Property Name="ActualWidth" Value="296" />
                 <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                 <Property Name="Background" Value="#15FFFFFF" />
@@ -1094,16 +1094,16 @@
                 <Property Name="Foreground" Value="#FFFFFFFF" />
                 <Property Name="HorizontalContentAlignment" Value="3" />
                 <Property Name="Name" Value="ContentPresenter" />
-                <Property Name="RenderSize" Value="296x31" />
+                <Property Name="RenderSize" Value="296x32" />
                 <Property Name="VerticalContentAlignment" Value="3" />
                 <Element Type="Microsoft.UI.Xaml.Controls.Grid">
-                  <Property Name="ActualHeight" Value="29" />
+                  <Property Name="ActualHeight" Value="30" />
                   <Property Name="ActualWidth" Value="294" />
                   <Property Name="Name" Value="FlyoutButtonContentGrid" />
                   <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Button]" />
-                  <Property Name="RenderSize" Value="294x29" />
+                  <Property Name="RenderSize" Value="294x30" />
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="15.0938" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -1111,8 +1111,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="2" />
                     <Property Name="Name" Value="DayTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎31" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -1121,7 +1121,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="72.4033" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -1130,8 +1130,8 @@
                     <Property Name="Grid.Column" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
                     <Property Name="Name" Value="MonthTextBlock" />
-                    <Property Name="Padding" Value="9,4,0,6" />
-                    <Property Name="RenderSize" Value="133x29" />
+                    <Property Name="Padding" Value="9,4,0,7" />
+                    <Property Name="RenderSize" Value="133x30" />
                     <Property Name="Text" Value="December" />
                     <Property Name="TextAlignment" Value="1" />
                     <Property Name="Visibility" Value="0" />
@@ -1140,7 +1140,7 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                    <Property Name="ActualHeight" Value="28.6211" />
+                    <Property Name="ActualHeight" Value="29.6211" />
                     <Property Name="ActualWidth" Value="30.1875" />
                     <Property Name="AutomationProperties.AccessibilityView" Value="0" />
                     <Property Name="FontFamily" Value="Segoe UI" />
@@ -1148,8 +1148,8 @@
                     <Property Name="FontWeight" Value="400" />
                     <Property Name="Grid.Column" Value="4" />
                     <Property Name="Name" Value="YearTextBlock" />
-                    <Property Name="Padding" Value="0,4,0,6" />
-                    <Property Name="RenderSize" Value="79x29" />
+                    <Property Name="Padding" Value="0,4,0,7" />
+                    <Property Name="RenderSize" Value="79x30" />
                     <Property Name="Text" Value="‎1990" />
                     <Property Name="TextAlignment" Value="0" />
                     <Property Name="Visibility" Value="0" />
@@ -1158,24 +1158,24 @@
                     </Element>
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="FirstPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>
                   <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
-                    <Property Name="ActualHeight" Value="29" />
+                    <Property Name="ActualHeight" Value="30" />
                     <Property Name="ActualWidth" Value="1" />
                     <Property Name="Fill" Value="#12FFFFFF" />
                     <Property Name="Grid.Column" Value="3" />
                     <Property Name="HorizontalAlignment" Value="1" />
                     <Property Name="Name" Value="SecondPickerSpacing" />
-                    <Property Name="RenderSize" Value="1x29" />
+                    <Property Name="RenderSize" Value="1x30" />
                     <Property Name="Visibility" Value="0" />
                     <Property Name="Width" Value="1" />
                   </Element>

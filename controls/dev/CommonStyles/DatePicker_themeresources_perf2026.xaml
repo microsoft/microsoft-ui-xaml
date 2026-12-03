@@ -118,8 +118,8 @@
   <x:Double x:Key="DatePickerThemeMaxWidth">456</x:Double>
   <Thickness x:Key="DatePickerFlyoutPresenterItemPadding">0,4,0,6</Thickness>
   <Thickness x:Key="DatePickerFlyoutPresenterMonthPadding">9,4,0,6</Thickness>
-  <Thickness x:Key="DatePickerHostPadding">0,4,0,6</Thickness>
-  <Thickness x:Key="DatePickerHostMonthPadding">9,4,0,6</Thickness>
+  <Thickness x:Key="DatePickerHostPadding">0,4,0,7</Thickness>
+  <Thickness x:Key="DatePickerHostMonthPadding">9,4,0,7</Thickness>
   <Thickness x:Key="DatePickerFlyoutPresenterAcceptMargin">4,4,2,4</Thickness>
   <Thickness x:Key="DatePickerFlyoutPresenterDismissMargin">2,4,4,4</Thickness>
   <Style TargetType="DatePicker" BasedOn="{StaticResource DefaultDatePickerStyle}" />
