@@ -269,16 +269,20 @@ public:
         _Out_opt_ xref_ptr<CResourceDictionary>* themeResourcesReadFrom = nullptr);
 
 private:
+    // keyBeingUndeferredInSubtree is set to true when the lookup misses because the key is still being
+    // undeferred in a searched dictionary. Such a miss is temporary and must not be added to a not-found cache.
     _Check_return_ HRESULT GetKeyNoRefImpl(
         const ResourceKey& key,
         Resources::LookupScope resourceLookupScope,
         _Outptr_ CDependencyObject **ppDO,
-        _Out_opt_ xref_ptr<CResourceDictionary>* dictionaryReadFrom = nullptr);
+        _Out_opt_ xref_ptr<CResourceDictionary>* dictionaryReadFrom = nullptr,
+        _Inout_opt_ bool* keyBeingUndeferredInSubtree = nullptr);
 
     _Check_return_ HRESULT GetKeyFromThemeDictionariesNoRef(
         const ResourceKey& key,
         _Outptr_ CDependencyObject** ppDO,
-        _Out_opt_ xref_ptr<CResourceDictionary>* ppThemeResourcesReadFrom = nullptr);
+        _Out_opt_ xref_ptr<CResourceDictionary>* ppThemeResourcesReadFrom = nullptr,
+        _Inout_opt_ bool* keyBeingUndeferredInSubtree = nullptr);
 
     static _Check_return_ HRESULT GetKeyOverrideFromApplicationResourcesNoRef(
         _In_ CCoreServices *pCore,
