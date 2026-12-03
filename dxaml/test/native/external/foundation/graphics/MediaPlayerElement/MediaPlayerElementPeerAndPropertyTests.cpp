@@ -55,6 +55,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_SUCCEEDED(object->GetIids(&count, &iids), WEX::Common::String().Format(L"%s: GetIids", what));
                 auto freeIids = wil::scope_exit([&]() { CoTaskMemFree(iids); });
                 VERIFY_IS_GREATER_THAN(count, 0u, WEX::Common::String().Format(L"%s reports its interfaces", what));
+                VERIFY_IS_NOT_NULL(iids, WEX::Common::String().Format(L"%s returns the list of its interfaces", what));
                 for (ULONG i = 0; i < count && iids != nullptr; i++)
                 {
                     Microsoft::WRL::ComPtr<IUnknown> unknown;
@@ -69,6 +70,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(runtimeClassName).Get(), IID_PPV_ARGS(&factory)),
                     WEX::Common::String().Format(L"Activation factory of %s", runtimeClassName));
                 VerifyIidsAreQueryable(factory.Get(), WEX::Common::String().Format(L"The activation factory of %s", runtimeClassName));
+            }
+
+            // Must be called on the UI thread. A peer is a DependencyObject, so attached properties that target
+            // DependencyObject (here AutomationProperties.ItemStatus) can be set on it, read back and cleared.
+            void VerifyAttachedPropertyOnPeer(xaml::DependencyObject^ peer, const wchar_t* what)
+            {
+                auto isEmpty = [](Platform::String^ value) { return value == nullptr || value->Length() == 0; };
+                VERIFY_IS_TRUE(isEmpty(xaml_automation::AutomationProperties::GetItemStatus(peer)), WEX::Common::String().Format(L"%s: no ItemStatus by default", what));
+                xaml_automation::AutomationProperties::SetItemStatus(peer, L"Buffering");
+                VerifyText(L"Buffering", xaml_automation::AutomationProperties::GetItemStatus(peer), WEX::Common::String().Format(L"%s: ItemStatus set on the peer", what));
+                peer->ClearValue(xaml_automation::AutomationProperties::ItemStatusProperty);
+                VERIFY_IS_TRUE(isEmpty(xaml_automation::AutomationProperties::GetItemStatus(peer)), WEX::Common::String().Format(L"%s: ItemStatus cleared", what));
             }
         }
 
@@ -90,6 +103,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_TRUE(GetRuntimeClassName(peer) == L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer", L"Runtime class name");
                 VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(peer), L"The transport controls peer");
                 VerifyActivationFactoryIidsAreQueryable(L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer");
+                VerifyAttachedPropertyOnPeer(peer, L"The transport controls peer");
 
                 auto second = ref new xaml_automation_peers::MediaTransportControlsAutomationPeer(scene.mtc);
                 VERIFY_IS_FALSE(IsSameObject(peer, second), L"Each construction creates a new peer");
@@ -128,6 +142,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_TRUE(GetRuntimeClassName(peer) == L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"Runtime class name");
                 VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(peer), L"The media player element peer");
                 VerifyActivationFactoryIidsAreQueryable(L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer");
+                VerifyAttachedPropertyOnPeer(peer, L"The media player element peer");
 
                 LOG_OUTPUT(L"A null owner is rejected.");
                 HRESULT hr = S_OK;
@@ -206,9 +221,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 catch (...) { WEX::Logging::Log::Warning(L"Failed to reset IsFullWindow"); }
             });
 
-            // Product bug: while IsFullWindow is true, adding a second input event handler to the element moves its new
-            // event registrations onto the layout root over the ones already moved there (a debug assertion fails on
-            // checked builds, and the earlier registrations are lost), so this test adds a single handler only.
+            // Product bug: MediaPlayerElement::add_<Event> (EVENT_IMPL_ADD in MediaPlayerElement_partial.cpp) calls RedirectEvents(),
+            // i.e. DependencyObject::MoveEventSources(layout root), on every add while IsFullWindow is true. MoveEventSources replaces
+            // the layout root's event list with the element's, so the registrations moved there by an earlier add are lost (a debug
+            // assertion fails on checked builds). Once fixed, also attach a second input handler (for example PointerReleased) here
+            // and verify that both handlers run exactly once per click with the element as sender.
             RunOnUIThread([&]()
             {
                 scene.mpe->IsFullWindow = true;

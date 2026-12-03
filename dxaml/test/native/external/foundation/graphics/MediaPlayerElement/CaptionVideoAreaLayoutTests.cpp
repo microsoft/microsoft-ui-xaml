@@ -112,8 +112,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                         auto lines = FindCaptionLines(mpe, text);
                         if (lines.size() == 1)
                         {
-                            verify(lines[0]);
+                            // A failing check inside 'verify' already fails the test; stop polling either way.
                             verified = true;
+                            verify(lines[0]);
                         }
                     });
                     if (verified || std::chrono::steady_clock::now() >= deadline)
@@ -342,7 +343,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"UniformToFill: the whole element.");
             ResizeAndVerifyCaptionArea(scene, L"Caption area", xaml_media::Stretch::UniformToFill, 640, 300);
 
-            LOG_OUTPUT(L"Two Stretch changes in one UI-thread turn re-add the shown cue twice: it is still drawn once.");
+            LOG_OUTPUT(L"Two Stretch changes in one UI-thread turn: the shown cue is still drawn exactly once.");
             RunOnUIThread([&]()
             {
                 scene.mpe->Stretch = xaml_media::Stretch::Fill;

@@ -20,11 +20,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_CLEANUP(TestCleanup)
 
             BEGIN_TEST_METHOD(TransportControlsAutomationPeerReportsClassAndCustomType)
-                TEST_METHOD_PROPERTY(L"Description", L"A MediaTransportControlsAutomationPeer created by the app reports its class name, the Custom control type, its owner and queryable interfaces, and rejects a null owner.")
+                TEST_METHOD_PROPERTY(L"Description", L"A MediaTransportControlsAutomationPeer created by the app reports its class name, the Custom control type, its owner and queryable interfaces, stores attached properties, and rejects a null owner.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(MediaPlayerElementPeerReportsClassName)
-                TEST_METHOD_PROPERTY(L"Description", L"A MediaPlayerElementAutomationPeer created by the app reports its class name, localized control type, owner and queryable interfaces, and rejects a null owner.")
+                TEST_METHOD_PROPERTY(L"Description", L"A MediaPlayerElementAutomationPeer created by the app reports its class name, localized control type, owner and queryable interfaces, stores attached properties, and rejects a null owner.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(AutoPlayReadsStoreWithoutPlayerAndUpdatesExistingPlayer)

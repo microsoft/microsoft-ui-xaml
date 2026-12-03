@@ -47,30 +47,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             namespace uia_provider = Microsoft::UI::Xaml::Automation::Provider;
             namespace AutomationClient = ::Microsoft::UI::Xaml::Tests::Automation::AutomationClient;
 
-            // UI Automation client handler that records the new values of the Name property changes it receives. UIA calls
-            // it on its own threads, so the list is guarded by a lock.
+            // UI Automation client handler that records the Name property changes it receives, with the AutomationId of the
+            // element that raised each one (cached with the event). UIA calls it on its own threads, so the list is guarded.
             class NameChangeRecorder : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IUIAutomationPropertyChangedEventHandler>
             {
             public:
-                IFACEMETHODIMP HandlePropertyChangedEvent(_In_opt_ IUIAutomationElement*, PROPERTYID propertyId, VARIANT newValue) override
+                IFACEMETHODIMP HandlePropertyChangedEvent(_In_opt_ IUIAutomationElement* sender, PROPERTYID propertyId, VARIANT newValue) override
                 {
                     if (propertyId == UIA_NamePropertyId && newValue.vt == VT_BSTR && newValue.bstrVal != nullptr)
                     {
+                        wil::unique_bstr automationId;
+                        if (sender != nullptr)
+                        {
+                            (void)sender->get_CachedAutomationId(&automationId);
+                        }
                         auto lock = m_lock.lock_exclusive();
-                        m_names.emplace_back(newValue.bstrVal);
+                        m_changes.emplace_back(automationId ? automationId.get() : L"", newValue.bstrVal);
                     }
                     return S_OK;
                 }
 
-                bool Contains(const wchar_t* name)
+                size_t Count()
                 {
                     auto lock = m_lock.lock_shared();
-                    return std::find(m_names.begin(), m_names.end(), name) != m_names.end();
+                    return m_changes.size();
+                }
+
+                // True if the element with 'automationId' was renamed to 'name' at or after position 'from'.
+                bool ContainsSince(size_t from, const wchar_t* automationId, const wchar_t* name)
+                {
+                    auto lock = m_lock.lock_shared();
+                    for (size_t i = from; i < m_changes.size(); i++)
+                    {
+                        if (m_changes[i].first == automationId && m_changes[i].second == name)
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
                 }
 
             private:
                 wil::srwlock m_lock;
-                std::vector<std::wstring> m_names;
+                std::vector<std::pair<std::wstring, std::wstring>> m_changes;
             };
 
             struct CommandState
@@ -1014,7 +1033,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 PROPERTYID nameProperty = UIA_NamePropertyId;
                 Common::AutoSafeArray<VT_I4> properties(1);
                 properties.AddElement(&nameProperty);
-                VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandler(window.Get(), TreeScope_Subtree, nullptr, recorder.Get(), properties.Get()));
+                // Cache the AutomationId so that the handler can tell which element raised a change without calling back.
+                Microsoft::WRL::ComPtr<IUIAutomationCacheRequest> cacheRequest;
+                VERIFY_SUCCEEDED(automation->CreateCacheRequest(&cacheRequest));
+                VERIFY_SUCCEEDED(cacheRequest->AddProperty(UIA_AutomationIdPropertyId));
+                VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandler(window.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get(), properties.Get()));
             });
             auto removeHandler = wil::scope_exit([&]()
             {
@@ -1033,12 +1056,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
 
             LOG_OUTPUT(L"Starting playback: the button is renamed to Pause.");
+            const size_t beforePlay = recorder->Count();
             PlayAndWait(scene);
-            WaitUntil([recorder]() { return recorder->Contains(L"Pause"); }, L"a Name property change to 'Pause'");
+            WaitUntil([recorder, beforePlay]() { return recorder->ContainsSince(beforePlay, L"PlayPauseButton", L"Pause"); }, L"a Name change of PlayPauseButton to 'Pause'");
 
             LOG_OUTPUT(L"Pausing: the button is renamed to Play.");
+            const size_t beforePause = recorder->Count();
             DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { RunOnUIThread([&]() { scene.player->Pause(); }); });
-            WaitUntil([recorder]() { return recorder->Contains(L"Play"); }, L"a Name property change to 'Play'");
+            WaitUntil([recorder, beforePause]() { return recorder->ContainsSince(beforePause, L"PlayPauseButton", L"Play"); }, L"a Name change of PlayPauseButton to 'Play' after pausing");
             RunOnUIThread([&]()
             {
                 VerifyText(L"Play", xaml_automation::AutomationProperties::GetName(FindPart<xaml::DependencyObject>(scene.mpe, L"PlayPauseButton")), L"Play/pause name after pausing");
