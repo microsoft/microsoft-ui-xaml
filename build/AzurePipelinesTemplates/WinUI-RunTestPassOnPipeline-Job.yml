@@ -262,15 +262,16 @@ jobs:
       buildPlatform: $(buildPlatform)
       buildConfiguration: $(buildConfiguration)
 
-  - task: powershell@2
-    displayName: 'UpdateUnreliableTests.ps1'
-    condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
-    env:
-      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-    inputs:
-      targetType: filePath
-      filePath: Helix\common\pipeline\UpdateUnreliableTests-Pipeline.ps1
-      arguments: -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} -TestRunTitle $(testRunTitle) -SubResultsDirPath $(uploadRootInner)
+  - ${{ if eq(parameters.teardownStressRuns, 0) }}:
+    - task: powershell@2
+      displayName: 'UpdateUnreliableTests.ps1'
+      condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      inputs:
+        targetType: filePath
+        filePath: Helix\common\pipeline\UpdateUnreliableTests-Pipeline.ps1
+        arguments: -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} -TestRunTitle $(testRunTitle) -SubResultsDirPath $(uploadRootInner)
 
   - task: PowerShell@2
     displayName: Edit the artifactStatus variable
