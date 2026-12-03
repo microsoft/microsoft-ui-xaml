@@ -22,14 +22,6 @@ TableViewAutomationPeer::TableViewAutomationPeer(winrt::TableView const& owner)
 {
 }
 
-// Lets FindItemByProperty resolve a startAfter element that has no realized container.
-struct __declspec(uuid("2F8C6A1D-5B3E-4C79-A0D4-7E91B3C25F68")) __declspec(novtable)
-    ITableViewItemAutomationPeerAccess : ::IUnknown
-{
-    // The element's source index in `table`, or -1 when it belongs elsewhere or is no longer available.
-    virtual int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept = 0;
-};
-
 namespace
 {
     // A column's DisplayMemberBinding text, read from the item without realizing the row. False
@@ -207,6 +199,14 @@ namespace
             , m_row(winrt::make_weak(row))
             , m_bound(true)
         {
+            auto const repeater = winrt::get_self<TableView>(table)->GetRowsRepeaterInternal();
+            if (auto const view = repeater ? repeater.ItemsSourceView() : nullptr)
+            {
+                if (const int32_t index = repeater.GetElementIndex(row); index >= 0 && index < view.Count())
+                {
+                    CaptureBoundItem(view, index);
+                }
+            }
         }
 
         // Rebinding to the selected index picks the right occurrence of a duplicated item.
@@ -224,13 +224,13 @@ namespace
         {
             bool live = true;
             winrt::AutomationPeer rowPeer{ nullptr };
-            if (m_bound)
+            if (auto const bound = TryBoundRow(); bound.first)
             {
-                rowPeer = BoundRow().second;
+                rowPeer = bound.second;
             }
             else
             {
-                const int32_t index = ItemIndex();
+                const int32_t index = UnboundIndex();
                 live = index >= 0;
                 rowPeer = RealizedRowPeer(index);
             }
@@ -269,9 +269,14 @@ namespace
         winrt::IInspectable NavigateCore(winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection const& direction)
         {
             using Direction = winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection;
-            if (m_bound && direction != Direction::FirstChild && direction != Direction::LastChild)
+            auto const bound = TryBoundRow();
+            if (!bound.first)
             {
-                return BoundRow().second.Navigate(direction);
+                UnboundIndex();
+            }
+            else if (direction != Direction::FirstChild && direction != Direction::LastChild)
+            {
+                return bound.second.Navigate(direction);
             }
             if (direction == winrt::Microsoft::UI::Xaml::Automation::Peers::AutomationNavigationDirection::Parent)
             {
@@ -337,9 +342,9 @@ namespace
 
         hstring GetNameCore()
         {
-            if (m_bound)
+            if (auto const bound = TryBoundRow(); bound.first)
             {
-                auto const name = BoundRow().second.GetName();
+                auto const name = bound.second.GetName();
                 // The forward can run app code (a LabeledBy peer) that rebinds the row to another record.
                 BoundRow();
                 return name;
@@ -391,10 +396,16 @@ namespace
             return p ? p.GetCulture() : __super::GetCultureCore();
         }
 
-        // A bound peer owns the row's cells; a selected-item peer does not, or it would steal them.
+        // A bound peer owns the row's cells; a selected-item or detached peer does not, or it would steal them.
         winrt::IVector<winrt::AutomationPeer> GetChildrenCore()
         {
-            return m_bound ? BoundRow().second.GetChildren() : nullptr;
+            auto const bound = TryBoundRow();
+            if (bound.first)
+            {
+                return bound.second.GetChildren();
+            }
+            UnboundIndex();
+            return nullptr;
         }
 
         void SetFocusCore()
@@ -407,7 +418,7 @@ namespace
 
         bool IsSelected()
         {
-            if (m_bound)
+            if (TryBoundRow().first)
             {
                 return LiveRowPeer().IsSelected();
             }
@@ -453,7 +464,11 @@ namespace
 
         void ScrollIntoView()
         {
-            auto const row = m_bound ? BoundRow().first : RealizedRow(RequireIndex());
+            auto row = TryBoundRow().first;
+            if (!row)
+            {
+                row = RealizedRow(RequireIndex());
+            }
             if (!row)
             {
                 ThrowElementNotAvailable();
@@ -474,7 +489,8 @@ namespace
         // The row realized for this item, or null while it is virtualized.
         winrt::TableViewRow TryRealizedRow()
         {
-            return m_bound ? TryBoundRow().first : RealizedRow(ItemIndex());
+            auto const row = TryBoundRow().first;
+            return row ? row : RealizedRow(ItemIndex());
         }
 
         int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept override
@@ -513,8 +529,21 @@ namespace
 
             if (m_bound)
             {
-                auto const row = m_row.get();
-                return row && IsBound(row) ? repeater.GetElementIndex(row) : -1;
+                if (auto const row = TryBoundRow().first)
+                {
+                    const int32_t index = repeater.GetElementIndex(row);
+                    if (!m_item.IsTracking() && index < view.Count())
+                    {
+                        CaptureBoundItem(view, index);
+                    }
+                    return m_lastIndex = index;
+                }
+                // Detached: the row recycled or rebound. The peer still names the item it was bound
+                // to, resolved by identity; a boxed value, or one never captured, has none.
+                if (m_byIndex || !m_item.IsTracking())
+                {
+                    return -1;
+                }
             }
 
             const int32_t count = view.Count();
@@ -530,22 +559,32 @@ namespace
                     m_item.SameIdentityAs(tableImpl->UnwrapDataItem(view.GetAt(index)));
             };
             // A selected peer tries the selected index first: after an insert, m_lastIndex can hold
-            // another occurrence of the item. An enumerated peer is that occurrence.
-            for (const int32_t hint : { m_enumerated ? m_lastIndex : selectedIndex, m_lastIndex })
+            // another occurrence of the item. An enumerated or detached peer is that occurrence.
+            for (const int32_t hint : { m_enumerated || m_bound ? m_lastIndex : selectedIndex, m_lastIndex })
             {
                 if (matches(hint))
                 {
                     return m_lastIndex = hint;
                 }
             }
+            int32_t found = -1;
             for (int32_t index = 0; index < count; ++index)
             {
                 if (matches(index))
                 {
-                    return m_lastIndex = index;
+                    if (!m_bound)
+                    {
+                        return m_lastIndex = index;
+                    }
+                    // A detached peer cannot tell which of several occurrences it was bound to.
+                    if (found >= 0)
+                    {
+                        return -1;
+                    }
+                    found = index;
                 }
             }
-            return -1;
+            return found >= 0 ? m_lastIndex = found : -1;
         }
 
         int32_t RequireIndex()
@@ -565,8 +604,12 @@ namespace
 
         TableViewRowAutomationPeer& LiveRowPeer()
         {
-            auto const peer = (m_bound ? BoundRow().second : RealizedRowPeer(RequireIndex()))
-                .try_as<winrt::TableViewRowAutomationPeer>();
+            auto rowPeer = TryBoundRow().second;
+            if (!rowPeer)
+            {
+                rowPeer = RealizedRowPeer(RequireIndex());
+            }
+            auto const peer = rowPeer ? rowPeer.try_as<winrt::TableViewRowAutomationPeer>() : nullptr;
             if (!peer)
             {
                 ThrowElementNotAvailable();
@@ -597,19 +640,38 @@ namespace
             return { row, peer };
         }
 
+        // The index of an item without a bound row. A detached peer whose item cannot be resolved
+        // is gone, like any element whose item left; a selected-item peer only reports -1.
+        int32_t UnboundIndex()
+        {
+            return m_bound ? RequireIndex() : ItemIndex();
+        }
+
         winrt::AutomationPeer ContainerPeer()
         {
-            return m_bound ? BoundRow().second : RealizedRowPeer(ItemIndex());
+            auto const bound = TryBoundRow();
+            return bound.first ? bound.second : RealizedRowPeer(UnboundIndex());
         }
 
         bool IsItemRow(winrt::TableViewRow const& row)
         {
-            if (m_bound)
+            if (m_bound && TryBoundRow().first)
             {
                 return row == m_row.get() && IsBound(row);
             }
+            // Identity-checked so a detached peer never forwards to a row now showing another item.
             return m_byIndex ||
                 m_item.SameIdentityAs(winrt::get_self<TableView>(m_table.get())->UnwrapDataItem(row.DataContext()));
+        }
+
+        void CaptureBoundItem(winrt::ItemsSourceView const& view, int32_t index)
+        {
+            auto const tableImpl = winrt::get_self<TableView>(m_table.get());
+            auto const item = tableImpl->UnwrapDataItem(view.GetAt(index));
+            // Boxed values get a new box from each GetAt, so they have no identity to resolve by.
+            m_byIndex = !item || !TableView::SameInspectableIdentity(item, tableImpl->UnwrapDataItem(view.GetAt(index)));
+            m_item.Track(item);
+            m_lastIndex = index;
         }
 
         winrt::TableViewRow RealizedRow(int32_t index)

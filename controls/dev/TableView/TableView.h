@@ -499,6 +499,8 @@ public:
         return it != m_groupAutomationElements.end() ? it->second : nullptr;
     }
     void SetGroupAutomationElementInternal(winrt::hstring const& identity, winrt::AutomationPeer const& element);
+    // The rows-source index of the group header with this identity, or -1 when no header has it.
+    int32_t GetGroupHeaderIndexInternal(winrt::hstring const& identity);
 
     // Two-level cursor state. False = ROW level, true = CELL level. Owned here rather than on the
     // row because it has to survive row recycling and follow the cursor from row to row.
