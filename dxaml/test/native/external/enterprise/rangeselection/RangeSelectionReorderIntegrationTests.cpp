@@ -26,9 +26,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         unsigned int m_index;
     };
 
-    // Items source of Color values that boxes a value again on every GetAt, like a .NET collection of
-    // a value type does, so the same item is never returned as the same object twice.
-    // "Item n" is stored as a Color with R = n.
+    // Items source in which "Item n" is a Color value (R = n) that is boxed again on every GetAt, like a .NET
+    // collection of a value type, so the same item is never returned as the same object twice.
+    // Any other name is stored as a string, which keeps its identity.
     ref class ColorItems sealed : public wfc::IObservableVector<Platform::Object^>
     {
     internal:
@@ -36,8 +36,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             for (const auto& name : names)
             {
-                ::Windows::UI::Color color = { 255, static_cast<unsigned char>(std::stoi(name.substr(5))), 0, 0 };
-                m_colors.push_back(color);
+                if (name.compare(0, 5, L"Item ") == 0)
+                {
+                    ::Windows::UI::Color color = { 255, static_cast<unsigned char>(std::stoi(name.substr(5))), 0, 0 };
+                    m_items.push_back(ref new Platform::Box<::Windows::UI::Color>(color));
+                }
+                else
+                {
+                    m_items.push_back(ref new Platform::String(name.c_str()));
+                }
             }
         }
 
@@ -45,17 +52,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         virtual event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged;
 
         virtual wfc::IIterator<Platform::Object^>^ First() { return Snapshot()->First(); }
-        virtual property unsigned int Size { unsigned int get() { return static_cast<unsigned int>(m_colors.size()); } }
-        virtual Platform::Object^ GetAt(unsigned int index) { return ref new Platform::Box<::Windows::UI::Color>(m_colors.at(index)); }
+        virtual property unsigned int Size { unsigned int get() { return static_cast<unsigned int>(m_items.size()); } }
+
+        virtual Platform::Object^ GetAt(unsigned int index)
+        {
+            auto color = dynamic_cast<Platform::IBox<::Windows::UI::Color>^>(m_items.at(index));
+            return color != nullptr ? ref new Platform::Box<::Windows::UI::Color>(color->Value) : m_items.at(index);
+        }
+
         virtual wfc::IVectorView<Platform::Object^>^ GetView() { return Snapshot()->GetView(); }
 
         virtual bool IndexOf(Platform::Object^ value, unsigned int* index)
         {
             *index = 0;
             auto color = dynamic_cast<Platform::IBox<::Windows::UI::Color>^>(value);
-            for (unsigned int i = 0; color != nullptr && i < m_colors.size(); ++i)
+            for (unsigned int i = 0; i < m_items.size(); ++i)
             {
-                if (m_colors[i].A == color->Value.A && m_colors[i].R == color->Value.R && m_colors[i].G == color->Value.G && m_colors[i].B == color->Value.B)
+                auto itemColor = dynamic_cast<Platform::IBox<::Windows::UI::Color>^>(m_items[i]);
+                const bool isEqual = color != nullptr
+                    ? itemColor != nullptr && itemColor->Value.A == color->Value.A && itemColor->Value.R == color->Value.R &&
+                      itemColor->Value.G == color->Value.G && itemColor->Value.B == color->Value.B
+                    : m_items[i] == value;
+                if (isEqual)
                 {
                     *index = i;
                     return true;
@@ -66,19 +84,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual void SetAt(unsigned int index, Platform::Object^ value)
         {
-            m_colors.at(index) = safe_cast<Platform::IBox<::Windows::UI::Color>^>(value)->Value;
+            m_items.at(index) = value;
             VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemChanged, index));
         }
 
         virtual void InsertAt(unsigned int index, Platform::Object^ value)
         {
-            m_colors.insert(m_colors.begin() + index, safe_cast<Platform::IBox<::Windows::UI::Color>^>(value)->Value);
+            m_items.insert(m_items.begin() + index, value);
             VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemInserted, index));
         }
 
         virtual void RemoveAt(unsigned int index)
         {
-            m_colors.erase(m_colors.begin() + index);
+            m_items.erase(m_items.begin() + index);
             VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::ItemRemoved, index));
         }
 
@@ -87,7 +105,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual void Clear()
         {
-            m_colors.clear();
+            m_items.clear();
             VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::Reset, 0));
         }
 
@@ -103,10 +121,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual void ReplaceAll(const Platform::Array<Platform::Object^>^ items)
         {
-            m_colors.clear();
+            m_items.clear();
             for (auto item : items)
             {
-                m_colors.push_back(safe_cast<Platform::IBox<::Windows::UI::Color>^>(item)->Value);
+                m_items.push_back(item);
             }
             VectorChanged(this, ref new ItemsChangedArgs(wfc::CollectionChange::Reset, 0));
         }
@@ -122,9 +140,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return snapshot;
         }
 
-        std::vector<::Windows::UI::Color> m_colors;
+        std::vector<Platform::Object^> m_items;
     };
-
     namespace
     {
         using ItemVector = Platform::Collections::Vector<Platform::Object^>;
@@ -470,7 +487,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             listView = safe_cast<xaml_controls::ListView^>(xaml_markup::XamlReader::Load(
                 L"<ListView Height='500' Width='200' SelectionMode='Extended' CanDragItems='True' CanReorderItems='True' AllowDrop='True' "
                 L"xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' />"));
-            items = ref new ColorItems(ItemNames({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }));
+            // The rows that stay in place are Color values, boxed again on every read. The dragged row is a string,
+            // like in the other drag test.
+            auto names = ItemNames({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 });
+            names[5] = L"Dragged";
+            items = ref new ColorItems(names);
             listView->ItemsSource = items;
             TestServices::WindowHelper->WindowContent = listView;
         });
@@ -482,7 +503,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             listView->SelectRange(ref new Microsoft::UI::Xaml::Data::ItemIndexRange(5, 1));
             VERIFY_ARE_EQUAL(3u, listView->SelectedItems->Size);
 
-            // Drop Item 5 between Item 2 and Item 3, so Item 1 and Item 2 stay where they are.
+            // Drop the dragged row between Item 2 and Item 3, so Item 1 and Item 2 stay where they are.
             draggedContainer = safe_cast<xaml::FrameworkElement^>(listView->ContainerFromIndex(5));
             auto targetContainer = safe_cast<xaml::FrameworkElement^>(listView->ContainerFromIndex(3));
             VERIFY_IS_NOT_NULL(draggedContainer);
@@ -491,13 +512,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 - draggedContainer->ActualHeight / 2);
         });
 
-        LOG_OUTPUT(L"Dragging Item 5 by %d pixels...", dragOffset);
+        LOG_OUTPUT(L"Dragging row 5 by %d pixels...", dragOffset);
         TestServices::InputHelper->DragFromCenter(draggedContainer, 0, dragOffset, 0.1);
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
-            const auto expectedItems = ItemNames({ 0, 1, 2, 5, 3, 4, 6 });
+            const std::vector<std::wstring> expectedItems = { L"Item 0", L"Item 1", L"Item 2", L"Dragged", L"Item 3", L"Item 4", L"Item 6" };
             for (unsigned int i = 0; i < expectedItems.size(); ++i)
             {
                 VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(ref new Platform::String(expectedItems[i].c_str()), ItemName(items->GetAt(i))));
