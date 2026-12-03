@@ -271,21 +271,32 @@ if ($intentionalCrashers.Count -gt 0)
 $baselineItems = @(Get-Rs5ApiWorkItems -Directory $baselineProjects)
 $assemblyRelativePath = 'Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll'
 $runtimeRelativePath = 'Test\UnpackagedApps\MUXControlsTestApp\Microsoft.WindowsAppRuntime.dll'
+$xamlRelativePath = 'Test\UnpackagedApps\MUXControlsTestApp\Microsoft.UI.Xaml.dll'
 $binaryReceipt = @()
 foreach ($phase in @(
-    @{ Name = 'Baseline'; Payload = $baselinePayload; HasLegacyDetour = $true },
-    @{ Name = 'Fixed'; Payload = $TestPayloadDir; HasLegacyDetour = $false }))
+    @{ Name = 'Baseline'; Payload = $baselinePayload; HasLegacyDetour = $true; PackagedHost = $true },
+    @{ Name = 'Fixed'; Payload = $TestPayloadDir; HasLegacyDetour = $false; PackagedHost = $false }))
 {
     $assemblyPath = Join-Path $phase.Payload $assemblyRelativePath
-    $hasLegacyDetour = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($assemblyPath)).Contains('SetAsUnpackaged')
+    $assemblyBytes = [IO.File]::ReadAllBytes($assemblyPath)
+    $hasLegacyDetour = [Text.Encoding]::UTF8.GetString($assemblyBytes).Contains('SetAsUnpackaged')
     if ($hasLegacyDetour -ne $phase.HasLegacyDetour) { throw "Unexpected legacy-detour metadata in the $($phase.Name) assembly." }
+    $byteEncoding = [Text.Encoding]::GetEncoding(28591)
+    $packagedHostValue = $byteEncoding.GetString([Text.Encoding]::Unicode.GetBytes('PackagedCWA'))
+    $hasPackagedHost = [Text.Encoding]::UTF8.GetString($assemblyBytes).Contains('PackagedCWA') -or
+        $byteEncoding.GetString($assemblyBytes).Contains($packagedHostValue)
+    if ($hasPackagedHost -ne $phase.PackagedHost) { throw "Unexpected packaged-host metadata in the $($phase.Name) assembly." }
     $runtimePath = Join-Path $phase.Payload $runtimeRelativePath
+    $xamlPath = Join-Path $phase.Payload $xamlRelativePath
     $binaryReceipt += [pscustomobject]@{
         Phase = $phase.Name
         TestAssemblySha256 = (Get-FileHash -LiteralPath $assemblyPath -Algorithm SHA256).Hash
         RuntimeSha256 = (Get-FileHash -LiteralPath $runtimePath -Algorithm SHA256).Hash
         RuntimeVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($runtimePath).FileVersion
         HasLegacyDetour = $hasLegacyDetour
+        HasPackagedHost = $hasPackagedHost
+        XamlSha256 = (Get-FileHash -LiteralPath $xamlPath -Algorithm SHA256).Hash
+        XamlVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($xamlPath).FileVersion
     }
     foreach ($helper in @('RunHelixWorkItem.ps1', 'HelixTestHelpers.cs', 'TaefHangWatchdog.ps1'))
     {
@@ -301,6 +312,8 @@ if ($binaryReceipt[0].RuntimeSha256 -ne $binaryReceipt[1].RuntimeSha256)
 $reported = @(
     'MUXControls.ApiTests.SplitButtonTests',
     'MUXControls.ApiTests.TableViewHeaderTests',
+    'MUXControls.ApiTests.TableViewHeaderScrollSyncTests',
+    'MUXControls.ApiTests.AutoSuggestBoxTests',
     'MUXControls.ApiTests.TableViewRecyclingCostTests',
     'MUXControls.ApiTests.TreeViewTests',
     'MUXControls.ApiTests.TableViewEditorAlignmentTests')
@@ -309,7 +322,7 @@ $targets = @($reported | ForEach-Object {
     $fixedItems | Where-Object { $_.Include -eq $name }
 })
 $absent = @($reported | Where-Object { $_ -notin @($fixedItems.Include) })
-if ($targets.Count -lt 4) { throw 'The fixed payload does not contain the four required reported classes.' }
+if ($targets.Count -lt 6) { throw 'The fixed payload does not contain all six required crash/hang regression classes.' }
 if ($absent.Count -gt 0) { Write-Host "Reported classes absent from this source (not counted as executed): $($absent -join ', ')" }
 $control = @($baselineItems | Where-Object { $_.Include -eq 'MUXControls.ApiTests.SplitButtonTests' })
 if ($control.Count -ne 1) { throw 'The baseline control work item is missing or ambiguous.' }
