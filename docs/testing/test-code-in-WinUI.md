@@ -276,7 +276,8 @@ in package removal even after XAML has exited.
 The work-item runner uses the app-local TAEF executable so its host has the app's embedded WinRT manifest and
 resolves unpackaged `ms-appx` resources relative to the app directory, not the shared test-payload directory.
 
-`AssemblyInitialize` runs the XAML message loop on an owned STA thread. `AssemblyCleanup` requests
+`AssemblyInitialize` runs the XAML message loop on an owned worker, preserving the harness's MTA apartment.
+`AssemblyCleanup` requests
 `Application.Current.Exit()` and joins that thread before returning control to TAEF. The normal cleanup path does not
 kill the host process. The other MUX test suites retain their existing packaged hosting models.
 
