@@ -45,6 +45,7 @@
         $(MSBuildThisFileDirectory)\hyperlinkbutton;
         $(MSBuildThisFileDirectory)\iconsourceelement;
         $(MSBuildThisFileDirectory)\itemscontrol;
+        $(MSBuildThisFileDirectory)\itemspresenter;
         $(MSBuildThisFileDirectory)\itemsstackpanel;
         $(MSBuildThisFileDirectory)\itemswrapgrid;
         $(MSBuildThisFileDirectory)\listbox;
@@ -87,6 +88,7 @@
         $(MSBuildThisFileDirectory)\uielement;
         $(MSBuildThisFileDirectory)\usercontrol;
         $(MSBuildThisFileDirectory)\variablesizedwrapgrid;
+        $(MSBuildThisFileDirectory)\virtualizingstackpanel;
         $(MSBuildThisFileDirectory)\window;
         $(MSBuildThisFileDirectory)\wrapgrid;
         $(MSBuildThisFileDirectory)\customtypes;
@@ -149,9 +151,12 @@
     <ClInclude Include="iconsourceelement\IconSourceElementIntegrationTests.h" />
     <ClInclude Include="itemscontrol\ItemsControlIntegrationTests.h" />
     <ClInclude Include="itemsstackpanel\ItemsStackPanelIntegrationTests.h" />
+    <ClInclude Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.h" />
     <ClInclude Include="itemswrapgrid\ItemsWrapGridIntegrationTests.h" />
     <ClInclude Include="listbox\ListBoxAutomationIntegrationTests.h" />
     <ClInclude Include="listbox\ListBoxIntegrationTests.h" />
+    <ClInclude Include="listbox\SelectorAutomationCoverageIntegrationTests.h" />
+    <ClInclude Include="listbox\SelectorCoverageIntegrationTests.h" />
     <ClInclude Include="listpickerflyout\ListPickerFlyoutIntegrationTests.h" />
     <ClInclude Include="listviewbaseconnectedanimations\ListViewBaseConnectedAnimationTests.h" />
     <ClInclude Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.h" />
@@ -213,8 +218,10 @@
     <ClInclude Include="uielement\UIElementIntegrationTests.h" />
     <ClInclude Include="usercontrol\UserControlIntegrationTests.h" />
     <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.h" />
+    <ClInclude Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.h" />
     <ClInclude Include="window\WindowIntegrationTests.h" />
     <ClInclude Include="wrapgrid\WrapGridIntegrationTests.h" />
+    <ClInclude Include="wrapgrid\WrapGridSnapPointsIntegrationTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="appbar\AppBarIntegrationTests.cpp" />
@@ -268,9 +275,12 @@
     <ClCompile Include="iconsourceelement\IconSourceElementIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsControlIntegrationTests.cpp" />
     <ClCompile Include="itemsstackpanel\ItemsStackPanelIntegrationTests.cpp" />
+    <ClCompile Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.cpp" />
     <ClCompile Include="itemswrapgrid\ItemsWrapGridIntegrationTests.cpp" />
     <ClCompile Include="listbox\ListBoxIntegrationTests.cpp" />
     <ClCompile Include="listbox\ListBoxAutomationIntegrationTests.cpp" />
+    <ClCompile Include="listbox\SelectorAutomationCoverageIntegrationTests.cpp" />
+    <ClCompile Include="listbox\SelectorCoverageIntegrationTests.cpp" />
     <ClCompile Include="listpickerflyout\ListPickerFlyoutIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseconnectedanimations\ListViewBaseConnectedAnimationTests.cpp" />
     <ClCompile Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.cpp" />
@@ -331,9 +341,11 @@
     <ClCompile Include="uielement\UIElementIntegrationTests.cpp" />
     <ClCompile Include="usercontrol\UserControlIntegrationTests.cpp" />
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.cpp" />
+    <ClCompile Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests_Placement.cpp" />
     <ClCompile Include="wrapgrid\WrapGridIntegrationTests.cpp" />
+    <ClCompile Include="wrapgrid\WrapGridSnapPointsIntegrationTests.cpp" />
     <ClCompile Include="TypeInfo.cpp" />
   </ItemGroup>
   <ItemGroup>

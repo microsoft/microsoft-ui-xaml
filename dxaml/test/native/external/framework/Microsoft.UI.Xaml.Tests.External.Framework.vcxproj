@@ -62,6 +62,8 @@
     <ClInclude Include="activation\abi_tests\ActivationABITests.h" />
     <ClInclude Include="settings\XamlOptionalChangesTests.h" />
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
+    <ClInclude Include="collections\CollectionViewCoverageIntegrationTests.h" />
+    <ClInclude Include="collections\ValueCollectionsCoverageIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\ComponentConnectorTests.h" />
     <ClInclude Include="componentconnector\tests\CustomPages.h" />
@@ -199,6 +201,8 @@
     <ClCompile Include="activation\abi_tests\ActivationABITests.cpp" />
     <ClCompile Include="settings\XamlOptionalChangesTests.cpp" />
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
+    <ClCompile Include="collections\CollectionViewCoverageIntegrationTests.cpp" />
+    <ClCompile Include="collections\ValueCollectionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\ComponentConnectorTests.cpp" />
     <ClCompile Include="componentconnector\tests\CustomPages.cpp" />
