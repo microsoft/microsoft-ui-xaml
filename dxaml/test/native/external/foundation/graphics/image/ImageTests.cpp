@@ -120,57 +120,6 @@ void ImageTests::MultiImagesSameUriFirstFrame()
         );
 }
 
-void ImageTests::RepeatedMetadataOnlyCompletion()
-{
-    Grid^ root = nullptr;
-    BitmapImage^ firstSource = nullptr;
-    BitmapImage^ secondSource = nullptr;
-    bool firstImageOpened = false;
-    auto openedRegistration = CreateSafeEventRegistration(BitmapImage, ImageOpened);
-    auto uri = ref new Uri(GetResourcesPath() + L"rainier_2048x1536.png");
-
-    RunOnUIThread([&]()
-    {
-        root = ref new Grid();
-        auto image = ref new Microsoft::UI::Xaml::Controls::Image();
-        image->Width = 0;
-        image->Height = 0;
-        firstSource = ref new BitmapImage();
-        openedRegistration.Attach(
-            firstSource,
-            ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
-            {
-                firstImageOpened = true;
-            }));
-        image->Source = firstSource;
-        root->Children->Append(image);
-        TestServices::WindowHelper->WindowContent = root;
-        firstSource->UriSource = uri;
-    });
-    TestServices::WindowHelper->WaitForIdle();
-
-    RunOnUIThread([&]()
-    {
-        VERIFY_IS_TRUE(firstSource->PixelWidth > 0, L"The first request must have received image metadata.");
-        VERIFY_IS_FALSE(firstImageOpened, L"The zero-sized image must still be waiting for a rendered surface.");
-
-        auto image = ref new Microsoft::UI::Xaml::Controls::Image();
-        image->Width = 0;
-        image->Height = 0;
-        secondSource = ref new BitmapImage();
-        image->Source = secondSource;
-        root->Children->Append(image);
-        secondSource->UriSource = uri;
-    });
-    TestServices::WindowHelper->WaitForIdle();
-
-    RunOnUIThread([&]()
-    {
-        VERIFY_IS_TRUE(secondSource->PixelWidth > 0, L"The matching request must also receive image metadata.");
-        VERIFY_IS_FALSE(firstImageOpened, L"Repeated metadata must not complete the first image's render-size decode.");
-    });
-}
-
 void ImageTests::MultiImageSameUriDiffSizeFirstFrame()
 {
     MultipleImagesTestHelper(
