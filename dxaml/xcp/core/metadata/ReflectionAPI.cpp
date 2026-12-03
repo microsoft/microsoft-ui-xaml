@@ -227,7 +227,18 @@ _Check_return_ HRESULT MetadataAPI::IsInstanceOfType(_In_ IInspectable* pInstanc
         {
             IFC(ctl::do_get_property_type(pInstance, &propertyType));
         }
-        *pbIsInstanceOfType = (propertyType == wf::PropertyType_Int32 || propertyType == wf::PropertyType_UInt32);
+
+        if (propertyType == wf::PropertyType_OtherType)
+        {
+            // Boxed enums such as IReference<MyEnum> report OtherType, so resolve the boxed type instead.
+            const CClassInfo* pBoxedType = nullptr;
+            IFC(GetClassInfoFromObject_ResolveWinRTPropertyOtherType(pInstance, &pBoxedType));
+            *pbIsInstanceOfType = pBoxedType && IsAssignableFrom(pType, pBoxedType);
+        }
+        else
+        {
+            *pbIsInstanceOfType = (propertyType == wf::PropertyType_Int32 || propertyType == wf::PropertyType_UInt32);
+        }
     }
     else
     {

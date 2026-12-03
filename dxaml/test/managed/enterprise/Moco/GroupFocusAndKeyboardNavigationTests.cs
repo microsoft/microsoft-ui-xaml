@@ -25,7 +25,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 {
 
     [TestClass]
-    public class GroupFocusAndKeyboardNavigationTests : XamlTestsBase
+    public partial class GroupFocusAndKeyboardNavigationTests : XamlTestsBase
     {
         [ClassInitialize]
         [TestProperty("BinaryUnderTest", "Microsoft.UI.Xaml.dll")]
@@ -44,7 +44,10 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
             base.CommonClassCleanup();
         }
 
-        public class MyGroup : ObservableCollection<int>
+#if CSWINRT3_0
+        [global::WindowsRuntime.Xaml.GeneratedCustomPropertyProvider]
+#endif
+        public partial class MyGroup : ObservableCollection<int>
         {
             public string GroupName { get; set; }
             public string SubName { get; set; }
