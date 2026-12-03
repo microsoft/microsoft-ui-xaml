@@ -314,7 +314,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             bool hadOld;
             bool hasNew;
             wf::DateTime newDate;
-            Platform::String^ newRuntimeClass;
+            Platform::Object^ newBox;
         };
         auto changes = std::make_shared<std::vector<Change>>();
         auto dateChangedRegistration = CreateSafeEventRegistration(xaml_controls::CalendarDatePicker, DateChanged);
@@ -336,7 +336,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 if (args->NewDate)
                 {
                     change.newDate = args->NewDate->Value;
-                    change.newRuntimeClass = GetRuntimeClassName(args->NewDate);
+                    change.newBox = args->NewDate;
                 }
                 changes->push_back(change);
             }));
@@ -367,7 +367,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 VERIFY_IS_FALSE((*changes)[0].hadOld);
                 VERIFY_IS_TRUE((*changes)[0].hasNew);
-                VERIFY_ARE_EQUAL(ref new Platform::String(L"Windows.Foundation.IReference`1<Windows.Foundation.DateTime>"), (*changes)[0].newRuntimeClass);
+                VERIFY_IS_TRUE(IsSameEnUsGregorianDay(date, (*changes)[0].newDate));
+                // A boxed DateTime reports the WinRT parameterized reference type name.
+                VERIFY_ARE_EQUAL(ref new Platform::String(L"Windows.Foundation.IReference`1<Windows.Foundation.DateTime>"), GetRuntimeClassName((*changes)[0].newBox));
             }
             auto dateText = dynamic_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
             VERIFY_IS_NOT_NULL(dateText);
