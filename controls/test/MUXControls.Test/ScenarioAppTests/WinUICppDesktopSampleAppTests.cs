@@ -1515,7 +1515,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [Description("Verifies that opening a DatePicker flyout does not crash the app.")]
         public void VerifyCanOpenDatePicker()
         {
-            var datePicker = FindElement.ByName("DatePicker");
+            var datePicker = FindElement.ById("FlyoutButton");
+            Verify.IsNotNull(datePicker);
             Log.Comment("Opening date picker.");
             datePicker.Click();
             Wait.ForIdle();
