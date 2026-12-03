@@ -51,6 +51,8 @@ parameters:
   default: 50
 
 variables:
+- name: WINUI_CAPTURE_TREEVIEW_EXIT
+  value: '1'
 - template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
 - template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
 - group: WinUI-Variable-Library

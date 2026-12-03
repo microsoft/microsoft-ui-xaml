@@ -157,6 +157,8 @@ function Invoke-TeardownWorkItem
     $beforeDumps = @(Get-ChildItem -LiteralPath 'C:\dumps' -Filter '*.dmp' -File | ForEach-Object { $_.FullName })
     $started = Get-Date
     $observed = @{}
+    $diagnosticDue = $null
+    $diagnosticCaptured = $false
     $runner = $null
     Write-Host "Starting $Name ($($Item.Include)); TAEF limit: $TimeoutMinutes minutes."
 
@@ -180,6 +182,33 @@ function Invoke-TeardownWorkItem
                     Id = $process.ProcessId
                     Name = $process.Name
                     Started = $process.CreationDate.ToUniversalTime().ToString('o')
+                }
+            }
+            if ($env:WINUI_CAPTURE_TREEVIEW_EXIT -eq '1' -and -not $Baseline -and
+                $Item.Include -eq 'MUXControls.ApiTests.TreeViewTests' -and -not $diagnosticCaptured)
+            {
+                $consolePath = Join-Path $Directory 'console.log'
+                $tail = (Get-Content -LiteralPath $consolePath -Tail 35) -join "`n"
+                if ($null -eq $diagnosticDue -and
+                    $tail -match 'EndGroup:.*TreeViewAddChildrenToExpandedNodeBenchmark \[Passed\]' -and
+                    $tail -match 'Unloaded raised\.')
+                {
+                    $diagnosticDue = (Get-Date).AddSeconds(3)
+                }
+                if ($null -ne $diagnosticDue -and (Get-Date) -ge $diagnosticDue)
+                {
+                    $diagnosticCaptured = $true
+                    $dumpScript = Join-Path $PSScriptRoot '..\test\TaefHangWatchdog.ps1'
+                    foreach ($target in @(Get-RunTaefProcesses -Started $started |
+                        Where-Object { $_.Name -like 'TE.ProcessHost*' }))
+                    {
+                        $dumpPath = Join-Path $Directory ("BeforeExitFallback.{0}.dmp" -f $target.ProcessId)
+                        & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" `
+                            -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dumpScript `
+                            -DumpProcessId $target.ProcessId -DumpPath $dumpPath -DumpFullMemory
+                        if ($LASTEXITCODE -ne 0) { throw "Pre-kill dump capture failed for PID $($target.ProcessId)." }
+                        Write-Host "Captured pre-kill shutdown dump: $dumpPath"
+                    }
                 }
             }
             if ((Get-Date) -ge $deadline)
@@ -321,6 +350,10 @@ $targets = @($reported | ForEach-Object {
     $name = $_
     $fixedItems | Where-Object { $_.Include -eq $name }
 })
+if ($env:WINUI_CAPTURE_TREEVIEW_EXIT -eq '1')
+{
+    $targets = @($targets | Sort-Object { if ($_.Include -eq 'MUXControls.ApiTests.TreeViewTests') { 0 } else { 1 } })
+}
 $absent = @($reported | Where-Object { $_ -notin @($fixedItems.Include) })
 if ($targets.Count -lt 6) { throw 'The fixed payload does not contain all six required crash/hang regression classes.' }
 if ($absent.Count -gt 0) { Write-Host "Reported classes absent from this source (not counted as executed): $($absent -join ', ')" }
