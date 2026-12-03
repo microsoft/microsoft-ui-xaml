@@ -1,0 +1,52 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
+    namespace Foundation { namespace Graphics { namespace Media {
+
+        class MediaTransportControlsInteractionTests : public WEX::TestClass<MediaTransportControlsInteractionTests>
+        {
+        public:
+            BEGIN_TEST_CLASS(MediaTransportControlsInteractionTests)
+                TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+                TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+                TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+            END_TEST_CLASS()
+
+            TEST_CLASS_SETUP(ClassSetup)
+            TEST_METHOD_SETUP(TestSetup)
+            TEST_METHOD_CLEANUP(TestCleanup)
+
+            BEGIN_TEST_METHOD(CommandsDropOutByDropoutOrderWhenNarrowAndReturnWhenWide)
+                TEST_METHOD_PROPERTY(L"Description", L"When the transport controls get narrower than their command bar, the visible commands with the lowest DropoutOrder collapse first; widening restores them, highest order first.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CompactModeMovesPlayPauseLeftAndReordersTabs)
+                TEST_METHOD_PROPERTY(L"Description", L"IsCompact moves the play/pause button to the left of the seek bar and sets the tab order of the compact layout; ShowAndHideAutomatically=false shows hidden controls.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(PlaybackRateMenuListsRatesMarksCurrentAndSetsRate)
+                TEST_METHOD_PROPERTY(L"Description", L"The playback rate button opens a menu of rates that marks the current rate (inserting a rate that is not in the list) and choosing an entry sets the playback rate.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(StopButtonReturnsToStartAndPauses)
+                TEST_METHOD_PROPERTY(L"Description", L"The stop button pauses playback and moves the position back to the start.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RepeatButtonCyclesRepeatModeForItemAndPlaybackList)
+                TEST_METHOD_PROPERTY(L"Description", L"The repeat button toggles looping for a single item and cycles One/All/None for a MediaPlaybackList, and its name follows the repeat mode.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VolumeSliderSetsVolumeMutesAtZeroAndFollowsMouseWheel)
+                TEST_METHOD_PROPERTY(L"Description", L"The volume slider sets the player volume, mutes at zero and unmutes above zero, and the mouse wheel moves it in steps of two.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ControlPanelAutoHidesAndPointerInputKeepsItVisible)
+                TEST_METHOD_PROPERTY(L"Description", L"While playing, the control panel hides after the pointer leaves, a pointer move shows it, a held mouse button keeps it visible, and a press released outside the panel lets it hide again.")
+            END_TEST_METHOD()
+        };
+
+    } } }
+} } } }

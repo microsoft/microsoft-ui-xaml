@@ -89,6 +89,7 @@
     <ClInclude Include="graphics\image\HdrOutputOverrideHelper.h" />
     <ClInclude Include="graphics\image\ImageEventWaitingContext.h" />
     <ClInclude Include="graphics\image\ImageLifetimeTests.h" />
+    <ClInclude Include="graphics\image\ImageCastingSourceInteropTests.h" />
     <ClInclude Include="graphics\image\ImageTestEngine.h" />
     <ClInclude Include="graphics\image\ImageTests.h" />
     <ClInclude Include="graphics\image\LoadedImageSurfaceTests.h" />
@@ -99,6 +100,11 @@
     <ClInclude Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\MediaTransportControlsTestHelpers.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\MediaTransportControlsInteractionTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\MediaTransportControlsCustomTemplateTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\CaptionVideoAreaLayoutTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementPeerAndPropertyTests.h" />
     <ClInclude Include="graphics\motion\MotionTests.h" />
     <ClInclude Include="graphics\rendering\AlphaMaskTests.h" />
     <ClInclude Include="graphics\rendering\BorderTests.h" />
@@ -235,6 +241,7 @@
     <ClCompile Include="graphics\DCompInterop\SystemBackdropTests.cpp" />
     <ClCompile Include="graphics\image\AnimatedImageTests.cpp" />
     <ClCompile Include="graphics\image\ImageLifetimeTests.cpp" />
+    <ClCompile Include="graphics\image\ImageCastingSourceInteropTests.cpp" />
     <ClCompile Include="graphics\image\ImageTestEngine.cpp" />
     <ClCompile Include="graphics\image\ImageTests.cpp" />
     <ClCompile Include="graphics\image\BitmapSourceTests.cpp" />
@@ -248,6 +255,10 @@
     <ClCompile Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\MediaTransportControlsInteractionTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\MediaTransportControlsCustomTemplateTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\CaptionVideoAreaLayoutTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementPeerAndPropertyTests.cpp" />
     <ClCompile Include="graphics\motion\MotionTests.cpp" />
     <ClCompile Include="graphics\rendering\PrimitiveTests.cpp" />
     <ClCompile Include="graphics\rendering\CompNodeTests.cpp" />
