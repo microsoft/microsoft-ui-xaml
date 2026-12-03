@@ -129,8 +129,10 @@ namespace Microsoft { namespace UI { namespace Xaml {
             auto selector = contentItem->SelectedBy;
             VERIFY_IS_NOT_NULL(selector);
             VERIFY_IS_TRUE(selector == leafItem->SelectedBy, L"Both item types must use the same selector instance.");
-            VERIFY_IS_TRUE(selector == selectorResources->Lookup(L"LockupTemplateSelector"));
-            VERIFY_IS_TRUE(selector == Application::Current->Resources->Lookup(L"LockupTemplateSelector"));
+            // Compare same-typed handles: C++/CX == compares raw interface pointers, which differ
+            // between Object^ and DataTemplateSelector^ for a composed custom selector.
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(selectorResources->Lookup(L"LockupTemplateSelector")));
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"LockupTemplateSelector")));
         });
     }
 
