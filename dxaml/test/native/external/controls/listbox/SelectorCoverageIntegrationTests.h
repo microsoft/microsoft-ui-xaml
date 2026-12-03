@@ -75,6 +75,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyHorizontalHeaderKeyboardAnimatedBringIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"Animated bring-into-view of a horizontal ListView header and footer; keyboard scroll past the first item is animated only with animated keyboard scrolling.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionInfoSourceReceivesRangeRequests)
+            TEST_METHOD_PROPERTY(L"Description", L"A multi-select ListView over an ISelectionInfo items source forwards SelectAll, SelectRange, a click and Shift+clicks to the source as exact range requests: the Shift+click range is selected while the source reports the anchor as selected and deselected otherwise.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxNavigationSkipsDisabledContainersOfDataItems)
+            TEST_METHOD_PROPERTY(L"Description", L"In a ListBox bound to string items, Down/Up arrow navigation skips the item whose generated container is disabled and selects and focuses the next enabled one.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHorizontalVirtualizingListBoxHomeKey)
+            TEST_METHOD_PROPERTY(L"Description", L"Home and End on a horizontally scrolled ListBox with a horizontal VirtualizingStackPanel select and focus the first and the last item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPageDownWithScrollViewerTemplateWithoutPresenter)
+            TEST_METHOD_PROPERTY(L"Description", L"When the ListBox's ScrollViewer template has no ScrollContentPresenter, PageDown/PageUp use the ScrollViewer's own bounds as the page: PageDown selects and focuses the last fully visible item and PageUp the first.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -35,6 +35,105 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     };
 
+    // Read-only items source that owns its selection (ISelectionInfo): it records every SelectRange/DeselectRange request
+    // as "select(first,length)" / "deselect(first,length)" and answers IsSelected from the ranges it was asked to select.
+    private ref class RecordingSelectionSource sealed
+        : public wfc::IVector<Platform::Object^>
+        , public xaml_data::ISelectionInfo
+    {
+    internal:
+        RecordingSelectionSource(unsigned int count)
+            : m_items(ref new Platform::Collections::Vector<Platform::Object^>())
+            , m_selected(count, false)
+        {
+            for (unsigned int i = 0; i < count; ++i)
+            {
+                m_items->Append(ref new Platform::String((L"i" + std::to_wstring(i)).c_str()));
+            }
+        }
+
+        std::wstring TakeCalls()
+        {
+            std::wstring calls;
+            calls.swap(m_calls);
+            return calls;
+        }
+
+        // Forgets the selection without telling the list (the source is the owner of its selection state).
+        void ForgetSelection()
+        {
+            std::fill(m_selected.begin(), m_selected.end(), false);
+        }
+
+    public:
+        virtual void SelectRange(xaml_data::ItemIndexRange^ range)
+        {
+            Record(L"select", range, true);
+        }
+
+        virtual void DeselectRange(xaml_data::ItemIndexRange^ range)
+        {
+            Record(L"deselect", range, false);
+        }
+
+        virtual bool IsSelected(int index)
+        {
+            return index >= 0 && static_cast<size_t>(index) < m_selected.size() && m_selected[index];
+        }
+
+        virtual wfc::IVectorView<xaml_data::ItemIndexRange^>^ GetSelectedRanges()
+        {
+            auto ranges = ref new Platform::Collections::Vector<xaml_data::ItemIndexRange^>();
+            for (size_t i = 0; i < m_selected.size(); )
+            {
+                if (!m_selected[i])
+                {
+                    ++i;
+                    continue;
+                }
+                size_t end = i;
+                while (end < m_selected.size() && m_selected[end])
+                {
+                    ++end;
+                }
+                ranges->Append(ref new xaml_data::ItemIndexRange(static_cast<int>(i), static_cast<unsigned int>(end - i)));
+                i = end;
+            }
+            return ranges->GetView();
+        }
+
+        virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+        property unsigned int Size { virtual unsigned int get() { return m_items->Size; } }
+        virtual Platform::Object^ GetAt(unsigned int index) { return m_items->GetAt(index); }
+        virtual wfc::IVectorView<Platform::Object^>^ GetView() { return m_items->GetView(); }
+        virtual bool IndexOf(Platform::Object^ value, unsigned int* index) { return m_items->IndexOf(value, index); }
+        virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items) { return m_items->GetMany(startIndex, items); }
+        virtual void SetAt(unsigned int, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void InsertAt(unsigned int, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RemoveAt(unsigned int) { throw ref new Platform::NotImplementedException(); }
+        virtual void Append(Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RemoveAtEnd() { throw ref new Platform::NotImplementedException(); }
+        virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+        virtual void ReplaceAll(const Platform::Array<Platform::Object^>^) { throw ref new Platform::NotImplementedException(); }
+
+    private:
+        void Record(const wchar_t* kind, xaml_data::ItemIndexRange^ range, bool select)
+        {
+            m_calls += std::wstring(kind) + L"(" + std::to_wstring(range->FirstIndex) + L"," + std::to_wstring(range->Length) + L") ";
+            for (int i = range->FirstIndex; i <= range->LastIndex; ++i)
+            {
+                if (i >= 0 && static_cast<size_t>(i) < m_selected.size())
+                {
+                    m_selected[i] = select;
+                }
+            }
+        }
+
+        Platform::Collections::Vector<Platform::Object^>^ m_items;
+        std::vector<bool> m_selected;
+        std::wstring m_calls;
+    };
+
     namespace
     {
         const std::wstring c_xmlns = L" xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
@@ -1387,6 +1486,178 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RuntimeEnabledFeatureOverride animatedScrolling(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableAnimatedListViewBaseScrolling, true);
         VERIFY_IS_GREATER_THAN(leftFromFirstItem(), 0);
 #endif
+    }
+
+    void SelectorCoverageIntegrationTests::VerifySelectionInfoSourceReceivesRangeRequests()
+    {
+        TestCleanupWrapper cleanup;
+        RecordingSelectionSource^ source = nullptr;
+        RunOnUIThread([&]() { source = ref new RecordingSelectionSource(10); });
+        auto releaseSource = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { source = nullptr; }); } catch (...) {}
+        });
+        auto scene = LoadList<xaml_controls::ListView>(
+            ListViewBody(L"SelectionMode='Multiple' Width='200' Height='400'", L"<Setter Property='Height' Value='30'/>"),
+            SetItemsSource(source));
+        if (!scene.list)
+        {
+            return;
+        }
+        auto list = scene.list;
+        auto takeCalls = [&]()
+        {
+            std::wstring calls;
+            RunOnUIThread([&]() { calls = source->TakeCalls(); });
+            LOG_OUTPUT(L"Source calls: '%s'", calls.c_str());
+            return calls;
+        };
+        takeCalls();
+
+        // SelectAll and SelectRange are forwarded to the source as one range each.
+        RunOnUIThread([&]() { list->SelectAll(); });
+        Idle();
+        VERIFY_ARE_EQUAL(std::wstring(L"select(0,10) "), takeCalls());
+        RunOnUIThread([&]()
+        {
+            // The selected ranges are the source's own.
+            auto ranges = list->SelectedRanges;
+            VERIFY_IS_NOT_NULL(ranges);
+            VERIFY_ARE_EQUAL(1u, ranges ? ranges->Size : 0u);
+            if (ranges && ranges->Size == 1)
+            {
+                VERIFY_ARE_EQUAL(0, ranges->GetAt(0)->FirstIndex);
+                VERIFY_ARE_EQUAL(10u, ranges->GetAt(0)->Length);
+            }
+            source->ForgetSelection();
+            list->SelectRange(ref new xaml_data::ItemIndexRange(2, 3));
+        });
+        Idle();
+        VERIFY_ARE_EQUAL(std::wstring(L"select(2,3) "), takeCalls());
+
+        // Clicking an item selects it through the source; a Shift+click extends from that anchor while the source reports
+        // the anchor as selected and shrinks from it (deselects the range) once the source no longer reports it as selected.
+        RunOnUIThread([&]() { source->ForgetSelection(); });
+        auto click = [&](int index, bool shift)
+        {
+            xaml::FrameworkElement^ container = nullptr;
+            RunOnUIThread([&]() { container = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(index)); });
+            VERIFY_IS_NOT_NULL(container);
+            if (!container)
+            {
+                return;
+            }
+            if (shift)
+            {
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#");
+            }
+            auto releaseShift = wil::scope_exit([shift]()
+            {
+                if (shift)
+                {
+                    try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_shift#"); } catch (...) {}
+                }
+            });
+            TestServices::InputHelper->LeftMouseClick(container);
+            Idle();
+        };
+        click(1, false);
+        VERIFY_ARE_EQUAL(std::wstring(L"select(1,1) "), takeCalls());
+        click(4, true);
+        VERIFY_ARE_EQUAL(std::wstring(L"select(1,4) "), takeCalls());
+        RunOnUIThread([&]() { source->ForgetSelection(); });
+        click(6, true);
+        VERIFY_ARE_EQUAL(std::wstring(L"deselect(1,6) "), takeCalls());
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyListBoxNavigationSkipsDisabledContainersOfDataItems()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadList<xaml_controls::ListBox>(
+            L"<ListBox x:Name='list' Width='200' Height='300' Padding='0' BorderThickness='0'>"
+            L"<ListBox.ItemContainerStyle><Style TargetType='ListBoxItem'><Setter Property='Height' Value='30'/><Setter Property='Padding' Value='0'/>"
+            L"<Setter Property='Margin' Value='0'/><Setter Property='MinHeight' Value='0'/></Style></ListBox.ItemContainerStyle></ListBox>",
+            SetItemsSource(Numbered(5)));
+        if (!scene.list)
+        {
+            return;
+        }
+        // The data items are strings (always focusable), so only the disabled container makes item 1 unselectable.
+        RunOnUIThread([&]()
+        {
+            auto container = dynamic_cast<xaml_controls::Control^>(scene.list->ContainerFromIndex(1));
+            VERIFY_IS_NOT_NULL(container);
+            if (container)
+            {
+                container->IsEnabled = false;
+            }
+            scene.list->SelectedIndex = 0;
+        });
+        FocusItem(scene.list, 0);
+
+        TestServices::KeyboardHelper->Down();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 2);
+
+        TestServices::KeyboardHelper->Up();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 0);
+        RunOnUIThread([&]() { VerifyText(L"10000", SelectionStates(scene.list)); });
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyHorizontalVirtualizingListBoxHomeKey()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadList<xaml_controls::ListBox>(ListBoxBody(L"Width='150' Height='80'" + c_horizontalScrolling, 60, L"Width='30'",
+            ItemsPanel(L"ListBox", L"<VirtualizingStackPanel Orientation='Horizontal'/>")));
+        if (!scene.viewer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::VirtualizingStackPanel^>(scene.list->ItemsPanelRoot));
+            scene.list->SelectedIndex = 40;
+            scene.list->ScrollIntoView(scene.list->Items->GetAt(40));
+        });
+        Idle();
+        FocusItem(scene.list, 40);
+        VERIFY_IS_GREATER_THAN(OffsetsOf(scene.viewer).h, 0.0);
+
+        // Like the vertical case, only selection and focus are asserted (the item may stay off-screen).
+        TestServices::KeyboardHelper->Home();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 0);
+
+        TestServices::KeyboardHelper->End();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 59);
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyPageDownWithScrollViewerTemplateWithoutPresenter()
+    {
+        TestCleanupWrapper cleanup;
+        // The ScrollViewer template has no ScrollContentPresenter, so the ScrollViewer itself bounds the current page:
+        // the 150px viewer fully shows items 0-4 of the 30px items.
+        auto scene = LoadList<xaml_controls::ListBox>(ListBoxBody(L"Width='200'", 20, L"Height='30'",
+            ItemsPanel(L"ListBox", L"<StackPanel/>") +
+            L"<ListBox.Template><ControlTemplate TargetType='ListBox'><ScrollViewer x:Name='ScrollViewer' Height='150'>"
+            L"<ScrollViewer.Template><ControlTemplate TargetType='ScrollViewer'><ContentPresenter Content='{TemplateBinding Content}'/></ControlTemplate></ScrollViewer.Template>"
+            L"<ItemsPresenter/></ScrollViewer></ControlTemplate></ListBox.Template>"));
+        if (!scene.viewer)
+        {
+            return;
+        }
+        RunOnUIThread([&]() { scene.list->SelectedIndex = 0; });
+        FocusItem(scene.list, 0);
+
+        TestServices::KeyboardHelper->PageDown();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 4);
+
+        TestServices::KeyboardHelper->PageUp();
+        Idle();
+        VerifySelectedAndFocused(scene.list, 0);
     }
 
 } } } } } }

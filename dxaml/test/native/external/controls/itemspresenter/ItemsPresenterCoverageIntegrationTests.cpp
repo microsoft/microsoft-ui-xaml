@@ -875,4 +875,175 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace
+    {
+        // Must run on the UI thread. Measures an element that is not in the live tree and returns the HRESULT of the
+        // exception the measure threw (S_OK when it did not throw).
+        HRESULT MeasureAndCapture(xaml::UIElement^ element)
+        {
+            try
+            {
+                element->Measure(wf::Size(300, 300));
+            }
+            catch (Platform::Exception^ e)
+            {
+                return e->HResult;
+            }
+            return S_OK;
+        }
+
+        // Must run on the UI thread.
+        std::wstring TypeName(Platform::Object^ value)
+        {
+            return value ? std::wstring(value->GetType()->FullName->Data()) : std::wstring();
+        }
+    }
+
+    void ItemsPresenterCoverageIntegrationTests::ItemsPanelNotSupportedByOwnerFailsMeasure()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto clearLayoutException = wil::scope_exit([]() { TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr); });
+        // The controls under test stay out of the live tree; the window gets a small content so cleanup has a tree to reset.
+        if (!LoadContent(L"<TextBlock Text='host'/>"))
+        {
+            return;
+        }
+
+        struct Case
+        {
+            const wchar_t* owner;
+            const wchar_t* panel;
+            bool supported;
+        };
+        const Case cases[] =
+        {
+            { L"ItemsControl", L"WrapGrid", true },
+            { L"ListBox", L"WrapGrid", false },
+            { L"ListBox", L"ItemsWrapGrid", false },
+            { L"GridView", L"VariableSizedWrapGrid", true },
+            { L"ListBox", L"VariableSizedWrapGrid", false },
+            { L"ListBox", L"CarouselPanel", false },
+            { L"ItemsControl", L"CalendarPanel", false },
+            { L"ListBox", L"ItemsStackPanel", true },
+        };
+
+        for (const auto& testCase : cases)
+        {
+            LOG_OUTPUT(L"%s with a %s items panel (%s).", testCase.owner, testCase.panel, testCase.supported ? L"supported" : L"not supported");
+            // An explicit template keeps the scene independent of the default styles, which an element outside the tree may not get.
+            const std::wstring owner(testCase.owner);
+            const std::wstring markup =
+                L"<" + owner + L" " IP_XMLNS L" Width='300' Height='300'>"
+                L"<" + owner + L".Template><ControlTemplate TargetType='" + owner + L"'><ItemsPresenter/></ControlTemplate></" + owner + L".Template>"
+                L"<" + owner + L".ItemsPanel><ItemsPanelTemplate><" + testCase.panel + L"/></ItemsPanelTemplate></" + owner + L".ItemsPanel>"
+                L"<x:String>a</x:String><x:String>b</x:String>"
+                L"</" + owner + L">";
+            RunOnUIThread([&]()
+            {
+                auto itemsControl = safe_cast<xaml_controls::ItemsControl^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                const HRESULT hr = MeasureAndCapture(itemsControl);
+                LOG_OUTPUT(L"Measure: 0x%08x, items panel '%s'.", hr, TypeName(itemsControl->ItemsPanelRoot).c_str());
+                if (testCase.supported)
+                {
+                    VERIFY_ARE_EQUAL(S_OK, hr);
+                    VERIFY_ARE_EQUAL(std::wstring(L"Microsoft.UI.Xaml.Controls.") + testCase.panel, TypeName(itemsControl->ItemsPanelRoot));
+                    VERIFY_ARE_EQUAL(2u, itemsControl->Items->Size);
+                }
+                else
+                {
+                    VERIFY_IS_TRUE(FAILED(hr));
+                }
+            });
+            TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
+        }
+    }
+
+    namespace
+    {
+        // A grouped ItemsControl named 'items' whose group template follows the GroupItem contract (the group's items are
+        // shown by the 'ItemsControl' part) and whose groups use the given panel.
+        std::wstring GroupedItemsControl(const wchar_t* groupPanel, bool withNamespaces)
+        {
+            return std::wstring(L"<ItemsControl x:Name='items' ") + (withNamespaces ? IP_XMLNS : L"") + L" Width='300' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"<ItemsControl.Template><ControlTemplate TargetType='ItemsControl'><ItemsPresenter/></ControlTemplate></ItemsControl.Template>"
+                L"<ItemsControl.GroupStyle><GroupStyle>"
+                L"<GroupStyle.Panel><ItemsPanelTemplate><" + groupPanel + L"/></ItemsPanelTemplate></GroupStyle.Panel>"
+                L"<GroupStyle.ContainerStyle><Style TargetType='GroupItem'><Setter Property='Template'><Setter.Value>"
+                L"<ControlTemplate TargetType='GroupItem'><StackPanel><ContentControl x:Name='HeaderContent'/>"
+                L"<ItemsControl x:Name='ItemsControl' ItemsSource='{Binding GroupItems}'>"
+                L"<ItemsControl.Template><ControlTemplate TargetType='ItemsControl'><ItemsPresenter/></ControlTemplate></ItemsControl.Template>"
+                L"</ItemsControl></StackPanel></ControlTemplate>"
+                L"</Setter.Value></Setter></Style></GroupStyle.ContainerStyle>"
+                L"</GroupStyle></ItemsControl.GroupStyle>"
+                L"</ItemsControl>";
+        }
+
+        // Must run on the UI thread. Two groups with 2 and 1 items.
+        Platform::Object^ MakeGroupedView()
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(MakeStrings(2));
+            groups->Append(MakeStrings(1));
+            auto viewSource = ref new xaml_data::CollectionViewSource();
+            viewSource->IsSourceGrouped = true;
+            viewSource->Source = groups;
+            return viewSource->View;
+        }
+    }
+
+    void ItemsPresenterCoverageIntegrationTests::VirtualizingPanelInGroupItemFailsMeasure()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto clearLayoutException = wil::scope_exit([]() { TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr); });
+
+        // Supported: in the live tree, a StackPanel group panel realizes every group with its items.
+        auto root = LoadContent(GroupedItemsControl(L"StackPanel", false), [](xaml::FrameworkElement^ r)
+        {
+            safe_cast<xaml_controls::ItemsControl^>(r->FindName(L"items"))->ItemsSource = MakeGroupedView();
+        });
+        if (!root)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<xaml_controls::ItemsControl^>(root->FindName(L"items"))->ItemsPanelRoot;
+            VERIFY_IS_NOT_NULL(panel);
+            if (!panel)
+            {
+                return;
+            }
+            VERIFY_ARE_EQUAL(2u, panel->Children->Size);
+            const unsigned int expectedItems[] = { 2u, 1u };
+            for (unsigned int g = 0; g < panel->Children->Size && g < 2; ++g)
+            {
+                auto groupItem = dynamic_cast<xaml_controls::GroupItem^>(panel->Children->GetAt(g));
+                VERIFY_IS_NOT_NULL(groupItem);
+                auto inner = groupItem ? dynamic_cast<xaml_controls::ItemsControl^>(TreeHelper::GetVisualChildByName(groupItem, L"ItemsControl")) : nullptr;
+                VERIFY_IS_NOT_NULL(inner);
+                if (!inner)
+                {
+                    return;
+                }
+                VERIFY_ARE_EQUAL(expectedItems[g], inner->Items->Size);
+                VERIFY_ARE_EQUAL(std::wstring(L"Microsoft.UI.Xaml.Controls.StackPanel"), TypeName(inner->ItemsPanelRoot));
+                VERIFY_ARE_EQUAL(expectedItems[g], inner->ItemsPanelRoot ? inner->ItemsPanelRoot->Children->Size : 0u);
+            }
+        });
+
+        // Not supported: the same scene with a VirtualizingStackPanel group panel fails to measure (kept out of the live
+        // tree so the failure surfaces from Measure instead of the layout pass).
+        RunOnUIThread([&]()
+        {
+            const std::wstring markup = GroupedItemsControl(L"VirtualizingStackPanel", true);
+            auto itemsControl = safe_cast<xaml_controls::ItemsControl^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+            itemsControl->ItemsSource = MakeGroupedView();
+            const HRESULT hr = MeasureAndCapture(itemsControl);
+            LOG_OUTPUT(L"Measure with a VirtualizingStackPanel group panel: 0x%08x.", hr);
+            VERIFY_IS_TRUE(FAILED(hr));
+        });
+    }
+
 } } } } } }

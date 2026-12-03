@@ -918,4 +918,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void VirtualizingStackPanelCoverageIntegrationTests::VerifyBatchedInsertsAndClearKeepContainersConsistent()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadList(false, MakeItems(60));
+        if (!scene.panel)
+        {
+            return;
+        }
+        auto panel = scene.panel;
+        VERIFY_IS_TRUE(IsClose(20.0, Do(panel, [&]() { panel->SetVerticalOffset(20); }).verticalOffset));
+        // A 3-item viewport keeps containers before and after the visible items.
+        auto m = Do(panel, [&]() { scene.host->Height = 120; });
+        VERIFY_IS_TRUE(IsClose(3.0, m.viewportHeight));
+        const int firstVisible = static_cast<int>(std::floor(m.verticalOffset + c_tolerance));
+        LOG_OUTPUT(L"First visible item index: %d", firstVisible);
+        RunOnUIThread([&]() { VerifyContainersMatchItems(scene); });
+
+        // Several inserts in one tick: one before the realized range and two at the old first visible position, which
+        // land among the containers kept before the viewport before the panel has processed the first insert.
+        m = Do(panel, [&]()
+        {
+            scene.items->InsertAt(0, ref new Platform::String(L"n0"));
+            scene.items->InsertAt(static_cast<unsigned int>(firstVisible), ref new Platform::String(L"n1"));
+            scene.items->InsertAt(static_cast<unsigned int>(firstVisible), ref new Platform::String(L"n2"));
+        });
+        VERIFY_ARE_EQUAL(63.0, m.extentHeight);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(63u, scene.host->Items->Size);
+            VerifyContainersMatchItems(scene);
+            // The item at the scroll offset is the one at the top of the viewport.
+            const int top = static_cast<int>(std::floor(Read(panel).verticalOffset + c_tolerance));
+            VERIFY_IS_NOT_NULL(scene.host->ContainerFromIndex(top));
+            VERIFY_IS_TRUE(IsClose(0.0, PositionInViewer(scene, top)));
+        });
+
+        // Clearing the items releases every container; items added afterwards are shown from the top.
+        m = Do(panel, [&]() { scene.items->Clear(); });
+        VERIFY_ARE_EQUAL(0.0, m.extentHeight);
+        VERIFY_ARE_EQUAL(0.0, m.verticalOffset);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, scene.host->Items->Size);
+            VERIFY_IS_NULL(scene.host->ContainerFromIndex(0));
+        });
+        m = Do(panel, [&]()
+        {
+            for (int i = 0; i < 5; ++i)
+            {
+                scene.items->Append(ref new Platform::String((L"m" + std::to_wstring(i)).c_str()));
+            }
+        });
+        VERIFY_ARE_EQUAL(5.0, m.extentHeight);
+        VERIFY_ARE_EQUAL(0.0, m.verticalOffset);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(std::wstring(L"m0"), ContainerText(scene.host, 0));
+            VERIFY_IS_TRUE(IsClose(0.0, PositionInViewer(scene, 0)));
+            VerifyContainersMatchItems(scene);
+        });
+    }
+
 } } } } } }

@@ -8,7 +8,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ItemsPresenterCoverage {
 
     // ItemsPresenter header/footer containers, on-demand panel creation, header-aware logical scrolling,
-    // snap points with a header, list persistence parts and an items host outside the control template.
+    // snap points with a header, list persistence parts, an items host outside the control template and the panel/owner checks.
     class ItemsPresenterCoverageIntegrationTests : public WEX::TestClass<ItemsPresenterCoverageIntegrationTests>
     {
     public:
@@ -44,6 +44,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(NonTemplatedItemsPresenterHostsItems)
             TEST_METHOD_PROPERTY(L"Description", L"An ItemsPresenter added in code inside an ItemsControl's template root (so it is not part of the template) becomes the items host and realizes the items.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ItemsPanelNotSupportedByOwnerFailsMeasure)
+            TEST_METHOD_PROPERTY(L"Description", L"Measuring an items control whose ItemsPanel its ItemsPresenter does not support for that control (WrapGrid, ItemsWrapGrid, VariableSizedWrapGrid or CarouselPanel in a ListBox, CalendarPanel in an ItemsControl) fails, while supported pairs (WrapGrid in an ItemsControl, VariableSizedWrapGrid in a GridView, ItemsStackPanel in a ListBox) measure and create that panel.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VirtualizingPanelInGroupItemFailsMeasure)
+            TEST_METHOD_PROPERTY(L"Description", L"Measuring a grouped ItemsControl whose GroupStyle.Panel is a VirtualizingStackPanel fails (virtualizing panels are not supported inside a GroupItem), while the same scene with a StackPanel group panel measures and realizes every group with its items.")
         END_TEST_METHOD()
     };
 

@@ -62,6 +62,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyOffsetRequestedDuringMeasureIsIgnored)
             TEST_METHOD_PROPERTY(L"Description", L"SetVerticalOffset/SetHorizontalOffset called by an item while the panel measures it are ignored (the offset stays 0) on vertical and horizontal panels, while the same request outside layout scrolls the panel.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyBatchedInsertsAndClearKeepContainersConsistent)
+            TEST_METHOD_PROPERTY(L"Description", L"In Recycling mode with a 3-item viewport, three inserts in one tick (before the realized range and twice at the first visible position) leave every realized container showing the item at its index with the item at the scroll offset on top; clearing the items releases every container and appended items are shown from the top.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
