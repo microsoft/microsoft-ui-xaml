@@ -27,6 +27,7 @@
 #include <Microsoft.Windows.ApplicationModel.Resources.h>
 #include "GamepadKeyRoutingLightup.h"
 #include <OptionalChangeState.h>
+#include <WRLHelper.h>
 
 using namespace RuntimeFeatureBehavior;
 using namespace DirectUI;
@@ -1192,6 +1193,33 @@ _Check_return_ HRESULT FrameworkApplication::put_FocusVisualKindImpl(_In_ xaml::
         IFC_RETURN(dxamlCore->GetHandle()->SetFocusVisualKindIsReveal(isReveal));
 
         dxamlCore->OnApplicationFocusVisualKindChanged();
+    }
+
+    // Queue the same update to the other UI threads' cores. The callback reads the latest value when it runs, so
+    // sets racing on different threads still end up with every core showing the final value.
+    if (m_pDebugSettings)
+    {
+        for (const auto& queue : m_pDebugSettings->GetDispatcherQueues())
+        {
+            wrl::ComPtr<msy::IDispatcherQueue2> queue2;
+            boolean hasThreadAccess = false;
+            if (SUCCEEDED(queue.As(&queue2)) && SUCCEEDED(queue2->get_HasThreadAccess(&hasThreadAccess)) && hasThreadAccess)
+            {
+                continue;
+            }
+
+            boolean enqueued = false;
+            IGNOREHR(queue->TryEnqueue(WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([]() -> HRESULT
+            {
+                if (auto core = DXamlCore::GetCurrent())
+                {
+                    IFC_RETURN(core->GetHandle()->SetFocusVisualKindIsReveal(
+                        FrameworkApplication::GetFocusVisualKind() == DirectUI::FocusVisualKind::Reveal));
+                    core->OnApplicationFocusVisualKindChanged();
+                }
+                return S_OK;
+            }).Get(), &enqueued));
+        }
     }
 
     return S_OK;

@@ -4310,16 +4310,28 @@ void XamlIslandTests::FocusVisualKindUpdatesEachUIThreadCore()
         VERIFY_IS_TRUE(isRevealResourceSet());
     });
 
+    LOG_OUTPUT(L"The other UI thread's core must pick up the value without setting it.");
+    LowBudgetWaitForIdle(ih2);
     RunOnIslandUIThread(ih2, [&]()
     {
-        VERIFY_IS_FALSE(isRevealResourceSet());
-
-        LOG_OUTPUT(L"Setting the value the first thread already set must still update this thread's core.");
-        Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
         VERIFY_IS_TRUE(isRevealResourceSet());
     });
 
+    LOG_OUTPUT(L"A set from a thread without a Xaml core must reach every UI thread's core.");
+    Application::Current->FocusVisualKind = FocusVisualKind::HighVisibility;
+    LowBudgetWaitForIdle(ih1);
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+
     LOG_OUTPUT(L"A core created after the value was set must start from it.");
+    Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
     auto ih3 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
     RunOnIslandUIThread(ih3, [&]()

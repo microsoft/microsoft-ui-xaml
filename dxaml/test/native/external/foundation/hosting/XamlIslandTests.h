@@ -221,7 +221,7 @@ public:
 
     BEGIN_TEST_METHOD(FocusVisualKindUpdatesEachUIThreadCore)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")  // Changes the process-wide Application.FocusVisualKind.
-        TEST_METHOD_PROPERTY(L"Description", L"Validate Application.FocusVisualKind reaches the Xaml core of every UI thread, including cores created after it was set.")
+        TEST_METHOD_PROPERTY(L"Description", L"Validate Application.FocusVisualKind reaches the Xaml core of every UI thread, whichever thread sets it, including cores created after it was set.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ValidateCallbackErrorPropagatesInDesktopApp)
