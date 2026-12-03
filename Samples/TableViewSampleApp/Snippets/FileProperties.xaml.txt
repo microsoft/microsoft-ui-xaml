@@ -1,5 +1,5 @@
-<!-- Cells wrap and use Compact text padding on the TextBlock itself, not on a container.
-     Native DisplayMemberBinding cells additionally adjust for the row separator at runtime. -->
+<!-- Cells wrap and use Compact text padding on the TextBlock itself, not on a container,
+     so longer values grow the row without separator-driven text offsets. -->
 <DataTemplate x:Key="PropertyNameTemplate" x:DataType="models:FilePropertyEntry">
     <TextBlock Text="{x:Bind Property}" TextWrapping="Wrap" Padding="{ThemeResource TableViewCellTextPaddingSmall}" VerticalAlignment="Center"/>
 </DataTemplate>

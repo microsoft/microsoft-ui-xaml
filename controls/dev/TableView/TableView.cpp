@@ -824,7 +824,9 @@ void TableView::OnThemeSettingsChanged(
         RefreshGridLinesOnRealizedRows();
         ForEachRealizedRow([](winrt::TableViewRow const& row)
         {
-            winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+            auto const rowImpl = winrt::get_self<TableViewRow>(row);
+            rowImpl->RefreshDensityFocusVisualMargin();
+            rowImpl->RefreshVisualState();
         });
         QueueTerminalGridLineRefresh();
         // Lead-cell padding and indent are imperative; re-derive from the new metrics.
@@ -1116,7 +1118,9 @@ try
                     strongThis->RefreshGridLinesOnRealizedRows();
                     strongThis->ForEachRealizedRow([](winrt::TableViewRow const& row)
                     {
-                        winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+                        auto const rowImpl = winrt::get_self<TableViewRow>(row);
+                        rowImpl->RefreshDensityFocusVisualMargin();
+                        rowImpl->RefreshVisualState();
                     });
                     strongThis->QueueTerminalGridLineRefresh();
                     // Re-apply indent and lead-cell reservation against the new theme's metrics.

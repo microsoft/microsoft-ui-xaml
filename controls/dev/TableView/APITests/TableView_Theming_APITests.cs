@@ -3526,7 +3526,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var text = RequireFirstCellTextBlock(table);
                     header = RequireColumnHeader(table, 0);
                     var presenter = GetHeaderPresenter(table, 0);
-                    Verify.AreEqual(density.RowMinHeight, row.ActualHeight);
+                    Verify.AreEqual(density.RowMinHeight, GetRowCell(row, 0).ActualHeight,
+                        "The content minimum excludes the separately reserved separator strip.");
                     Verify.AreEqual(density.RowMinHeight, header.ActualHeight);
                     Verify.AreEqual(density.CellPadding, header.Padding, "Optical alignment must not change control padding.");
                     Verify.AreEqual(GetAlignedContentPadding(row, textPadding), text.Padding);
@@ -3705,9 +3706,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 expectedMargin.Bottom -= 8;
                 Verify.AreEqual(expectedMargin, GetRowCell(row, 0).FocusVisualMargin,
                     "Row padding must update cell focus without waiting for another arrange.");
-                Verify.AreEqual(OffsetContentPadding(new Thickness(0, 5, 0, 7), -1),
+                Verify.AreEqual(new Thickness(0, 5, 0, 7),
                     ((ContentPresenter)section.FindVisualChildByName("PART_ContentPresenter")).Padding,
-                    "Section alignment must not depend on a SizeChanged notification.");
+                    "A section separator change must not offset content padding, even before arrange.");
             });
         }
 
@@ -4253,6 +4254,136 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(defaultFocusMargin,
                     FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin);
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{OptimizeApplyStyles:false|DefaultStyleOptimizations:false,OptimizeApplyStyles:true|DefaultStyleOptimizations:true}")]
+        public void VerifyDensityFocusMarginRespectsRuntimeRowStyle()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateThemingTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var densityMargin = row.FocusVisualMargin;
+                var styleMargin = new Thickness(0, -6, 0, -5);
+                var baseStyle = new Style(typeof(TableViewRow));
+                baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
+                var style = new Style(typeof(TableViewRow)) { BasedOn = baseStyle };
+
+                row.Style = style;
+                Verify.AreEqual(styleMargin, row.FocusVisualMargin,
+                    "A style applied after realization must replace the density-owned focus margin.");
+                Verify.AreEqual(styleMargin, GetRowCell(row, 0).FocusVisualMargin,
+                    "Cells must follow a runtime row-style focus margin without a density change.");
+
+                row.Style = null;
+                Verify.AreEqual(densityMargin, row.FocusVisualMargin,
+                    "Removing the style must restore the density-owned focus margin.");
+                Verify.AreEqual(densityMargin, GetRowCell(row, 0).FocusVisualMargin);
+
+                row.FocusVisualMargin = densityMargin;
+                row.Style = style;
+                Verify.AreEqual(densityMargin, row.FocusVisualMargin,
+                    "A same-valued app-local override must still take precedence over a style.");
+                Verify.AreEqual(densityMargin, GetRowCell(row, 0).FocusVisualMargin);
+                row.ClearValue(FrameworkElement.FocusVisualMarginProperty);
+                Verify.AreEqual(styleMargin, row.FocusVisualMargin);
+
+                var boundMargin = new Thickness(0, -8, 0, -7);
+                row.SetBinding(FrameworkElement.FocusVisualMarginProperty, new Binding
+                {
+                    Source = boundMargin,
+                    Mode = BindingMode.OneWay
+                });
+                row.Style = null;
+                Verify.AreEqual(boundMargin, row.FocusVisualMargin,
+                    "Removing a style must not replace an app-owned focus binding.");
+                Verify.AreEqual(boundMargin, GetRowCell(row, 0).FocusVisualMargin);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowThemeResources()
+        {
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -5, 0, -4);
+            foreach (var density in new[] { TableViewDensity.Standard, TableViewDensity.Compact })
+            {
+                TableView tableView = null;
+                TableViewRow row = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateThemingTable();
+                    tableView.Density = density;
+                    tableView.RequestedTheme = ElementTheme.Light;
+                    tableView.Resources.ThemeDictionaries["Light"] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMargin"] = lightMargin,
+                        ["TableViewRowFocusVisualMarginSmall"] = lightMargin,
+                    };
+                    tableView.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMargin"] = darkMargin,
+                        ["TableViewRowFocusVisualMarginSmall"] = darkMargin,
+                    };
+                    LoadContent(tableView);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => row = GetRealizedRows(tableView).First());
+
+                foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark, ElementTheme.Light })
+                {
+                    RunOnUIThread.Execute(() => tableView.RequestedTheme = theme);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var expected = theme == ElementTheme.Light ? lightMargin : darkMargin;
+                        Verify.AreEqual(theme, tableView.ActualTheme);
+                        Verify.AreEqual(expected, row.FocusVisualMargin,
+                            $"Row focus resources must refresh at fixed {density} density under {theme}.");
+                        Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin,
+                            "Cell focus must follow the newly resolved row margin.");
+                    });
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    row.FocusVisualMargin = lightMargin;
+                    tableView.RequestedTheme = ElementTheme.Dark;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(lightMargin, row.FocusVisualMargin,
+                        "A same-valued app-local override must survive a theme change.");
+                    Verify.AreEqual(lightMargin, GetRowCell(row, 0).FocusVisualMargin);
+
+                    row.SetBinding(FrameworkElement.FocusVisualMarginProperty, new Binding
+                    {
+                        Source = lightMargin,
+                        Mode = BindingMode.OneWay
+                    });
+                });
+                foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                {
+                    RunOnUIThread.Execute(() => tableView.RequestedTheme = theme);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNotNull(row.GetBindingExpression(FrameworkElement.FocusVisualMarginProperty),
+                            "Theme refresh must preserve an app-owned binding.");
+                        Verify.AreEqual(lightMargin, row.FocusVisualMargin);
+                        Verify.AreEqual(lightMargin, GetRowCell(row, 0).FocusVisualMargin);
+                    });
+                }
+            }
         }
 
         [TestMethod]

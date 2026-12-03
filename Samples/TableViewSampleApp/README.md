@@ -128,11 +128,16 @@ wraps instead so rows can grow.
 
 These are density-specific templates, not automatic native text layout. If changing their tables
 to Standard or Comfortable, use the corresponding `TableViewCellPaddingMedium`/`Large` and
-`TableViewCellTextPaddingMedium`/`Large` resources together. Native `DisplayMemberBinding` cells also
-adjust their text padding for the rounded row-separator insets at runtime; a resource substitution
-alone does not guarantee identical baselines or descender clearance at every scale. Compare the same
+`TableViewCellTextPaddingMedium`/`Large` resources together. Native `DisplayMemberBinding` cells use
+the corresponding text-padding resources without separator-driven offsets. Compare the same
 text (including descenders) in native and template cells at the target density, text scale, display
 scale and grid-line setting rather than adding compensating offsets.
+
+This API does not provide a built-in editing experience. Apps that host custom editors in cell
+templates own their controls' layout, padding, minimum sizes and focus behavior. Density heights are
+minimums, not fixed caps: allow rows to grow for editors, larger text and localization instead of
+shrinking or clipping controls to fit. These scenarios demonstrate display templates; they do not
+validate app-owned editing behavior.
 
 The Grid lines page's header override copies the current native header template, omitting only
 `PART_GridLine`. Keep its background, edge, high-contrast and sort-availability states, content

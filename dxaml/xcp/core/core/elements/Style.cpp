@@ -168,9 +168,8 @@ _Check_return_ HRESULT CStyle::CreateMergedBasedOnSetterCollection()
     }
     else
     {
-        //If m_pBasedOnSetters already exists, this should be from XamlDiagnostics modifying
-        //a Style this Style is based on - clear the existing setter union
-        ASSERT(DirectUI::DXamlServices::ShouldStoreSourceInformation());
+        // Diagnostics changes and first access to an empty Style.Setters collection can both
+        // reseal the style. Rebuild the existing setter union in either case.
         m_pBasedOnSetters->clear();
     }
 

@@ -120,6 +120,7 @@ public:
     // Cells panel reports the lead cell's arranged slot to confine the chevron. leadWidth < 0: none.
     void OnCellsArrangedInternal(double leadLeft, double leadWidth, double height);
     void RefreshDensity();
+    void RefreshDensityFocusVisualMargin();
     void RefreshCells();
 
     // Releases control-owned cell tooltips (recycle-out).

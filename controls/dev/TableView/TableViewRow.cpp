@@ -127,6 +127,14 @@ TableViewRow::TableViewRow()
                 row->RefreshCellVisualGeometry();
             }
         });
+    RegisterPropertyChangedCallback(winrt::FrameworkElement::StyleProperty(),
+        [weakRow](auto const&, auto const&)
+        {
+            if (auto row = weakRow.get())
+            {
+                row->RefreshDensityFocusVisualMargin();
+            }
+        });
     RegisterPropertyChangedCallback(winrt::Control::BorderThicknessProperty(),
         [weakRow](auto const&, auto const&)
         {
@@ -1827,6 +1835,19 @@ void TableViewRow::RefreshDensity()
     RebuildCells();
 }
 
+void TableViewRow::RefreshDensityFocusVisualMargin()
+{
+    if (auto const owner = GetOwningTableView())
+    {
+        auto const ownerImpl = winrt::get_self<TableView>(owner);
+        auto const property = winrt::FrameworkElement::FocusVisualMarginProperty();
+        auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
+            winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
+        TableView::ApplyDensityMetric(*this, property, ownerImpl->GetDensityRowFocusVisualMargin(),
+            m_densityFocusVisualMarginBinding, TableView::StyleSetsProperty(style, property));
+    }
+}
+
 void TableViewRow::RefreshCells()
 {
     if (auto host = m_cellsHost.get())
@@ -2038,11 +2059,7 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
         MinHeight(rowMinHeight);
     }
 
-    auto const focusMarginProperty = winrt::FrameworkElement::FocusVisualMarginProperty();
-    auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
-        winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
-    TableView::ApplyDensityMetric(*this, focusMarginProperty, ownerImpl->GetDensityRowFocusVisualMargin(),
-        m_densityFocusVisualMarginBinding, TableView::StyleSetsProperty(style, focusMarginProperty));
+    RefreshDensityFocusVisualMargin();
     auto columns = owner.Columns();
     auto isOwnedColumn = [&owner](winrt::TableViewColumn const& column)
     {
