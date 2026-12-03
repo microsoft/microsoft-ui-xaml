@@ -50,3 +50,54 @@ private void OnRefreshClick(object sender, RoutedEventArgs e)
     // A property edit is not a collection change: Refresh() sorts, filters and groups again.
     ((ICollectionViewShaping)Shaped.View).Refresh();
 }
+
+private void OnNestedToggled(object sender, RoutedEventArgs e)
+{
+    var status = Shaped.GroupDescriptions.OfType<PropertyGroupDescription>().FirstOrDefault(d => d.PropertyName == nameof(ProcessItem.StatusText));
+    if (NestedToggle.IsOn && status is null)
+    {
+        Shaped.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.StatusText)));
+    }
+    else if (!NestedToggle.IsOn && status is not null)
+    {
+        Shaped.GroupDescriptions.Remove(status);
+    }
+
+    ProcessTable.ItemsSource = Shaped.View;
+}
+
+// TableViewGroupInfo.Group is the view's group object: it names this group even when another subgroup has its key.
+private void OnExpandPickedClick(object sender, RoutedEventArgs e) => SetPickedGroupExpanded(true);
+
+private void OnCollapsePickedClick(object sender, RoutedEventArgs e) => SetPickedGroupExpanded(false);
+
+private void SetPickedGroupExpanded(bool expand)
+{
+    if (_pickedGroup?.Group is not { } group)
+    {
+        return;
+    }
+
+    if (expand)
+    {
+        ProcessTable.ExpandGroup(group);
+    }
+    else
+    {
+        ProcessTable.CollapseGroup(group);
+    }
+}
+
+private void OnBringHiddenClick(object sender, RoutedEventArgs e)
+{
+    // A process the view shows (it passes the filter) but the table does not: it is under a collapsed group.
+    var hidden = Shaped.View.FirstOrDefault(process => ProcessTable.IndexOf(process) < 0);
+    if (hidden is null)
+    {
+        return;
+    }
+
+    // Expands the item's collapsed groups (raising GroupExpanding for each), then scrolls to its row.
+    ProcessTable.StartBringItemIntoView(hidden, new BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+    ProcessTable.Select(ProcessTable.IndexOf(hidden));
+}

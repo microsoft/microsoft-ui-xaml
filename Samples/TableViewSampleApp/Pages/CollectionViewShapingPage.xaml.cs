@@ -2,12 +2,16 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media;
 using TableViewSampleApp.Data;
 using TableViewSampleApp.Helpers;
 using TableViewSampleApp.Models;
@@ -21,6 +25,8 @@ namespace TableViewSampleApp.Pages;
 public sealed partial class CollectionViewShapingPage : SamplePageBase
 {
     private readonly Random _rng = new(7);
+    private readonly List<string> _groupEvents = new();
+    private TableViewGroupInfo? _pickedGroup;
 
     public CollectionViewShapingPage()
     {
@@ -38,6 +44,9 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
         ProcessTable.ItemsSource = Shaped.View;
         // </snippet>
         ProcessTable.Sorted += (_, _) => RefreshReadouts();
+        ProcessTable.GotFocus += OnTableGotFocus;
+        ProcessTable.GroupExpanding += (_, e) => LogGroupEvent("Expanding", e.GroupKey, e.Group);
+        ProcessTable.GroupCollapsed += (_, e) => LogGroupEvent("Collapsed", e.GroupKey, e.Group);
         InitializeSample(Status);
     }
 
@@ -82,10 +91,12 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
         else
         {
             Shaped.GroupDescriptions.Clear();
+            NestedToggle.IsOn = false; // snippet:skip
         }
 
         // Switching between flat and grouped output gives the CollectionViewSource a new View.
         ProcessTable.ItemsSource = Shaped.View;
+        ForgetPickedGroup(); // snippet:skip
         SetLastAction(GroupToggle.IsOn ? "Grouped by Category" : "Grouping cleared");
     }
     // </snippet>
@@ -109,9 +120,148 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
 
         // A property edit is not a collection change: Refresh() sorts, filters and groups again.
         ((ICollectionViewShaping)Shaped.View).Refresh();
+        ForgetPickedGroup(); // snippet:skip
         SetLastAction("Updated CPU and called Refresh()");
     }
     // </snippet>
+
+    // <snippet>
+    private void OnNestedToggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) // snippet:skip
+        { // snippet:skip
+            return; // snippet:skip
+        } // snippet:skip
+
+        var status = Shaped.GroupDescriptions.OfType<PropertyGroupDescription>().FirstOrDefault(d => d.PropertyName == nameof(ProcessItem.StatusText));
+        if (NestedToggle.IsOn && status is null)
+        {
+            if (Shaped.GroupDescriptions.Count == 0) // snippet:skip
+            { // snippet:skip
+                GroupToggle.IsOn = true; // snippet:skip
+            } // snippet:skip
+            Shaped.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.StatusText)));
+        }
+        else if (!NestedToggle.IsOn && status is not null)
+        {
+            Shaped.GroupDescriptions.Remove(status);
+        }
+
+        ProcessTable.ItemsSource = Shaped.View;
+        ForgetPickedGroup(); // snippet:skip
+        SetLastAction(NestedToggle.IsOn ? "Grouped by Category, then by status" : "Grouped by Category");
+    }
+    // </snippet>
+
+    // A regroup or refresh replaces the view's group objects, so a header picked before it names no group.
+    private void ForgetPickedGroup()
+    {
+        _pickedGroup = null;
+        PickedGroupText.Text = "Picked header: none. Click or Tab to a group header to pick it.";
+    }
+
+    private void OnTableGotFocus(object sender, RoutedEventArgs e)
+    {
+        for (var element = e.OriginalSource as DependencyObject; element is not null && element != ProcessTable; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is TableViewGroupHeader { Content: TableViewGroupInfo info })
+            {
+                _pickedGroup = info;
+                PickedGroupText.Text = "Picked header: " + DescribeGroup(info.Key, info.Group);
+                Announce(PickedGroupText);
+                return;
+            }
+        }
+    }
+
+    // <snippet>
+    // TableViewGroupInfo.Group is the view's group object: it names this group even when another subgroup has its key.
+    private void OnExpandPickedClick(object sender, RoutedEventArgs e) => SetPickedGroupExpanded(true);
+
+    private void OnCollapsePickedClick(object sender, RoutedEventArgs e) => SetPickedGroupExpanded(false);
+
+    private void SetPickedGroupExpanded(bool expand)
+    {
+        if (_pickedGroup?.Group is not { } group)
+        {
+            SetLastAction("Pick a group header first"); // snippet:skip
+            return;
+        }
+
+        if (expand)
+        {
+            ProcessTable.ExpandGroup(group);
+        }
+        else
+        {
+            ProcessTable.CollapseGroup(group);
+        }
+        SetLastAction((expand ? "ExpandGroup(" : "CollapseGroup(") + DescribeGroup(_pickedGroup.Key, group) + ")");
+    }
+    // </snippet>
+
+    // <snippet>
+    private void OnBringHiddenClick(object sender, RoutedEventArgs e)
+    {
+        // A process the view shows (it passes the filter) but the table does not: it is under a collapsed group.
+        var hidden = Shaped.View.FirstOrDefault(process => ProcessTable.IndexOf(process) < 0);
+        if (hidden is null)
+        {
+            SetLastAction("Every process is shown; collapse a group first");
+            return;
+        }
+
+        // Expands the item's collapsed groups (raising GroupExpanding for each), then scrolls to its row.
+        ProcessTable.StartBringItemIntoView(hidden, new BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+        ProcessTable.Select(ProcessTable.IndexOf(hidden));
+        SetLastAction("StartBringItemIntoView(" + ((ProcessItem)hidden).Name + ")");
+    }
+    // </snippet>
+
+    private void LogGroupEvent(string kind, object? key, object? group)
+    {
+        _groupEvents.Insert(0, kind + ": " + DescribeGroup(key, group));
+        if (_groupEvents.Count > 6)
+        {
+            _groupEvents.RemoveAt(_groupEvents.Count - 1);
+        }
+        GroupEventLogText.Text = "Group events (newest first):\n" + string.Join("\n", _groupEvents);
+        Announce(GroupEventLogText);
+    }
+
+    // LiveSetting alone is silent: a TextBlock does not raise LiveRegionChanged by itself.
+    private static void Announce(TextBlock text)
+    {
+        FrameworkElementAutomationPeer.FromElement(text)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    // Key, level and parent of a group object, found by walking the view's CollectionGroups (two levels at most here).
+    private string DescribeGroup(object? key, object? group)
+    {
+        var groups = Shaped.View.CollectionGroups;
+        if (group is null || groups is null)
+        {
+            return $"'{key}' (no group object)";
+        }
+
+        foreach (var top in groups.OfType<ICollectionViewGroup>())
+        {
+            if (ReferenceEquals(top, group) || ReferenceEquals(top.Group, group))
+            {
+                return $"'{key}', level 0";
+            }
+            if (top.Group is ICollectionViewGroup inner && inner.GroupItems.Any(child => ReferenceEquals(child, group)))
+            {
+                return $"'{key}', level 1, under '{KeyOf(top)}'";
+            }
+        }
+        return $"'{key}' (no longer in the view)";
+    }
+
+    private static object? KeyOf(ICollectionViewGroup group) =>
+        group.Group is ICustomPropertyProvider provider && provider.GetCustomProperty("Key") is { CanRead: true } property
+            ? property.GetValue(group.Group)
+            : group.Group;
 
     private void UpdateValues(ProcessItem process)
     {

@@ -41,7 +41,7 @@
         Description="The same process list as Task Manager, shaped by the framework's CollectionViewSource. GroupDescriptions group the rows by category, Filter plus Refresh() narrows them, and a header click writes the column's SortMemberPath to the view's SortDescriptions through ICollectionViewShaping. TableView only renders the view: it never reorders, filters or groups the rows itself."
         Snippet="CollectionViewShaping"
         StretchExample="True"
-        TryIt="Click the CPU header: the view's SortDescriptions change and the arrow follows them. Type web in Filter. Collapse a category, then choose Update CPU and refresh: the view recomputes its groups and the category stays collapsed."
+        TryIt="Click the CPU header: the view's SortDescriptions change and the arrow follows them. Type web in Filter. Collapse a category, then choose Update CPU and refresh: the view recomputes its groups and the category stays collapsed. Turn on Then group by status, click a Running header under one category and choose Collapse this subgroup: only that one collapses. Then choose Bring item into view."
         WhatToLookFor="The ItemsSource is CollectionViewSource.View. The rows, their order and the groups all come from that view; TableView reads them. A sort applied to the view by code (Sort by memory) moves the header arrow too. A property edit is not a collection change, so the page calls Refresh() after changing values. Groups are keyed by their value, so expansion state survives every recompute.">
 
         <controls:SamplePresenter.Example>
@@ -114,6 +114,60 @@
                             AutomationProperties.HelpText="Changes CPU values, then calls Refresh()."
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"/>
+                    </StackPanel>
+                </controls:RailSection>
+
+                <controls:RailSection
+                    Header="Group objects"
+                    Description="Turn on the second level: Running appears under several categories, so a key cannot name one of them. A header's TableViewGroupInfo.Group can.">
+                    <StackPanel Spacing="8">
+                        <ToggleSwitch
+                            x:Name="NestedToggle"
+                            AutomationProperties.AutomationId="CvsShapingNestedToggle"
+                            Header="Then group by status"
+                            OffContent="Off"
+                            OnContent="On"
+                            Toggled="OnNestedToggled"/>
+                        <TextBlock
+                            x:Name="PickedGroupText"
+                            AutomationProperties.AutomationId="CvsShapingPickedGroupText"
+                            AutomationProperties.LiveSetting="Polite"
+                            Text="Picked header: none. Click or Tab to a group header to pick it."
+                            TextWrapping="Wrap"/>
+                        <Button
+                            x:Name="ExpandPickedButton"
+                            AutomationProperties.AutomationId="CvsShapingExpandPickedButton"
+                            Content="Expand this subgroup"
+                            Click="OnExpandPickedClick"
+                            ToolTipService.ToolTip="Calls ExpandGroup with the picked header's TableViewGroupInfo.Group."
+                            AutomationProperties.HelpText="Calls ExpandGroup with the picked header's group object."
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                        <Button
+                            x:Name="CollapsePickedButton"
+                            AutomationProperties.AutomationId="CvsShapingCollapsePickedButton"
+                            Content="Collapse this subgroup"
+                            Click="OnCollapsePickedClick"
+                            ToolTipService.ToolTip="Calls CollapseGroup with the picked header's TableViewGroupInfo.Group."
+                            AutomationProperties.HelpText="Calls CollapseGroup with the picked header's group object."
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                        <Button
+                            x:Name="BringHiddenButton"
+                            AutomationProperties.AutomationId="CvsShapingBringHiddenButton"
+                            Content="Bring item into view"
+                            Click="OnBringHiddenClick"
+                            ToolTipService.ToolTip="Picks the first process hidden under a collapsed group and calls StartBringItemIntoView(item, options), which expands its groups."
+                            AutomationProperties.HelpText="Brings the first process hidden under a collapsed group into view, expanding its groups."
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                        <TextBlock
+                            x:Name="GroupEventLogText"
+                            AutomationProperties.AutomationId="CvsShapingGroupEventLog"
+                            AutomationProperties.LiveSetting="Polite"
+                            Text="Group events: none yet."
+                            TextWrapping="Wrap"
+                            IsTextSelectionEnabled="True"/>
                     </StackPanel>
                 </controls:RailSection>
 
