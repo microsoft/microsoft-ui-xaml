@@ -44,6 +44,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Phased callbacks keep being delivered after scrolling backward and back, with callbacks requested for recycled items and a focused (pinned) item.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPhasedCallbacksAfterBackwardPanWithinOneFrame)
+            TEST_METHOD_PROPERTY(L"Description", L"Phased callbacks requested by day items realized while panning backward (two pan steps laid out within one frame, then an animated pan) are all delivered.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyPendingPhaseWorkIsDiscardedOnXamlShutdown)
             TEST_METHOD_PROPERTY(L"Description", L"Shutting down XAML while day item callbacks are still pending drops them, and a new CalendarView works after XAML is initialized again.")
         END_TEST_METHOD()

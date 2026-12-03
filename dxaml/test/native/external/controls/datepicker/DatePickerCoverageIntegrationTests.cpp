@@ -33,6 +33,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"  </Border>"
             L"</ControlTemplate>";
 
+        // Same parts, none of them named for automation.
+        const wchar_t* c_unnamedSelectorTemplate =
+            L"<ControlTemplate " XAML_NAMESPACES L" TargetType='DatePicker'>"
+            L"  <Border x:Name='LayoutRoot'>"
+            L"    <StackPanel Orientation='Horizontal'>"
+            L"      <Border x:Name='FirstPickerHost'><ComboBox x:Name='DayPicker'/></Border>"
+            L"      <Border x:Name='SecondPickerHost'><ComboBox x:Name='MonthPicker'/></Border>"
+            L"      <Border x:Name='ThirdPickerHost'><ComboBox x:Name='YearPicker'/></Border>"
+            L"    </StackPanel>"
+            L"  </Border>"
+            L"</ControlTemplate>";
+
         const wchar_t* c_flyoutButtonTemplate =
             L"<ControlTemplate " XAML_NAMESPACES L" TargetType='DatePicker'><Button x:Name='FlyoutButton'/></ControlTemplate>";
 
@@ -264,23 +276,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         LOG_OUTPUT(L"Without a Header a part's name is just its field name, so with a Header the field name comes first.");
-        auto plainPicker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker) { ConfigureSelectorPicker(datePicker); });
+        auto plainPicker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            ConfigureSelectorPicker(datePicker);
+            datePicker->Template = LoadTemplate(c_unnamedSelectorTemplate);
+        });
         RunOnUIThread([&]()
         {
             auto plainDay = FindSelector(plainPicker, L"DayPicker");
             auto plainMonth = FindSelector(plainPicker, L"MonthPicker");
+            auto plainYear = FindSelector(plainPicker, L"YearPicker");
             VERIFY_IS_NOT_NULL(plainDay);
             VERIFY_IS_NOT_NULL(plainMonth);
-            if (!plainDay || !plainMonth)
+            VERIFY_IS_NOT_NULL(plainYear);
+            if (!plainDay || !plainMonth || !plainYear)
             {
                 return;
             }
             auto dayField = xaml_automation::AutomationProperties::GetName(plainDay);
             auto monthField = xaml_automation::AutomationProperties::GetName(plainMonth);
-            LOG_OUTPUT(L"Field names '%s' and '%s'", dayField->Data(), monthField->Data());
+            auto yearField = xaml_automation::AutomationProperties::GetName(plainYear);
+            LOG_OUTPUT(L"Field names '%s', '%s' and '%s'", dayField->Data(), monthField->Data(), yearField->Data());
             VERIFY_IS_TRUE(dayField->Length() > 0 && !Contains(dayField, L"Birth"));
             VERIFY_IS_TRUE(monthField->Length() > 0 && !Contains(monthField, L"Birth"));
+            VERIFY_IS_TRUE(yearField->Length() > 0 && !Contains(yearField, L"Birth"));
             VERIFY_ARE_NOT_EQUAL(dayField, monthField);
+            VERIFY_ARE_NOT_EQUAL(yearField, dayField);
+            VERIFY_ARE_NOT_EQUAL(yearField, monthField);
+            VERIFY_ARE_NOT_EQUAL(ref new Platform::String(L"CustomYear"), yearField);
             VERIFY_ARE_EQUAL(Platform::String::Concat(dayField, ref new Platform::String(L"Birth")), dayName);
             VERIFY_ARE_EQUAL(Platform::String::Concat(monthField, ref new Platform::String(L"Birth")), monthName);
         });
