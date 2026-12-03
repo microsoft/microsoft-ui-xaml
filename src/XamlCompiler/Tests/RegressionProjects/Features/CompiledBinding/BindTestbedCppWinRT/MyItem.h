@@ -76,6 +76,8 @@ namespace winrt::BindTestbed::implementation
             myInfo = value;
         }
 
+        void NotifyInfoChanged() { NotifyPropertyChanged(L"Info"); }
+
         BindTestbed::ExtraInfo OtherInfo()
         {
             return otherInfo;

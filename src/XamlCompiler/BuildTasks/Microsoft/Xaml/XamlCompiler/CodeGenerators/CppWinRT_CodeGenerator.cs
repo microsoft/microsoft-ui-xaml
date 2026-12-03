@@ -46,13 +46,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 Projection($"{ProjectInfo.RootNamespace}::implementation::XamlBindingTrackingBase"));
         }
 
+        protected static bool IsWeakRootStep(BindUniverse bindUniverse, BindPathStep step)
+        {
+            return step is RootStep ||
+                step is RootNamedElementStep namedElementStep &&
+                bindUniverse.BoundElements.Any(element => element.IsWeakRef &&
+                    element.ObjectCodeName == namedElementStep.UpdateCallParamOverride);
+        }
+
         public IEnumerable<string> GetCacheDeclarations(BindUniverse bindUniverse)
         {
             foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true && step.NeedsUpdateChildListeners))
             {
                 if (step.ImplementsINPC && step.RequiresChildNotification)
                 {
-                    if (step is RootStep)
+                    if (IsWeakRootStep(bindUniverse, step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.XamlData)}::INotifyPropertyChanged> cachePC_{step.CodeName};";
                     }
@@ -79,7 +87,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 }
                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                 {
-                    if (step is RootStep)
+                    if (IsWeakRootStep(bindUniverse, step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.Xaml)}::DependencyObject> cacheDPC_{child.CodeName};";
                     }
@@ -93,27 +101,41 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
         public IEnumerable<string> GetTokenDeclarations(BindUniverse bindUniverse)
         {
+            foreach (var token in GetTokenDefinitions(bindUniverse))
+            {
+                yield return token.IsDependencyProperty
+                    ? $"__int64 {token.Name}{{0}};"
+                    : $"::winrt::event_token {token.Name} {{}};";
+                if (bindUniverse.NeedsStaticBindingsUpdate)
+                {
+                    yield return $"ListenerState state_{token.Name};";
+                }
+            }
+        }
+
+        private IEnumerable<(string Name, bool IsDependencyProperty)> GetTokenDefinitions(BindUniverse bindUniverse)
+        {
             foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true && step.NeedsUpdateChildListeners))
             {
                 if (step.ImplementsINPC)
                 {
-                    yield return $"::winrt::event_token tokenPC_{step.CodeName} {{}};";
+                    yield return ($"tokenPC_{step.CodeName}", false);
                 }
                 if (step.ImplementsINDEI)
                 {
-                    yield return $"::winrt::event_token tokenEC_{step.CodeName} {{}};";
+                    yield return ($"tokenEC_{step.CodeName}", false);
                 }
                 if (step.ImplementsIObservableVector)
                 {
-                    yield return $"::winrt::event_token tokenVC_{step.CodeName} {{}};";
+                    yield return ($"tokenVC_{step.CodeName}", false);
                 }
                 if (step.ImplementsIObservableMap)
                 {
-                    yield return $"::winrt::event_token tokenMC_{step.CodeName} {{}};";
+                    yield return ($"tokenMC_{step.CodeName}", false);
                 }
                 else if (step.ImplementsINCC)
                 {
-                    yield return $"::winrt::event_token tokenCC_{step.CodeName} {{}};";
+                    yield return ($"tokenCC_{step.CodeName}", false);
                 }
             }
 
@@ -121,7 +143,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             {
                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                 {
-                    yield return $"__int64 tokenDPC_{child.CodeName}{{0}};";
+                    yield return ($"tokenDPC_{child.CodeName}", true);
                 }
             }
         }

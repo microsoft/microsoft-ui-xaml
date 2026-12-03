@@ -29,6 +29,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         public string EventHandlerCodeName { get { return ConnectionIdElement.ObjectCodeName + MemberName; } }
+        internal bool NeedsDataRootForInvocation =>
+            BindUniverse.NeedsStaticBindingsUpdate && BindAssignment.UsesDataRoot(PathStep);
 
         public BoundEventAssignment(XamlDomMember bindMember, BindUniverse bindUniverse, ConnectionIdElement connectionIdElement)
             : base(bindMember, bindUniverse, connectionIdElement)

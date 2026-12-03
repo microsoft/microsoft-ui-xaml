@@ -63,15 +63,7 @@ void XamlBindings::DataContextChanged(
     FrameworkElement const&,
     DataContextChangedEventArgs const& args)
 {
-    if (_pBindings->SetDataRoot(args.NewValue()))
-    {
-        Update();
-    }
-    else
-    {
-        // SetDataRoot detached listeners; restore only sources that do not need an item.
-        _pBindings->UpdateStaticBindings();
-    }
+    _pBindings->DataContextChanged(args.NewValue());
 }
 
 void XamlBindings::SubscribeForDataContextChanged(FrameworkElement const& object)

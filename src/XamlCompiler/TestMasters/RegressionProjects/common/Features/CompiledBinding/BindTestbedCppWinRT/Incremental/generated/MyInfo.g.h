@@ -21,7 +21,7 @@ namespace winrt::BindTestbed::implementation
 namespace winrt::BindTestbed::factory_implementation
 {
     template <typename D, typename T, typename... I>
-    struct WINRT_IMPL_EMPTY_BASES MyInfoT : implements<D, winrt::Windows::Foundation::IActivationFactory, I...>
+    struct WINRT_IMPL_EMPTY_BASES MyInfoT : implements<D, winrt::Windows::Foundation::IActivationFactory, winrt::BindTestbed::IMyInfoStatics, I...>
     {
         using instance_type = BindTestbed::MyInfo;
 
@@ -32,6 +32,14 @@ namespace winrt::BindTestbed::factory_implementation
         auto ActivateInstance() const
         {
             return make<T>();
+        }
+        auto Parse(hstring const& value)
+        {
+            return T::Parse(value);
+        }
+        auto BindingAccessKey()
+        {
+            return T::BindingAccessKey();
         }
     };
 }

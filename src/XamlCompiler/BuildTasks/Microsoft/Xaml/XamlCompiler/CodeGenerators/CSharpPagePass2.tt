@@ -410,7 +410,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
             I<#=Model.CodeInfo.ClassName.ShortName#>_Bindings
         {
+<#+             if (!bindUniverse.IsDataIndependentUntypedTemplate) {#>
             private <#=bindUniverse.DataRootType#> dataRoot;
+<#+             }#>
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+            private int dataRootVersion;
+<#+             }#>
 <#+             if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {#>
             // A missing item is distinct from default(T) and from independent binding initialization.
             private bool hasDataRoot;
@@ -561,6 +566,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             public void Connect(int connectionId, global::System.Object target)
             {
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate && bindUniverse.ElementsWithConnectCase.Any(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {#>
+                int version = this.dataRootVersion;
+<#+             }#>
 <#+             if (!bindUniverse.ElementsWithConnectCase.Any()) #>
 <#+             { #>
                 return;
@@ -600,6 +608,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 }#>
 <#+                 if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))#>
 <#+                 {#>
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                         if (element.BindAssignments.Any(ba => !(ba is BoundLoadAssignment))) {#>
+<#+                             // Cancel stale publication without skipping required connection setup.#>
+                        this.ApplyDeferredBindings_<#=element.ConnectionId#>(version);
+<#+                         }#>
+<#+                     } else {#>
 <#+                     // In Connect() we update non-load assignments first, #>
 <#+                     foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+                     { #>
@@ -607,6 +621,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
 <#+                         PopIndent(); #>
 <#+                     } #>
+<#+                     }#>
 <#+                 }#>
 <#+                 if (element.TwoWayBindAssignments.Any()) { #>
                         this.bindingsTracking.RegisterTwoWayListener_<#=element.ConnectionId#>(<#=element.ReferenceExpression#>);
@@ -628,7 +643,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
 <#+                     PushIndent(Indent.FourTabs); #>
-<#+                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased);#>
+<#+                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased, bindUniverse.NeedsStaticBindingsUpdate ? "this.dataRootVersion" : null);#>
 <#+                     PopIndent(); #>
                         }));
 <#+                 } #>
@@ -645,6 +660,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
 <#+             }#>
             }
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             foreach (var element in bindUniverse.ElementsWithConnectCase.Where(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {#>
+
+            private void ApplyDeferredBindings_<#=element.ConnectionId#>(int version)
+            {
+<#+                 Output_CheckUpdateVersion("this");#>
+<#+                 foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) {#>
+<#+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false, true);#>
+<#+                     Output_CheckUpdateVersion("this");#>
+<#+                 }#>
+            }
+<#+             }#>
+<#+         }#>
 <#+         if (bindUniverse.NeededForOuterScopeElement) { #>
 
             // IComponentConnector
@@ -789,7 +817,16 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             public void DataContextChangedHandler(<#=Globalize(KnownTypes.FrameworkElement)#> sender, <#=Globalize(KnownTypes.DataContextChangedEventArgs)#> args)
             {
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
+                 if (wasSuperseded)
+                 {
+                    return;
+                 }
+                 if (hasNewDataRoot)
+<#+                 } else {#>
                  if (this.SetDataRoot(args.NewValue))
+<#+                 }#>
                  {
                     this.Update();
                  }
@@ -826,11 +863,24 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                int version = this.dataRootVersion;
+<#+                 }#>
                 switch(phase)
                 {
                     case 0:
                         nextPhase = <#=bindUniverse.GetNextPhase(0)#>;
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        this.SetDataRoot(item, out bool wasSuperseded);
+                        if (wasSuperseded)
+                        {
+                            nextPhase = -1;
+                            return;
+                        }
+                        version = this.dataRootVersion;
+<#+                     } else {#>
                         this.SetDataRoot(item);
+<#+                     }#>
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
@@ -868,7 +918,13 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
                 this.UpdateStaticBindings(1 << phase);
 <#+                 } else {#>
-                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, "item")#>, 1 << phase);
+                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, "item")#>, 1 << phase<#=bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""#>);
+<#+                 }#>
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                if (version != this.dataRootVersion)
+                {
+                    nextPhase = -1;
+                }
 <#+                 }#>
             }
 
@@ -924,13 +980,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             
             public void Update()
             {
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                int version = this.dataRootVersion;
+<#+             }#>
 <#+             if (bindUniverse.HasBindings)#>
 <#+             {#>
 <#+                 if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
                 this.UpdateStaticBindings(NOT_PHASED);
 <#+                 } else {#>
-                this.Update_<#=bindUniverse.RootStep.CodeName#>(this.dataRoot, NOT_PHASED);
+                this.Update_<#=bindUniverse.RootStep.CodeName#>(this.dataRoot, NOT_PHASED<#=bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""#>);
 <#+                 }#>
+<#+             }#>
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                 Output_CheckUpdateVersion("this");#>
 <#+             }#>
                 this.initialized = true;
 <#+             if (bindUniverse.NeedsItemBindingInitialization) {#>
@@ -981,7 +1043,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
 <#+                             PushIndent(Indent.FourTabs); #>
-<#+                             Output_Custom_Update_Call("this", element.RootNamedElementStep, "null", KnownStrings.NotPhased);#>
+<#+                             Output_Custom_Update_Call("this", element.RootNamedElementStep, "null", KnownStrings.NotPhased, bindUniverse.NeedsStaticBindingsUpdate ? "this.dataRootVersion" : null);#>
 <#+                             PopIndent(); #>
                         }));
 <#+                         } #>
@@ -1000,6 +1062,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void UpdateUnloadedElement(int connectionId)
             {
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                int version = this.dataRootVersion;
+<#+             }#>
                 switch (connectionId)
                 {
 <#+             foreach (var element in bindUniverse.ElementsWithBoundLoadAssignments)#>
@@ -1009,7 +1074,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 foreach (var ba in element.BindAssignments.OfType<BoundLoadAssignment>()) #>
 <#+                 { #>
 <#+                     PushIndent(Indent.TwoTabs); #>
-<#+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
+<#+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false, bindUniverse.NeedsStaticBindingsUpdate); #>
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                         Output_CheckUpdateVersion("this");#>
+<#+                     }#>
 <#+                     PopIndent(); #>
 <#+                 } #>
                         break;
@@ -1025,14 +1093,29 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                return this.SetDataRoot(newDataRoot, out _);
+            }
+
+            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
+            {
+                int version = unchecked(++this.dataRootVersion);
+<#+             }#>
 <#+             if (bindUniverse.NeedsBindingsTracking)#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
 <#+             }#>
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                // Unsubscription can replace the item through a nested DataContext transition.
+                wasSuperseded = version != this.dataRootVersion;
+                if (wasSuperseded)
+                {
+                    return false;
+                }
+<#+             }#>
 <#+             if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
                 // Every binding path is item-independent; never convert an arbitrary item
                 // to the synthetic DataTemplate type just because it happens to be non-null.
-                this.dataRoot = default(<#=bindUniverse.DataRootType#>);
                 return true;
 <#+             } else {#>
 <#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
@@ -1130,32 +1213,39 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
+                int version = this.dataRootVersion;
 <#+                 if (bindUniverse.RootStep.Children.OfType<RootNamedElementStep>().Any() || bindUniverse.ElementRootStep != null) {#>
                 <#=bindUniverse.BindingsClassName#> bindings = this;
 <#+                 }#>
-<#+                 Output_Update_Steps(false, "this", bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase");#>
+<#+                 Output_Update_Steps(false, "this", bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase", true);#>
 <#+                 Output_Update_Independent_Steps(bindUniverse);#>
                 this.initialized = true;
             }
 <#+             }#>
 <#+             foreach (BindPathStep bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true))#>
 <#+             {#>
-            private void Update_<#=bindStep.CodeName#>(<#=GetUpdateParams(bindStep)#>)
+            private void Update_<#=bindStep.CodeName#>(<#=GetUpdateParams(bindStep, bindUniverse.NeedsStaticBindingsUpdate)#>)
             {
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                     Output_CheckUpdateVersion("this");#>
+<#+                 }#>
 <#+                 if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { #>
                 <#=bindUniverse.BindingsClassName#> bindings = this;
 <#+                 }#>
 <#+                 if (bindStep.RequiresChildNotification && (bindStep is PropertyStep || bindStep is CastStep || bindStep is RootStep || bindStep is RootNamedElementStep || bindStep is ArrayIndexStep || bindStep is MapIndexStep))#>
 <#+                 {#>
                 this.bindingsTracking.UpdateChildListeners_<#=bindStep.CodeName#>(obj);
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                         Output_CheckUpdateVersion("this");#>
+<#+                     }#>
 <#+                 }#>
-<#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase");#>
+<#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                 // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
-<#+                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase");#>
+<#+                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                 foreach (int distinctPhase in bindStep.DistinctPhases)#>
 <#+                 {#>
-<#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
-<#+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);#>
+<#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, bindUniverse.NeedsStaticBindingsUpdate);#>
+<#+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                 }#>
 <#+                 if (bindStep is RootStep) { #>
 <#+                     Output_Update_Independent_Steps(bindUniverse);#>
@@ -1168,19 +1258,25 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 if (bindStep.Parent != null && bindStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
 <#+                 {#>
 
-            private void UpdateFallback_<#=bindStep.CodeName#>(int phase)
+            private void UpdateFallback_<#=bindStep.CodeName#>(int phase<#=bindUniverse.NeedsStaticBindingsUpdate ? ", int version" : ""#>)
             {
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                         Output_CheckUpdateVersion("this");#>
+<#+                     }#>
 <#+                     foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))#>
 <#+                     {#>
 <#+                         if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
 <#+                         {#>
-                this.UpdateFallback_<#=childStep.CodeName#>(phase);
+                this.UpdateFallback_<#=childStep.CodeName#>(phase<#=bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""#>);
+<#+                             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                                 Output_CheckUpdateVersion("this");#>
+<#+                             }#>
 <#+                         }#>
 <#+                     }#>
 <#+                     foreach (int distinctPhase in bindStep.DistinctPhases) #>
 <#+                     {#>
-<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);#>
-<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);#>
+<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, bindUniverse.NeedsStaticBindingsUpdate);#>
+<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                     }#>
             }
 <#+                 }#>
@@ -1224,10 +1320,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
                 public void ReleaseAllListeners()
                 {
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                    var bindings = TryGetBindingObject();
+                    int version = bindings?.dataRootVersion ?? 0;
+<#+                 }#>
 <#+                 foreach (var step in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.NeedsUpdateChildListeners))#>
 <#+                 {#>
 <#+                     Output_ApiInformationCall_Push(step.ApiInformation, Indent.TwoTabs); #>
                     UpdateChildListeners_<#=step.CodeName#>(null);
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                    if (bindings != null && version != bindings.dataRootVersion)
+                    {
+                        return;
+                    }
+<#+                     }#>
 <#+                     Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs); #>
 <#+                 }#>
                 }
@@ -1241,12 +1347,15 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
+<#+                         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        int version = bindings.dataRootVersion;
+<#+                         }#>
                         string propName = e.PropertyName;
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
 <#+                         PushIndent(Indent.ThreeTabs);#>
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                         PopIndent();#>
                         }
                         else
@@ -1259,7 +1368,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                                 {
 <#+                                 PushIndent(Indent.SevenTabs);#>
 <#+                                 foreach (var child in step.TrackingSteps.OfType<PropertyStep>().Where(p => p.PropertyName == propertyName)) { #>
-<#+                                     Output_Update_DataChanged_Step("bindings", child);#>
+<#+                                     Output_Update_DataChanged_Step("bindings", child, bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                                 } #>
 <#+                                 PopIndent();#>
                                     break;
@@ -1270,7 +1379,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                                 case "<#=functionName#>":
                                 {
 <#+                                 PushIndent(Indent.FiveTabs);#>
-<#+                                 Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps.OfType<FunctionStep>().Where(p => p.Method.MethodName == functionName), false, "DATA_CHANGED");#>
+<#+                                 Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps.OfType<FunctionStep>().Where(p => p.Method.MethodName == functionName), false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                                 PopIndent();#>
                                     break;
                                 }
@@ -1292,8 +1401,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
+<#+                     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        int version = bindings.dataRootVersion;
+<#+                     }#>
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                     if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                     }#>
@@ -1308,8 +1420,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
+<#+                         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        int version = bindings.dataRootVersion;
+<#+                         }#>
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
@@ -1324,8 +1439,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
+<#+                         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        int version = bindings.dataRootVersion;
+<#+                         }#>
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
@@ -1340,9 +1458,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
+<#+                         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                        int version = bindings.dataRootVersion;
+<#+                         }#>
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
 <#+                         PushIndent(Indent.FourTabs);#>
-<#+                         Output_Update_DataChanged_Step("bindings", child);#>
+<#+                         Output_Update_DataChanged_Step("bindings", child, bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+                         PopIndent();#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
@@ -1412,6 +1533,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     {#>
                 public void UpdateChildListeners_<#=step.CodeName#>(<#=step.ValueType#> obj)
                 {
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                    var bindings = TryGetBindingObject();
+                    int version = bindings?.dataRootVersion ?? 0;
+<#+                 }#>
 <#+                 if (!(step is RootStep))#>
 <#+                 {#>
                     if (obj != <#=cacheName#>)
@@ -1420,7 +1545,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 }#>
 <#+                 else#>
 <#+                 {#>
+<#+                     if (!bindUniverse.NeedsStaticBindingsUpdate) {#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
+<#+                     }#>
                     if (bindings != null)
                     {
                         if (<#=cacheName#> != null)
@@ -1429,26 +1556,32 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         if (step.ImplementsINPC)#>
 <#+                         {#>
                             ((<#=INPCInterfaceName(step)#>)<#=cacheName#>).PropertyChanged -= PropertyChanged_<#=step.CodeName#>;
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                         if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
 <#+                         {#>
                             ((<#=INDEIInterfaceName(step)#>)<#=cacheName#>).ErrorsChanged -= ErrorsChanged_<#=step.CodeName#>;
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                         if (step.ImplementsIObservableVector)#>
 <#+                         {#>
                             ((global::Windows.Foundation.Collections.IObservableVector<<#=step.ValueType.ItemType#>>)<#=cacheName#>).VectorChanged -= VectorChanged_<#=step.CodeName#>;
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                         if (step.ImplementsIObservableMap)#>
 <#+                         {#>
                             ((global::Windows.Foundation.Collections.IObservableMap<string, <#=step.ValueType.ItemType#>>)<#=cacheName#>).MapChanged -= MapChanged_<#=step.CodeName#>;
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                         else if (step.ImplementsINCC)#>
 <#+                         {#>
                             ((<#=INCCInterfaceName(step)#>)<#=cacheName#>).CollectionChanged -= CollectionChanged_<#=step.CodeName#>;
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                         foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
 <#+                         {#>
                             <#=cacheName#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>);
+<#+                             Output_CheckDataRootVersion(bindUniverse);#>
 <#+                         }#>
 <#+                     if (!(step is RootStep))#>
 <#+                     {#>
@@ -1560,6 +1693,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void <#=evt.EventHandlerCodeName#>Handler(<#=evt.Parameters.Declaration()#>)
             {
+<#+     if (evt.NeedsDataRootForInvocation) {#>
+                if (!this.hasDataRoot)
+                {
+                    return;
+                }
+<#+     }#>
 <#+     foreach (var parent in evt.PathStep.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
                 if (<#=parent.CodeGen().PathExpression#> != null)
                 {
@@ -1587,6 +1726,24 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 };
             }
 <#+ } #>
+
+<#+ private void Output_CheckDataRootVersion(BindUniverse bindUniverse)#>
+<#+ {#>
+<#+     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                            if (bindings != null && version != bindings.dataRootVersion)
+                            {
+                                return;
+                            }
+<#+     }#>
+<#+ }#>
+
+<#+ private void Output_CheckUpdateVersion(string context)#>
+<#+ {#>
+                if (version != <#=context#>.dataRootVersion)
+                {
+                    return;
+                }
+<#+ }#>
 
 <#+ void Output_UpdateErrors(BindUniverse bindUniverse) #>
 <#+ { #>
@@ -1710,7 +1867,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             }
 <#+     }#>
 
-<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
+<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, bool checkDataRootVersion = false)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -1721,14 +1878,17 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
+<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult, checkDataRootVersion);#>
+<#+             if (checkDataRootVersion) {#>
+<#+                 Output_CheckUpdateVersion("this");#>
+<#+             }#>
 <#+         }#>
 <#+         PopIndent();#>
                 }
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)#>
+<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool checkDataRootVersion = false)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -1739,14 +1899,17 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true);#>
+<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true, checkDataRootVersion);#>
+<#+             if (checkDataRootVersion) {#>
+<#+                 Output_CheckUpdateVersion("this");#>
+<#+             }#>
 <#+         }#>
 <#+         PopIndent();#>
                 }
 <#+     }#>
 <#+ }#>
 
-<#+     private void Output_Binding_SetValue(BindAssignment bindAssignment, bool isFunctionResult)#>
+<#+     private void Output_Binding_SetValue(BindAssignment bindAssignment, bool isFunctionResult, bool checkDataRootVersion)#>
 <#+     {#>
 <#+         if (bindAssignment.PathStep is FunctionStep && !isFunctionResult)#>
 <#+         {#>
@@ -1766,14 +1929,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         else#>
 <#+         {#>
 <#+             string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").CSharpName();#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true);#>
+<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true, checkDataRootVersion);#>
 <#+         }#>
 <#+     }#>
 
-<#+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet)#>
+<#+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet, bool checkDataRootVersion = false)#>
 <#+     {#>
 <#+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;#>
 <#+         string objRef = element.ReferenceExpression.CSharpName();#>
+<#+         string assignmentName = bindAssignment.MemberDeclaringType.MemberFriendlyName() + "_" + bindAssignment.CodeName;#>
+<#+         string valueName = "value_" + assignmentName;#>
+<#+         string targetName = "target_" + assignmentName;#>
+<#+         string valueExpression = checkDataRootVersion ? valueName : value;#>
+<#+         string targetExpression = checkDataRootVersion ? targetName : objRef;#>
                 // <#=element.LineNumberAndXamlFile#>
 <#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
 <#+         {#>
@@ -1783,11 +1951,15 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Push(bindAssignment.ApiInformation, Indent.OneTab); #>
 <#+         if (bindAssignment is BoundLoadAssignment) { #>
+<#+             if (checkDataRootVersion) {#>
+                <#=bindAssignment.MemberType#> <#=valueName#> = <#=value#>;
+<#+                 Output_CheckUpdateVersion("this");#>
+<#+             }#>
 <#+             if (includeDeferredSet) { #>
-                this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+                this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=valueExpression#>;
 
 <#+             }#>
-                if (<#=value#>)
+                if (<#=valueExpression#>)
                 {
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
                     dataRoot.FindName("<#=element.ElementName#>");
@@ -1808,15 +1980,27 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
                 }
 <#+         } else { #>
+<#+             if (checkDataRootVersion && element.NeedsNullCheckBeforeSetValue) {#>
+                var <#=targetName#> = <#=objRef#>;
+<#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
-                if (<#=objRef#> != null)
+                if (<#=checkDataRootVersion ? targetName : objRef#> != null)
                 {
 <#+                 PushIndent();#>
 <#+             }#>
+<#+             if (checkDataRootVersion) {#>
+<#+                 // Retain the target before conversion, which can replace the data root.#>
+<#+                 if (!element.NeedsNullCheckBeforeSetValue) {#>
+                var <#=targetName#> = <#=objRef#>;
+<#+                 }#>
+                <#=bindAssignment.MemberType#> <#=valueName#> = <#=value#>;
+<#+                 Output_ResolveTargetNullValue(bindAssignment, valueName);#>
+<#+                 Output_CheckUpdateVersion("this");#>
+<#+             }#>
 <#+             if (bindAssignment.MemberType.IsNullable) { #>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>, <#=bindAssignment.TargetNullValueExpression#>);
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=targetExpression#>, <#=valueExpression#>, <#=checkDataRootVersion ? "null" : bindAssignment.TargetNullValueExpression.CSharpName()#>);
 <#+             } else {#>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>);
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=targetExpression#>, <#=valueExpression#>);
 <#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
 <#+                 PopIndent();#>
@@ -1824,7 +2008,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
                 else
                 {
-                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+                     if (checkDataRootVersion) {#>
+                    <#=bindAssignment.MemberType#> <#=valueName#> = <#=value#>;
+<#+                         Output_CheckUpdateVersion("this");#>
+<#+                     }#>
+                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=valueExpression#>;
                 }
 <#+                 }#>
 <#+             }#>
@@ -1837,14 +2025,24 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_Update_DataChanged_Step(string context, BindPathStep step)#>
+<#+ private void Output_ResolveTargetNullValue(BindAssignment bindAssignment, string valueName)#>
+<#+ {#>
+<#+     if (bindAssignment.MemberType.IsNullable && bindAssignment.TargetNullValue != null) {#>
+                if (<#=valueName#> == null)
+                {
+                    <#=valueName#> = <#=bindAssignment.MemberType.IsString() ? bindAssignment.TargetNullValueExpression : bindAssignment.MemberType.GetStringToThing(bindAssignment.TargetNullValueExpression.CSharpName())#>;
+                }
+<#+     }#>
+<#+ }#>
+
+<#+ private void Output_Update_DataChanged_Step(string context, BindPathStep step, bool checkDataRootVersion = false)#>
 <#+ {#>
 <#+     if (step.Parent.ValueType.IsNullable) #>
 <#+     {#>
         if (obj != null)
         {
 <#+     }#>
-<#+     Output_UpdateCall(context, step, KnownStrings.DataChanged);#>
+<#+     Output_UpdateCall(context, step, KnownStrings.DataChanged, checkDataRootVersion);#>
 <#+     if (step.Parent.ValueType.IsNullable) #>
 <#+     {#>
         }
@@ -1853,12 +2051,15 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     {#>
         else
         {
-            <#=context#>.UpdateFallback_<#=step.CodeName#>(DATA_CHANGED);
+            <#=context#>.UpdateFallback_<#=step.CodeName#>(DATA_CHANGED<#=checkDataRootVersion ? ", version" : ""#>);
+<#+         if (checkDataRootVersion) {#>
+<#+             Output_CheckUpdateVersion(context);#>
+<#+         }#>
         }
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)#>
+<#+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, bool checkDataRootVersion = false)#>
 <#+ {#>
 <#+     if (steps.Count() > 0) #>
 <#+     {#>
@@ -1887,7 +2088,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
 <#+                 }#>
 <#+                 PushIndent();#>
-<#+                 Output_UpdateCall(context, childStep, phaseParam);#>
+<#+                 Output_UpdateCall(context, childStep, phaseParam, checkDataRootVersion);#>
 <#+                 PopIndent();#>
 <#+             }#>
 <#+             else#>
@@ -1897,7 +2098,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             }
 <#+                 }#>
 <#+                 lastCondition = null;#>
-<#+                 Output_UpdateCall(context, childStep, phaseParam);#>
+<#+                 Output_UpdateCall(context, childStep, phaseParam, checkDataRootVersion);#>
 <#+             }#>
 <#+             if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
 <#+             {#>
@@ -1921,12 +2122,18 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     {#>
             if (<#=GetPhaseCondition(childStep)#>)
             {
-                <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+                <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#><#=checkDataRootVersion ? ", version" : ""#>);
+<#+                         if (checkDataRootVersion) {#>
+<#+                             Output_CheckUpdateVersion(context);#>
+<#+                         }#>
             }
 <#+                     }#>
 <#+                     else#>
 <#+                     {#>
-            <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+            <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#><#=checkDataRootVersion ? ", version" : ""#>);
+<#+                         if (checkDataRootVersion) {#>
+<#+                             Output_CheckUpdateVersion(context);#>
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
         }
@@ -1937,36 +2144,39 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     }#>
 <#+ }#>
 
-<#+ private string GetUpdateParams(BindPathStep bindStep)#>
+<#+ private string GetUpdateParams(BindPathStep bindStep, bool includeDataRootVersion)#>
 <#+ {#>
 <#+     if (bindStep is FunctionStep)#>
 <#+     {#>
-<#+         return "int phase";#>
+<#+         return "int phase" + (includeDataRootVersion ? ", int version" : "");#>
 <#+     }#>
 <#+     else#>
 <#+     {#>
-<#+         return bindStep.ValueType.CSharpName() + " obj, int phase";#>
+<#+         return bindStep.ValueType.CSharpName() + " obj, int phase" + (includeDataRootVersion ? ", int version" : "");#>
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Custom_Update_Call(string context, BindPathStep step, string firstArgument, string phaseParam)#>
+<#+ private void Output_Custom_Update_Call(string context, BindPathStep step, string firstArgument, string phaseParam, string versionExpression = null)#>
 <#+ {#>
 <#+     if (string.IsNullOrEmpty(firstArgument))#>
 <#+     {#>
-            <#=context#>.Update_<#=step.CodeName#>(<#=phaseParam#>);
+            <#=context#>.Update_<#=step.CodeName#>(<#=phaseParam#><#=versionExpression == null ? "" : ", " + versionExpression#>);
 <#+     }#>
 <#+     else#>
 <#+     {#>
 <#+         Output_ApiInformationCall_Push(step.ApiInformation, Indent.None);#>
-            <#=context#>.Update_<#=step.CodeName#>(<#=firstArgument#>, <#=phaseParam#>);
+            <#=context#>.Update_<#=step.CodeName#>(<#=firstArgument#>, <#=phaseParam#><#=versionExpression == null ? "" : ", " + versionExpression#>);
 <#+         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.None);#>
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_UpdateCall(string context, BindPathStep step, string phaseParam)#>
+<#+ private void Output_UpdateCall(string context, BindPathStep step, string phaseParam, bool checkDataRootVersion = false)#>
 <#+ {#>
 <#+     string firstArgument = step.CodeGen().UpdateCallParam.CSharpName(); #>
-<#+     Output_Custom_Update_Call(context, step, firstArgument, phaseParam); #>
+<#+     Output_Custom_Update_Call(context, step, firstArgument, phaseParam, checkDataRootVersion ? "version" : null); #>
+<#+     if (checkDataRootVersion) {#>
+<#+         Output_CheckUpdateVersion(context);#>
+<#+     }#>
 <#+ }#>
 
 <#+ private void Output_CompleteUpdate(BindUniverse bindUniverse)#>
@@ -1976,6 +2186,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void CompleteUpdate(int phase)
             {
+<#+     if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                int version = this.dataRootVersion;
+<#+     }#>
 <#+     if (needsLoop) { #>
                 do
                 {
@@ -1987,6 +2200,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             Output_CheckUpdateVersion("this");#>
+<#+         }#>
                 }
 <#+         conditions.Add("this.PendingFunctionBindings.Count > 0"); #>
 <#+     } #>
@@ -1994,6 +2210,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 while (this.UnloadableBindingSourcesToUpdate.Count > 0)
                 {
                     this.UnloadableBindingSourcesToUpdate.Dequeue()();
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             Output_CheckUpdateVersion("this");#>
+<#+         }#>
                 }
 <#+         conditions.Add("this.UnloadableBindingSourcesToUpdate.Count > 0"); #>
 <#+     } #>
@@ -2001,6 +2220,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 while (this.UnloadedElementsToUpdate.Count > 0)
                 {
                     this.UpdateUnloadedElement(this.UnloadedElementsToUpdate.Dequeue());
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             Output_CheckUpdateVersion("this");#>
+<#+         }#>
                 }
 <#+         conditions.Add("this.UnloadedElementsToUpdate.Count > 0"); #>
 <#+     } #>
@@ -2022,6 +2244,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void Invoke_<#=functionStep.CodeName#>(int phase)
             {
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+                int version = this.dataRootVersion;
+<#+         }#>
 <#+         foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {#>
 <#+             if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {#>
                 <#=param.AssignmentType#> <#=param.Name#>;
@@ -2035,10 +2260,16 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 <#=instanceStep.ValueType#> <#=KnownStrings.FunctionInstanceName#>;
                 if (!<#=instanceStep.TryGetValueCodeName#>(out <#=KnownStrings.FunctionInstanceName#>)<#=instanceStep.ValueType.IsNullable ? " || " + KnownStrings.FunctionInstanceName + " == null" : ""#>) { return; }
 <#+         }#>
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             Output_CheckUpdateVersion("this");#>
+<#+         }#>
                 <#=functionStep.ValueType#> result = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>;
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+             Output_CheckUpdateVersion("this");#>
+<#+         }#>
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, bindUniverse.NeedsStaticBindingsUpdate);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+         }#>
             }
 <#+     }#>
@@ -2047,9 +2278,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+ private void Output_Update_Independent_Steps(BindUniverse bindUniverse)#>
 <#+ {#>
 <#+     // Both independent root kinds must be restored before draining queued function bindings.#>
-<#+     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
+<#+     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+     if (bindUniverse.ElementRootStep != null) {#>
-<#+         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase");#>
+<#+         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase", bindUniverse.NeedsStaticBindingsUpdate);#>
 <#+     }#>
 <#+     if (bindUniverse.NeedsCompleteUpdate) {#>
                 this.CompleteUpdate(phase);

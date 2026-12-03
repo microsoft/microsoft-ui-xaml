@@ -16,6 +16,41 @@
     <UserControl.Resources>
 
         <ResourceDictionary>
+            <DataTemplate x:Key="NativeReentrantAliasTemplate" x:DataType="model:FakeSettings">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind Child.Name, Mode=OneWay}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantCollectionsTemplate" x:DataType="local:ListAndTemplateTests">
+                <StackPanel Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}">
+                    <TextBlock Text="{x:Bind AllFirstNames[0], Mode=OneWay}"
+                               AccessKey="{x:Bind local:MyInfo.BindingAccessKey}"
+                               AutomationProperties.AccessKey="{x:Bind local:MyInfo.BindingAccessKey}"/>
+                    <TextBlock Text="{x:Bind ReentrantMap['value'], Mode=OneWay}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantItemTemplate" x:DataType="model:FakeSettings">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind BoolSetting, Mode=OneWay}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantConverterTemplate" x:DataType="model:FakeSettings">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind BoolSetting, Mode=OneWay, Converter={StaticResource NativeReentrantConverter}}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantFunctionTemplate" x:DataType="model:FakeSettings">
+                <TextBlock Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Text="{x:Bind FormatSetting(BoolSetting), Mode=OneWay}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantTargetNullTemplate" x:DataType="local:MyItem">
+                <local:ListAndTemplateTests Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                                           ReentrantValue="{x:Bind Info, Mode=OneWay, TargetNullValue=400}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="NativeReentrantDeferredTemplate" x:DataType="local:MyItem">
+                <StackPanel Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}">
+                    <local:ListAndTemplateTests x:Name="deferredValue" x:DeferLoadStrategy="Lazy"
+                                               Tag="{x:Bind Description, Mode=TwoWay}"
+                                               ReentrantValue="{x:Bind Info, Mode=OneWay, TargetNullValue=400}"/>
+                </StackPanel>
+            </DataTemplate>
             <DataTemplate x:DataType="model:IEmployee" x:Key="FullNameTemplateInSameFile">
                 <Grid>
                     <TextBlock Text="{x:Bind Name}"/>
@@ -24,6 +59,18 @@
 
             <DataTemplate x:Key="StaticBindingTemplate" x:DataType="x:String">
                 <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="StaticNamedRootTemplate" x:DataType="x:String">
+                <StackPanel x:Name="templateRoot" Width="100">
+                    <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"/>
+                    <TextBlock Tag="{x:Bind templateRoot.Width, Mode=OneWay}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="StaticUntypedNamedRootTemplate">
+                <StackPanel x:Name="templateRoot" Width="100">
+                    <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"/>
+                    <TextBlock Tag="{x:Bind templateRoot.Width, Mode=OneWay}"/>
+                </StackPanel>
             </DataTemplate>
             <DataTemplate x:Key="StaticUntypedBindingTemplate">
                 <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"/>

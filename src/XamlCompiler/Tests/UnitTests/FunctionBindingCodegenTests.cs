@@ -59,14 +59,24 @@ namespace UnitTests
             string dataType,
             string itemBinding = null,
             string staticBinding = "dll:BindPathParserClass.GetTipOfTheDayStatic()",
-            int phase = 0)
+            int phase = 0,
+            string eventBinding = null,
+            bool unusedFieldWarningsAsErrors = false,
+            string targetAttributes = null,
+            bool wrapTarget = false)
         {
+            string targetType = eventBinding == null ? "TextBlock" : "Button";
+            string textProperty = eventBinding == null ? "Text" : "Content";
             string code = GenerateBindings(
                 "<ContentControl><ContentControl.ContentTemplate><DataTemplate " + dataType + ">" +
-                "<TextBlock " + (phase == 0 ? "" : "x:Phase='" + phase + "' ") +
-                (staticBinding == null ? "" : "Text='{x:Bind " + staticBinding + "}' ") +
-                (itemBinding == null ? "" : "Tag='{x:Bind " + itemBinding + "}'") +
-                "/></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                (wrapTarget ? "<StackPanel>" : "") +
+                "<" + targetType + " " + (phase == 0 ? "" : "x:Phase='" + phase + "' ") +
+                (staticBinding == null ? "" : textProperty + "='{x:Bind " + staticBinding + "}' ") +
+                (itemBinding == null ? "" : "Tag='{x:Bind " + itemBinding + "}' ") +
+                (eventBinding == null ? "" : "Click='{x:Bind " + eventBinding + "}'") +
+                (targetAttributes == null ? "" : " " + targetAttributes) +
+                "/>" + (wrapTarget ? "</StackPanel>" : "") +
+                "</DataTemplate></ContentControl.ContentTemplate></ContentControl>",
                 CodeGenLanguage.CSharp);
 
             // Isolate the emitted connector and setters so the tests execute compiler output
@@ -75,11 +85,17 @@ namespace UnitTests
                 .OfType<ClassDeclarationSyntax>().ToList();
             var bindings = classes.Single(type => type.Members.OfType<MethodDeclarationSyntax>()
                 .Any(method => method.Identifier.ValueText == "DataContextChangedHandler"));
-            var setters = classes.Single(type => type.Identifier.ValueText == "XamlBindingSetters");
-            var connection = bindings.Members.OfType<MethodDeclarationSyntax>()
+            var setters = classes.SingleOrDefault(type => type.Identifier.ValueText == "XamlBindingSetters");
+            var connections = bindings.Members.OfType<MethodDeclarationSyntax>()
                 .Single(method => method.Identifier.ValueText == "Connect")
-                .DescendantNodes().OfType<CaseSwitchLabelSyntax>().Single();
+                .DescendantNodes().OfType<CaseSwitchLabelSyntax>().ToList();
+            var connection = connections.Single(label =>
+                label.Parent.DescendantNodes().OfType<IdentifierNameSyntax>()
+                    .Any(name => name.Identifier.ValueText == targetType));
             int connectionId = (int)((LiteralExpressionSyntax)connection.Value).Token.Value;
+            int? rootConnectionId = wrapTarget
+                ? (int?)((LiteralExpressionSyntax)connections.Single(label => label != connection).Value).Token.Value
+                : null;
 
             // Execute the emitted binding class, including its setters and function dispatch.
             // Only the framework surface is substituted; no binding methods are rewritten.
@@ -93,10 +109,13 @@ namespace WinRT
 }
 namespace Microsoft.UI.Xaml
 {
+    public class RoutedEventArgs { }
+    public delegate void RoutedEventHandler(object sender, RoutedEventArgs args);
     public class DependencyProperty { }
     public delegate void DependencyPropertyChangedCallback(DependencyObject sender, DependencyProperty property);
     public class DependencyObject
     {
+        public string AutomationAccessKey { get; set; } = string.Empty;
         private readonly System.Collections.Generic.Dictionary<long, DependencyPropertyChangedCallback> callbacks =
             new System.Collections.Generic.Dictionary<long, DependencyPropertyChangedCallback>();
         private long nextToken;
@@ -117,7 +136,11 @@ namespace Microsoft.UI.Xaml
             }
         }
     }
-    public class FrameworkElement : DependencyObject
+    public class UIElement : DependencyObject
+    {
+        public string AccessKey { get; set; } = string.Empty;
+    }
+    public class FrameworkElement : UIElement
     {
         public static DependencyProperty TagProperty { get; } = new DependencyProperty();
         private object tag;
@@ -141,11 +164,29 @@ namespace Microsoft.UI.Xaml
         public object NewValue { get; set; }
     }
 }
+namespace Microsoft.UI.Xaml.Automation
+{
+    public static class AutomationProperties
+    {
+        public static string GetAccessKey(Microsoft.UI.Xaml.DependencyObject obj) { return obj.AutomationAccessKey; }
+        public static void SetAccessKey(Microsoft.UI.Xaml.DependencyObject obj, string value) { obj.AutomationAccessKey = value; }
+    }
+}
 namespace Microsoft.UI.Xaml.Controls
 {
     public class TextBlock : Microsoft.UI.Xaml.FrameworkElement
     {
         public string Text { get; set; } = string.Empty;
+    }
+    public class StackPanel : Microsoft.UI.Xaml.FrameworkElement { }
+    public class ContentControl : Microsoft.UI.Xaml.FrameworkElement
+    {
+        public object Content { get; set; }
+    }
+    public class Button : ContentControl
+    {
+        public event Microsoft.UI.Xaml.RoutedEventHandler Click;
+        public void RaiseClick() { Click?.Invoke(this, new Microsoft.UI.Xaml.RoutedEventArgs()); }
     }
     public class ContainerContentChangingEventArgs
     {
@@ -186,6 +227,54 @@ namespace LibManagedDll
             }
         }
     }
+    public struct EventBindingItem
+    {
+        public static int Calls;
+        public string Value { get; set; }
+        public Microsoft.UI.Xaml.RoutedEventHandler ClickHandler { get; set; }
+        public void OnClick()
+        {
+            if (Value == null) { throw new System.InvalidOperationException(""Missing event item.""); }
+            Calls++;
+        }
+        public void OnDelegateClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs args) { OnClick(); }
+    }
+    public class ReentrantBindingItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        private System.ComponentModel.PropertyChangedEventHandler handlers;
+        private string title;
+        private ReentrantBindingItem child;
+        public System.Action OnUnsubscribe { get; set; }
+        public ReentrantBindingItem Child
+        {
+            get { return child; }
+            set
+            {
+                child = value;
+                handlers?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Child)));
+            }
+        }
+        public string Title
+        {
+            get { return title; }
+            set
+            {
+                title = value;
+                handlers?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Title)));
+            }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged
+        {
+            add { handlers += value; }
+            remove
+            {
+                handlers -= value;
+                var callback = OnUnsubscribe;
+                OnUnsubscribe = null;
+                callback?.Invoke();
+            }
+        }
+    }
     public class BindPathParserClass
     {
         public static string StaticText = ""static text"";
@@ -196,12 +285,18 @@ namespace LibManagedDll
             set { StaticText = value; }
         }
         public static int StaticArgumentCalls;
+        public static System.Action OnFormat;
         public static string FormatTitleStatic(string value)
         {
             StaticArgumentCalls++;
+            var callback = OnFormat;
+            OnFormat = null;
+            callback?.Invoke();
             return ""Title: "" + value;
         }
         public static int StaticBindBackCalls;
+        public static int StaticEventCalls;
+        public static void OnClickStatic() { StaticEventCalls++; }
         public static void SetTextStatic(object value)
         {
             StaticBindBackCalls++;
@@ -209,7 +304,7 @@ namespace LibManagedDll
         }
         public string FormatTitle(string value) { return ""Title: "" + value; }
         public string StringProperty { get; set; }
-" + setters.ToFullString() + bindings.WithBaseList(null).ToFullString() + @"
+" + (setters == null ? "" : setters.ToFullString()) + bindings.WithBaseList(null).ToFullString() + @"
     }
 }";
             var references = new[]
@@ -218,18 +313,24 @@ namespace LibManagedDll
                 typeof(Enumerable).Assembly.Location,
                 typeof(System.CodeDom.Compiler.GeneratedCodeAttribute).Assembly.Location,
             }.Distinct().Select(path => MetadataReference.CreateFromFile(path));
+            var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
+            if (unusedFieldWarningsAsErrors)
+            {
+                options = options.WithSpecificDiagnosticOptions(
+                    new Dictionary<string, ReportDiagnostic> { { "CS0414", ReportDiagnostic.Error } });
+            }
             var compilation = CSharpCompilation.Create(
                 "TemplateBindings_" + Guid.NewGuid().ToString("N"),
                 new[] { CSharpSyntaxTree.ParseText(source) },
                 references,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+                options);
             using (var output = new MemoryStream())
             {
                 var result = compilation.Emit(output);
                 Assert.IsTrue(result.Success, "Generated template bindings did not compile:" +
                     Environment.NewLine + string.Join(Environment.NewLine,
                         result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
-                return new TemplateBindings(Assembly.Load(output.ToArray()), bindings.Identifier.ValueText, connectionId);
+                return new TemplateBindings(Assembly.Load(output.ToArray()), bindings.Identifier.ValueText, connectionId, targetType, rootConnectionId);
             }
         }
 
@@ -239,25 +340,39 @@ namespace LibManagedDll
             private readonly Type _bindingsType;
             private readonly object _bindings;
             private readonly object _target;
+            private readonly object _root;
             private readonly Type _eventArgsType;
 
-            public TemplateBindings(Assembly assembly, string bindingsName, int connectionId)
+            public TemplateBindings(Assembly assembly, string bindingsName, int connectionId, string targetType, int? rootConnectionId)
             {
                 _modelType = assembly.GetType("LibManagedDll.BindPathParserClass", true);
                 _bindingsType = _modelType.GetNestedType(bindingsName, BindingFlags.NonPublic);
                 _bindings = Activator.CreateInstance(_bindingsType, true);
-                _target = Activator.CreateInstance(assembly.GetType("Microsoft.UI.Xaml.Controls.TextBlock", true));
+                _target = Activator.CreateInstance(assembly.GetType("Microsoft.UI.Xaml.Controls." + targetType, true));
+                _root = rootConnectionId.HasValue
+                    ? Activator.CreateInstance(assembly.GetType("Microsoft.UI.Xaml.Controls.StackPanel", true))
+                    : _target;
                 _eventArgsType = assembly.GetType("Microsoft.UI.Xaml.DataContextChangedEventArgs", true);
                 // Match GetBindingConnector's setup order before delivering data-context changes.
                 _bindingsType.GetMethod("SetDataRoot").Invoke(_bindings, new object[] { null });
+                if (rootConnectionId.HasValue)
+                {
+                    _bindingsType.GetMethod("Connect").Invoke(_bindings, new[] { (object)rootConnectionId.Value, _root });
+                }
                 _bindingsType.GetMethod("Connect").Invoke(_bindings, new[] { (object)connectionId, _target });
             }
 
-            public string Text => (string)_target.GetType().GetProperty("Text").GetValue(_target);
+            public string Text => (string)(_target.GetType().GetProperty("Text") ??
+                _target.GetType().GetProperty("Content")).GetValue(_target);
             public object Tag => _target.GetType().GetProperty("Tag").GetValue(_target);
+            public string AccessKey => (string)_target.GetType().GetProperty("AccessKey").GetValue(_target);
+            public string AutomationAccessKey => (string)_target.GetType().GetProperty("AutomationAccessKey").GetValue(_target);
             public string StaticText => (string)_modelType.GetField("StaticText").GetValue(null);
             public int StaticArgumentCalls => (int)_modelType.GetField("StaticArgumentCalls").GetValue(null);
             public int StaticBindBackCalls => (int)_modelType.GetField("StaticBindBackCalls").GetValue(null);
+            public int StaticEventCalls => (int)_modelType.GetField("StaticEventCalls").GetValue(null);
+            public int ItemEventCalls => (int)_modelType.Assembly.GetType("LibManagedDll.EventBindingItem", true)
+                .GetField("Calls").GetValue(null);
 
             public void SetStaticText(string text)
             {
@@ -286,6 +401,51 @@ namespace LibManagedDll
                 return Activator.CreateInstance(_modelType.Assembly.GetType("LibManagedDll.ValueTypeBindingItem", true));
             }
 
+            public object CreateEventItem(string value)
+            {
+                Type type = _modelType.Assembly.GetType("LibManagedDll.EventBindingItem", true);
+                object item = Activator.CreateInstance(type);
+                type.GetProperty("Value").SetValue(item, value);
+                var handlerType = type.GetProperty("ClickHandler").PropertyType;
+                var handler = Delegate.CreateDelegate(handlerType, item, type.GetMethod("OnDelegateClick"));
+                type.GetProperty("ClickHandler").SetValue(item, handler);
+                return item;
+            }
+
+            public object CreateReentrantItem(string title, object child = null)
+            {
+                Type type = _modelType.Assembly.GetType("LibManagedDll.ReentrantBindingItem", true);
+                object item = Activator.CreateInstance(type);
+                type.GetProperty("Title").SetValue(item, title);
+                type.GetProperty("Child").SetValue(item, child);
+                return item;
+            }
+
+            public void SetUnsubscribeCallback(object item, Action callback)
+            {
+                item.GetType().GetProperty("OnUnsubscribe").SetValue(item, callback);
+            }
+
+            public void SetTitle(object item, string title)
+            {
+                item.GetType().GetProperty("Title").SetValue(item, title);
+            }
+
+            public void SetChild(object item, object child)
+            {
+                item.GetType().GetProperty("Child").SetValue(item, child);
+            }
+
+            public void SetFormatCallback(Action callback)
+            {
+                _modelType.GetField("OnFormat").SetValue(null, callback);
+            }
+
+            public void RaiseClick()
+            {
+                _target.GetType().GetMethod("RaiseClick").Invoke(_target, null);
+            }
+
             public int ReceiverAccesses => (int)_modelType.Assembly
                 .GetType("LibManagedDll.ValueTypeBindingItem", true).GetField("ReceiverAccesses").GetValue(null);
 
@@ -300,7 +460,7 @@ namespace LibManagedDll
                 // The substitute framework has no inheritance engine; deliver its notification explicitly.
                 object args = Activator.CreateInstance(_eventArgsType);
                 _eventArgsType.GetProperty("NewValue").SetValue(args, value);
-                _bindingsType.GetMethod("DataContextChangedHandler").Invoke(_bindings, new[] { _target, args });
+                _bindingsType.GetMethod("DataContextChangedHandler").Invoke(_bindings, new[] { _root, args });
             }
 
             public int ProcessBindings(object item, int phase)
@@ -332,6 +492,232 @@ namespace LibManagedDll
 
             Assert.AreEqual("static text", bindings.Text,
                 "A static function binding must run even when the template has no data item.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticUntypedTemplateCompilesWithUnusedFieldWarningsAsErrors()
+        {
+            foreach (int phase in new[] { 0, 1 })
+            {
+                CreateTemplateBindings("", phase: phase, unusedFieldWarningsAsErrors: true);
+            }
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticFunctionAllowsSameNameInstanceAndAttachedTargets()
+        {
+            AssertSameNameInstanceAndAttachedTargets("dll:BindPathParserClass.GetTipOfTheDayStatic()");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticPropertyAllowsSameNameInstanceAndAttachedTargets()
+        {
+            AssertSameNameInstanceAndAttachedTargets("dll:BindPathParserClass.StringPropertyStatic");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticFunctionAllowsSameNameInstanceAndAttachedTargetsOnChild()
+        {
+            AssertSameNameInstanceAndAttachedTargets("dll:BindPathParserClass.GetTipOfTheDayStatic()", wrapTarget: true);
+        }
+
+        private void AssertSameNameInstanceAndAttachedTargets(string source, bool wrapTarget = false)
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:BindPathParserClass'",
+                targetAttributes: "AccessKey='{x:Bind " + source +
+                    "}' AutomationProperties.AccessKey='{x:Bind " + source + "}'",
+                wrapTarget: wrapTarget);
+            bindings.ChangeDataContext(bindings.CreateItem("item"));
+
+            Assert.AreEqual("static text", bindings.AccessKey);
+            Assert.AreEqual("static text", bindings.AutomationAccessKey);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantNullRootKeepsNewestTransition()
+        {
+            AssertReentrantDataRoot(true);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantReplacementKeepsNewestTransition()
+        {
+            AssertReentrantDataRoot(false);
+        }
+
+        private void AssertReentrantDataRoot(bool clearItem)
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'",
+                "dll:BindPathParserClass.FormatTitleStatic(Title), Mode=OneWay");
+            object first = bindings.CreateReentrantItem("first");
+            object replacement = bindings.CreateReentrantItem("replacement");
+            bindings.ChangeDataContext(first);
+            bindings.SetUnsubscribeCallback(first, () => bindings.ChangeDataContext(replacement));
+            bindings.ChangeDataContext(clearItem ? null : bindings.CreateReentrantItem("superseded"));
+            bindings.SetTitle(replacement, "updated");
+            Assert.AreEqual("Title: updated", bindings.Tag,
+                "The older transition must not clear or replace an item installed while listeners are released.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantNullSupersedesIncomingItem()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'",
+                "dll:BindPathParserClass.FormatTitleStatic(Title), Mode=OneWay");
+            object first = bindings.CreateReentrantItem("first");
+            bindings.ChangeDataContext(first);
+            bindings.SetUnsubscribeCallback(first, () => bindings.ChangeDataContext(null));
+            bindings.ChangeDataContext(bindings.CreateReentrantItem("superseded"));
+            Assert.AreEqual("Title: first", bindings.Tag,
+                "An item superseded by a newer null transition must not be initialized.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantComponentKeepsNewestTransition()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'",
+                "dll:BindPathParserClass.FormatTitleStatic(Title), Mode=OneWay");
+            object first = bindings.CreateReentrantItem("first");
+            object replacement = bindings.CreateReentrantItem("replacement");
+            bindings.ChangeDataContext(first);
+            bindings.SetUnsubscribeCallback(first, () => bindings.ChangeDataContext(replacement));
+            bindings.ProcessBindings(bindings.CreateReentrantItem("superseded"), 0);
+            bindings.SetTitle(replacement, "updated");
+            Assert.AreEqual("Title: updated", bindings.Tag,
+                "A superseded component transition must not dispatch its older item after cleanup.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantChildCleanupPreservesReplacementListeners()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'", "Child.Title, Mode=OneWay");
+            object oldChild = bindings.CreateReentrantItem("old child");
+            object replacementChild = bindings.CreateReentrantItem("replacement child");
+            object replacement = bindings.CreateReentrantItem("replacement", replacementChild);
+            bindings.ChangeDataContext(bindings.CreateReentrantItem("first", oldChild));
+            bindings.SetUnsubscribeCallback(oldChild, () => bindings.ChangeDataContext(replacement));
+            bindings.ChangeDataContext(null);
+            bindings.SetTitle(replacementChild, "updated child");
+            Assert.AreEqual("updated child", bindings.Tag);
+            object newestChild = bindings.CreateReentrantItem("newest child");
+            bindings.ChangeDataContext(bindings.CreateReentrantItem("newest", newestChild));
+            bindings.SetTitle(replacementChild, "stale child");
+            Assert.AreEqual("newest child", bindings.Tag,
+                "Interrupted cleanup must not lose the cache needed to detach a replacement listener later.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantForwardRootUpdateKeepsNewestItemValue()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'", "Title, Mode=OneWay");
+            object replacement = bindings.CreateReentrantItem("replacement");
+            object incoming = bindings.CreateReentrantItem("superseded");
+            bindings.SetUnsubscribeCallback(incoming, () => bindings.ChangeDataContext(replacement));
+            bindings.ChangeDataContext(incoming);
+            Assert.AreEqual("replacement", bindings.Tag,
+                "A superseded forward traversal must not overwrite a newer item's target value.");
+            bindings.SetTitle(replacement, "updated");
+            Assert.AreEqual("updated", bindings.Tag);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantForwardChildUpdateKeepsNewestItemValue()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'", "Child.Title, Mode=OneWay");
+            object oldChild = bindings.CreateReentrantItem("old child");
+            object first = bindings.CreateReentrantItem("first", oldChild);
+            object replacementChild = bindings.CreateReentrantItem("replacement child");
+            object replacement = bindings.CreateReentrantItem("replacement", replacementChild);
+            bindings.ChangeDataContext(first);
+            bindings.SetUnsubscribeCallback(oldChild, () => bindings.ChangeDataContext(replacement));
+            bindings.SetChild(first, bindings.CreateReentrantItem("superseded child"));
+            Assert.AreEqual("replacement child", bindings.Tag,
+                "A superseded child traversal must not overwrite a newer item's target value.");
+            bindings.SetTitle(replacementChild, "updated child");
+            Assert.AreEqual("updated child", bindings.Tag);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ReentrantForwardFunctionKeepsNewestItemValue()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:ReentrantBindingItem'",
+                "dll:BindPathParserClass.FormatTitleStatic(Title), Mode=OneWay");
+            object first = bindings.CreateReentrantItem("first");
+            object replacement = bindings.CreateReentrantItem("replacement");
+            bindings.ChangeDataContext(first);
+            bindings.SetUnsubscribeCallback(first, () => bindings.ChangeDataContext(replacement));
+            bindings.SetFormatCallback(() => bindings.ChangeDataContext(null));
+            bindings.SetTitle(first, "superseded");
+            Assert.AreEqual("Title: replacement", bindings.Tag,
+                "A deferred function must not publish an old result after cleanup installs a newer item.");
+            bindings.SetTitle(replacement, "updated");
+            Assert.AreEqual("Title: updated", bindings.Tag);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ClearedStructItemDoesNotInvokeEventMethod()
+        {
+            AssertClearedStructEvent("OnClick");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ClearedStructItemDoesNotInvokeEventDelegate()
+        {
+            AssertClearedStructEvent("ClickHandler");
+        }
+
+        private void AssertClearedStructEvent(string eventBinding)
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:EventBindingItem'", eventBinding: eventBinding);
+            bindings.ChangeDataContext(bindings.CreateEventItem("first"));
+            bindings.RaiseClick();
+            Assert.AreEqual(1, bindings.ItemEventCalls);
+            bindings.ChangeDataContext(null);
+            bindings.RaiseClick();
+            Assert.AreEqual(1, bindings.ItemEventCalls);
+            bindings.ChangeDataContext(bindings.CreateEventItem("replacement"));
+            bindings.RaiseClick();
+            Assert.AreEqual(2, bindings.ItemEventCalls);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_IndependentStaticEventRemainsActiveWithoutItem()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:EventBindingItem'",
+                eventBinding: "dll:BindPathParserClass.OnClickStatic");
+            bindings.ChangeDataContext(bindings.CreateEventItem("first"));
+            bindings.RaiseClick();
+            bindings.ChangeDataContext(null);
+            bindings.RaiseClick();
+            Assert.AreEqual(2, bindings.StaticEventCalls);
+        }
+
+        [TestMethod]
+        public void FunctionBinding_ItemEventWithoutStaticBindingKeepsLegacyLifetime()
+        {
+            var bindings = CreateTemplateBindings("x:DataType='dll:EventBindingItem'",
+                staticBinding: null, eventBinding: "OnClick");
+            bindings.ChangeDataContext(bindings.CreateEventItem("first"));
+            bindings.RaiseClick();
+            bindings.ChangeDataContext(null);
+            bindings.RaiseClick();
+            Assert.AreEqual(2, bindings.ItemEventCalls,
+                "Ordinary templates must retain their existing event lifetime.");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_NamedEventDoesNotRequireTemplateItem()
+        {
+            string code = GenerateBindings(
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:EventBindingItem'>" +
+                "<StackPanel><dll:NamedElementForPathing x:Name='source'/>" +
+                "<Button Content='{x:Bind dll:BindPathParserClass.GetTipOfTheDayStatic()}' Click='{x:Bind source.OnClick}'/>" +
+                "</StackPanel></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                CodeGenLanguage.CSharp);
+            var handler = Regex.Match(code, @"private void obj\d+ClickHandler\([^)]*\)\s*\{(?<body>[\s\S]*?)\r?\n            \}");
+            Assert.IsTrue(handler.Success, "The named-element event callback was not generated.");
+            Assert.IsFalse(handler.Groups["body"].Value.Contains("hasDataRoot"),
+                "A named source's event must remain independent of the template item.");
         }
 
         [TestMethod]
@@ -384,8 +770,8 @@ namespace LibManagedDll
                     // Checking the component method catches accidentally applying the no-item
                     // specialization to a typed root, item argument, or reverse-only receiver.
                     AssertGenerated(code, language == CodeGenLanguage.CSharp
-                        ? @"this\.Update_\((?:\([^)]+\)item|(?:global::)?WinRT\.CastExtensions\.As<[^>]+>\(item\)), 1 << phase\);"
-                        : @"Update_\(::winrt::unbox_value<[^>]+>\(item\)\s*, 1 << phase\);");
+                        ? @"this\.Update_\((?:\([^)]+\)item|(?:global::)?WinRT\.CastExtensions\.As<[^>]+>\(item\)), 1 << phase, version\);"
+                        : @"Update_\(::winrt::unbox_value<[^>]+>\(item\)\s*, 1 << phase, version\);");
                 }
             }
         }
@@ -653,12 +1039,59 @@ namespace LibManagedDll
         }
 
         [TestMethod]
+        public void FunctionBinding_StaticTemplateResolvesNamedRoot_CppWinRT()
+        {
+            AssertStaticTemplateNamedRootReferenceCppWinRT("x:DataType='x:String'");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticUntypedTemplateResolvesNamedRoot_CppWinRT()
+        {
+            AssertStaticTemplateNamedRootReferenceCppWinRT("");
+        }
+
+        private void AssertStaticTemplateNamedRootReferenceCppWinRT(string dataType)
+        {
+            string code = GenerateBindings(
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate " + dataType + ">" +
+                "<StackPanel x:Name='templateRoot' Width='100'>" +
+                "<TextBlock Text='{x:Bind dll:BindPathParserClass.GetTipOfTheDayStatic()}'/>" +
+                "<TextBlock Tag='{x:Bind templateRoot.Width, Mode=OneWay}'/>" +
+                "</StackPanel></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                CodeGenLanguage.CppWinRT);
+
+            var rootField = Regex.Match(code, @"::winrt::weak_ref<[^>]*StackPanel>\s+(?<field>obj\d+);");
+            Assert.IsTrue(rootField.Success, "The template visual root must retain weak storage.");
+            string fieldName = rootField.Groups["field"].Value;
+            AssertGenerated(code, @"\bUpdate_templateRoot\(this->" + fieldName + @"\.get\(\), phase, version\);");
+            Assert.IsFalse(Regex.IsMatch(code, @"\bUpdate_templateRoot\(" + fieldName + @"\s*,"),
+                "A named-root updater must receive the control, not its weak-reference holder.");
+            AssertGenerated(code, @"::winrt::weak_ref<[^>]*DependencyObject>\s+cacheDPC_templateRoot_Width;");
+            AssertGenerated(code, @"sender == cacheDPC_templateRoot_Width\.get\(\)");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_StaticTemplateUsesWeakNamedRootPropertyListener_CppWinRT()
+        {
+            string code = GenerateBindings(
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='x:String'>" +
+                "<dll:LoadableTemplateControl x:Name='templateRoot' " +
+                "Tag='{x:Bind dll:BindPathParserClass.GetTipOfTheDayStatic()}' " +
+                "IsEnabled='{x:Bind templateRoot.IsVisible, Mode=OneWay}'/>" +
+                "</DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                CodeGenLanguage.CppWinRT);
+
+            AssertGenerated(code, @"::winrt::weak_ref<[^>]*INotifyPropertyChanged>\s+cachePC_templateRoot;");
+            AssertGenerated(code, @"if \(cachePC_templateRoot\.get\(\) && cachePC_templateRoot\.get\(\) == sender\)");
+        }
+
+        [TestMethod]
         public void FunctionBinding_FullTemplateRebindRestoresDeferredNamedSource_CppWinRT()
         {
             string code = GenerateDeferredNamedSourceTemplateBindingsCppWinRT();
 
             var updater = Regex.Match(code,
-                @"void Update_\(::winrt::LibManagedDll::BindPathParserClass obj, int32_t phase\)\s*\{(?<body>[\s\S]*?)\r?\n        \}");
+                @"void Update_\(::winrt::LibManagedDll::BindPathParserClass obj, int32_t phase, std::uint64_t version\)\s*\{(?<body>[\s\S]*?)\r?\n        \}");
             Assert.IsTrue(updater.Success, "The full-root updater was not generated.");
             AssertGenerated(updater.Groups["body"].Value, @"\bUpdate_source\(");
         }

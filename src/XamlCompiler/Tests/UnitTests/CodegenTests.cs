@@ -465,6 +465,103 @@ namespace UnitTests
             RunStaticTemplateBindingTests("BindTestbedCppWinRT", "BindTestbedCppWinRTIncremental", "BindTestbed.exe");
         }
 
+        [TestMethod]
+        public void Runtime_CSharpReentrantDataContext()
+        {
+            RunCSharpFeedbackTests("--test-csharp-reentrancy", "Reentrant DataContext bindings passed.");
+        }
+
+        [TestMethod]
+        public void Runtime_CSharpClearedStructEventMethod()
+        {
+            RunCSharpFeedbackTests("--test-csharp-struct-method", "Cleared struct event bindings passed.");
+        }
+
+        [TestMethod]
+        public void Runtime_CSharpClearedStructEventDelegate()
+        {
+            RunCSharpFeedbackTests("--test-csharp-struct-delegate", "Cleared struct event bindings passed.");
+        }
+
+        [TestMethod]
+        public void Runtime_CSharpDeferredTwoWayConnectionSetup()
+        {
+            RunCSharpFeedbackTests("--test-csharp-deferred-twoway", "Deferred TwoWay connection setup passed.");
+        }
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Cleanup_Normal() => RunCppReentrancyTests("cleanup", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Converter_Normal() => RunCppReentrancyTests("converter", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Function_Normal() => RunCppReentrancyTests("function", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_TargetNull_Normal() => RunCppReentrancyTests("targetnull", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Deferred_Normal() => RunCppReentrancyTests("deferred", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Component_Normal() => RunCppReentrancyTests("component", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Subscribe_Normal() => RunCppReentrancyTests("subscribe", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Collections_Normal() => RunCppReentrancyTests("collections", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Alias_Normal() => RunCppReentrancyTests("alias", false);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Cleanup_Incremental() => RunCppReentrancyTests("cleanup", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Converter_Incremental() => RunCppReentrancyTests("converter", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Function_Incremental() => RunCppReentrancyTests("function", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_TargetNull_Incremental() => RunCppReentrancyTests("targetnull", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Deferred_Incremental() => RunCppReentrancyTests("deferred", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Component_Incremental() => RunCppReentrancyTests("component", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Subscribe_Incremental() => RunCppReentrancyTests("subscribe", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Collections_Incremental() => RunCppReentrancyTests("collections", true);
+
+        [TestMethod]
+        public void Runtime_CppReentrancy_Alias_Incremental() => RunCppReentrancyTests("alias", true);
+
+        private static void RunCppReentrancyTests(string scenario, bool incremental)
+        {
+            string project = incremental ? "BindTestbedCppWinRTIncremental" : "BindTestbedCppWinRT";
+            string executable = Path.Combine(CodegenRoot.Value,
+                @"CompilerTests\Features\CompiledBinding\BindTestbedCppWinRT", project, "BindTestbed.exe");
+            string output = RunRegressionApplication(executable, "--test-native-reentrancy-" + scenario, project);
+            Console.WriteLine(output);
+            StringAssert.Contains(output, "Native reentrancy tests passed.");
+        }
+
+        private static void RunCSharpFeedbackTests(string argument, string marker)
+        {
+            string executable = Path.Combine(CodegenRoot.Value,
+                @"CompilerTests\Features\CompiledBinding\BindTestbedCS\BindTestbedCS", "BindTestbedCS.exe");
+            string output = RunRegressionApplication(executable, argument, "BindTestbedCS");
+            Console.WriteLine(output);
+            StringAssert.Contains(output, marker);
+        }
+
         private static void RunStaticTemplateBindingTests(string sourceProject, string projectName, string executableName)
         {
             string executable = Path.Combine(CodegenRoot.Value,
@@ -479,6 +576,7 @@ namespace UnitTests
             if (sourceProject == "BindTestbedCppWinRT")
             {
                 StringAssert.Contains(output, "Unaffected template behavior passed.");
+                StringAssert.Contains(output, "Named template root lifetimes passed.");
             }
             StringAssert.Contains(output, "ProcessBindings and recycling passed.");
             StringAssert.Contains(output, "Static template binding tests passed.");

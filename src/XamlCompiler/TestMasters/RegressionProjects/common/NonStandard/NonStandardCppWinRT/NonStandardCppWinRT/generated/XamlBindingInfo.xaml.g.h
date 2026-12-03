@@ -9,6 +9,8 @@
 #pragma once
 
 #include <unknwn.h>
+#include <cstdint>
+#include <optional>
 
 // Undefine GetCurrentTime macro to prevent
 // conflict with Storyboard::GetCurrentTime
@@ -44,6 +46,17 @@ namespace winrt::NonStandardCppWinRT::implementation
         virtual void Update() = 0;
         virtual void UpdateStaticBindings() = 0;
         virtual bool SetDataRoot(IInspectable const& data) = 0;
+        virtual void DataContextChanged(IInspectable const& data)
+        {
+            if (SetDataRoot(data))
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
         virtual void StopTracking() = 0;
         virtual void Connect(int connectionId, IInspectable const& target) = 0;
         virtual void Recycle() = 0;

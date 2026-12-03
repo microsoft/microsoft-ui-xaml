@@ -38,6 +38,9 @@ namespace BindTestbedModel
         }
 
         private bool boolSetting;
+        public FakeSettings Child => this;
+        public string Name => "item";
+
         public bool BoolSetting
         {
             get { return boolSetting; }

@@ -127,6 +127,17 @@ recycling, plus item-independent static and named-element reverse writes.
 The C# function cases use the object-valued `Tag` target; the native function
 cases use string-valued `Text` targets with the same item/independent binding
 split and callback timing.
+`Runtime_CppReentrancy_*` additionally runs the normal and incremental native
+applications with reentrant listener accessors, converters, function calls, and
+`TargetNullValue` factories. The newest DataContext transition must retain its
+values and listeners. Deferred connections must still complete their required
+TwoWay setup after cancelling stale publication. Self-aliasing observable paths
+also check nested subscriptions without a DataContext change, token release on
+recycling and destruction, and notifications after template destruction.
+Native vector/map notification and
+recycle/reconnect cases preserve existing behavior and exercise same-name
+instance and attached targets. Run these cases with
+`runtests.cmd /Tests:Runtime_CppReentrancy_`.
 The native applications host the managed model through app-local `WinRT.Host.dll`
 and require an installed .NET 8 runtime compatible with its runtimeconfig. The
 launcher removes build-SDK `DOTNET_ROOT` overrides from the child process so they

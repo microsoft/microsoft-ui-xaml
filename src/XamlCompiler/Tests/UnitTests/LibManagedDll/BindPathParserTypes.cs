@@ -25,11 +25,35 @@ namespace LibManagedDll
         public AnotherClassForPathing Receiver { get; }
     }
 
+    public struct EventBindingItem
+    {
+        public string Value { get; set; }
+        public RoutedEventHandler ClickHandler { get; set; }
+        public void OnClick() { }
+    }
+
+    public class ReentrantBindingItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string title;
+        public string Title
+        {
+            get { return title; }
+            set
+            {
+                title = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Title)));
+            }
+        }
+        public ReentrantBindingItem Child { get; set; }
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+    }
+
     public class NamedElementForPathing : FrameworkElement
     {
         public string Value { get; set; }
 
         public string Format(string value) { return String.Format("Format: {0}", value); }
+        public void OnClick() { }
     }
 
     public class BindPathParserClass
@@ -68,6 +92,7 @@ namespace LibManagedDll
         public static string FormatTitleStatic(string value) { return String.Format("Title: {0}", value); }
         public static string FormatObjectStatic(object value) { return String.Format("Value: {0}", value); }
         public static void SetTextStatic(object value) { }
+        public static void OnClickStatic() { }
         public string FormatTitleAndLevel(string title, double level, bool isManager)
         {
             string titleString = title ?? "null_title";

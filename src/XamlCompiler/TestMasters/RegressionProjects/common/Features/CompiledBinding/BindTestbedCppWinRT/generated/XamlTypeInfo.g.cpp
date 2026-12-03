@@ -129,6 +129,7 @@ using TypeKind = ::winrt::Windows::UI::Xaml::Interop::TypeKind;
         static_assert( is_type_complete_v<::winrt::BindTestbedModel::NullablePropertiesButton>, "Please #include the implementation header for '::winrt::BindTestbedModel::NullablePropertiesButton' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::BindTestbedModel::BoolToVisibilityConverter>, "Please #include the implementation header for '::winrt::BindTestbedModel::BoolToVisibilityConverter' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>>, "Please #include the implementation header for '::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>' in your precompiled header 'pch.h'." );
+        static_assert( is_type_complete_v<::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring>>, "Please #include the implementation header for '::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring>' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::BindTestbed::NamedRootsPage::NamedPageRootWithCompiledBindingUserChild>, "Please #include the implementation header for '::winrt::BindTestbed::NamedRootsPage::NamedPageRootWithCompiledBindingUserChild' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::BindTestbedModel::IEmployee>>, "Please #include the implementation header for '::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::BindTestbedModel::IEmployee>' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Windows::Foundation::Collections::IVector<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>>, "Please #include the implementation header for '::winrt::Windows::Foundation::Collections::IVector<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>' in your precompiled header 'pch.h'." );
@@ -407,9 +408,21 @@ template <typename T>
 }
 
 template <typename T>
+::winrt::Windows::Foundation::IInspectable GetReferenceTypeMember_ReentrantValue(::winrt::Windows::Foundation::IInspectable const& instance)
+{
+    return ::winrt::box_value(instance.as<T>().ReentrantValue());
+}
+
+template <typename T>
 ::winrt::Windows::Foundation::IInspectable GetReferenceTypeMember_SomeButtonContent(::winrt::Windows::Foundation::IInspectable const& instance)
 {
     return ::winrt::box_value(instance.as<T>().SomeButtonContent());
+}
+
+template <typename T>
+::winrt::Windows::Foundation::IInspectable GetReferenceTypeMember_ReentrantMap(::winrt::Windows::Foundation::IInspectable const& instance)
+{
+    return ::winrt::box_value(instance.as<T>().ReentrantMap());
 }
 
 template <typename T>
@@ -833,11 +846,27 @@ void SetReferenceTypeMember_IsVisibleNullable(
 }
 
 template<typename TDeclaringType, typename TValue>
+void SetReferenceTypeMember_ReentrantValue(
+    ::winrt::Windows::Foundation::IInspectable const& instance, 
+    ::winrt::Windows::Foundation::IInspectable const& value)
+{
+    instance.as<TDeclaringType>().ReentrantValue(value.as<TValue>());
+}
+
+template<typename TDeclaringType, typename TValue>
 void SetReferenceTypeMember_SomeButtonContent(
     ::winrt::Windows::Foundation::IInspectable const& instance, 
     ::winrt::Windows::Foundation::IInspectable const& value)
 {
     instance.as<TDeclaringType>().SomeButtonContent(value.as<TValue>());
+}
+
+template<typename TDeclaringType, typename TValue>
+void SetReferenceTypeMember_ReentrantMap(
+    ::winrt::Windows::Foundation::IInspectable const& instance, 
+    ::winrt::Windows::Foundation::IInspectable const& value)
+{
+    instance.as<TDeclaringType>().ReentrantMap(value.as<TValue>());
 }
 
 template<typename TDeclaringType, typename TValue>
@@ -1110,6 +1139,7 @@ struct TypeInfo
 
 XamlUserType::CreateFromStringFn CreateFromStringMethods[] =
 {
+    [](::winrt::hstring const& value) -> ::winrt::Windows::Foundation::IInspectable { return ::winrt::box_value(::winrt::BindTestbed::MyInfo::Parse(value)); },
     [](::winrt::hstring const& value) -> ::winrt::Windows::Foundation::IInspectable { return ::winrt::box_value(::winrt::BindTestbedModel::Diameter::MakeNewDiameter(value)); },
 };
 
@@ -1179,444 +1209,458 @@ const TypeInfo TypeInfos[] =
     TypeInfo_Flags_None,
     -1,
     //   9
+    L"BindTestbed.MyInfo", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    1, // Object
+    0, 0, 0, TypeKind::Custom,
+    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
+    -1,
+    //  10
     L"BindTestbed.MainPage", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::MainPage>, nullptr, nullptr, nullptr,
-    33, // Microsoft.UI.Xaml.Controls.Page
+    34, // Microsoft.UI.Xaml.Controls.Page
     0, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  10
+    //  11
     L"BindTestbed.Templates", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::Templates>, nullptr, &DictionaryAdd<::winrt::BindTestbed::Templates, ::winrt::Windows::Foundation::IInspectable, ::winrt::Windows::Foundation::IInspectable>, nullptr,
-    51, // Microsoft.UI.Xaml.ResourceDictionary
+    52, // Microsoft.UI.Xaml.ResourceDictionary
     1, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  11
+    //  12
     L"BindTestbed.MainModel", L"",
     nullptr, nullptr, nullptr, nullptr,
     1, // Object
     2, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  12
+    //  13
     L"BindTestbed.BasicTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::BasicTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     2, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  13
+    //  14
     L"BindTestbed.EventTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::EventTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     7, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  14
+    //  15
     L"BindTestbed.TestsPage2", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::TestsPage2>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     9, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  15
+    //  16
     L"BindTestbed.TwoWayTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::TwoWayTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     26, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  16
+    //  17
     L"BindTestbedModel.Circle", L"",
     &ActivateType<::winrt::BindTestbedModel::Circle>, nullptr, nullptr, nullptr,
-    44, // Microsoft.UI.Xaml.FrameworkElement
+    45, // Microsoft.UI.Xaml.FrameworkElement
     32, 0, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  17
+    //  18
     L"BindTestbedModel.DOModel", L"",
     nullptr, nullptr, nullptr, nullptr,
-    41, // Microsoft.UI.Xaml.DependencyObject
+    42, // Microsoft.UI.Xaml.DependencyObject
     34, 0, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  18
+    //  19
     L"BindTestbed.CastingModel", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::CastingModel>, nullptr, nullptr, nullptr,
     1, // Object
     34, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  19
+    //  20
     L"BindTestbed.CastingTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::CastingTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     43, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  20
+    //  21
     L"BindTestbed.PhasingTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::PhasingTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     44, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  21
+    //  22
     L"BindTestbed.FunctionTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::FunctionTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     45, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  22
+    //  23
     L"BindTestbedModel.IManager", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
     47, 0, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  23
+    //  24
     L"BindTestbed.NullableTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::NullableTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     47, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  24
+    //  25
     L"BindTestbedModel.Diameter", L"",
     nullptr, nullptr, nullptr, nullptr,
-    44, // Microsoft.UI.Xaml.FrameworkElement
-    49, 0, 0, TypeKind::Metadata,
-    TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
-    -1,
-    //  25
-    L"BindTestbedModel.DataModel", L"",
-    nullptr, nullptr, nullptr, nullptr,
-    41, // Microsoft.UI.Xaml.DependencyObject
-    49, 0, -1, TypeKind::Metadata,
+    45, // Microsoft.UI.Xaml.FrameworkElement
+    49, 0, 1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
     //  26
+    L"BindTestbedModel.DataModel", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    42, // Microsoft.UI.Xaml.DependencyObject
+    49, 0, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
+    -1,
+    //  27
     L"BindTestbedModel.IEmployee", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
     49, 0, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  27
+    //  28
     L"BindTestbed.MyUserControl1", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::MyUserControl1>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     60, 0, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  28
+    //  29
     L"BindTestbedModel.TShirtSize", L"",
     nullptr, nullptr, nullptr, &FromStringConverter<::winrt::BindTestbedModel::TShirtSize>,
     6, // System.Enum
     61, 0, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  29
+    //  30
     L"BindTestbed.DetectLeaksPage", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::DetectLeaksPage>, nullptr, nullptr, nullptr,
-    33, // Microsoft.UI.Xaml.Controls.Page
-    61, 5, -1, TypeKind::Custom,
-    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
-    -1,
-    //  30
-    L"BindTestbed.xPropertiesTest", L"",
-    &ActivateLocalType<::winrt::BindTestbed::implementation::xPropertiesTest>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    34, // Microsoft.UI.Xaml.Controls.Page
     61, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
     //  31
+    L"BindTestbed.xPropertiesTest", L"",
+    &ActivateLocalType<::winrt::BindTestbed::implementation::xPropertiesTest>, nullptr, nullptr, nullptr,
+    57, // Microsoft.UI.Xaml.Controls.UserControl
+    61, 5, -1, TypeKind::Custom,
+    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    -1,
+    //  32
     L"Microsoft.UI.Xaml.Visibility", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
     63, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
-    //  32
+    //  33
     L"BindTestbed.DisableXBindTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::DisableXBindTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     63, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  33
+    //  34
     L"Microsoft.UI.Xaml.Controls.Page", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
     65, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
-    //  34
+    //  35
     L"BindTestbedModel.DataErrorModel", L"",
     nullptr, nullptr, nullptr, nullptr,
     1, // Object
     65, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  35
+    //  36
     L"BindTestbed.LonelyStaticBinding", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::LonelyStaticBinding>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     65, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  36
+    //  37
     L"Microsoft.UI.Xaml.Controls.Grid", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
     66, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
-    //  37
+    //  38
     L"BindTestbed.ListAndTemplateTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::ListAndTemplateTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
+    57, // Microsoft.UI.Xaml.Controls.UserControl
     66, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  38
+    //  39
     L"BindTestbedModel.DODataErrorModel", L"",
     nullptr, nullptr, nullptr, nullptr,
-    41, // Microsoft.UI.Xaml.DependencyObject
-    73, 5, -1, TypeKind::Metadata,
+    42, // Microsoft.UI.Xaml.DependencyObject
+    75, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  39
+    //  40
     L"Microsoft.UI.Xaml.Controls.Slider", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    73, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
-    -1,
-    //  40
-    L"Microsoft.UI.Xaml.Controls.Button", L"",
-    nullptr, nullptr, nullptr, nullptr,
-    -1,
-    73, 5, -1, TypeKind::Metadata,
+    75, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  41
-    L"Microsoft.UI.Xaml.DependencyObject", L"",
+    L"Microsoft.UI.Xaml.Controls.Button", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    73, 5, -1, TypeKind::Metadata,
+    75, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  42
-    L"BindTestbedModel.EmployeeTextBlock", L"",
-    &ActivateType<::winrt::BindTestbedModel::EmployeeTextBlock>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
-    73, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_None,
+    L"Microsoft.UI.Xaml.DependencyObject", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    -1,
+    75, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  43
+    L"BindTestbedModel.EmployeeTextBlock", L"",
+    &ActivateType<::winrt::BindTestbedModel::EmployeeTextBlock>, nullptr, nullptr, nullptr,
+    57, // Microsoft.UI.Xaml.Controls.UserControl
+    75, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_None,
+    -1,
+    //  44
     L"Microsoft.UI.Xaml.Controls.TextBox", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    74, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
-    -1,
-    //  44
-    L"Microsoft.UI.Xaml.FrameworkElement", L"",
-    nullptr, nullptr, nullptr, nullptr,
-    -1,
-    74, 5, -1, TypeKind::Metadata,
+    76, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  45
-    L"BindTestbed.subfolder.SubDictionary", L"",
-    &ActivateLocalType<::winrt::BindTestbed::subfolder::implementation::SubDictionary>, nullptr, &DictionaryAdd<::winrt::BindTestbed::subfolder::SubDictionary, ::winrt::Windows::Foundation::IInspectable, ::winrt::Windows::Foundation::IInspectable>, nullptr,
-    51, // Microsoft.UI.Xaml.ResourceDictionary
-    74, 5, -1, TypeKind::Custom,
-    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    L"Microsoft.UI.Xaml.FrameworkElement", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    -1,
+    76, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  46
     L"Microsoft.UI.Xaml.Controls.ListView", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    75, 5, -1, TypeKind::Metadata,
+    76, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  47
     L"Microsoft.UI.Xaml.Media.ImageSource", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    75, 5, -1, TypeKind::Metadata,
+    76, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  48
+    L"BindTestbed.subfolder.SubDictionary", L"",
+    &ActivateLocalType<::winrt::BindTestbed::subfolder::implementation::SubDictionary>, nullptr, &DictionaryAdd<::winrt::BindTestbed::subfolder::SubDictionary, ::winrt::Windows::Foundation::IInspectable, ::winrt::Windows::Foundation::IInspectable>, nullptr,
+    52, // Microsoft.UI.Xaml.ResourceDictionary
+    76, 5, -1, TypeKind::Custom,
+    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    -1,
+    //  49
     L"Microsoft.UI.Xaml.Controls.GridView", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    75, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
-    -1,
-    //  49
-    L"Microsoft.UI.Xaml.Controls.ComboBox", L"",
-    nullptr, nullptr, nullptr, nullptr,
-    -1,
-    75, 5, -1, TypeKind::Metadata,
+    77, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  50
+    L"Microsoft.UI.Xaml.Controls.ComboBox", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    -1,
+    77, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
+    -1,
+    //  51
     L"BindTestbedModel.AttachedProperties", L"",
     nullptr, nullptr, nullptr, nullptr,
     1, // Object
-    75, 5, -1, TypeKind::Metadata,
+    77, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  51
+    //  52
     L"Microsoft.UI.Xaml.ResourceDictionary", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    78, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
-    -1,
-    //  52
-    L"Microsoft.UI.Xaml.Controls.TextBlock", L"",
-    nullptr, nullptr, nullptr, nullptr,
-    -1,
-    78, 5, -1, TypeKind::Metadata,
+    80, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
     //  53
+    L"Microsoft.UI.Xaml.Controls.TextBlock", L"",
+    nullptr, nullptr, nullptr, nullptr,
+    -1,
+    80, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
+    -1,
+    //  54
     L"BindTestbedModel.ObservableEmployees", L"",
     &ActivateType<::winrt::BindTestbedModel::ObservableEmployees>, &CollectionAdd<::winrt::BindTestbedModel::ObservableEmployees, ::winrt::BindTestbedModel::IEmployee>, nullptr, nullptr,
     1, // Object
-    78, 5, -1, TypeKind::Metadata,
-    TypeInfo_Flags_None,
-    -1,
-    //  54
-    L"BindTestbedModel.DoubleToIntConverter", L"",
-    &ActivateType<::winrt::BindTestbedModel::DoubleToIntConverter>, nullptr, nullptr, nullptr,
-    1, // Object
-    79, 5, -1, TypeKind::Metadata,
+    80, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
     //  55
-    L"BindTestbed.INotifyDataErrorInfoTests", L"",
-    &ActivateLocalType<::winrt::BindTestbed::implementation::INotifyDataErrorInfoTests>, nullptr, nullptr, nullptr,
-    33, // Microsoft.UI.Xaml.Controls.Page
-    79, 5, -1, TypeKind::Custom,
-    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    L"BindTestbedModel.DoubleToIntConverter", L"",
+    &ActivateType<::winrt::BindTestbedModel::DoubleToIntConverter>, nullptr, nullptr, nullptr,
+    1, // Object
+    81, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_None,
     -1,
     //  56
+    L"BindTestbed.INotifyDataErrorInfoTests", L"",
+    &ActivateLocalType<::winrt::BindTestbed::implementation::INotifyDataErrorInfoTests>, nullptr, nullptr, nullptr,
+    34, // Microsoft.UI.Xaml.Controls.Page
+    81, 5, -1, TypeKind::Custom,
+    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    -1,
+    //  57
     L"Microsoft.UI.Xaml.Controls.UserControl", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    81, 5, -1, TypeKind::Metadata,
+    83, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
-    //  57
+    //  58
     L"BindTestbedModel.ColorToStringConverter", L"",
     &ActivateType<::winrt::BindTestbedModel::ColorToStringConverter>, nullptr, nullptr, nullptr,
     1, // Object
-    81, 5, -1, TypeKind::Metadata,
+    83, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  58
+    //  59
     L"Windows.Foundation.IReference`1<Double>", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    81, 5, -1, TypeKind::Metadata,
+    83, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     3, // Double
-    //  59
+    //  60
     L"Microsoft.UI.Xaml.Controls.TreeViewNode", L"",
     &ActivateType<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>, nullptr, nullptr, nullptr,
-    41, // Microsoft.UI.Xaml.DependencyObject
-    81, 5, -1, TypeKind::Metadata,
+    42, // Microsoft.UI.Xaml.DependencyObject
+    83, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsBindable | TypeInfo_Flags_None,
     -1,
-    //  60
+    //  61
     L"Windows.Foundation.IReference`1<Boolean>", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    88, 5, -1, TypeKind::Metadata,
+    90, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     5, // Boolean
-    //  61
+    //  62
     L"BindTestbed.LoadAndCreateFromStringTests", L"",
     &ActivateLocalType<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>, nullptr, nullptr, nullptr,
-    56, // Microsoft.UI.Xaml.Controls.UserControl
-    88, 5, -1, TypeKind::Custom,
+    57, // Microsoft.UI.Xaml.Controls.UserControl
+    90, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
     -1,
-    //  62
+    //  63
     L"BindTestbedModel.NullablePropertiesButton", L"",
     &ActivateType<::winrt::BindTestbedModel::NullablePropertiesButton>, nullptr, nullptr, nullptr,
-    40, // Microsoft.UI.Xaml.Controls.Button
-    95, 5, -1, TypeKind::Metadata,
+    41, // Microsoft.UI.Xaml.Controls.Button
+    97, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  63
+    //  64
     L"Microsoft.UI.Xaml.Controls.ContentControl", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsSystemType | TypeInfo_Flags_None,
     -1,
-    //  64
+    //  65
     L"BindTestbedModel.BoolToVisibilityConverter", L"",
     &ActivateType<::winrt::BindTestbedModel::BoolToVisibilityConverter>, nullptr, nullptr, nullptr,
     1, // Object
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_None,
     -1,
-    //  65
+    //  66
     L"Windows.Foundation.IReference`1<Windows.UI.Color>", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     8, // Windows.UI.Color
-    //  66
+    //  67
     L"Windows.Foundation.Collections.IObservableVector`1<String>", L"",
     nullptr, &CollectionAdd<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>, ::winrt::hstring>, nullptr, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
-    //  67
+    //  68
     L"Windows.Foundation.IReference`1<BindTestbedModel.TShirtSize>", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
-    28, // BindTestbedModel.TShirtSize
-    //  68
-    L"BindTestbed.NamedRootsPage.NamedPageRootWithCompiledBindingUserChild", L"",
-    &ActivateLocalType<::winrt::BindTestbed::NamedRootsPage::implementation::NamedPageRootWithCompiledBindingUserChild>, nullptr, nullptr, nullptr,
-    33, // Microsoft.UI.Xaml.Controls.Page
-    99, 5, -1, TypeKind::Custom,
-    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
-    -1,
+    29, // BindTestbedModel.TShirtSize
     //  69
-    L"Windows.Foundation.Collections.IObservableVector`1<BindTestbedModel.IEmployee>", L"",
-    nullptr, &CollectionAdd<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::BindTestbedModel::IEmployee>, ::winrt::BindTestbedModel::IEmployee>, nullptr, nullptr,
+    L"Windows.Foundation.Collections.IObservableMap`2<String, String>", L"",
+    nullptr, nullptr, &DictionaryAdd<::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring>, ::winrt::hstring, ::winrt::hstring>, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
     //  70
+    L"BindTestbed.NamedRootsPage.NamedPageRootWithCompiledBindingUserChild", L"",
+    &ActivateLocalType<::winrt::BindTestbed::NamedRootsPage::implementation::NamedPageRootWithCompiledBindingUserChild>, nullptr, nullptr, nullptr,
+    34, // Microsoft.UI.Xaml.Controls.Page
+    101, 5, -1, TypeKind::Custom,
+    TypeInfo_Flags_IsLocalType | TypeInfo_Flags_None,
+    -1,
+    //  71
+    L"Windows.Foundation.Collections.IObservableVector`1<BindTestbedModel.IEmployee>", L"",
+    nullptr, &CollectionAdd<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::BindTestbedModel::IEmployee>, ::winrt::BindTestbedModel::IEmployee>, nullptr, nullptr,
+    -1,
+    101, 5, -1, TypeKind::Metadata,
+    TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
+    -1,
+    //  72
     L"Windows.Foundation.Collections.IVector`1<Microsoft.UI.Xaml.Controls.TreeViewNode>", L"",
     nullptr, &CollectionAdd<::winrt::Windows::Foundation::Collections::IVector<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>, ::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>, nullptr, nullptr,
     -1,
-    99, 5, -1, TypeKind::Metadata,
+    101, 5, -1, TypeKind::Metadata,
     TypeInfo_Flags_IsReturnTypeStub | TypeInfo_Flags_None,
     -1,
     //  Last type here is for padding
     L"", L"",
     nullptr, nullptr, nullptr, nullptr,
     -1, 
-    99, 5, -1, TypeKind::Custom,
+    101, 5, -1, TypeKind::Custom,
     TypeInfo_Flags_None,
 };
 
@@ -1640,70 +1684,70 @@ constexpr uint32_t TypeInfoLookup[] = {
       7,   //  16
       9,   //  17
       9,   //  18
-      9,   //  19
-      9,   //  20
-     10,   //  21
-     12,   //  22
-     15,   //  23
-     17,   //  24
-     21,   //  25
-     25,   //  26
-     28,   //  27
-     31,   //  28
-     32,   //  29
-     33,   //  30
-     33,   //  31
-     37,   //  32
-     38,   //  33
-     41,   //  34
-     45,   //  35
-     51,   //  36
-     54,   //  37
-     56,   //  38
-     57,   //  39
-     60,   //  40
-     62,   //  41
-     64,   //  42
-     65,   //  43
-     65,   //  44
-     65,   //  45
-     65,   //  46
-     65,   //  47
-     65,   //  48
-     65,   //  49
-     66,   //  50
-     66,   //  51
-     66,   //  52
-     66,   //  53
-     66,   //  54
-     66,   //  55
-     66,   //  56
-     66,   //  57
-     66,   //  58
-     67,   //  59
-     67,   //  60
-     68,   //  61
-     68,   //  62
-     68,   //  63
-     68,   //  64
-     68,   //  65
-     68,   //  66
-     68,   //  67
-     68,   //  68
-     69,   //  69
-     69,   //  70
-     69,   //  71
-     69,   //  72
-     69,   //  73
-     69,   //  74
-     69,   //  75
-     69,   //  76
-     69,   //  77
-     69,   //  78
-     70,   //  79
-     70,   //  80
-     70,   //  81
-     71,   //  82
+     10,   //  19
+     10,   //  20
+     11,   //  21
+     13,   //  22
+     16,   //  23
+     18,   //  24
+     22,   //  25
+     26,   //  26
+     29,   //  27
+     32,   //  28
+     33,   //  29
+     34,   //  30
+     34,   //  31
+     38,   //  32
+     39,   //  33
+     42,   //  34
+     46,   //  35
+     52,   //  36
+     55,   //  37
+     57,   //  38
+     58,   //  39
+     61,   //  40
+     63,   //  41
+     65,   //  42
+     66,   //  43
+     66,   //  44
+     66,   //  45
+     66,   //  46
+     66,   //  47
+     66,   //  48
+     66,   //  49
+     67,   //  50
+     67,   //  51
+     67,   //  52
+     67,   //  53
+     67,   //  54
+     67,   //  55
+     67,   //  56
+     67,   //  57
+     67,   //  58
+     68,   //  59
+     68,   //  60
+     69,   //  61
+     69,   //  62
+     69,   //  63
+     70,   //  64
+     70,   //  65
+     70,   //  66
+     70,   //  67
+     70,   //  68
+     71,   //  69
+     71,   //  70
+     71,   //  71
+     71,   //  72
+     71,   //  73
+     71,   //  74
+     71,   //  75
+     71,   //  76
+     71,   //  77
+     71,   //  78
+     72,   //  79
+     72,   //  80
+     72,   //  81
+     73,   //  82
 };
 
 struct EnumValueInfo
@@ -1739,7 +1783,7 @@ const MemberInfo MemberInfos[] =
     L"MainModel",
     &GetReferenceTypeMember_MainModel<::winrt::BindTestbed::MainPage>,
     nullptr,
-    11, // BindTestbed.MainModel
+    12, // BindTestbed.MainModel
     -1,
     true,  false, false,
     //   1 - BindTestbed.Templates.Dummy
@@ -1753,7 +1797,7 @@ const MemberInfo MemberInfos[] =
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::BasicTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::BasicTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //   3 - BindTestbed.BasicTests.DPOnPage
@@ -1767,7 +1811,7 @@ const MemberInfo MemberInfos[] =
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::BasicTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::BasicTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //   5 - BindTestbed.BasicTests.MyInt
@@ -1788,56 +1832,56 @@ const MemberInfo MemberInfos[] =
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::EventTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::EventTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //   8 - BindTestbed.EventTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::EventTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::EventTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //   9 - BindTestbed.TestsPage2.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::TestsPage2, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //  10 - BindTestbed.TestsPage2.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::TestsPage2, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //  11 - BindTestbed.TestsPage2.tbWithAttachedEmployee
     L"tbWithAttachedEmployee",
     &GetReferenceTypeMember_tbWithAttachedEmployee<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_tbWithAttachedEmployee<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock>,
-    52, // Microsoft.UI.Xaml.Controls.TextBlock
+    53, // Microsoft.UI.Xaml.Controls.TextBlock
     -1,
     false, false, false,
     //  12 - BindTestbed.TestsPage2.TimeZonePicker2
     L"TimeZonePicker2",
     &GetReferenceTypeMember_TimeZonePicker2<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_TimeZonePicker2<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::ComboBox>,
-    49, // Microsoft.UI.Xaml.Controls.ComboBox
+    50, // Microsoft.UI.Xaml.Controls.ComboBox
     -1,
     false, false, false,
     //  13 - BindTestbed.TestsPage2.TextBlockWAttachedRow
     L"TextBlockWAttachedRow",
     &GetReferenceTypeMember_TextBlockWAttachedRow<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_TextBlockWAttachedRow<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock>,
-    52, // Microsoft.UI.Xaml.Controls.TextBlock
+    53, // Microsoft.UI.Xaml.Controls.TextBlock
     -1,
     false, false, false,
     //  14 - BindTestbed.TestsPage2.OneTimeSlider3
     L"OneTimeSlider3",
     &GetReferenceTypeMember_OneTimeSlider3<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_OneTimeSlider3<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::Slider>,
-    39, // Microsoft.UI.Xaml.Controls.Slider
+    40, // Microsoft.UI.Xaml.Controls.Slider
     -1,
     false, false, false,
     //  15 - BindTestbed.TestsPage2.NullStringProperty
@@ -1851,14 +1895,14 @@ const MemberInfo MemberInfos[] =
     L"NullEmployee",
     &GetReferenceTypeMember_NullEmployee<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_NullEmployee<::winrt::BindTestbed::TestsPage2, ::winrt::BindTestbedModel::IEmployee>,
-    26, // BindTestbedModel.IEmployee
+    27, // BindTestbedModel.IEmployee
     -1,
     false, false, false,
     //  17 - BindTestbed.TestsPage2.NiceEmployees
     L"NiceEmployees",
     &GetReferenceTypeMember_NiceEmployees<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_NiceEmployees<::winrt::BindTestbed::TestsPage2, ::winrt::BindTestbedModel::ObservableEmployees>,
-    53, // BindTestbedModel.ObservableEmployees
+    54, // BindTestbedModel.ObservableEmployees
     -1,
     false, false, false,
     //  18 - BindTestbed.TestsPage2.MyInt
@@ -1872,7 +1916,7 @@ const MemberInfo MemberInfos[] =
     L"LocalTextBox",
     &GetReferenceTypeMember_LocalTextBox<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_LocalTextBox<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::TextBox>,
-    43, // Microsoft.UI.Xaml.Controls.TextBox
+    44, // Microsoft.UI.Xaml.Controls.TextBox
     -1,
     false, false, false,
     //  20 - BindTestbed.TestsPage2.IntPropNoINPC
@@ -1893,14 +1937,14 @@ const MemberInfo MemberInfos[] =
     L"Grid1",
     &GetReferenceTypeMember_Grid1<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_Grid1<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::Grid>,
-    36, // Microsoft.UI.Xaml.Controls.Grid
+    37, // Microsoft.UI.Xaml.Controls.Grid
     -1,
     false, false, false,
     //  23 - BindTestbed.TestsPage2.G
     L"G",
     &GetReferenceTypeMember_G<::winrt::BindTestbed::TestsPage2>,
     &SetReferenceTypeMember_G<::winrt::BindTestbed::TestsPage2, ::winrt::Microsoft::UI::Xaml::Controls::Grid>,
-    36, // Microsoft.UI.Xaml.Controls.Grid
+    37, // Microsoft.UI.Xaml.Controls.Grid
     -1,
     false, false, false,
     //  24 - BindTestbed.TestsPage2.DPOnPage
@@ -1914,35 +1958,35 @@ const MemberInfo MemberInfos[] =
     L"NiceManager",
     &GetReferenceTypeMember_NiceManager<::winrt::BindTestbed::TestsPage2>,
     nullptr,
-    22, // BindTestbedModel.IManager
+    23, // BindTestbedModel.IManager
     -1,
     true,  false, false,
     //  26 - BindTestbed.TwoWayTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::TwoWayTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::TwoWayTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //  27 - BindTestbed.TwoWayTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::TwoWayTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::TwoWayTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //  28 - BindTestbed.TwoWayTests.twowayToMapElem
     L"twowayToMapElem",
     &GetReferenceTypeMember_twowayToMapElem<::winrt::BindTestbed::TwoWayTests>,
     &SetReferenceTypeMember_twowayToMapElem<::winrt::BindTestbed::TwoWayTests, ::winrt::BindTestbedModel::EmployeeTextBlock>,
-    42, // BindTestbedModel.EmployeeTextBlock
+    43, // BindTestbedModel.EmployeeTextBlock
     -1,
     false, false, false,
     //  29 - BindTestbed.TwoWayTests.twowayToArrayElem
     L"twowayToArrayElem",
     &GetReferenceTypeMember_twowayToArrayElem<::winrt::BindTestbed::TwoWayTests>,
     &SetReferenceTypeMember_twowayToArrayElem<::winrt::BindTestbed::TwoWayTests, ::winrt::BindTestbedModel::EmployeeTextBlock>,
-    42, // BindTestbedModel.EmployeeTextBlock
+    43, // BindTestbedModel.EmployeeTextBlock
     -1,
     false, false, false,
     //  30 - BindTestbed.TwoWayTests.IntPropNoINPC
@@ -1963,7 +2007,7 @@ const MemberInfo MemberInfos[] =
     L"Diameter",
     &GetReferenceTypeMember_Diameter<::winrt::BindTestbedModel::Circle>,
     &SetReferenceTypeMember_Diameter<::winrt::BindTestbedModel::Circle, ::winrt::BindTestbedModel::Diameter>,
-    24, // BindTestbedModel.Diameter
+    25, // BindTestbedModel.Diameter
     -1,
     false, false, false,
     //  33 - BindTestbedModel.Circle.TestStringProperty
@@ -1984,14 +2028,14 @@ const MemberInfo MemberInfos[] =
     L"VisibilityValue",
     &GetValueTypeMember_VisibilityValue<::winrt::BindTestbed::CastingModel, ::winrt::Microsoft::UI::Xaml::Visibility>,
     &SetEnumMember_VisibilityValue<::winrt::BindTestbed::CastingModel, ::winrt::Microsoft::UI::Xaml::Visibility>,
-    31, // Microsoft.UI.Xaml.Visibility
+    32, // Microsoft.UI.Xaml.Visibility
     -1,
     false, false, false,
     //  36 - BindTestbed.CastingModel.IsVisibleNullable
     L"IsVisibleNullable",
     &GetReferenceTypeMember_IsVisibleNullable<::winrt::BindTestbed::CastingModel>,
     &SetReferenceTypeMember_IsVisibleNullable<::winrt::BindTestbed::CastingModel, ::winrt::Windows::Foundation::IReference<bool>>,
-    60, // Windows.Foundation.IReference`1<Boolean>
+    61, // Windows.Foundation.IReference`1<Boolean>
     -1,
     false, false, false,
     //  37 - BindTestbed.CastingModel.IsVisible
@@ -2047,35 +2091,35 @@ const MemberInfo MemberInfos[] =
     L"myGridView",
     &GetReferenceTypeMember_myGridView<::winrt::BindTestbed::PhasingTests>,
     &SetReferenceTypeMember_myGridView<::winrt::BindTestbed::PhasingTests, ::winrt::Microsoft::UI::Xaml::Controls::GridView>,
-    48, // Microsoft.UI.Xaml.Controls.GridView
+    49, // Microsoft.UI.Xaml.Controls.GridView
     -1,
     false, false, false,
     //  45 - BindTestbed.FunctionTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::FunctionTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::FunctionTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //  46 - BindTestbed.FunctionTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::FunctionTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::FunctionTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //  47 - BindTestbed.NullableTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::NullableTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::NullableTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //  48 - BindTestbed.NullableTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::NullableTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::NullableTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //  49 - BindTestbedModel.IEmployee.FirstName
@@ -2096,7 +2140,7 @@ const MemberInfo MemberInfos[] =
     L"DirectManager",
     &GetReferenceTypeMember_DirectManager<::winrt::BindTestbedModel::IEmployee>,
     &SetReferenceTypeMember_DirectManager<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbedModel::IManager>,
-    22, // BindTestbedModel.IManager
+    23, // BindTestbedModel.IManager
     -1,
     false, false, false,
     //  52 - BindTestbedModel.IEmployee.IsManager
@@ -2145,7 +2189,7 @@ const MemberInfo MemberInfos[] =
     L"TShirt",
     &GetValueTypeMember_TShirt<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbedModel::TShirtSize>,
     &SetEnumMember_TShirt<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbedModel::TShirtSize>,
-    28, // BindTestbedModel.TShirtSize
+    29, // BindTestbedModel.TShirtSize
     -1,
     false, false, false,
     //  59 - BindTestbedModel.IEmployee.IsEmployeeOfTheMonth
@@ -2173,21 +2217,21 @@ const MemberInfo MemberInfos[] =
     L"TestCreateFromString",
     &GetReferenceTypeMember_TestCreateFromString<::winrt::BindTestbed::xPropertiesTest>,
     &SetReferenceTypeMember_TestCreateFromString<::winrt::BindTestbed::xPropertiesTest, ::winrt::BindTestbedModel::Diameter>,
-    24, // BindTestbedModel.Diameter
+    25, // BindTestbedModel.Diameter
     -1,
     false, false, false,
     //  63 - BindTestbed.DisableXBindTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::DisableXBindTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::DisableXBindTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
     //  64 - BindTestbed.DisableXBindTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::DisableXBindTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::DisableXBindTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
     //  65 - BindTestbed.LonelyStaticBinding.Dummy
@@ -2197,235 +2241,249 @@ const MemberInfo MemberInfos[] =
     2, // String
     -1,
     true,  false, false,
-    //  66 - BindTestbed.ListAndTemplateTests.SomeButtonContent
+    //  66 - BindTestbed.ListAndTemplateTests.ReentrantValue
+    L"ReentrantValue",
+    &GetReferenceTypeMember_ReentrantValue<::winrt::BindTestbed::ListAndTemplateTests>,
+    &SetReferenceTypeMember_ReentrantValue<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::BindTestbed::MyInfo>,
+    9, // BindTestbed.MyInfo
+    -1,
+    false, false, false,
+    //  67 - BindTestbed.ListAndTemplateTests.SomeButtonContent
     L"SomeButtonContent",
     &GetReferenceTypeMember_SomeButtonContent<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_SomeButtonContent<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Windows::Foundation::IInspectable>,
     1, // Object
     -1,
     false, false, false,
-    //  67 - BindTestbed.ListAndTemplateTests.Model
+    //  68 - BindTestbed.ListAndTemplateTests.ReentrantMap
+    L"ReentrantMap",
+    &GetReferenceTypeMember_ReentrantMap<::winrt::BindTestbed::ListAndTemplateTests>,
+    &SetReferenceTypeMember_ReentrantMap<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring>>,
+    69, // Windows.Foundation.Collections.IObservableMap`2<String, String>
+    -1,
+    false, false, false,
+    //  69 - BindTestbed.ListAndTemplateTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
-    //  68 - BindTestbed.ListAndTemplateTests.FirstListView
+    //  70 - BindTestbed.ListAndTemplateTests.FirstListView
     L"FirstListView",
     &GetReferenceTypeMember_FirstListView<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_FirstListView<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Microsoft::UI::Xaml::Controls::ListView>,
     46, // Microsoft.UI.Xaml.Controls.ListView
     -1,
     false, false, false,
-    //  69 - BindTestbed.ListAndTemplateTests.Employees
+    //  71 - BindTestbed.ListAndTemplateTests.Employees
     L"Employees",
     &GetReferenceTypeMember_Employees<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_Employees<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::BindTestbedModel::IEmployee>>,
-    69, // Windows.Foundation.Collections.IObservableVector`1<BindTestbedModel.IEmployee>
+    71, // Windows.Foundation.Collections.IObservableVector`1<BindTestbedModel.IEmployee>
     -1,
     false, false, false,
-    //  70 - BindTestbed.ListAndTemplateTests.DOModel
+    //  72 - BindTestbed.ListAndTemplateTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
-    //  71 - BindTestbed.ListAndTemplateTests.AllLastNames
+    //  73 - BindTestbed.ListAndTemplateTests.AllLastNames
     L"AllLastNames",
     &GetReferenceTypeMember_AllLastNames<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_AllLastNames<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>>,
-    66, // Windows.Foundation.Collections.IObservableVector`1<String>
+    67, // Windows.Foundation.Collections.IObservableVector`1<String>
     -1,
     false, false, false,
-    //  72 - BindTestbed.ListAndTemplateTests.AllFirstNames
+    //  74 - BindTestbed.ListAndTemplateTests.AllFirstNames
     L"AllFirstNames",
     &GetReferenceTypeMember_AllFirstNames<::winrt::BindTestbed::ListAndTemplateTests>,
     &SetReferenceTypeMember_AllFirstNames<::winrt::BindTestbed::ListAndTemplateTests, ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>>,
-    66, // Windows.Foundation.Collections.IObservableVector`1<String>
+    67, // Windows.Foundation.Collections.IObservableVector`1<String>
     -1,
     false, false, false,
-    //  73 - BindTestbedModel.EmployeeTextBlock.Employee
+    //  75 - BindTestbedModel.EmployeeTextBlock.Employee
     L"Employee",
     &GetReferenceTypeMember_Employee<::winrt::BindTestbedModel::EmployeeTextBlock>,
     &SetReferenceTypeMember_Employee<::winrt::BindTestbedModel::EmployeeTextBlock, ::winrt::BindTestbedModel::IEmployee>,
-    26, // BindTestbedModel.IEmployee
+    27, // BindTestbedModel.IEmployee
     -1,
     false, true,  false,
-    //  74 - BindTestbed.subfolder.SubDictionary.Dummy
+    //  76 - BindTestbed.subfolder.SubDictionary.Dummy
     L"Dummy",
     &GetReferenceTypeStringMember_Dummy<::winrt::BindTestbed::subfolder::SubDictionary>,
     nullptr,
     2, // String
     -1,
     true,  false, false,
-    //  75 - BindTestbedModel.AttachedProperties.AttachedBool
+    //  77 - BindTestbedModel.AttachedProperties.AttachedBool
     L"AttachedBool",
     &GetAttachableMember_AttachedBool<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock>,
     &SetAttachableMember_AttachedBool<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock, bool>,
     5, // Boolean
-    52, // Microsoft.UI.Xaml.Controls.TextBlock
+    53, // Microsoft.UI.Xaml.Controls.TextBlock
     false, false, true, 
-    //  76 - BindTestbedModel.AttachedProperties.AttachedEmployee
+    //  78 - BindTestbedModel.AttachedProperties.AttachedEmployee
     L"AttachedEmployee",
     &GetAttachableMember_AttachedEmployee<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock>,
     &SetAttachableMember_AttachedEmployee<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock, ::winrt::BindTestbedModel::IEmployee>,
-    26, // BindTestbedModel.IEmployee
-    52, // Microsoft.UI.Xaml.Controls.TextBlock
+    27, // BindTestbedModel.IEmployee
+    53, // Microsoft.UI.Xaml.Controls.TextBlock
     false, false, true, 
-    //  77 - BindTestbedModel.AttachedProperties.AttachedString
+    //  79 - BindTestbedModel.AttachedProperties.AttachedString
     L"AttachedString",
     &GetAttachableMember_AttachedString<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::DependencyObject>,
     &SetAttachableMember_AttachedString<::winrt::BindTestbedModel::AttachedProperties, ::winrt::Microsoft::UI::Xaml::DependencyObject, ::winrt::hstring>,
     2, // String
-    41, // Microsoft.UI.Xaml.DependencyObject
+    42, // Microsoft.UI.Xaml.DependencyObject
     false, false, true, 
-    //  78 - BindTestbedModel.ObservableEmployees.Size
+    //  80 - BindTestbedModel.ObservableEmployees.Size
     L"Size",
     &GetValueTypeMember_Size<::winrt::BindTestbedModel::ObservableEmployees, uint32_t>,
     nullptr,
     4, // UInt32
     -1,
     true,  false, false,
-    //  79 - BindTestbed.INotifyDataErrorInfoTests.DOErrorModel
+    //  81 - BindTestbed.INotifyDataErrorInfoTests.DOErrorModel
     L"DOErrorModel",
     &GetReferenceTypeMember_DOErrorModel<::winrt::BindTestbed::INotifyDataErrorInfoTests>,
     nullptr,
-    38, // BindTestbedModel.DODataErrorModel
+    39, // BindTestbedModel.DODataErrorModel
     -1,
     true,  false, false,
-    //  80 - BindTestbed.INotifyDataErrorInfoTests.ErrorModel
+    //  82 - BindTestbed.INotifyDataErrorInfoTests.ErrorModel
     L"ErrorModel",
     &GetReferenceTypeMember_ErrorModel<::winrt::BindTestbed::INotifyDataErrorInfoTests>,
     nullptr,
-    34, // BindTestbedModel.DataErrorModel
+    35, // BindTestbedModel.DataErrorModel
     -1,
     true,  false, false,
-    //  81 - Microsoft.UI.Xaml.Controls.TreeViewNode.IsExpanded
+    //  83 - Microsoft.UI.Xaml.Controls.TreeViewNode.IsExpanded
     L"IsExpanded",
     &GetValueTypeMember_IsExpanded<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, bool>,
     &SetValueTypeMember_IsExpanded<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, bool>,
     5, // Boolean
     -1,
     false, true,  false,
-    //  82 - Microsoft.UI.Xaml.Controls.TreeViewNode.HasUnrealizedChildren
+    //  84 - Microsoft.UI.Xaml.Controls.TreeViewNode.HasUnrealizedChildren
     L"HasUnrealizedChildren",
     &GetValueTypeMember_HasUnrealizedChildren<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, bool>,
     &SetValueTypeMember_HasUnrealizedChildren<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, bool>,
     5, // Boolean
     -1,
     false, false, false,
-    //  83 - Microsoft.UI.Xaml.Controls.TreeViewNode.Content
+    //  85 - Microsoft.UI.Xaml.Controls.TreeViewNode.Content
     L"Content",
     &GetReferenceTypeMember_Content<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>,
     &SetReferenceTypeMember_Content<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, ::winrt::Windows::Foundation::IInspectable>,
     1, // Object
     -1,
     false, true,  false,
-    //  84 - Microsoft.UI.Xaml.Controls.TreeViewNode.Children
+    //  86 - Microsoft.UI.Xaml.Controls.TreeViewNode.Children
     L"Children",
     &GetReferenceTypeMember_Children<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>,
     nullptr,
-    70, // Windows.Foundation.Collections.IVector`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
+    72, // Windows.Foundation.Collections.IVector`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
     -1,
     true,  false, false,
-    //  85 - Microsoft.UI.Xaml.Controls.TreeViewNode.Depth
+    //  87 - Microsoft.UI.Xaml.Controls.TreeViewNode.Depth
     L"Depth",
     &GetValueTypeMember_Depth<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, int32_t>,
     nullptr,
     0, // Int32
     -1,
     true,  true,  false,
-    //  86 - Microsoft.UI.Xaml.Controls.TreeViewNode.HasChildren
+    //  88 - Microsoft.UI.Xaml.Controls.TreeViewNode.HasChildren
     L"HasChildren",
     &GetValueTypeMember_HasChildren<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode, bool>,
     nullptr,
     5, // Boolean
     -1,
     true,  true,  false,
-    //  87 - Microsoft.UI.Xaml.Controls.TreeViewNode.Parent
+    //  89 - Microsoft.UI.Xaml.Controls.TreeViewNode.Parent
     L"Parent",
     &GetReferenceTypeMember_Parent<::winrt::Microsoft::UI::Xaml::Controls::TreeViewNode>,
     nullptr,
-    59, // Microsoft.UI.Xaml.Controls.TreeViewNode
+    60, // Microsoft.UI.Xaml.Controls.TreeViewNode
     -1,
     true,  false, false,
-    //  88 - BindTestbed.LoadAndCreateFromStringTests.Model
+    //  90 - BindTestbed.LoadAndCreateFromStringTests.Model
     L"Model",
     &GetReferenceTypeMember_Model<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_Model<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::DataModel>,
-    25, // BindTestbedModel.DataModel
+    26, // BindTestbedModel.DataModel
     -1,
     false, false, false,
-    //  89 - BindTestbed.LoadAndCreateFromStringTests.DOModel
+    //  91 - BindTestbed.LoadAndCreateFromStringTests.DOModel
     L"DOModel",
     &GetReferenceTypeMember_DOModel<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_DOModel<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::DOModel>,
-    17, // BindTestbedModel.DOModel
+    18, // BindTestbedModel.DOModel
     -1,
     false, false, false,
-    //  90 - BindTestbed.LoadAndCreateFromStringTests.test4
+    //  92 - BindTestbed.LoadAndCreateFromStringTests.test4
     L"test4",
     &GetReferenceTypeMember_test4<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_test4<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::Circle>,
-    16, // BindTestbedModel.Circle
+    17, // BindTestbedModel.Circle
     -1,
     false, false, false,
-    //  91 - BindTestbed.LoadAndCreateFromStringTests.test3
+    //  93 - BindTestbed.LoadAndCreateFromStringTests.test3
     L"test3",
     &GetReferenceTypeMember_test3<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_test3<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::Circle>,
-    16, // BindTestbedModel.Circle
+    17, // BindTestbedModel.Circle
     -1,
     false, false, false,
-    //  92 - BindTestbed.LoadAndCreateFromStringTests.test2
+    //  94 - BindTestbed.LoadAndCreateFromStringTests.test2
     L"test2",
     &GetReferenceTypeMember_test2<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_test2<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::Circle>,
-    16, // BindTestbedModel.Circle
+    17, // BindTestbedModel.Circle
     -1,
     false, false, false,
-    //  93 - BindTestbed.LoadAndCreateFromStringTests.test1
+    //  95 - BindTestbed.LoadAndCreateFromStringTests.test1
     L"test1",
     &GetReferenceTypeMember_test1<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_test1<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::BindTestbedModel::Circle>,
-    16, // BindTestbedModel.Circle
+    17, // BindTestbedModel.Circle
     -1,
     false, false, false,
-    //  94 - BindTestbed.LoadAndCreateFromStringTests.innerMostNestedPanelStaticText
+    //  96 - BindTestbed.LoadAndCreateFromStringTests.innerMostNestedPanelStaticText
     L"innerMostNestedPanelStaticText",
     &GetReferenceTypeMember_innerMostNestedPanelStaticText<::winrt::BindTestbed::LoadAndCreateFromStringTests>,
     &SetReferenceTypeMember_innerMostNestedPanelStaticText<::winrt::BindTestbed::LoadAndCreateFromStringTests, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock>,
-    52, // Microsoft.UI.Xaml.Controls.TextBlock
+    53, // Microsoft.UI.Xaml.Controls.TextBlock
     -1,
     false, false, false,
-    //  95 - BindTestbedModel.NullablePropertiesButton.NullableDoubleDP
+    //  97 - BindTestbedModel.NullablePropertiesButton.NullableDoubleDP
     L"NullableDoubleDP",
     &GetReferenceTypeMember_NullableDoubleDP<::winrt::BindTestbedModel::NullablePropertiesButton>,
     &SetReferenceTypeMember_NullableDoubleDP<::winrt::BindTestbedModel::NullablePropertiesButton, ::winrt::Windows::Foundation::IReference<double>>,
-    58, // Windows.Foundation.IReference`1<Double>
+    59, // Windows.Foundation.IReference`1<Double>
     -1,
     false, true,  false,
-    //  96 - BindTestbedModel.NullablePropertiesButton.NullableBool
+    //  98 - BindTestbedModel.NullablePropertiesButton.NullableBool
     L"NullableBool",
     &GetReferenceTypeMember_NullableBool<::winrt::BindTestbedModel::NullablePropertiesButton>,
     &SetReferenceTypeMember_NullableBool<::winrt::BindTestbedModel::NullablePropertiesButton, ::winrt::Windows::Foundation::IReference<bool>>,
-    60, // Windows.Foundation.IReference`1<Boolean>
+    61, // Windows.Foundation.IReference`1<Boolean>
     -1,
     false, false, false,
-    //  97 - BindTestbedModel.NullablePropertiesButton.NullableColor
+    //  99 - BindTestbedModel.NullablePropertiesButton.NullableColor
     L"NullableColor",
     &GetReferenceTypeMember_NullableColor<::winrt::BindTestbedModel::NullablePropertiesButton>,
     &SetReferenceTypeMember_NullableColor<::winrt::BindTestbedModel::NullablePropertiesButton, ::winrt::Windows::Foundation::IReference<::winrt::Windows::UI::Color>>,
-    65, // Windows.Foundation.IReference`1<Windows.UI.Color>
+    66, // Windows.Foundation.IReference`1<Windows.UI.Color>
     -1,
     false, false, false,
-    //  98 - BindTestbedModel.NullablePropertiesButton.NullableEnum
+    // 100 - BindTestbedModel.NullablePropertiesButton.NullableEnum
     L"NullableEnum",
     &GetReferenceTypeMember_NullableEnum<::winrt::BindTestbedModel::NullablePropertiesButton>,
     &SetReferenceTypeMember_NullableEnum<::winrt::BindTestbedModel::NullablePropertiesButton, ::winrt::Windows::Foundation::IReference<::winrt::BindTestbedModel::TShirtSize>>,
-    67, // Windows.Foundation.IReference`1<BindTestbedModel.TShirtSize>
+    68, // Windows.Foundation.IReference`1<BindTestbedModel.TShirtSize>
     -1,
     false, false, false,
 };

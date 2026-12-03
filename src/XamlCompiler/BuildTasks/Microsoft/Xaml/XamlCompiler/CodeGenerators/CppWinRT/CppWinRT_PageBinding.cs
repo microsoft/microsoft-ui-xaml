@@ -63,9 +63,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
 ");
       if (bindUniverse.IsDataIndependentUntypedTemplate) {
             this.Write("            // No forward path, argument or reverse receiver needs this untyped i" +
@@ -76,25 +81,37 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     "aRoot)\r\n            {\r\n                this->ClearDataRoot();\r\n                r" +
                     "eturn false;\r\n            }\r\n            return Base::SetDataRoot(data);\r\n");
       }
-            this.Write("        }\r\n\r\n");
+            this.Write("        }\r\n\r\n        void DataContextChanged(IInspectable const& data) override\r\n" +
+                    "        {\r\n            auto lifetime = this->shared_from_this();\r\n            au" +
+                    "to version = this->_dataRootVersion + 1;\r\n            bool hasDataRoot = SetData" +
+                    "Root(data);\r\n");
+      Output_CheckUpdateVersion();
+            this.Write("            if (hasDataRoot)\r\n            {\r\n                Update();\r\n         " +
+                    "   }\r\n            else\r\n            {\r\n                UpdateStaticBindings();\r\n" +
+                    "            }\r\n        }\r\n\r\n");
   }
-  if (bindUniverse.IsDataIndependentUntypedTemplate) {
-            this.Write("        void Update() override\r\n        {\r\n            UpdateStaticBindings();\r\n " +
-                    "       }\r\n\r\n");
-  } else if (bindUniverse.NeedsItemBindingInitialization) {
-            this.Write(@"        void Update() override
-        {
-            Base::Update();
-            this->_itemBindingsInitialized |= this->_hasDataRoot;
-        }
-
-        void StopTracking() override
-        {
-            Base::StopTracking();
-            this->_itemBindingsInitialized = false;
-        }
-
-");
+  if (bindUniverse.NeedsStaticBindingsUpdate) {
+            this.Write("        void Update() override\r\n        {\r\n");
+      Output_VersionScope(true);
+      if (bindUniverse.IsDataIndependentUntypedTemplate) {
+            this.Write("            UpdateStaticBindings();\r\n");
+      } else {
+            this.Write("            Update_(this->GetDataRoot(), this->NOT_PHASED, version);\r\n");
+      }
+      Output_CheckUpdateVersion();
+            this.Write("            this->_isInitialized = true;\r\n");
+      if (bindUniverse.NeedsItemBindingInitialization) {
+            this.Write("            this->_itemBindingsInitialized |= this->_hasDataRoot;\r\n");
+      }
+            this.Write("        }\r\n\r\n        void StopTracking() override\r\n        {\r\n");
+      Output_VersionScope(true);
+            this.Write("            ReleaseAllListeners();\r\n");
+      Output_CheckUpdateVersion();
+            this.Write("            this->_isInitialized = false;\r\n");
+      if (bindUniverse.NeedsItemBindingInitialization) {
+            this.Write("            this->_itemBindingsInitialized = false;\r\n");
+      }
+            this.Write("        }\r\n\r\n");
   }
             this.Write("        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
@@ -109,7 +126,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("()\r\n        {\r\n            ReleaseAllListeners();\r\n        }\r\n\r\n");
   }
             this.Write("        void Connect(int32_t connectionId, IInspectable const& target) override\r\n" +
-                    "        {\r\n            switch(connectionId)\r\n            {\r\n");
+                    "        {\r\n");
+  Output_VersionScope(true);
+            this.Write("            switch(connectionId)\r\n            {\r\n");
  foreach (var element in bindUniverse.ElementsWithConnectCase) { 
             this.Write("            case ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
@@ -127,8 +146,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                }
             this.Write("                }\r\n                break;\r\n");
  } 
-            this.Write("            }\r\n        }\r\n\r\n        void DisconnectUnloadedObject(int connectionI" +
-                    "d) override\r\n        {\r\n");
+            this.Write("            }\r\n        }\r\n\r\n");
+ if (bindUniverse.NeedsStaticBindingsUpdate) {
+  foreach (var element in bindUniverse.ElementsWithConnectCase.Where(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {
+            this.Write("        void ApplyDeferredBindings_");
+            this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
+            this.Write("(std::uint64_t version)\r\n        {\r\n");
+      Output_CheckUpdateVersion();
+      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) {
+          Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false);
+      }
+            this.Write("        }\r\n\r\n");
+  }
+ }
+            this.Write("        void DisconnectUnloadedObject(int connectionId) override\r\n        {\r\n");
       if (bindUniverse.ElementsWithDisconnectCase.Count() == 0) { 
             this.Write("            throw ::winrt::hresult_invalid_argument { L\"No unloadable elements to" +
                     " disconnect.\" };\r\n");
@@ -165,6 +196,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
               if (element.HasRootNamedElementStep) { 
             this.Write("                    this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n  " +
                     "                  {\r\n");
+                  Output_VersionScope();
                   PushIndent(Indent.TwoTabs); 
                   Output_Custom_Update_Call(element.RootNamedElementStep, "nullptr", KnownStrings.NotPhased);
                   PopIndent(); 
@@ -177,8 +209,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       } 
             this.Write("        }\r\n");
   if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-            this.Write("\r\n        void UpdateUnloadedElement(int connectionId)\r\n        {\r\n            sw" +
-                    "itch (connectionId)\r\n            {\r\n");
+            this.Write("\r\n        void UpdateUnloadedElement(int connectionId)\r\n        {\r\n");
+      Output_VersionScope();
+            this.Write("            switch (connectionId)\r\n            {\r\n");
       foreach (var element in bindUniverse.ElementsWithBoundLoadAssignments) { 
             this.Write("            case ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
@@ -197,8 +230,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
   }
   if (bindUniverse.NeedsIDataTemplateExtension) {
             this.Write("\r\n        void Recycle() override\r\n        {\r\n");
+      Output_VersionScope(true);
       if (bindUniverse.NeedsBindingsTracking) { 
             this.Write("            ReleaseAllListeners();\r\n");
+          Output_CheckUpdateVersion();
       } 
       foreach (KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) { 
           foreach(PhaseAssignment phase in kvp.Value) { 
@@ -219,20 +254,24 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
               }
           } 
       } 
-            this.Write(@"        }
-
-        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
-        {
-            nextPhase = -1;
-            switch (phase)
-            {
-            case 0:
-                {
-                    nextPhase = ");
+            this.Write("        }\r\n\r\n        void ProcessBindings(IInspectable const& item, int itemIndex" +
+                    ", int phase, int32_t& nextPhase)\r\n        {\r\n            nextPhase = -1;\r\n");
+      Output_VersionScope(true);
+            this.Write("            switch (phase)\r\n            {\r\n            case 0:\r\n                {" +
+                    "\r\n                    nextPhase = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.GetNextPhase(0)));
-            this.Write(";\r\n                    SetDataRoot(item);\r\n                    if (_dataContextCh" +
-                    "angedToken.value != 0)\r\n                    {\r\n                        auto root" +
-                    "Element = ");
+            this.Write(";\r\n");
+      if (bindUniverse.NeedsStaticBindingsUpdate) {
+            this.Write("                    ++version;\r\n");
+      }
+            this.Write("                    SetDataRoot(item);\r\n");
+      if (bindUniverse.NeedsStaticBindingsUpdate) {
+            this.Write("                    if (version != this->_dataRootVersion)\r\n                    {" +
+                    "\r\n                        nextPhase = -1;\r\n                        return;\r\n    " +
+                    "                }\r\n");
+      }
+            this.Write("                    if (_dataContextChangedToken.value != 0)\r\n                   " +
+                    " {\r\n                        auto rootElement = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.ReferenceExpression));
             this.Write(@";
                         if (rootElement != nullptr)
@@ -278,7 +317,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       } else {
             this.Write("            Update_(::winrt::unbox_value<");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootStep.ValueType));
-            this.Write(">(item) , 1 << phase);\r\n");
+            this.Write(">(item) , 1 << phase");
+            this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+            this.Write(");\r\n");
+      }
+      if (bindUniverse.NeedsStaticBindingsUpdate) {
+            this.Write("            if (version != this->_dataRootVersion)\r\n            {\r\n              " +
+                    "  nextPhase = -1;\r\n            }\r\n");
       }
             this.Write("        }\r\n");
  } else if (bindUniverse.NeedsIDataTemplateComponent) { 
@@ -315,6 +360,22 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("::IValueConverter>();\r\n        }\r\n");
   }
             this.Write("\r\n    private:\r\n");
+  if (bindUniverse.NeedsStaticBindingsUpdate) {
+            this.Write(@"        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+");
+  }
   if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {
             this.Write("        // A missing item differs from default(T), even while independent binding" +
                     "s are initialized.\r\n        bool _hasDataRoot = false;\r\n");
@@ -391,24 +452,37 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         void UpdateStaticBindings(int32_t phase)
         {
 ");
+      Output_VersionScope();
       Output_Update_Steps(false, bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase");
       Output_Update_Independent_Steps(bindUniverse);
+      Output_CheckUpdateVersion();
             this.Write("            this->_isInitialized = true;\r\n        }\r\n");
   }
   foreach (var bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true)) { 
             this.Write("\r\n");
+      if (bindUniverse.NeedsStaticBindingsUpdate && bindStep is RootStep) {
+            this.Write("        void Update_(");
+            this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.ValueType));
+            this.Write(" obj, int32_t phase) override\r\n        {\r\n            Update_(obj, phase, this->_" +
+                    "dataRootVersion);\r\n        }\r\n\r\n");
+      }
       if (bindStep is FunctionStep) { 
             this.Write("        void Update_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
-            this.Write("(int32_t phase)\r\n");
+            this.Write("(int32_t phase");
+            this.Write(this.ToStringHelper.ToStringWithCulture(VersionParameter));
+            this.Write(")\r\n");
       } else { 
             this.Write("        void Update_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
             this.Write("(");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.ValueType));
-            this.Write(" obj, int32_t phase)\r\n");
+            this.Write(" obj, int32_t phase");
+            this.Write(this.ToStringHelper.ToStringWithCulture(VersionParameter));
+            this.Write(")\r\n");
       }
             this.Write("        {\r\n");
+      Output_CheckUpdateVersion();
       Output_UpdateChildListeners_Call(bindStep, "obj");
       Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");
       // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
@@ -426,12 +500,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       if (bindStep.Parent != null && bindStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
             this.Write("\r\n        void UpdateFallback_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
-            this.Write("(int phase)\r\n        {\r\n");
+            this.Write("(int phase");
+            this.Write(this.ToStringHelper.ToStringWithCulture(VersionParameter));
+            this.Write(")\r\n        {\r\n");
+          Output_CheckUpdateVersion();
           foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { 
               if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
             this.Write("            UpdateFallback_");
             this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-            this.Write("(phase);\r\n");
+            this.Write("(phase");
+            this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+            this.Write(");\r\n");
+              Output_CheckUpdateVersion();
               } 
           }
           foreach (int distinctPhase in bindStep.DistinctPhases)  { 
@@ -443,17 +523,24 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
   } 
   if (bindUniverse.NeedsBindingsTracking) { 
             this.Write("\r\n        virtual void ReleaseAllListeners() override\r\n        {\r\n");
+      Output_VersionScope();
+      if (bindUniverse.NeedsStaticBindingsUpdate) {
+          // Suppress notifications from the root being detached, but not a newer nested transition.
+            this.Write("            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_li" +
+                    "stenerCleanupVersion};\r\n            this->_listenerCleanupVersion = version;\r\n");
+      }
       foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners)) { 
           Output_UpdateChildListeners_Call(step, "nullptr");
       }
             this.Write("        }\r\n\r\n        virtual void PropertyChanged(IInspectable const& sender, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlData)));
             this.Write("::PropertyChangedEventArgs const& e) override\r\n        {\r\n");
+      Output_NotificationScope();
       foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
           if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep || step is ArrayIndexStep || step is MapIndexStep) && step.ImplementsINPC) { 
               string cacheName = "GetDataRoot()";
               if (step.RequiresChildNotification && !(step is RootStep)) { 
-                  cacheName="cachePC_" + step.CodeName;
+                  cacheName="cachePC_" + step.CodeName + (IsWeakRootStep(bindUniverse, step) ? ".get()" : "");
               }
             this.Write("            if (");
             this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
@@ -497,6 +584,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("        }\r\n\r\n        void CollectionChanged(IInspectable const& sender, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlInterop)));
             this.Write("::NotifyCollectionChangedEventArgs const& e) override\r\n        {\r\n");
+  Output_NotificationScope();
   foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
       if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep) && step.ImplementsINCC && !step.ImplementsIObservableVector && !step.ImplementsIObservableMap) { 
           string cacheName = "GetDataRoot()"; 
@@ -524,6 +612,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("        }\r\n\r\n        void VectorChanged(IInspectable const& sender, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundationCollections)));
             this.Write("::IVectorChangedEventArgs const& e) override\r\n        {\r\n");
+      Output_NotificationScope();
       foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
           if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableVector) { 
               string cacheName = "GetDataRoot()";
@@ -551,6 +640,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("        }\r\n\r\n        void MapChanged(IInspectable const& sender, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundationCollections)));
             this.Write("::IMapChangedEventArgs<::winrt::hstring> const& e) override\r\n        {\r\n");
+      Output_NotificationScope();
       foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
           if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableMap) { 
               string cacheName = "GetDataRoot()";
@@ -576,13 +666,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("            CompleteUpdate(DATA_CHANGED);\r\n");
       }
             this.Write("        }\r\n\r\n        void DependencyPropertyChanged(DependencyObject const& sende" +
-                    "r, DependencyProperty const& prop) override\r\n        {\r\n            if (sender)\r" +
-                    "\n            {\r\n");
+                    "r, DependencyProperty const& prop) override\r\n        {\r\n");
+      Output_NotificationScope();
+            this.Write("            if (sender)\r\n            {\r\n");
       foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
           foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) { 
             this.Write("                if (sender == cacheDPC_");
             this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
-            this.Write(this.ToStringHelper.ToStringWithCulture(step is RootStep ? ".get()" : ""));
+            this.Write(this.ToStringHelper.ToStringWithCulture(IsWeakRootStep(bindUniverse, step) ? ".get()" : ""));
             this.Write(" && ");
             this.Write(this.ToStringHelper.ToStringWithCulture(child.OwnerType.CppWinRTLocalElseRef()));
             this.Write("::");
@@ -716,6 +807,16 @@ this.Write(" = targetElement;\r\n");
      }
      if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
      {
+         if (NeedsUpdateVersion) {
+             if (element.BindAssignments.Any(ba => !(ba is BoundLoadAssignment))) {
+this.Write("                    ApplyDeferredBindings_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
+
+this.Write("(version);\r\n");
+
+             }
+         } else {
          // In Connect() we update non-load assignments first, 
          foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
          { 
@@ -723,6 +824,7 @@ this.Write(" = targetElement;\r\n");
              Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); 
              PopIndent(); 
          } 
+         }
      }
      foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { 
          PushIndent();
@@ -754,6 +856,7 @@ this.Write(");\r\n                }\r\n");
 this.Write("                    this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n  " +
         "                  {\r\n");
 
+         Output_VersionScope();
          PushIndent(Indent.TwoTabs); 
          Output_Custom_Update_Call(element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CppWinRTName(), KnownStrings.NotPhased);
          PopIndent(); 
@@ -978,11 +1081,157 @@ this.Write("            }\r\n");
 this.Write("                    });\r\n");
 
  } 
+ private bool NeedsUpdateVersion => ((BindUniverse)Arguments[0]).NeedsStaticBindingsUpdate;
+ private string VersionParameter => NeedsUpdateVersion ? ", std::uint64_t version" : "";
+ private string VersionArgument => NeedsUpdateVersion ? ", version" : "";
+ private void Output_VersionScope(bool keepAlive = false)
+ {
+     if (NeedsUpdateVersion) {
+         if (keepAlive) {
+this.Write("            auto lifetime = this->shared_from_this();\r\n");
+
+         }
+this.Write("            [[maybe_unused]] auto version = this->_dataRootVersion;\r\n");
+
+     }
+ }
+ private void Output_CheckUpdateVersion()
+ {
+     if (NeedsUpdateVersion) {
+this.Write("            if (version != this->_dataRootVersion)\r\n            {\r\n              " +
+        "  return;\r\n            }\r\n");
+
+     }
+ }
+ private void Output_NotificationScope()
+ {
+     Output_VersionScope(true);
+     if (NeedsUpdateVersion) {
+this.Write("            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.va" +
+        "lue() == version)\r\n            {\r\n                return;\r\n            }\r\n");
+
+     }
+ }
+ private void Output_GuardedListener(string parameter, string interfaceType, string cache, string token, bool weakCache, string eventName, string property = null)
+ {
+     string resolvedCache = cache + (weakCache ? ".get()" : "");
+     string callback = "{ this->_bindingsTracking.get(), &" + Projection(ProjectInfo.RootNamespace) + "::implementation::XamlBindingTrackingBase::" + eventName + " }";
+     string remove = property == null ? eventName : "UnregisterPropertyChangedCallback";
+     string add = property == null ? eventName : "RegisterPropertyChangedCallback";
+     string propertyArgument = property == null ? "" : property + ", ";
+this.Write("            {\r\n                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(interfaceType));
+
+this.Write(" source = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(parameter));
+
+this.Write(";\r\n");
+
+     Output_CheckUpdateVersion();
+this.Write("                auto& state = state_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(token));
+
+this.Write(";\r\n                auto previous = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(resolvedCache));
+
+this.Write(";\r\n                if (previous && previous != source)\r\n                {\r\n      " +
+        "              auto operation = ++state.version;\r\n                    auto previo" +
+        "usToken = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(token));
+
+this.Write(";\r\n                    bool pending = state.pending;\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(cache));
+
+this.Write(" = nullptr;\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(token));
+
+this.Write(" = {};\r\n                    state.pending = false;\r\n                    if (!pend" +
+        "ing)\r\n                    {\r\n                        previous.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(remove));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(propertyArgument));
+
+this.Write("previousToken);\r\n                    }\r\n                    if (version != this->" +
+        "_dataRootVersion || operation != state.version)\r\n                    {\r\n        " +
+        "                return;\r\n                    }\r\n                }\r\n             " +
+        "   if (!");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(resolvedCache));
+
+this.Write(" && source)\r\n                {\r\n");
+
+     // Reserve the slot before application code runs; only this generation may publish its token.
+this.Write("                    auto registration = ++state.version;\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(cache));
+
+this.Write(" = source;\r\n                    state.pending = true;\r\n                    auto n" +
+        "ewToken = source.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(add));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(propertyArgument));
+
+this.Write(this.ToStringHelper.ToStringWithCulture(callback));
+
+this.Write(");\r\n                    if (version != this->_dataRootVersion || registration != " +
+        "state.version)\r\n                    {\r\n                        source.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(remove));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(propertyArgument));
+
+this.Write("newToken);\r\n                        return;\r\n                    }\r\n             " +
+        "       ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(token));
+
+this.Write(" = newToken;\r\n                    state.pending = false;\r\n                }\r\n    " +
+        "        }\r\n");
+
+     Output_CheckUpdateVersion();
+ }
      private void Output_UpdateChildListeners_Call(BindPathStep step, string parameter)
      {
          if (step.NeedsUpdateChildListeners)
          {
              Output_ApiInformationCall_Push(step.ApiInformation, Indent.OneTab); 
+             if (NeedsUpdateVersion) {
+                 BindUniverse universe = (BindUniverse)Arguments[0];
+                 if (step.ImplementsINPC) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlData) + "::INotifyPropertyChanged", "cachePC_" + step.CodeName, "tokenPC_" + step.CodeName, IsWeakRootStep(universe, step), "PropertyChanged");
+                 }
+                 if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlData) + "::INotifyDataErrorInfo", "cacheEC_" + step.CodeName, "tokenEC_" + step.CodeName, false, "ErrorsChanged");
+                 }
+                 if (step.ImplementsIObservableVector) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.WindowsFoundationCollections) + "::IObservableVector<" + step.ValueType.ItemType.CppWinRTName() + ">", "cacheVC_" + step.CodeName, "tokenVC_" + step.CodeName, false, "VectorChanged");
+                 }
+                 if (step.ImplementsIObservableMap) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.WindowsFoundationCollections) + "::IObservableMap<::winrt::hstring, " + step.ValueType.ItemType.CppWinRTName() + ">", "cacheMC_" + step.CodeName, "tokenMC_" + step.CodeName, false, "MapChanged");
+                 } else if (step.ImplementsINCC) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlInterop) + "::INotifyCollectionChanged", "cacheCC_" + step.CodeName, "tokenCC_" + step.CodeName, false, "CollectionChanged");
+                 }
+                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) {
+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.Xaml) + "::DependencyObject", "cacheDPC_" + child.CodeName, "tokenDPC_" + child.CodeName, IsWeakRootStep(universe, step), "DependencyPropertyChanged", child.OwnerType.CppWinRTLocalElseRef() + "::" + child.PropertyName + "Property()");
+                 }
+                 Output_ApiInformationCall_Pop(step.ApiInformation, Indent.OneTab);
+                 return;
+             }
              if (step.ImplementsINPC) { 
 this.Write("            _bindingsTracking->UpdatePropertyChangedListener(");
 
@@ -1114,6 +1363,7 @@ this.Write(")\r\n            {\r\n");
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
              Output_Binding_SetValue(bindAssignment, isFunctionResult);
+             Output_CheckUpdateVersion();
          }
          PopIndent();
 this.Write("            }\r\n");
@@ -1136,6 +1386,7 @@ this.Write(")\r\n            {\r\n");
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
              Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true);
+             Output_CheckUpdateVersion();
          }
          PopIndent();
 this.Write("            }\r\n");
@@ -1169,6 +1420,10 @@ this.Write(", this, std::placeholders::_1);\r\n");
      }
  private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet)
  {
+     if (NeedsUpdateVersion) {
+         Output_Guarded_SetValue(ba, value, includeDeferredSet);
+         return;
+     }
      var element = ba.ConnectionIdElement;
 this.Write("            // ");
 
@@ -1324,6 +1579,129 @@ this.Write(";\r\n            }\r\n");
      }
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); 
  }
+ private void Output_Guarded_SetValue(BindAssignment ba, string expression, bool includeDeferredSet)
+ {
+     var element = ba.ConnectionIdElement;
+     string value = ba.NeedsBox ? "::winrt::box_value(" + expression + ")" : expression;
+     Output_ApiInformationCall_Push(ba.ApiInformation, Indent.OneTab);
+this.Write("            {\r\n");
+
+     if (ba is BoundLoadAssignment) {
+this.Write("                bool value = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+         Output_CheckUpdateVersion();
+         if (includeDeferredSet) {
+this.Write("                this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = value;\r\n");
+
+         }
+this.Write("                if (value)\r\n                {\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.BindUniverse.LoadRootElement.ReferenceExpression));
+
+this.Write(".FindName(L\"");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ElementName));
+
+this.Write("\");\r\n                }\r\n                else\r\n                {\r\n                " +
+        "    auto target = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n                    if (target)\r\n                    {\r\n                      " +
+        "  ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlMarkup)));
+
+this.Write("::XamlMarkupHelper::UnloadObject(target);\r\n                    }\r\n");
+
+         Output_CheckUpdateVersion();
+this.Write("                    DisconnectUnloadedObject(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
+
+this.Write(");\r\n                }\r\n");
+
+     } else {
+this.Write("                auto target = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n");
+
+         if (element.NeedsNullCheckBeforeSetValue) {
+this.Write("                if (target)\r\n                {\r\n");
+
+         }
+this.Write("                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" value = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+         if (ba.MemberType.IsNullable && ba.TargetNullValue != null) {
+this.Write("                if (!value)\r\n                {\r\n                    value = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.GetStringToThing(ba.TargetNullValueExpression.CppWinRTName())));
+
+this.Write(";\r\n                }\r\n");
+
+         }
+         Output_CheckUpdateVersion();
+this.Write("                Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(target, value");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsNullable ? ", std::nullopt" : ""));
+
+this.Write(");\r\n");
+
+         if (element.NeedsNullCheckBeforeSetValue) {
+this.Write("                }\r\n");
+
+             if (includeDeferredSet && element.CanBeInstantiatedLater) {
+this.Write("                else\r\n                {\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" value = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+                 Output_CheckUpdateVersion();
+this.Write("                    this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = value;\r\n                }\r\n");
+
+             }
+         }
+     }
+this.Write("            }\r\n");
+
+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab);
+     Output_CheckUpdateVersion();
+ }
  private void Output_Update_DataChanged_Step( BindPathStep step)
  {
      if (step.Parent.ValueType.IsNullable) 
@@ -1343,7 +1721,14 @@ this.Write("            else\r\n            {\r\n                UpdateFallback_
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
-this.Write("(DATA_CHANGED);\r\n            }\r\n");
+this.Write("(DATA_CHANGED");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+
+this.Write(");\r\n");
+
+     Output_CheckUpdateVersion();
+this.Write("            }\r\n");
 
      }
  }
@@ -1426,7 +1811,12 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
-this.Write(");\r\n                }\r\n");
+this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+
+this.Write(");\r\n");
+
+                         Output_CheckUpdateVersion();
+this.Write("                }\r\n");
 
                      } 
                      else 
@@ -1439,8 +1829,11 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
+this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+
 this.Write(");\r\n");
 
+                         Output_CheckUpdateVersion();
                      } 
                  }
 this.Write("            }\r\n");
@@ -1460,6 +1853,8 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
+this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+
 this.Write(");\r\n");
 
      } else { 
@@ -1476,6 +1871,8 @@ this.Write(", ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
+this.Write(this.ToStringHelper.ToStringWithCulture(VersionArgument));
+
 this.Write(");\r\n");
 
          Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs);
@@ -1484,7 +1881,14 @@ this.Write(");\r\n");
  private void Output_UpdateCall(BindPathStep step, string phaseParam)
  {
      string firstArgument = step.CodeGen().UpdateCallParam.CppWinRTName(); 
+     if (step is RootNamedElementStep namedElementStep && !string.IsNullOrEmpty(namedElementStep.UpdateCallParamOverride))
+     {
+         BindUniverse bindUniverse = (BindUniverse)Arguments[0];
+         ConnectionIdElement element = bindUniverse.BoundElements.First(e => e.ObjectCodeName == namedElementStep.UpdateCallParamOverride);
+         firstArgument = element.ReferenceExpression.CppWinRTName();
+     }
      Output_Custom_Update_Call(step, firstArgument, phaseParam); 
+     Output_CheckUpdateVersion();
  }
  private void Output_CompleteUpdate(BindUniverse bindUniverse)
  {
@@ -1492,34 +1896,57 @@ this.Write(");\r\n");
      bool needsLoop = bindUniverse.UnloadableBindingSourceElements.Any(); 
 this.Write("\r\n        void CompleteUpdate(int phase)\r\n        {\r\n");
 
+     Output_VersionScope();
      if (needsLoop) { 
 this.Write("            do\r\n            {\r\n");
 
          PushIndent(); 
      } 
      if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"        auto copiedBindings = std::move(PendingFunctionBindings);
-        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+this.Write("        auto copiedBindings = std::move(PendingFunctionBindings);\r\n        Pendin" +
+        "gFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();\r\n\r\n  " +
+        "      for(auto& pair : copiedBindings)\r\n        {\r\n            pair.second(phase" +
+        ");\r\n");
 
-        for(auto& pair : copiedBindings)
-        {
-            pair.second(phase);
-        }
-");
+         Output_CheckUpdateVersion();
+this.Write("        }\r\n");
 
          conditions.Add("!this->PendingFunctionBindings.empty()"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
 this.Write("            while (!this->UnloadableBindingSourcesToUpdate.empty())\r\n            " +
-        "{\r\n                this->UnloadableBindingSourcesToUpdate.front()();\r\n          " +
-        "      this->UnloadableBindingSourcesToUpdate.pop_front();\r\n            }\r\n");
+        "{\r\n");
+
+         if (NeedsUpdateVersion) {
+this.Write("                auto update = std::move(this->UnloadableBindingSourcesToUpdate.fr" +
+        "ont());\r\n                this->UnloadableBindingSourcesToUpdate.pop_front();\r\n  " +
+        "              update();\r\n");
+
+             Output_CheckUpdateVersion();
+         } else {
+this.Write("                this->UnloadableBindingSourcesToUpdate.front()();\r\n              " +
+        "  this->UnloadableBindingSourcesToUpdate.pop_front();\r\n");
+
+         }
+this.Write("            }\r\n");
 
          conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write("            while (!UnloadedElementsToUpdate.empty())\r\n            {\r\n           " +
-        "     UpdateUnloadedElement(UnloadedElementsToUpdate.front());\r\n                U" +
-        "nloadedElementsToUpdate.pop_front();\r\n            }\r\n");
+this.Write("            while (!UnloadedElementsToUpdate.empty())\r\n            {\r\n");
+
+         if (NeedsUpdateVersion) {
+this.Write("                auto connectionId = UnloadedElementsToUpdate.front();\r\n          " +
+        "      UnloadedElementsToUpdate.pop_front();\r\n                UpdateUnloadedEleme" +
+        "nt(connectionId);\r\n");
+
+             Output_CheckUpdateVersion();
+         } else {
+this.Write("                UpdateUnloadedElement(UnloadedElementsToUpdate.front());\r\n       " +
+        "         UnloadedElementsToUpdate.pop_front();\r\n");
+
+         }
+this.Write("            }\r\n");
 
          conditions.Add("!this->UnloadedElementsToUpdate.empty()"); 
      } 
@@ -1548,6 +1975,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.CodeName));
 
 this.Write("(int phase)\r\n        {\r\n");
 
+         Output_VersionScope();
          foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {
              if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {
                  if (param.AssignmentType.IsNullable) {
@@ -1646,6 +2074,7 @@ this.Write(")) { return; }\r\n");
 
              }
          }
+         Output_CheckUpdateVersion();
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.ValueType));
@@ -1656,6 +2085,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 
 this.Write(";\r\n");
 
+         Output_CheckUpdateVersion();
          foreach (int distinctPhase in functionStep.DistinctPhases) {
              Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
              Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);
@@ -1675,6 +2105,7 @@ this.Write("        }\r\n");
      if (bindUniverse.NeedsCompleteUpdate) {
 this.Write("            CompleteUpdate(phase);\r\n");
 
+         Output_CheckUpdateVersion();
      }
  }
  private void Output_TryGetValueFunctions(BindUniverse bindUniverse)

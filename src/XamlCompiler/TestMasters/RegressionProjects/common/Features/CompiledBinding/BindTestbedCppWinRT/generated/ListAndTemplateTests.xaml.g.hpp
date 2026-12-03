@@ -25,6 +25,10 @@ namespace winrt::BindTestbed::implementation
 
         static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::FrameworkElement>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::FrameworkElement' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::Controls::TextBlock' in your precompiled header 'pch.h'." );
+        static_assert( is_type_complete_v<::winrt::BindTestbed::MyInfo>, "Please #include the implementation header for '::winrt::BindTestbed::MyInfo' in your precompiled header 'pch.h'." );
+        static_assert( is_type_complete_v<::winrt::BindTestbed::ListAndTemplateTests>, "Please #include the implementation header for '::winrt::BindTestbed::ListAndTemplateTests' in your precompiled header 'pch.h'." );
+        static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::UIElement>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::UIElement' in your precompiled header 'pch.h'." );
+        static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::Automation::AutomationProperties>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::Automation::AutomationProperties' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::Documents::Run>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::Documents::Run' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::Controls::ItemsControl>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::Controls::ItemsControl' in your precompiled header 'pch.h'." );
         static_assert( is_type_complete_v<::winrt::Microsoft::UI::Xaml::Controls::Primitives::Selector>, "Please #include the implementation header for '::winrt::Microsoft::UI::Xaml::Controls::Primitives::Selector' in your precompiled header 'pch.h'." );
@@ -58,25 +62,25 @@ namespace winrt::BindTestbed::implementation
     {
         switch (connectionId)
         {
-        case 46:
+        case 70:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                 this->LastName(targetElement);
             }
             break;
-        case 48:
+        case 72:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
                 this->FirstListView(targetElement);
             }
             break;
-        case 52:
+        case 76:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                 this->someButton(targetElement);
             }
             break;
-        case 53:
+        case 77:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                 auto weakThis = ::winrt::make_weak<class_type>(*this);
@@ -88,7 +92,7 @@ namespace winrt::BindTestbed::implementation
                 });
             }
             break;
-        case 54:
+        case 78:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                 auto weakThis = ::winrt::make_weak<class_type>(*this);
@@ -100,13 +104,13 @@ namespace winrt::BindTestbed::implementation
                 });
             }
             break;
-        case 55:
+        case 79:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                 this->stringPropButton(targetElement);
             }
             break;
-        case 62:
+        case 86:
             {
                 auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                 this->extractionPointButton(targetElement);
@@ -144,7 +148,7 @@ namespace winrt::BindTestbed::implementation
                     element1.Loading({&*bindings, &::winrt::BindTestbed::implementation::XamlBindings::Loading});
                 }
                 break;
-            case 3: // ListAndTemplateTests.xaml line 86
+            case 3: // ListAndTemplateTests.xaml line 133
                 {
                     auto element3 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj3_Bindings>();
@@ -155,7 +159,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element3, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 5: // ListAndTemplateTests.xaml line 80
+            case 5: // ListAndTemplateTests.xaml line 127
                 {
                     auto element5 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj5_Bindings>();
@@ -166,7 +170,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element5, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 9: // ListAndTemplateTests.xaml line 73
+            case 9: // ListAndTemplateTests.xaml line 120
                 {
                     auto element9 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj9_Bindings>();
@@ -177,7 +181,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element9, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 14: // ListAndTemplateTests.xaml line 66
+            case 14: // ListAndTemplateTests.xaml line 113
                 {
                     auto element14 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj14_Bindings>();
@@ -188,7 +192,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element14, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 19: // ListAndTemplateTests.xaml line 63
+            case 19: // ListAndTemplateTests.xaml line 110
                 {
                     auto element19 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj19_Bindings>();
@@ -199,7 +203,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element19, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 21: // ListAndTemplateTests.xaml line 56
+            case 21: // ListAndTemplateTests.xaml line 103
                 {
                     auto element21 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj21_Bindings>();
@@ -210,7 +214,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element21, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 26: // ListAndTemplateTests.xaml line 49
+            case 26: // ListAndTemplateTests.xaml line 96
                 {
                     auto element26 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj26_Bindings>();
@@ -221,7 +225,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element26, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 31: // ListAndTemplateTests.xaml line 46
+            case 31: // ListAndTemplateTests.xaml line 93
                 {
                     auto element31 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj31_Bindings>();
@@ -232,7 +236,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element31, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 33: // ListAndTemplateTests.xaml line 41
+            case 33: // ListAndTemplateTests.xaml line 88
                 {
                     auto element33 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj33_Bindings>();
@@ -243,7 +247,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element33, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 36: // ListAndTemplateTests.xaml line 35
+            case 36: // ListAndTemplateTests.xaml line 82
                 {
                     auto element36 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj36_Bindings>();
@@ -254,7 +258,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element36, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 39: // ListAndTemplateTests.xaml line 32
+            case 39: // ListAndTemplateTests.xaml line 79
                 {
                     auto element39 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj39_Bindings>();
@@ -265,7 +269,7 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element39, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 40: // ListAndTemplateTests.xaml line 29
+            case 40: // ListAndTemplateTests.xaml line 76
                 {
                     auto element40 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj40_Bindings>();
@@ -276,40 +280,107 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element40, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 42: // ListAndTemplateTests.xaml line 26
+            case 41: // ListAndTemplateTests.xaml line 70
                 {
-                    auto element42 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
-                    auto objBindings = std::make_shared<ListAndTemplateTests_obj42_Bindings>();
-                    objBindings->SetDataRoot(element42.DataContext());
+                    auto element41 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj41_Bindings>();
+                    objBindings->SetDataRoot(element41.DataContext());
                     bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
-                    bindings->SubscribeForDataContextChanged(element42);
-                    DataTemplate::SetExtensionInstance(element42, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
-                    XamlBindingHelper::SetDataTemplateComponent(element42, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                    bindings->SubscribeForDataContextChanged(element41);
+                    DataTemplate::SetExtensionInstance(element41, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element41, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 44: // ListAndTemplateTests.xaml line 20
+            case 45: // ListAndTemplateTests.xaml line 64
                 {
-                    auto element44 = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
-                    auto objBindings = std::make_shared<ListAndTemplateTests_obj44_Bindings>();
-                    objBindings->SetDataRoot(element44.DataContext());
+                    auto element45 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj45_Bindings>();
+                    objBindings->SetDataRoot(element45.DataContext());
                     bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
-                    bindings->SubscribeForDataContextChanged(element44);
-                    DataTemplate::SetExtensionInstance(element44, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
-                    XamlBindingHelper::SetDataTemplateComponent(element44, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                    bindings->SubscribeForDataContextChanged(element45);
+                    DataTemplate::SetExtensionInstance(element45, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element45, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 60: // ListAndTemplateTests.xaml line 162
+            case 49: // ListAndTemplateTests.xaml line 61
                 {
-                    auto element60 = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
-                    auto objBindings = std::make_shared<ListAndTemplateTests_obj60_Bindings>();
-                    objBindings->SetDataRoot(element60.DataContext());
+                    auto element49 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj49_Bindings>();
+                    objBindings->SetDataRoot(element49.DataContext());
                     bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
-                    bindings->SubscribeForDataContextChanged(element60);
-                    DataTemplate::SetExtensionInstance(element60, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
-                    XamlBindingHelper::SetDataTemplateComponent(element60, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                    bindings->SubscribeForDataContextChanged(element49);
+                    DataTemplate::SetExtensionInstance(element49, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element49, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 65: // ListAndTemplateTests.xaml line 147
+            case 51: // ListAndTemplateTests.xaml line 55
+                {
+                    auto element51 = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj51_Bindings>();
+                    objBindings->SetDataRoot(element51.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element51);
+                    DataTemplate::SetExtensionInstance(element51, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element51, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 54: // ListAndTemplateTests.xaml line 48
+                {
+                    auto element54 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj54_Bindings>();
+                    objBindings->SetDataRoot(element54.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element54);
+                    DataTemplate::SetExtensionInstance(element54, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element54, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 57: // ListAndTemplateTests.xaml line 44
+                {
+                    auto element57 = target.as<::winrt::BindTestbed::ListAndTemplateTests>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj57_Bindings>();
+                    objBindings->SetDataRoot(element57.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element57);
+                    DataTemplate::SetExtensionInstance(element57, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element57, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 59: // ListAndTemplateTests.xaml line 40
+                {
+                    auto element59 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj59_Bindings>();
+                    objBindings->SetDataRoot(element59.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element59);
+                    DataTemplate::SetExtensionInstance(element59, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element59, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 61: // ListAndTemplateTests.xaml line 36
+                {
+                    auto element61 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj61_Bindings>();
+                    objBindings->SetDataRoot(element61.DataContext());
+                    objBindings->SetConverterLookupRoot(*this);
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element61);
+                    DataTemplate::SetExtensionInstance(element61, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element61, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 63: // ListAndTemplateTests.xaml line 32
+                {
+                    auto element63 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj63_Bindings>();
+                    objBindings->SetDataRoot(element63.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element63);
+                    DataTemplate::SetExtensionInstance(element63, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element63, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 65: // ListAndTemplateTests.xaml line 24
                 {
                     auto element65 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     auto objBindings = std::make_shared<ListAndTemplateTests_obj65_Bindings>();
@@ -320,26 +391,59 @@ namespace winrt::BindTestbed::implementation
                     XamlBindingHelper::SetDataTemplateComponent(element65, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 68: // ListAndTemplateTests.xaml line 136
+            case 69: // ListAndTemplateTests.xaml line 20
                 {
-                    auto element68 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
-                    auto objBindings = std::make_shared<ListAndTemplateTests_obj68_Bindings>();
-                    objBindings->SetDataRoot(element68.DataContext());
+                    auto element69 = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj69_Bindings>();
+                    objBindings->SetDataRoot(element69.DataContext());
                     bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
-                    bindings->SubscribeForDataContextChanged(element68);
-                    DataTemplate::SetExtensionInstance(element68, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
-                    XamlBindingHelper::SetDataTemplateComponent(element68, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                    bindings->SubscribeForDataContextChanged(element69);
+                    DataTemplate::SetExtensionInstance(element69, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element69, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
-            case 72: // ListAndTemplateTests.xaml line 105
+            case 84: // ListAndTemplateTests.xaml line 209
                 {
-                    auto element72 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
-                    auto objBindings = std::make_shared<ListAndTemplateTests_obj72_Bindings>();
-                    objBindings->SetDataRoot(element72.DataContext());
+                    auto element84 = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj84_Bindings>();
+                    objBindings->SetDataRoot(element84.DataContext());
                     bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
-                    bindings->SubscribeForDataContextChanged(element72);
-                    DataTemplate::SetExtensionInstance(element72, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
-                    XamlBindingHelper::SetDataTemplateComponent(element72, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                    bindings->SubscribeForDataContextChanged(element84);
+                    DataTemplate::SetExtensionInstance(element84, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element84, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 89: // ListAndTemplateTests.xaml line 194
+                {
+                    auto element89 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj89_Bindings>();
+                    objBindings->SetDataRoot(element89.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element89);
+                    DataTemplate::SetExtensionInstance(element89, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element89, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 92: // ListAndTemplateTests.xaml line 183
+                {
+                    auto element92 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj92_Bindings>();
+                    objBindings->SetDataRoot(element92.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element92);
+                    DataTemplate::SetExtensionInstance(element92, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element92, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
+                }
+                break;
+            case 96: // ListAndTemplateTests.xaml line 152
+                {
+                    auto element96 = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    auto objBindings = std::make_shared<ListAndTemplateTests_obj96_Bindings>();
+                    objBindings->SetDataRoot(element96.DataContext());
+                    bindings = ::winrt::make_self<::winrt::BindTestbed::implementation::XamlBindings>(std::move(objBindings));
+                    bindings->SubscribeForDataContextChanged(element96);
+                    DataTemplate::SetExtensionInstance(element96, bindings.as<::winrt::Microsoft::UI::Xaml::IDataTemplateExtension>());
+                    XamlBindingHelper::SetDataTemplateComponent(element96, bindings.as<::winrt::Microsoft::UI::Xaml::Markup::IDataTemplateComponent>());
                 }
                 break;
         }
@@ -366,7 +470,7 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 3: // ListAndTemplateTests.xaml line 86
+            case 3: // ListAndTemplateTests.xaml line 133
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj3 = targetElement;
@@ -452,7 +556,7 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 86
+                // ListAndTemplateTests.xaml line 133
                 if (obj3)
                 {
                     Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this->obj3.get(), ::winrt::box_value(obj), std::nullopt);
@@ -538,13 +642,13 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 5: // ListAndTemplateTests.xaml line 80
+            case 5: // ListAndTemplateTests.xaml line 127
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj5 = targetElement;
                 }
                 break;
-            case 6: // ListAndTemplateTests.xaml line 81
+            case 6: // ListAndTemplateTests.xaml line 128
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj6 = targetElement;
@@ -554,7 +658,7 @@ namespace winrt::BindTestbed::implementation
                     });
                 }
                 break;
-            case 7: // ListAndTemplateTests.xaml line 82
+            case 7: // ListAndTemplateTests.xaml line 129
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj7 = targetElement;
@@ -567,7 +671,7 @@ namespace winrt::BindTestbed::implementation
         {
             switch (connectionId)
             {
-                case 6: // ListAndTemplateTests.xaml line 81
+                case 6: // ListAndTemplateTests.xaml line 128
                     {
                         if (obj6)
                         {
@@ -662,7 +766,7 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 82
+                // ListAndTemplateTests.xaml line 129
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj7, obj);
             }
         }
@@ -724,9 +828,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -734,6 +843,49 @@ namespace winrt::BindTestbed::implementation
                 return false;
             }
             return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj9_Bindings()
@@ -748,31 +900,34 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 9: // ListAndTemplateTests.xaml line 73
+            case 9: // ListAndTemplateTests.xaml line 120
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj9 = targetElement;
                 }
                 break;
-            case 10: // ListAndTemplateTests.xaml line 74
+            case 10: // ListAndTemplateTests.xaml line 121
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj10 = targetElement;
                     this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
-                        Update_deferredSource(obj10, NOT_PHASED);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                        Update_deferredSource(obj10, NOT_PHASED, version);
                     });
                 }
                 break;
-            case 11: // ListAndTemplateTests.xaml line 75
+            case 11: // ListAndTemplateTests.xaml line 122
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj11 = targetElement;
                 }
                 break;
-            case 12: // ListAndTemplateTests.xaml line 76
+            case 12: // ListAndTemplateTests.xaml line 123
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj12 = targetElement;
@@ -785,7 +940,7 @@ namespace winrt::BindTestbed::implementation
         {
             switch (connectionId)
             {
-                case 10: // ListAndTemplateTests.xaml line 74
+                case 10: // ListAndTemplateTests.xaml line 121
                     {
                         if (obj10)
                         {
@@ -793,7 +948,8 @@ namespace winrt::BindTestbed::implementation
                         }
                     this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
-                        Update_deferredSource(nullptr, NOT_PHASED);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                        Update_deferredSource(nullptr, NOT_PHASED, version);
                             });
                 }
                 break;
@@ -804,18 +960,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj9.get();
@@ -829,11 +999,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         // Fields for each control that has bindings.
@@ -846,21 +1033,47 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::Microsoft::UI::Xaml::DependencyObject cacheDPC_deferredSource_Text{nullptr};
         __int64 tokenDPC_deferredSource_Text{0};
+        ListenerState state_tokenDPC_deferredSource_Text;
         std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
 
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 76
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj12, result);
+                {
+                    auto target = obj12;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             do
             {
             auto copiedBindings = std::move(PendingFunctionBindings);
@@ -869,11 +1082,20 @@ namespace winrt::BindTestbed::implementation
             for(auto& pair : copiedBindings)
             {
                 pair.second(phase);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
                 while (!this->UnloadableBindingSourcesToUpdate.empty())
                 {
-                    this->UnloadableBindingSourcesToUpdate.front()();
+                    auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
                     this->UnloadableBindingSourcesToUpdate.pop_front();
+                    update();
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
             while (!this->PendingFunctionBindings.empty() || !this->UnloadableBindingSourcesToUpdate.empty());
@@ -888,75 +1110,267 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-                Update_deferredSource(obj10, phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_deferredSource(obj10, phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-                Update_deferredSource(obj10, phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_deferredSource(::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
         {
-            _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), cacheDPC_deferredSource_Text, tokenDPC_deferredSource_Text);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_deferredSource(obj10, phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_deferredSource(::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_deferredSource_Text;
+                auto previous = cacheDPC_deferredSource_Text;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_deferredSource_Text;
+                    bool pending = state.pending;
+                    cacheDPC_deferredSource_Text = nullptr;
+                    tokenDPC_deferredSource_Text = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_deferredSource_Text && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_deferredSource_Text = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_deferredSource_Text = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_deferredSource_Text(obj.Text(), phase);
+                    Update_deferredSource_Text(obj.Text(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
         }
 
-        void Update_deferredSource_Text(::winrt::hstring obj, int32_t phase)
+        void Update_deferredSource_Text(::winrt::hstring obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 75
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj11, obj);
+                {
+                    auto target = obj11;
+                    ::winrt::hstring value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj9_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
-            _bindingsTracking->UpdateDependencyPropertyChangedListener(nullptr, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), cacheDPC_deferredSource_Text, tokenDPC_deferredSource_Text);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_deferredSource_Text;
+                auto previous = cacheDPC_deferredSource_Text;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_deferredSource_Text;
+                    bool pending = state.pending;
+                    cacheDPC_deferredSource_Text = nullptr;
+                    tokenDPC_deferredSource_Text = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_deferredSource_Text && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_deferredSource_Text = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_deferredSource_Text = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 if (sender == cacheDPC_deferredSource_Text && ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty() == prop)
@@ -964,7 +1378,11 @@ namespace winrt::BindTestbed::implementation
                     auto obj = sender.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     if (obj)
                     {
-                        Update_deferredSource_Text(obj.Text(), DATA_CHANGED);
+                        Update_deferredSource_Text(obj.Text(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 CompleteUpdate(DATA_CHANGED);
@@ -988,9 +1406,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -1000,15 +1423,48 @@ namespace winrt::BindTestbed::implementation
             return Base::SetDataRoot(data);
         }
 
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
         void Update() override
         {
-            Base::Update();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
             this->_itemBindingsInitialized |= this->_hasDataRoot;
         }
 
         void StopTracking() override
         {
-            Base::StopTracking();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
             this->_itemBindingsInitialized = false;
         }
 
@@ -1024,15 +1480,17 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 14: // ListAndTemplateTests.xaml line 66
+            case 14: // ListAndTemplateTests.xaml line 113
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj14 = targetElement;
                 }
                 break;
-            case 15: // ListAndTemplateTests.xaml line 67
+            case 15: // ListAndTemplateTests.xaml line 114
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj15 = targetElement;
@@ -1053,7 +1511,7 @@ namespace winrt::BindTestbed::implementation
                         });
                 }
                 break;
-            case 16: // ListAndTemplateTests.xaml line 68
+            case 16: // ListAndTemplateTests.xaml line 115
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj16 = targetElement;
@@ -1074,7 +1532,7 @@ namespace winrt::BindTestbed::implementation
                         });
                 }
                 break;
-            case 17: // ListAndTemplateTests.xaml line 69
+            case 17: // ListAndTemplateTests.xaml line 116
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj17 = targetElement;
@@ -1090,18 +1548,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj14.get();
@@ -1116,11 +1588,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         bool _itemBindingsInitialized = false;
@@ -1134,28 +1623,59 @@ namespace winrt::BindTestbed::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_BindTestbedModel_FakeSettings_Instance{nullptr};
         ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
         ::winrt::event_token tokenPC_BindTestbedModel_FakeSettings_Instance {};
+        ListenerState state_tokenPC_BindTestbedModel_FakeSettings_Instance;
         std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
 
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 69
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj17, result);
+                {
+                    auto target = obj17;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -1168,73 +1688,350 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase);
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_, tokenPC_);
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_BoolSetting(obj.BoolSetting(), phase);
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
-                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase);
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
-        }
-
-        void Update_BoolSetting(bool obj, int32_t phase)
-        {
-            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            if (version != this->_dataRootVersion)
             {
-                // ListAndTemplateTests.xaml line 67
-                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj15, ::winrt::box_value(obj), std::nullopt);
+                return;
             }
         }
 
-        void Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
         {
-            _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_BindTestbedModel_FakeSettings_Instance, tokenPC_BindTestbedModel_FakeSettings_Instance);
-            if (obj)
+            if (version != this->_dataRootVersion)
             {
-                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
                 {
-                    Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), phase);
+                    auto target = obj15;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
-        void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(bool obj, int32_t phase)
+        void Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
         {
-            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            if (version != this->_dataRootVersion)
             {
-                // ListAndTemplateTests.xaml line 68
-                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj16, ::winrt::box_value(obj), std::nullopt);
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_BindTestbedModel_FakeSettings_Instance;
+                auto previous = cachePC_BindTestbedModel_FakeSettings_Instance;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_BindTestbedModel_FakeSettings_Instance;
+                    bool pending = state.pending;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = nullptr;
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_BindTestbedModel_FakeSettings_Instance && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
             }
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj16;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj14_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(nullptr, cachePC_, tokenPC_);
-            _bindingsTracking->UpdatePropertyChangedListener(nullptr, cachePC_BindTestbedModel_FakeSettings_Instance, tokenPC_BindTestbedModel_FakeSettings_Instance);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_BindTestbedModel_FakeSettings_Instance;
+                auto previous = cachePC_BindTestbedModel_FakeSettings_Instance;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_BindTestbedModel_FakeSettings_Instance;
+                    bool pending = state.pending;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = nullptr;
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_BindTestbedModel_FakeSettings_Instance && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (GetDataRoot() && GetDataRoot() == sender)
             {
                 auto propName = e.PropertyName();
@@ -1243,14 +2040,22 @@ namespace winrt::BindTestbed::implementation
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"BoolSetting")
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
             }
@@ -1262,14 +2067,22 @@ namespace winrt::BindTestbed::implementation
                 {
                     if (obj)
                     {
-                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"BoolSetting")
                 {
                     if (obj)
                     {
-                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
             }
@@ -1278,21 +2091,45 @@ namespace winrt::BindTestbed::implementation
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -1325,9 +2162,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -1335,6 +2177,49 @@ namespace winrt::BindTestbed::implementation
                 return false;
             }
             return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj19_Bindings()
@@ -1349,9 +2234,11 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 19: // ListAndTemplateTests.xaml line 63
+            case 19: // ListAndTemplateTests.xaml line 110
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj19 = targetElement;
@@ -1367,18 +2254,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj19.get();
@@ -1392,11 +2293,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<int32_t>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<int32_t>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         // Fields for each control that has bindings.
@@ -1408,25 +2326,54 @@ namespace winrt::BindTestbed::implementation
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 63
-                if (obj19)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj19.get(), result);
+                    auto target = this->obj19.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -1439,59 +2386,145 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(int32_t obj, int32_t phase)
+        void Update_(int32_t obj, int32_t phase) override
         {
-            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
-            {
-                // ListAndTemplateTests.xaml line 63
-                if (obj19)
-                {
-                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this->obj19.get(), ::winrt::box_value(obj), std::nullopt);
-                }
-            }
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_(int32_t obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj19.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj19_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -1524,9 +2557,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -1536,15 +2574,48 @@ namespace winrt::BindTestbed::implementation
             return Base::SetDataRoot(data);
         }
 
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
         void Update() override
         {
-            Base::Update();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
             this->_itemBindingsInitialized |= this->_hasDataRoot;
         }
 
         void StopTracking() override
         {
-            Base::StopTracking();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
             this->_itemBindingsInitialized = false;
         }
 
@@ -1560,15 +2631,17 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 21: // ListAndTemplateTests.xaml line 56
+            case 21: // ListAndTemplateTests.xaml line 103
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj21 = targetElement;
                 }
                 break;
-            case 22: // ListAndTemplateTests.xaml line 57
+            case 22: // ListAndTemplateTests.xaml line 104
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj22 = targetElement;
@@ -1589,13 +2662,13 @@ namespace winrt::BindTestbed::implementation
                         });
                 }
                 break;
-            case 23: // ListAndTemplateTests.xaml line 58
+            case 23: // ListAndTemplateTests.xaml line 105
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj23 = targetElement;
                 }
                 break;
-            case 24: // ListAndTemplateTests.xaml line 59
+            case 24: // ListAndTemplateTests.xaml line 106
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj24 = targetElement;
@@ -1611,7 +2684,13 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::SuspendRendering(obj22);
             ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::SuspendRendering(obj24);
         }
@@ -1619,12 +2698,20 @@ namespace winrt::BindTestbed::implementation
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = 1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj21.get();
@@ -1646,11 +2733,28 @@ namespace winrt::BindTestbed::implementation
                 }
                 break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         bool _itemBindingsInitialized = false;
@@ -1664,28 +2768,59 @@ namespace winrt::BindTestbed::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_BindTestbedModel_FakeSettings_Instance{nullptr};
         ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
         ::winrt::event_token tokenPC_BindTestbedModel_FakeSettings_Instance {};
+        ListenerState state_tokenPC_BindTestbedModel_FakeSettings_Instance;
         std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
 
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 59
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj24, result);
+                {
+                    auto target = obj24;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -1698,73 +2833,350 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase);
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_, tokenPC_);
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0) | (1 << 1))) != 0)
                 {
-                    Update_BoolSetting(obj.BoolSetting(), phase);
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
-                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase);
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
-        }
-
-        void Update_BoolSetting(bool obj, int32_t phase)
-        {
-            if((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
+                Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings::Instance(), phase, version);
+            if (version != this->_dataRootVersion)
             {
-                // ListAndTemplateTests.xaml line 57
-                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj22, ::winrt::box_value(obj), std::nullopt);
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
             }
         }
 
-        void Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
         {
-            _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_BindTestbedModel_FakeSettings_Instance, tokenPC_BindTestbedModel_FakeSettings_Instance);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj22;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_BindTestbedModel_FakeSettings_Instance(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_BindTestbedModel_FakeSettings_Instance;
+                auto previous = cachePC_BindTestbedModel_FakeSettings_Instance;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_BindTestbedModel_FakeSettings_Instance;
+                    bool pending = state.pending;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = nullptr;
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_BindTestbedModel_FakeSettings_Instance && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), phase);
+                    Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
         }
 
-        void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(bool obj, int32_t phase)
+        void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 58
-                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj23, ::winrt::box_value(obj), std::nullopt);
+                {
+                    auto target = obj23;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj21_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(nullptr, cachePC_, tokenPC_);
-            _bindingsTracking->UpdatePropertyChangedListener(nullptr, cachePC_BindTestbedModel_FakeSettings_Instance, tokenPC_BindTestbedModel_FakeSettings_Instance);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_BindTestbedModel_FakeSettings_Instance;
+                auto previous = cachePC_BindTestbedModel_FakeSettings_Instance;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_BindTestbedModel_FakeSettings_Instance;
+                    bool pending = state.pending;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = nullptr;
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_BindTestbedModel_FakeSettings_Instance && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_BindTestbedModel_FakeSettings_Instance = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_BindTestbedModel_FakeSettings_Instance = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (GetDataRoot() && GetDataRoot() == sender)
             {
                 auto propName = e.PropertyName();
@@ -1773,14 +3185,22 @@ namespace winrt::BindTestbed::implementation
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"BoolSetting")
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
             }
@@ -1792,14 +3212,22 @@ namespace winrt::BindTestbed::implementation
                 {
                     if (obj)
                     {
-                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"BoolSetting")
                 {
                     if (obj)
                     {
-                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
             }
@@ -1808,21 +3236,45 @@ namespace winrt::BindTestbed::implementation
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -1855,9 +3307,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -1865,6 +3322,49 @@ namespace winrt::BindTestbed::implementation
                 return false;
             }
             return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj26_Bindings()
@@ -1879,21 +3379,23 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 26: // ListAndTemplateTests.xaml line 49
+            case 26: // ListAndTemplateTests.xaml line 96
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj26 = targetElement;
                 }
                 break;
-            case 27: // ListAndTemplateTests.xaml line 50
+            case 27: // ListAndTemplateTests.xaml line 97
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj27 = targetElement;
                 }
                 break;
-            case 28: // ListAndTemplateTests.xaml line 51
+            case 28: // ListAndTemplateTests.xaml line 98
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj28 = targetElement;
@@ -1914,7 +3416,7 @@ namespace winrt::BindTestbed::implementation
                         });
                 }
                 break;
-            case 29: // ListAndTemplateTests.xaml line 52
+            case 29: // ListAndTemplateTests.xaml line 99
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj29 = targetElement;
@@ -1930,18 +3432,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj26.get();
@@ -1955,11 +3471,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         // Fields for each control that has bindings.
@@ -1971,27 +3504,57 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::Microsoft::UI::Xaml::DependencyObject cacheDPC_independentSource_Text{nullptr};
         __int64 tokenDPC_independentSource_Text{0};
+        ListenerState state_tokenDPC_independentSource_Text;
         std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
 
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 52
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, result);
+                {
+                    auto target = obj29;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -2004,75 +3567,267 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-                Update_independentSource(obj27, phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_independentSource(obj27, phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-                Update_independentSource(obj27, phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_independentSource(::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
         {
-            _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), cacheDPC_independentSource_Text, tokenDPC_independentSource_Text);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_independentSource(obj27, phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_independentSource(::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_independentSource_Text;
+                auto previous = cacheDPC_independentSource_Text;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_independentSource_Text;
+                    bool pending = state.pending;
+                    cacheDPC_independentSource_Text = nullptr;
+                    tokenDPC_independentSource_Text = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_independentSource_Text && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_independentSource_Text = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_independentSource_Text = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_independentSource_Text(obj.Text(), phase);
+                    Update_independentSource_Text(obj.Text(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
         }
 
-        void Update_independentSource_Text(::winrt::hstring obj, int32_t phase)
+        void Update_independentSource_Text(::winrt::hstring obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 51
-                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj28, ::winrt::box_value(obj), std::nullopt);
+                {
+                    auto target = obj28;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj26_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
-            _bindingsTracking->UpdateDependencyPropertyChangedListener(nullptr, ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), cacheDPC_independentSource_Text, tokenDPC_independentSource_Text);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_independentSource_Text;
+                auto previous = cacheDPC_independentSource_Text;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_independentSource_Text;
+                    bool pending = state.pending;
+                    cacheDPC_independentSource_Text = nullptr;
+                    tokenDPC_independentSource_Text = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_independentSource_Text && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_independentSource_Text = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_independentSource_Text = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 if (sender == cacheDPC_independentSource_Text && ::winrt::Microsoft::UI::Xaml::Controls::TextBlock::TextProperty() == prop)
@@ -2080,7 +3835,11 @@ namespace winrt::BindTestbed::implementation
                     auto obj = sender.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     if (obj)
                     {
-                        Update_independentSource_Text(obj.Text(), DATA_CHANGED);
+                        Update_independentSource_Text(obj.Text(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 CompleteUpdate(DATA_CHANGED);
@@ -2113,9 +3872,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -2123,6 +3887,49 @@ namespace winrt::BindTestbed::implementation
                 return false;
             }
             return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj31_Bindings()
@@ -2137,9 +3944,11 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 31: // ListAndTemplateTests.xaml line 46
+            case 31: // ListAndTemplateTests.xaml line 93
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj31 = targetElement;
@@ -2168,18 +3977,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj31.get();
@@ -2193,11 +4016,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         // Fields for each control that has bindings.
@@ -2209,25 +4049,54 @@ namespace winrt::BindTestbed::implementation
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 46
-                if (obj31)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj31.get(), result);
+                    auto target = this->obj31.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -2240,51 +4109,122 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj31_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -2318,13 +4258,13 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 33: // ListAndTemplateTests.xaml line 41
+            case 33: // ListAndTemplateTests.xaml line 88
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj33 = targetElement;
                 }
                 break;
-            case 34: // ListAndTemplateTests.xaml line 42
+            case 34: // ListAndTemplateTests.xaml line 89
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj34 = targetElement;
@@ -2420,7 +4360,7 @@ namespace winrt::BindTestbed::implementation
             ::winrt::hstring result = GetDataRoot().FormatSetting(p0);
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 42
+                // ListAndTemplateTests.xaml line 89
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj34, result);
             }
         }
@@ -2542,9 +4482,14 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             this->_hasDataRoot = data != nullptr;
             if (!this->_hasDataRoot)
             {
@@ -2554,15 +4499,48 @@ namespace winrt::BindTestbed::implementation
             return Base::SetDataRoot(data);
         }
 
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
         void Update() override
         {
-            Base::Update();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
             this->_itemBindingsInitialized |= this->_hasDataRoot;
         }
 
         void StopTracking() override
         {
-            Base::StopTracking();
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
             this->_itemBindingsInitialized = false;
         }
 
@@ -2578,21 +4556,23 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 36: // ListAndTemplateTests.xaml line 35
+            case 36: // ListAndTemplateTests.xaml line 82
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj36 = targetElement;
                 }
                 break;
-            case 37: // ListAndTemplateTests.xaml line 36
+            case 37: // ListAndTemplateTests.xaml line 83
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj37 = targetElement;
                 }
                 break;
-            case 38: // ListAndTemplateTests.xaml line 37
+            case 38: // ListAndTemplateTests.xaml line 84
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj38 = targetElement;
@@ -2621,18 +4601,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj36.get();
@@ -2647,11 +4641,28 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // A missing item differs from default(T), even while independent bindings are initialized.
         bool _hasDataRoot = false;
         bool _itemBindingsInitialized = false;
@@ -2663,6 +4674,7 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
 
         bool TryGet_BoolSetting(bool& val)
         {
@@ -2693,34 +4705,87 @@ namespace winrt::BindTestbed::implementation
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 36
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj37, result);
+                {
+                    auto target = obj37;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void Invoke_M_FormatSetting_1437572574(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             bool p0;
             if (!TryGet_BoolSetting(p0)) { return; }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = GetDataRoot().FormatSetting(p0);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 37
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj38, result);
+                {
+                    auto target = obj38;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -2733,54 +4798,211 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase)
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_, tokenPC_);
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_BoolSetting(obj.BoolSetting(), phase);
-                    Update_M_FormatSetting_1437572574(phase);
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Update_M_FormatSetting_1437572574(phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
                 }
             }
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj36_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
-        void Update_BoolSetting(bool obj, int32_t phase)
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
         {
-                Update_M_FormatSetting_1437572574(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_M_FormatSetting_1437572574(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
-        void Update_M_FormatSetting_1437572574(int32_t phase)
+        void Update_M_FormatSetting_1437572574(int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 PendingFunctionBindings[L"M_FormatSetting_1437572574"] = std::bind(&ListAndTemplateTests_obj36_Bindings::Invoke_M_FormatSetting_1437572574, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
-            _bindingsTracking->UpdatePropertyChangedListener(nullptr, cachePC_, tokenPC_);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (GetDataRoot() && GetDataRoot() == sender)
             {
                 auto propName = e.PropertyName();
@@ -2789,22 +5011,38 @@ namespace winrt::BindTestbed::implementation
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
-                        Update_M_FormatSetting_1437572574(DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                        Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"BoolSetting")
                 {
                     if (obj)
                     {
-                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED);
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
                 else if (propName == L"FormatSetting")
                 {
                     if (obj)
                     {
-                        Update_M_FormatSetting_1437572574(DATA_CHANGED);
+                        Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
                     }
                 }
             }
@@ -2813,21 +5051,45 @@ namespace winrt::BindTestbed::implementation
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -2851,17 +5113,60 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             // No forward path, argument or reverse receiver needs this untyped item.
             // Do not convert it to the synthetic DataTemplate root, even when non-null.
             return true;
         }
 
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
         void Update() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             UpdateStaticBindings();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj39_Bindings()
@@ -2876,9 +5181,11 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 39: // ListAndTemplateTests.xaml line 32
+            case 39: // ListAndTemplateTests.xaml line 79
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj39 = targetElement;
@@ -2894,19 +5201,33 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::SuspendRendering(this->obj39.get());
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = 1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj39.get();
@@ -2927,10 +5248,27 @@ namespace winrt::BindTestbed::implementation
                 break;
             }
             UpdateStaticBindings(1 << phase);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // Fields for each control that has bindings.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj39;
 
@@ -2940,25 +5278,54 @@ namespace winrt::BindTestbed::implementation
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 32
-                if (obj39)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj39.get(), result);
+                    auto target = this->obj39.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -2971,51 +5338,122 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj39_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -3039,17 +5477,60 @@ namespace winrt::BindTestbed::implementation
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
             // No forward path, argument or reverse receiver needs this untyped item.
             // Do not convert it to the synthetic DataTemplate root, even when non-null.
             return true;
         }
 
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
         void Update() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             UpdateStaticBindings();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
         }
 
         ListAndTemplateTests_obj40_Bindings()
@@ -3064,9 +5545,11 @@ namespace winrt::BindTestbed::implementation
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 40: // ListAndTemplateTests.xaml line 29
+            case 40: // ListAndTemplateTests.xaml line 76
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj40 = targetElement;
@@ -3082,18 +5565,32 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = this->obj40.get();
@@ -3108,10 +5605,27 @@ namespace winrt::BindTestbed::implementation
                  break;
             }
             UpdateStaticBindings(1 << phase);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // Fields for each control that has bindings.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj40;
 
@@ -3121,25 +5635,54 @@ namespace winrt::BindTestbed::implementation
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 29
-                if (obj40)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj40.get(), result);
+                    auto target = this->obj40.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -3152,51 +5695,122 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj40_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -3211,45 +5825,103 @@ namespace winrt::BindTestbed::implementation
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj42_Bindings
-        : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj42_Bindings>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj41_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::Microsoft::UI::Xaml::DataTemplate, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj41_Bindings>
         , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
 {
-        using Base = ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::Microsoft::UI::Xaml::DataTemplate, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
 
         bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
             // Only this affected template opts into cleanup and missing-item validity. Leave
             // ordinary templates, pages and ControlTemplates on the shared legacy setter.
             ReleaseAllListeners();
-            this->_hasDataRoot = data != nullptr;
-            if (!this->_hasDataRoot)
+            if (version != this->_dataRootVersion)
             {
-                this->ClearDataRoot();
                 return false;
             }
-            return Base::SetDataRoot(data);
+            // No forward path, argument or reverse receiver needs this untyped item.
+            // Do not convert it to the synthetic DataTemplate root, even when non-null.
+            return true;
         }
 
-        ListAndTemplateTests_obj42_Bindings()
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            UpdateStaticBindings();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj41_Bindings()
         {
             InitializeTracking(this);
         }
 
-        ~ListAndTemplateTests_obj42_Bindings()
+        ~ListAndTemplateTests_obj41_Bindings()
         {
             ReleaseAllListeners();
         }
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 42: // ListAndTemplateTests.xaml line 26
+            case 41: // ListAndTemplateTests.xaml line 70
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    obj41 = targetElement;
+                }
+                break;
+            case 42: // ListAndTemplateTests.xaml line 71
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj42 = targetElement;
+                }
+                break;
+            case 43: // ListAndTemplateTests.xaml line 72
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj43 = targetElement;
                 }
                 break;
             }
@@ -3262,21 +5934,35 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj42.get();
+                        auto rootElement = this->obj41.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3287,41 +5973,87 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::hstring>(item) , 1 << phase);
+            UpdateStaticBindings(1 << phase);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
 
     private:
-        // A missing item differs from default(T), even while independent bindings are initialized.
-        bool _hasDataRoot = false;
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
         // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj42;
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj41;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj42 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj43 { nullptr };
 
         // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject> cacheDPC_templateRoot_Width;
+        __int64 tokenDPC_templateRoot_Width{0};
+        ListenerState state_tokenDPC_templateRoot_Width;
         std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
 
 
         void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 26
-                if (obj42)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj42.get(), result);
+                    auto target = obj42;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
         void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
         auto copiedBindings = std::move(PendingFunctionBindings);
         PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
 
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
         }
 
@@ -3334,51 +6066,1194 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateStaticBindings(int32_t phase)
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_templateRoot(this->obj41.get(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             this->_isInitialized = true;
         }
 
-        void Update_(::winrt::hstring obj, int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase) override
         {
-                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
-            CompleteUpdate(phase);
+            Update_(obj, phase, this->_dataRootVersion);
         }
 
-        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase)
+        void Update_(::winrt::Microsoft::UI::Xaml::DataTemplate obj, int32_t phase, std::uint64_t version)
         {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_templateRoot(this->obj41.get(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj42_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj41_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_templateRoot(::winrt::Microsoft::UI::Xaml::Controls::StackPanel obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_templateRoot_Width;
+                auto previous = cacheDPC_templateRoot_Width.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_templateRoot_Width;
+                    bool pending = state.pending;
+                    cacheDPC_templateRoot_Width = nullptr;
+                    tokenDPC_templateRoot_Width = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_templateRoot_Width.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_templateRoot_Width = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_templateRoot_Width = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_templateRoot_Width(obj.Width(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+        }
+
+        void Update_templateRoot_Width(double obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj43;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
         }
 
         virtual void ReleaseAllListeners() override
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_templateRoot_Width;
+                auto previous = cacheDPC_templateRoot_Width.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_templateRoot_Width;
+                    bool pending = state.pending;
+                    cacheDPC_templateRoot_Width = nullptr;
+                    tokenDPC_templateRoot_Width = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_templateRoot_Width.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_templateRoot_Width = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_templateRoot_Width = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             CompleteUpdate(DATA_CHANGED);
         }
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                if (sender == cacheDPC_templateRoot_Width.get() && ::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty() == prop)
+                {
+                    auto obj = sender.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    if (obj)
+                    {
+                        Update_templateRoot_Width(obj.Width(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj45_Bindings
+        : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj45_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj45_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj45_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 45: // ListAndTemplateTests.xaml line 64
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    obj45 = targetElement;
+                }
+                break;
+            case 46: // ListAndTemplateTests.xaml line 65
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj46 = targetElement;
+                }
+                break;
+            case 47: // ListAndTemplateTests.xaml line 66
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj47 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj45.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::hstring>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj45;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj46 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj47 { nullptr };
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject> cacheDPC_templateRoot_Width;
+        __int64 tokenDPC_templateRoot_Width{0};
+        ListenerState state_tokenDPC_templateRoot_Width;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = obj46;
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_templateRoot(this->obj45.get(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::hstring obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_templateRoot(this->obj45.get(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj45_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_templateRoot(::winrt::Microsoft::UI::Xaml::Controls::StackPanel obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_templateRoot_Width;
+                auto previous = cacheDPC_templateRoot_Width.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_templateRoot_Width;
+                    bool pending = state.pending;
+                    cacheDPC_templateRoot_Width = nullptr;
+                    tokenDPC_templateRoot_Width = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_templateRoot_Width.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_templateRoot_Width = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_templateRoot_Width = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_templateRoot_Width(obj.Width(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+        }
+
+        void Update_templateRoot_Width(double obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj47;
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::DependencyObject source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenDPC_templateRoot_Width;
+                auto previous = cacheDPC_templateRoot_Width.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenDPC_templateRoot_Width;
+                    bool pending = state.pending;
+                    cacheDPC_templateRoot_Width = nullptr;
+                    tokenDPC_templateRoot_Width = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheDPC_templateRoot_Width.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cacheDPC_templateRoot_Width = source;
+                    state.pending = true;
+                    auto newToken = source.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), { this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::DependencyPropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.UnregisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty(), newToken);
+                        return;
+                    }
+                    tokenDPC_templateRoot_Width = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                if (sender == cacheDPC_templateRoot_Width.get() && ::winrt::Microsoft::UI::Xaml::FrameworkElement::WidthProperty() == prop)
+                {
+                    auto obj = sender.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    if (obj)
+                    {
+                        Update_templateRoot_Width(obj.Width(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj49_Bindings
+        : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj49_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::hstring, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj49_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj49_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 49: // ListAndTemplateTests.xaml line 61
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj49 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj49.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::hstring>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj49;
+
+        // Fields for binding tracking.
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj49.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::hstring obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj49_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
             if (sender)
             {
                 CompleteUpdate(DATA_CHANGED);
@@ -3393,11 +7268,11 @@ namespace winrt::BindTestbed::implementation
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj44_Bindings
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj51_Bindings
         : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj44_Bindings>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj51_Bindings>
 {
-        ListAndTemplateTests_obj44_Bindings()
+        ListAndTemplateTests_obj51_Bindings()
         {
         }
 
@@ -3405,16 +7280,16 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 44: // ListAndTemplateTests.xaml line 20
+            case 51: // ListAndTemplateTests.xaml line 55
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
-                    obj44 = targetElement;
+                    obj51 = targetElement;
                 }
                 break;
-            case 45: // ListAndTemplateTests.xaml line 21
+            case 52: // ListAndTemplateTests.xaml line 56
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
-                    obj45 = targetElement;
+                    obj52 = targetElement;
                 }
                 break;
             }
@@ -3440,7 +7315,7 @@ namespace winrt::BindTestbed::implementation
                     SetDataRoot(item);
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj44.get();
+                        auto rootElement = this->obj51.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3457,8 +7332,8 @@ namespace winrt::BindTestbed::implementation
 
     private:
         // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::Grid> obj44;
-        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj45 { nullptr };
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::Grid> obj51;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj52 { nullptr };
 
         // Update methods for each path node used in binding steps.
 
@@ -3477,8 +7352,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 21
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj45, obj);
+                // ListAndTemplateTests.xaml line 56
+                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj52, obj);
             }
         }
 
@@ -3489,25 +7364,1944 @@ namespace winrt::BindTestbed::implementation
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj60_Bindings
-        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj60_Bindings>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj54_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::MyItem, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj54_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
 {
-        ListAndTemplateTests_obj60_Bindings()
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::MyItem, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
         {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+            this->_itemBindingsInitialized |= this->_hasDataRoot;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+            this->_itemBindingsInitialized = false;
+        }
+
+        ListAndTemplateTests_obj54_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj54_Bindings()
+        {
+            ReleaseAllListeners();
         }
 
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch(connectionId)
             {
-            case 60: // ListAndTemplateTests.xaml line 162
+            case 54: // ListAndTemplateTests.xaml line 48
                 {
-                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
-                    obj60 = targetElement;
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    obj54 = targetElement;
                 }
                 break;
-            case 61: // ListAndTemplateTests.xaml line 163
+            case 55: // ListAndTemplateTests.xaml line 49
+                {
+                    auto targetElement = target.as<::winrt::BindTestbed::ListAndTemplateTests>();
+                    obj55 = targetElement;
+                    ApplyDeferredBindings_55(version);
+                    obj55.RegisterPropertyChangedCallback(::winrt::Microsoft::UI::Xaml::FrameworkElement::TagProperty(),
+                        [weakThis{ this->weak_from_this() }, this] (DependencyObject const& sender, DependencyProperty const& prop)
+                        {
+                            if (auto strongThis{ weakThis.lock() })
+                            {
+                                if (this->_itemBindingsInitialized && this->_hasDataRoot)
+                                {
+                                    // Update Two Way binding
+                                    if (GetDataRoot() != nullptr)
+                                    {
+                                        GetDataRoot().Description(::winrt::unbox_value_or<::winrt::hstring>(obj55.Tag(), L""));
+                                    }
+                                }
+                            }
+                        });
+                }
+                break;
+            }
+        }
+
+        void ApplyDeferredBindings_55(std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                auto target = obj55;
+                if (target)
+                {
+                ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj55TagDeferredValue);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                auto target = obj55;
+                if (target)
+                {
+                ::winrt::BindTestbed::MyInfo value = obj55ReentrantValueDeferredValue;
+                if (!value)
+                {
+                    value = ::winrt::BindTestbed::MyInfo::Parse(L"400");
+                }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Set_BindTestbed_ListAndTemplateTests_ReentrantValue(target, value, std::nullopt);
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            switch (connectionId)
+            {
+                case 55: // ListAndTemplateTests.xaml line 49
+                    {
+                        if (obj55)
+                        {
+                            obj55TagDeferredValue = obj55.Tag();
+                            obj55ReentrantValueDeferredValue = obj55.ReentrantValue();
+                            obj55 = nullptr;
+                        }
+                }
+                break;
+                default:
+                    throw hresult_invalid_argument(L"Invalid connectionId.");
+            }
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj54.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                    this->_itemBindingsInitialized |= this->_hasDataRoot;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbed::MyItem>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        bool _itemBindingsInitialized = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj54;
+        ::winrt::BindTestbed::ListAndTemplateTests obj55 { nullptr };
+        ::winrt::Windows::Foundation::IInspectable obj55TagDeferredValue {nullptr};
+        ::winrt::BindTestbed::MyInfo obj55ReentrantValueDeferredValue {nullptr};
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj54.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(result);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbed::MyItem obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbed::MyItem obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_Description(obj.Description(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Update_Info(obj.Info(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj54_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_Description(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj55;
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                    else
+                    {
+                        ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                        this->obj55TagDeferredValue = value;
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_Info(::winrt::BindTestbed::MyInfo obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj55;
+                    if (target)
+                    {
+                    ::winrt::BindTestbed::MyInfo value = obj;
+                    if (!value)
+                    {
+                        value = ::winrt::BindTestbed::MyInfo::Parse(L"400");
+                    }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_BindTestbed_ListAndTemplateTests_ReentrantValue(target, value, std::nullopt);
+                    }
+                    else
+                    {
+                        ::winrt::BindTestbed::MyInfo value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                        this->obj55ReentrantValueDeferredValue = value;
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbed::MyItem>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_Description(obj.Description(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                        Update_Info(obj.Info(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"Description")
+                {
+                    if (obj)
+                    {
+                        Update_Description(obj.Description(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"Info")
+                {
+                    if (obj)
+                    {
+                        Update_Info(obj.Info(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+
+        static void Set_BindTestbed_ListAndTemplateTests_ReentrantValue(::winrt::BindTestbed::ListAndTemplateTests const& obj, ::winrt::BindTestbed::MyInfo value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::BindTestbed::MyInfo::Parse(targetNullValue.value());
+            }
+            obj.ReentrantValue(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj57_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::MyItem, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj57_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::MyItem, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj57_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj57_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 57: // ListAndTemplateTests.xaml line 44
+                {
+                    auto targetElement = target.as<::winrt::BindTestbed::ListAndTemplateTests>();
+                    obj57 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj57.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbed::MyItem>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::BindTestbed::ListAndTemplateTests> obj57;
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj57.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(result);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbed::MyItem obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbed::MyItem obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_Info(obj.Info(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj57_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_Info(::winrt::BindTestbed::MyInfo obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = this->obj57.get();
+                    if (target)
+                    {
+                    ::winrt::BindTestbed::MyInfo value = obj;
+                    if (!value)
+                    {
+                        value = ::winrt::BindTestbed::MyInfo::Parse(L"400");
+                    }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_BindTestbed_ListAndTemplateTests_ReentrantValue(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbed::MyItem>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_Info(obj.Info(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"Info")
+                {
+                    if (obj)
+                    {
+                        Update_Info(obj.Info(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+
+        static void Set_BindTestbed_ListAndTemplateTests_ReentrantValue(::winrt::BindTestbed::ListAndTemplateTests const& obj, ::winrt::BindTestbed::MyInfo value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::BindTestbed::MyInfo::Parse(targetNullValue.value());
+            }
+            obj.ReentrantValue(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj59_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj59_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj59_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj59_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 59: // ListAndTemplateTests.xaml line 40
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj59 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj59.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj59;
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+
+        bool TryGet_BoolSetting(bool& val)
+        {
+            ::winrt::BindTestbedModel::FakeSettings obj{nullptr};
+            if (TryGet_(obj) && obj)
+            {
+                val = obj.BoolSetting();
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        bool TryGet_(::winrt::BindTestbedModel::FakeSettings& val)
+        {
+            // A missing value-type item must not resolve successfully as its default value.
+            if (!this->_hasDataRoot)
+            {
+                return false;
+            }
+            val = GetDataRoot();
+            return true;
+        }
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj59.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(result);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Invoke_M_FormatSetting_1437572574(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            bool p0;
+            if (!TryGet_BoolSetting(p0)) { return; }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = GetDataRoot().FormatSetting(p0);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = this->obj59.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Update_M_FormatSetting_1437572574(phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj59_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_M_FormatSetting_1437572574(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_M_FormatSetting_1437572574(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                PendingFunctionBindings[L"M_FormatSetting_1437572574"] = std::bind(&ListAndTemplateTests_obj59_Bindings::Invoke_M_FormatSetting_1437572574, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbedModel::FakeSettings>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                        Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"BoolSetting")
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"FormatSetting")
+                {
+                    if (obj)
+                    {
+                        Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj61_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj61_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj61_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj61_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 61: // ListAndTemplateTests.xaml line 36
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj61 = targetElement;
@@ -3523,20 +9317,35 @@ namespace winrt::BindTestbed::implementation
 
         void Recycle() override
         {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
         }
 
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = -1;
+                    ++version;
                     SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj60.get();
+                        auto rootElement = this->obj61.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3547,49 +9356,2447 @@ namespace winrt::BindTestbed::implementation
                  }
                  break;
             }
-            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::IEmployee>(item) , 1 << phase);
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
         }
 
+        void SetConverterLookupRoot(::winrt::Microsoft::UI::Xaml::FrameworkElement const& rootElement)
+        {
+            converterLookupRoot = rootElement;
+        }
+
+        ::winrt::Microsoft::UI::Xaml::Data::IValueConverter LookupConverter(::winrt::hstring const& key)
+        {
+            if (!localResources)
+            {
+                localResources = converterLookupRoot.get().Resources();
+                converterLookupRoot = nullptr;
+            }
+            auto boxedKey = ::winrt::box_value(key);
+            return (localResources.HasKey(boxedKey) ? localResources.Lookup(boxedKey) : ::winrt::Microsoft::UI::Xaml::Application::Current().Resources().Lookup(boxedKey))
+                .as<::winrt::Microsoft::UI::Xaml::Data::IValueConverter>();
+        }
 
     private:
-        // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::Grid> obj60;
-        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj61 { nullptr };
-
-        // Update methods for each path node used in binding steps.
-
-        void Update_(::winrt::BindTestbedModel::IEmployee obj, int32_t phase)
+        struct ListenerState
         {
-            if (obj)
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj61;
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+        ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
             {
-                if ((phase & (NOT_PHASED | (1 << 0))) != 0)
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
                 {
-                    Update_Name(obj.Name(), phase);
+                    auto target = this->obj61.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
                 }
             }
         }
 
-        void Update_Name(::winrt::hstring obj, int32_t phase)
+        void CompleteUpdate(int phase)
         {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 163
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj61, obj);
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj61_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
             }
+        }
+
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = this->obj61.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(::winrt::unbox_value<::winrt::Windows::Foundation::IInspectable>(LookupConverter(L"NativeReentrantConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), nullptr, ::winrt::hstring{})));
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbedModel::FakeSettings>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"BoolSetting")
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj63_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj63_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj63_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj63_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 63: // ListAndTemplateTests.xaml line 32
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj63 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj63.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj63;
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj63.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_BoolSetting(obj.BoolSetting(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj63_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_BoolSetting(bool obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = this->obj63.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbedModel::FakeSettings>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"BoolSetting")
+                {
+                    if (obj)
+                    {
+                        Update_BoolSetting(obj.BoolSetting(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+    }; 
+
+    struct ListAndTemplateTests_obj65_BindingsTracking : public ::winrt::BindTestbed::implementation::XamlBindingTrackingBase
+    {
+        ListAndTemplateTests_obj65_BindingsTracking()
+        {}
+
+        // Event handlers
+
+        void VectorChanged_String(
+            ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> const& sender,
+            ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e)
+        {
+            VectorChanged(sender, e);
+        }
+
+        void MapChanged_String(
+            ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> const& sender,
+            ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e)
+        {
+            MapChanged(sender, e);
+        }
+
+        // Listener update functions
+
+        void UpdateVectorChangedListener_String(
+            ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> const& obj,
+            ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> & cache,
+            ::winrt::event_token & token)
+        {
+            if (cache && cache != obj)
+            {
+                cache.VectorChanged(token);
+                cache = nullptr;
+            }
+            if (!cache && obj)
+            {
+                cache = obj;
+                token = obj.VectorChanged({this, &ListAndTemplateTests_obj65_BindingsTracking::VectorChanged_String});
+            }
+        }
+
+        void UpdateMapChangedListener_String(
+            ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> const& obj,
+            ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> & cache,
+            ::winrt::event_token & token)
+        {
+            if (cache && cache != obj)
+            {
+                cache.MapChanged(token);
+                cache = nullptr;
+            }
+            if (!cache && obj)
+            {
+                cache = obj;
+                token = obj.MapChanged({this, &ListAndTemplateTests_obj65_BindingsTracking::MapChanged_String});
+            }
+        }
+    };
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj65_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::ListAndTemplateTests, ListAndTemplateTests_obj65_BindingsTracking>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj65_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
+{
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbed::ListAndTemplateTests, ListAndTemplateTests_obj65_BindingsTracking>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj65_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj65_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 65: // ListAndTemplateTests.xaml line 24
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    obj65 = targetElement;
+                }
+                break;
+            case 66: // ListAndTemplateTests.xaml line 25
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj66 = targetElement;
+                }
+                break;
+            case 67: // ListAndTemplateTests.xaml line 28
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj67 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj65.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbed::ListAndTemplateTests>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj65;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj66 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj67 { nullptr };
+
+        // Fields for binding tracking.
+        ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> cacheVC_AllFirstNames{nullptr};
+        ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> cacheMC_ReentrantMap{nullptr};
+        ::winrt::event_token tokenVC_AllFirstNames {};
+        ListenerState state_tokenVC_AllFirstNames;
+        ::winrt::event_token tokenMC_ReentrantMap {};
+        ListenerState state_tokenMC_ReentrantMap;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj65.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(result);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbed_MyInfo_BindingAccessKey(::winrt::BindTestbed::MyInfo::BindingAccessKey(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbed::ListAndTemplateTests obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbed::ListAndTemplateTests obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_AllFirstNames(obj.AllFirstNames(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Update_ReentrantMap(obj.ReentrantMap(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                Update_BindTestbed_MyInfo_BindingAccessKey(::winrt::BindTestbed::MyInfo::BindingAccessKey(), phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj65_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_AllFirstNames(::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenVC_AllFirstNames;
+                auto previous = cacheVC_AllFirstNames;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenVC_AllFirstNames;
+                    bool pending = state.pending;
+                    cacheVC_AllFirstNames = nullptr;
+                    tokenVC_AllFirstNames = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.VectorChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheVC_AllFirstNames && source)
+                {
+                    auto registration = ++state.version;
+                    cacheVC_AllFirstNames = source;
+                    state.pending = true;
+                    auto newToken = source.VectorChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::VectorChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.VectorChanged(newToken);
+                        return;
+                    }
+                    tokenVC_AllFirstNames = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_AllFirstNames_I0(obj.as <::winrt::Windows::Foundation::Collections::IVector<::winrt::hstring>>().GetAt(0), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+        }
+
+        void Update_AllFirstNames_I0(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj66;
+                    ::winrt::hstring value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_BindTestbed_MyInfo_BindingAccessKey(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = obj66;
+                    ::winrt::hstring value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_UIElement_AccessKey(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                {
+                    auto target = obj66;
+                    ::winrt::hstring value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Automation_AutomationProperties_AccessKey(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_ReentrantMap(::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenMC_ReentrantMap;
+                auto previous = cacheMC_ReentrantMap;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenMC_ReentrantMap;
+                    bool pending = state.pending;
+                    cacheMC_ReentrantMap = nullptr;
+                    tokenMC_ReentrantMap = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.MapChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheMC_ReentrantMap && source)
+                {
+                    auto registration = ++state.version;
+                    cacheMC_ReentrantMap = source;
+                    state.pending = true;
+                    auto newToken = source.MapChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::MapChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.MapChanged(newToken);
+                        return;
+                    }
+                    tokenMC_ReentrantMap = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_ReentrantMap_K1803325615(obj.as<::winrt::Windows::Foundation::Collections::IMap<::winrt::hstring, ::winrt::hstring>>().Lookup(L"value"), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+        }
+
+        void Update_ReentrantMap_K1803325615(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = obj67;
+                    ::winrt::hstring value = obj;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenVC_AllFirstNames;
+                auto previous = cacheVC_AllFirstNames;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenVC_AllFirstNames;
+                    bool pending = state.pending;
+                    cacheVC_AllFirstNames = nullptr;
+                    tokenVC_AllFirstNames = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.VectorChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheVC_AllFirstNames && source)
+                {
+                    auto registration = ++state.version;
+                    cacheVC_AllFirstNames = source;
+                    state.pending = true;
+                    auto newToken = source.VectorChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::VectorChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.VectorChanged(newToken);
+                        return;
+                    }
+                    tokenVC_AllFirstNames = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenMC_ReentrantMap;
+                auto previous = cacheMC_ReentrantMap;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenMC_ReentrantMap;
+                    bool pending = state.pending;
+                    cacheMC_ReentrantMap = nullptr;
+                    tokenMC_ReentrantMap = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.MapChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cacheMC_ReentrantMap && source)
+                {
+                    auto registration = ++state.version;
+                    cacheMC_ReentrantMap = source;
+                    state.pending = true;
+                    auto newToken = source.MapChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::MapChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.MapChanged(newToken);
+                        return;
+                    }
+                    tokenMC_ReentrantMap = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (cacheVC_AllFirstNames && cacheVC_AllFirstNames == sender)
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring> obj = sender.as<::winrt::Windows::Foundation::Collections::IObservableVector<::winrt::hstring>>();
+                if (obj)
+                {
+                    Update_AllFirstNames_I0(obj.as <::winrt::Windows::Foundation::Collections::IVector<::winrt::hstring>>().GetAt(0), DATA_CHANGED, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (cacheMC_ReentrantMap && cacheMC_ReentrantMap == sender)
+            {
+                ::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring> obj = sender.as<::winrt::Windows::Foundation::Collections::IObservableMap<::winrt::hstring, ::winrt::hstring>>();
+                if (obj)
+                {
+                    Update_ReentrantMap_K1803325615(obj.as<::winrt::Windows::Foundation::Collections::IMap<::winrt::hstring, ::winrt::hstring>>().Lookup(L"value"), DATA_CHANGED, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
         }
 
         static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
         {
             obj.Text(value);
         }
+
+        static void Set_Microsoft_UI_Xaml_UIElement_AccessKey(::winrt::Microsoft::UI::Xaml::UIElement const& obj, ::winrt::hstring const& value)
+        {
+            obj.AccessKey(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_Automation_AutomationProperties_AccessKey(::winrt::Microsoft::UI::Xaml::DependencyObject const& obj, ::winrt::hstring const& value)
+        {
+            ::winrt::Microsoft::UI::Xaml::Automation::AutomationProperties::SetAccessKey(obj, value);
+        }
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj65_Bindings
-        : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<int32_t, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj65_Bindings>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj69_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj69_Bindings>
+        , public ::winrt::BindTestbed::implementation::IXamlBindingTracking
 {
-        ListAndTemplateTests_obj65_Bindings()
+        using Base = ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::FakeSettings, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>;
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            auto version = ++this->_dataRootVersion;
+            // Only this affected template opts into cleanup and missing-item validity. Leave
+            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return false;
+            }
+            this->_hasDataRoot = data != nullptr;
+            if (!this->_hasDataRoot)
+            {
+                this->ClearDataRoot();
+                return false;
+            }
+            return Base::SetDataRoot(data);
+        }
+
+        void DataContextChanged(IInspectable const& data) override
+        {
+            auto lifetime = this->shared_from_this();
+            auto version = this->_dataRootVersion + 1;
+            bool hasDataRoot = SetDataRoot(data);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (hasDataRoot)
+            {
+                Update();
+            }
+            else
+            {
+                UpdateStaticBindings();
+            }
+        }
+
+        void Update() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void StopTracking() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = false;
+        }
+
+        ListAndTemplateTests_obj69_Bindings()
+        {
+            InitializeTracking(this);
+        }
+
+        ~ListAndTemplateTests_obj69_Bindings()
+        {
+            ReleaseAllListeners();
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch(connectionId)
+            {
+            case 69: // ListAndTemplateTests.xaml line 20
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj69 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ReleaseAllListeners();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    ++version;
+                    SetDataRoot(item);
+                    if (version != this->_dataRootVersion)
+                    {
+                        nextPhase = -1;
+                        return;
+                    }
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj69.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::FakeSettings>(item) , 1 << phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                nextPhase = -1;
+            }
+        }
+
+
+    private:
+        struct ListenerState
+        {
+            std::uint64_t version = 0;
+            bool pending = false;
+        };
+        struct ListenerCleanupScope
+        {
+            std::optional<std::uint64_t>& active;
+            std::optional<std::uint64_t> previous;
+            ~ListenerCleanupScope() { active = previous; }
+        };
+        std::optional<std::uint64_t> _listenerCleanupVersion;
+        std::uint64_t _dataRootVersion = 0;
+        // A missing item differs from default(T), even while independent bindings are initialized.
+        bool _hasDataRoot = false;
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::TextBlock> obj69;
+
+        // Fields for binding tracking.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
+        ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_Child{nullptr};
+        ::winrt::event_token tokenPC_ {};
+        ListenerState state_tokenPC_;
+        ::winrt::event_token tokenPC_Child {};
+        ListenerState state_tokenPC_Child;
+        std::map<::std::wstring, std::function<void (int)>> PendingFunctionBindings;
+
+
+        void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            ::winrt::hstring result = ::winrt::BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                {
+                    auto target = this->obj69.get();
+                    if (target)
+                    {
+                    ::winrt::hstring value = result;
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target, value);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void CompleteUpdate(int phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+        auto copiedBindings = std::move(PendingFunctionBindings);
+        PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+
+        for(auto& pair : copiedBindings)
+        {
+            pair.second(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+        }
+
+        // Update methods for each path node used in binding steps.
+        // Reconnect static/named sources and dispatch their functions without walking the data root.
+        void UpdateStaticBindings() override
+        {
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+        void UpdateStaticBindings(int32_t phase)
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            this->_isInitialized = true;
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase) override
+        {
+            Update_(obj, phase, this->_dataRootVersion);
+        }
+
+        void Update_(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_Child(obj.Child(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+                Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            CompleteUpdate(phase);
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                PendingFunctionBindings[L"BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = std::bind(&ListAndTemplateTests_obj69_Bindings::Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150, this, std::placeholders::_1);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        void Update_Child(::winrt::BindTestbedModel::FakeSettings obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = obj;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_Child;
+                auto previous = cachePC_Child;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_Child;
+                    bool pending = state.pending;
+                    cachePC_Child = nullptr;
+                    tokenPC_Child = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_Child && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_Child = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_Child = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                {
+                    Update_Child_Name(obj.Name(), phase, version);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                }
+            }
+        }
+
+        void Update_Child_Name(::winrt::hstring obj, int32_t phase, std::uint64_t version)
+        {
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+            {
+                {
+                    auto target = this->obj69.get();
+                    if (target)
+                    {
+                    ::winrt::Windows::Foundation::IInspectable value = ::winrt::box_value(obj);
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target, value, std::nullopt);
+                    }
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+                if (version != this->_dataRootVersion)
+                {
+                    return;
+                }
+            }
+        }
+
+        virtual void ReleaseAllListeners() override
+        {
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
+            this->_listenerCleanupVersion = version;
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_;
+                auto previous = cachePC_.get();
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_;
+                    bool pending = state.pending;
+                    cachePC_ = nullptr;
+                    tokenPC_ = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_.get() && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_ = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_ = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+            {
+                ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged source = nullptr;
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+                auto& state = state_tokenPC_Child;
+                auto previous = cachePC_Child;
+                if (previous && previous != source)
+                {
+                    auto operation = ++state.version;
+                    auto previousToken = tokenPC_Child;
+                    bool pending = state.pending;
+                    cachePC_Child = nullptr;
+                    tokenPC_Child = {};
+                    state.pending = false;
+                    if (!pending)
+                    {
+                        previous.PropertyChanged(previousToken);
+                    }
+                    if (version != this->_dataRootVersion || operation != state.version)
+                    {
+                        return;
+                    }
+                }
+                if (!cachePC_Child && source)
+                {
+                    auto registration = ++state.version;
+                    cachePC_Child = source;
+                    state.pending = true;
+                    auto newToken = source.PropertyChanged({ this->_bindingsTracking.get(), &::winrt::BindTestbed::implementation::XamlBindingTrackingBase::PropertyChanged });
+                    if (version != this->_dataRootVersion || registration != state.version)
+                    {
+                        source.PropertyChanged(newToken);
+                        return;
+                    }
+                    tokenPC_Child = newToken;
+                    state.pending = false;
+                }
+            }
+            if (version != this->_dataRootVersion)
+            {
+                return;
+            }
+        }
+
+        virtual void PropertyChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (GetDataRoot() && GetDataRoot() == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbedModel::FakeSettings>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_Child(obj.Child(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"Child")
+                {
+                    if (obj)
+                    {
+                        Update_Child(obj.Child(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            if (cachePC_Child && cachePC_Child == sender)
+            {
+                auto propName = e.PropertyName();
+                auto obj = sender.as<::winrt::BindTestbedModel::FakeSettings>();
+                if (propName.empty())
+                {
+                    if (obj)
+                    {
+                        Update_Child_Name(obj.Name(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+                else if (propName == L"Name")
+                {
+                    if (obj)
+                    {
+                        Update_Child_Name(obj.Name(), DATA_CHANGED, version);
+                    if (version != this->_dataRootVersion)
+                    {
+                        return;
+                    }
+                    }
+                }
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void CollectionChanged(IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void VectorChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void MapChanged(IInspectable const& sender, ::winrt::Windows::Foundation::Collections::IMapChangedEventArgs<::winrt::hstring> const& e) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            CompleteUpdate(DATA_CHANGED);
+        }
+
+        void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
+        {
+            auto lifetime = this->shared_from_this();
+            [[maybe_unused]] auto version = this->_dataRootVersion;
+            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
+            {
+                return;
+            }
+            if (sender)
+            {
+                CompleteUpdate(DATA_CHANGED);
+            }
+        }
+
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+
+        static void Set_Microsoft_UI_Xaml_FrameworkElement_Tag(::winrt::Microsoft::UI::Xaml::FrameworkElement const& obj, ::winrt::Windows::Foundation::IInspectable value, std::optional<::winrt::hstring> const& targetNullValue)
+        {
+            if (!value && targetNullValue)
+            {
+                value = ::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Windows::Foundation::IInspectable>(), ::winrt::box_value(::winrt::hstring(targetNullValue.value()))).as<::winrt::Windows::Foundation::IInspectable>();
+            }
+            obj.Tag(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj84_Bindings
+        : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj84_Bindings>
+{
+        ListAndTemplateTests_obj84_Bindings()
         {
         }
 
@@ -3597,16 +11804,16 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 65: // ListAndTemplateTests.xaml line 147
+            case 84: // ListAndTemplateTests.xaml line 209
                 {
-                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
-                    obj65 = targetElement;
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
+                    obj84 = targetElement;
                 }
                 break;
-            case 66: // ListAndTemplateTests.xaml line 148
+            case 85: // ListAndTemplateTests.xaml line 210
                 {
-                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Documents::Run>();
-                    obj66 = targetElement;
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
+                    obj85 = targetElement;
                 }
                 break;
             }
@@ -3632,7 +11839,103 @@ namespace winrt::BindTestbed::implementation
                     SetDataRoot(item);
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj65.get();
+                        auto rootElement = this->obj84.get();
+                        if (rootElement != nullptr)
+                        {
+                            rootElement.DataContextChanged(_dataContextChangedToken);
+                        }
+                        _dataContextChangedToken.value = 0;
+                    }
+                    _isInitialized = true;
+                 }
+                 break;
+            }
+            Update_(::winrt::unbox_value<::winrt::BindTestbedModel::IEmployee>(item) , 1 << phase);
+        }
+
+
+    private:
+        // Fields for each control that has bindings.
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::Grid> obj84;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj85 { nullptr };
+
+        // Update methods for each path node used in binding steps.
+
+        void Update_(::winrt::BindTestbedModel::IEmployee obj, int32_t phase)
+        {
+            if (obj)
+            {
+                if ((phase & (NOT_PHASED | (1 << 0))) != 0)
+                {
+                    Update_Name(obj.Name(), phase);
+                }
+            }
+        }
+
+        void Update_Name(::winrt::hstring obj, int32_t phase)
+        {
+            if((phase & ((1 << 0) | NOT_PHASED )) != 0)
+            {
+                // ListAndTemplateTests.xaml line 210
+                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj85, obj);
+            }
+        }
+
+        static void Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& obj, ::winrt::hstring const& value)
+        {
+            obj.Text(value);
+        }
+    }; 
+
+    template <typename D, typename ... I>
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj89_Bindings
+        : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<int32_t, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj89_Bindings>
+{
+        ListAndTemplateTests_obj89_Bindings()
+        {
+        }
+
+        void Connect(int32_t connectionId, IInspectable const& target) override
+        {
+            switch(connectionId)
+            {
+            case 89: // ListAndTemplateTests.xaml line 194
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
+                    obj89 = targetElement;
+                }
+                break;
+            case 90: // ListAndTemplateTests.xaml line 195
+                {
+                    auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Documents::Run>();
+                    obj90 = targetElement;
+                }
+                break;
+            }
+        }
+
+        void DisconnectUnloadedObject(int connectionId) override
+        {
+            throw ::winrt::hresult_invalid_argument { L"No unloadable elements to disconnect." };
+        }
+
+        void Recycle() override
+        {
+        }
+
+        void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
+        {
+            nextPhase = -1;
+            switch (phase)
+            {
+            case 0:
+                {
+                    nextPhase = -1;
+                    SetDataRoot(item);
+                    if (_dataContextChangedToken.value != 0)
+                    {
+                        auto rootElement = this->obj89.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3649,8 +11952,8 @@ namespace winrt::BindTestbed::implementation
 
     private:
         // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj65;
-        ::winrt::Microsoft::UI::Xaml::Documents::Run obj66 { nullptr };
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj89;
+        ::winrt::Microsoft::UI::Xaml::Documents::Run obj90 { nullptr };
 
         // Update methods for each path node used in binding steps.
 
@@ -3658,8 +11961,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 148
-                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj66, ::winrt::to_hstring(obj));
+                // ListAndTemplateTests.xaml line 195
+                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj90, ::winrt::to_hstring(obj));
             }
         }
 
@@ -3670,11 +11973,11 @@ namespace winrt::BindTestbed::implementation
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj68_Bindings
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj92_Bindings
         : public ::winrt::BindTestbed::implementation::ValueTypeXamlBindings<::winrt::BindTestbedModel::Location, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj68_Bindings>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj92_Bindings>
 {
-        ListAndTemplateTests_obj68_Bindings()
+        ListAndTemplateTests_obj92_Bindings()
         {
         }
 
@@ -3682,22 +11985,22 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 68: // ListAndTemplateTests.xaml line 136
+            case 92: // ListAndTemplateTests.xaml line 183
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
-                    obj68 = targetElement;
+                    obj92 = targetElement;
                 }
                 break;
-            case 69: // ListAndTemplateTests.xaml line 137
+            case 93: // ListAndTemplateTests.xaml line 184
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Documents::Run>();
-                    obj69 = targetElement;
+                    obj93 = targetElement;
                 }
                 break;
-            case 70: // ListAndTemplateTests.xaml line 138
+            case 94: // ListAndTemplateTests.xaml line 185
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Documents::Run>();
-                    obj70 = targetElement;
+                    obj94 = targetElement;
                 }
                 break;
             }
@@ -3723,7 +12026,7 @@ namespace winrt::BindTestbed::implementation
                     SetDataRoot(item);
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj68.get();
+                        auto rootElement = this->obj92.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3740,9 +12043,9 @@ namespace winrt::BindTestbed::implementation
 
     private:
         // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj68;
-        ::winrt::Microsoft::UI::Xaml::Documents::Run obj69 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Documents::Run obj70 { nullptr };
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj92;
+        ::winrt::Microsoft::UI::Xaml::Documents::Run obj93 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Documents::Run obj94 { nullptr };
 
         // Update methods for each path node used in binding steps.
 
@@ -3767,8 +12070,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 137
-                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj69, ::winrt::to_hstring(obj));
+                // ListAndTemplateTests.xaml line 184
+                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj93, ::winrt::to_hstring(obj));
             }
         }
 
@@ -3776,8 +12079,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 138
-                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj70, ::winrt::to_hstring(obj));
+                // ListAndTemplateTests.xaml line 185
+                Set_Microsoft_UI_Xaml_Documents_Run_Text(obj94, ::winrt::to_hstring(obj));
             }
         }
 
@@ -3788,11 +12091,11 @@ namespace winrt::BindTestbed::implementation
     }; 
 
     template <typename D, typename ... I>
-    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj72_Bindings
+    struct ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj96_Bindings
         : public ::winrt::BindTestbed::implementation::ReferenceTypeXamlBindings<::winrt::BindTestbedModel::IEmployee, ::winrt::BindTestbed::implementation::XamlBindingTrackingBase>
-        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj72_Bindings>
+        , public std::enable_shared_from_this<ListAndTemplateTestsT<D, I...>::ListAndTemplateTests_obj96_Bindings>
 {
-        ListAndTemplateTests_obj72_Bindings()
+        ListAndTemplateTests_obj96_Bindings()
         {
         }
 
@@ -3800,22 +12103,22 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 72: // ListAndTemplateTests.xaml line 105
+            case 96: // ListAndTemplateTests.xaml line 152
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
-                    obj72 = targetElement;
+                    obj96 = targetElement;
                 }
                 break;
-            case 73: // ListAndTemplateTests.xaml line 106
+            case 97: // ListAndTemplateTests.xaml line 153
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
-                    obj73 = targetElement;
+                    obj97 = targetElement;
                 }
                 break;
-            case 74: // ListAndTemplateTests.xaml line 107
+            case 98: // ListAndTemplateTests.xaml line 154
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
-                    obj74 = targetElement;
+                    obj98 = targetElement;
                 }
                 break;
             }
@@ -3841,7 +12144,7 @@ namespace winrt::BindTestbed::implementation
                     SetDataRoot(item);
                     if (_dataContextChangedToken.value != 0)
                     {
-                        auto rootElement = this->obj72.get();
+                        auto rootElement = this->obj96.get();
                         if (rootElement != nullptr)
                         {
                             rootElement.DataContextChanged(_dataContextChangedToken);
@@ -3858,9 +12161,9 @@ namespace winrt::BindTestbed::implementation
 
     private:
         // Fields for each control that has bindings.
-        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj72;
-        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj73 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj74 { nullptr };
+        ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj96;
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj97 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj98 { nullptr };
 
         // Update methods for each path node used in binding steps.
 
@@ -3880,8 +12183,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 106
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj73, obj);
+                // ListAndTemplateTests.xaml line 153
+                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj97, obj);
             }
         }
 
@@ -3889,8 +12192,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 107
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj74, obj);
+                // ListAndTemplateTests.xaml line 154
+                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj98, obj);
             }
         }
 
@@ -3920,70 +12223,70 @@ namespace winrt::BindTestbed::implementation
         {
             switch(connectionId)
             {
-            case 47: // ListAndTemplateTests.xaml line 102
+            case 71: // ListAndTemplateTests.xaml line 149
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj47 = targetElement;
+                    obj71 = targetElement;
                 }
                 break;
-            case 48: // ListAndTemplateTests.xaml line 114
+            case 72: // ListAndTemplateTests.xaml line 161
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj48 = targetElement;
+                    obj72 = targetElement;
                 }
                 break;
-            case 49: // ListAndTemplateTests.xaml line 116
+            case 73: // ListAndTemplateTests.xaml line 163
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj49 = targetElement;
+                    obj73 = targetElement;
                 }
                 break;
-            case 50: // ListAndTemplateTests.xaml line 119
+            case 74: // ListAndTemplateTests.xaml line 166
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj50 = targetElement;
+                    obj74 = targetElement;
                 }
                 break;
-            case 51: // ListAndTemplateTests.xaml line 122
+            case 75: // ListAndTemplateTests.xaml line 169
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj51 = targetElement;
+                    obj75 = targetElement;
                 }
                 break;
-            case 55: // ListAndTemplateTests.xaml line 174
+            case 79: // ListAndTemplateTests.xaml line 221
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
-                    obj55 = targetElement;
+                    obj79 = targetElement;
                 }
                 break;
-            case 56: // ListAndTemplateTests.xaml line 157
+            case 80: // ListAndTemplateTests.xaml line 204
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj56 = targetElement;
+                    obj80 = targetElement;
                 }
                 break;
-            case 57: // ListAndTemplateTests.xaml line 158
+            case 81: // ListAndTemplateTests.xaml line 205
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj57 = targetElement;
+                    obj81 = targetElement;
                 }
                 break;
-            case 58: // ListAndTemplateTests.xaml line 159
+            case 82: // ListAndTemplateTests.xaml line 206
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::ListView>();
-                    obj58 = targetElement;
+                    obj82 = targetElement;
                 }
                 break;
-            case 62: // ListAndTemplateTests.xaml line 133
+            case 86: // ListAndTemplateTests.xaml line 180
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
-                    obj62 = targetElement;
+                    obj86 = targetElement;
                 }
                 break;
-            case 63: // ListAndTemplateTests.xaml line 144
+            case 87: // ListAndTemplateTests.xaml line 191
                 {
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
-                    obj63 = targetElement;
+                    obj87 = targetElement;
                 }
                 break;
             }
@@ -3997,17 +12300,17 @@ namespace winrt::BindTestbed::implementation
 
     private:
         // Fields for each control that has bindings.
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj47 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj48 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj49 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj50 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj51 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::Button obj55 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj56 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj57 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj58 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::Button obj62 { nullptr };
-        ::winrt::Microsoft::UI::Xaml::Controls::Button obj63 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj71 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj72 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj73 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj74 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj75 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::Button obj79 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj80 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj81 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::ListView obj82 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::Button obj86 { nullptr };
+        ::winrt::Microsoft::UI::Xaml::Controls::Button obj87 { nullptr };
 
         // Fields for binding tracking.
         ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_Model{nullptr};
@@ -4060,17 +12363,17 @@ namespace winrt::BindTestbed::implementation
             _bindingsTracking->UpdateCollectionChangedListener(obj, cacheCC_Model_Employees, tokenCC_Model_Employees);
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 114
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj48, obj, std::nullopt);
-                // ListAndTemplateTests.xaml line 116
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj49, obj, std::nullopt);
-                // ListAndTemplateTests.xaml line 122
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj51, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 161
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj72, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 163
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj73, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 169
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj75, obj, std::nullopt);
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 102
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj47, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 149
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj71, obj, std::nullopt);
             }
         }
 
@@ -4089,8 +12392,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 116
-                Set_Microsoft_UI_Xaml_Controls_Primitives_Selector_SelectedIndex(obj49, obj);
+                // ListAndTemplateTests.xaml line 163
+                Set_Microsoft_UI_Xaml_Controls_Primitives_Selector_SelectedIndex(obj73, obj);
             }
         }
 
@@ -4111,14 +12414,14 @@ namespace winrt::BindTestbed::implementation
             _bindingsTracking->UpdateCollectionChangedListener(obj, cacheCC_Model_ManagerProp_ReportsOC, tokenCC_Model_ManagerProp_ReportsOC);
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 119
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj50, obj, std::nullopt);
-                // ListAndTemplateTests.xaml line 157
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj56, obj, std::nullopt);
-                // ListAndTemplateTests.xaml line 158
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj57, obj, std::nullopt);
-                // ListAndTemplateTests.xaml line 159
-                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj58, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 166
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj74, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 204
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj80, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 205
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj81, obj, std::nullopt);
+                // ListAndTemplateTests.xaml line 206
+                Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj82, obj, std::nullopt);
             }
         }
 
@@ -4126,8 +12429,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // ListAndTemplateTests.xaml line 174
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj55, ::winrt::box_value(obj), std::nullopt);
+                // ListAndTemplateTests.xaml line 221
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj79, ::winrt::box_value(obj), std::nullopt);
             }
         }
 
@@ -4135,8 +12438,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 133
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj62, ::winrt::box_value(obj), std::nullopt);
+                // ListAndTemplateTests.xaml line 180
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj86, ::winrt::box_value(obj), std::nullopt);
             }
         }
 
@@ -4144,8 +12447,8 @@ namespace winrt::BindTestbed::implementation
         {
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
-                // ListAndTemplateTests.xaml line 144
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj63, ::winrt::box_value(obj), std::nullopt);
+                // ListAndTemplateTests.xaml line 191
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj87, ::winrt::box_value(obj), std::nullopt);
             }
         }
 

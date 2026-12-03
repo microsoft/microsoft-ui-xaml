@@ -16,6 +16,9 @@
 #if __has_include(<winrt/Microsoft.UI.Xaml.h>)
 #include <winrt/Microsoft.UI.Xaml.h>
 #endif
+#if __has_include(<winrt/Microsoft.UI.Xaml.Automation.h>)
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
+#endif
 #if __has_include(<winrt/Microsoft.UI.Xaml.Controls.h>)
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #endif
@@ -113,12 +116,21 @@ namespace winrt::BindTestbed::implementation
         struct ListAndTemplateTests_obj36_Bindings;
         struct ListAndTemplateTests_obj39_Bindings;
         struct ListAndTemplateTests_obj40_Bindings;
-        struct ListAndTemplateTests_obj42_Bindings;
-        struct ListAndTemplateTests_obj44_Bindings;
-        struct ListAndTemplateTests_obj60_Bindings;
+        struct ListAndTemplateTests_obj41_Bindings;
+        struct ListAndTemplateTests_obj45_Bindings;
+        struct ListAndTemplateTests_obj49_Bindings;
+        struct ListAndTemplateTests_obj51_Bindings;
+        struct ListAndTemplateTests_obj54_Bindings;
+        struct ListAndTemplateTests_obj57_Bindings;
+        struct ListAndTemplateTests_obj59_Bindings;
+        struct ListAndTemplateTests_obj61_Bindings;
+        struct ListAndTemplateTests_obj63_Bindings;
         struct ListAndTemplateTests_obj65_Bindings;
-        struct ListAndTemplateTests_obj68_Bindings;
-        struct ListAndTemplateTests_obj72_Bindings;
+        struct ListAndTemplateTests_obj69_Bindings;
+        struct ListAndTemplateTests_obj84_Bindings;
+        struct ListAndTemplateTests_obj89_Bindings;
+        struct ListAndTemplateTests_obj92_Bindings;
+        struct ListAndTemplateTests_obj96_Bindings;
         struct ListAndTemplateTests_obj1_Bindings;
 
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock _LastName{nullptr};

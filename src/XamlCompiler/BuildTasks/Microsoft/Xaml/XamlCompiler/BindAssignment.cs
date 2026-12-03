@@ -40,7 +40,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         internal bool ReverseAssignmentUsesDataRoot => UsesDataRoot(BindBackStep ?? PathStep);
 
-        private static bool UsesDataRoot(BindPathStep step)
+        internal static bool UsesDataRoot(BindPathStep step)
         {
             // Named elements come from the namescope, but a function on a static or named
             // receiver can still depend on the item through its arguments.

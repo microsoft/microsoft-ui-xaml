@@ -16,6 +16,7 @@
     <UserControl.Resources>
 
         <ResourceDictionary>
+            <local:ReentrantTemplateConverter x:Key="ReentrantTemplateConverter"/>
             <DataTemplate x:DataType="model:IEmployee" x:Key="FullNameTemplateInSameFile">
                 <Grid>
                     <TextBlock Text="{x:Bind Name}"/>
@@ -30,6 +31,49 @@
             </DataTemplate>
             <DataTemplate x:Key="StaticUntypedPhasedBindingTemplate">
                 <TextBlock x:Phase="1" Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind local:ReentrantTemplateItem.Format(Title), Mode=OneWay}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantDirectItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind Title, Mode=OneWay}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantConvertedItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                           Tag="{x:Bind Title, Mode=OneWay, Converter={StaticResource ReentrantTemplateConverter}}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantTargetNullItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <local:NullableTemplateValueTarget Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                                                  Value="{x:Bind ParsedValue, Mode=OneWay, TargetNullValue='fallback'}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantDeferredTargetNullItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <StackPanel Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}">
+                    <local:NullableTemplateValueTarget x:Name="deferredValue" x:DeferLoadStrategy="Lazy"
+                                                      Value="{x:Bind ParsedValue, Mode=OneWay, TargetNullValue='fallback'}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantDeferredTwoWayTargetNullItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <StackPanel Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}">
+                    <local:NullableTemplateValueTarget x:Name="deferredValue" x:DeferLoadStrategy="Lazy"
+                                                      Value="{x:Bind ParsedValue, Mode=TwoWay, TargetNullValue='fallback'}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="ReentrantDeferredEventAddItemTemplate" x:DataType="local:ReentrantTemplateItem">
+                <StackPanel Tag="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}">
+                    <local:NullableTemplateValueTarget x:Name="deferredValue" x:DeferLoadStrategy="Lazy"
+                                                      ReentrantEvent="{x:Bind local:NullableTemplateValueTarget.OnReentrantEvent}"
+                                                      Value="{x:Bind ParsedValue, Mode=TwoWay, TargetNullValue='fallback'}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="StructEventMethodTemplate" x:DataType="local:StructEventItem">
+                <Button Content="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                        Click="{x:Bind OnClick}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="StructEventDelegateTemplate" x:DataType="local:StructEventItem">
+                <Button Content="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"
+                        Click="{x:Bind ClickHandler}"/>
             </DataTemplate>
             <DataTemplate x:Key="StaticInitializationBindBackTemplate" x:DataType="model:FakeSettings">
                 <TextBlock Text="{x:Bind model:DataModel.StaticFunctionOnModelNoArgs()}"

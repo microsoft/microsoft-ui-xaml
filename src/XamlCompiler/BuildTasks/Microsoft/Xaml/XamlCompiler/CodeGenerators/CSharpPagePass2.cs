@@ -737,12 +737,20 @@ this.Write("            I");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.CodeInfo.ClassName.ShortName));
 
-this.Write("_Bindings\r\n        {\r\n            private ");
+this.Write("_Bindings\r\n        {\r\n");
+
+             if (!bindUniverse.IsDataIndependentUntypedTemplate) {
+this.Write("            private ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.DataRootType));
 
 this.Write(" dataRoot;\r\n");
 
+             }
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("            private int dataRootVersion;\r\n");
+
+             }
              if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {
 this.Write("            // A missing item is distinct from default(T) and from independent bi" +
         "nding initialization.\r\n            private bool hasDataRoot;\r\n");
@@ -1060,6 +1068,10 @@ this.Write("            }\r\n");
 this.Write("\r\n            // IComponentConnector\r\n\r\n            public void Connect(int conne" +
         "ctionId, global::System.Object target)\r\n            {\r\n");
 
+             if (bindUniverse.NeedsStaticBindingsUpdate && bindUniverse.ElementsWithConnectCase.Any(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+             }
              if (!bindUniverse.ElementsWithConnectCase.Any()) 
              { 
 this.Write("                return;\r\n");
@@ -1157,6 +1169,17 @@ this.Write(";\r\n");
                  }
                  if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
                  {
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+                         if (element.BindAssignments.Any(ba => !(ba is BoundLoadAssignment))) {
+                             // Cancel stale publication without skipping required connection setup.
+this.Write("                        this.ApplyDeferredBindings_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
+
+this.Write("(version);\r\n");
+
+                         }
+                     } else {
                      // In Connect() we update non-load assignments first, 
                      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
                      { 
@@ -1164,6 +1187,7 @@ this.Write(";\r\n");
                          Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); 
                          PopIndent(); 
                      } 
+                     }
                  }
                  if (element.TwoWayBindAssignments.Any()) { 
 this.Write("                        this.bindingsTracking.RegisterTwoWayListener_");
@@ -1202,7 +1226,7 @@ this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueu
         ":System.Action(() =>\r\n                        {\r\n");
 
                      PushIndent(Indent.FourTabs); 
-                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased);
+                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased, bindUniverse.NeedsStaticBindingsUpdate ? "this.dataRootVersion" : null);
                      PopIndent(); 
 this.Write("                        }));\r\n");
 
@@ -1239,6 +1263,23 @@ this.Write("                    default:\r\n                        break;\r\n  
              }
 this.Write("            }\r\n");
 
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             foreach (var element in bindUniverse.ElementsWithConnectCase.Where(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {
+this.Write("\r\n            private void ApplyDeferredBindings_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
+
+this.Write("(int version)\r\n            {\r\n");
+
+                 Output_CheckUpdateVersion("this");
+                 foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) {
+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false, true);
+                     Output_CheckUpdateVersion("this");
+                 }
+this.Write("            }\r\n");
+
+             }
+         }
          if (bindUniverse.NeededForOuterScopeElement) { 
 this.Write("\r\n            // IComponentConnector\r\n\r\n            ");
 
@@ -1466,8 +1507,19 @@ this.Write(" sender, ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DataContextChangedEventArgs)));
 
-this.Write(" args)\r\n            {\r\n                 if (this.SetDataRoot(args.NewValue))\r\n   " +
-        "              {\r\n                    this.Update();\r\n                 }\r\n");
+this.Write(" args)\r\n            {\r\n");
+
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool w" +
+        "asSuperseded);\r\n                 if (wasSuperseded)\r\n                 {\r\n       " +
+        "             return;\r\n                 }\r\n                 if (hasNewDataRoot)\r\n" +
+        "");
+
+                 } else {
+this.Write("                 if (this.SetDataRoot(args.NewValue))\r\n");
+
+                 }
+this.Write("                 {\r\n                    this.Update();\r\n                 }\r\n");
 
                  if (bindUniverse.NeedsStaticBindingsUpdate) {
 this.Write("                 else\r\n                 {\r\n                    // SetDataRoot det" +
@@ -1499,17 +1551,36 @@ this.Write(@" args)
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = ");
+");
+
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+                 }
+this.Write("                switch(phase)\r\n                {\r\n                    case 0:\r\n  " +
+        "                      nextPhase = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.GetNextPhase(0)));
 
-this.Write(";\r\n                        this.SetDataRoot(item);\r\n                        if (!" +
-        "removedDataContextHandler)\r\n                        {\r\n                         " +
-        "   removedDataContextHandler = true;\r\n                            var rootElemen" +
-        "t = ");
+this.Write(";\r\n");
+
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write(@"                        this.SetDataRoot(item, out bool wasSuperseded);
+                        if (wasSuperseded)
+                        {
+                            nextPhase = -1;
+                            return;
+                        }
+                        version = this.dataRootVersion;
+");
+
+                     } else {
+this.Write("                        this.SetDataRoot(item);\r\n");
+
+                     }
+this.Write("                        if (!removedDataContextHandler)\r\n                        " +
+        "{\r\n                            removedDataContextHandler = true;\r\n              " +
+        "              var rootElement = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.ReferenceExpression));
 
@@ -1580,7 +1651,16 @@ this.Write("                this.Update_(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(bindUniverse.RootStep.ValueType, "item")));
 
-this.Write(", 1 << phase);\r\n");
+this.Write(", 1 << phase");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""));
+
+this.Write(");\r\n");
+
+                 }
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                if (version != this.dataRootVersion)\r\n                {\r\n        " +
+        "            nextPhase = -1;\r\n                }\r\n");
 
                  }
 this.Write("            }\r\n\r\n            public void Recycle()\r\n            {\r\n");
@@ -1658,6 +1738,10 @@ this.Write(@"_Bindings
             {
 ");
 
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+             }
              if (bindUniverse.HasBindings)
              {
                  if (bindUniverse.IsDataIndependentUntypedTemplate) {
@@ -1668,9 +1752,16 @@ this.Write("                this.Update_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootStep.CodeName));
 
-this.Write("(this.dataRoot, NOT_PHASED);\r\n");
+this.Write("(this.dataRoot, NOT_PHASED");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""));
+
+this.Write(");\r\n");
 
                  }
+             }
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+                 Output_CheckUpdateVersion("this");
              }
 this.Write("                this.initialized = true;\r\n");
 
@@ -1755,7 +1846,7 @@ this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueu
         ":System.Action(() =>\r\n                        {\r\n");
 
                              PushIndent(Indent.FourTabs); 
-                             Output_Custom_Update_Call("this", element.RootNamedElementStep, "null", KnownStrings.NotPhased);
+                             Output_Custom_Update_Call("this", element.RootNamedElementStep, "null", KnownStrings.NotPhased, bindUniverse.NeedsStaticBindingsUpdate ? "this.dataRootVersion" : null);
                              PopIndent(); 
 this.Write("                        }));\r\n");
 
@@ -1773,7 +1864,13 @@ this.Write("            }\r\n");
          if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) 
          { 
 this.Write("\r\n            private void UpdateUnloadedElement(int connectionId)\r\n            {" +
-        "\r\n                switch (connectionId)\r\n                {\r\n");
+        "\r\n");
+
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+             }
+this.Write("                switch (connectionId)\r\n                {\r\n");
 
              foreach (var element in bindUniverse.ElementsWithBoundLoadAssignments)
              {
@@ -1790,7 +1887,10 @@ this.Write("\r\n                    {\r\n");
                  foreach (var ba in element.BindAssignments.OfType<BoundLoadAssignment>()) 
                  { 
                      PushIndent(Indent.TwoTabs); 
-                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); 
+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false, bindUniverse.NeedsStaticBindingsUpdate); 
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+                         Output_CheckUpdateVersion("this");
+                     }
                      PopIndent(); 
                  } 
 this.Write("                        break;\r\n                    }\r\n");
@@ -1804,19 +1904,35 @@ this.Write("                    default:\r\n                    {\r\n           
 this.Write("\r\n            public bool SetDataRoot(global::System.Object newDataRoot)\r\n       " +
         "     {\r\n");
 
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write(@"                return this.SetDataRoot(newDataRoot, out _);
+            }
+
+            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
+            {
+                int version = unchecked(++this.dataRootVersion);
+");
+
+             }
              if (bindUniverse.NeedsBindingsTracking)
              {
 this.Write("                this.bindingsTracking.ReleaseAllListeners();\r\n");
 
              }
+             if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write(@"                // Unsubscription can replace the item through a nested DataContext transition.
+                wasSuperseded = version != this.dataRootVersion;
+                if (wasSuperseded)
+                {
+                    return false;
+                }
+");
+
+             }
              if (bindUniverse.IsDataIndependentUntypedTemplate) {
 this.Write("                // Every binding path is item-independent; never convert an arbit" +
         "rary item\r\n                // to the synthetic DataTemplate type just because it" +
-        " happens to be non-null.\r\n                this.dataRoot = default(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.DataRootType));
-
-this.Write(");\r\n                return true;\r\n");
+        " happens to be non-null.\r\n                return true;\r\n");
 
              } else {
              if (bindUniverse.NeedsStaticBindingsUpdate) {
@@ -1958,7 +2074,7 @@ this.Write("\r\n            // Update methods for each path node used in binding
              if (bindUniverse.NeedsStaticBindingsUpdate) {
 this.Write("            // Reconnect static/named sources and dispatch their functions withou" +
         "t walking the data root.\r\n            private void UpdateStaticBindings(int phas" +
-        "e)\r\n            {\r\n");
+        "e)\r\n            {\r\n                int version = this.dataRootVersion;\r\n");
 
                  if (bindUniverse.RootStep.Children.OfType<RootNamedElementStep>().Any() || bindUniverse.ElementRootStep != null) {
 this.Write("                ");
@@ -1968,7 +2084,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassNam
 this.Write(" bindings = this;\r\n");
 
                  }
-                 Output_Update_Steps(false, "this", bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase");
+                 Output_Update_Steps(false, "this", bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase", true);
                  Output_Update_Independent_Steps(bindUniverse);
 this.Write("                this.initialized = true;\r\n            }\r\n");
 
@@ -1981,10 +2097,13 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 
 this.Write("(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(GetUpdateParams(bindStep)));
+this.Write(this.ToStringHelper.ToStringWithCulture(GetUpdateParams(bindStep, bindUniverse.NeedsStaticBindingsUpdate)));
 
 this.Write(")\r\n            {\r\n");
 
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+                     Output_CheckUpdateVersion("this");
+                 }
                  if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { 
 this.Write("                ");
 
@@ -2001,14 +2120,17 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 
 this.Write("(obj);\r\n");
 
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+                         Output_CheckUpdateVersion("this");
+                     }
                  }
-                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase");
+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase", bindUniverse.NeedsStaticBindingsUpdate);
                  // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
-                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase");
+                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase", bindUniverse.NeedsStaticBindingsUpdate);
                  foreach (int distinctPhase in bindStep.DistinctPhases)
                  {
-                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
-                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);
+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, bindUniverse.NeedsStaticBindingsUpdate);
+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, bindUniverse.NeedsStaticBindingsUpdate);
                  }
                  if (bindStep is RootStep) { 
                      Output_Update_Independent_Steps(bindUniverse);
@@ -2025,8 +2147,15 @@ this.Write("\r\n            private void UpdateFallback_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 
-this.Write("(int phase)\r\n            {\r\n");
+this.Write("(int phase");
 
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.NeedsStaticBindingsUpdate ? ", int version" : ""));
+
+this.Write(")\r\n            {\r\n");
+
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+                         Output_CheckUpdateVersion("this");
+                     }
                      foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))
                      {
                          if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))
@@ -2035,14 +2164,21 @@ this.Write("                this.UpdateFallback_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
 
-this.Write("(phase);\r\n");
+this.Write("(phase");
 
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.NeedsStaticBindingsUpdate ? ", version" : ""));
+
+this.Write(");\r\n");
+
+                             if (bindUniverse.NeedsStaticBindingsUpdate) {
+                                 Output_CheckUpdateVersion("this");
+                             }
                          }
                      }
                      foreach (int distinctPhase in bindStep.DistinctPhases) 
                      {
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, bindUniverse.NeedsStaticBindingsUpdate);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, bindUniverse.NeedsStaticBindingsUpdate);
                      }
 this.Write("            }\r\n");
 
@@ -2118,6 +2254,11 @@ this.Write(@" bindingObject = null;
                 {
 ");
 
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                    var bindings = TryGetBindingObject();\r\n                    in" +
+        "t version = bindings?.dataRootVersion ?? 0;\r\n");
+
+                 }
                  foreach (var step in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.NeedsUpdateChildListeners))
                  {
                      Output_ApiInformationCall_Push(step.ApiInformation, Indent.TwoTabs); 
@@ -2127,6 +2268,12 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write("(null);\r\n");
 
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                    if (bindings != null && version != bindings.dataRootVersion)\r" +
+        "\n                    {\r\n                        return;\r\n                    }\r\n" +
+        "");
+
+                     }
                      Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs); 
                  }
 this.Write("                }\r\n\r\n");
@@ -2148,8 +2295,14 @@ this.Write(" e)\r\n                {\r\n                    ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
 this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        string propName = e.PropertyName;\r\n" +
-        "                        ");
+        "                  {\r\n");
+
+                         if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                        int version = bindings.dataRootVersion;\r\n");
+
+                         }
+this.Write("                        string propName = e.PropertyName;\r\n                      " +
+        "  ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2161,7 +2314,7 @@ this.Write(";\r\n                        if (global::System.String.IsNullOrEmpty
         "                      {\r\n");
 
                          PushIndent(Indent.ThreeTabs);
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);
                          PopIndent();
 this.Write("                        }\r\n                        else\r\n                        " +
         "{\r\n                            switch (propName)\r\n                            {\r" +
@@ -2177,7 +2330,7 @@ this.Write("\":\r\n                                {\r\n");
 
                                  PushIndent(Indent.SevenTabs);
                                  foreach (var child in step.TrackingSteps.OfType<PropertyStep>().Where(p => p.PropertyName == propertyName)) { 
-                                     Output_Update_DataChanged_Step("bindings", child);
+                                     Output_Update_DataChanged_Step("bindings", child, bindUniverse.NeedsStaticBindingsUpdate);
                                  } 
                                  PopIndent();
 this.Write("                                    break;\r\n                                }\r\n");
@@ -2192,7 +2345,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionName));
 this.Write("\":\r\n                                {\r\n");
 
                                  PushIndent(Indent.FiveTabs);
-                                 Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps.OfType<FunctionStep>().Where(p => p.Method.MethodName == functionName), false, "DATA_CHANGED");
+                                 Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps.OfType<FunctionStep>().Where(p => p.Method.MethodName == functionName), false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);
                                  PopIndent();
 this.Write("                                    break;\r\n                                }\r\n");
 
@@ -2222,7 +2375,13 @@ this.Write(" e)\r\n                {\r\n                    ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
 this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        ");
+        "                  {\r\n");
+
+                     if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                        int version = bindings.dataRootVersion;\r\n");
+
+                     }
+this.Write("                        ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2232,7 +2391,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(";\r\n");
 
-                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);
                      if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
@@ -2256,7 +2415,13 @@ this.Write("> sender, global::Windows.Foundation.Collections.IVectorChangedEvent
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
 this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        ");
+        "                  {\r\n");
+
+                         if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                        int version = bindings.dataRootVersion;\r\n");
+
+                         }
+this.Write("                        ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2266,7 +2431,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(";\r\n");
 
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);
                          if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
@@ -2290,7 +2455,13 @@ this.Write("> sender, global::Windows.Foundation.Collections.IMapChangedEventArg
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
 this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        ");
+        "                  {\r\n");
+
+                         if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                        int version = bindings.dataRootVersion;\r\n");
+
+                         }
+this.Write("                        ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2300,7 +2471,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(";\r\n");
 
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED", bindUniverse.NeedsStaticBindingsUpdate);
                          if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
@@ -2327,7 +2498,13 @@ this.Write(" prop)\r\n                {\r\n                    ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
 this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        ");
+        "                  {\r\n");
+
+                         if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                        int version = bindings.dataRootVersion;\r\n");
+
+                         }
+this.Write("                        ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2338,7 +2515,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 this.Write(";\r\n");
 
                          PushIndent(Indent.FourTabs);
-                         Output_Update_DataChanged_Step("bindings", child);
+                         Output_Update_DataChanged_Step("bindings", child, bindUniverse.NeedsStaticBindingsUpdate);
                          PopIndent();
                          if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
@@ -2464,6 +2641,11 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(" obj)\r\n                {\r\n");
 
+                 if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                    var bindings = TryGetBindingObject();\r\n                    in" +
+        "t version = bindings?.dataRootVersion ?? 0;\r\n");
+
+                 }
                  if (!(step is RootStep))
                  {
 this.Write("                    if (obj != ");
@@ -2479,12 +2661,16 @@ this.Write(" != null)\r\n");
                  }
                  else
                  {
+                     if (!bindUniverse.NeedsStaticBindingsUpdate) {
 this.Write("                    ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        if (");
+this.Write(" bindings = TryGetBindingObject();\r\n");
+
+                     }
+this.Write("                    if (bindings != null)\r\n                    {\r\n               " +
+        "         if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
 
@@ -2509,6 +2695,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write(";\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                          if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
                          {
@@ -2526,6 +2713,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write(";\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                          if (step.ImplementsIObservableVector)
                          {
@@ -2544,6 +2732,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write(";\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                          if (step.ImplementsIObservableMap)
                          {
@@ -2562,6 +2751,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write(";\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                          else if (step.ImplementsINCC)
                          {
@@ -2579,6 +2769,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
 this.Write(";\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                          foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                          {
@@ -2600,6 +2791,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
 
 this.Write(");\r\n");
 
+                             Output_CheckDataRootVersion(bindUniverse);
                          }
                      if (!(step is RootStep))
                      {
@@ -2856,6 +3048,11 @@ this.Write(this.ToStringHelper.ToStringWithCulture(evt.Parameters.Declaration())
 
 this.Write(")\r\n            {\r\n");
 
+     if (evt.NeedsDataRootForInvocation) {
+this.Write("                if (!this.hasDataRoot)\r\n                {\r\n                    re" +
+        "turn;\r\n                }\r\n");
+
+     }
      foreach (var parent in evt.PathStep.Parents.Where(parent => parent.NeedsCheckForNull)) { 
 this.Write("                if (");
 
@@ -2923,6 +3120,25 @@ this.Write(this.ToStringHelper.ToStringWithCulture(evt.Parameters.ForCall()));
 this.Write(");\r\n                    }\r\n                };\r\n            }\r\n");
 
  } 
+ private void Output_CheckDataRootVersion(BindUniverse bindUniverse)
+ {
+     if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                            if (bindings != null && version != bindings.dataRootV" +
+        "ersion)\r\n                            {\r\n                                return;\r" +
+        "\n                            }\r\n");
+
+     }
+ }
+ private void Output_CheckUpdateVersion(string context)
+ {
+this.Write("                if (version != ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(context));
+
+this.Write(".dataRootVersion)\r\n                {\r\n                    return;\r\n              " +
+        "  }\r\n");
+
+ }
  void Output_UpdateErrors(BindUniverse bindUniverse) 
  { 
      var twoWayWithIndeiSteps =  bindUniverse.INDEIPathSteps; 
@@ -3135,7 +3351,7 @@ this.Write(" = value;\r\n");
 this.Write("            }\r\n");
 
      }
- private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, bool checkDataRootVersion = false)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -3150,14 +3366,17 @@ this.Write(")\r\n                {\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue(bindAssignment, isFunctionResult);
+             Output_Binding_SetValue(bindAssignment, isFunctionResult, checkDataRootVersion);
+             if (checkDataRootVersion) {
+                 Output_CheckUpdateVersion("this");
+             }
          }
          PopIndent();
 this.Write("                }\r\n");
 
      }
  }
- private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)
+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool checkDataRootVersion = false)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -3172,14 +3391,17 @@ this.Write(")\r\n                {\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true);
+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true, checkDataRootVersion);
+             if (checkDataRootVersion) {
+                 Output_CheckUpdateVersion("this");
+             }
          }
          PopIndent();
 this.Write("                }\r\n");
 
      }
  }
-     private void Output_Binding_SetValue(BindAssignment bindAssignment, bool isFunctionResult)
+     private void Output_Binding_SetValue(BindAssignment bindAssignment, bool isFunctionResult, bool checkDataRootVersion)
      {
          if (bindAssignment.PathStep is FunctionStep && !isFunctionResult)
          {
@@ -3213,13 +3435,18 @@ this.Write("                }\r\n");
          else
          {
              string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").CSharpName();
-             Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true);
+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true, checkDataRootVersion);
          }
      }
-     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet)
+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet, bool checkDataRootVersion = false)
      {
          ConnectionIdElement element = bindAssignment.ConnectionIdElement;
          string objRef = element.ReferenceExpression.CSharpName();
+         string assignmentName = bindAssignment.MemberDeclaringType.MemberFriendlyName() + "_" + bindAssignment.CodeName;
+         string valueName = "value_" + assignmentName;
+         string targetName = "target_" + assignmentName;
+         string valueExpression = checkDataRootVersion ? valueName : value;
+         string targetExpression = checkDataRootVersion ? targetName : objRef;
 this.Write("                // ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.LineNumberAndXamlFile));
@@ -3238,6 +3465,23 @@ this.Write(")\r\n                {\r\n");
          }
          Output_ApiInformationCall_Push(bindAssignment.ApiInformation, Indent.OneTab); 
          if (bindAssignment is BoundLoadAssignment) { 
+             if (checkDataRootVersion) {
+this.Write("                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
+
+this.Write(" ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(valueName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+                 Output_CheckUpdateVersion("this");
+             }
              if (includeDeferredSet) { 
 this.Write("                this.");
 
@@ -3245,14 +3489,14 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferred
 
 this.Write(" = ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(valueExpression));
 
 this.Write(";\r\n\r\n");
 
              }
 this.Write("                if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(valueExpression));
 
 this.Write(")\r\n                {\r\n");
 
@@ -3307,14 +3551,57 @@ this.Write(");\r\n");
 this.Write("                }\r\n");
 
          } else { 
+             if (checkDataRootVersion && element.NeedsNullCheckBeforeSetValue) {
+this.Write("                var ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(targetName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(";\r\n");
+
+             }
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(checkDataRootVersion ? targetName : objRef));
 
 this.Write(" != null)\r\n                {\r\n");
 
                  PushIndent();
+             }
+             if (checkDataRootVersion) {
+                 // Retain the target before conversion, which can replace the data root.
+                 if (!element.NeedsNullCheckBeforeSetValue) {
+this.Write("                var ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(targetName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(";\r\n");
+
+                 }
+this.Write("                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
+
+this.Write(" ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(valueName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+                 Output_ResolveTargetNullValue(bindAssignment, valueName);
+                 Output_CheckUpdateVersion("this");
              }
              if (bindAssignment.MemberType.IsNullable) { 
 this.Write("                XamlBindingSetters.Set_");
@@ -3327,15 +3614,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberName));
 
 this.Write("(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(targetExpression));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(valueExpression));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.TargetNullValueExpression));
+this.Write(this.ToStringHelper.ToStringWithCulture(checkDataRootVersion ? "null" : bindAssignment.TargetNullValueExpression.CSharpName()));
 
 this.Write(");\r\n");
 
@@ -3350,11 +3637,11 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberName));
 
 this.Write("(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(targetExpression));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(valueExpression));
 
 this.Write(");\r\n");
 
@@ -3364,13 +3651,32 @@ this.Write(");\r\n");
 this.Write("                }\r\n");
 
                  if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("                else\r\n                {\r\n                    this.");
+this.Write("                else\r\n                {\r\n");
+
+                     if (checkDataRootVersion) {
+this.Write("                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
+
+this.Write(" ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(valueName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+
+                         Output_CheckUpdateVersion("this");
+                     }
+this.Write("                    this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
 this.Write(" = ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(valueExpression));
 
 this.Write(";\r\n                }\r\n");
 
@@ -3385,14 +3691,33 @@ this.Write("                }\r\n");
 
          }
      }
- private void Output_Update_DataChanged_Step(string context, BindPathStep step)
+ private void Output_ResolveTargetNullValue(BindAssignment bindAssignment, string valueName)
+ {
+     if (bindAssignment.MemberType.IsNullable && bindAssignment.TargetNullValue != null) {
+this.Write("                if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(valueName));
+
+this.Write(" == null)\r\n                {\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(valueName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType.IsString() ? bindAssignment.TargetNullValueExpression : bindAssignment.MemberType.GetStringToThing(bindAssignment.TargetNullValueExpression.CSharpName())));
+
+this.Write(";\r\n                }\r\n");
+
+     }
+ }
+ private void Output_Update_DataChanged_Step(string context, BindPathStep step, bool checkDataRootVersion = false)
  {
      if (step.Parent.ValueType.IsNullable) 
      {
 this.Write("        if (obj != null)\r\n        {\r\n");
 
      }
-     Output_UpdateCall(context, step, KnownStrings.DataChanged);
+     Output_UpdateCall(context, step, KnownStrings.DataChanged, checkDataRootVersion);
      if (step.Parent.ValueType.IsNullable) 
      {
 this.Write("        }\r\n");
@@ -3408,11 +3733,20 @@ this.Write(".UpdateFallback_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 
-this.Write("(DATA_CHANGED);\r\n        }\r\n");
+this.Write("(DATA_CHANGED");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(checkDataRootVersion ? ", version" : ""));
+
+this.Write(");\r\n");
+
+         if (checkDataRootVersion) {
+             Output_CheckUpdateVersion(context);
+         }
+this.Write("        }\r\n");
 
      }
  }
- private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)
+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, bool checkDataRootVersion = false)
  {
      if (steps.Count() > 0) 
      {
@@ -3446,7 +3780,7 @@ this.Write(")\r\n            {\r\n");
 
                  }
                  PushIndent();
-                 Output_UpdateCall(context, childStep, phaseParam);
+                 Output_UpdateCall(context, childStep, phaseParam, checkDataRootVersion);
                  PopIndent();
              }
              else
@@ -3457,7 +3791,7 @@ this.Write("            }\r\n");
 
                  }
                  lastCondition = null;
-                 Output_UpdateCall(context, childStep, phaseParam);
+                 Output_UpdateCall(context, childStep, phaseParam, checkDataRootVersion);
              }
              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))
              {
@@ -3497,7 +3831,14 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
-this.Write(");\r\n            }\r\n");
+this.Write(this.ToStringHelper.ToStringWithCulture(checkDataRootVersion ? ", version" : ""));
+
+this.Write(");\r\n");
+
+                         if (checkDataRootVersion) {
+                             Output_CheckUpdateVersion(context);
+                         }
+this.Write("            }\r\n");
 
                      }
                      else
@@ -3514,8 +3855,13 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
+this.Write(this.ToStringHelper.ToStringWithCulture(checkDataRootVersion ? ", version" : ""));
+
 this.Write(");\r\n");
 
+                         if (checkDataRootVersion) {
+                             Output_CheckUpdateVersion(context);
+                         }
                      }
                  }
 this.Write("        }\r\n");
@@ -3526,18 +3872,18 @@ this.Write("        }\r\n");
          PopIndent();
      }
  }
- private string GetUpdateParams(BindPathStep bindStep)
+ private string GetUpdateParams(BindPathStep bindStep, bool includeDataRootVersion)
  {
      if (bindStep is FunctionStep)
      {
-         return "int phase";
+         return "int phase" + (includeDataRootVersion ? ", int version" : "");
      }
      else
      {
-         return bindStep.ValueType.CSharpName() + " obj, int phase";
+         return bindStep.ValueType.CSharpName() + " obj, int phase" + (includeDataRootVersion ? ", int version" : "");
      }
  }
- private void Output_Custom_Update_Call(string context, BindPathStep step, string firstArgument, string phaseParam)
+ private void Output_Custom_Update_Call(string context, BindPathStep step, string firstArgument, string phaseParam, string versionExpression = null)
  {
      if (string.IsNullOrEmpty(firstArgument))
      {
@@ -3552,6 +3898,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
+
+this.Write(this.ToStringHelper.ToStringWithCulture(versionExpression == null ? "" : ", " + versionExpression));
 
 this.Write(");\r\n");
 
@@ -3575,15 +3923,20 @@ this.Write(", ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
 
+this.Write(this.ToStringHelper.ToStringWithCulture(versionExpression == null ? "" : ", " + versionExpression));
+
 this.Write(");\r\n");
 
          Output_ApiInformationCall_Pop(step.ApiInformation, Indent.None);
      }
  }
- private void Output_UpdateCall(string context, BindPathStep step, string phaseParam)
+ private void Output_UpdateCall(string context, BindPathStep step, string phaseParam, bool checkDataRootVersion = false)
  {
      string firstArgument = step.CodeGen().UpdateCallParam.CSharpName(); 
-     Output_Custom_Update_Call(context, step, firstArgument, phaseParam); 
+     Output_Custom_Update_Call(context, step, firstArgument, phaseParam, checkDataRootVersion ? "version" : null); 
+     if (checkDataRootVersion) {
+         Output_CheckUpdateVersion(context);
+     }
  }
  private void Output_CompleteUpdate(BindUniverse bindUniverse)
  {
@@ -3591,6 +3944,10 @@ this.Write(");\r\n");
      bool needsLoop = bindUniverse.UnloadableBindingSourceElements.Any(); 
 this.Write("\r\n            private void CompleteUpdate(int phase)\r\n            {\r\n");
 
+     if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+     }
      if (needsLoop) { 
 this.Write("                do\r\n                {\r\n");
 
@@ -3602,22 +3959,36 @@ this.Write(@"                var functions = this.PendingFunctionBindings;
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                }
 ");
+
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             Output_CheckUpdateVersion("this");
+         }
+this.Write("                }\r\n");
 
          conditions.Add("this.PendingFunctionBindings.Count > 0"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
 this.Write("                while (this.UnloadableBindingSourcesToUpdate.Count > 0)\r\n        " +
         "        {\r\n                    this.UnloadableBindingSourcesToUpdate.Dequeue()()" +
-        ";\r\n                }\r\n");
+        ";\r\n");
+
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             Output_CheckUpdateVersion("this");
+         }
+this.Write("                }\r\n");
 
          conditions.Add("this.UnloadableBindingSourcesToUpdate.Count > 0"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) {
 this.Write("                while (this.UnloadedElementsToUpdate.Count > 0)\r\n                " +
         "{\r\n                    this.UpdateUnloadedElement(this.UnloadedElementsToUpdate." +
-        "Dequeue());\r\n                }\r\n");
+        "Dequeue());\r\n");
+
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             Output_CheckUpdateVersion("this");
+         }
+this.Write("                }\r\n");
 
          conditions.Add("this.UnloadedElementsToUpdate.Count > 0"); 
      } 
@@ -3648,6 +4019,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.CodeName));
 
 this.Write("(int phase)\r\n            {\r\n");
 
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+this.Write("                int version = this.dataRootVersion;\r\n");
+
+         }
          foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {
              if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {
 this.Write("                ");
@@ -3710,6 +4085,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep.ValueType.IsNull
 this.Write(") { return; }\r\n");
 
          }
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             Output_CheckUpdateVersion("this");
+         }
 this.Write("                ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.ValueType));
@@ -3720,9 +4098,12 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 
 this.Write(";\r\n");
 
+         if (bindUniverse.NeedsStaticBindingsUpdate) {
+             Output_CheckUpdateVersion("this");
+         }
          foreach (int distinctPhase in functionStep.DistinctPhases) {
-             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
-             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);
+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, bindUniverse.NeedsStaticBindingsUpdate);
+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, bindUniverse.NeedsStaticBindingsUpdate);
          }
 this.Write("            }\r\n");
 
@@ -3731,9 +4112,9 @@ this.Write("            }\r\n");
  private void Output_Update_Independent_Steps(BindUniverse bindUniverse)
  {
      // Both independent root kinds must be restored before draining queued function bindings.
-     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");
+     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase", bindUniverse.NeedsStaticBindingsUpdate);
      if (bindUniverse.ElementRootStep != null) {
-         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase");
+         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase", bindUniverse.NeedsStaticBindingsUpdate);
      }
      if (bindUniverse.NeedsCompleteUpdate) {
 this.Write("                this.CompleteUpdate(phase);\r\n");

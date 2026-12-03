@@ -10,4 +10,12 @@ WINRT_EXPORT namespace winrt::BindTestbed
         MyInfo(make<BindTestbed::implementation::MyInfo>())
     {
     }
+    winrt::BindTestbed::MyInfo MyInfo::Parse(param::hstring const& value)
+    {
+        return BindTestbed::implementation::MyInfo::Parse(value);
+    }
+    hstring MyInfo::BindingAccessKey()
+    {
+        return BindTestbed::implementation::MyInfo::BindingAccessKey();
+    }
 }
