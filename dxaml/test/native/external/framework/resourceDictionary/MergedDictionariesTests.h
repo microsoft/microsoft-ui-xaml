@@ -88,38 +88,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"OneCore")
             END_TEST_METHOD()
 
-            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelectorWithOptimizeApplyStyles)
+            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelector)
                 TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true,OptimizeApplyStyles:false}")
                 TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
-            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelectorWithoutOptimizeApplyStyles)
-                TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
-                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
-                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-            END_TEST_METHOD()
-
-            BEGIN_TEST_METHOD(ReentrantNestedMergedDictionarySelectorWithOptimizeApplyStyles)
+            BEGIN_TEST_METHOD(ReentrantNestedMergedDictionarySelector)
                 TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector whose nested merged dictionary refers back to it, from two independent templates.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
-                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
-                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-            END_TEST_METHOD()
-
-            BEGIN_TEST_METHOD(ReentrantNestedMergedDictionarySelectorWithoutOptimizeApplyStyles)
-                TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector whose nested merged dictionary refers back to it, from two independent templates.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true,OptimizeApplyStyles:false}")
                 TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
         private:
-            void VerifyReentrantMergedDictionaryTemplateSelector(bool optimizeApplyStyles);
-            void VerifyReentrantNestedMergedDictionarySelector(bool optimizeApplyStyles);
-
             // Helper method which creates the primary resource dictionary,
             // containing the keys 'KeyAlpha', 'KeyBeta', and 'KeyGamma'
             ResourceDictionary^ CreatePrimaryDictionary();

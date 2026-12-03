@@ -55,17 +55,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
         return true;
     }
 
-    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelectorWithOptimizeApplyStyles()
-    {
-        VerifyReentrantMergedDictionaryTemplateSelector(true);
-    }
-
-    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelectorWithoutOptimizeApplyStyles()
-    {
-        VerifyReentrantMergedDictionaryTemplateSelector(false);
-    }
-
-    void MergedDictionariesTests::VerifyReentrantMergedDictionaryTemplateSelector(bool optimizeApplyStyles)
+    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelector()
     {
         using namespace ::Tests::Native::External::Framework;
 
@@ -93,8 +83,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
         RunOnUIThread([&]
         {
-            VERIFY_ARE_EQUAL(optimizeApplyStyles,
-                (bool)xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
             VERIFY_IS_FALSE(Application::Current->DebugSettings->IsXamlResourceReferenceTracingEnabled,
                 L"Resource tracing must not bypass the negative cache in this regression.");
 
@@ -136,21 +124,11 @@ namespace Microsoft { namespace UI { namespace Xaml {
         });
     }
 
-    void MergedDictionariesTests::ReentrantNestedMergedDictionarySelectorWithOptimizeApplyStyles()
-    {
-        VerifyReentrantNestedMergedDictionarySelector(true);
-    }
-
-    void MergedDictionariesTests::ReentrantNestedMergedDictionarySelectorWithoutOptimizeApplyStyles()
-    {
-        VerifyReentrantNestedMergedDictionarySelector(false);
-    }
-
     // Based on the issue 12780 repro. The selector's dictionary merges a child dictionary whose template
     // refers back to the selector, so creating the selector looks it up again while it's in progress.
     // The provider is searched before a sibling that genuinely lacks the key, and the failing lookup comes
     // from a second, independent template rather than from the chain that created the selector.
-    void MergedDictionariesTests::VerifyReentrantNestedMergedDictionarySelector(bool optimizeApplyStyles)
+    void MergedDictionariesTests::ReentrantNestedMergedDictionarySelector()
     {
         using namespace ::Tests::Native::External::Framework;
 
@@ -178,8 +156,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
         RunOnUIThread([&]
         {
-            VERIFY_ARE_EQUAL(optimizeApplyStyles,
-                (bool)xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
             VERIFY_IS_FALSE(Application::Current->DebugSettings->IsXamlResourceReferenceTracingEnabled,
                 L"Resource tracing must not bypass the negative cache in this regression.");
 
@@ -227,6 +203,11 @@ namespace Microsoft { namespace UI { namespace Xaml {
             // between Object^ and DataTemplateSelector^ for a composed custom selector.
             VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(providerResources->Lookup(L"NestedSelector")));
             VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"NestedSelector")));
+
+            // The back-reference must not leave the selector half-initialized.
+            auto group = safe_cast<ReentrantGroupTemplateSelector^>(selector)->Group;
+            VERIFY_IS_NOT_NULL(group, L"The selector's Group template must be resolved.");
+            VERIFY_IS_TRUE(group == safe_cast<DataTemplate^>(providerResources->Lookup(L"NestedGroupTemplate")));
         });
     }
 
