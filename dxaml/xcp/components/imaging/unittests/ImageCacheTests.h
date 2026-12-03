@@ -50,6 +50,14 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Completed decode requests remain idle when another request finishes with matching decode params")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(DetachedDecoderDoesNotRenotifyIdleOrSelectDisconnected)
+                TEST_METHOD_PROPERTY(L"Description", L"OnDecoderDetached skips disconnected siblings, prefers waiting siblings, and does not start an unrequested decode on an idle sibling")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReentrantSetDecodeParamsNotifiesSiblingAndCachesOriginalParams)
+                TEST_METHOD_PROPERTY(L"Description", L"Re-entrant SetDecodeParams during NotifyCallback still notifies waiting siblings and caches under the original decode params")
+            END_TEST_METHOD()
+
         private:
             xref_ptr<ImageTaskDispatcher> m_dispatcher;
             xref_ptr<ImageDecodeParams> m_decodeParams16x16;

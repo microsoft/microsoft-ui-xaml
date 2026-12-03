@@ -47,7 +47,10 @@ _Check_return_ HRESULT ImageDecodeRequest::SetImageDecoder(std::unique_ptr<Async
 {
     m_imageDecoder = std::move(imageDecoder);
 
-    IFC_RETURN(m_imageDecoder->SetDecodeParams(m_decodeParams, m_requestId));
+    if (m_isWaitingForDecode)
+    {
+        IFC_RETURN(m_imageDecoder->SetDecodeParams(m_decodeParams, m_requestId));
+    }
 
     return S_OK;
 }
