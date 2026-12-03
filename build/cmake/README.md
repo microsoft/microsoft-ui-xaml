@@ -126,7 +126,6 @@ For Visual Studio generators, also pass `-T ClangCL`.
 
 # Notes
 
-* Charts is omitted as pinned WinUIDetails package lacks its artifacts.
 * CMake owns its build tree and does not consume MSBuild outputs; only the XamlCompiler
   task runs through MSBuild due to [a known issue][xc-bug].
 * No `/external:W4`: warnings in `SYSTEM` includes are not reported, which keeps
