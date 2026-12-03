@@ -1331,6 +1331,203 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: host a TitleBar in Content, re-apply its template on the same window, remove and collect it,
+        //           then toggle window activation.
+        // Expected: re-templating does not leak an InputActivationChanged registration and activation toggles do not crash.
+        // A failure means: InputActivationChanged was duplicated on re-template or not revoked during teardown.
+        [TestMethod]
+        public void VerifyInputActivationChangedRevokedAfterRetemplateAndCollect()
+        {
+            WeakReference weakTitleBar = null;
+            var loaded = new AutoResetEvent(false);
+            var unloaded = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var titleBar = new TitleBar() { Title = "Retemplate title" };
+
+                RoutedEventHandler onLoaded = null;
+                onLoaded = (sender, args) =>
+                {
+                    ((TitleBar)sender).Loaded -= onLoaded;
+                    loaded.Set();
+                };
+                titleBar.Loaded += onLoaded;
+
+                RoutedEventHandler onUnloaded = null;
+                onUnloaded = (sender, args) =>
+                {
+                    ((TitleBar)sender).Unloaded -= onUnloaded;
+                    unloaded.Set();
+                };
+                titleBar.Unloaded += onUnloaded;
+
+                weakTitleBar = new WeakReference(titleBar);
+                Content = titleBar;
+            });
+            Verify.IsTrue(loaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var titleBar = (TitleBar)Content;
+                Verify.IsNotNull(titleBar);
+                var originalTemplate = titleBar.Template;
+                Verify.IsNotNull(originalTemplate);
+
+                titleBar.Template = null;
+                titleBar.UpdateLayout();
+                titleBar.Template = originalTemplate;
+                titleBar.UpdateLayout();
+                Verify.IsNotNull(VisualTreeHelper.GetChild(titleBar, 0));
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Content = null);
+            Verify.IsTrue(unloaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to unload");
+
+            for (int attempt = 0; attempt < 10 && weakTitleBar.IsAlive; attempt++)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+            Verify.IsFalse(weakTitleBar.IsAlive, "TitleBar should be collected after re-templating and removal");
+            IdleSynchronizer.Wait();
+
+            using (var toggleHost = new TitleBarWindowHost(() => new TitleBar() { Title = "Toggle" }))
+            {
+                toggleHost.DeactivateAndWait();
+                toggleHost.ActivateAndWait();
+            }
+        }
+
+        // Scenario: close a TitleBar's host window so its WindowId drops to 0, mutate a property while detached,
+        //           and re-attach the same TitleBar instance to a second window without re-applying its template.
+        // Expected: the template root is reused and the second window receives the back button passthrough region.
+        // A failure means: re-attaching after WindowId dropped to 0 did not re-establish window subscriptions/regions.
+        [TestMethod]
+        public void VerifyTitleBarReattachedAfterWindowClosedRestoresRegions()
+        {
+            using (var hostA = new TitleBarWindowHost(() => new TitleBar() { Title = "Title A", IsBackButtonVisible = true }))
+            using (var hostB = new TitleBarWindowHost(() => new TitleBar() { Title = "Placeholder B" }))
+            {
+                TitleBar titleBar = null;
+                DependencyObject initialTemplateRoot = null;
+                Grid rootA = null;
+                var loadedInB = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    titleBar = hostA.TitleBar;
+                    initialTemplateRoot = VisualTreeHelper.GetChild(titleBar, 0);
+                    Verify.IsNotNull(initialTemplateRoot);
+                    rootA = (Grid)hostA.Window.Content;
+                });
+
+                hostA.CloseWindow();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(titleBar.XamlRoot);
+                    titleBar.Subtitle = "Detached subtitle";
+                    rootA.Children.Remove(titleBar);
+
+                    hostB.Window.SetTitleBar(null);
+                    var rootB = (Grid)hostB.Window.Content;
+                    rootB.Children.Remove(hostB.TitleBar);
+
+                    RoutedEventHandler onLoaded = null;
+                    onLoaded = (sender, args) =>
+                    {
+                        ((TitleBar)sender).Loaded -= onLoaded;
+                        loadedInB.Set();
+                    };
+                    titleBar.Loaded += onLoaded;
+
+                    rootB.Children.Add(titleBar);
+                    hostB.Window.SetTitleBar(titleBar);
+                });
+                Verify.IsTrue(loadedInB.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load in window B");
+
+                RunOnUIThread.Execute(() => titleBar.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(ReferenceEquals(initialTemplateRoot, VisualTreeHelper.GetChild(titleBar, 0)));
+                    var backButton = GetTemplatePart(titleBar, "PART_BackButton");
+                    VerifyRegionRectsInclude(
+                        hostB.GetRegionRects(NonClientRegionKind.Passthrough),
+                        new[] { backButton },
+                        Array.Empty<FrameworkElement>());
+                });
+            }
+        }
+
+        // Scenario: move a TitleBar with a visible back button directly from window A to a same-size window B.
+        // Expected: window B receives the back button passthrough region without needing a size change.
+        // A failure means: cached passthrough rects from window A suppressed SetRegionRects on window B.
+        [TestMethod]
+        public void VerifyPassthroughRegionsFollowSameSizeWindowChange()
+        {
+            using (var hostA = new TitleBarWindowHost(() => new TitleBar() { Title = "Title A", IsBackButtonVisible = true }))
+            using (var hostB = new TitleBarWindowHost(() => new TitleBar() { Title = "Placeholder B" }))
+            {
+                TitleBar titleBar = null;
+                var loadedInB = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    titleBar = hostA.TitleBar;
+                    var size = hostA.Window.AppWindow.Size;
+                    hostB.Window.AppWindow.Resize(size);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var backButton = GetTemplatePart(titleBar, "PART_BackButton");
+                    VerifyRegionRectsInclude(
+                        hostA.GetRegionRects(NonClientRegionKind.Passthrough),
+                        new[] { backButton },
+                        Array.Empty<FrameworkElement>());
+
+                    hostA.Window.SetTitleBar(null);
+                    hostB.Window.SetTitleBar(null);
+                    ((Grid)hostA.Window.Content).Children.Remove(titleBar);
+
+                    var rootB = (Grid)hostB.Window.Content;
+                    rootB.Children.Remove(hostB.TitleBar);
+
+                    RoutedEventHandler onLoaded = null;
+                    onLoaded = (sender, args) =>
+                    {
+                        ((TitleBar)sender).Loaded -= onLoaded;
+                        loadedInB.Set();
+                    };
+                    titleBar.Loaded += onLoaded;
+
+                    rootB.Children.Add(titleBar);
+                    hostB.Window.SetTitleBar(titleBar);
+                });
+                Verify.IsTrue(loadedInB.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load in window B");
+
+                RunOnUIThread.Execute(() => titleBar.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var backButton = GetTemplatePart(titleBar, "PART_BackButton");
+                    VerifyRegionRectsInclude(
+                        hostB.GetRegionRects(NonClientRegionKind.Passthrough),
+                        new[] { backButton },
+                        Array.Empty<FrameworkElement>());
+                });
+            }
+        }
+
         private static void VerifyDependencyPropertyRoundTrip<T>(TitleBar titleBar, DependencyProperty property, Func<T> getClrValue, T defaultValue, T newValue)
         {
             Verify.AreEqual(defaultValue, getClrValue());
@@ -1498,6 +1695,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public void ActivateAndWait()
             {
                 WaitForActivationChange(() => Window.Activate(), expectActive: true);
+            }
+
+            public void DeactivateAndWait()
+            {
+                WaitForActivationChange(() => MUXControlsTestApp.App.CurrentWindow.Activate(), expectActive: false);
             }
 
             private void WaitForActivationChange(Action action, bool expectActive)

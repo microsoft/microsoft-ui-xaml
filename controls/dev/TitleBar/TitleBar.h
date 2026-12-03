@@ -59,6 +59,7 @@ private:
     void OnWindowRectChanged(const winrt::InputNonClientPointerSource& sender, const winrt::WindowRectChangedEventArgs& args);
     void OnBackButtonClick(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
     void OnPaneToggleButtonClick(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
+    void OnLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void OnFlowDirectionChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
     void OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
@@ -67,6 +68,7 @@ private:
 
     void LoadBackButton();
     void LoadPaneToggleButton();
+    void EnsureInputActivationChanged(winrt::WindowId const& appWindowId);
     void RevokeInputActivationChanged();
     void RevokeWindowRectChanged();
 
@@ -80,6 +82,7 @@ private:
     winrt::hstring m_defaultAppWindowTitle{};
     winrt::Button::Click_revoker m_backButtonClickRevoker{};
     winrt::Button::Click_revoker m_paneToggleButtonClickRevoker{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
     winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker;
     winrt::FrameworkElement::LayoutUpdated_revoker m_iconLayoutUpdatedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_contentLayoutUpdatedRevoker{};
@@ -106,6 +109,7 @@ private:
     double m_compactModeThresholdWidth{ 0.0 };
     bool m_isCompact{ false };
     bool m_hasDefaultAppWindowTitle{ false };
+    bool m_isDestructing{ false };
 
     static constexpr std::wstring_view s_leftPaddingColumnName{ L"LeftPaddingColumn"sv };
     static constexpr std::wstring_view s_rightPaddingColumnName{ L"RightPaddingColumn"sv };
