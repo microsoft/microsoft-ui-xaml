@@ -264,17 +264,6 @@
         <ControlTemplate TargetType="controls:SplitButton">
           <Grid x:Name="RootGrid" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
             <Grid.Resources>
-              <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Default">
-                  <StaticResource x:Key="AccentSplitButtonBorderBrushDivider" ResourceKey="ControlStrokeColorOnAccentTertiaryBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Light">
-                  <StaticResource x:Key="AccentSplitButtonBorderBrushDivider" ResourceKey="ControlStrokeColorOnAccentTertiaryBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="HighContrast">
-                  <StaticResource x:Key="AccentSplitButtonBorderBrushDivider" ResourceKey="SplitButtonBorderBrushDivider" />
-                </ResourceDictionary>
-              </ResourceDictionary.ThemeDictionaries>
               <Style TargetType="Button">
                 <Setter Property="Foreground" Value="{ThemeResource AccentButtonForeground}" />
                 <Setter Property="BorderBrush" Value="Transparent" />
