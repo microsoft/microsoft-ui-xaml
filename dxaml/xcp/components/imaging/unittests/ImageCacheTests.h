@@ -46,6 +46,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Repeat the second decode after the first request was disconnected")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CompletedRequestNotReNotifiedBySubsequentDecode)
+                TEST_METHOD_PROPERTY(L"Description", L"Completed decode requests remain idle when another request finishes with matching decode params")
+            END_TEST_METHOD()
+
         private:
             xref_ptr<ImageTaskDispatcher> m_dispatcher;
             xref_ptr<ImageDecodeParams> m_decodeParams16x16;

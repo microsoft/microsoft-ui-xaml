@@ -23,6 +23,7 @@ ImageDecodeRequest::ImageDecodeRequest(_In_opt_ CCoreServices* core, xref_ptr<Im
     , m_coreNoRef(core)
     , m_imageCache(imageCache)
     , m_inPendingGlobalCount(false)
+    , m_isWaitingForDecode(false)
 {
     XCP_WEAK(&m_coreNoRef);
     AddToGlobalCount();
@@ -57,6 +58,7 @@ _Check_return_ HRESULT ImageDecodeRequest::SetDecodeParams(
 {
     m_imageAvailableCallback = std::move(imageAvailableCallback);
     m_decodeParams = std::move(decodeParams);
+    m_isWaitingForDecode = (m_imageAvailableCallback != nullptr);
 
     if (m_imageDecoder)
     {
@@ -108,6 +110,7 @@ XSIZE ImageDecodeRequest::GetDecodedSize() const
 void ImageDecodeRequest::DisconnectImageOperation()
 {
     // Release callback first to guarantee it's never called
+    m_isWaitingForDecode = false;
     m_imageAvailableCallback.reset();
 
     if (m_imageCache && m_imageDecoder)
@@ -177,6 +180,8 @@ bool ImageDecodeRequest::IsDecodeInProgress()
 _Check_return_ HRESULT ImageDecodeRequest::NotifyCallback(_In_ IImageAvailableResponse* pResponse)
 {
     xref_ptr<ImageDecodeRequest> strongThis(this); // in case we get released by the callback
+    // Clear waiting state before invoking the callback so a re-entrant SetDecodeParams stays armed.
+    m_isWaitingForDecode = false;
     if (m_imageAvailableCallback != NULL)
     {
         IFC_RETURN(m_imageAvailableCallback->OnImageAvailable(pResponse));

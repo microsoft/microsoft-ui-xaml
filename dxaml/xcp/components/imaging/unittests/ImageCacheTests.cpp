@@ -300,3 +300,48 @@ void ImageCacheTests::RedecodeOtherDisconnect()
         WaitForDefault(m_dispatcher, callback1);
     }
 }
+
+void ImageCacheTests::CompletedRequestNotReNotifiedBySubsequentDecode()
+{
+    xref_ptr<ImageCache> imageCache = MakeImageCache();
+
+    auto decodeParams32x32 = make_xref<ImageDecodeParams>(
+        pixelColor32bpp_A8R8G8B8,
+        32,
+        32,
+        false /* isLoadedImageSurface */,
+        0 /* imageId */,
+        xstring_ptr::EmptyString());
+
+    int callback1Count = 0;
+    xref_ptr<IAbortableImageOperation> op1;
+    auto callback1 = make_xref<ImageAvailableTestCallback>();
+    callback1->onImageAvailable = [&](IImageAvailableResponse* response)
+    {
+        VERIFY_SUCCEEDED(response->GetDecodingResult());
+        ++callback1Count;
+        return S_OK;
+    };
+    VERIFY_SUCCEEDED(imageCache->GetImage(m_decodeParams16x16, callback1, op1));
+    WaitForDefault(m_dispatcher, callback1);
+    VERIFY_ARE_EQUAL(1, callback1Count);
+
+    // Issue a second request with different size so it owns its own decoder, then re-decode at 16x16.
+    int callback2Count = 0;
+    xref_ptr<IAbortableImageOperation> op2;
+    auto callback2 = make_xref<ImageAvailableTestCallback>();
+    callback2->onImageAvailable = [&](IImageAvailableResponse* response)
+    {
+        VERIFY_SUCCEEDED(response->GetDecodingResult());
+        ++callback2Count;
+        return S_OK;
+    };
+    VERIFY_SUCCEEDED(imageCache->GetImage(decodeParams32x32, callback2, op2));
+    WaitForDefault(m_dispatcher, callback2);
+    VERIFY_ARE_EQUAL(1, callback2Count);
+
+    VERIFY_SUCCEEDED(op2->SetDecodeParams(callback2, m_decodeParams16x16));
+    WaitForDefault(m_dispatcher, callback2);
+    VERIFY_ARE_EQUAL(2, callback2Count);
+    VERIFY_ARE_EQUAL(1, callback1Count);
+}
