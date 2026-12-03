@@ -125,6 +125,7 @@ _Check_return_ HRESULT WindowChrome::SetTitleBar(_In_opt_ xaml::IUIElement* titl
     if(m_userTitleBar.Get())
     {
         IFC_RETURN(m_titlebarSizeChangedEventHandler.DetachEventHandler(ctl::iinspectable_cast(m_userTitleBar.Get())));
+        IFC_RETURN(m_titlebarLayoutUpdatedEventHandler.DetachEventHandler(ctl::iinspectable_cast(m_userTitleBar.Get())));
         m_userTitleBar.Clear();
     }
     
@@ -140,6 +141,21 @@ _Check_return_ HRESULT WindowChrome::SetTitleBar(_In_opt_ xaml::IUIElement* titl
         SetPtrValueWithQIOrNull(m_userTitleBar, newTitleBarAsUIE.Get());
         auto hr = m_titlebarSizeChangedEventHandler.AttachEventHandler(newTitleBarAsFE.Get(),
             [this](IInspectable* sender, xaml::ISizeChangedEventArgs* args)
+            {
+                auto pCoreWindowChrome = static_cast<CWindowChrome*>(GetHandle());
+                IFCPTR_RETURN(pCoreWindowChrome);
+                IFC_RETURN(pCoreWindowChrome->OnTitleBarSizeChanged());
+
+                return S_OK;
+            });
+        IFC_RETURN(hr);
+
+        // The title bar can move without changing size, for example a fixed-size element centered in
+        // the window when the window is maximized or restored. WM_SIZE refreshes the drag region before
+        // layout runs, so refresh again after layout. OnTitleBarSizeChanged only updates the region when
+        // the rect actually changed.
+        hr = m_titlebarLayoutUpdatedEventHandler.AttachEventHandler(newTitleBarAsFE.Get(),
+            [this](IInspectable* sender, IInspectable* args)
             {
                 auto pCoreWindowChrome = static_cast<CWindowChrome*>(GetHandle());
                 IFCPTR_RETURN(pCoreWindowChrome);
