@@ -23,6 +23,12 @@ SystemBackdropElement::SystemBackdropElement()
             // back in Loaded state.
             if (!IsLoaded())
             {
+                // Detach the placement visual too. Otherwise, if the backdrop is cleared while the element is
+                // unloaded, nothing detaches it and it stays attached after the element is loaded again.
+                if (m_backdropLink)
+                {
+                    winrt::Microsoft::UI::Xaml::Hosting::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+                }
                 ReleaseCompositionResources();
             }
         }
