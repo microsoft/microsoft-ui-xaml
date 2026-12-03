@@ -811,6 +811,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto registeredItems = std::make_shared<std::atomic<int>>(0);
         auto itemsAtCap = std::make_shared<std::atomic<int>>(0);
         auto stopRegistering = std::make_shared<std::atomic<bool>>(false);
+        // Stop the self-perpetuating phase work on every exit path so TestCleanupWrapper's WaitForIdle can complete.
+        auto stopRegisteringOnExit = wil::scope_exit([stopRegistering]() { stopRegistering->store(true); });
         auto phaseZeroCount = std::make_shared<std::atomic<int>>(0);
         auto loadedEvent = std::make_shared<Event>();
         auto callback = std::make_shared<DayItemHandler^>(nullptr);
