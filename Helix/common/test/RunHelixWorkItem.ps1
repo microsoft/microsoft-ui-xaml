@@ -78,6 +78,26 @@ Write-Host "taefQuery = $taefQuery"
 Write-Host "taefParameters = $taefParameters"
 Write-Host "testnameprefix = $testnameprefix"
 
+function Get-TaefExecutable
+{
+    param([string]$TestBinaries, [string]$PayloadRoot)
+
+    if ([string]::IsNullOrWhiteSpace($TestBinaries)) { throw 'No test binaries were specified.' }
+    $modulePath = $TestBinaries.Trim().Trim('"')
+    if ([IO.Path]::GetFileName($modulePath) -ne 'MUXControlsTestApp.dll') { return 'te.exe' }
+    if (-not [IO.Path]::IsPathRooted($modulePath)) { $modulePath = Join-Path $PayloadRoot $modulePath }
+
+    # The desktop app needs its own resource root and the WinRT manifest embedded in its copy of TE.ProcessHost.exe.
+    $executable = Join-Path (Split-Path -Parent $modulePath) 'te.exe'
+    if (-not (Test-Path -LiteralPath $executable -PathType Leaf))
+    {
+        throw "The controls API test app's local TAEF executable is missing: '$executable'."
+    }
+    return $executable
+}
+
+$taefExecutable = Get-TaefExecutable -TestBinaries $testBinaries -PayloadRoot $env:HELIX_CORRELATION_PAYLOAD
+
 # The lifetime stress suite is a non-gating report: it can crash the TAEF host on a native fault, so this work
 # item always emits a zero-failure testResults.xml. Scoped to this work item via $isLifetimeStress.
 $isLifetimeStress = ($taefQuery -match 'LifetimeStressTestSuite')
@@ -169,7 +189,7 @@ function Run-Taef
         Write-Host "Lifetime stress soak mode detected (WINUI_LIFETIME_STRESS_MINUTES=$($env:WINUI_LIFETIME_STRESS_MINUTES)); using per-test TAEF timeout $testTimeout."
     }
 
-    $teCommand = "te.exe $testBinaries /enablewttlogging /enableEtwLogging /unicodeOutput:false /testtimeout:$testTimeout /p:DisableErrorHandling /screenCaptureOnError $taefParameters $taefAdditionalParams"
+    $teCommand = "`"$taefExecutable`" $testBinaries /enablewttlogging /enableEtwLogging /unicodeOutput:false /testtimeout:$testTimeout /p:DisableErrorHandling /screenCaptureOnError $taefParameters $taefAdditionalParams"
     Write-Host $teCommand
 
     # Ideally, we would just use '&' or 'Invoke-Expression' here to execute taef. However, powershell unhelpfully modifies the string to add 
@@ -265,7 +285,7 @@ function Test-SelectedTestsRan
     # check that each selected test has a result. Fills in the selection fields of the run's record.
     param ([string] $wttPath, [System.Collections.IDictionary] $runRecord)
 
-    $listCommand = "te.exe $testBinaries /list /unicodeOutput:false $taefParameters $taefQuery"
+    $listCommand = "`"$taefExecutable`" $testBinaries /list /unicodeOutput:false $taefParameters $taefQuery"
     Write-Host $listCommand
     Out-File -FilePath "list.cmd" -Encoding ascii -InputObject "@$listCommand"
     try
