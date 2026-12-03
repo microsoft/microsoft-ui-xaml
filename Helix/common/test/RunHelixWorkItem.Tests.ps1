@@ -31,14 +31,37 @@ Describe 'Controls API test host resource root' {
 
     It 'does not fall back to the wrong resource root when the app-local launcher is absent' {
         { Get-TaefExecutable -TestBinaries 'Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll' -PayloadRoot $TestDrive } |
-            Should Throw
+            Should Throw 'local TAEF executable is missing'
     }
 
     It 'preserves the existing launcher for other test suites' {
         (Get-TaefExecutable -TestBinaries 'Test\MUXControls.Test.dll' -PayloadRoot $TestDrive) | Should Be 'te.exe'
     }
 
+    It 'preserves ordinary multi-module lists: <Binaries>' -TestCases @(
+        @{ Binaries = 'Test\NativeTests.dll Test\MUXControls.Test.dll' },
+        @{ Binaries = '"Test\Native Tests.dll" "Test\MUXControls.Test.dll"' }
+    ) {
+        param($Binaries)
+        (Get-TaefExecutable -TestBinaries $Binaries -PayloadRoot $TestDrive) | Should Be 'te.exe'
+    }
+
+    It 'rejects mixed controls API module lists explicitly: <Binaries>' -TestCases @(
+        @{ Binaries = 'Test\NativeTests.dll Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll' },
+        @{ Binaries = 'Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll Test\NativeTests.dll' },
+        @{ Binaries = '"Test\Native Tests.dll" "Test\Controls App\MUXControlsTestApp.dll"' },
+        @{ Binaries = '"Test\Controls App\MUXControlsTestApp.dll" "Test\Native Tests.dll"' }
+    ) {
+        param($Binaries)
+        { Get-TaefExecutable -TestBinaries $Binaries -PayloadRoot $TestDrive } | Should Throw 'must run separately'
+    }
+
+    It 'rejects malformed quotes instead of treating them as part of a path' {
+        { Get-TaefExecutable -TestBinaries '"Test\Native Tests.dll' -PayloadRoot $TestDrive } |
+            Should Throw 'Invalid test binary list'
+    }
+
     It 'rejects an empty test selection before launching TAEF without a module' {
-        { Get-TaefExecutable -TestBinaries '' -PayloadRoot $TestDrive } | Should Throw
+        { Get-TaefExecutable -TestBinaries '' -PayloadRoot $TestDrive } | Should Throw 'No test binaries were specified'
     }
 }

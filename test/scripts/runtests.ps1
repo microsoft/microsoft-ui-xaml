@@ -62,8 +62,29 @@ if (!$TestQuery)
     return
 }
 
-$testDllList = "Test\Microsoft.UI.Xaml.Tests.*.dll Test\MUXControls.Test.dll Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll Test\IXMPTestApp.appx" 
+$testDllList = @("Test\Microsoft.UI.Xaml.Tests.*.dll", "Test\MUXControls.Test.dll", "Test\IXMPTestApp.appx")
+$controlsApiTestDll = "Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll"
 $hostingModes = @("WPF", "Win32Explicit", "UAP")
+
+function Invoke-Taef {
+    param ([string[]]$TaefArgs)
+
+    $controlsTaef = Join-Path (Split-Path -Parent $controlsApiTestDll) 'te.exe'
+    if (-not (Test-Path -LiteralPath $controlsTaef -PathType Leaf))
+    {
+        throw "The controls API test app's local TAEF executable is missing: '$controlsTaef'."
+    }
+
+    Write-Host ".\te.exe" $testDllList $TaefArgs
+    & .\te.exe $testDllList $TaefArgs
+    $exitCode = $LASTEXITCODE
+
+    # Keep controls API activation and ms-appx resources rooted in the app, not the shared payload.
+    Write-Host $controlsTaef $controlsApiTestDll $TaefArgs
+    & $controlsTaef $controlsApiTestDll $TaefArgs
+    if ($exitCode -eq 0) { $exitCode = $LASTEXITCODE }
+    $global:LASTEXITCODE = $exitCode
+}
 
 function get-tests {
     param (
@@ -71,8 +92,8 @@ function get-tests {
         $argsEx
     )
     $testlist = @()    
-    #Write-Host .\te.exe "/list" $testDllList.Split(" ") "/select:`"$query`""  $argsEx
-    $result = (.\te.exe "/list" $testDllList.Split(" ") "/select:`"$query`""  $argsEx)
+    $result = Invoke-Taef -TaefArgs (@("/list", "/select:`"$query`"") + $argsEx)
+    if ($LASTEXITCODE -ne 0) { throw "TAEF test discovery failed with exit code $LASTEXITCODE." }
 
     $result |% {
         if ($_.StartsWith(" "*16)) {
@@ -269,7 +290,6 @@ if($TerminateOnFirstFailure)
 Write-Host $argsEx
 Write-Host $ExtraArgs
 
-Write-Host ".\te.exe "Test\Microsoft.UI.Xaml.Tests.*.dll" "Test\MUXControls.Test.dll" "Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll" "Test\IXMPTestApp.appx" "/p:SkipConsoleWindowMinimize" "/select:`"$queryArgs`"" $argsEx $ExtraArgs"
-.\te.exe "Test\Microsoft.UI.Xaml.Tests.*.dll" "Test\MUXControls.Test.dll" "Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll" "Test\IXMPTestApp.appx" "/p:SkipConsoleWindowMinimize" "/select:`"$queryArgs`"" $argsEx $ExtraArgs
+Invoke-Taef -TaefArgs (@("/p:SkipConsoleWindowMinimize", "/select:`"$queryArgs`"") + $argsEx + $ExtraArgs)
 
 Pop-Location

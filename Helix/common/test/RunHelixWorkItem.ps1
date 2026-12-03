@@ -83,8 +83,23 @@ function Get-TaefExecutable
     param([string]$TestBinaries, [string]$PayloadRoot)
 
     if ([string]::IsNullOrWhiteSpace($TestBinaries)) { throw 'No test binaries were specified.' }
-    $modulePath = $TestBinaries.Trim().Trim('"')
-    if ([IO.Path]::GetFileName($modulePath) -ne 'MUXControlsTestApp.dll') { return 'te.exe' }
+    $modulePaths = @()
+    $remaining = $TestBinaries.Trim()
+    while ($remaining.Length -gt 0)
+    {
+        $token = [regex]::Match($remaining, '^(?:"(?<Path>[^"]+)"|(?<Path>[^\s"]+))(?=\s|$)')
+        if (-not $token.Success) { throw "Invalid test binary list. Quote each path containing spaces: '$TestBinaries'." }
+        $modulePaths += $token.Groups['Path'].Value
+        $remaining = $remaining.Substring($token.Length).TrimStart()
+    }
+
+    $controlsModules = @($modulePaths | Where-Object { [IO.Path]::GetFileName($_) -eq 'MUXControlsTestApp.dll' })
+    if ($controlsModules.Count -eq 0) { return 'te.exe' }
+    if ($modulePaths.Count -ne 1)
+    {
+        throw 'MUXControlsTestApp.dll must run separately using its app-local TAEF executable; mixed module lists are not supported.'
+    }
+    $modulePath = $controlsModules[0]
     if (-not [IO.Path]::IsPathRooted($modulePath)) { $modulePath = Join-Path $PayloadRoot $modulePath }
 
     # The desktop app needs its own resource root and the WinRT manifest embedded in its copy of TE.ProcessHost.exe.

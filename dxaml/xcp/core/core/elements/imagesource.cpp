@@ -3188,8 +3188,6 @@ CImageSource::SetBitmapState(BitmapImageState newState)
         case BitmapImageState::DecodePending:
             ASSERT(m_bitmapState == BitmapImageState::Initial
                 || m_bitmapState == BitmapImageState::Downloading
-                // Matching metadata-only requests can complete again while we are still waiting for layout.
-                || m_bitmapState == BitmapImageState::DecodePending
                 || m_bitmapState == BitmapImageState::Decoded // via HandleLostResources
                 || (m_bitmapState == BitmapImageState::Decoding && !this->IsActive())
                 || m_bitmapState == BitmapImageState::HasEncodedImageOnly); // via HandleLostResources

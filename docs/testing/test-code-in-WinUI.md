@@ -273,13 +273,17 @@ Test\UnpackagedApps\MUXControlsTestApp\te.exe Test\UnpackagedApps\MUXControlsTes
 and application manifest provide WinRT activation, including on RS5. The desktop API app does not require TAEF's
 `RunAs=UAP` package registration, activation, or removal. Using that host for this app can leave RS5 waiting indefinitely
 in package removal even after XAML has exited.
-The work-item runner uses the app-local TAEF executable so its host has the app's embedded WinRT manifest and
-resolves unpackaged `ms-appx` resources relative to the app directory, not the shared test-payload directory.
+The work-item runner and `test\scripts\runtests.ps1` use the app-local TAEF executable so its host has the app's
+embedded WinRT manifest and resolves unpackaged `ms-appx` resources relative to the app directory, not the shared
+test-payload directory. `runtests.ps1` discovers and runs controls API tests separately from the other modules,
+which retain the payload-root launcher. Helix binary lists may contain multiple quoted or unquoted paths, but
+`MUXControlsTestApp.dll` must be the only module in its invocation.
 
 `AssemblyInitialize` runs the XAML message loop on an owned worker, preserving the harness's MTA apartment.
 `AssemblyCleanup` requests
-`Application.Current.Exit()` and joins that thread before returning control to TAEF. The normal cleanup path does not
-kill the host process. The other MUX test suites retain their existing packaged hosting models.
+`Application.Current.Exit()` and joins that thread before returning control to TAEF, including when a shutting-down
+dispatcher rejects the exit request or the app has already exited. The normal cleanup path does not kill the host
+process. The other MUX test suites retain their existing packaged hosting models.
 
 #### Interaction Tests
 

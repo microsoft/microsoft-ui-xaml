@@ -84,8 +84,11 @@ namespace MUXControlsTestApp.Utilities
 {
     public sealed class TestDispatcherQueue
     {
+        public readonly ManualResetEvent EnqueueAttempted = new ManualResetEvent(false);
         public bool TryEnqueue(Action callback)
         {
+            EnqueueAttempted.Set();
+            if (MUXControlsTestApp.Program.Queue.IsAddingCompleted) { return false; }
             MUXControlsTestApp.Program.Queue.Add(callback);
             return true;
         }
@@ -139,8 +142,22 @@ namespace FixtureTests
                     MUXControlsTestApp.Program.AllowThreadExit.Set();
                     MUXControlsTestApp.ApiTestAssemblyHandling.AssemblyCleanup();
                 }
+                else if (args[0] == "already-exited")
+                {
+                    MUXControlsTestApp.Program.Queue.CompleteAdding();
+                    MUXControlsTestApp.Program.AllowThreadExit.Set();
+                    if (!MUXControlsTestApp.Program.UiThread.Join(TimeSpan.FromSeconds(5)))
+                    {
+                        throw new Exception("The test app did not exit before AssemblyCleanup.");
+                    }
+                    MUXControlsTestApp.ApiTestAssemblyHandling.AssemblyCleanup();
+                }
                 else
                 {
+                    if (args[0] == "rejected-enqueue")
+                    {
+                        MUXControlsTestApp.Program.Queue.CompleteAdding();
+                    }
                     var completed = new ManualResetEvent(false);
                     Exception cleanupFailure = null;
                     var cleanup = new Thread(() =>
@@ -152,6 +169,10 @@ namespace FixtureTests
                     cleanup.Start();
                     try
                     {
+                        if (!MUXControlsTestApp.Utilities.IdleSynchronizer.DispatcherQueue.EnqueueAttempted.WaitOne(TimeSpan.FromSeconds(5)))
+                        {
+                            throw new Exception("Cleanup did not attempt to request application exit.");
+                        }
                         if (!MUXControlsTestApp.Program.MessageLoopEnded.WaitOne(TimeSpan.FromSeconds(5)))
                         {
                             throw new Exception("The application exit callback was not dispatched.");
@@ -203,6 +224,16 @@ namespace FixtureTests
 
     It 'joins UI-thread termination rather than only waiting for the message loop' {
         & $testExe join
+        $LASTEXITCODE | Should Be 0
+    }
+
+    It 'recognizes an already-exited app even when the dispatcher rejects enqueue' {
+        & $testExe already-exited
+        $LASTEXITCODE | Should Be 0
+    }
+
+    It 'still joins a shutting-down UI thread when the dispatcher rejects enqueue' {
+        & $testExe rejected-enqueue
         $LASTEXITCODE | Should Be 0
     }
 }

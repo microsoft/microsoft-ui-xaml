@@ -86,13 +86,14 @@ namespace MUXControlsTestApp
             // shutdown of the host: the host died with exit code 0xFFFFFFFF partway through it, and on Windows 10 RS5
             // te.exe often never recovered, holding the pipeline job until its 300-minute timeout.
             var dispatcherQueue = IdleSynchronizer.DispatcherQueue;
-            if (dispatcherQueue != null
-                && s_appThread != null
-                && dispatcherQueue.TryEnqueue(() => Microsoft.UI.Xaml.Application.Current.Exit())
-                && s_appThread.Join(s_appExitTimeout))
+            if (s_appThread != null)
             {
-                Log.Comment("The XAML app exited.");
-                return;
+                dispatcherQueue?.TryEnqueue(() => Microsoft.UI.Xaml.Application.Current.Exit());
+                if (s_appThread.Join(s_appExitTimeout))
+                {
+                    Log.Comment("The XAML app exited.");
+                    return;
+                }
             }
 
             // The app didn't exit in time, so fall back to ending the process ourselves.
