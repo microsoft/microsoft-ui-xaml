@@ -95,7 +95,8 @@ private:
 
     bool ProcessInteraction(
         const winrt::UIElement& element,
-        const winrt::FocusState& focusState);
+        const winrt::FocusState& focusState,
+        const winrt::ItemContainerInteractionTrigger& interactionTrigger);
 
     bool ProcessNavigationKeys();
 

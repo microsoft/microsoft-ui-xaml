@@ -17,7 +17,7 @@ ExtendedSelector::~ExtendedSelector()
     ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH, METH_NAME, this);
 }
 
-void ExtendedSelector::OnInteractedAction(winrt::IndexPath const &index, bool ctrl, bool shift)
+void ExtendedSelector::OnInteractedAction(winrt::IndexPath const &index, bool ctrl, bool shift, winrt::ItemContainerInteractionTrigger const& interactionTrigger)
 {
     ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, ctrl, shift);
 
@@ -50,17 +50,21 @@ void ExtendedSelector::OnInteractedAction(winrt::IndexPath const &index, bool ct
             selectionModel.ClearSelection();
             selectionModel.SelectAt(index);
         }
-        else if (selectionModel.SelectedIndices().Size() > 1)
+        else if (interactionTrigger != winrt::ItemContainerInteractionTrigger::EnterKey)
         {
-            // Deselect all other items with a single SelectionChanged notification so the clicked item
-            // remains selected throughout and does not raise spurious UIA selection events.
-            winrt::get_self<SelectionModel>(selectionModel)->ClearSelection(false, false);
-            selectionModel.SelectAt(index);
-        }
-        else
-        {
-            // The clicked item is the only selected item: keep the selection and make it the anchor for Shift-based range selection.
-            selectionModel.AnchorIndex(index);
+            // Enter invokes rather than selects, so it keeps the current selection for ItemInvoked handlers.
+            if (selectionModel.SelectedIndices().Size() > 1)
+            {
+                // Deselect all other items with a single SelectionChanged notification so the clicked item
+                // remains selected throughout and does not raise spurious UIA selection events.
+                winrt::get_self<SelectionModel>(selectionModel)->ClearSelection(false, false);
+                selectionModel.SelectAt(index);
+            }
+            else
+            {
+                // The clicked item is the only selected item: keep the selection and make it the anchor for Shift-based range selection.
+                selectionModel.AnchorIndex(index);
+            }
         }
     }
 }
