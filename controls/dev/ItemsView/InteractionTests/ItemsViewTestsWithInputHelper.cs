@@ -476,6 +476,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [TestProperty("TestSuite", "A")]
+        [TestProperty("Description", "Verifies that in Extended mode, the Enter key on a selected item keeps the multi-selection while the Space key clears the other items.")]
+        public void ItemsViewExtendedSelectionModeEnterKeyKeepsSelectionAndSpaceKeyClearsOtherItems()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpItemsViewForSelectionTests("Extended");
+
+                Log.Comment("Retrieving PART_ScrollPresenter");
+                var scrollPresenter = FindElement.ById("PART_ScrollPresenter");
+                Verify.IsNotNull(scrollPresenter, "Verifying that PART_ScrollPresenter was found");
+                Verify.AreEqual("ItemContainer", scrollPresenter.Children[0].Name);
+
+                Log.Comment("Select multiple items via LeftClick and Ctrl + LeftClick.");
+                InputHelper.LeftClick(scrollPresenter.Children[2]);
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Control, true, false);
+                InputHelper.LeftClick(scrollPresenter.Children[4]);
+                InputHelper.LeftClick(scrollPresenter.Children[6]);
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Control, true, false);
+
+                var strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (1): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "2 - Lorem, 4 - Lorem, 6 - Lorem, ");
+
+                Log.Comment("Press Enter on the focused selected item.");
+                scrollPresenter.Children[6].SetFocus();
+                KeyboardHelper.PressKey(Key.Enter);
+                Wait.ForIdle();
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (2): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "2 - Lorem, 4 - Lorem, 6 - Lorem, ", "Enter invokes and must not change the selection.");
+
+                Log.Comment("Press Space on the focused selected item.");
+                scrollPresenter.Children[6].SetFocus();
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+
+                strSelectedItems = GetSelectedItems();
+                Log.Comment($"SelectedItems (3): {strSelectedItems}");
+                Verify.AreEqual(strSelectedItems, "6 - Lorem, ", "Space should select only the focused item.");
+
+                ResetItemsView(cmbItemsSource: null, cmbLayout: null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
         [TestProperty("Description", "Listens to the ItemsView.ItemInvoked event with ItemContainer and SelectionMode=None.")]
         [TestProperty("Ignore", "True")] // Bug 45295321
         public void VerifyItemsViewIsItemInvokedEnabledWithItemContainerAndNoSelection()
