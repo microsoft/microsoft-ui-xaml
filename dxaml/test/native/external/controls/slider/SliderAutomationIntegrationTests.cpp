@@ -366,11 +366,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        valuePropertyChangedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
-
-        // Give the remaining notifications time to arrive before counting.
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+        // UIA delivers the notifications on a background thread. Each one sets the auto-reset event, so wait on it until
+        // every expected notification has been counted, bounded by the event's timeout.
+        const auto deadline = std::chrono::steady_clock::now() + valuePropertyChangedEvent->Timeout;
+        while (valuePropertyChangedEvent->TimesFired() < expectedNotificationCount)
+        {
+            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+            if (remaining.count() <= 0 || !valuePropertyChangedEvent->WaitForNoThrow(remaining))
+            {
+                break;
+            }
+        }
         TestServices::WindowHelper->WaitForIdle();
 
         VERIFY_ARE_EQUAL(expectedNotificationCount, valuePropertyChangedEvent->TimesFired());
