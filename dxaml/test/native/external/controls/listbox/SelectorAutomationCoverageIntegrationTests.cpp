@@ -321,6 +321,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             list = safe_cast<xaml_controls::ListView^>(content->FindName(L"list"));
             list->ItemsSource = MakeItems(30, L"item");
+            // Selected before the UIA listeners exist, so a spurious event when it is re-selected cannot be mistaken for a
+            // late copy of an earlier step's event.
+            list->SelectedIndex = 0;
             // One end-of-step marker per step, inside the list's UIA subtree.
             auto markerPanel = ref new xaml_controls::StackPanel();
             for (int i = 0; i < 14; ++i)
@@ -355,9 +358,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
         auto range = [](int first, unsigned int length) { return ref new xaml_data::ItemIndexRange(first, length); };
         std::vector<Step> steps = {
-            { L"Single: select item1.", [&]() { list->SelectedIndex = 1; }, { L"Selected:item1" } },
+            { L"Single: select item0 again (no change).", [&]() { list->SelectedIndex = 0; }, {} },
+            { L"Single: replace item0 with item1.", [&]() { list->SelectedIndex = 1; }, { L"Selected:item1", L"Removed:item0" } },
             { L"Single: replace item1 with item2.", [&]() { list->SelectedIndex = 2; }, { L"Selected:item2", L"Removed:item1" } },
-            { L"Single: select item2 again (no change).", [&]() { list->SelectedIndex = 2; }, {} },
             { L"Single: clear the selection.", [&]() { list->SelectedIndex = -1; }, { L"Removed:item2" } },
             { L"Switch to Multiple with nothing selected.", [&]() { list->SelectionMode = xaml_controls::ListViewSelectionMode::Multiple; }, {} },
             { L"Multiple: select item3..item5.", [&]() { list->SelectRange(range(3, 3)); }, ItemEvents(L"Added", 3, 3) },
