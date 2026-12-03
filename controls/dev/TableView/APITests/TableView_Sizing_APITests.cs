@@ -811,7 +811,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "A 0* column with the default MinWidth must take no width at all.");
 
                 Log.Comment($"0* with MinWidth=75 resolved to {explicitMin.Columns[0].ActualWidth}.");
-                Verify.AreEqual(75.0, explicitMin.Columns[0].ActualWidth,
+                var scale = explicitMin.XamlRoot.RasterizationScale;
+                var expectedMin = explicitMin.UseLayoutRounding
+                    ? Math.Round(75.0 * scale, MidpointRounding.AwayFromZero) / scale : 75.0;
+                Verify.AreEqual(expectedMin, explicitMin.Columns[0].ActualWidth,
                     "An explicitly-set MinWidth must still be honored on a 0* column.");
             });
         }

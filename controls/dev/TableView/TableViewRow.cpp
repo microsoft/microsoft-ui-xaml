@@ -2448,6 +2448,29 @@ void TableViewRow::RefreshCellVisualGeometry()
     }
 }
 
+winrt::Size TableViewRow::MeasureOverride(winrt::Size const& availableSize)
+{
+    // Inherited UseLayoutRounding changes invalidate measure without raising a property callback.
+    RefreshSelectionIndicatorMargin();
+    return __super::MeasureOverride(availableSize);
+}
+
+void TableViewRow::RefreshSelectionIndicatorMargin()
+{
+    if (auto const indicator = m_selectionIndicator.get())
+    {
+        if (auto const owner = GetOwningTableView())
+        {
+            auto const margin = TableViewDetails::RoundVerticalInsets(indicator,
+                winrt::get_self<TableView>(owner)->GetDensitySelectionIndicatorMargin());
+            if (indicator.Margin() != margin)
+            {
+                indicator.Margin(margin);
+            }
+        }
+    }
+}
+
 // Grid lines: the row's horizontal bottom line and the vertical per-cell separators (driven by
 // GridLinesVisibility). Row background / alternating banding lives in RefreshRowBackground.
 void TableViewRow::RefreshGridLines()
@@ -2459,15 +2482,7 @@ void TableViewRow::RefreshGridLines()
         return;
     }
 
-    if (auto const indicator = m_selectionIndicator.get())
-    {
-        auto const margin = TableViewDetails::RoundVerticalInsets(indicator,
-            winrt::get_self<TableView>(owner)->GetDensitySelectionIndicatorMargin());
-        if (indicator.Margin() != margin)
-        {
-            indicator.Margin(margin);
-        }
-    }
+    RefreshSelectionIndicatorMargin();
 
     const auto visibility = owner.GridLinesVisibility();
     if (WantsHorizontalLines(visibility))

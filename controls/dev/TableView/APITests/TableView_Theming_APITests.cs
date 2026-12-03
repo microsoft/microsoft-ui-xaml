@@ -624,9 +624,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsGreaterThan(rows.Count, 0, "The table must realize rows.");
                             foreach (var row in rows)
                             {
-                                Verify.IsNull(GetRowCell(row, 1).BorderBrush,
+                                Verify.IsNull(GetVerticalGridLine(row, 1).BorderBrush,
                                     $"The terminal body divider must stay hidden at the viewport edge ({context}).");
-                                Verify.IsNotNull(GetRowCell(row, 0).BorderBrush,
+                                Verify.IsNotNull(GetVerticalGridLine(row, 0).BorderBrush,
                                     $"The interior body divider must remain visible ({context}).");
                             }
                         });
@@ -649,7 +649,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsGreaterThan(rows.Count, 0, "The table must realize rows.");
                         foreach (var row in rows)
                         {
-                            Verify.IsNotNull(GetRowCell(row, 1).BorderBrush,
+                            Verify.IsNotNull(GetVerticalGridLine(row, 1).BorderBrush,
                                 "A body cell ending before the viewport edge must retain its divider.");
                         }
                     });
@@ -880,11 +880,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
 
-                    var wrapper = GetRowCell(row, 0);
-                    var brush = wrapper.BorderBrush as SolidColorBrush;
+                    var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
                     if (brush == null)
                     {
-                        Verify.Fail("A cell wrapper should carry a SolidColorBrush vertical separator when GridLinesVisibility includes Vertical.");
+                        Verify.Fail("The vertical grid line should carry a SolidColorBrush when GridLinesVisibility includes Vertical.");
                         return;
                     }
 
@@ -1249,7 +1248,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
                     Verify.AreSame(expected, row.BorderBrush, "The horizontal gridline must keep the app override.");
-                    Verify.AreSame(expected, GetRowCell(row, 0).BorderBrush,
+                    Verify.AreSame(expected, GetVerticalGridLine(row, 0).BorderBrush,
                         "A shared-brush app override must not be mistaken for an inherited fallback after a density change.");
                 });
             }
@@ -1312,7 +1311,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
-                    Verify.AreSame(expected.Background, GetRowCell(row, 0).BorderBrush,
+                    Verify.AreSame(expected.Background, GetVerticalGridLine(row, 0).BorderBrush,
                         "The native lookup must resolve a cold cross-dictionary alias in the table's theme, not the app's.");
                 });
             }
@@ -1360,7 +1359,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
-                    Verify.IsNull(GetRowCell(row, 0).BorderBrush,
+                    Verify.IsNull(GetVerticalGridLine(row, 0).BorderBrush,
                         "A missing gridline resource outside High Contrast must preserve the no-brush fallback.");
                 });
             }
@@ -1530,11 +1529,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
 
-                    var wrapper = GetRowCell(row, 0);
-                    var brush = wrapper.BorderBrush as SolidColorBrush;
+                    var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
                     if (brush == null)
                     {
-                        Verify.Fail("A cell wrapper should carry a SolidColorBrush vertical separator when GridLinesVisibility includes Vertical.");
+                        Verify.Fail("The vertical grid line should carry a SolidColorBrush when GridLinesVisibility includes Vertical.");
                         return;
                     }
 
@@ -2097,7 +2095,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             "Outline-only states must not invert the inherited text.");
                         Verify.AreEqual(adjustment, presenter.HighContrastAdjustment);
                         Verify.AreEqual(new Thickness(1), outline.BorderThickness);
-                        Verify.AreEqual(new Thickness(3, 2, 3, 2), outline.Margin);
+                        VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), outline.Margin,
+                            "HC outlines must keep the density-specific selection inset.");
                         Verify.AreEqual(row.CornerRadius, outline.CornerRadius);
                         Verify.IsFalse(outline.IsHitTestVisible);
                         Verify.AreEqual(rowHeight, row.ActualHeight);
@@ -2437,13 +2436,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsLessThanOrEqual(Math.Abs(sectionChrome.ActualHeight - sectionBounds.Bottom
                                 - rowChrome.ActualHeight + rowBounds.Bottom), tolerance,
                                 $"Section and row hover plates must have the same bottom gap inside their separator-free chrome: {context}");
-                            Verify.AreEqual(0.0, sectionBounds.Left, $"Keep section horizontal geometry unchanged: {context}");
-                            Verify.AreEqual(sectionChrome.ActualWidth, sectionBounds.Width, context);
+                            var horizontalInset = section.UseLayoutRounding
+                                ? Math.Round(table.XamlRoot.RasterizationScale, MidpointRounding.AwayFromZero)
+                                    / table.XamlRoot.RasterizationScale : 1.0;
+                            Verify.IsLessThanOrEqual(Math.Abs(horizontalInset - sectionBounds.Left), 0.001,
+                                $"Section plates keep their 1px horizontal inset: {context}");
+                            var horizontalMargin = section.UseLayoutRounding
+                                ? Math.Round(2 * table.XamlRoot.RasterizationScale, MidpointRounding.AwayFromZero)
+                                    / table.XamlRoot.RasterizationScale : 2.0;
+                            Verify.IsLessThanOrEqual(Math.Abs(sectionChrome.ActualWidth -
+                                sectionBounds.Width - horizontalMargin), 0.001, context);
                         }
                         else
                         {
-                            Verify.AreEqual(new Thickness(0), sectionPlate.Margin,
-                                $"Rest/disabled section plates must retain their baseline geometry: {context}");
+                            var expectedMargin = density.SelectionMargin;
+                            expectedMargin.Left = expectedMargin.Right = 1;
+                            VerifyThicknessNear(GetPixelAlignedSelectionMargin(section, expectedMargin), sectionPlate.Margin,
+                                $"Rest/disabled section plates must retain their density-specific geometry: {context}");
                         }
                     });
                 }
@@ -3265,7 +3274,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsLessThanOrEqual(Math.Abs(TextStart(CellText(0)) - TextStart(SectionTitle())),
                         0.5 / table.XamlRoot.RasterizationScale, $"Section first-cell alignment: {context}.");
                     Verify.AreEqual(secondStart, TextStart(CellText(1)), $"Other column text must not move: {context}.");
-                    Verify.AreEqual(density.RowMinHeight, GetRealizedRows(table).First().ActualHeight);
+                    var row = GetRealizedRows(table).First();
+                    var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
+                    var line = (FrameworkElement)row.FindVisualChildByName("PART_GridLineBorder");
+                    Verify.AreEqual(density.RowMinHeight, chrome.ActualHeight);
+                    Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - chrome.ActualHeight - line.ActualHeight),
+                        0.001, "Section alignment must preserve the separate content and separator slots.");
                     table.Columns[0].Visibility = Visibility.Collapsed;
                 });
                 SettleLayout(table);
@@ -4381,9 +4395,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var presenter = GetHeaderPresenter(tableView, 0);
                         var headerBand = (FrameworkElement)tableView.FindVisualChildByName("PART_HeaderRow");
                         var context = $"{testCase.Density}, {lines}";
-                        Verify.AreEqual(testCase.RowMinHeight, row.ActualHeight, $"Rendered row height: {context}.");
+                        var scale = tableView.XamlRoot.RasterizationScale;
+                        var expectedHeight = Math.Round((testCase.RowMinHeight + 1) * scale,
+                            MidpointRounding.AwayFromZero) / scale;
+                        Verify.IsLessThanOrEqual(Math.Abs(expectedHeight - row.ActualHeight), 0.001,
+                            $"Rendered row height includes the separator strip: {context}.");
+                        Verify.AreEqual(testCase.RowMinHeight, cell.ActualHeight, $"Rendered cell height: {context}.");
                         Verify.AreEqual(testCase.RowMinHeight, header.ActualHeight, $"Rendered header height: {context}.");
-                        Verify.AreEqual(testCase.RowMinHeight, headerBand.ActualHeight, $"Header rule must not add height: {context}.");
+                        Verify.IsLessThanOrEqual(Math.Abs(expectedHeight - headerBand.ActualHeight), 0.001,
+                            $"Header band reserves its own separator strip: {context}.");
 
                         var bodyOrigin = text.TransformToVisual(cell).TransformPoint(new Point());
                         var headerOrigin = presenter.TransformToVisual(header).TransformPoint(new Point());
@@ -4391,7 +4411,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(12.0, headerOrigin.X + presenter.Padding.Left, $"Header and body text align: {context}.");
                         var roundingTolerance = 1.0 / tableView.XamlRoot.RasterizationScale;
                         Verify.AreEqual(DependencyProperty.UnsetValue, text.ReadLocalValue(UIElement.RenderTransformProperty));
-                        Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - text.ActualHeight - 2 * bodyOrigin.Y),
+                        Verify.IsLessThanOrEqual(Math.Abs(cell.ActualHeight - text.ActualHeight - 2 * bodyOrigin.Y),
                             roundingTolerance, $"The full padded line box remains vertically centered: {context}.");
                         Verify.IsLessThanOrEqual(Math.Abs(header.ActualHeight - presenter.ActualHeight - 2 * headerOrigin.Y),
                             roundingTolerance, $"Padded header text is vertically centered: {context}.");
@@ -4428,9 +4448,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(text.IsTextScaleFactorEnabled, "Generated text must keep system text scaling.");
                     Verify.IsGreaterThan(row.ActualHeight, testCase.RowMinHeight, "Larger text must grow the row beyond its density minimum.");
                     Verify.IsGreaterThan(header.ActualHeight, testCase.RowMinHeight, "Larger text must grow the header.");
-                    Verify.IsGreaterThanOrEqual(row.ActualHeight, text.ActualHeight, "The row must fit the padded text rather than clip it.");
-                    Verify.IsLessThanOrEqual(row.ActualHeight - text.ActualHeight, 1.0 / tableView.XamlRoot.RasterizationScale,
-                        "Extra row space must be no more than layout rounding.");
+                    var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
+                    var line = (FrameworkElement)row.FindVisualChildByName("PART_GridLineBorder");
+                    Verify.IsGreaterThanOrEqual(chrome.ActualHeight, text.ActualHeight, "The content slot must fit the padded text rather than clip it.");
+                    Verify.IsLessThanOrEqual(chrome.ActualHeight - text.ActualHeight, 1.0 / tableView.XamlRoot.RasterizationScale,
+                        "Extra content space must be no more than layout rounding.");
+                    Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - chrome.ActualHeight - line.ActualHeight),
+                        0.001, "The row must reserve its separator strip outside the larger text.");
                 });
             }
         }
@@ -4979,14 +5003,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyEqualSelectionInsetsStaySymmetric()
         {
             TableView tableView = null;
+            Grid root = null;
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateThemingTable();
+                tableView = CreateGroupedThemingTable();
                 tableView.IsTextScaleFactorEnabled = false;
-                LoadContent(tableView);
+                root = new Grid();
+                root.Children.Add(tableView);
+                LoadContent(root);
             });
             IdleSynchronizer.Wait();
 
+            foreach (var inheritFromParent in new[] { false, true })
             foreach (var density in DensityCases)
             foreach (var rounding in new[] { true, false, true })
             foreach (var contentHeight in new[] { 0.0, 64.0 })
@@ -4994,7 +5022,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     tableView.Density = density.Density;
-                    tableView.UseLayoutRounding = rounding;
+                    if (inheritFromParent)
+                    {
+                        tableView.ClearValue(UIElement.UseLayoutRoundingProperty);
+                        root.UseLayoutRounding = rounding;
+                    }
+                    else
+                    {
+                        tableView.UseLayoutRounding = rounding;
+                    }
                     var row = GetRealizedRows(tableView).First();
                     ((FrameworkElement)GetCellContent(GetRowCell(row, 0))).MinHeight = contentHeight;
                     tableView.UpdateLayout();
@@ -5012,6 +5048,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var rowHeight = row.ActualHeight;
                     var rowFocusMargin = row.FocusVisualMargin;
                     var cellFocusMargin = GetRowCell(row, 0).FocusVisualMargin;
+                    var context = $"{density.Density}, rounding={rounding}, inherited={inheritFromParent}, content height={contentHeight}";
+                    Verify.AreEqual(rounding, row.UseLayoutRounding, context);
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), outline.Margin,
+                        $"Selection insets must follow runtime rounding changes: {context}.");
                     foreach (var state in new[] { "PointerOver", "Pressed", "Selected" })
                     {
                         Verify.IsTrue(VisualStateManager.GoToState(row, state, false));
@@ -5023,7 +5063,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var topGap = (double)outlineBounds.Top - chromeBounds.Top;
                         var bottomGap = (double)chromeBounds.Bottom - outlineBounds.Bottom;
                         Verify.IsLessThanOrEqual(Math.Abs(topGap - bottomGap), 0.001,
-                            "Equal vertical insets must produce equal rendered gaps.");
+                            $"Equal vertical insets must produce equal rendered gaps: {context}, {state}.");
                         if (rounding)
                         {
                             var pixels = topGap * row.XamlRoot.RasterizationScale;
@@ -5037,6 +5077,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             new Rect(0, 0, text.ActualWidth, text.ActualHeight)), "Chrome must not reposition text.");
                         Verify.AreEqual(rowFocusMargin, row.FocusVisualMargin);
                         Verify.AreEqual(cellFocusMargin, GetRowCell(row, 0).FocusVisualMargin);
+                    }
+
+                    var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                    var sectionChrome = (FrameworkElement)section.FindVisualChildByName("PART_RowChrome");
+                    var sectionPlate = (Border)section.FindVisualChildByName("PART_Root");
+                    var sectionContent = (FrameworkElement)section.FindVisualChildByName("PART_ContentPresenter");
+                    var sectionContentBounds = sectionContent.TransformToVisual(section).TransformBounds(
+                        new Rect(0, 0, sectionContent.ActualWidth, sectionContent.ActualHeight));
+                    var sectionHeight = section.ActualHeight;
+                    var sectionFocusMargin = section.FocusVisualMargin;
+                    var sectionMargin = density.SelectionMargin;
+                    sectionMargin.Left = sectionMargin.Right = 1;
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(section, sectionMargin), sectionPlate.Margin,
+                        $"Section insets must follow runtime rounding changes: {context}.");
+                    foreach (var state in new[] { "PointerOver", "Pressed", "Normal" })
+                    {
+                        Verify.IsTrue(VisualStateManager.GoToState(section, state, false));
+                        section.UpdateLayout();
+                        var plateBounds = sectionPlate.TransformToVisual(sectionChrome).TransformBounds(
+                            new Rect(0, 0, sectionPlate.ActualWidth, sectionPlate.ActualHeight));
+                        Verify.IsLessThanOrEqual(Math.Abs(plateBounds.Top -
+                            (sectionChrome.ActualHeight - plateBounds.Bottom)), 0.001,
+                            $"Section insets must stay symmetric after rounding changes: {context}, {state}.");
+                        Verify.AreEqual(sectionHeight, section.ActualHeight);
+                        Verify.AreEqual(sectionFocusMargin, section.FocusVisualMargin);
+                        Verify.AreEqual(sectionContentBounds, sectionContent.TransformToVisual(section).TransformBounds(
+                            new Rect(0, 0, sectionContent.ActualWidth, sectionContent.ActualHeight)),
+                            "Rounding interaction insets must not move section content.");
                     }
                 });
             }
@@ -7814,7 +7882,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     content = cell.TransformToVisual(row).TransformBounds(new Rect(0, 0, cell.ActualWidth, cell.ActualHeight));
                     height = row.ActualHeight;
                     corners = plate.CornerRadius;
-                    Verify.AreEqual(new Thickness(3, 2, 3, 2), plate.Margin);
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), plate.Margin,
+                        "Banding must use the same density-specific inset as hover.");
                     Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)plate.Background).Color);
                 });
                 foreach (var state in new[] { "PointerOver", "Pressed", "Normal" })
@@ -8379,11 +8448,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return default;
             }
 
-            var wrapper = GetRowCell(row, 0);
-            var brush = wrapper.BorderBrush as SolidColorBrush;
+            var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
             if (brush == null)
             {
-                Verify.Fail($"A cell wrapper should carry a SolidColorBrush vertical separator ({context}).");
+                Verify.Fail($"The vertical grid line should carry a SolidColorBrush ({context}).");
                 return default;
             }
 

@@ -28,6 +28,7 @@ public:
 
     // IFrameworkElement overrides
     void OnApplyTemplate();
+    winrt::Size MeasureOverride(winrt::Size const& availableSize);
     winrt::AutomationPeer OnCreateAutomationPeer();
 
     // Use the Control virtual signatures; event-handler overloads break the ABI shim.
@@ -221,6 +222,7 @@ private:
     void InvalidateCellsCurrent();
     void UpdateVisualState(bool useTransitions);
     void RefreshCellVisualGeometry();
+    void RefreshSelectionIndicatorMargin();
     struct CellVisualGeometry
     {
         winrt::Thickness focusMargin;
