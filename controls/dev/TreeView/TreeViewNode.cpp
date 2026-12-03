@@ -437,26 +437,35 @@ void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const>
 {
     const auto inner = GetVectorInnerImpl();
 
-    // Clear also collapses the node (unless it is the root), so call it only when there are children to remove. A node
-    // without children keeps its IsExpanded, for example when an app fills a node the first time it is expanded.
-    if (inner->Size() > 0)
+    const auto count = inner->Size();
+    if (count > 0)
     {
         Clear(updateItemsSource);
-    }
 
-    auto itemsSource = GetWritableParentItemsSource();
-    // Set parent on new elements
-    MUX_ASSERT(m_parent.get());
-    for (auto& value : values)
-    {
-        winrt::get_self<TreeViewNode>(value)->put_ParentImpl(m_parent.get());
-        if (itemsSource)
+        auto itemsSource = GetWritableParentItemsSource();
+        // Set parent on new elements
+        MUX_ASSERT(m_parent.get());
+        for (auto& value : values)
         {
-            itemsSource.Append(value.Content());
+            winrt::get_self<TreeViewNode>(value)->put_ParentImpl(m_parent.get());
+            if (itemsSource)
+            {
+                itemsSource.Append(value.Content());
+            }
+        }
+
+        inner->ReplaceAll(values);
+    }
+    else
+    {
+        // A node without children gets the new ones as Append gives them. Clear would collapse it, and replacing the
+        // inner vector raises Reset, which makes an expanded node collapse and expand again: an app that fills the node
+        // in its Expanding handler would then be called again while the node is still empty.
+        for (auto const& value : values)
+        {
+            Append(value, updateItemsSource);
         }
     }
-
-    inner->ReplaceAll(values);
 }
 
 void TreeViewNodeVector::Clear(bool updateItemsSource,bool updateIsExpanded)
