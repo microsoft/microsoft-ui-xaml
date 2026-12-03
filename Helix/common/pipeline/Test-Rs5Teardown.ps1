@@ -8,7 +8,8 @@ param(
     [string]$BaselineRoot,
     [string]$UploadRoot,
     [ValidateRange(1, 200)]
-    [int]$TargetedRuns = 50
+    [int]$TargetedRuns = 50,
+    [switch]$LoadFunctionsOnly
 )
 
 Set-StrictMode -Version 2.0
@@ -248,7 +249,7 @@ function Invoke-TeardownWorkItem
     }
 }
 
-if ($MyInvocation.InvocationName -eq '.') { return }
+if ($LoadFunctionsOnly) { return }
 
 foreach ($required in @('WorkItemProjDir', 'TestPayloadDir', 'BaselineRoot', 'UploadRoot'))
 {

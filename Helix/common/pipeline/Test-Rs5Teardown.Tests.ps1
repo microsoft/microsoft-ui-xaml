@@ -2,7 +2,7 @@
 # Licensed under the MIT License.
 
 Describe 'RS5 repeated teardown validation' {
-    . (Join-Path $PSScriptRoot 'Test-Rs5Teardown.ps1')
+    . (Join-Path $PSScriptRoot 'Test-Rs5Teardown.ps1') -LoadFunctionsOnly
 
     BeforeEach {
         $script:directory = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -85,6 +85,32 @@ The XAML app exited.
     It 'does not accept missing result accounting' {
         Remove-Item -LiteralPath (Join-Path $script:directory 'TaefRuns.json')
         { Get-TeardownRunResult -Directory $script:directory -LauncherExitCode 0 } | Should Throw
+    }
+
+    It 'executes validation when Azure PowerShell dot-sources the script' {
+        $probe = @'
+$ErrorActionPreference = 'Stop'
+try
+{
+    . '__HARNESS_PATH__'
+    throw 'The validation entry point silently returned.'
+}
+catch
+{
+    if ($_.Exception.Message -eq 'Missing parameter -WorkItemProjDir.')
+    {
+        Write-Output 'Validation entry point reached.'
+        exit 0
+    }
+    throw
+}
+'@
+        $probe = $probe.Replace('__HARNESS_PATH__', (Join-Path $PSScriptRoot 'Test-Rs5Teardown.ps1'))
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probe))
+        $output = @(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
+            -NoProfile -NonInteractive -EncodedCommand $encoded)
+        $LASTEXITCODE | Should Be 0
+        ($output -join "`n") | Should Match 'Validation entry point reached'
     }
 
     It 'rejects test failures and runner failures' {

@@ -182,6 +182,36 @@ jobs:
       ${{ if ne(parameters.compositionEngineLafToken, '') }}:
         COMPOSITION_ENGINE_LAF_TOKEN: ${{ parameters.compositionEngineLafToken }}
 
+  - ${{ if ne(parameters.teardownStressRuns, 0) }}:
+    - task: PowerShell@2
+      displayName: Verify completed RS5 stress evidence
+      inputs:
+        targetType: inline
+        pwsh: false
+        script: |
+          Set-StrictMode -Version 2.0
+          $ErrorActionPreference = 'Stop'
+          $path = "$(uploadRootInner)\summary.json"
+          if (-not (Test-Path -LiteralPath $path))
+          {
+            throw 'The stress runner produced no summary; a green task without executed tests is not validation.'
+          }
+          $summary = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          $fixed = @($summary.Runs | Where-Object { $_.Name -like 'Fixed.*' })
+          $repeated = @($fixed | Where-Object { $_.Name -like 'Fixed.Repeat.*' })
+          $suite = @($fixed | Where-Object { $_.Name -like 'Fixed.Suite.*' })
+          $invalid = @($fixed | Where-Object {
+            -not $_.Succeeded -or -not $_.TeardownSucceeded -or -not $_.CleanExit -or $_.Dumps.Count -ne 0
+          })
+          if (-not $summary.Completed -or -not $summary.AllFixedRunsPassed -or
+              -not $summary.BaselineReproduced -or $invalid.Count -gt 0 -or
+              $repeated.Count -ne ${{ parameters.teardownStressRuns }} -or
+              $suite.Count -ne $summary.PlannedFullSuiteRuns -or $suite.Count -eq 0)
+          {
+            throw 'The stress evidence does not satisfy every planned validation gate.'
+          }
+          Write-Host "Verified $($fixed.Count) fixed fresh-host cycles: $($repeated.Count) targeted repeats and $($suite.Count) API work items."
+
   # Total this shard's native lifetime crash/warning signals. Non-gating; reports 0 when no lifetime work
   # items ran. See Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1.
   - task: powershell@2
