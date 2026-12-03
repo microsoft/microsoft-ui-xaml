@@ -2402,6 +2402,7 @@ void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceV
 
     m_reshapeFocusDetectorRevoker = {};
     m_reshapeFocusDetectorView = nullptr;
+    ++m_rowsSourceVersion;
 
     if (view)
     {
@@ -2415,6 +2416,8 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    ++m_rowsSourceVersion;
+
     // Only a Reset recycles every realized row; on Add/Remove focus rides along with its element.
     if (args.Action() != winrt::NotifyCollectionChangedAction::Reset)
     {

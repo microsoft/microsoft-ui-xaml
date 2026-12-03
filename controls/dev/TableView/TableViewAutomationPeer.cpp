@@ -536,11 +536,18 @@ namespace
                     {
                         CaptureBoundItem(view, index);
                     }
+                    m_lastSourceVersion = tableImpl->RowsSourceVersionInternal();
                     return m_lastIndex = index;
                 }
                 // Detached: the row recycled or rebound. The peer still names the item it was bound
-                // to, resolved by identity; a boxed value, or one never captured, has none.
-                if (m_byIndex || !m_item.IsTracking())
+                // to, resolved by identity. A boxed value has none, so it keeps its last index only
+                // until the source changes; a peer never captured has nothing to resolve.
+                if (m_byIndex)
+                {
+                    return m_lastIndex >= 0 && m_lastIndex < view.Count() &&
+                        m_lastSourceVersion == tableImpl->RowsSourceVersionInternal() ? m_lastIndex : -1;
+                }
+                if (!m_item.IsTracking())
                 {
                     return -1;
                 }
@@ -672,6 +679,7 @@ namespace
             m_byIndex = !item || !TableView::SameInspectableIdentity(item, tableImpl->UnwrapDataItem(view.GetAt(index)));
             m_item.Track(item);
             m_lastIndex = index;
+            m_lastSourceVersion = tableImpl->RowsSourceVersionInternal();
         }
 
         winrt::TableViewRow RealizedRow(int32_t index)
@@ -698,6 +706,7 @@ namespace
         bool m_byIndex{ false };
         bool m_enumerated{ false };
         int32_t m_lastIndex{ -1 };
+        uint64_t m_lastSourceVersion{ 0 };
 
     public:
         template <typename Forward, typename T>

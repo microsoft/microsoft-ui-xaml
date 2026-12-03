@@ -387,6 +387,8 @@ public:
 
     // Automation peer accessors; weak refs may be null before OnApplyTemplate.
     winrt::ItemsRepeater GetRowsRepeaterInternal() const { return m_rowsRepeater.get(); }
+    // Changes whenever a row index captured earlier may no longer name the same row.
+    uint64_t RowsSourceVersionInternal() const noexcept { return m_rowsSourceVersion; }
     winrt::Panel GetHeaderHostInternal() const { return m_headerHost.get(); }
     bool AreColumnHeadersShownInternal() { return ShouldShowColumnHeaders(); }
     int32_t GetRowCountInternal() const { return GetItemsSourceCount(); }
@@ -1387,6 +1389,8 @@ private:
     // Subscribed before the repeater so a Reset is observed while the rows are still realized.
     winrt::ItemsSourceView::CollectionChanged_revoker m_reshapeFocusDetectorRevoker{};
     winrt::ItemsSourceView m_reshapeFocusDetectorView{ nullptr };
+    // Bumped by every rows-source change (and view replacement), before the repeater re-indexes.
+    uint64_t m_rowsSourceVersion{ 0 };
     // ActualThemeChanged refreshes imperatively-resolved brushes that ItemsRepeater rows do not re-pump.
     winrt::event_token m_actualThemeChangedToken{};
 

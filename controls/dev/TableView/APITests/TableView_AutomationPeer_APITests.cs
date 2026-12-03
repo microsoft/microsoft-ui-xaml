@@ -1634,6 +1634,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "Once the source shifts, a detached element cannot tell which occurrence it was and must not be a valid startAfter.");
             });
         }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row of a string source that FindItemByProperty realized off-screen stays a valid startAfter after its row recycles, and keeps naming its value after the source shifts.")]
+        public void VerifyFindItemByPropertyFoundStringRowContinuesAfterRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+            AutomationPeer found = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<string>(Enumerable.Range(0, 200).Select(i => $"Value {i}"));
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                tableView.Columns.Add(MakeTextTemplateColumn("Value", "."));
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                foundProvider = container.FindItemByProperty(selected[0], null, null);
+                found = new ProviderPeerProbe().ToPeer(foundProvider);
+                Verify.AreEqual($"Value {target}", found.GetName(), "Precondition: the lookup must return the target.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the found row must have been released.");
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next != null && next.GetName() == $"Value {target + 1}",
+                    $"The found string row must remain a valid startAfter after its row recycles; saw '{next?.GetName()}'.");
+                items.Insert(0, "Inserted");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // After the shift, the element either still names its value or is gone; it never names another row.
+                string name = null;
+                try { name = found.GetName(); } catch (global::System.Exception) { }
+                Verify.IsTrue(name == null || name == $"Value {target}", $"The element must never name another row after the source shifts; saw '{name}'.");
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next == null || next.GetName() == $"Value {target + 1}",
+                    $"Lookup after the shift must not continue from another row; saw '{next?.GetName()}'.");
+            });
+        }
         [TestMethod]
         [TestProperty("Description", "Verifies a group header FindItemByProperty realized off-screen stays a valid startAfter after its header recycles.")]
         public void VerifyFindItemByPropertyFoundGroupContinuesAfterRecycle()
