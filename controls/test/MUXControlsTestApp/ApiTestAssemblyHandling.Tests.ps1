@@ -129,11 +129,12 @@ namespace FixtureTests
             MUXControlsTestApp.ApiTestAssemblyHandling.AssemblyInitialize(new WEX.TestExecution.TestContext());
             try
             {
-                if (args[0] == "sta")
+                if (args[0] == "apartment")
                 {
-                    if (MUXControlsTestApp.Program.Apartment != ApartmentState.STA)
+                    if (MUXControlsTestApp.Program.Apartment != ApartmentState.MTA ||
+                        MUXControlsTestApp.Program.UiThread.IsThreadPoolThread)
                     {
-                        throw new Exception("The XAML application must run on an STA, not a thread-pool MTA.");
+                        throw new Exception("The fixture must own its worker while preserving the original MTA apartment.");
                     }
                     MUXControlsTestApp.Program.AllowThreadExit.Set();
                     MUXControlsTestApp.ApiTestAssemblyHandling.AssemblyCleanup();
@@ -195,8 +196,8 @@ namespace FixtureTests
         "/out:$testExe" (Join-Path $PSScriptRoot 'ApiTestAssemblyHandling.cs') $stubPath
     if ($LASTEXITCODE -ne 0) { throw 'Compiling the actual assembly fixture with test dependencies failed.' }
 
-    It 'starts the real fixture application on an owned STA' {
-        & $testExe sta
+    It 'owns the fixture worker without changing the existing MTA apartment' {
+        & $testExe apartment
         $LASTEXITCODE | Should Be 0
     }
 
