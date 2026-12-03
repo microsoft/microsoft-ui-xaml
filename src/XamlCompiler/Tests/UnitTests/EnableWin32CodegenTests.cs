@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 
 namespace UnitTests
 {
@@ -103,6 +104,40 @@ namespace UnitTests
         public void EnableWin32Codegen_CppWithoutAppContainerApplication_IsTrue()
         {
             Assert.AreEqual("true", Evaluate());
+        }
+
+        // An app that picks up this change has EnableWin32Codegen flip to true with no XAML edits. A native design-time
+        // build doesn't regenerate pass 2 code (App.xaml.g.hpp, which has the entry point), so it must leave the flag
+        // change pending in the saved state. Otherwise the next real build sees no change and keeps the old MTA entry point.
+        [TestMethod]
+        public void FeatureControlFlagsChange_DesignTimeBuild_StaysPendingForRealBuild()
+        {
+            Assembly compiler = Assembly.LoadFrom(Win8Xaml.CompilerProxies.ProxyHelper.XamlCompilerPath);
+            Type compileXamlType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.CompileXamlInternal", true);
+            Type savedStateType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.SavedStateManager", true);
+            Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+            object savedState = Activator.CreateInstance(savedStateType, true);
+            PropertyInfo savedFlags = savedStateType.GetProperty("XamlFeatureControlFlags", Instance);
+            object oldFlags = Enum.Parse(flagsType, "EnableXBindDiagnostics");
+            object newFlags = Enum.Parse(flagsType, "EnableXBindDiagnostics, EnableWin32Codegen");
+            savedFlags.SetValue(savedState, oldFlags.ToString());
+
+            object compileXaml = Activator.CreateInstance(compileXamlType, true);
+            compileXamlType.GetProperty("SaveState", Instance).SetValue(compileXaml, savedState);
+            compileXamlType.GetProperty("FeatureControlFlags", Instance).SetValue(compileXaml, newFlags);
+            PropertyInfo isDesignTimeBuild = compileXamlType.GetProperty("IsDesignTimeBuild", Instance);
+            MethodInfo didFlagsChange = compileXamlType.GetMethod("DidFeatureControlFlagsChange", Instance);
+
+            isDesignTimeBuild.SetValue(compileXaml, true);
+            Assert.IsTrue((bool)didFlagsChange.Invoke(compileXaml, null), "Design-time build should see the flag change.");
+            Assert.AreEqual(oldFlags.ToString(), savedFlags.GetValue(savedState), "Design-time build must not save the new flags.");
+
+            isDesignTimeBuild.SetValue(compileXaml, false);
+            Assert.IsTrue((bool)didFlagsChange.Invoke(compileXaml, null), "The next real build should still see the flag change.");
+            Assert.AreEqual(newFlags.ToString(), savedFlags.GetValue(savedState), "The real build saves the new flags.");
+            Assert.IsFalse((bool)didFlagsChange.Invoke(compileXaml, null), "Once saved, the flags are no longer a change.");
         }
     }
 }
