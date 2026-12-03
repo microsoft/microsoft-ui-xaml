@@ -2228,6 +2228,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyIndicatorOpacityCallbackSelectionSurvivesClearingSelection()
+        {
+            foreach (var redirectToUnrealized in new[] { true, false })
+            {
+                var (navView, parentItem, childItem, otherItem) = SetupDataBoundHierarchyNavigationView();
+                var targetItem = redirectToUnrealized ? childItem : parentItem;
+                Rectangle otherIndicator = null;
+                long opacityToken = 0;
+                bool redirected = false;
+                var events = new List<NavigationViewSelectionChangedEventArgs>();
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = otherItem);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"RedirectToUnrealized={redirectToUnrealized}");
+                    var otherContainer = (NavigationViewItem)navView.ContainerFromMenuItem(otherItem);
+                    Verify.IsNotNull(otherContainer);
+                    otherIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(otherContainer, "SelectionIndicator");
+                    Verify.IsNotNull(otherIndicator);
+                    Verify.AreEqual(1.0, otherIndicator.Opacity);
+                    if (redirectToUnrealized)
+                    {
+                        Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Precondition: target child has no realized container.");
+                    }
+
+                    opacityToken = otherIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (!redirected && otherIndicator.Opacity == 0.0)
+                        {
+                            redirected = true;
+                            navView.SelectedItem = targetItem;
+                        }
+                    });
+                    navView.SelectionChanged += (sender, args) => events.Add(args);
+
+                    navView.SelectedItem = null;
+                    Verify.IsTrue(redirected, "The indicator Opacity callback should have run while clearing selection.");
+                    Verify.AreEqual(targetItem, navView.SelectedItem);
+                });
+                DrainLowPriorityDispatcherWork(navView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    otherIndicator.UnregisterPropertyChangedCallback(UIElement.OpacityProperty, opacityToken);
+                    Verify.AreEqual(targetItem, navView.SelectedItem);
+                    Verify.AreEqual(1, events.Count, "The reentrant selection should raise a single SelectionChanged for the redirected item.");
+                    if (events.Count > 0)
+                    {
+                        Verify.AreEqual(targetItem, events[0].SelectedItem);
+                    }
+                });
+                Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on Parent.");
+                Verify.IsFalse(ItemHasSelectionIndicator(navView, "Other"), "Previous indicator should remain hidden.");
+
+                // Clearing again verifies m_activeIndicator stayed tracked after the reentrant redirect.
+                RunOnUIThread.Execute(() => navView.SelectedItem = null);
+                IdleSynchronizer.Wait();
+                Verify.IsFalse(ItemHasSelectionIndicator(navView, "Parent"), "Parent indicator should hide when selection is subsequently cleared.");
+            }
+        }
+
+        [TestMethod]
         public void VerifySelectionIndicatorVisualResetAfterAnimation()
         {
             if (!new UISettings().AnimationsEnabled)
