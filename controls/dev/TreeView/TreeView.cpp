@@ -597,10 +597,13 @@ void TreeView::OnApplyTemplate()
         }
 
         // SelectedItem may have been set before the template created the list, when OnPropertyChanged could not apply it.
-        // Only apply it if nothing else (such as pending SelectedNodes) already selected an item.
+        // Only apply it if nothing is selected yet, so pending SelectedNodes keep precedence, and only if the item has a
+        // node, so SelectedItems and SelectedNodes stay in sync.
         if (const auto selectedItem = SelectedItem())
         {
-            if (viewModel->GetSelectedItems().Size() == 0)
+            if (viewModel->GetSelectedNodes().Size() == 0 &&
+                viewModel->GetSelectedItems().Size() == 0 &&
+                viewModel->NodeFromItem(selectedItem))
             {
                 viewModel->SelectSingleItem(selectedItem);
             }

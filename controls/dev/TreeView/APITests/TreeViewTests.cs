@@ -660,6 +660,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode, Single selection; the root node of a null item added to SelectedNodes and
+        //   SelectedItem = items[1] set before the TreeView is templated. The null-content node adds nothing to
+        //   SelectedItems.
+        // Expected: The pending node stays the only selection and items[1] is not selected.
+        // Failure means: TreeView::OnApplyTemplate decides whether to apply a pending SelectedItem from SelectedItems
+        //   alone and replaces a pending node whose content is null.
+        [TestMethod]
+        public void TreeViewPendingNullContentNodeTakesPrecedenceOverSelectedItem()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = new ObservableCollection<object> { null, new TreeViewItemSource() { Content = "2" } };
+                treeView.ItemsSource = items;
+                var nullContentNode = treeView.RootNodes[0];
+                treeView.SelectedNodes.Add(nullContentNode);
+                treeView.SelectedItem = items[1];
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(nullContentNode, treeView.SelectedNode);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromNode(nullContentNode)).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromItem(items[1])).IsSelected);
+            });
+        }
+
+        // Scenario: Content mode, Single selection; SelectedItem set before the TreeView is templated to an item that
+        //   is not in ItemsSource yet (e.g. data that loads later). Items are then added and a row is selected.
+        // Expected: The pending item is not applied, SelectedItems and SelectedNodes stay empty, and selecting a row
+        //   afterwards leaves exactly that item in SelectedItems.
+        // Failure means: TreeView::OnApplyTemplate applied a SelectedItem that has no node, putting it in SelectedItems
+        //   without a matching SelectedNodes entry, so later selections leave it there.
+        [TestMethod]
+        public void TreeViewPendingSelectedItemWithoutNodeIsNotApplied()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = new ObservableCollection<TreeViewItemSource>();
+                treeView.ItemsSource = items;
+                treeView.SelectedItem = new TreeViewItemSource() { Content = "Not in ItemsSource" };
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.IsNull(treeView.SelectedNode);
+                Verify.AreEqual(0, treeView.SelectedNodes.Count);
+                Verify.AreEqual(0, treeView.SelectedItems.Count);
+
+                var item1 = new TreeViewItemSource() { Content = "1" };
+                var item2 = new TreeViewItemSource() { Content = "2" };
+                items.Add(item1);
+                items.Add(item2);
+                Content.UpdateLayout();
+                ((TreeViewItem)treeView.ContainerFromItem(item2)).IsSelected = true;
+
+                Verify.AreEqual(item2, treeView.SelectedNode.Content);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(item2, treeView.SelectedItems[0]);
+                Verify.AreEqual(item2, treeView.SelectedItem);
+            });
+        }
+
         // Scenario: Node mode TreeView (400x400, one node) set as visual-tree root and compared against the stored
         //   "TreeView" visual-tree master; gated by TestPass:MaxOSVer 22H2.
         // Expected: The dumped visual tree (elements and properties) matches the master file.
