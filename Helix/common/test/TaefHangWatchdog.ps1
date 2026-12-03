@@ -382,116 +382,130 @@ namespace WinUITestInfra
 
                 HashSet<int> protectedIds = GetProtectedProcessIds();
                 List<Target> targets = FindTargets(protectedIds);
-                if (targets.Count == 0)
+                List<Process> pinnedRoots = new List<Process>();
+                try
                 {
-                    Report("No running TAEF processes were found.");
-                }
-
-                // Dump everything while the hang is intact. Then end the test hosts before te.exe, so te.exe gets a
-                // chance to notice, finish its log and exit on its own.
-                foreach (Target target in targets)
-                {
-                    Dump(target);
-                }
-
-                HashSet<int> teIds = new HashSet<int>();
-                List<KeyValuePair<int, long>> nonTeRoots = new List<KeyValuePair<int, long>>();
-                List<KeyValuePair<int, long>> allRoots = new List<KeyValuePair<int, long>>();
-                foreach (Target target in targets)
-                {
-                    allRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
-                    if (target.IsTe)
+                    if (targets.Count == 0)
                     {
-                        teIds.Add(target.Id);
+                        Report("No running TAEF processes were found.");
                     }
-                    else
+
+                    // Dump everything while the hang is intact. Then end the test hosts before te.exe, so te.exe gets
+                    // a chance to notice, finish its log and exit on its own. Keep every root's Process handle open
+                    // until after the straggler sweep so Windows cannot reuse a root PID while FindDescendants queries
+                    // allRoots.
+                    foreach (Target target in targets)
                     {
-                        nonTeRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
+                        pinnedRoots.Add(target.Process);
+                        Dump(target);
                     }
-                }
 
-                HashSet<int> excludeDuringHostKill = new HashSet<int>(protectedIds);
-                excludeDuringHostKill.UnionWith(teIds);
-                List<Target> nonTeDescendants = FindDescendants(nonTeRoots, excludeDuringHostKill, false);
-
-                foreach (Target target in targets)
-                {
-                    if (!target.IsTe)
+                    HashSet<int> teIds = new HashSet<int>();
+                    List<KeyValuePair<int, long>> nonTeRoots = new List<KeyValuePair<int, long>>();
+                    List<KeyValuePair<int, long>> allRoots = new List<KeyValuePair<int, long>>();
+                    foreach (Target target in targets)
                     {
-                        End(target, 0, null);
-                    }
-                }
-
-                foreach (Target descendant in nonTeDescendants)
-                {
-                    if (!descendant.Process.HasExited)
-                    {
-                        End(descendant, 0, " (descendant of hung TAEF process)");
-                    }
-                    descendant.Process.Dispose();
-                }
-
-                foreach (Target target in targets)
-                {
-                    if (target.IsTe)
-                    {
-                        End(target, s_teGraceMilliseconds, null);
-                    }
-                }
-
-                foreach (Target target in targets)
-                {
-                    target.Process.Dispose();
-                }
-
-                // Clean up any surviving descendants of te.exe/hosts (including anything te.exe spawned during its
-                // exit grace period) and any newly-spawned watched TAEF hosts, so no orphaned child can stay behind
-                // holding stdout/stderr pipes open.
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    List<Target> stragglers = new List<Target>();
-                    HashSet<int> seenStragglers = new HashSet<int>(protectedIds);
-
-                    List<Target> remainingWatched = FindTargets(seenStragglers);
-                    foreach (Target watched in remainingWatched)
-                    {
-                        if (seenStragglers.Add(watched.Id))
+                        allRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
+                        if (target.IsTe)
                         {
-                            stragglers.Add(watched);
-                            allRoots.Add(new KeyValuePair<int, long>(watched.Id, watched.CreationTimeFileTime));
+                            teIds.Add(target.Id);
                         }
                         else
                         {
-                            watched.Process.Dispose();
+                            nonTeRoots.Add(new KeyValuePair<int, long>(target.Id, target.CreationTimeFileTime));
                         }
                     }
 
-                    List<Target> remainingDescendants = FindDescendants(allRoots, seenStragglers, false);
-                    foreach (Target descendant in remainingDescendants)
+                    HashSet<int> excludeDuringHostKill = new HashSet<int>(protectedIds);
+                    excludeDuringHostKill.UnionWith(teIds);
+                    List<Target> nonTeDescendants = FindDescendants(nonTeRoots, excludeDuringHostKill, false);
+
+                    foreach (Target target in targets)
                     {
-                        if (seenStragglers.Add(descendant.Id))
+                        if (!target.IsTe)
                         {
-                            stragglers.Add(descendant);
-                        }
-                        else
-                        {
-                            descendant.Process.Dispose();
+                            End(target, 0, null);
                         }
                     }
 
-                    if (stragglers.Count == 0)
+                    foreach (Target descendant in nonTeDescendants)
                     {
-                        break;
+                        if (!descendant.Process.HasExited)
+                        {
+                            End(descendant, 0, " (descendant of hung TAEF process)");
+                        }
+                        descendant.Process.Dispose();
                     }
 
-                    foreach (Target straggler in stragglers)
+                    foreach (Target target in targets)
                     {
-                        if (!straggler.Process.HasExited)
+                        if (target.IsTe)
                         {
-                            string suffix = IsWatched(straggler.ProcessName) ? null : " (descendant of hung TAEF process)";
-                            End(straggler, 0, suffix);
+                            End(target, s_teGraceMilliseconds, null);
                         }
-                        straggler.Process.Dispose();
+                    }
+
+                    // Clean up any surviving descendants of te.exe/hosts (including anything te.exe spawned during its
+                    // exit grace period) and any newly-spawned watched TAEF hosts, so no orphaned child can stay behind
+                    // holding stdout/stderr pipes open.
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        List<Target> stragglers = new List<Target>();
+                        HashSet<int> seenStragglers = new HashSet<int>(protectedIds);
+
+                        List<Target> remainingWatched = FindTargets(seenStragglers);
+                        foreach (Target watched in remainingWatched)
+                        {
+                            if (seenStragglers.Add(watched.Id))
+                            {
+                                stragglers.Add(watched);
+                                pinnedRoots.Add(watched.Process);
+                                allRoots.Add(new KeyValuePair<int, long>(watched.Id, watched.CreationTimeFileTime));
+                            }
+                            else
+                            {
+                                watched.Process.Dispose();
+                            }
+                        }
+
+                        List<Target> remainingDescendants = FindDescendants(allRoots, seenStragglers, false);
+                        foreach (Target descendant in remainingDescendants)
+                        {
+                            if (seenStragglers.Add(descendant.Id))
+                            {
+                                stragglers.Add(descendant);
+                            }
+                            else
+                            {
+                                descendant.Process.Dispose();
+                            }
+                        }
+
+                        if (stragglers.Count == 0)
+                        {
+                            break;
+                        }
+
+                        foreach (Target straggler in stragglers)
+                        {
+                            if (!straggler.Process.HasExited)
+                            {
+                                string suffix = IsWatched(straggler.ProcessName) ? null : " (descendant of hung TAEF process)";
+                                End(straggler, 0, suffix);
+                            }
+
+                            if (!pinnedRoots.Contains(straggler.Process))
+                            {
+                                straggler.Process.Dispose();
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    foreach (Process root in pinnedRoots)
+                    {
+                        root.Dispose();
                     }
                 }
             }
@@ -1138,17 +1152,18 @@ namespace WinUITestInfra
                         }
                     }
 
-                    if (stdoutThread.IsAlive)
+                    if (stdoutThread.IsAlive || stderrThread.IsAlive)
                     {
-                        CancelPipeRead(stdoutReadHandle);
-                    }
+                        // Mark writerClosed before canceling so a reader between ReadFile calls exits immediately
+                        // instead of re-entering ReadFile, and retry CancelIoEx across short Join slices in case a
+                        // reader had not yet entered ReadFile on the first attempt.
+                        lock (writeLock)
+                        {
+                            writerClosed = true;
+                        }
 
-                    if (stderrThread.IsAlive)
-                    {
-                        CancelPipeRead(stderrReadHandle);
+                        CancelAndWaitForReaders(stdoutThread, stdoutReadHandle, stderrThread, stderrReadHandle, 2000);
                     }
-
-                    WaitForReaders(stdoutThread, stderrThread, 2000);
                 }
             }
             finally
@@ -1328,6 +1343,54 @@ namespace WinUITestInfra
             return true;
         }
 
+        private static void CancelAndWaitForReaders(
+            Thread stdoutThread,
+            SafeFileHandle stdoutHandle,
+            Thread stderrThread,
+            SafeFileHandle stderrHandle,
+            int timeoutMs)
+        {
+            Stopwatch sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < timeoutMs)
+            {
+                bool anyAlive = false;
+                if (stdoutThread != null && stdoutThread.IsAlive)
+                {
+                    anyAlive = true;
+                    CancelPipeRead(stdoutHandle);
+                }
+
+                if (stderrThread != null && stderrThread.IsAlive)
+                {
+                    anyAlive = true;
+                    CancelPipeRead(stderrHandle);
+                }
+
+                if (!anyAlive)
+                {
+                    return;
+                }
+
+                int remaining = timeoutMs - (int)sw.ElapsedMilliseconds;
+                if (remaining <= 0)
+                {
+                    return;
+                }
+
+                int sliceMs = Math.Min(50, remaining);
+                if (stdoutThread != null && stdoutThread.IsAlive)
+                {
+                    stdoutThread.Join(sliceMs);
+                }
+
+                remaining = timeoutMs - (int)sw.ElapsedMilliseconds;
+                if (remaining > 0 && stderrThread != null && stderrThread.IsAlive)
+                {
+                    stderrThread.Join(Math.Min(50, remaining));
+                }
+            }
+        }
+
         private static void CancelPipeRead(SafeFileHandle handle)
         {
             try
@@ -1354,9 +1417,22 @@ namespace WinUITestInfra
         {
             try
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
+                while (true)
                 {
+                    lock (writeLock)
+                    {
+                        if (writerClosed)
+                        {
+                            break;
+                        }
+                    }
+
+                    string line = reader.ReadLine();
+                    if (line == null)
+                    {
+                        break;
+                    }
+
                     lock (writeLock)
                     {
                         if (writerClosed)

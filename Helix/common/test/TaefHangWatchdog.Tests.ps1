@@ -300,6 +300,116 @@ public static class Program
             }
         }
     }
+
+    It 'ends a watched host and its descendant spawned during the te exit grace window' {
+        $dumpFolder = Join-Path $TestDrive 'grace-straggler'
+        New-Item -ItemType Directory -Path $dumpFolder | Out-Null
+        $host1PidFile = Join-Path $TestDrive 'host1.pid'
+        $host2PidFile = Join-Path $TestDrive 'host2.pid'
+        $grandchildPidFile = Join-Path $TestDrive 'grandchild.pid'
+
+        $lateHostExe = Join-Path $TestDrive 'WatchdogGraceHost.exe'
+        Add-Type -OutputAssembly $lateHostExe -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+public static class GraceHost
+{
+    public static int Main(string[] args)
+    {
+        if (args.Length >= 2)
+        {
+            ProcessStartInfo psi = new ProcessStartInfo(args[0], "-n 600 127.0.0.1");
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            Process child = Process.Start(psi);
+            File.WriteAllText(args[1], child.Id.ToString());
+        }
+        Thread.Sleep(600000);
+        return 0;
+    }
+}
+'@
+
+        $fakeTeExe = Join-Path $TestDrive 'te.exe'
+        Add-Type -OutputAssembly $fakeTeExe -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+public static class GraceTe
+{
+    public static int Main(string[] args)
+    {
+        string hostExe = args[0];
+        string pingExe = args[1];
+        string host1PidFile = args[2];
+        string host2PidFile = args[3];
+        string grandchildPidFile = args[4];
+
+        ProcessStartInfo psi1 = new ProcessStartInfo(hostExe);
+        psi1.UseShellExecute = false;
+        psi1.CreateNoWindow = true;
+        Process host1 = Process.Start(psi1);
+        File.WriteAllText(host1PidFile, host1.Id.ToString());
+
+        // Wait until the watchdog ends host1, then spawn a second host + child during the te grace window.
+        host1.WaitForExit();
+
+        ProcessStartInfo psi2 = new ProcessStartInfo(hostExe, "\"" + pingExe + "\" \"" + grandchildPidFile + "\"");
+        psi2.UseShellExecute = false;
+        psi2.CreateNoWindow = true;
+        Process host2 = Process.Start(psi2);
+        File.WriteAllText(host2PidFile, host2.Id.ToString());
+
+        Thread.Sleep(600000);
+        return 0;
+    }
+}
+'@
+
+        $teProc = Start-Process -FilePath $fakeTeExe -ArgumentList @($lateHostExe, $ping, $host1PidFile, $host2PidFile, $grandchildPidFile) -WindowStyle Hidden -PassThru
+        try
+        {
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((-not (Test-Path -LiteralPath $host1PidFile)) -and ((Get-Date) -lt $deadline))
+            {
+                Start-Sleep -Milliseconds 100
+            }
+            Test-Path -LiteralPath $host1PidFile | Should Be $true
+
+            Start-TaefHangWatchdog -TimeoutMinutes 0.05 -DumpFolder $dumpFolder -ProcessNames @('te', 'WatchdogGraceHost') `
+                -RegistryHive CurrentUser -LocalDumpsRegistryPath $script:testLocalDumpsRegistryPath -TeGraceMilliseconds 1500
+
+            $ended = $teProc.WaitForExit(30000)
+            $report = (Stop-TaefHangWatchdog) -join "`n"
+
+            $ended | Should Be $true
+            Test-Path -LiteralPath $host2PidFile | Should Be $true
+            Test-Path -LiteralPath $grandchildPidFile | Should Be $true
+            $host2Pid = [int](Get-Content -LiteralPath $host2PidFile -Raw).Trim()
+            $grandchildPid = [int](Get-Content -LiteralPath $grandchildPidFile -Raw).Trim()
+            (Get-Process -Id $host2Pid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+            (Get-Process -Id $grandchildPid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+            $report | Should Match "Ended WatchdogGraceHost \($host2Pid\)"
+            $report | Should Match "Ended PING \($grandchildPid\) \(descendant of hung TAEF process\)"
+        }
+        finally
+        {
+            if (-not $teProc.HasExited) { $teProc.Kill() }
+            foreach ($pf in @($host1PidFile, $host2PidFile, $grandchildPidFile))
+            {
+                if (Test-Path -LiteralPath $pf)
+                {
+                    $p = [int](Get-Content -LiteralPath $pf -Raw).Trim()
+                    Stop-Process -Id $p -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+    }
 }
 
 Describe 'Invoke-BoundedCommand' {
@@ -421,6 +531,86 @@ public static class Program
 
             $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
             (Get-Process -Id $childPid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+        }
+        finally
+        {
+            if (Test-Path -LiteralPath $childPidFile)
+            {
+                $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+                Stop-Process -Id $childPid -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'stops reader threads and closes the log file cleanly when an orphaned child keeps emitting lines' {
+        $logPath = Join-Path $TestDrive 'chatty-orphan.log'
+        $childPidFile = Join-Path $TestDrive 'chatty-child.pid'
+        $chattyChild = Join-Path $TestDrive 'ChattyOrphanChild.exe'
+        Add-Type -OutputAssembly $chattyChild -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Threading;
+
+public static class ChattyChild
+{
+    public static int Main(string[] args)
+    {
+        for (int i = 0; i < 60000; i++)
+        {
+            Console.WriteLine("orphan-noise-" + i);
+            Console.Out.Flush();
+            Thread.Sleep(5);
+        }
+        return 0;
+    }
+}
+'@
+
+        $spawner = Join-Path $TestDrive 'ChattyOrphanSpawner.exe'
+        Add-Type -OutputAssembly $spawner -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+
+public static class ChattySpawner
+{
+    public static int Main(string[] args)
+    {
+        Console.WriteLine("chatty-parent-starting");
+        ProcessStartInfo psi = new ProcessStartInfo(args[0]);
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        Process child = Process.Start(psi);
+        File.WriteAllText(args[1], child.Id.ToString());
+        Console.WriteLine("chatty-parent-exiting");
+        return 0;
+    }
+}
+'@
+
+        $batchPath = Join-Path $TestDrive 'chatty-orphan.cmd'
+        "@echo off`r`n`"$spawner`" `"$chattyChild`" `"$childPidFile`"`r`nexit /b 0" | Set-Content -LiteralPath $batchPath -Encoding Ascii
+
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $result = Invoke-BoundedCommand -FilePath $cmdPath -Arguments "/d /c `"`"$batchPath`"`"" -LogFilePath $logPath -NoEchoToConsole -PipeDrainTimeoutSeconds 0.5
+        $sw.Stop()
+
+        try
+        {
+            $result.ExitCode | Should Be 0
+            $result.TimedOut | Should Be $false
+            $result.PipeDrainTimedOut | Should Be $true
+            ($sw.Elapsed.TotalSeconds -lt 15) | Should Be $true
+
+            $childPid = [int](Get-Content -LiteralPath $childPidFile -Raw).Trim()
+            (Get-Process -Id $childPid -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+
+            # Opening the log file exclusively verifies reader threads exited and closed the log writer.
+            $fs = [System.IO.File]::Open($logPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+            $fs.Dispose()
+
+            $content = Get-Content -LiteralPath $logPath
+            ($content -contains 'chatty-parent-starting') | Should Be $true
+            ($content -contains 'chatty-parent-exiting') | Should Be $true
         }
         finally
         {
