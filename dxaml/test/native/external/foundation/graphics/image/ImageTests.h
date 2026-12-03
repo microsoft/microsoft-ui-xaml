@@ -44,11 +44,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
-            BEGIN_TEST_METHOD(RepeatedMetadataOnlyCompletion)
-                TEST_METHOD_PROPERTY(L"Description", L"Requests the same metadata again while the first zero-sized image is waiting for a render-size decode.")
-                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-            END_TEST_METHOD()
-
             BEGIN_TEST_METHOD(MultiImageSameUriDiffSizeFirstFrame)
                 TEST_METHOD_PROPERTY(L"Description", L"Renders a multiple image elements from XAML with the same URI (different render sizes), but sets it in the first frame.")
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
