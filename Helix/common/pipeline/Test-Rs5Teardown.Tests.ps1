@@ -164,7 +164,10 @@ catch
         Set-Content -LiteralPath (Join-Path $payload 'RunHelixWorkItem.ps1') -Value @'
 param([string]$ArgsFile, [switch]$noRerunFailed)
 if (-not $noRerunFailed) { throw 'Retries were not disabled.' }
-Copy-Item -LiteralPath $ArgsFile -Destination (Join-Path $env:HELIX_WORKITEM_UPLOAD_ROOT 'selected-args.txt')
+$workingDir = Get-Location
+$argumentPath = Join-Path $workingDir $ArgsFile
+if (-not (Test-Path -LiteralPath $argumentPath)) { throw 'The existing runner requires ArgsFile relative to its working directory.' }
+Copy-Item -LiteralPath $argumentPath -Destination (Join-Path $env:HELIX_WORKITEM_UPLOAD_ROOT 'selected-args.txt')
 Start-Sleep -Seconds 2
 Write-Output 'The XAML app exited.'
 Set-Content -LiteralPath '.\testResults.xml' -Value '<assemblies><assembly><collection><test name="Example.Test" method="Test" result="Pass" /></collection></assembly></assemblies>'

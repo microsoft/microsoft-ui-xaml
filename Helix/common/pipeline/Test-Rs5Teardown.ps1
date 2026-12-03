@@ -165,7 +165,7 @@ function Invoke-TeardownWorkItem
         $runner = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
             -ArgumentList (
                 '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -ArgsFile "{1}" -noRerunFailed' -f
-                (Join-Path $Payload 'RunHelixWorkItem.ps1'), $argsPath) `
+                (Join-Path $Payload 'RunHelixWorkItem.ps1'), '.\args.txt') `
             -WorkingDirectory $workDirectory -PassThru `
             -RedirectStandardOutput (Join-Path $Directory 'console.log') `
             -RedirectStandardError (Join-Path $Directory 'stderr.log')
