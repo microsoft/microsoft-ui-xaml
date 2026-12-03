@@ -871,7 +871,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
                 catch (...)
                 {
-                    LOG_OUTPUT(L"InitializeXaml after the shutdown failed.");
+                    LOG_ERROR(L"InitializeXaml after the shutdown failed.");
                 }
             });
             TestServices::WindowHelper->ShutdownXaml();

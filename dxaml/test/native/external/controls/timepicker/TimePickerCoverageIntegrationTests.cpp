@@ -853,7 +853,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto languageGuard = OverrideLanguage(L"en-US");
         xaml_controls::TimePicker^ withHeader = nullptr;
 
-        auto withoutHeader = LoadTimePicker([&withHeader](xaml_controls::TimePicker^ timePicker)
+        auto withoutHeader = LoadTimePicker([&withHeader](xaml_controls::TimePicker^)
         {
             withHeader = ref new xaml_controls::TimePicker();
             withHeader->Header = L"Alarm";
