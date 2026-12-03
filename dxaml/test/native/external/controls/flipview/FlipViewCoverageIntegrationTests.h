@@ -34,7 +34,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(FlipViewItemPeerReportsFlipViewItemClassAndListItemType)
-            TEST_METHOD_PROPERTY(L"Description", L"A FlipViewItem creates a FlipViewItemAutomationPeer (class FlipViewItem, control type ListItem) owned by the container; the peer can also be constructed explicitly, rejects a null owner and answers QueryInterface for every IID it reports.")
+            TEST_METHOD_PROPERTY(L"Description", L"A FlipViewItem creates a FlipViewItemAutomationPeer (class FlipViewItem, control type ListItem) owned by the container; the peer can also be constructed explicitly, rejects a null owner and answers QueryInterface for every IID it reports; its runtime class and activation factory do too.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DerivedFlipViewPeersComposeInnerPeer)

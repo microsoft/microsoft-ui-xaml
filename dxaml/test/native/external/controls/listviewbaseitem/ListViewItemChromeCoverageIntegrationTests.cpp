@@ -12,6 +12,8 @@
 #include <ControlHelper.h>
 #include <RuntimeEnabledFeatureOverride.h>
 #include <ItemsCoverageTestHelpers.h>
+#include <cmath>
+#include <thread>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -68,9 +70,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
 
         // Loads a ListView or GridView named 'list' with three items 'a', 'b', 'c' of the given item height.
-        xaml_controls::ListViewBase^ LoadList(const wchar_t* type, const wchar_t* attributes, const wchar_t* itemSetters)
+        xaml_controls::ListViewBase^ LoadList(const wchar_t* type, const wchar_t* attributes, const wchar_t* itemSetters, float scale = 1.0f)
         {
-            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 500));
+            if (scale != 1.0f)
+            {
+                TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), scale);
+            }
+            else
+            {
+                TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 500));
+            }
             auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
                 L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Black'>"
                 L"  <") + type + L" x:Name='list' Width='300' HorizontalAlignment='Left' VerticalAlignment='Top' " + attributes + L">"
@@ -306,6 +315,70 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             return std::abs(actual.R - r) <= 8 && std::abs(actual.G - g) <= 8 && std::abs(actual.B - b) <= 8;
         }
+
+        // True when an opaque pixel close to (r, g, b) lies within 'band' pixels of the capture's edges.
+        bool FrameContainsColor(const Capture& capture, BYTE r, BYTE g, BYTE b, int band)
+        {
+            for (int y = 0; y < capture.height; ++y)
+            {
+                for (int x = 0; x < capture.width; ++x)
+                {
+                    const bool inFrame = x < band || y < band || x >= capture.width - band || y >= capture.height - band;
+                    const size_t offset = (static_cast<size_t>(y) * capture.width + x) * 4;
+                    if (!inFrame || offset + 3 >= capture.bytes.size())
+                    {
+                        continue;
+                    }
+                    ::Windows::UI::Color color = {};
+                    color.B = capture.bytes[offset];
+                    color.G = capture.bytes[offset + 1];
+                    color.R = capture.bytes[offset + 2];
+                    color.A = capture.bytes[offset + 3];
+                    if (color.A > 200 && IsCloseTo(color, r, g, b))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // True when 'value' DIPs are a whole number of physical pixels at the given scale.
+        bool IsSnapped(double value, double scale)
+        {
+            const double physical = value * scale;
+            return std::abs(physical - std::round(physical)) < 0.01;
+        }
+
+        // Keeps the application focus visual kind for the test and restores the previous kind afterwards.
+        class FocusVisualKindOverride
+        {
+        public:
+            explicit FocusVisualKindOverride(xaml::FocusVisualKind kind)
+            {
+                RunOnUIThread([&]()
+                {
+                    m_previous = xaml::Application::Current->FocusVisualKind;
+                    xaml::Application::Current->FocusVisualKind = kind;
+                });
+            }
+
+            ~FocusVisualKindOverride()
+            {
+                try
+                {
+                    const auto previous = m_previous;
+                    RunOnUIThread([previous]() { xaml::Application::Current->FocusVisualKind = previous; });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Restoring Application.FocusVisualKind failed.");
+                }
+            }
+
+        private:
+            xaml::FocusVisualKind m_previous = xaml::FocusVisualKind::HighVisibility;
+        };
     }
 
     bool ListViewItemChromeCoverageIntegrationTests::ClassSetup()
@@ -380,6 +453,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             });
             GoToState(item, L"NotDragging");
+
+            if (!isGridView)
+            {
+                // The other items of the same multi-item drag (MultipleDraggingSecondary) show no count overlay.
+                xaml_primitives::SelectorItem^ secondary = nullptr;
+                std::vector<xaml_controls::Border^> secondaryBefore;
+                RunOnUIThread([&]()
+                {
+                    secondary = ItemAt(list, 1);
+                    secondaryBefore = DirectBordersOf(PresenterOf(secondary));
+                });
+                if (!secondary)
+                {
+                    return;
+                }
+                GoToState(secondary, L"MultipleDraggingSecondary");
+                RunOnUIThread([&]()
+                {
+                    const auto during = DirectBordersOf(PresenterOf(secondary));
+                    LOG_OUTPUT(L"Secondary item: %u borders before, %u during the drag", static_cast<unsigned int>(secondaryBefore.size()), static_cast<unsigned int>(during.size()));
+                    VERIFY_ARE_EQUAL(secondaryBefore.size(), during.size());
+                });
+                GoToState(secondary, L"NotDragging");
+            }
         }
     }
 
@@ -1137,6 +1234,507 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // Release the items before the overrides are restored.
             RunOnUIThread([]() { TestServices::WindowHelper->WindowContent = nullptr; });
             TestServices::WindowHelper->WaitForIdle();
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::RoundedGridViewItemOuterBorderFollowsPointerOverAndDisabledStates()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        auto list = LoadList(L"GridView", L"SelectionMode='Multiple'", L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>");
+        if (!list)
+        {
+            return;
+        }
+        auto selectedPointerOverBorder = MakeSolid(255, 0, 0, 200);
+        auto pointerOverBorder = MakeSolid(255, 0, 160, 0);
+        xaml_primitives::SelectorItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = ItemAt(list, 0);
+            auto presenter = PresenterOf(item);
+            if (presenter)
+            {
+                presenter->SelectedBorderBrush = Solid(255, 200, 0, 0);
+                presenter->SelectedPointerOverBorderBrush = selectedPointerOverBorder;
+                presenter->PointerOverBorderBrush = pointerOverBorder;
+                presenter->SelectedBorderThickness = xaml::ThicknessHelper::FromUniformLength(4);
+            }
+        });
+        if (!item)
+        {
+            return;
+        }
+
+        // Selected and pointed at: the outer border uses the selected pointer-over brush and SelectedBorderThickness.
+        GoToState(item, L"PointerOverSelected");
+        RunOnUIThread([&]()
+        {
+            auto outer = BorderWithBorderBrush(PresenterOf(item), selectedPointerOverBorder);
+            VERIFY_IS_NOT_NULL(outer);
+            VERIFY_IS_TRUE(outer && SameThickness(outer->BorderThickness, 4.0));
+        });
+
+        // Unselected while the pointer stays over it: the outer border switches to PointerOverBorderBrush and the 1px default.
+        GoToState(item, L"PointerOver");
+        RunOnUIThread([&]()
+        {
+            auto presenter = PresenterOf(item);
+            auto outer = BorderWithBorderBrush(presenter, pointerOverBorder);
+            VERIFY_IS_NOT_NULL(outer);
+            VERIFY_IS_TRUE(outer && SameThickness(outer->BorderThickness, 1.0));
+            VERIFY_IS_NULL(BorderWithBorderBrush(presenter, selectedPointerOverBorder));
+        });
+
+        // A disabled item shows no pointer-over border...
+        GoToState(item, L"Disabled");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(BorderWithBorderBrush(PresenterOf(item), pointerOverBorder));
+        });
+
+        // ...and gets it back when it is enabled again while the pointer is still over it.
+        GoToState(item, L"Enabled");
+        RunOnUIThread([&]()
+        {
+            auto outer = BorderWithBorderBrush(PresenterOf(item), pointerOverBorder);
+            VERIFY_IS_NOT_NULL(outer);
+            VERIFY_IS_TRUE(outer && SameThickness(outer->BorderThickness, 1.0));
+        });
+
+        GoToState(item, L"Normal");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(BorderWithBorderBrush(PresenterOf(item), pointerOverBorder));
+        });
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::SelectionIndicatorRuntimeFeatureOverrides()
+    {
+        TestCleanupWrapper cleanup;
+        auto resetCaches = wil::scope_exit([]() { ClearChromeCaches(); });
+
+        // Loads a single-selection ListView, selects item 0 and returns its selection indicator (found by its brush), or null.
+        auto selectedIndicator = [](xaml::CornerRadius radius) -> xaml_controls::Border^
+        {
+            auto list = LoadList(L"ListView", L"SelectionMode='Single'", L"<Setter Property='Height' Value='60'/>");
+            if (!list)
+            {
+                return nullptr;
+            }
+            auto red = MakeSolid(255, 255, 0, 0);
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]()
+            {
+                item = ItemAt(list, 0);
+                auto presenter = PresenterOf(item);
+                if (presenter)
+                {
+                    presenter->SelectionIndicatorVisualEnabled = true;
+                    presenter->SelectionIndicatorBrush = red;
+                    presenter->SelectionIndicatorPointerOverBrush = red;
+                    presenter->SelectionIndicatorPressedBrush = red;
+                    presenter->SelectionIndicatorCornerRadius = radius;
+                }
+                safe_cast<xaml_controls::ListView^>(list)->SelectedIndex = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            xaml_controls::Border^ indicator = nullptr;
+            RunOnUIThread([&]()
+            {
+                if (item)
+                {
+                    indicator = BorderWithBackground(PresenterOf(item), red);
+                }
+            });
+            return indicator;
+        };
+        auto releaseItems = []()
+        {
+            RunOnUIThread([]() { TestServices::WindowHelper->WindowContent = nullptr; });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        {
+            RoundedChromeResourceOverride rounded(true);
+            RuntimeEnabledFeatureOverride force(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceSelectionIndicatorVisualEnabled, true);
+            VERIFY_IS_NOT_NULL(selectedIndicator(xaml::CornerRadiusHelper::FromUniformRadius(1)));
+            releaseItems();
+
+            // DenySelectionIndicatorVisualEnabled wins over Force and over SelectionIndicatorVisualEnabled=True.
+            RuntimeEnabledFeatureOverride deny(RuntimeFeatureBehavior::RuntimeEnabledFeature::DenySelectionIndicatorVisualEnabled, true);
+            VERIFY_IS_NULL(selectedIndicator(xaml::CornerRadiusHelper::FromUniformRadius(1)));
+            releaseItems();
+        }
+
+        {
+            // Rounded chrome forced although the theme resource disables it: an all-zero indicator radius gets the default
+            // radius, an explicit one is kept.
+            RoundedChromeResourceOverride squared(false);
+            RuntimeEnabledFeatureOverride forceRounded(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceRoundedListViewBaseItemChrome, true);
+            RuntimeEnabledFeatureOverride forceIndicator(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceSelectionIndicatorVisualEnabled, true);
+            ClearChromeCaches();
+
+            double radius = -1;
+            {
+                auto indicator = selectedIndicator(xaml::CornerRadiusHelper::FromUniformRadius(0));
+                VERIFY_IS_NOT_NULL(indicator);
+                RunOnUIThread([&]() { radius = indicator ? indicator->CornerRadius.TopLeft : -1; });
+                LOG_OUTPUT(L"Indicator radius with an all-zero SelectionIndicatorCornerRadius: %.2f", radius);
+                VERIFY_IS_GREATER_THAN(radius, 0.0);
+            }
+            releaseItems();
+            {
+                auto indicator = selectedIndicator(xaml::CornerRadiusHelper::FromUniformRadius(1));
+                VERIFY_IS_NOT_NULL(indicator);
+                RunOnUIThread([&]() { radius = indicator ? indicator->CornerRadius.TopLeft : -1; });
+                VERIFY_ARE_EQUAL(1.0, radius);
+            }
+            releaseItems();
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::ChromeBordersSnapToWholePixelsAtFractionalScale()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+        RuntimeEnabledFeatureOverride indicator(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceSelectionIndicatorVisualEnabled, true);
+        const float scale = 1.5f;
+
+        // Multi-select check box of an unselected rounded ListView item: 20px square with a 1px border (1.5 physical pixels
+        // unrounded).
+        {
+            auto list = LoadList(L"ListView", L"SelectionMode='Multiple'", L"<Setter Property='Height' Value='60'/>", scale);
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]()
+            {
+                item = ItemAt(list, 0);
+                VERIFY_ARE_EQUAL(static_cast<double>(scale), list->XamlRoot->RasterizationScale);
+            });
+            if (!item)
+            {
+                return;
+            }
+            GoToState(item, L"MultiSelectEnabled");
+            RunOnUIThread([&]()
+            {
+                auto border = CheckBoxBorderOf(PresenterOf(item));
+                VERIFY_IS_NOT_NULL(border);
+                if (border)
+                {
+                    LOG_OUTPUT(L"Check box: border %.3f, height %.3f, margin %.3f", border->BorderThickness.Left, border->Height, border->Margin.Left);
+                    VERIFY_IS_GREATER_THAN(border->BorderThickness.Left, 0.0);
+                    VERIFY_IS_TRUE(IsSnapped(border->BorderThickness.Left, scale));
+                    VERIFY_IS_TRUE(IsSnapped(border->Height, scale));
+                    VERIFY_IS_TRUE(IsSnapped(border->Margin.Left, scale));
+                }
+            });
+        }
+
+        // Selection indicator of a selected ListView item: 3px wide (4.5 physical pixels unrounded).
+        {
+            auto list = LoadList(L"ListView", L"SelectionMode='Single'", L"<Setter Property='Height' Value='60'/>", scale);
+            if (!list)
+            {
+                return;
+            }
+            auto red = MakeSolid(255, 255, 0, 0);
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]()
+            {
+                item = ItemAt(list, 0);
+                auto presenter = PresenterOf(item);
+                if (presenter)
+                {
+                    presenter->SelectionIndicatorBrush = red;
+                    presenter->SelectionIndicatorPointerOverBrush = red;
+                    presenter->SelectionIndicatorPressedBrush = red;
+                }
+                safe_cast<xaml_controls::ListView^>(list)->SelectedIndex = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto border = item ? BorderWithBackground(PresenterOf(item), red) : nullptr;
+                VERIFY_IS_NOT_NULL(border);
+                if (border)
+                {
+                    LOG_OUTPUT(L"Indicator: width %.3f, margin %.3f", border->Width, border->Margin.Left);
+                    VERIFY_IS_LESS_THAN(std::abs(border->Width - 3.0), 1.0);
+                    VERIFY_IS_TRUE(IsSnapped(border->Width, scale));
+                    VERIFY_IS_TRUE(IsSnapped(border->Margin.Left, scale));
+                }
+            });
+        }
+
+        // Selected rounded GridView item with an opaque 1px SelectedBorderBrush: the nested inner border's -1px margin and
+        // both border thicknesses snap; an unselected item under the pointer gets a snapped 1px pointer-over border.
+        {
+            auto list = LoadList(L"GridView", L"SelectionMode='Multiple'", L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>", scale);
+            if (!list)
+            {
+                return;
+            }
+            auto outerBrush = MakeSolid(255, 200, 0, 0);
+            auto innerBrush = MakeSolid(255, 255, 255, 255);
+            auto pointerOverBrush = MakeSolid(255, 0, 160, 0);
+            xaml_primitives::SelectorItem^ selected = nullptr;
+            xaml_primitives::SelectorItem^ hovered = nullptr;
+            RunOnUIThread([&]()
+            {
+                selected = ItemAt(list, 0);
+                hovered = ItemAt(list, 1);
+                for (auto item : { selected, hovered })
+                {
+                    auto presenter = PresenterOf(item);
+                    if (presenter)
+                    {
+                        presenter->SelectedBorderBrush = outerBrush;
+                        presenter->SelectedInnerBorderBrush = innerBrush;
+                        presenter->PointerOverBorderBrush = pointerOverBrush;
+                        presenter->SelectedBorderThickness = xaml::ThicknessHelper::FromUniformLength(1);
+                    }
+                }
+                if (selected)
+                {
+                    selected->IsSelected = true;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            if (!selected || !hovered)
+            {
+                return;
+            }
+            RunOnUIThread([&]()
+            {
+                auto presenter = PresenterOf(selected);
+                auto outer = BorderWithBorderBrush(presenter, outerBrush);
+                auto inner = BorderWithBorderBrush(presenter, innerBrush);
+                VERIFY_IS_NOT_NULL(outer);
+                VERIFY_IS_NOT_NULL(inner);
+                if (outer && inner)
+                {
+                    LOG_OUTPUT(L"Outer border %.3f; inner border %.3f, margin %.3f", outer->BorderThickness.Left, inner->BorderThickness.Left, inner->Margin.Left);
+                    VERIFY_IS_TRUE(ControlHelper::AreSameObject(xaml_media::VisualTreeHelper::GetParent(inner), outer));
+                    VERIFY_IS_GREATER_THAN(outer->BorderThickness.Left, 0.0);
+                    VERIFY_IS_TRUE(IsSnapped(outer->BorderThickness.Left, scale));
+                    VERIFY_IS_TRUE(IsSnapped(inner->BorderThickness.Left, scale));
+                    VERIFY_IS_LESS_THAN(inner->Margin.Left, 0.0);
+                    VERIFY_IS_TRUE(IsSnapped(inner->Margin.Left, scale));
+                }
+            });
+
+            GoToState(hovered, L"PointerOver");
+            RunOnUIThread([&]()
+            {
+                auto outer = BorderWithBorderBrush(PresenterOf(hovered), pointerOverBrush);
+                VERIFY_IS_NOT_NULL(outer);
+                if (outer)
+                {
+                    LOG_OUTPUT(L"Pointer-over border %.3f", outer->BorderThickness.Left);
+                    VERIFY_IS_GREATER_THAN(outer->BorderThickness.Left, 0.0);
+                    VERIFY_IS_TRUE(IsSnapped(outer->BorderThickness.Left, scale));
+                }
+            });
+            GoToState(hovered, L"Normal");
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::OldStyleListViewItemSelectedPointerOverAndPressedBackgrounds()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride squared(false);
+
+        auto list = LoadList(L"ListView", L"SelectionMode='Single'", L"<Setter Property='Height' Value='60'/><Setter Property='Background' Value='White'/>");
+        if (!list)
+        {
+            return;
+        }
+        auto selected = MakeSolid(255, 255, 0, 0);
+        auto selectedPointerOver = MakeSolid(255, 0, 0, 255);
+        auto selectedPressed = MakeSolid(255, 0, 160, 0);
+        xaml_primitives::SelectorItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = ItemAt(list, 0);
+            auto presenter = PresenterOf(item);
+            if (presenter)
+            {
+                presenter->SelectedBackground = selected;
+                presenter->SelectedPointerOverBackground = selectedPointerOver;
+                presenter->SelectedPressedBackground = selectedPressed;
+                // Background changes animate through the transition; each check waits for it to finish.
+                presenter->BackgroundTransition = ref new xaml::BrushTransition();
+            }
+            safe_cast<xaml_controls::ListView^>(list)->SelectedIndex = 0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        if (!item)
+        {
+            return;
+        }
+
+        struct Step { const wchar_t* state; BYTE r; BYTE g; BYTE b; };
+        const Step steps[] = {
+            { L"Selected", 255, 0, 0 },
+            { L"PointerOverSelected", 0, 0, 255 },
+            { L"PressedSelected", 0, 160, 0 },
+            { L"Selected", 255, 0, 0 },
+        };
+        for (const auto& step : steps)
+        {
+            GoToState(item, step.state);
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            TestServices::WindowHelper->WaitForIdle();
+            auto capture = CaptureElement(item);
+            ::Windows::UI::Color color = {};
+            VERIFY_IS_TRUE(PixelAt(*capture, 0.9, 0.5, &color));
+            LOG_OUTPUT(L"%s pixel: %d %d %d %d", step.state, color.A, color.R, color.G, color.B);
+            VERIFY_IS_TRUE(IsCloseTo(color, step.r, step.g, step.b));
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::OldStyleGridViewItemFrameUsesStateBrushes()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride squared(false);
+
+        auto list = LoadList(L"GridView", L"SelectionMode='Single'", L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>");
+        if (!list)
+        {
+            return;
+        }
+        xaml_primitives::SelectorItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = ItemAt(list, 0);
+            auto presenter = PresenterOf(item);
+            if (presenter)
+            {
+                presenter->PointerOverBackground = Solid(255, 0, 0, 255);
+                presenter->PressedBackground = Solid(255, 0, 160, 0);
+                presenter->SelectedBackground = Solid(255, 255, 0, 0);
+                presenter->SelectedPointerOverBackground = Solid(255, 255, 0, 255);
+                presenter->SelectedPressedBackground = Solid(255, 0, 200, 200);
+            }
+        });
+        if (!item)
+        {
+            return;
+        }
+
+        struct Step { const wchar_t* state; BYTE r; BYTE g; BYTE b; };
+        auto verifyFrame = [&](const Step& step, const wchar_t* focus)
+        {
+            GoToState(item, step.state);
+            auto capture = CaptureElement(item);
+            const bool found = FrameContainsColor(*capture, step.r, step.g, step.b, 4);
+            LOG_OUTPUT(L"%s (%s): state color in the frame: %d", step.state, focus, found ? 1 : 0);
+            VERIFY_IS_TRUE(found);
+        };
+
+        // Unfocused: the chrome draws a frame in the state's brush over the content.
+        verifyFrame({ L"PointerOver", 0, 0, 255 }, L"unfocused");
+        verifyFrame({ L"Pressed", 0, 160, 0 }, L"unfocused");
+        GoToState(item, L"Normal");
+        {
+            auto capture = CaptureElement(item);
+            VERIFY_IS_FALSE(FrameContainsColor(*capture, 0, 0, 255, 4));
+            VERIFY_IS_FALSE(FrameContainsColor(*capture, 0, 160, 0, 4));
+        }
+
+        // Keyboard focused: the system focus visual takes over the frame (CustomizeFocusRectangle hands it the state brush)
+        // and is drawn by the focus manager outside the item's own content, so the chrome draws no frame of its own.
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(item->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+        auto verifyNoChromeFrame = [&](const Step& step)
+        {
+            GoToState(item, step.state);
+            auto capture = CaptureElement(item);
+            const bool found = FrameContainsColor(*capture, step.r, step.g, step.b, 4);
+            LOG_OUTPUT(L"%s (focused): state color in the item's own frame: %d", step.state, found ? 1 : 0);
+            VERIFY_IS_FALSE(found);
+        };
+        verifyNoChromeFrame({ L"PointerOver", 0, 0, 255 });
+        RunOnUIThread([&]() { item->IsSelected = true; });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyNoChromeFrame({ L"PointerOverSelected", 255, 0, 255 });
+        verifyNoChromeFrame({ L"PressedSelected", 0, 200, 200 });
+
+        // Once focus moves to another item, the chrome draws the state frame again.
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(ItemAt(list, 1)->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyFrame({ L"PointerOverSelected", 255, 0, 255 }, L"focus moved away");
+        GoToState(item, L"Selected");
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::DottedLineFocusVisualIsDrawnByItemChrome()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+        FocusVisualKindOverride dotted(xaml::FocusVisualKind::DottedLine);
+
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            const bool isGridView = std::wstring(type) == L"GridView";
+            auto list = LoadList(type, L"SelectionMode='Single'", L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>");
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]()
+            {
+                item = ItemAt(list, 0);
+                auto presenter = PresenterOf(item);
+                if (presenter)
+                {
+                    presenter->FocusBorderBrush = Solid(255, 255, 0, 0);
+                    presenter->FocusSecondaryBorderBrush = Solid(255, 0, 0, 255);
+                    presenter->PointerOverBorderBrush = Solid(255, 0, 160, 0);
+                    presenter->PointerOverBackground = Solid(255, 0, 160, 0);
+                }
+            });
+            if (!item)
+            {
+                return;
+            }
+
+            {
+                auto unfocused = CaptureElement(item);
+                VERIFY_IS_FALSE(FrameContainsColor(*unfocused, 255, 0, 0, 3));
+                VERIFY_IS_FALSE(FrameContainsColor(*unfocused, 0, 0, 255, 3));
+            }
+
+            // Keyboard focus: with dotted-line focus visuals the item chrome draws both focus brushes around the item.
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(item->Focus(xaml::FocusState::Keyboard)); });
+            TestServices::WindowHelper->WaitForIdle();
+            {
+                auto focused = CaptureElement(item);
+                const bool primary = FrameContainsColor(*focused, 255, 0, 0, 3);
+                const bool secondary = FrameContainsColor(*focused, 0, 0, 255, 3);
+                LOG_OUTPUT(L"%s focused: FocusBorderBrush %d, FocusSecondaryBorderBrush %d", type, primary ? 1 : 0, secondary ? 1 : 0);
+                VERIFY_IS_TRUE(primary);
+                VERIFY_IS_TRUE(secondary);
+            }
+
+            if (isGridView)
+            {
+                // A GridView (overlay) item under the pointer drops the secondary focus brush and keeps the primary one.
+                GoToState(item, L"PointerOver");
+                auto pointerOver = CaptureElement(item);
+                const bool primary = FrameContainsColor(*pointerOver, 255, 0, 0, 3);
+                const bool secondary = FrameContainsColor(*pointerOver, 0, 0, 255, 3);
+                LOG_OUTPUT(L"GridView focused + PointerOver: FocusBorderBrush %d, FocusSecondaryBorderBrush %d", primary ? 1 : 0, secondary ? 1 : 0);
+                VERIFY_IS_TRUE(primary);
+                VERIFY_IS_FALSE(secondary);
+                GoToState(item, L"Normal");
+            }
         }
     }
 

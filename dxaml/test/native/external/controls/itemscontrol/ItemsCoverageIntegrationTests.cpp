@@ -407,6 +407,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             auto peerA = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(groupA);
             VERIFY_IS_NOT_NULL(dynamic_cast<xaml_automation_peers::GroupItemAutomationPeer^>(peerA));
+            if (peerA)
+            {
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"GroupItem"), peerA->GetClassName());
+                VERIFY_ARE_EQUAL(xaml_automation_peers::AutomationControlType::Group, peerA->GetAutomationControlType());
+                ItemsCoverage::VerifyIidsAreQueryable(peerA);
+                ItemsCoverage::VerifyRuntimeClassAndFactory(peerA, L"Microsoft.UI.Xaml.Automation.Peers.GroupItemAutomationPeer");
+            }
             auto first = VerifyGroupChildren(peerA, groupA, { L"a0", L"a1" });
             auto second = VerifyGroupChildren(peerA, groupA, { L"a0", L"a1" });
             if (first && second)

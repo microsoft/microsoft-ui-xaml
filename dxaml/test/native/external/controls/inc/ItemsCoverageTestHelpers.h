@@ -92,9 +92,8 @@ namespace ItemsCoverage
     }
 
     // Must run on the UI thread. Every IID reported by IInspectable::GetIids must be queryable.
-    inline void VerifyIidsAreQueryable(Platform::Object^ object)
+    inline void VerifyIidsAreQueryable(IInspectable* inspectable)
     {
-        auto inspectable = reinterpret_cast<IInspectable*>(object);
         ULONG count = 0;
         IID* iids = nullptr;
         VERIFY_SUCCEEDED(inspectable->GetIids(&count, &iids));
@@ -105,6 +104,28 @@ namespace ItemsCoverage
             VERIFY_SUCCEEDED(inspectable->QueryInterface(iids[i], reinterpret_cast<void**>(queried.GetAddressOf())));
         }
         CoTaskMemFree(iids);
+    }
+
+    inline void VerifyIidsAreQueryable(Platform::Object^ object)
+    {
+        VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(object));
+    }
+
+    // Must run on the UI thread. The object reports the given runtime class name, and that class's activation factory
+    // answers QueryInterface for every IID it reports.
+    inline void VerifyRuntimeClassAndFactory(Platform::Object^ object, const wchar_t* runtimeClassName)
+    {
+        HSTRING name = nullptr;
+        VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(object)->GetRuntimeClassName(&name));
+        VERIFY_ARE_EQUAL(std::wstring(runtimeClassName), std::wstring(WindowsGetStringRawBuffer(name, nullptr)));
+        WindowsDeleteString(name);
+
+        Microsoft::WRL::ComPtr<IActivationFactory> factory;
+        VERIFY_SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(runtimeClassName).Get(), IID_PPV_ARGS(&factory)));
+        if (factory)
+        {
+            VerifyIidsAreQueryable(factory.Get());
+        }
     }
 
     // Must run on the UI thread. Name of the current state of a VisualStateGroup in the control's template, or "".

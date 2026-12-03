@@ -354,6 +354,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(xaml_automation_peers::AutomationControlType::ListItem, peer->GetAutomationControlType());
                 VERIFY_IS_TRUE(ControlHelper::AreSameObject(peer->Owner, container));
                 ItemsCoverage::VerifyIidsAreQueryable(peer);
+                ItemsCoverage::VerifyRuntimeClassAndFactory(peer, L"Microsoft.UI.Xaml.Automation.Peers.FlipViewItemAutomationPeer");
             }
 
             auto explicitPeer = ref new xaml_automation_peers::FlipViewItemAutomationPeer(container);

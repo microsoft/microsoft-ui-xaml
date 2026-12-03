@@ -752,4 +752,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ModernPanelGroupedInteractionIntegrationTests::HeaderHeightChangeWhileScrolledShiftsItemsByTheChange()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadFlat(100, L"Height='300'", L"<ItemsStackPanel ItemsUpdatingScrollMode='KeepItemsInView'/>", L"40",
+            L"    <ListView.Header><Border x:Name='header' Height='50' Background='Gray'/></ListView.Header>");
+        if (!scene.list)
+        {
+            return;
+        }
+        ScrollTo(scene.viewer, 0, 1050);
+
+        xaml::FrameworkElement^ header = nullptr;
+        int firstVisible = -1;
+        double itemTop = 0;
+        double offset = 0;
+        RunOnUIThread([&]()
+        {
+            header = safe_cast<xaml::FrameworkElement^>(scene.root->FindName(L"header"));
+            firstVisible = safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->FirstVisibleIndex;
+            auto container = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(firstVisible));
+            VERIFY_IS_NOT_NULL(container);
+            if (container)
+            {
+                itemTop = ItemsCoverage::Origin(container, scene.viewer).Y;
+            }
+            offset = scene.viewer->VerticalOffset;
+            LOG_OUTPUT(L"First visible index %d at %.1f, offset %.1f", firstVisible, itemTop, offset);
+            VERIFY_IS_GREATER_THAN(firstVisible, 10);
+        });
+        if (!header || firstVisible < 0)
+        {
+            return;
+        }
+
+        // The list header above the viewport grows: the header is part of the scrolled content, so the items in view move
+        // down by exactly the growth. Shrinking it back restores the original first visible item and position.
+        for (const double height : { 150.0, 50.0 })
+        {
+            RunOnUIThread([&]() { header->Height = height; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                const int after = safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->FirstVisibleIndex;
+                auto container = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(firstVisible));
+                VERIFY_IS_NOT_NULL(container);
+                const double top = container ? ItemsCoverage::Origin(container, scene.viewer).Y : -1000.0;
+                LOG_OUTPUT(L"Header %.0f: first visible index %d, item %d at %.1f, offset %.1f", height, after, firstVisible, top, scene.viewer->VerticalOffset);
+                VERIFY_IS_LESS_THAN(std::abs(top - (itemTop + height - 50.0)), 1.0);
+                if (height == 50.0)
+                {
+                    VERIFY_ARE_EQUAL(firstVisible, after);
+                    VERIFY_IS_LESS_THAN(std::abs(scene.viewer->VerticalOffset - offset), 1.0);
+                }
+                else
+                {
+                    VERIFY_IS_LESS_THAN(after, firstVisible);
+                }
+            });
+        }
+    }
+
 } } } } } }
