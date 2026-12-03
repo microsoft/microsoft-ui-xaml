@@ -447,8 +447,16 @@ _Check_return_ HRESULT CWindowChrome::OnTitleBarSizeChanged()
             {
                 return S_OK;
             }
-            
-            RECT dragBarRect = WindowHelpers::GetClientAreaLogicalRectForUIElement(userTitlebar);
+
+            // An element can report a non-zero size before it is in the live tree (e.g. a Rectangle with
+            // Width/Height set, passed to SetTitleBar in the Window constructor). It has no position in the
+            // window yet, so it has no drag region. SizeChanged will call back here once it is laid out.
+            RECT dragBarRect = {};
+            if (userTitlebar->IsActive())
+            {
+                dragBarRect = WindowHelpers::GetClientAreaLogicalRectForUIElement(userTitlebar);
+            }
+
             if (m_enabledDrag != m_enabledDragCached || !::EqualRect(&m_dragRegionCached, &dragBarRect))
             {
                 didRectChange = true;
@@ -480,6 +488,14 @@ HRESULT CWindowChrome::RefreshToolbarOffset()
 
         if (userTitlebar)
         {
+            // A title bar that isn't in the live tree yet has no XamlRoot or size, so clear any offset left
+            // by a previous title bar. SizeChanged calls back here after the new one is laid out.
+            if (!userTitlebar->IsActive())
+            {
+                IFC_RETURN(Diagnostics::DiagnosticsInterop::ClearToolbarOffset(xamlRoot.Get()));
+                return S_OK;
+            }
+
             IFC_RETURN(DirectUI::DXamlServices::TryGetPeer(userTitlebar, &peer));
             IFC_RETURN(peer.As(&titlebarPeer));
             // If the titlebar is active, update the toolbar offset to account for it
