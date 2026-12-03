@@ -429,8 +429,8 @@ def load_priority_policy() -> tuple[str, dict]:
         if (
             not re.fullmatch(r"[A-Z][A-Z_]{0,39}", impact) or impact in rules
             or not kinds <= {"BUG", "FEATURE", "OTHER"} or not kinds or not reason
-            or without not in {"P0", "P1", "P2", "None"}
-            or with_workaround not in {"P0", "P1", "P2", "None"}
+            or without not in {"P0", "P1", "P2", "P3", "P4", "None"}
+            or with_workaround not in {"P0", "P1", "P2", "P3", "P4", "None"}
         ):
             raise TriageError("Invalid or duplicate priority policy rule")
         rules[impact] = {"kinds": kinds, "priorities": (without, with_workaround)}
@@ -968,9 +968,12 @@ def project_priority_snapshot(client: GitHub, issue_id: str) -> dict:
     if len(priority) != 1:
         raise ProjectError("WinUI project must have one single-select Priority field")
     field = priority[0]
-    options = {name: [o["id"] for o in field["options"] if o["name"] == name] for name in ("P0", "P1", "P2")}
+    options = {
+        name: [o["id"] for o in field["options"] if o["name"] == name]
+        for name in ("P0", "P1", "P2", "P3", "P4")
+    }
     if any(len(ids) != 1 for ids in options.values()):
-        raise ProjectError("WinUI Priority must have exact P0, P1 and P2 options")
+        raise ProjectError("WinUI Priority must have exact P0, P1, P2, P3 and P4 options")
     items = []
     cursor = None
     for _ in range(10):

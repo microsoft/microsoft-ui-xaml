@@ -173,16 +173,16 @@ safe-outputs:
           type: choice
           options: [BUG, FEATURE, OTHER]
         impact:
-          description: Report-supported impact for deterministic WinUI project priority; select the highest applicable bucket, OTHER for unclear impact.
+          description: First policy row whose full impact and workflow conditions match; a symptom name alone is insufficient. OTHER for unclear impact.
           required: true
           type: choice
-          options: [CRASH, DATA_LOSS, SECURITY, PUBLIC_API_BREAK, REGRESSION, ADOPTION_BLOCKER, BROKEN_FUNCTIONALITY, NICE_TO_HAVE, OTHER]
+          options: [CRASH, DATA_LOSS, SECURITY, PUBLIC_API_BREAK, SEVERE_RELIABILITY, REGRESSION, ADOPTION_BLOCKER, SERIOUS_COMMON_PATH, BROKEN_FUNCTIONALITY, MATERIAL_FEATURE, NICE_TO_HAVE, NEEDS_VALIDATION, NON_PRODUCTION, OTHER]
         workaround:
           description: True only when the report or supplied follow-ups describe a possible workaround for this failure; no mentioned workaround means false.
           required: true
           type: boolean
         priority_reason:
-          description: Supporting report evidence for impact and any workaround, at most 400 plain-text characters; None for OTHER.
+          description: Report-grounded symptom, failing trigger, app workflow and remaining harm, or the specific validation gap; at most 400 plain-text characters. None for OTHER. Production reports and telemetry are not required.
           required: true
           type: string
         uwp_specific:
@@ -505,7 +505,7 @@ Call `publish_triage_summary` with:
   routing may use `None`.
 - `issue_kind`: BUG, FEATURE, or OTHER, assessed from the report's content.
 - `impact`, `workaround`, and `priority_reason`: the
-  evidence-based assessment above; the publisher, not the model, derives P0/P1/P2.
+  evidence-based assessment above; the publisher, not the model, derives P0/P1/P2/P3/P4.
 - `uwp_specific` and `uwp_reason`: the independent UWP-specific bug assessment.
 - `reproduction`: SUFFICIENT, INSUFFICIENT, or NOT_APPLICABLE.
 - `missing_information`: one request, at most 700 characters, or `None`.
