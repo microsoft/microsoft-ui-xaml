@@ -4,11 +4,11 @@
 #include "pch.h"
 #include "common.h"
 #include "TableView.h"
-#include "TableViewTextColumn.h"
 #include "TableViewRow.h"
 #include "TableViewAutomationPeer.h"
 #include "TableViewColumnHeaderAutomationPeer.h"
 #include "TableViewCellAutomationPeer.h"
+#include "TableViewCell.h"
 #include "TableViewAutomationHelpers.h"
 #include "TableViewToolTipHelpers.h"
 #include "ResourceAccessor.h"
@@ -22,7 +22,51 @@
 #include <tuple>
 #include <vector>
 
+TableViewCellAutomationPeer::CellOwner TableViewCellAutomationPeer::CellOwnerForPublicConstructor(winrt::FrameworkElement const& owner)
+{
+    auto const access = owner ? owner.try_as<ITableViewCellAutomationPeerAccess>() : nullptr;
+    if (!access)
+    {
+        throw winrt::hresult_invalid_argument();
+    }
+
+    winrt::IInspectable row{ nullptr };
+    winrt::IInspectable column{ nullptr };
+    TableViewCellAutomationPeer::CellOwner result;
+    winrt::check_hresult(access->GetCellOwner(
+        reinterpret_cast<::IInspectable**>(winrt::put_abi(row)),
+        reinterpret_cast<::IInspectable**>(winrt::put_abi(column)),
+        &result.ColumnIndex));
+    result.Row = row.try_as<winrt::TableViewRow>();
+    result.Column = column.try_as<winrt::TableViewColumn>();
+    if (!result.Row || !result.Column || result.ColumnIndex < 0)
+    {
+        throw winrt::hresult_invalid_argument();
+    }
+    // A row not yet owned by a TableView has no column set to check against.
+    if (auto const table = winrt::get_self<TableViewRow>(result.Row)->GetOwningTableView())
+    {
+        if (winrt::get_self<TableViewColumn>(result.Column)->GetOwningTableView() != table ||
+            static_cast<uint32_t>(result.ColumnIndex) >= table.Columns().Size())
+        {
+            throw winrt::hresult_invalid_argument();
+        }
+    }
+    return result;
+}
+
+TableViewCellAutomationPeer::TableViewCellAutomationPeer(winrt::FrameworkElement const& owner)
+    : TableViewCellAutomationPeer(owner, CellOwnerForPublicConstructor(owner))
+{
+}
+
+TableViewCellAutomationPeer::TableViewCellAutomationPeer(winrt::FrameworkElement const& owner, CellOwner const& cell)
+    : TableViewCellAutomationPeer(TrustedOwnerTag{}, owner, cell.Row, cell.Column, cell.ColumnIndex)
+{
+}
+
 TableViewCellAutomationPeer::TableViewCellAutomationPeer(
+    TrustedOwnerTag,
     winrt::FrameworkElement const& cell,
     winrt::TableViewRow const& row,
     winrt::TableViewColumn const& column,
@@ -66,17 +110,6 @@ winrt::IInspectable TableViewCellAutomationPeer::GetPatternCore(winrt::PatternIn
         return *this;
     }
 
-    // Offered only where SetValue can honour it: the cell must be editable and its column must
-    // produce a TextBox editor. Advertising it elsewhere tells assistive technology it can set a
-    // value, then fails after opening an edit.
-    if (patternInterface == winrt::PatternInterface::Value && SupportsValuePattern())
-    {
-        if (auto const row = m_row.get(); row && GetTrackedTableForRow(row))
-        {
-            return *this;
-        }
-    }
-
     if (patternInterface == winrt::PatternInterface::VirtualizedItem && IsVirtualized())
     {
         return *this;
@@ -109,7 +142,7 @@ hstring TableViewCellAutomationPeer::GetLocalizedControlTypeCore()
 }
 
 // UIA focusability is not Tab reachability: row-level cells still need SetFocus and
-// IsKeyboardFocusable to succeed when enabled and visible.
+// IsKeyboardFocusable to succeed when enabled, visible and actionable.
 bool TableViewCellAutomationPeer::IsKeyboardFocusableCore()
 {
     auto const cell = Owner().try_as<winrt::FrameworkElement>();
@@ -124,7 +157,7 @@ bool TableViewCellAutomationPeer::IsKeyboardFocusableCore()
     {
         return false;
     }
-    return !row || row.IsEnabled();
+    return !row || (row.IsEnabled() && winrt::get_self<TableViewRow>(row)->IsCellActionableInternal(cell));
 }
 
 void TableViewCellAutomationPeer::SetFocusCore()
@@ -139,16 +172,45 @@ void TableViewCellAutomationPeer::SetFocusCore()
 
     if (row && cell)
     {
-        // Drill the row in first, exactly as Right does: the cell is not focusable at all while the
-        // row is at row level, so a bare Focus() here would silently do nothing.
-        winrt::get_self<TableViewRow>(row)->SetCellLevelInternal(true);
-        if (cell.Focus(winrt::FocusState::Programmatic))
+        // Only an actionable cell takes focus; never leave the row armed with no focusable level.
+        auto const rowImpl = winrt::get_self<TableViewRow>(row);
+        const int32_t column = rowImpl->GetVisibleCellIndexInternal(cell);
+        if (column < 0 || !rowImpl->IsCellActionableInternal(cell))
         {
-            return;
+            throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
         }
+        // The exact cell or nothing: no fallback to the row, and a refused cell restores the level.
+        const bool wasCellLevel = rowImpl->IsCellLevelInternal();
+        rowImpl->SetCellLevelInternal(true);
+        if (!cell.Focus(winrt::FocusState::Programmatic) || cell.FocusState() == winrt::FocusState::Unfocused)
+        {
+            rowImpl->SetCellLevelInternal(wasCellLevel);
+            throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
+        }
+        return;
     }
 
     __super::SetFocusCore();
+}
+
+void TableViewCellAutomationPeer::ShowContextMenuCore()
+{
+    // Same tracking rule as SetFocusCore: a recycled cell must not raise a request for another item.
+    auto const row = m_row.get();
+    auto const cell = row && GetTrackedTableForRow(row) ? GetRealizedCellFromRow(row) : nullptr;
+    if (!cell)
+    {
+        ThrowElementNotAvailable();
+    }
+
+    if (cell == Owner())
+    {
+        __super::ShowContextMenuCore();
+    }
+    else if (auto const peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(cell))
+    {
+        peer.ShowContextMenu();
+    }
 }
 
 hstring TableViewCellAutomationPeer::GetNameCore()
@@ -162,27 +224,15 @@ hstring TableViewCellAutomationPeer::GetNameCore()
 
     UpdateNameItem(row && tableView
         ? row.DataContext() : nullptr);
-    if (m_editName)
-    {
-        return *m_editName;
-    }
     if (auto const cell = Owner().try_as<winrt::FrameworkElement>();
         GetCachedHasInteractiveCellContent(cell))
     {
-        auto const name = GetColumnHeaderText();
+        // The control names itself; naming the cell after it too would read that name twice.
+        auto const name = GetColumnHeaderText(tableView);
         m_lastName = name;
         return name;
     }
-    if (row)
-    {
-        if (auto const display = winrt::get_self<TableViewRow>(row)->GetDisplayElementForAutomation(Owner()))
-        {
-            auto const name = ReadDisplayName(display.try_as<winrt::FrameworkElement>());
-            m_lastName = name;
-            return name;
-        }
-    }
-    auto const name = ReadDisplayName();
+    auto const name = ReadDisplayName(tableView);
     m_lastName = name;
     return name;
 }
@@ -197,27 +247,11 @@ winrt::IVector<winrt::AutomationPeer> TableViewCellAutomationPeer::GetChildrenCo
     return __super::GetChildrenCore();
 }
 
-winrt::hstring TableViewCellAutomationPeer::ReadNameForEdit()
-{
-    auto const row = m_row.get();
-    auto const tableView = row ? GetTrackedTableForRow(row) : nullptr;
-    if (row && !tableView)
-    {
-        ThrowElementNotAvailable();
-    }
-
-    UpdateNameItem(row && tableView
-        ? row.DataContext() : nullptr);
-    auto const name = ReadDisplayName();
-    m_lastName = name;
-    return name;
-}
-
 void TableViewCellAutomationPeer::UpdateNameItem(winrt::IInspectable const& item)
 {
     if (!TableView::SameInspectableIdentity(m_nameItem.get(), item))
     {
-        ResetEditName();
+        ResetNameState();
         m_nameItem.set(item);
         m_item.Track(item);
         m_lastKnownRowIndex = -1;
@@ -226,181 +260,98 @@ void TableViewCellAutomationPeer::UpdateNameItem(winrt::IInspectable const& item
     }
 }
 
-void TableViewCellAutomationPeer::BeginEditName()
+void TableViewCellAutomationPeer::ResetNameState()
 {
-    ++m_nameGeneration;
-    m_nameLayoutUpdatedRevoker.revoke();
-    m_editName = m_lastName;
-}
-
-void TableViewCellAutomationPeer::ResetEditName()
-{
-    ++m_nameGeneration;
-    m_nameLayoutUpdatedRevoker.revoke();
-    m_editName.reset();
     m_lastName.reset();
     m_nameItem.set(nullptr);
 }
 
-void TableViewCellAutomationPeer::EndEditName()
+namespace
 {
-    m_nameLayoutUpdatedRevoker.revoke();
-    auto const generation = m_nameGeneration;
-    auto const weakThis = get_weak();
-    auto const cell = Owner().try_as<winrt::FrameworkElement>();
-    if (!cell)
+    // True when the cell shows nothing: only layout containers and empty text.
+    bool ShowsNoCellContent(winrt::DependencyObject const& element, uint32_t depth)
     {
-        m_editName.reset();
-        return;
-    }
-    auto cleanupOnFailure = wil::scope_exit([this]() noexcept
-    {
-        m_nameLayoutUpdatedRevoker.revoke();
-        m_editName.reset();
-    });
-
-    // Released by whichever of the three paths below resolves first. Owned by the backstop's
-    // lambda, so the subscription cannot outlive one frame.
-    auto const unloadRevoker = std::make_shared<winrt::FrameworkElement::Unloaded_revoker>();
-
-    // LayoutUpdated precedes the framework's automatic-property pass. Queue
-    // release from that event, leaving the held old Name intact for the pass.
-    m_nameLayoutUpdatedRevoker = cell.LayoutUpdated(winrt::auto_revoke,
-        [weakThis, generation](auto const&, auto const&)
+        auto const fe = element.try_as<winrt::FrameworkElement>();
+        if (!fe || fe.Visibility() != winrt::Visibility::Visible)
         {
-            if (auto const peer = weakThis.get(); peer && peer->m_nameGeneration == generation)
-            {
-                peer->m_nameLayoutUpdatedRevoker.revoke();
-                try
-                {
-                    peer->QueueFinalName(generation);
-                }
-                catch (...)
-                {
-                    peer->m_editName.reset();
-                    TVDiag::LogRetailF(L"[TableView] Optional post-layout name publication could not be queued.");
-                }
-            }
-        });
-
-    // An unloaded, collapsed, or hidden-column cell never sees another LayoutUpdated, so the pinned
-    // pre-edit name would otherwise be returned by GetNameCore forever.
-    *unloadRevoker = cell.Unloaded(winrt::auto_revoke,
-        [weakThis, generation](auto const&, auto const&)
+            return true;
+        }
+        if (auto const textBlock = fe.try_as<winrt::TextBlock>())
         {
-            if (auto const peer = weakThis.get(); peer && peer->m_nameGeneration == generation)
-            {
-                peer->m_nameLayoutUpdatedRevoker.revoke();
-                peer->m_editName.reset();
-                try
-                {
-                    peer->InvalidatePeer();
-                }
-                catch (...)
-                {
-                    TVDiag::LogRetailF(L"[TableView] Optional cell-name invalidation on unload failed.");
-                }
-            }
-        });
-
-    cell.InvalidateMeasure();
-
-    // Backstop: LayoutUpdated is not guaranteed to run for this cell at all. An armed layout
-    // revoker at end of frame means it did not, so release rather than stay pinned.
-    auto const queue = DispatcherQueue();
-    if (!queue || !queue.TryEnqueue(winrt::DispatcherQueuePriority::Low,
-        [weakThis, generation, unloadRevoker]()
+            return textBlock.Text().empty();
+        }
+        if (auto const textBox = fe.try_as<winrt::TextBox>())
         {
-            unloadRevoker->revoke();
-            if (auto const peer = weakThis.get();
-                peer && peer->m_nameGeneration == generation && peer->m_nameLayoutUpdatedRevoker)
-            {
-                peer->m_nameLayoutUpdatedRevoker.revoke();
-                peer->m_editName.reset();
-                try
-                {
-                    peer->InvalidatePeer();
-                }
-                catch (...)
-                {
-                    TVDiag::LogRetailF(L"[TableView] Optional cell-name backstop invalidation failed.");
-                }
-            }
-        }))
-    {
-        // Without the backstop the one-frame bound cannot be honoured, so do not pin at all.
-        TVDiag::LogRetailF(L"[TableView] Optional cell-name release backstop could not be queued.");
-        return;
-    }
-
-    cleanupOnFailure.release();
-}
-
-void TableViewCellAutomationPeer::QueueFinalName(uint64_t generation)
-{
-    auto const weakThis = get_weak();
-    auto const queue = DispatcherQueue();
-    if (queue && queue.TryEnqueue(winrt::DispatcherQueuePriority::Low, [weakThis, generation]()
-    {
-        if (auto const peer = weakThis.get(); peer && peer->m_nameGeneration == generation)
+            return textBox.Text().empty();
+        }
+        if (depth == 0 || !(fe.try_as<winrt::Panel>() || fe.try_as<winrt::Border>() || fe.try_as<winrt::ContentPresenter>()))
         {
-            try
+            return false;
+        }
+        const auto count = winrt::VisualTreeHelper::GetChildrenCount(fe);
+        for (int32_t i = 0; i < count; ++i)
+        {
+            if (!ShowsNoCellContent(winrt::VisualTreeHelper::GetChild(fe, i), depth - 1))
             {
-                auto const row = peer->m_row.get();
-                auto const cell = peer->Owner();
-                if (!row || !winrt::get_self<TableViewRow>(row)->GetOwningTableView() ||
-                    !TableView::SameInspectableIdentity(row.DataContext(), peer->m_nameItem.get()) ||
-                    winrt::VisualTreeHelper::GetParent(cell).try_as<winrt::Panel>() !=
-                        winrt::get_self<TableViewRow>(row)->GetCellsHostPanelInternal())
-                {
-                    peer->ResetEditName();
-                    return;
-                }
-                peer->m_editName.reset();
-                peer->InvalidatePeer();
-            }
-            catch (...)
-            {
-                TVDiag::LogRetailF(L"[TableView] Optional final cell-name invalidation failed.");
+                return false;
             }
         }
-    }))
-    {
-        return;
+        return true;
     }
-    m_editName.reset();
-    TVDiag::LogRetailF(L"[TableView] Optional final cell-name invalidation could not be queued.");
 }
 
-winrt::hstring TableViewCellAutomationPeer::ReadDisplayName(winrt::FrameworkElement const& display)
+winrt::hstring TableViewCellAutomationPeer::ReadDisplayName(winrt::TableView const& table, winrt::FrameworkElement const& display)
 {
-    const auto headerText = GetColumnHeaderText();
     uint32_t remaining = 32;
-    const auto valueText = display
+    auto valueText = display
         ? GetCellContentName(display, true, 8, remaining)
         : GetCellDisplayText(Owner().try_as<winrt::FrameworkElement>());
 
-    if (headerText.empty())
+    // Borrowing the header would read an empty cell like one whose value is the header text.
+    if (valueText.empty())
+    {
+        // An unnamed visual (a ProgressBar, say) is not blank; name it by its column instead.
+        auto const content = display ? display : GetCellContentElement(Owner().try_as<winrt::FrameworkElement>());
+        if (content && !ShowsNoCellContent(content, 8))
+        {
+            return GetColumnHeaderText(table);
+        }
+        valueText = LocalizedOrFallbackForTableViewAutomation(SR_TableViewCellBlankName, L"blank");
+    }
+
+    // A reachable header item already gives the column context.
+    if (IsColumnHeaderReachable(table))
     {
         return valueText;
     }
-    if (valueText.empty())
+
+    const auto headerText = GetColumnHeaderText(table);
+    if (headerText.empty())
     {
-        return headerText;
+        return valueText;
     }
 
     return FormatLocalizedOrFallback(SR_TableViewCellNameFormat, L"%1!s!, %2!s!", headerText.c_str(), valueText.c_str(), L", ");
 }
 
-winrt::hstring TableViewCellAutomationPeer::GetColumnHeaderText()
+winrt::hstring TableViewCellAutomationPeer::GetColumnHeaderText(winrt::TableView const& table)
 {
-    // Non-string headers have no simple textual prefix, so let the value stand alone.
-    if (auto const headerString = TryGetColumnHeaderString(m_column.get()))
-    {
-        return *headerString;
-    }
+    return ResolveColumnAccessibleName(table, m_column.get());
+}
 
-    return {};
+bool TableViewCellAutomationPeer::IsColumnHeaderReachable(winrt::TableView const& table)
+{
+    auto const column = m_column.get();
+    return table && IsVisibleColumn(column) &&
+        winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == table &&
+        winrt::get_self<TableView>(table)->AreColumnHeadersShownInternal();
+}
+
+std::optional<winrt::hstring> TableViewCellAutomationPeer::TakeLastNameInternal()
+{
+    auto lastName = std::move(m_lastName);
+    m_lastName.reset();
+    return lastName;
 }
 
 winrt::hstring TableViewCellAutomationPeer::GetCellValueText()
@@ -412,7 +363,7 @@ winrt::hstring TableViewCellAutomationPeer::GetCellValueText()
     }
 
     auto const content = GetCellContentElement(Owner().try_as<winrt::FrameworkElement>());
-    // ValuePattern describes editable text, not the accessibility label naming that text.
+    // The text the cell displays, not the accessibility label naming that text.
     if (auto const text = content.try_as<winrt::TextBlock>())
     {
         return text.Text();
@@ -479,7 +430,7 @@ winrt::IInspectable TableViewCellAutomationPeer::GetCurrentAutomationContentItem
 
     if (auto const tableView = winrt::get_self<TableViewRow>(row)->GetOwningTableView())
     {
-        return winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext());
+        return winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
     }
 
     return row.DataContext();
@@ -603,7 +554,7 @@ void TableViewCellAutomationPeer::ResetAutomationContentViewCache() noexcept
 {
     m_hasInteractiveAutomationContent.reset();
     m_automationContent = nullptr;
-    m_automationContentItem.Track(nullptr);
+    m_automationContentItem.Reset();
     m_automationContentPropertyChangedRevokers.clear();
 }
 
@@ -639,42 +590,49 @@ int32_t TableViewCellAutomationPeer::GetRowIndex()
 {
     if (auto const row = m_row.get())
     {
-        if (auto const tableView = GetTrackedTableForRow(row))
-        {
-            m_lastOwningTable = winrt::make_weak(tableView);
+        return GetRowIndex(row, GetTrackedTableForRow(row));
+    }
 
-            // Use the row peer's coordinate basis and avoid a visual-tree walk per realized cell.
-            if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
+    return -1;
+}
+
+int32_t TableViewCellAutomationPeer::GetRowIndex(winrt::TableViewRow const& row, winrt::TableView const& tableView)
+{
+    if (tableView)
+    {
+        m_lastOwningTable = winrt::make_weak(tableView);
+
+        // Use the row peer's coordinate basis and avoid a visual-tree walk per realized cell.
+        if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
+        {
+            if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
             {
-                if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
-                {
-                    m_lastKnownRowIndex = rowIndex;
-                    return rowIndex;
-                }
+                m_lastKnownRowIndex = rowIndex;
+                return rowIndex;
             }
         }
+    }
 
-        // TableView exposes no public row-index API, so fall back to the hosting ItemsRepeater for
-        // a row whose owner is not resolvable yet.
-        auto const rowItem = row.DataContext();
-        if (!m_item.SameIdentityAs(rowItem))
-        {
-            return -1;
-        }
+    // TableView exposes no public row-index API, so fall back to the hosting ItemsRepeater for
+    // a row whose owner is not resolvable yet.
+    auto const rowItem = row.DataContext();
+    if (!m_item.SameIdentityAs(rowItem))
+    {
+        return -1;
+    }
 
-        winrt::DependencyObject parent = winrt::VisualTreeHelper::GetParent(row);
-        while (parent)
+    winrt::DependencyObject parent = winrt::VisualTreeHelper::GetParent(row);
+    while (parent)
+    {
+        if (auto repeater = parent.try_as<winrt::ItemsRepeater>())
         {
-            if (auto repeater = parent.try_as<winrt::ItemsRepeater>())
+            if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
             {
-                if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
-                {
-                    m_lastKnownRowIndex = rowIndex;
-                    return rowIndex;
-                }
+                m_lastKnownRowIndex = rowIndex;
+                return rowIndex;
             }
-            parent = winrt::VisualTreeHelper::GetParent(parent);
         }
+        parent = winrt::VisualTreeHelper::GetParent(parent);
     }
 
     return -1;
@@ -759,7 +717,9 @@ void TableViewCellAutomationPeer::RealizeCore()
 
     if (auto const row = element.try_as<winrt::TableViewRow>())
     {
-        if (!IsTrackedRow(row, tableView))
+        // The peer is bound to its own cell element; if the repeater realized the item into another
+        // row, this provider cannot describe it, so fail rather than report a realized element.
+        if (!IsTrackedRow(row, tableView) || row != m_row.get() || !IsOwnerCurrentCellOfRow(row))
         {
             ThrowElementNotAvailable();
         }
@@ -820,7 +780,7 @@ int32_t TableViewCellAutomationPeer::GetTrackedItemIndex(winrt::TableView const&
     const int32_t count = view.Count();
     if (m_lastKnownRowIndex >= 0 && m_lastKnownRowIndex < count)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(m_lastKnownRowIndex));
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(m_lastKnownRowIndex));
             m_item.SameIdentityAs(candidate))
         {
             return m_lastKnownRowIndex;
@@ -830,7 +790,7 @@ int32_t TableViewCellAutomationPeer::GetTrackedItemIndex(winrt::TableView const&
     int32_t occurrence = 0;
     for (int32_t index = 0; index < count; ++index)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(index));
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(index));
             m_item.SameIdentityAs(candidate))
         {
             if (m_trackedItemOccurrence < 0 || occurrence == m_trackedItemOccurrence)
@@ -865,7 +825,7 @@ int32_t TableViewCellAutomationPeer::GetItemOccurrenceAtIndex(
     int32_t occurrence = 0;
     for (int32_t index = 0; index <= targetIndex; ++index)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(index));
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(index));
             candidate && TableView::SameInspectableIdentity(candidate, item))
         {
             if (index == targetIndex)
@@ -886,7 +846,7 @@ bool TableViewCellAutomationPeer::IsTrackedRow(winrt::TableViewRow const& row, w
         return false;
     }
 
-    auto const rowItem = winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext());
+    auto const rowItem = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
     if (!rowItem)
     {
         return false;
@@ -924,7 +884,7 @@ void TableViewCellAutomationPeer::TrackRowItem(winrt::TableViewRow const& row, w
 {
     if (row && tableView)
     {
-        if (auto const item = winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext()))
+        if (auto const item = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext()))
         {
             auto const previousOccurrence = m_trackedItemOccurrence;
             auto const sameItem = m_item.SameIdentityAs(item);
@@ -945,11 +905,6 @@ void TableViewCellAutomationPeer::TrackRowItem(winrt::TableViewRow const& row, w
             m_trackedItemOccurrence = trackedItemOccurrence;
         }
     }
-}
-
-[[noreturn]] void TableViewCellAutomationPeer::ThrowElementNotAvailable()
-{
-    throw winrt::hresult_error(UIA_E_ELEMENTNOTAVAILABLE);
 }
 
 winrt::UIElement TableViewCellAutomationPeer::GetRealizedCellFromRow(winrt::TableViewRow const& row)
@@ -988,50 +943,93 @@ winrt::UIElement TableViewCellAutomationPeer::GetRealizedCellFromRow(winrt::Tabl
 
 int32_t TableViewCellAutomationPeer::Row()
 {
+    auto const row = m_row.get();
+    auto const tableView = row ? GetTrackedTableForRow(row) : nullptr;
+    if (!tableView || !IsOwnerCurrentCellOfRow(row))
+    {
+        ThrowElementNotAvailable();
+    }
+
+    if (const auto rowIndex = GetRowIndex(row, tableView); rowIndex >= 0)
+    {
+        return rowIndex;
+    }
+
+    // Between recycle and re-prepare a live row has no repeater index; only an item that has left
+    // the source makes this provider stale.
+    if (const auto itemIndex = GetTrackedItemIndex(tableView); itemIndex >= 0)
+    {
+        return itemIndex;
+    }
+    ThrowElementNotAvailable();
+}
+
+int32_t TableViewCellAutomationPeer::GetRowIndexInternal()
+{
     return GetRowIndex();
 }
 
 int32_t TableViewCellAutomationPeer::Column()
 {
-    // Computed live, mirroring Row(): a cached index goes stale as soon as a column is hidden or
-    // shown underneath a client holding this provider.
-    if (auto const row = m_row.get())
+    auto const row = m_row.get();
+    if (!row || !GetTrackedTableForRow(row) || !IsOwnerCurrentCellOfRow(row))
     {
-        if (!GetTrackedTableForRow(row))
-        {
-            ThrowElementNotAvailable();
-        }
-
-        if (auto const rowImpl = winrt::get_self<TableViewRow>(row))
-        {
-            if (auto const cellsHost = rowImpl->GetCellsHostPanelInternal())
-            {
-                auto const cell = Owner().try_as<winrt::UIElement>();
-                auto const cellChildren = cellsHost.Children();
-                const auto count = cellChildren.Size();
-                int32_t visibleColumnIndex = 0;
-
-                // Same walk and predicate as TableViewAutomationPeer::VisibleColumnToChildIndex and
-                // the row peer's GetChildrenCore, so all three agree on the coordinate.
-                for (uint32_t i = 0; i < count; ++i)
-                {
-                    auto const child = cellChildren.GetAt(i).try_as<winrt::UIElement>();
-                    if (!child || !IsVisibleColumn(rowImpl->GetCellOwningColumn(child)))
-                    {
-                        continue;
-                    }
-
-                    if (child == cell)
-                    {
-                        return visibleColumnIndex;
-                    }
-                    ++visibleColumnIndex;
-                }
-            }
-        }
+        ThrowElementNotAvailable();
     }
 
+    // Computed live, mirroring Row(): a cached index goes stale as soon as a column is hidden or
+    // shown underneath a client holding this provider.
+    auto const rowImpl = winrt::get_self<TableViewRow>(row);
+    if (auto const cellsHost = rowImpl->GetCellsHostPanelInternal())
+    {
+        auto const cell = Owner().try_as<winrt::UIElement>();
+        auto const cellChildren = cellsHost.Children();
+        const auto count = cellChildren.Size();
+        int32_t visibleColumnIndex = 0;
+
+        // Same walk and predicate as TableViewAutomationPeer::VisibleColumnToChildIndex and
+        // the row peer's GetChildrenCore, so all three agree on the coordinate.
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            auto const child = cellChildren.GetAt(i).try_as<winrt::UIElement>();
+            if (!child || !IsVisibleColumn(rowImpl->GetCellOwningColumn(child)))
+            {
+                continue;
+            }
+
+            if (child == cell)
+            {
+                return visibleColumnIndex;
+            }
+            ++visibleColumnIndex;
+        }
+
+        // Still hosted, but its column is collapsed: the cell has no visible-column coordinate.
+        ThrowElementNotAvailable();
+    }
+
+    if (m_columnIndex < 0)
+    {
+        ThrowElementNotAvailable();
+    }
     return m_columnIndex;
+}
+
+// A same-row rebuild (column reorder or removal, CellTemplate change) replaces the cells while the
+// row and its item stay live, so a tracked row alone does not prove this cell is current.
+bool TableViewCellAutomationPeer::IsOwnerCurrentCellOfRow(winrt::TableViewRow const& row)
+{
+    auto const rowImpl = winrt::get_self<TableViewRow>(row);
+    auto const cellsHost = rowImpl->GetCellsHostPanelInternal();
+    if (!cellsHost)
+    {
+        return true;
+    }
+
+    auto const cell = Owner().try_as<winrt::UIElement>();
+    return cell &&
+        winrt::VisualTreeHelper::GetParent(cell).try_as<winrt::Panel>() == cellsHost &&
+        rowImpl->GetCellOwningColumn(cell) == m_column.get();
 }
 
 int32_t TableViewCellAutomationPeer::RowSpan()
@@ -1077,7 +1075,8 @@ winrt::com_array<winrt::IRawElementProviderSimple> TableViewCellAutomationPeer::
     {
         if (auto const row = m_row.get())
         {
-            if (auto const owner = GetTrackedTableForRow(row))
+            // Hidden headers are named into the cell instead, so reporting them would repeat the header.
+            if (auto const owner = GetTrackedTableForRow(row); owner && IsColumnHeaderReachable(owner))
             {
                 // Resolve the visual's peer even when the app supplies a custom table peer.
                 auto const headerPeer = GetRealizedColumnHeaderPeer(owner, column);
@@ -1096,98 +1095,4 @@ winrt::com_array<winrt::IRawElementProviderSimple> TableViewCellAutomationPeer::
     }
 
     return winrt::com_array(headers);
-}
-
-// ----- IValueProvider -----
-
-winrt::hstring TableViewCellAutomationPeer::Value()
-{
-    return GetCellValueText();
-}
-
-bool TableViewCellAutomationPeer::IsReadOnly()
-{
-    return !SupportsValuePattern();
-}
-
-void TableViewCellAutomationPeer::SetValue(winrt::hstring const& value)
-{
-    if (IsReadOnly())
-    {
-        throw winrt::hresult_error(E_NOTIMPL, L"This cell is read-only.");
-    }
-
-    auto const row = m_row.get();
-    auto const column = m_column.get();
-    if (!row || !column || !GetTrackedTableForRow(row))
-    {
-        throw winrt::hresult_error(E_FAIL, L"The cell is no longer realized.");
-    }
-
-    auto const owner = winrt::get_self<TableViewColumn>(column)->GetOwningTableView();
-    if (!owner)
-    {
-        throw winrt::hresult_error(E_FAIL, L"The cell has no owning TableView.");
-    }
-
-    auto const item = GetTrackedItem();
-    if (!item)
-    {
-        ThrowElementNotAvailable();
-    }
-    auto ownerImpl = winrt::get_self<TableView>(owner);
-
-    // Drive the real edit lifecycle rather than writing the source directly, so a BeginningEdit
-    // handler can still veto and CellEditEnding/validation still run - a programmatic set must not
-    // be able to do what a user cannot.
-    if (!ownerImpl->BeginEdit(item, column))
-    {
-        throw winrt::hresult_error(E_FAIL, L"The cell could not be opened for editing.");
-    }
-
-    bool wrote = false;
-    if (auto const editingElement = ownerImpl->CurrentEditingElement())
-    {
-        if (auto const textBox = editingElement.try_as<winrt::TextBox>())
-        {
-            textBox.Text(value);
-            wrote = true;
-        }
-    }
-
-    if (!wrote)
-    {
-        // Nothing we can type into - do not leave the editor open.
-        ownerImpl->CancelEdit();
-        throw winrt::hresult_error(E_NOTIMPL, L"This cell's editor does not support setting a text value.");
-    }
-
-    if (!ownerImpl->CommitEdit())
-    {
-        // Vetoed, rejected by validation, or waiting on a deferral; the edit stays open and the
-        // caller must not be told the value was applied.
-        throw winrt::hresult_error(E_FAIL, L"The value was not accepted.");
-    }
-}
-
-bool TableViewCellAutomationPeer::SupportsValuePattern()
-{
-    auto const column = m_column.get();
-    if (!column || column.IsReadOnly())
-    {
-        return false;
-    }
-
-    auto const owner = winrt::get_self<TableViewColumn>(column)->GetOwningTableView();
-    if (!owner || owner.IsReadOnly())
-    {
-        return false;
-    }
-
-    // SetValue writes text, so the column must produce a TextBox. A text column no longer implies
-    // one: CellEditingTemplate lives on the base column now, so an app can replace any column's
-    // editor with an arbitrary template. Advertising the pattern then tells assistive technology it
-    // can set a value, and the attempt fails only after an edit has been opened on screen.
-    auto const textColumn = column.try_as<winrt::TableViewTextColumn>();
-    return textColumn != nullptr && column.CellEditingTemplate() == nullptr;
 }

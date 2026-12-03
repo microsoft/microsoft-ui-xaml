@@ -13,14 +13,15 @@ using TableView = Microsoft.UI.Xaml.Controls.Tabular.TableView;
 using TableViewColumn = Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn;
 using TableViewRow = Microsoft.UI.Xaml.Controls.Tabular.TableViewRow;
 using TableViewSortDirection = Microsoft.UI.Xaml.Controls.Tabular.SortDirection;
-using TableViewTextColumn = Microsoft.UI.Xaml.Controls.Tabular.TableViewTextColumn;
 
 namespace TableViewSampleApp.Helpers;
 
 public static class SampleShaping
 {
-    /// <summary>Bucket label used for a null or blank group key.</summary>
+    // <snippet Groups>
+    // Bucket label for a null or blank group key.
     public const string NoneKey = "(none)";
+    // </snippet>
 
     /// <summary>The <c>Tag</c> of the selected <see cref="ComboBoxItem"/>, or <paramref name="fallback"/>.</summary>
     public static string SelectedTag(ComboBox? comboBox, string fallback) =>
@@ -30,13 +31,12 @@ public static class SampleShaping
     public static string Label(ComboBox? comboBox) =>
         comboBox?.SelectedItem is ComboBoxItem item ? item.Content?.ToString() ?? string.Empty : string.Empty;
 
-    /// <summary>
-    /// GroupBy identity selector. It receives the GROUP KEY produced by the key selector (never
-    /// the row) and must not return an empty string: TableViewSource fails fast on an empty
-    /// identity. Pass it as the second GroupBy argument.
-    /// </summary>
+    // <snippet Groups>
+    // GroupBy identity selector: it receives the group key (never the row) and must not return an
+    // empty string, because TableViewSource fails fast on an empty identity.
     public static string GroupIdentity(object? groupKey) =>
         groupKey?.ToString() is { Length: > 0 } s ? s : NoneKey;
+    // </snippet>
 
     /// <summary>
     /// GroupBy key selector body for <see cref="Person"/>. <paramref name="key"/> is the
@@ -187,11 +187,14 @@ public static class SampleShaping
     public static TableViewColumn? ActiveSortColumn(TableView? table) =>
         table?.Columns.FirstOrDefault(c => c.SortDirection != TableViewSortDirection.None);
 
-    /// <summary>The sort key path of a column: SortMemberPath when set; otherwise a text column's Binding path.</summary>
+    /// <summary>
+    /// The sort key path of a column, by the control's rule: its SortMemberPath, else its
+    /// DisplayMemberBinding's Path when that binding reads the row item; null when neither applies.
+    /// </summary>
     public static string? SortPathOf(TableViewColumn column) =>
-        column.SortMemberPath is { Length: > 0 } path
-            ? path
-            : (column as TableViewTextColumn)?.Binding?.Path?.Path;
+        column.SortMemberPath is { Length: > 0 } path ? path
+        : column.DisplayMemberBinding is { Source: null, RelativeSource: null, ElementName: null or "", Path.Path: { Length: > 0 } bindingPath } ? bindingPath
+        : null;
 
     // Approximates the table's row order for the readouts only: TableView v1 does not expose its
     // projection. A sort declared before GroupBy orders the groups; one declared after sorts within them.

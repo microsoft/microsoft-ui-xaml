@@ -70,7 +70,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(VerifyCanReplaceGenericXaml)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies that resources are loaded from replacement generic.xaml")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")    // DCPP: Test ResourceLoadingIntegrationTests hitting targettype assert
         END_TEST_METHOD()
 
@@ -82,8 +82,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(VerifyIncompleteGenericXamlReplacement)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies that resources are missing when replacement is incomplete")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")    // DCPP: Test ResourceLoadingIntegrationTests hitting targettype assert
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EmbeddedDataUsesReadOnlyPriMapping)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that MRT memory buffers expose embedded bytes directly from a read-only PRI mapping")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomResourceTypedValuesRoundTripThroughObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies that Int64, UInt64, Matrix and Matrix3D values provided by a CustomXamlResourceLoader are converted by XAML and read back from an Object-typed property")
         END_TEST_METHOD()
     private:
     };

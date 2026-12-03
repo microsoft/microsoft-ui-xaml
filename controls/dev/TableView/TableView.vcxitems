@@ -17,21 +17,24 @@
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableView.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewColumn.properties.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewTextColumn.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewTemplateColumn.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewRow.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewCellsPanel.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\TableViewGroupHeader.properties.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableView.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTelemetry.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTip.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTipTests.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTipTypes.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewContextMenu.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewColumn.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTextColumn.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTemplateColumn.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewRow.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewCellsPanel.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewRowAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewColumnHeaderAutomationPeer.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewHeaderCell.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewColumnHeader.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewCell.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewCellAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewGroupHeader.h" />
@@ -44,28 +47,36 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewGroupHeaderToggleRequestedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewGroupingHelpers.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewGroupInfo.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewBeginningEditEventArgs.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewCellEditEndingEventArgs.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewFocusHelpers.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewFallbackMetrics.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewToolTipHelpers.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewSortingEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TableViewSortedEventArgs.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewColumnReorderedEventArgs.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TableViewTestHooks.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableView.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewColumn.properties.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewTextColumn.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewTemplateColumn.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewRow.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewCellsPanel.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewGroupHeader.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewSource.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewRowTemplateSelector.properties.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TableViewTestHooks.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableViewTelemetry.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableViewTip.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Tip.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Telemetry.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_ContextMenu.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Columns.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_ColumnReorder.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableViewTestHooks.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Keyboard.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Layout.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewColumn.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)TableViewTextColumn.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewTemplateColumn.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewRow.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewCellsPanel.cpp" />
@@ -74,13 +85,13 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewColumnHeaderAutomationPeer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewCellAutomationPeer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewGroupHeader.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableViewColumnHeader.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewGroupHeaderAutomationPeer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewGroupInfo.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewRowInfo.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RowMetadataProvider.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewSource.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Editing.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_EditingInput.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TableView_CurrentCell.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Grouping.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableView_Sort.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TableViewRowTemplateSelector.cpp" />
@@ -102,6 +113,7 @@
   </ItemGroup>
   <ItemGroup>
     <Midl Include="$(MSBuildThisFileDirectory)TableViewSource.idl" />
+    <Midl Include="$(MSBuildThisFileDirectory)TableViewTestHooks.idl" />
     <Midl Include="$(MSBuildThisFileDirectory)TableView.idl" />
   </ItemGroup>
 </Project>

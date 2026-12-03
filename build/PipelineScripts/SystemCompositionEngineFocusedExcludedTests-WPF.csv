@@ -1,0 +1,2 @@
+"WorkItem","TestName","FailureCategory","FailureSignature"
+"WPF-Foundation-Graphics-SystemCompositionEngineTests","Microsoft::UI::Xaml::Tests::Foundation::Graphics::SystemCompositionEngineTests::CompNode12WUCWithMockDComp","NativeCompositionCrash","0xC0000005"

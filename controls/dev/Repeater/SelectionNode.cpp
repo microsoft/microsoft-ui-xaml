@@ -170,17 +170,21 @@ int SelectionNode::SelectedCount()
 
 bool SelectionNode::IsSelected(int index)
 {
-    bool isSelected = false;
-    for (auto& range : m_selected)
-    {
-        if (range.Contains(index))
+    const auto range = std::upper_bound(
+        m_selected.begin(),
+        m_selected.end(),
+        index,
+        [](int value, const IndexRange& candidate)
         {
-            isSelected = true;
-            break;
-        }
+            return value < candidate.Begin();
+        });
+
+    if (range == m_selected.begin())
+    {
+        return false;
     }
 
-    return isSelected;
+    return std::prev(range)->Contains(index);
 }
 
 // True  -> Selected
@@ -249,25 +253,20 @@ void SelectionNode::SelectedIndex(int value)
     }
 }
 
-std::vector<int> SelectionNode::SelectedIndices()
+const std::vector<int>& SelectionNode::SelectedIndices()
 {
     if (!m_selectedIndicesCacheIsValid)
     {
         m_selectedIndicesCacheIsValid = true;
-        for (auto& range : m_selected)
+        m_selectedIndicesCached.reserve(m_selectedCount);
+        for (const auto& range : m_selected)
         {
-            for (int index = range.Begin(); index <= range.End(); index++)
+            const int64_t rangeEnd = range.End();
+            for (int64_t index = range.Begin(); index <= rangeEnd; index++)
             {
-                // Avoid duplicates
-                if (std::find(m_selectedIndicesCached.begin(), m_selectedIndicesCached.end(), index) == m_selectedIndicesCached.end())
-                {
-                    m_selectedIndicesCached.emplace_back(index);
-                }
+                m_selectedIndicesCached.emplace_back(static_cast<int>(index));
             }
         }
-
-        // Sort the list for easy consumption
-        std::sort(m_selectedIndicesCached.begin(), m_selectedIndicesCached.end());
     }
 
     return m_selectedIndicesCached;
@@ -337,108 +336,134 @@ bool SelectionNode::IsValidIndex(int index)
     return (ItemsSourceView() == nullptr || (index >= 0 && index < ItemsSourceView().Count()));
 }
 
+int64_t SelectionNode::RangeLength(const IndexRange& range)
+{
+    return static_cast<int64_t>(range.End()) - range.Begin() + 1;
+}
+
+void SelectionNode::AppendRangeAndMerge(std::vector<IndexRange>& ranges, int64_t begin, int64_t end)
+{
+    MUX_ASSERT(begin <= end);
+
+    if (!ranges.empty() &&
+        begin <= static_cast<int64_t>(ranges.back().End()) + 1)
+    {
+        begin = std::min(begin, static_cast<int64_t>(ranges.back().Begin()));
+        end = std::max(end, static_cast<int64_t>(ranges.back().End()));
+        ranges.back() = IndexRange(static_cast<int>(begin), static_cast<int>(end));
+    }
+    else
+    {
+        ranges.emplace_back(static_cast<int>(begin), static_cast<int>(end));
+    }
+}
+
 void SelectionNode::AddRange(const IndexRange& addRange, bool raiseOnSelectionChanged)
 {
-    // TODO: Check for duplicates (Task 14107720)
-    // TODO: Optimize by merging adjacent ranges (Task 14107720)
-
-    const int oldCount = SelectedCount();
-
-    for (int i = addRange.Begin(); i <= addRange.End(); i++)
-    {
-        if (!IsSelected(i))
+    int64_t mergedBegin = addRange.Begin();
+    int64_t mergedEnd = addRange.End();
+    auto first = std::lower_bound(
+        m_selected.begin(),
+        m_selected.end(),
+        addRange.Begin(),
+        [](const IndexRange& range, int begin)
         {
-            m_selectedCount++;
-        }
+            return static_cast<int64_t>(range.End()) + 1 < begin;
+        });
+    auto last = first;
+    int64_t alreadySelected = 0;
+
+    while (last != m_selected.end() &&
+           static_cast<int64_t>(last->Begin()) <= mergedEnd + 1)
+    {
+        mergedBegin = std::min(mergedBegin, static_cast<int64_t>(last->Begin()));
+        mergedEnd = std::max(mergedEnd, static_cast<int64_t>(last->End()));
+        alreadySelected += RangeLength(*last);
+        ++last;
     }
 
-    if (oldCount != m_selectedCount)
+    const int64_t newlySelected = mergedEnd - mergedBegin + 1 - alreadySelected;
+    if (newlySelected == 0)
     {
-        m_selected.emplace_back(addRange);
+        return;
+    }
 
-        if (raiseOnSelectionChanged)
-        {
-            OnSelectionChanged();
-        }
+    const IndexRange merged(static_cast<int>(mergedBegin), static_cast<int>(mergedEnd));
+    if (first == last)
+    {
+        m_selected.insert(first, merged);
+    }
+    else
+    {
+        *first = merged;
+        m_selected.erase(std::next(first), last);
+    }
+
+    m_selectedCount += static_cast<int>(newlySelected);
+
+    if (raiseOnSelectionChanged)
+    {
+        OnSelectionChanged();
     }
 }
 
 void SelectionNode::RemoveRange(const IndexRange& removeRange, bool raiseOnSelectionChanged)
 {
-    const int oldCount = m_selectedCount;
-
-    // TODO: Prevent overlap of Ranges in _selected (Task 14107720)
-    for (int i = removeRange.Begin(); i <= removeRange.End(); i++)
-    {
-        if (IsSelected(i))
+    const int removeBegin = removeRange.Begin();
+    const int removeEnd = removeRange.End();
+    const auto first = std::lower_bound(
+        m_selected.begin(),
+        m_selected.end(),
+        removeBegin,
+        [](const IndexRange& range, int begin)
         {
-            m_selectedCount--;
-        }
+            return range.End() < begin;
+        });
+    auto last = first;
+    int64_t removedCount = 0;
+
+    while (last != m_selected.end() && last->Begin() <= removeEnd)
+    {
+        removedCount += static_cast<int64_t>(std::min(last->End(), removeEnd)) - std::max(last->Begin(), removeBegin) + 1;
+        ++last;
     }
 
-    if (oldCount != m_selectedCount)
+    if (removedCount == 0)
     {
-        // Build up a both a list of Ranges to remove and ranges to add
-        std::vector<IndexRange> toRemove;
-        std::vector<IndexRange> toAdd;
+        return;
+    }
 
-        for (IndexRange& range : m_selected)
-        {
-            // If this range intersects the remove range, we have to do something
-            if (removeRange.Intersects(range))
-            {
-                IndexRange before(-1, -1);
-                IndexRange cut(-1, -1);
-                IndexRange after(-1, -1);
+    // Only the first and last affected ranges can keep a piece outside the removed range.
+    IndexRange pieces[2];
+    int pieceCount = 0;
+    if (first->Begin() < removeBegin)
+    {
+        pieces[pieceCount++] = IndexRange(first->Begin(), removeBegin - 1);
+    }
 
-                // Intersection with the beginning of the range
-                //  Anything to the left of the point (exclusive) stays
-                //  Anything to the right of the point (inclusive) gets clipped
-                if (range.Contains(removeRange.Begin() - 1))
-                {
-                    range.Split(removeRange.Begin() - 1, before, cut);
-                    toAdd.emplace_back(before);
-                }
+    const int lastEnd = std::prev(last)->End();
+    if (lastEnd > removeEnd)
+    {
+        pieces[pieceCount++] = IndexRange(removeEnd + 1, lastEnd);
+    }
 
-                // Intersection with the end of the range
-                //  Anything to the left of the point (inclusive) gets clipped
-                //  Anything to the right of the point (exclusive) stays
-                if (range.Contains(removeRange.End()))
-                {
-                    if (range.Split(removeRange.End(), cut, after))
-                    {
-                        toAdd.emplace_back(after);
-                    }
-                }
+    if (pieceCount <= std::distance(first, last))
+    {
+        const auto piecesEnd = std::copy(pieces, pieces + pieceCount, first);
+        m_selected.erase(piecesEnd, last);
+    }
+    else
+    {
+        // A single range was split in two.
+        *first = pieces[1];
+        m_selected.insert(first, pieces[0]);
+    }
 
-                // Remove this Range from the collection
-                // New ranges will be added for any remaining subsections
-                toRemove.emplace_back(range);
-            }
-        }
+    m_selectedCount -= static_cast<int>(removedCount);
 
-        const bool change = ((toRemove.size() > 0) || (toAdd.size() > 0));
-
-        if (change)
-        {
-            // Remove tagged ranges
-            for (const IndexRange& remove : toRemove)
-            {
-                auto iter = std::find(m_selected.begin(), m_selected.end(), remove);
-                m_selected.erase(iter);
-            }
-
-            // Add new ranges
-            for (const IndexRange& add : toAdd)
-            {
-                m_selected.emplace_back(add);
-            }
-
-            if (raiseOnSelectionChanged)
-            {
-                OnSelectionChanged();
-            }
-        }
+    if (raiseOnSelectionChanged)
+    {
+        OnSelectionChanged();
     }
 }
 
@@ -529,39 +554,40 @@ void SelectionNode::OnSourceListChanged(const winrt::IInspectable& dataSource, c
 bool SelectionNode::OnItemsAdded(int index, int count)
 {
     bool selectionInvalidated = false;
-    // Update ranges for leaf items
-    std::vector<IndexRange> toAdd;
-    for (int i = 0; i < static_cast<int>(m_selected.size()); i++)
-    {
-        auto range = m_selected[i];
+    std::vector<IndexRange> updated;
+    updated.reserve(m_selected.size() + 1);
 
-        // The range is after the inserted items, need to shift the range right
-        if (range.End() >= index)
+    for (const auto& range : m_selected)
+    {
+        if (range.End() < index)
         {
-            int begin = range.Begin();
-            // If the index left of newIndex is inside the range,
-            // Split the range and remember the left piece to add later
-            if (range.Contains(index - 1))
+            AppendRangeAndMerge(updated, range.Begin(), range.End());
+        }
+        else
+        {
+            if (range.Begin() >= index)
             {
-                IndexRange before(-1, -1), after(-1, -1);
-                range.Split(index - 1, before, after);
-                toAdd.emplace_back(before);
-                begin = index;
+                AppendRangeAndMerge(
+                    updated,
+                    static_cast<int64_t>(range.Begin()) + count,
+                    static_cast<int64_t>(range.End()) + count);
+            }
+            else
+            {
+                AppendRangeAndMerge(updated, range.Begin(), index - 1);
+                AppendRangeAndMerge(
+                    updated,
+                    static_cast<int64_t>(index) + count,
+                    static_cast<int64_t>(range.End()) + count);
             }
 
-            // Shift the range to the right
-            m_selected[i] = IndexRange(begin + count, range.End() + count);
             selectionInvalidated = true;
         }
     }
 
-    if (toAdd.size() > 0)
+    if (selectionInvalidated)
     {
-        // Add the left sides of the split ranges
-        for (auto& add : toAdd)
-        {
-            m_selected.emplace_back(add);
-        }
+        m_selected.swap(updated);
     }
 
     // Update for non-leaf if we are tracking non-leaf nodes
@@ -607,38 +633,53 @@ bool SelectionNode::OnItemsAdded(int index, int count)
 bool SelectionNode::OnItemsRemoved(int index, int count)
 {
     bool selectionInvalidated = false;
-    // Remove the items from the selection for leaf
+
     if (ItemsSourceView().Count() > 0)
     {
-        bool isSelected = false;
-        for (int i = index; i <= index + count - 1; i++)
-        {
-            if (IsSelected(i))
-            {
-                isSelected = true;
-                break;
-            }
-        }
+        const int64_t removeBegin = index;
+        const int64_t removeEnd = static_cast<int64_t>(index) + count - 1;
+        int64_t removedCount = 0;
+        std::vector<IndexRange> updated;
+        updated.reserve(m_selected.size() + 1);
 
-        if (isSelected)
+        for (const auto& range : m_selected)
         {
-            RemoveRange(IndexRange(index, index + count - 1), false /* raiseOnSelectionChanged */);
+            const int64_t rangeBegin = range.Begin();
+            const int64_t rangeEnd = range.End();
+
+            if (rangeEnd < removeBegin)
+            {
+                AppendRangeAndMerge(updated, rangeBegin, rangeEnd);
+                continue;
+            }
+
+            const int64_t overlapBegin = std::max(rangeBegin, removeBegin);
+            const int64_t overlapEnd = std::min(rangeEnd, removeEnd);
+            if (overlapBegin <= overlapEnd)
+            {
+                removedCount += overlapEnd - overlapBegin + 1;
+            }
+
+            if (rangeBegin < removeBegin)
+            {
+                AppendRangeAndMerge(updated, rangeBegin, removeBegin - 1);
+            }
+
+            if (rangeEnd > removeEnd)
+            {
+                AppendRangeAndMerge(
+                    updated,
+                    std::max(rangeBegin, removeEnd + 1) - count,
+                    rangeEnd - count);
+            }
+
             selectionInvalidated = true;
         }
 
-        for (int i = 0; i < static_cast<int>(m_selected.size()); i++)
+        if (selectionInvalidated)
         {
-            auto range = m_selected[i];
-
-            // The range is after the removed items, need to shift the range left
-            if (range.End() > index)
-            {
-                MUX_ASSERT(!range.Contains(index));
-
-                // Shift the range to the left
-                m_selected[i] = IndexRange(range.Begin() - count, range.End() - count);
-                selectionInvalidated = true;
-            }
+            m_selected.swap(updated);
+            m_selectedCount -= static_cast<int>(removedCount);
         }
 
         // Update for non-leaf if we are tracking non-leaf nodes

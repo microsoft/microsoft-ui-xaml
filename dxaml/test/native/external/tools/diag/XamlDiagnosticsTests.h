@@ -69,6 +69,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestGetExistingElementVisual)
+                TEST_METHOD_PROPERTY(L"Description", L"Read-only visual lookup preserves existing peers without materializing missing peers.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestGetExistingElementVisualOwnerThread)
+                TEST_METHOD_PROPERTY(L"Description", L"Read-only visual lookup checks the object's owning thread and returns null for non-UIElement objects.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestHitTest)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully call into XamlDiagnostics and hit test the tree.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -390,6 +400,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             BEGIN_TEST_METHOD(TestCanGetSetNonDP)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify we can get and set custom user non-DP properties")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestColorValuesUseKnownColorNames)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that Color property values are reported with their known color name, or as #AARRGGBB when the color has no name")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 

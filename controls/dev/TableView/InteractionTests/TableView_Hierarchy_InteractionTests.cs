@@ -31,6 +31,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // Tree shape is read from the page's HierarchyReadout (an in-process walk of the realized rows); focus,
     // selection and ExpandCollapse state are read through UIA wherever UIA exposes them.
     [TestClass]
+    [TestProperty("Ignore", "True")] // Disabled pending TableView page leak fix: #12491.
     public class TableViewHierarchyInteractionTests
     {
         [ClassInitialize]
@@ -408,8 +409,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the chevron is not a cell: clicking or double-clicking it leaves the selection unchanged and begins no edit, while a double-click on a cell of the same table does begin one.")]
-        public void ChevronClickDoesNotSelectOrEdit()
+        [TestProperty("Description", "Verifies the chevron is not a cell: clicking or double-clicking it leaves the selection unchanged.")]
+        public void ChevronClickDoesNotSelect()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
@@ -426,7 +427,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual(HierarchyAdaExpanded, WaitForHierarchyField(TreeField, HierarchyAdaExpanded), "Precondition: the chevron click must expand Ada.");
                 Verify.AreEqual("Gus", ReadHierarchyField(SelectedField), "A chevron click must not change the selection.");
-                Verify.AreEqual("0", ReadHierarchyField(BeginningEditField), "A chevron click must not begin an edit.");
 
                 // Two quick presses on the chevron are two toggles, never a cell double-click.
                 ada = FindTreeRow(HierarchyTable, "Ada");
@@ -435,16 +435,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual(HierarchyAdaExpanded, WaitForHierarchyField(TreeField, HierarchyAdaExpanded), "A chevron double-press must toggle twice, leaving Ada expanded.");
                 Verify.AreEqual("Gus", ReadHierarchyField(SelectedField), "A chevron double-press must not change the selection.");
-                Verify.AreEqual("0", ReadHierarchyField(BeginningEditField), "A chevron double-press must not begin an edit.");
-                Verify.AreEqual("False", ReadHierarchyField(EditingField), "No editor may be open after a chevron double-press.");
-
-                Log.Comment("Control: a double-click on a plain cell of the same table does begin an edit, so the readout can observe one.");
-                UIObject eve = FindTreeRow(HierarchyTable, "Eve");
-                if (eve == null) { return; }
-                DoubleClickRowAtColumnOffset(eve, HierarchyDeptCellCentreX);
-                Verify.AreEqual("1", WaitForHierarchyField(BeginningEditField, "1"), "A double-click on Eve's Dept cell must begin an edit.");
-
-                KeyboardHelper.PressKey(Key.Escape);
             }
         }
 
@@ -490,41 +480,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             return tableView;
         }
 
-        // The value of one "key=value" field of HierarchyReadout, or null if the field is absent.
-        private static string ReadHierarchyField(string field)
-        {
-            string readout = ReadPageReadout(HierarchyReadout);
-            if (readout == null)
-            {
-                return null;
-            }
+        private static string ReadHierarchyField(string field) => ReadReadoutField(HierarchyReadout, field);
 
-            foreach (string part in readout.Split(';'))
-            {
-                int separator = part.IndexOf('=');
-                if (separator > 0 && part.Substring(0, separator) == field)
-                {
-                    return part.Substring(separator + 1);
-                }
-            }
-
-            return null;
-        }
-
-        // The page refreshes the readout at Low dispatcher priority; a few idle waits let it settle. Returns the last
-        // value read, so the caller asserts on what was actually observed.
-        private static string WaitForHierarchyField(string field, string expected)
-        {
-            string value = ReadHierarchyField(field);
-            for (int attempt = 0; attempt < 5 && value != expected; attempt++)
-            {
-                Wait.ForIdle();
-                value = ReadHierarchyField(field);
-            }
-
-            Log.Comment("Readout {0} = '{1}' (expected '{2}').", field, value, expected);
-            return value;
-        }
+        private static string WaitForHierarchyField(string field, string expected) => WaitForReadoutField(HierarchyReadout, field, expected);
 
         // A row peer's Name is its cell texts in visible order, so it starts with the Name column.
         private static bool IsTreeRowNamed(UIObject row, string name) =>

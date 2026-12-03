@@ -14,6 +14,7 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 using WEX.TestExecution;
 
@@ -27,6 +28,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Hosts the element as test content and runs a synchronous layout pass. Call on the UI thread.
         protected void LoadContent(UIElement element)
         {
+            // Primitives (SortIndicator, ResizeGripper) hosted without a TableView still need the
+            // control resources, or the first test in a fresh host fails template lookup.
+            EnsureTabularControlsResources();
             Content = element;
             Content.UpdateLayout();
         }
@@ -70,6 +74,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal static class TableViewTestHelpers
     {
+        internal static void SetIsEnabledAndWait(Control control, bool enabled, params Control[] descendants)
+        {
+            var subscriptions = new List<(Control Target, AutoResetEvent Changed, DependencyPropertyChangedEventHandler Handler)>();
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var target in new[] { control }.Concat(descendants).Distinct())
+                    {
+                        if (target.IsEnabled == enabled)
+                        {
+                            continue;
+                        }
+
+                        var changed = new AutoResetEvent(false);
+                        DependencyPropertyChangedEventHandler handler = (sender, args) =>
+                        {
+                            if (target.IsEnabled == enabled)
+                            {
+                                changed.Set();
+                            }
+                        };
+                        subscriptions.Add((target, changed, handler));
+                        target.IsEnabledChanged += handler;
+                    }
+                    control.IsEnabled = enabled;
+                });
+
+                // Native visual-state handlers run on IsEnabledChanged, not when the property is set.
+                foreach (var subscription in subscriptions)
+                {
+                    TestUtilities.WaitForEvent(subscription.Changed);
+                }
+                IdleSynchronizer.Wait();
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var subscription in subscriptions)
+                    {
+                        subscription.Target.IsEnabledChanged -= subscription.Handler;
+                    }
+                });
+                foreach (var subscription in subscriptions)
+                {
+                    subscription.Changed.Dispose();
+                }
+            }
+        }
+
         // Resource init + the column-less TableView shell shared by every Create* variation. Each
         // builder decides how to attach its columns (bound/unbound, widths, template) afterward.
         internal static TableView CreateTableViewShell(
@@ -92,7 +147,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // The single builder behind every fixture TableView. 
         //      itemsSource defaults to MakeItems() for bound tables, null for unbound tables.
         //      headers default to a single "Name" column (pass an empty array for a column-less table).
-        //      bound: true binds each text column to the property named by its header
+        //      bound: true binds each text template column to the property named by its header
         //                  (a header with no matching property renders empty cells); 
         //      bound: false leaves the columns purely structural.
         internal static TableView CreateTableView(
@@ -108,22 +163,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             foreach (var header in headers ?? new[] { "Name" })
             {
-                tableView.Columns.Add(MakeTextColumn(header, bound: bound));
+                tableView.Columns.Add(MakeTextTemplateColumn(header, bound: bound));
             }
 
             return tableView;
         }
 
-        // A text column bound one-way to bindingPath (defaulting to the header). Width is left at the
-        // column default unless supplied. Pass bound: false for a header-only column whose cells stay
-        // empty - the unbound structural column CreateTableView(bound: false) uses.
-        internal static TableViewTextColumn MakeTextColumn(string header, string bindingPath = null, GridLength? width = null, bool bound = true)
+        // A template column showing bindingPath (defaulting to the header) in a TextBlock and sorting
+        // on it. Width is left at the column default unless supplied. Pass bound: false
+        // for a header-only column whose cells stay empty - the unbound structural column
+        // CreateTableView(bound: false) uses.
+        internal static TableViewTemplateColumn MakeTextTemplateColumn(string header, string bindingPath = null, GridLength? width = null, bool bound = true)
         {
-            var column = new TableViewTextColumn { Header = header };
+            var column = new TableViewTemplateColumn { Header = header };
 
             if (bound)
             {
-                column.Binding = new Binding { Path = new PropertyPath(bindingPath ?? header), Mode = BindingMode.OneWay };
+                var path = bindingPath ?? header;
+                column.CellTemplate = MakeTextCellTemplate(path);
+                column.SortMemberPath = path;
             }
 
             if (width.HasValue)
@@ -132,6 +190,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             return column;
+        }
+
+        // A base column whose cells are the control-generated DisplayMemberBinding TextBlock bound to
+        // path, sorting on it. Use this, not MakeTextTemplateColumn, when a test relies on behaviour
+        // only generated text cells get (density font size and text padding). Width is left at the
+        // column default unless supplied.
+        internal static TableViewColumn MakeDisplayMemberColumn(string header, string path, GridLength? width = null)
+        {
+            var column = new TableViewColumn
+            {
+                Header = header,
+                SortMemberPath = path,
+                DisplayMemberBinding = new Binding { Path = new PropertyPath(path) },
+            };
+
+            if (width.HasValue)
+            {
+                column.Width = width.Value;
+            }
+
+            return column;
+        }
+
+        // Plain text cells are not focus targets; a cell menu makes every cell actionable, so the
+        // body can reach cell level.
+        internal static void MakeCellsActionable(TableView tableView)
+        {
+            foreach (var column in tableView.Columns)
+            {
+                column.CellContextFlyout = new MenuFlyout();
+            }
+        }
+
+        internal static DataTemplate MakeTextCellTemplate(string path)
+        {
+            var binding = path == "." ? "{Binding}" : "{Binding " + global::System.Security.SecurityElement.Escape(path) + "}";
+            return (DataTemplate)XamlReader.Load(
+                "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                $"<TextBlock Text='{binding}' VerticalAlignment='Center' Padding='8,4,8,4' TextTrimming='CharacterEllipsis'/>" +
+                "</DataTemplate>");
         }
 
         // A template column whose cells inflate cellTemplate. Width is left at the column default
@@ -326,7 +424,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // The general fixture builder: a TableView over items (default sample rows) sized width x
-        // height, with text columns each bound to "Name" at the given widths. Defaults to a single
+        // height, with text template columns each bound to "Name" at the given widths. Defaults to a single
         // 200px "Name" column when none are supplied.
         internal static TableView CreateTableViewWithColumns(
             object items = null,
@@ -343,7 +441,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             foreach (var (header, columnWidth) in columns)
             {
-                tableView.Columns.Add(MakeTextColumn(header, "Name", columnWidth));
+                tableView.Columns.Add(MakeTextTemplateColumn(header, "Name", columnWidth));
             }
 
             return tableView;
@@ -364,6 +462,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsNotNull(host, "PART_HeaderHost should exist once the template has applied.");
             return host;
         }
+
+        internal static TableViewColumnHeader GetColumnHeader(TableView tableView, TableViewColumn column)
+        {
+            var header = GetHeaderHost(tableView).Children.OfType<TableViewColumnHeader>().FirstOrDefault(h => h.Column == column);
+            Verify.IsNotNull(header, "The test needs a realized TableViewColumnHeader for the column.");
+            return header;
+        }
+
+        internal static TableViewColumnHeaderAutomationPeer CreateColumnHeaderPeer(TableView tableView, TableViewColumn column)
+            => new TableViewColumnHeaderAutomationPeer(GetColumnHeader(tableView, column));
 
         internal static ItemsRepeater GetRowsRepeater(TableView tableView)
         {
@@ -509,10 +617,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Indexed in projection order, not visual-child order.
+        // Indexed in projection order, not visual-child order, over the realized headers only, so a
+        // fixture large enough to virtualize can still reach its realized headers.
         internal static TableViewGroupHeader GetGroupHeader(TableView tableView, int index)
         {
-            var headers = GetProjectedElements(tableView).OfType<TableViewGroupHeader>().ToList();
+            var headers = GetProjectedElements(tableView, requireAllRealized: false).OfType<TableViewGroupHeader>().ToList();
             if (headers.Count <= index)
             {
                 Verify.Fail($"The test needs a projected group header at index {index}; saw {headers.Count}.");
@@ -611,8 +720,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return group.CurrentState?.Name;
         }
 
-        // The TextBlock a cell renders, whichever column type produced it: a text column generates one
-        // directly, a template column generates a ContentPresenter that inflates one.
+        // The TextBlock a cell renders: an app-derived column may generate one directly, a template
+        // column generates a ContentPresenter that inflates one.
         internal static TextBlock GetCellTextBlock(Grid cellWrapper)
         {
             var textBlock = GetCellContent(cellWrapper) as TextBlock ?? FindVisualChildrenByType<TextBlock>(cellWrapper).FirstOrDefault();
@@ -654,7 +763,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return tableView;
         }
 
-        // One text column and one template column over the same property, so a recycle test can check
+        // One text template column and one plain template column over the same property, so a recycle test can check
         // both content routes on the same row.
         internal static TableView CreateMixedColumnTable(List<Person> items)
         {

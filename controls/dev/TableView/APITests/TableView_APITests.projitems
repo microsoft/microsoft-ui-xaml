@@ -13,11 +13,12 @@
     <Compile Include="$(MSBuildThisFileDirectory)TableView_APITests_Common.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableViewTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Columns_APITests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TableView_ColumnReorder_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Rows_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Sizing_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Selection_APITests.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)TableView_Editing_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_AutomationPeer_APITests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TableView_ContextMenu_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Theming_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_ToolTips_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableViewSource_APITests.cs" />
@@ -34,5 +35,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Lifetime_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_Intersections_APITests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TableView_HierarchyLive_APITests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TableView_SourceOwnership_APITests.cs" />
   </ItemGroup>
 </Project>

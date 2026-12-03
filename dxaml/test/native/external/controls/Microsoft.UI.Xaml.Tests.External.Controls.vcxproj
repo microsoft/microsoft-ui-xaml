@@ -65,6 +65,7 @@
         $(MSBuildThisFileDirectory)\primitives\loopingselector;
         $(MSBuildThisFileDirectory)\primitives\popup;
         $(MSBuildThisFileDirectory)\primitives\repeatbutton;
+        $(MSBuildThisFileDirectory)\primitives\thumb;
         $(MSBuildThisFileDirectory)\primitives\togglebutton;
         $(MSBuildThisFileDirectory)\radiobutton;
         $(MSBuildThisFileDirectory)\relativepanel;
@@ -82,6 +83,7 @@
         $(MSBuildThisFileDirectory)\timepickerflyout;
         $(MSBuildThisFileDirectory)\toggleswitch;
         $(MSBuildThisFileDirectory)\tooltip;
+        $(MSBuildThisFileDirectory)\treeview;
         $(MSBuildThisFileDirectory)\uielement;
         $(MSBuildThisFileDirectory)\usercontrol;
         $(MSBuildThisFileDirectory)\variablesizedwrapgrid;
@@ -104,15 +106,21 @@
     <ClInclude Include="appbartogglebutton\AppBarToggleButtonAutomationIntegrationTests.h" />
     <ClInclude Include="appbartogglebutton\AppBarToggleButtonIntegrationTests.h" />
     <ClInclude Include="autosuggestbox\AutoSuggestBoxAutomationPeerIntegrationTests.h" />
+    <ClInclude Include="autosuggestbox\AutoSuggestBoxCoverageIntegrationTests.h" />
     <ClInclude Include="autosuggestbox\AutoSuggestBoxIntegrationTests.h" />
     <ClInclude Include="bitmapicon\BitmapIconIntegrationTests.h" />
     <ClInclude Include="border\BorderIntegrationTests.h" />
     <ClInclude Include="button\ButtonAutomationIntegrationTests.h" />
+    <ClInclude Include="button\ButtonBaseCoverageIntegrationTests.h" />
     <ClInclude Include="button\ButtonIntegrationTests.h" />
     <ClInclude Include="calendardatepicker\CalendarDatePickerAutomationIntegrationTests.h" />
     <ClInclude Include="canvas\CanvasIntegrationTests.h" />
     <ClInclude Include="checkbox\CheckBoxIntegrationTests.h" />
+    <ClInclude Include="combobox\ComboBoxAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="combobox\ComboBoxAutomationIntegrationTests.h" />
+    <ClInclude Include="combobox\ComboBoxCoverageIntegrationTests.h" />
+    <ClInclude Include="combobox\ComboBoxCoverageTestHelpers.h" />
+    <ClInclude Include="combobox\ComboBoxInlineModeIntegrationTests.h" />
     <ClInclude Include="combobox\ComboBoxIntegrationTests.h" />
     <ClInclude Include="combobox\ComboBoxTypeAheadTests.h" />
     <ClInclude Include="combobox\ComboBoxTypeAheadTestsTypes.h" />
@@ -120,14 +128,17 @@
     <ClInclude Include="commandbar\CommandBarAutomationIntegrationTests.h" />
     <ClInclude Include="commandbar\CommandBarGamepadOrRemoteTests.h" />
     <ClInclude Include="commandbar\CommandBarIntegrationTests.h" />
+    <ClInclude Include="commandbar\CommandBarWrappedCommandsIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingContainerIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingIntegrationTests.h" />
+    <ClInclude Include="commanding\XamlUICommandCoverageIntegrationTests.h" />
     <ClInclude Include="contentcontrol\ContentControlIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogAutomationIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogIntegrationTests.h" />
     <ClInclude Include="contentpresenter\ContentPresenterIntegrationTests.h" />
     <ClInclude Include="contentpresenter\DataContextEventRecorder.h" />
     <ClInclude Include="control\ControlIntegrationTests.h" />
+    <ClInclude Include="control\ControlApiIntegrationTests.h" />
     <ClInclude Include="datatemplateselector\BasicDataTemplateSelector.h" />
     <ClInclude Include="datatemplateselector\DataTemplateSelectorIntegrationTests.h" />
     <ClInclude Include="datepicker\DatePickerIntegrationTests.h" />
@@ -136,12 +147,15 @@
     <ClInclude Include="flyout\FlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="flyout\FlyoutIntegrationTests.h" />
     <ClInclude Include="fonticon\FontIconIntegrationTests.h" />
+    <ClInclude Include="frame\FrameCoverageIntegrationTests.h" />
     <ClInclude Include="frame\FrameIntegrationTests.h" />
+    <ClInclude Include="frame\NavigationTransitionInfoCoverageIntegrationTests.h" />
     <ClInclude Include="frameworkstyles\FrameworkStylesIntegrationTests.h" />
     <ClInclude Include="general\GeneralIntegrationTests.h" />
     <ClInclude Include="grid\GridIntegrationTests.h" />
     <ClInclude Include="hub\HubAutomationIntegrationTests.h" />
     <ClInclude Include="hub\HubIntegrationTests.h" />
+    <ClInclude Include="hub\HubSectionFocusAndAutomationTests.h" />
     <ClInclude Include="hyperlinkbutton\HyperlinkButtonIntegrationTests.h" />
     <ClInclude Include="iconsourceelement\IconSourceElementIntegrationTests.h" />
     <ClInclude Include="itemscontrol\ItemsControlIntegrationTests.h" />
@@ -154,6 +168,7 @@
     <ClInclude Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemIntegrationTests.h" />
+    <ClInclude Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutIntegrationTests.h" />
     <ClInclude Include="moco\Employee.h" />
@@ -176,6 +191,8 @@
     <ClInclude Include="primitives\popup\PopupAutomationIntegrationTests.h" />
     <ClInclude Include="primitives\popup\PopupIntegrationTests.h" />
     <ClInclude Include="primitives\repeatbutton\RepeatButtonIntegrationTests.h" />
+    <ClInclude Include="primitives\thumb\ThumbControlIntegrationTests.h" />
+    <ClInclude Include="primitives\thumb\ThumbIntegrationTests.h" />
     <ClInclude Include="primitives\togglebutton\ToggleButtonIntegrationTests.h" />
     <ClInclude Include="radiobutton\RadioButtonIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
@@ -190,11 +207,14 @@
     <ClInclude Include="slider\SliderAutomationIntegrationTests.h" />
     <ClInclude Include="slider\SliderIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewAutomationIntegrationTests.h" />
+    <ClInclude Include="splitview\SplitViewCoverageIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewIntegrationTests.h" />
+    <ClInclude Include="splitview\SplitViewPaneAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="stackpanel\StackPanelIntegrationTests.h" />
     <ClInclude Include="symbolicon\SymbolIconIntegrationTests.h" />
     <ClInclude Include="textblock\TextBlockIntegrationTests.h" />
     <ClInclude Include="textbox\ContextMenuEventArgsIntegrationTests.h" />
+    <ClInclude Include="textbox\InputValidationCommandParentIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxAutomationIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerIntegrationTests.h" />
@@ -203,6 +223,7 @@
     <ClInclude Include="toggleswitch\ToggleSwitchAutomationIntegrationTests.h" />
     <ClInclude Include="toggleswitch\ToggleSwitchIntegrationTests.h" />
     <ClInclude Include="tooltip\ToolTipIntegrationTests.h" />
+    <ClInclude Include="treeview\TreeViewIntegrationTests.h" />
     <ClInclude Include="uielement\UIElementIntegrationTests.h" />
     <ClInclude Include="usercontrol\UserControlIntegrationTests.h" />
     <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.h" />
@@ -219,15 +240,20 @@
     <ClCompile Include="appbartogglebutton\AppBarToggleButtonIntegrationTests.cpp" />
     <ClCompile Include="appbartogglebutton\AppBarToggleButtonAutomationIntegrationTests.cpp" />
     <ClCompile Include="autosuggestbox\AutoSuggestBoxAutomationPeerIntegrationTests.cpp" />
+    <ClCompile Include="autosuggestbox\AutoSuggestBoxCoverageIntegrationTests.cpp" />
     <ClCompile Include="autosuggestbox\AutoSuggestBoxIntegrationTests.cpp" />
     <ClCompile Include="bitmapicon\BitmapIconIntegrationTests.cpp" />
     <ClCompile Include="border\BorderIntegrationTests.cpp" />
     <ClCompile Include="button\ButtonIntegrationTests.cpp" />
     <ClCompile Include="button\ButtonAutomationIntegrationTests.cpp" />
+    <ClCompile Include="button\ButtonBaseCoverageIntegrationTests.cpp" />
     <ClCompile Include="calendardatepicker\CalendarDatePickerAutomationIntegrationTests.cpp" />
     <ClCompile Include="canvas\CanvasIntegrationTests.cpp" />
     <ClCompile Include="checkbox\CheckBoxIntegrationTests.cpp" />
+    <ClCompile Include="combobox\ComboBoxAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="combobox\ComboBoxAutomationIntegrationTests.cpp" />
+    <ClCompile Include="combobox\ComboBoxCoverageIntegrationTests.cpp" />
+    <ClCompile Include="combobox\ComboBoxInlineModeIntegrationTests.cpp" />
     <ClCompile Include="combobox\ComboBoxIntegrationTests.cpp" />
     <ClCompile Include="combobox\ComboBoxTypeAheadTests.cpp" />
     <ClCompile Include="combobox\ComboBoxTypeAheadTestsTypes.cpp" />
@@ -235,14 +261,17 @@
     <ClCompile Include="commandbar\CommandBarIntegrationTests.cpp" />
     <ClCompile Include="commandbar\CommandBarAutomationIntegrationTests.cpp" />
     <ClCompile Include="commandbar\CommandBarGamepadOrRemoteTests.cpp" />
+    <ClCompile Include="commandbar\CommandBarWrappedCommandsIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingContainerIntegrationTests.cpp" />
+    <ClCompile Include="commanding\XamlUICommandCoverageIntegrationTests.cpp" />
     <ClCompile Include="contentcontrol\ContentControlIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogAutomationIntegrationTests.cpp" />
     <ClCompile Include="contentpresenter\ContentPresenterIntegrationTests.cpp" />
     <ClCompile Include="contentpresenter\DataContextEventRecorder.cpp" />
     <ClCompile Include="control\ControlIntegrationTests.cpp" />
+    <ClCompile Include="control\ControlApiIntegrationTests.cpp" />
     <ClCompile Include="datatemplateselector\DataTemplateSelectorIntegrationTests.cpp" />
     <ClCompile Include="datepicker\DatePickerIntegrationTests.cpp" />
     <ClCompile Include="datepickerflyout\DatePickerFlyoutIntegrationTests.cpp" />
@@ -250,12 +279,15 @@
     <ClCompile Include="flyout\FlyoutIntegrationTests.cpp" />
     <ClCompile Include="flyout\FlyoutAutomationIntegrationTests.cpp" />
     <ClCompile Include="fonticon\FontIconIntegrationTests.cpp" />
+    <ClCompile Include="frame\FrameCoverageIntegrationTests.cpp" />
     <ClCompile Include="frame\FrameIntegrationTests.cpp" />
+    <ClCompile Include="frame\NavigationTransitionInfoCoverageIntegrationTests.cpp" />
     <ClCompile Include="frameworkstyles\FrameworkStylesIntegrationTests.cpp" />
     <ClCompile Include="general\GeneralIntegrationTests.cpp" />
     <ClCompile Include="grid\GridIntegrationTests.cpp" />
     <ClCompile Include="hub\HubIntegrationTests.cpp" />
     <ClCompile Include="hub\HubAutomationIntegrationTests.cpp" />
+    <ClCompile Include="hub\HubSectionFocusAndAutomationTests.cpp" />
     <ClCompile Include="hyperlinkbutton\HyperlinkButtonIntegrationTests.cpp" />
     <ClCompile Include="iconsourceelement\IconSourceElementIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsControlIntegrationTests.cpp" />
@@ -268,6 +300,7 @@
     <ClCompile Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.cpp" />
+    <ClCompile Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutAutomationIntegrationTests.cpp" />
     <ClCompile Include="moco\MoCoIntegrationTests.cpp" />
@@ -289,6 +322,8 @@
     <ClCompile Include="primitives\popup\PopupIntegrationTests.cpp" />
     <ClCompile Include="primitives\popup\PopupAutomationIntegrationTests.cpp" />
     <ClCompile Include="primitives\repeatbutton\RepeatButtonIntegrationTests.cpp" />
+    <ClCompile Include="primitives\thumb\ThumbControlIntegrationTests.cpp" />
+    <ClCompile Include="primitives\thumb\ThumbIntegrationTests.cpp" />
     <ClCompile Include="primitives\togglebutton\ToggleButtonIntegrationTests.cpp" />
     <ClCompile Include="radiobutton\RadioButtonIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
@@ -304,10 +339,13 @@
     <ClCompile Include="slider\SliderAutomationIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewAutomationIntegrationTests.cpp" />
+    <ClCompile Include="splitview\SplitViewCoverageIntegrationTests.cpp" />
+    <ClCompile Include="splitview\SplitViewPaneAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="stackpanel\StackPanelIntegrationTests.cpp" />
     <ClCompile Include="symbolicon\SymbolIconIntegrationTests.cpp" />
     <ClCompile Include="textblock\TextBlockIntegrationTests.cpp" />
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
+    <ClCompile Include="textbox\InputValidationCommandParentIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxAutomationIntegrationTests.cpp" />
     <ClCompile Include="timepicker\TimePickerIntegrationTests.cpp" />
@@ -316,10 +354,12 @@
     <ClCompile Include="toggleswitch\ToggleSwitchIntegrationTests.cpp" />
     <ClCompile Include="toggleswitch\ToggleSwitchAutomationIntegrationTests.cpp" />
     <ClCompile Include="tooltip\ToolTipIntegrationTests.cpp" />
+    <ClCompile Include="treeview\TreeViewIntegrationTests.cpp" />
     <ClCompile Include="uielement\UIElementIntegrationTests.cpp" />
     <ClCompile Include="usercontrol\UserControlIntegrationTests.cpp" />
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests.cpp" />
+    <ClCompile Include="window\WindowIntegrationTests_Placement.cpp" />
     <ClCompile Include="wrapgrid\WrapGridIntegrationTests.cpp" />
     <ClCompile Include="TypeInfo.cpp" />
   </ItemGroup>

@@ -946,10 +946,22 @@ _Check_return_ HRESULT FrameworkApplication::ExitImpl()
             const bool anyWindowLeftToClose = !dxamlCore->m_handleToDesktopWindowMap.empty();
             if (anyWindowLeftToClose)
             {
-                // Close all windows.
+                // Close all windows. Closing a window removes it from m_handleToDesktopWindowMap, so walk
+                // a copy of the handles and look each one up again before closing it.
+                std::vector<HWND> hwndsToClose;
+                hwndsToClose.reserve(dxamlCore->m_handleToDesktopWindowMap.size());
                 for (auto const& [hwnd, window] : dxamlCore->m_handleToDesktopWindowMap)
                 {
-                    window->Close();
+                    hwndsToClose.push_back(hwnd);
+                }
+
+                for (HWND hwnd : hwndsToClose)
+                {
+                    auto iter = dxamlCore->m_handleToDesktopWindowMap.find(hwnd);
+                    if (iter != dxamlCore->m_handleToDesktopWindowMap.end())
+                    {
+                        iter->second->Close();
+                    }
                 }
             }
             

@@ -10,6 +10,27 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <local:TestPage.Resources>
+        <DataTemplate x:Key="AgeTextCellTemplate">
+            <TextBlock Text="{Binding Age}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <DataTemplate x:Key="CityTextCellTemplate">
+            <TextBlock Text="{Binding City}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <DataTemplate x:Key="DeptTextCellTemplate">
+            <TextBlock Text="{Binding Dept}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <DataTemplate x:Key="IdTextCellTemplate">
+            <TextBlock Text="{Binding Id}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <DataTemplate x:Key="NameTextCellTemplate">
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <DataTemplate x:Key="ScoreTextCellTemplate">
+            <TextBlock Text="{Binding Score}" VerticalAlignment="Center" Padding="8,4,8,4" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+    </local:TestPage.Resources>
+
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RowSpacing="8" Padding="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -35,12 +56,12 @@
                     AutomationProperties.Name="DelayedUnloadButton"
                     AutomationProperties.AutomationId="DelayedUnloadButton"
                     Click="OnDelayedUnloadClick" />
-            <CheckBox Content="IsReadOnly"
-                      AutomationProperties.Name="IsReadOnlyCheckBox"
-                      AutomationProperties.AutomationId="IsReadOnlyCheckBox"
+            <CheckBox Content="Inactive cells"
+                      AutomationProperties.Name="InactiveCellsCheckBox"
+                      AutomationProperties.AutomationId="InactiveCellsCheckBox"
                       IsChecked="False"
-                      Checked="OnIsReadOnlyToggled"
-                      Unchecked="OnIsReadOnlyToggled" />
+                      Checked="OnInactiveCellsToggled"
+                      Unchecked="OnInactiveCellsToggled" />
             <CheckBox Content="CanUserSortColumns"
                       AutomationProperties.Name="CanUserSortColumnsCheckBox"
                       AutomationProperties.AutomationId="CanUserSortColumnsCheckBox"
@@ -55,6 +76,14 @@
                     AutomationProperties.Name="RemoveColumnButton"
                     AutomationProperties.AutomationId="RemoveColumnButton"
                     Click="OnRemoveColumnClick" />
+            <Button Content="Toggle Score Pin"
+                    AutomationProperties.Name="ToggleScorePinButton"
+                    AutomationProperties.AutomationId="ToggleScorePinButton"
+                    Click="OnToggleScorePinClick" />
+            <Button Content="Toggle Flow Direction"
+                    AutomationProperties.Name="ToggleBasicFlowDirectionButton"
+                    AutomationProperties.AutomationId="ToggleBasicFlowDirectionButton"
+                    Click="OnToggleBasicFlowDirectionClick" />
             <Button Content="Filter Source"
                     AutomationProperties.Name="FilterSourceButton"
                     AutomationProperties.AutomationId="FilterSourceButton"
@@ -87,6 +116,18 @@
                     IsTabStop="False"
                     AllowFocusOnInteraction="False"
                     Click="OnFocusNeutralSortBasicByAgeClick" />
+            <Button Content="Filter to one grouped row"
+                    AutomationProperties.Name="SingleGroupedRowFilterButton"
+                    AutomationProperties.AutomationId="SingleGroupedRowFilterButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnSingleGroupedRowFilterClick" />
+            <Button Content="Select scrolling row 3 (focus-neutral)"
+                    AutomationProperties.Name="SelectScrollingRow3Button"
+                    AutomationProperties.AutomationId="SelectScrollingRow3Button"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnSelectScrollingRow3Click" />
             <Button Content="Filter Source (focus-neutral)"
                     AutomationProperties.Name="FocusNeutralFilterSourceButton"
                     AutomationProperties.AutomationId="FocusNeutralFilterSourceButton"
@@ -99,6 +140,34 @@
                     IsTabStop="False"
                     AllowFocusOnInteraction="False"
                     Click="OnDisableFocusedRowClick" />
+            <!-- Mid-gesture teardown triggers for the resize capture tests (UIA Invoke only): each acts 1.5s
+                 after the click, while the test holds a pointer drag open. -->
+            <Button Content="Delayed Gripper Capture Loss"
+                    AutomationProperties.Name="DelayedGripperCaptureLossButton"
+                    AutomationProperties.AutomationId="DelayedGripperCaptureLossButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnDelayedGripperCaptureLossClick" />
+            <Button Content="Delayed Disable"
+                    AutomationProperties.Name="DelayedDisableButton"
+                    AutomationProperties.AutomationId="DelayedDisableButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnDelayedDisableClick" />
+            <!-- Header tooltip reentrancy triggers (UIA Invoke only): app code on the Name header's ToolTip
+                 runs while TableView detaches or re-attaches it. -->
+            <Button Content="Pin Name On Header ToolTip Detach"
+                    AutomationProperties.Name="PinNameOnHeaderToolTipDetachButton"
+                    AutomationProperties.AutomationId="PinNameOnHeaderToolTipDetachButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnPinNameOnHeaderToolTipDetachClick" />
+            <Button Content="Pin Name, Rebuild On Header ToolTip Attach"
+                    AutomationProperties.Name="PinNameRebuildOnHeaderToolTipAttachButton"
+                    AutomationProperties.AutomationId="PinNameRebuildOnHeaderToolTipAttachButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnPinNameRebuildOnHeaderToolTipAttachClick" />
             <Button x:Name="navigateToTouch"
                     Content="Touch Page"
                     AutomationProperties.Name="navigateToTouch"
@@ -111,6 +180,72 @@
                     AutomationProperties.AutomationId="navigateToVirtualization"
                     IsTabStop="False"
                     AllowFocusOnInteraction="False" />
+            <CheckBox Content="CanUserResizeColumns"
+                      AutomationProperties.Name="CanUserResizeColumnsCheckBox"
+                      AutomationProperties.AutomationId="CanUserResizeColumnsCheckBox"
+                      IsChecked="True"
+                      IsTabStop="False"
+                      Checked="OnCanUserResizeColumnsToggled"
+                      Unchecked="OnCanUserResizeColumnsToggled" />
+            <CheckBox Content="CanUserReorderColumns"
+                      AutomationProperties.Name="CanUserReorderColumnsCheckBox"
+                      AutomationProperties.AutomationId="CanUserReorderColumnsCheckBox"
+                      IsTabStop="False"
+                      Checked="OnCanUserReorderColumnsToggled"
+                      Unchecked="OnCanUserReorderColumnsToggled" />
+            <CheckBox Content="Hide column headers"
+                      AutomationProperties.Name="HideColumnHeadersCheckBox"
+                      AutomationProperties.AutomationId="HideColumnHeadersCheckBox"
+                      IsTabStop="False"
+                      Checked="OnHideColumnHeadersToggled"
+                      Unchecked="OnHideColumnHeadersToggled" />
+            <CheckBox Content="Empty basic table"
+                      AutomationProperties.Name="EmptyBasicCheckBox"
+                      AutomationProperties.AutomationId="EmptyBasicCheckBox"
+                      IsTabStop="False"
+                      Checked="OnEmptyBasicToggled"
+                      Unchecked="OnEmptyBasicToggled" />
+            <CheckBox Content="Scroll fixtures"
+                      AutomationProperties.Name="ScrollFixturesCheckBox"
+                      AutomationProperties.AutomationId="ScrollFixturesCheckBox"
+                      IsTabStop="False"
+                      Checked="OnScrollFixturesToggled"
+                      Unchecked="OnScrollFixturesToggled" />
+            <CheckBox Content="ScrollCity menu"
+                      AutomationProperties.Name="ScrollCityMenuCheckBox"
+                      AutomationProperties.AutomationId="ScrollCityMenuCheckBox"
+                      IsTabStop="False"
+                      Checked="OnScrollCityMenuToggled"
+                      Unchecked="OnScrollCityMenuToggled" />
+            <Button Content="Scroll scrolling body right (focus-neutral)"
+                    AutomationProperties.Name="ScrollScrollingBodyButton"
+                    AutomationProperties.AutomationId="ScrollScrollingBodyButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnScrollScrollingBodyClick" />
+            <Button Content="Toggle Name CanResize"
+                    AutomationProperties.Name="ToggleNameCanResizeButton"
+                    AutomationProperties.AutomationId="ToggleNameCanResizeButton"
+                    Click="OnToggleNameCanResizeClick" />
+            <!-- Fit-on-double-click setups (UIA Invoke only). -->
+            <Button Content="Age Auto, Score and Template Star"
+                    AutomationProperties.Name="SetAgeAutoScoreStarButton"
+                    AutomationProperties.AutomationId="SetAgeAutoScoreStarButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnSetAgeAutoScoreStarClick" />
+            <Button Content="Report Basic Column Widths"
+                    AutomationProperties.Name="ReportBasicColumnWidthsButton"
+                    AutomationProperties.AutomationId="ReportBasicColumnWidthsButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnReportBasicColumnWidthsClick" />
+            <Button Content="Scale Basic Table Vertically"
+                    AutomationProperties.Name="ScaleBasicTableVerticallyButton"
+                    AutomationProperties.AutomationId="ScaleBasicTableVerticallyButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnScaleBasicTableVerticallyClick" />
         </StackPanel>
 
         <!-- No Pivot here on purpose: hosting these TableViews in a Pivot asserts in
@@ -123,35 +258,48 @@
                 <controls:TableView x:Name="BasicTableView"
                                     AutomationProperties.Name="BasicTableView"
                                     AutomationProperties.AutomationId="BasicTableView"
-                                    IsReadOnly="False"
                                     CanUserSortColumns="True"
                                     CanUserResizeColumns="True"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="Name"
-                                                  Width="160"
-                                                  MinWidth="60"
-                                                  CanSort="True"
-                                                  SortMemberPath="Name"
-                                                  Binding="{Binding Name}"
-                                                  CellToolTipBinding="{Binding Name}"
-                                                  HeaderToolTip="The person's name" />
-                    <controls:TableViewTextColumn Header="Age"
-                                                  Width="100"
-                                                  CanSort="True"
-                                                  SortMemberPath="Age"
-                                                  Binding="{Binding Age}" />
-                    <controls:TableViewTextColumn Header="ReadOnlyCity"
-                                                  Width="160"
-                                                  IsReadOnly="True"
-                                                  CanSort="False"
-                                                  Binding="{Binding City}" />
-                    <controls:TableViewTextColumn x:Name="ScoreColumn"
-                                                  Header="Score"
-                                                  Width="100"
-                                                  CanSort="True"
-                                                  SortMemberPath="Score"
-                                                  Binding="{Binding Score}" />
-                    <controls:TableViewTemplateColumn Header="Template" Width="200">
+                    <controls:TableView.EmptyTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Add a person"
+                                        AutomationProperties.Name="EmptyStateButton"
+                                        AutomationProperties.AutomationId="EmptyStateButton" />
+                                <Button Content="Import"
+                                        AutomationProperties.Name="EmptyStateImportButton"
+                                        AutomationProperties.AutomationId="EmptyStateImportButton" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </controls:TableView.EmptyTemplate>
+                    <controls:TableViewTemplateColumn x:Name="NameColumn"
+                                                      Header="Name"
+                                                      Width="160"
+                                                      MinWidth="60"
+                                                      CanSort="True"
+                                                      SortMemberPath="Name"
+                                                      CellToolTipBinding="{Binding Name}"
+                                                      HeaderToolTip="The person's name"
+                                                      CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn x:Name="AgeColumn"
+                                                      Header="Age"
+                                                      Width="100"
+                                                      CanSort="True"
+                                                      SortMemberPath="Age"
+                                                      CellTemplate="{StaticResource AgeTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="ReadOnlyCity"
+                                                      Width="160"
+                                                      CanSort="False"
+                                                      SortMemberPath="City"
+                                                      CellTemplate="{StaticResource CityTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn x:Name="ScoreColumn"
+                                                      Header="Score"
+                                                      Width="100"
+                                                      CanSort="True"
+                                                      SortMemberPath="Score"
+                                                      CellTemplate="{StaticResource ScoreTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn x:Name="TemplateColumn" Header="Template" Width="200">
                         <controls:TableViewTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="local:TableViewTestPerson">
                                 <TextBlock Text="{x:Bind Name, Mode=OneWay}"
@@ -159,13 +307,6 @@
                                            VerticalAlignment="Center" />
                             </DataTemplate>
                         </controls:TableViewTemplateColumn.CellTemplate>
-                        <controls:TableViewTemplateColumn.CellEditingTemplate>
-                            <DataTemplate x:DataType="local:TableViewTestPerson">
-                                <TextBox Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="TemplateCellEditor"
-                                         AutomationProperties.AutomationId="TemplateCellEditor" />
-                            </DataTemplate>
-                        </controls:TableViewTemplateColumn.CellEditingTemplate>
                     </controls:TableViewTemplateColumn>
                     <controls:TableViewTemplateColumn Header="Action" Width="120">
                         <controls:TableViewTemplateColumn.CellTemplate>
@@ -190,12 +331,13 @@
                                     CanUserSortColumns="True"
                                     CanUserResizeColumns="True"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="RtlName"
-                                                  Width="180"
-                                                  MinWidth="60"
-                                                  Binding="{Binding Name}" />
-                    <controls:TableViewTextColumn Header="RtlCity" Width="220" Binding="{Binding City}" />
-                    <controls:TableViewTextColumn Header="RtlAge" Width="220" Binding="{Binding Age}" />
+                    <controls:TableViewTemplateColumn Header="RtlName"
+                                                      Width="180"
+                                                      MinWidth="60"
+                                                      SortMemberPath="Name"
+                                                      CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="RtlCity" Width="220" CanSort="False" SortMemberPath="City" CellTemplate="{StaticResource CityTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="RtlAge" Width="220" SortMemberPath="Age" CellTemplate="{StaticResource AgeTextCellTemplate}" />
                 </controls:TableView>
             </Grid>
 
@@ -204,8 +346,32 @@
                                     AutomationProperties.Name="GroupedTableView"
                                     AutomationProperties.AutomationId="GroupedTableView"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="GroupedName" Width="200" Binding="{Binding Name}" />
-                    <controls:TableViewTextColumn Header="GroupedCity" Width="160" Binding="{Binding City}" />
+                    <controls:TableViewTemplateColumn Header="GroupedName" Width="200" SortMemberPath="Name" CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="GroupedCity" Width="160" SortMemberPath="City" CellTemplate="{StaticResource CityTextCellTemplate}" />
+                </controls:TableView>
+            </Grid>
+
+            <!-- Fixed container heights and a body 3.5 containers tall; see TableViewTestPageFacts.GroupedPagingContainerHeight.
+                 Height is 3.5 * 40 plus the table's 1px border. -->
+            <Grid x:Name="GroupedPagingTableHost" Visibility="Collapsed">
+                <Grid.Resources>
+                    <Style TargetType="controls:TableViewRow">
+                        <Setter Property="Height" Value="40" />
+                    </Style>
+                    <Style TargetType="controls:TableViewGroupHeader">
+                        <Setter Property="Height" Value="40" />
+                    </Style>
+                </Grid.Resources>
+                <controls:TableView x:Name="GroupedPagingTableView"
+                                    AutomationProperties.Name="GroupedPagingTableView"
+                                    AutomationProperties.AutomationId="GroupedPagingTableView"
+                                    HeadersVisibility="None"
+                                    Height="142"
+                                    Width="320"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    SelectionMode="Single">
+                    <controls:TableViewTemplateColumn Header="PagerName" Width="200" SortMemberPath="Name" CellTemplate="{StaticResource NameTextCellTemplate}" />
                 </controls:TableView>
             </Grid>
 
@@ -218,14 +384,15 @@
                                     Width="520"
                                     HorizontalAlignment="Left"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="FrozenName"
-                                                  Width="180"
-                                                  FrozenEdge="Leading"
-                                                  Binding="{Binding Name}"
-                                                  CellToolTipBinding="{Binding City}" />
-                    <controls:TableViewTextColumn Header="ScrollCity" Width="220" Binding="{Binding City}" />
-                    <controls:TableViewTextColumn Header="ScrollAge" Width="220" Binding="{Binding Age}" />
-                    <controls:TableViewTextColumn Header="ScrollId" Width="220" Binding="{Binding Id}" />
+                    <controls:TableViewTemplateColumn Header="FrozenName"
+                                                      Width="180"
+                                                      FrozenEdge="Leading"
+                                                      CellToolTipBinding="{Binding City}"
+                                                      SortMemberPath="Name"
+                                                      CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="ScrollCity" Width="220" SortMemberPath="City" CellTemplate="{StaticResource CityTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="ScrollAge" Width="220" SortMemberPath="Age" CellTemplate="{StaticResource AgeTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="ScrollId" Width="220" SortMemberPath="Id" CellTemplate="{StaticResource IdTextCellTemplate}" />
                 </controls:TableView>
                 <!-- Publishes PART_BodyScroller's offsets and the frozen band's rendered geometry for
                      out-of-process tests. See ReportScrollOffsets in the code-behind. -->
@@ -280,11 +447,10 @@
                                     Width="400"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
-                                    IsReadOnly="False"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="Name" Width="160" Binding="{Binding Name, Mode=TwoWay}" />
-                    <controls:TableViewTextColumn Header="Dept" Width="100" Binding="{Binding Dept, Mode=TwoWay}" />
-                    <controls:TableViewTextColumn Header="Score" Width="100" Binding="{Binding Score}" />
+                    <controls:TableViewTemplateColumn Header="Name" Width="160" SortMemberPath="Name" CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="Dept" Width="100" SortMemberPath="Dept" CellTemplate="{StaticResource DeptTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="Score" Width="100" SortMemberPath="Score" CellTemplate="{StaticResource ScoreTextCellTemplate}" />
                 </controls:TableView>
 
                 <controls:TableView x:Name="HierarchyRtlTable"
@@ -298,11 +464,196 @@
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     SelectionMode="Single">
-                    <controls:TableViewTextColumn Header="RtlName" Width="160" Binding="{Binding Name}" />
-                    <controls:TableViewTextColumn Header="RtlDept" Width="100" Binding="{Binding Dept}" />
-                    <controls:TableViewTextColumn Header="RtlScore" Width="100" Binding="{Binding Score}" />
+                    <controls:TableViewTemplateColumn Header="RtlName" Width="160" SortMemberPath="Name" CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="RtlDept" Width="100" SortMemberPath="Dept" CellTemplate="{StaticResource DeptTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="RtlScore" Width="100" SortMemberPath="Score" CellTemplate="{StaticResource ScoreTextCellTemplate}" />
                 </controls:TableView>
             </Grid>
+
+            <!-- Context menus: one menu per resolution level, laid out as TableViewTestPageFacts describes. Each
+                 menu's Opening/Closed handlers write ContextMenuReadout. -->
+            <Grid x:Name="ContextMenuTableHost" Visibility="Collapsed" RowSpacing="4">
+                <Grid.Resources>
+                    <MenuFlyout x:Key="CellMenu">
+                        <MenuFlyoutItem Text="Cell menu" AutomationProperties.AutomationId="CellMenuItem" />
+                    </MenuFlyout>
+                    <MenuFlyout x:Key="HeaderMenu">
+                        <MenuFlyoutItem Text="Header menu" AutomationProperties.AutomationId="HeaderMenuItem" />
+                    </MenuFlyout>
+                    <MenuFlyout x:Key="TemplateMenu">
+                        <MenuFlyoutItem Text="Template menu" AutomationProperties.AutomationId="TemplateMenuItem" />
+                    </MenuFlyout>
+                    <MenuFlyout x:Key="RowMenu">
+                        <MenuFlyoutItem Text="Row menu" AutomationProperties.AutomationId="RowMenuItem" />
+                    </MenuFlyout>
+                    <MenuFlyout x:Key="RowTemplateMenu">
+                        <MenuFlyoutItem Text="Row template menu" AutomationProperties.AutomationId="RowTemplateMenuItem" />
+                    </MenuFlyout>
+                    <MenuFlyout x:Key="TableMenu">
+                        <MenuFlyoutItem Text="Table menu" AutomationProperties.AutomationId="TableMenuItem" />
+                    </MenuFlyout>
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Reset"
+                            AutomationProperties.Name="ResetContextMenu"
+                            AutomationProperties.AutomationId="ResetContextMenu"
+                            Click="OnResetContextMenuClick" />
+                    <Button Content="Grouped"
+                            AutomationProperties.Name="GroupContextMenuTable"
+                            AutomationProperties.AutomationId="GroupContextMenuTable"
+                            Click="OnGroupContextMenuTableClick" />
+                    <Button Content="Right to left"
+                            AutomationProperties.Name="MirrorContextMenuTable"
+                            AutomationProperties.AutomationId="MirrorContextMenuTable"
+                            Click="OnMirrorContextMenuTableClick" />
+                    <Button Content="Row template menu"
+                            AutomationProperties.Name="AttachRowTemplateMenu"
+                            AutomationProperties.AutomationId="AttachRowTemplateMenu"
+                            Click="OnAttachRowTemplateMenuClick" />
+                </StackPanel>
+
+                <!-- Format documented on TableViewTestPageFacts.ContextMenuReadout. -->
+                <TextBox x:Name="ContextMenuReadout"
+                         Grid.Row="1"
+                         AutomationProperties.Name="ContextMenuReadout"
+                         AutomationProperties.AutomationId="ContextMenuReadout"
+                         HorizontalAlignment="Left"
+                         Width="840"
+                         IsReadOnly="True"
+                         IsTabStop="False"
+                         Text="" />
+
+                <controls:TableView x:Name="ContextMenuTable"
+                                    Grid.Row="2"
+                                    AutomationProperties.Name="ContextMenuTable"
+                                    AutomationProperties.AutomationId="ContextMenuTable"
+                                    Height="400"
+                                    Width="600"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    SelectionMode="Single"
+                                    ContextFlyout="{StaticResource TableMenu}">
+                    <controls:TableView.Resources>
+                        <Style TargetType="controls:TableViewRow">
+                            <Setter Property="ContextFlyout" Value="{StaticResource RowMenu}" />
+                        </Style>
+                    </controls:TableView.Resources>
+                    <controls:TableViewTemplateColumn Header="Name"
+                                                      Width="160"
+                                                      CellContextFlyout="{StaticResource CellMenu}"
+                                                      HeaderContextFlyout="{StaticResource HeaderMenu}"
+                                                      SortMemberPath="Name"
+                                                      CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="City" Width="160">
+                        <controls:TableViewTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:TableViewTestPerson">
+                                <Grid Background="Transparent" ContextFlyout="{StaticResource TemplateMenu}"
+                                      Loaded="OnContextMenuTemplateLoaded">
+                                    <TextBlock Text="{x:Bind City, Mode=OneWay}" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </controls:TableViewTemplateColumn.CellTemplate>
+                    </controls:TableViewTemplateColumn>
+                    <controls:TableViewTemplateColumn Header="Age" Width="100" SortMemberPath="Age" CellTemplate="{StaticResource AgeTextCellTemplate}" />
+                </controls:TableView>
+            </Grid>
+
+            <!-- Body cells that host controls: row-level Up from the first row must reach the header band. -->
+            <Grid x:Name="CellControlsTableHost" Visibility="Collapsed">
+                <controls:TableView x:Name="CellControlsTableView"
+                                    AutomationProperties.Name="CellControlsTableView"
+                                    AutomationProperties.AutomationId="CellControlsTableView"
+                                    Height="300"
+                                    Width="640"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    SelectionMode="Single">
+                    <controls:TableViewTemplateColumn Header="ControlsName" Width="160" SortMemberPath="Name" CellTemplate="{StaticResource NameTextCellTemplate}" />
+                    <controls:TableViewTemplateColumn Header="ControlsActive" Width="84">
+                        <controls:TableViewTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:TableViewTestPerson">
+                                <CheckBox IsChecked="True" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="CellActiveCheckBox" AutomationProperties.AutomationId="CellActiveCheckBox" />
+                            </DataTemplate>
+                        </controls:TableViewTemplateColumn.CellTemplate>
+                    </controls:TableViewTemplateColumn>
+                    <controls:TableViewTemplateColumn Header="ControlsCity" Width="150">
+                        <controls:TableViewTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:TableViewTestPerson">
+                                <ComboBox SelectedIndex="0"
+                                          MinWidth="0"
+                                          Margin="6,2"
+                                          VerticalAlignment="Center"
+                                          HorizontalAlignment="Stretch"
+                                          AutomationProperties.Name="CellCityComboBox"
+                                          AutomationProperties.AutomationId="CellCityComboBox">
+                                    <x:String>Redmond</x:String>
+                                    <x:String>Seattle</x:String>
+                                </ComboBox>
+                            </DataTemplate>
+                        </controls:TableViewTemplateColumn.CellTemplate>
+                    </controls:TableViewTemplateColumn>
+                    <controls:TableViewTemplateColumn Header="ControlsDetails" Width="96">
+                        <controls:TableViewTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:TableViewTestPerson">
+                                <Button Content="Details" Margin="6,2" HorizontalAlignment="Stretch" AutomationProperties.Name="CellDetailsButton" AutomationProperties.AutomationId="CellDetailsButton" />
+                            </DataTemplate>
+                        </controls:TableViewTemplateColumn.CellTemplate>
+                    </controls:TableViewTemplateColumn>
+                </controls:TableView>
+                <Button Content="Toggle headers"
+                        Margin="0,310,0,0"
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="ToggleCellControlsHeadersButton"
+                        AutomationProperties.AutomationId="ToggleCellControlsHeadersButton"
+                        Click="OnToggleCellControlsHeadersClick" />
+            </Grid>
+
+            <!-- Isolated generated-cell fixture: existing tables and their column indices stay unchanged. -->
+            <StackPanel x:Name="DisplayMemberBindingTableHost" Visibility="Collapsed" Spacing="8">
+                <controls:TableView x:Name="DisplayMemberBindingTableView"
+                                    AutomationProperties.Name="DisplayMemberBindingTableView"
+                                    AutomationProperties.AutomationId="DisplayMemberBindingTableView"
+                                    Height="300"
+                                    Width="640"
+                                    HorizontalAlignment="Left"
+                                    CanUserSortColumns="True"
+                                    CanUserResizeColumns="False"
+                                    CanUserReorderColumns="False"
+                                    SelectionMode="Single">
+                    <controls:TableViewColumn Header="Name"
+                                              Width="160"
+                                              CanSort="True"
+                                              DisplayMemberBinding="{Binding Name}" />
+                    <controls:TableViewColumn Header="City"
+                                              Width="140"
+                                              CanSort="False"
+                                              DisplayMemberBinding="{Binding City}" />
+                    <!-- Explicit-source text has no row sort key. The tooltip keeps this header
+                         actionable so real Space input can exercise the keyless-header gate. -->
+                    <controls:TableViewColumn Header="Keyless"
+                                              Width="140"
+                                              CanSort="True"
+                                              HeaderToolTip="A header with no sort key">
+                        <controls:TableViewColumn.DisplayMemberBinding>
+                            <Binding Source="Fixed text" />
+                        </controls:TableViewColumn.DisplayMemberBinding>
+                    </controls:TableViewColumn>
+                </controls:TableView>
+                <TextBox x:Name="DisplayMemberBindingKeyReadout"
+                         AutomationProperties.Name="DisplayMemberBindingKeyReadout"
+                         AutomationProperties.AutomationId="DisplayMemberBindingKeyReadout"
+                         Width="200"
+                         HorizontalAlignment="Left"
+                         IsReadOnly="True"
+                         IsTabStop="False"
+                         Text="Not received" />
+            </StackPanel>
 
         </Grid>
 
@@ -331,22 +682,23 @@
                     AutomationProperties.Name="GoToHierarchyButton"
                     AutomationProperties.AutomationId="GoToHierarchyButton"
                     Click="OnGoToHierarchyClick" />
+            <Button Content="Grouped Paging"
+                    AutomationProperties.Name="GoToGroupedPagingButton"
+                    AutomationProperties.AutomationId="GoToGroupedPagingButton"
+                    Click="OnGoToGroupedPagingClick" />
+            <Button Content="ContextMenu"
+                    AutomationProperties.Name="GoToContextMenuButton"
+                    AutomationProperties.AutomationId="GoToContextMenuButton"
+                    Click="OnGoToContextMenuClick" />
+            <Button Content="CellControls"
+                    AutomationProperties.Name="GoToCellControlsButton"
+                    AutomationProperties.AutomationId="GoToCellControlsButton"
+                    Click="OnGoToCellControlsClick" />
             <TextBlock x:Name="StatusTextBlock"
                        AutomationProperties.Name="StatusTextBlock"
                        AutomationProperties.AutomationId="StatusTextBlock"
                        VerticalAlignment="Center"
                        Text="Ready" />
-            <!-- Reports which column an edit opened on, from the public BeginningEdit event. Tests read this
-                 instead of locating the editor: finding an editor means descending into a row's children,
-                 which fail-fasts the app (product finding #13). -->
-            <TextBox x:Name="EditColumnReportTextBlock"
-                     AutomationProperties.Name="EditColumnReportTextBlock"
-                     AutomationProperties.AutomationId="EditColumnReportTextBlock"
-                     VerticalAlignment="Center"
-                     Width="120"
-                     IsReadOnly="True"
-                     IsTabStop="False"
-                     Text="" />
             <Button Content="Hook Row States"
                     AutomationProperties.Name="HookRowStatesButton"
                     AutomationProperties.AutomationId="HookRowStatesButton"
@@ -387,38 +739,12 @@
                      IsReadOnly="True"
                      IsTabStop="False"
                      Text="" />
-            <!-- One entry per opened edit, "<EditorType>|<EditorAutomationName>|<EditorText>|focus=<bool>;".
-                 Written by an IN-PROCESS visual-tree walk posted from BeginningEdit, so no out-of-process
-                 client ever asks a row peer for its children (finding #13). The walk itself creates no
-                 automation peers, exactly like the row/group-header state hooks above. It runs at Low
-                 dispatcher priority so the editor is generated, laid out and focused before it is read. -->
-            <TextBox x:Name="EditorProbeTextBlock"
-                     AutomationProperties.Name="EditorProbeTextBlock"
-                     AutomationProperties.AutomationId="EditorProbeTextBlock"
-                     VerticalAlignment="Center"
-                     Width="280"
-                     IsReadOnly="True"
-                     IsTabStop="False"
-                     Text="" />
-            <!-- One entry per CellEditEnding, "<EditAction>;" - Commit or Cancel, from the public args. -->
-            <TextBox x:Name="EditEndReportTextBlock"
-                     AutomationProperties.Name="EditEndReportTextBlock"
-                     AutomationProperties.AutomationId="EditEndReportTextBlock"
-                     VerticalAlignment="Center"
-                     Width="140"
-                     IsReadOnly="True"
-                     IsTabStop="False"
-                     Text="" />
-            <!-- Live value of the first bound item's Name, updated from its own PropertyChanged. This is the
-                 DATA side of an edit, not a product state readout: it says whether the edit reached the item. -->
-            <TextBox x:Name="FirstItemNameTextBlock"
-                     AutomationProperties.Name="FirstItemNameTextBlock"
-                     AutomationProperties.AutomationId="FirstItemNameTextBlock"
-                     VerticalAlignment="Center"
-                     Width="140"
-                     IsReadOnly="True"
-                     IsTabStop="False"
-                     Text="" />
+            <Button Content="DisplayMemberBinding"
+                    AutomationProperties.Name="GoToDisplayMemberBindingButton"
+                    AutomationProperties.AutomationId="GoToDisplayMemberBindingButton"
+                    IsTabStop="False"
+                    AllowFocusOnInteraction="False"
+                    Click="OnGoToDisplayMemberBindingClick" />
         </StackPanel>
     </Grid>
 </local:TestPage>

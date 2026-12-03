@@ -12,20 +12,26 @@ public:
     void ActualWidth(double value);
     double ActualWidth();
 
-    void CanResize(bool value);
-    bool CanResize();
-
     void CanSort(bool value);
     bool CanSort();
 
-    void CellEditingTemplate(winrt::DataTemplate const& value);
-    winrt::DataTemplate CellEditingTemplate();
+    void CanUserResize(bool value);
+    bool CanUserResize();
+
+    void CellContextFlyout(winrt::FlyoutBase const& value);
+    winrt::FlyoutBase CellContextFlyout();
 
     void FrozenEdge(winrt::TableViewFrozenEdge const& value);
     winrt::TableViewFrozenEdge FrozenEdge();
 
     void Header(winrt::IInspectable const& value);
     winrt::IInspectable Header();
+
+    void HeaderContextFlyout(winrt::FlyoutBase const& value);
+    winrt::FlyoutBase HeaderContextFlyout();
+
+    void HeaderStyle(winrt::Style const& value);
+    winrt::Style HeaderStyle();
 
     void HeaderTemplate(winrt::DataTemplate const& value);
     winrt::DataTemplate HeaderTemplate();
@@ -35,9 +41,6 @@ public:
 
     void HeaderToolTip(winrt::IInspectable const& value);
     winrt::IInspectable HeaderToolTip();
-
-    void IsReadOnly(bool value);
-    bool IsReadOnly();
 
     void MaxWidth(double value);
     double MaxWidth();
@@ -61,15 +64,16 @@ public:
     winrt::GridLength Width();
 
     static winrt::DependencyProperty ActualWidthProperty() { return s_ActualWidthProperty; }
-    static winrt::DependencyProperty CanResizeProperty() { return s_CanResizeProperty; }
     static winrt::DependencyProperty CanSortProperty() { return s_CanSortProperty; }
-    static winrt::DependencyProperty CellEditingTemplateProperty() { return s_CellEditingTemplateProperty; }
+    static winrt::DependencyProperty CanUserResizeProperty() { return s_CanUserResizeProperty; }
+    static winrt::DependencyProperty CellContextFlyoutProperty() { return s_CellContextFlyoutProperty; }
     static winrt::DependencyProperty FrozenEdgeProperty() { return s_FrozenEdgeProperty; }
     static winrt::DependencyProperty HeaderProperty() { return s_HeaderProperty; }
+    static winrt::DependencyProperty HeaderContextFlyoutProperty() { return s_HeaderContextFlyoutProperty; }
+    static winrt::DependencyProperty HeaderStyleProperty() { return s_HeaderStyleProperty; }
     static winrt::DependencyProperty HeaderTemplateProperty() { return s_HeaderTemplateProperty; }
     static winrt::DependencyProperty HeaderTemplateSelectorProperty() { return s_HeaderTemplateSelectorProperty; }
     static winrt::DependencyProperty HeaderToolTipProperty() { return s_HeaderToolTipProperty; }
-    static winrt::DependencyProperty IsReadOnlyProperty() { return s_IsReadOnlyProperty; }
     static winrt::DependencyProperty MaxWidthProperty() { return s_MaxWidthProperty; }
     static winrt::DependencyProperty MinWidthProperty() { return s_MinWidthProperty; }
     static winrt::DependencyProperty SortCycleProperty() { return s_SortCycleProperty; }
@@ -79,15 +83,16 @@ public:
     static winrt::DependencyProperty WidthProperty() { return s_WidthProperty; }
 
     static GlobalDependencyProperty s_ActualWidthProperty;
-    static GlobalDependencyProperty s_CanResizeProperty;
     static GlobalDependencyProperty s_CanSortProperty;
-    static GlobalDependencyProperty s_CellEditingTemplateProperty;
+    static GlobalDependencyProperty s_CanUserResizeProperty;
+    static GlobalDependencyProperty s_CellContextFlyoutProperty;
     static GlobalDependencyProperty s_FrozenEdgeProperty;
     static GlobalDependencyProperty s_HeaderProperty;
+    static GlobalDependencyProperty s_HeaderContextFlyoutProperty;
+    static GlobalDependencyProperty s_HeaderStyleProperty;
     static GlobalDependencyProperty s_HeaderTemplateProperty;
     static GlobalDependencyProperty s_HeaderTemplateSelectorProperty;
     static GlobalDependencyProperty s_HeaderToolTipProperty;
-    static GlobalDependencyProperty s_IsReadOnlyProperty;
     static GlobalDependencyProperty s_MaxWidthProperty;
     static GlobalDependencyProperty s_MinWidthProperty;
     static GlobalDependencyProperty s_SortCycleProperty;
@@ -99,15 +104,11 @@ public:
     static void EnsureProperties();
     static void ClearProperties();
 
-    static void OnCanResizePropertyChanged(
-        winrt::DependencyObject const& sender,
-        winrt::DependencyPropertyChangedEventArgs const& args);
-
     static void OnCanSortPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
-    static void OnCellEditingTemplatePropertyChanged(
+    static void OnCanUserResizePropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
@@ -116,6 +117,10 @@ public:
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnHeaderPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnHeaderStylePropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
@@ -128,10 +133,6 @@ public:
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnHeaderToolTipPropertyChanged(
-        winrt::DependencyObject const& sender,
-        winrt::DependencyPropertyChangedEventArgs const& args);
-
-    static void OnIsReadOnlyPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 

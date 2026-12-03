@@ -5,6 +5,7 @@
 #include "common.h"
 #include "TableView.h"
 #include "TableViewColumn.h"
+#include "TableViewColumnHeader.h"
 #include "TableViewRow.h"
 #include "TableViewCellsPanel.h"
 #include "TableViewToolTipHelpers.h"
@@ -17,11 +18,6 @@
 
 namespace
 {
-    bool IsColumnOwnedBy(winrt::TableView const& owner, winrt::TableViewColumn const& column)
-    {
-        return column && winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == owner;
-    }
-
     bool TrySetColumnOwnerForTracking(winrt::TableView const& owner, winrt::TableViewColumn const& column)
     {
         if (!column)
@@ -47,18 +43,10 @@ double TableView::ComputeLeadingFrozenWidth()
     {
         // Only a contiguous leading prefix (from column 0) is frozen. A Leading flag on a
         // non-prefix column is ignored so it cannot corrupt the pinned-band layout.
-        for (auto const& column : columns)
-        {
-            if (!IsColumnOwnedBy(*this, column))
+        TableViewDetails::ForEachLeadingFrozenColumn(*this, columns, [&width](auto const& column)
             {
-                continue;
-            }
-            if (column.FrozenEdge() != winrt::TableViewFrozenEdge::Leading)
-            {
-                break;
-            }
-            width += column.Visibility() == winrt::Visibility::Visible ? std::max(0.0, column.ActualWidth()) : 0.0;
-        }
+                width += column.Visibility() == winrt::Visibility::Visible ? std::max(0.0, column.ActualWidth()) : 0.0;
+            });
     }
     return width;
 }
@@ -66,6 +54,18 @@ double TableView::ComputeLeadingFrozenWidth()
 void TableView::RefreshFrozenColumns()
 {
     const double leadingFrozenWidth = ComputeLeadingFrozenWidth();
+    double horizontalOffset = 0.0;
+    if (auto bodyScroller = m_bodyScroller.get())
+    {
+        horizontalOffset = bodyScroller.HorizontalOffset();
+    }
+
+    // A live reorder drag owns the header cells until a layout change cancels it.
+    const bool reorderOwnsHeaders = m_columnReorder && m_columnReorder->dragging && !m_columnReorder->stale;
+    if (reorderOwnsHeaders && ColumnReorderLayoutChanged(leadingFrozenWidth, horizontalOffset))
+    {
+        QueueCancelColumnReorderDrag();
+    }
 
     // No active frozen columns; avoid walking realized rows on every scroll.
     if (leadingFrozenWidth <= 0.0 && !m_frozenColumnsActive)
@@ -76,14 +76,8 @@ void TableView::RefreshFrozenColumns()
     // Run once after deactivation to clear prior transforms and clips.
     m_frozenColumnsActive = leadingFrozenWidth > 0.0;
 
-    double horizontalOffset = 0.0;
-    if (auto bodyScroller = m_bodyScroller.get())
-    {
-        horizontalOffset = bodyScroller.HorizontalOffset();
-    }
-
     // Header and row cells share pinning so they stay aligned.
-    if (auto headerHost = m_headerHost.get())
+    if (auto headerHost = m_headerHost.get(); headerHost && !(m_columnReorder && m_columnReorder->dragging && !m_columnReorder->stale))
     {
         TableViewCellsPanel::ApplyFrozenColumnLayout(headerHost, horizontalOffset, leadingFrozenWidth);
     }
@@ -131,6 +125,7 @@ void TableView::DetachAllColumnOwners()
         }
     }
     m_trackedColumns.clear();
+    CancelPendingSortRestore();
 
     if (purgedSortState)
     {
@@ -163,6 +158,9 @@ void TableView::OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedE
         return;
     }
 
+    CancelColumnReorderDrag();
+    ExpireLockedColumnHolds();
+
     // Detach the old vector so replaced Columns do not leak subscriptions or owners.
     if (m_columnsVectorChangedToken.value)
     {
@@ -193,6 +191,7 @@ void TableView::OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedE
         // Inline Reset semantics because IVectorChangedEventArgs cannot be synthesized here.
         DetachAllColumnOwners();
         TrackColumnsFromVector(newColumns);
+        ScheduleReattachedColumnCellRegenerations();
         RebuildHeaders();
         // Columns replaced: recompute Auto widths for the new set and re-pin frozen columns.
         ResetColumnDesiredWidths();
@@ -222,10 +221,23 @@ void TableView::OnColumnsVectorChanged(
     const winrt::IObservableVector<winrt::TableViewColumn>& sender,
     const winrt::IVectorChangedEventArgs& args)
 {
+    CancelColumnReorderDrag();
+
     // Track columns incrementally so owner back-pointers stay in sync without diffing.
     const auto change = args.CollectionChange();
     const auto index = args.Index();
 
+    // Only the moving column's own remove and insert skip hold expiry and header release.
+    auto const moving = m_movingColumn.get();
+    const bool movingChange = moving &&
+        ((change == winrt::CollectionChange::ItemRemoved && index < m_trackedColumns.size() && m_trackedColumns[index].get() == moving) ||
+         (change == winrt::CollectionChange::ItemInserted && index < sender.Size() && sender.GetAt(index) == moving));
+    if (!movingChange)
+    {
+        ExpireLockedColumnHolds();
+    }
+
+    winrt::TableViewColumn reattached{ nullptr };
     switch (change)
     {
     case winrt::CollectionChange::ItemInserted:
@@ -240,9 +252,13 @@ void TableView::OnColumnsVectorChanged(
                 ownsColumn = colImpl->SetOwningTableViewInternal(*this);
                 if (ownsColumn)
                 {
-                    // A re-inserted / recycled column instance may carry a stale grow-only accumulator
-                    // from a prior position or table; clear it so it re-grows from its content here.
-                    colImpl->ResetDesiredWidthInternal();
+                    // Clear a stale grow-only accumulator; a user reorder keeps the width already grown to.
+                    if (!movingChange)
+                    {
+                        colImpl->ResetDesiredWidthInternal();
+                    }
+                    RestoreSortOfMovedColumn(col);
+                    reattached = col;
                 }
                 else
                 {
@@ -265,10 +281,7 @@ void TableView::OnColumnsVectorChanged(
                 // A column that has left Columns must not stay the active sort. Reshaping here
                 // would run inside the VectorChanged callback, so the clear is deferred until the
                 // collection has settled.
-                if (PurgeColumnFromSortState(col))
-                {
-                    QueueClearSortAfterColumnRemoval();
-                }
+                PurgeLeavingColumnFromSortState(col);
             }
             m_trackedColumns.erase(m_trackedColumns.begin() + index);
         }
@@ -282,10 +295,7 @@ void TableView::OnColumnsVectorChanged(
             if (oldCol)
             {
                 winrt::get_self<TableViewColumn>(oldCol)->SetOwningTableViewInternal(nullptr);
-                if (PurgeColumnFromSortState(oldCol))
-                {
-                    QueueClearSortAfterColumnRemoval();
-                }
+                PurgeLeavingColumnFromSortState(oldCol);
             }
             if (index < sender.Size())
             {
@@ -304,6 +314,8 @@ void TableView::OnColumnsVectorChanged(
                         {
                             newColImpl->ResetDesiredWidthInternal();
                         }
+                        RestoreSortOfMovedColumn(newCol);
+                        reattached = newCol;
                     }
                     else
                     {
@@ -325,6 +337,15 @@ void TableView::OnColumnsVectorChanged(
     }
     }
 
+    if (change == winrt::CollectionChange::Reset)
+    {
+        ScheduleReattachedColumnCellRegenerations();
+    }
+    else
+    {
+        ScheduleReattachedColumnCellRegeneration(reattached);
+    }
+
     QueueRebuildHeaders();
 
     // QueueRebuildHeaders updates visuals only; UIA clients must be told the grid shape changed.
@@ -344,10 +365,17 @@ void TableView::OnColumnsVectorChanged(
         // re-resolve to pick up the new fixed total and star share.
         InvalidateMeasure();
     }
+
+    // Release detached columns' headers last, as it runs app code; the moving column comes straight back.
+    if (change != winrt::CollectionChange::ItemInserted && !movingChange)
+    {
+        ReleaseHeaderCells(m_headerHost.get(), HeaderRelease::DetachedColumns);
+    }
 }
 
 void TableView::OnColumnVisibilityChanged(const winrt::TableViewColumn& column)
 {
+    CancelColumnReorderDrag();
     if (!column)
     {
         return;
@@ -359,7 +387,17 @@ void TableView::OnColumnVisibilityChanged(const winrt::TableViewColumn& column)
     {
         if (auto headerCell = TableViewCellsPanel::CellForColumn(headerHost, column))
         {
+            // Read before collapsing: a collapsed cell drops focus, leaving it nowhere.
+            const int32_t focusIndex = visibility == winrt::Visibility::Collapsed
+                ? GetCollapsingHeaderFocusIndex(headerHost, headerCell)
+                : -1;
+
             headerCell.Visibility(visibility);
+
+            if (focusIndex >= 0 && FocusVisibleHeaderFrom(focusIndex, +1) < 0 && FocusVisibleHeaderFrom(focusIndex - 1, -1) < 0)
+            {
+                FocusBodyEntryTarget(false /* select */);
+            }
         }
     }
 
@@ -379,10 +417,55 @@ void TableView::OnColumnVisibilityChanged(const winrt::TableViewColumn& column)
     // `changed` gate stays false and would never re-pin. Refresh it directly.
     InvalidateMeasure();
     RefreshFrozenColumns();
+    RefreshResizeGripperAvailability();
+    // Whether a header can be reordered depends on the visibility of the others.
+    if (CanUserReorderColumns())
+    {
+        RefreshHeaderTabStopsInternal();
+    }
 
     // UIA addresses only visible columns (IsVisibleColumn), so a visibility flip shifts column
     // indices just like an add/remove.
     QueueRaiseColumnsStructureChanged();
+}
+
+// The column is already Collapsed here, so its own cell is not counted: the result is the index the
+// next visible header takes.
+int32_t TableView::GetCollapsingHeaderFocusIndex(const winrt::Panel& host, const winrt::FrameworkElement& headerCell) const
+{
+    auto const root = XamlRoot();
+    if (!host || !headerCell || !root)
+    {
+        return -1;
+    }
+
+    auto current = winrt::FocusManager::GetFocusedElement(root).try_as<winrt::DependencyObject>();
+    while (current && current != headerCell)
+    {
+        current = winrt::VisualTreeHelper::GetParent(current);
+    }
+    if (!current)
+    {
+        return -1;
+    }
+
+    int32_t index = 0;
+    for (auto const& child : host.Children())
+    {
+        if (child == headerCell)
+        {
+            return index;
+        }
+        if (auto const element = child.try_as<winrt::FrameworkElement>())
+        {
+            if (auto const childColumn = element.Tag().try_as<winrt::TableViewColumn>();
+                childColumn && childColumn.Visibility() == winrt::Visibility::Visible)
+            {
+                ++index;
+            }
+        }
+    }
+    return -1;
 }
 
 void TableView::OnColumnWidthChanged(const winrt::TableViewColumn& column)
@@ -406,27 +489,155 @@ void TableView::OnColumnWidthChanged(const winrt::TableViewColumn& column)
     InvalidateCellPanels();
     RefreshFrozenColumns();
     QueueTerminalGridLineRefresh();
+
+    // A drag converts columns to Pixel as it goes; re-evaluating then would pull the gripper out
+    // from under the pointer. DragCompleted refreshes instead.
+    if (!m_activeColumnResizeDrag)
+    {
+        RefreshResizeGripperAvailability();
+    }
 }
 
-void TableView::OnColumnCellTemplateChanged(const winrt::TableViewColumn& column)
+void TableView::OnColumnCellTemplateChanged(const winrt::TableViewColumn& column, bool resetAutoWidth)
 {
     if (!column)
     {
         return;
     }
 
-    // Rebuild realized rows so the new CellTemplate is applied; virtualized rows pick it up on realization.
-    ForEachRealizedRow([](winrt::TableViewRow const& row)
+    ScheduleColumnCellRegeneration(column, resetAutoWidth);
+}
+
+void TableView::ScheduleColumnCellRegeneration(const winrt::TableViewColumn& column, bool resetAutoWidth, bool postOffTree)
+{
+    auto* const columnImpl = winrt::get_self<TableViewColumn>(column);
+
+    // Regenerating cells inside measure or arrange would mutate the tree being laid out. Layout can
+    // measure a dirty cell without passing through any of this control's overrides, so once the
+    // table is in a live tree the regeneration is always posted. At most one post per column; the
+    // reset requests are OR'ed into it.
+    if (postOffTree || XamlRoot() || IsLoaded())
     {
-        winrt::get_self<TableViewRow>(row)->RefreshCells();
+        if (columnImpl->QueueCellContentChangeInternal(resetAutoWidth))
+        {
+            return;
+        }
+        const uint32_t generation = columnImpl->CellContentChangeGenerationInternal();
+        auto const queue = DispatcherQueue();
+        const bool posted = queue && queue.TryEnqueue([weakColumn = winrt::make_weak(column), generation]()
+            {
+                auto const liveColumn = weakColumn.get();
+                if (!liveColumn)
+                {
+                    return;
+                }
+                auto* const liveColumnImpl = winrt::get_self<TableViewColumn>(liveColumn);
+                if (liveColumnImpl->CellContentChangeGenerationInternal() != generation)
+                {
+                    return;
+                }
+                // The column may have moved to another table meanwhile; its current owner regenerates.
+                if (auto const owner = liveColumnImpl->GetOwningTableView())
+                {
+                    winrt::get_self<TableView>(owner)->RegenerateColumnCellsFromPost(liveColumn);
+                }
+                else
+                {
+                    // The owner went away without releasing the column; keep the change pending for
+                    // the next owner, which can post again.
+                    liveColumnImpl->InvalidateCellContentChangePostInternal();
+                }
+            });
+        // Without a post (teardown) the change stays pending for the next regeneration.
+        columnImpl->SetCellContentChangePostedInternal(posted);
+        return;
+    }
+
+    RegenerateColumnCells(column, resetAutoWidth);
+}
+
+// A change still pending when a column left never reached the cells its rows kept, also those of an
+// unloaded table, so it is rescheduled. It runs app code, so it is posted even off a live tree, after
+// the Columns change is tracked; it is queued before the rows' own rebuild, which then restamps the
+// regenerated cells.
+void TableView::ScheduleReattachedColumnCellRegeneration(const winrt::TableViewColumn& column)
+{
+    auto* const columnImpl = column ? winrt::get_self<TableViewColumn>(column) : nullptr;
+    if (!columnImpl || !columnImpl->HasPendingCellContentChangeInternal())
+    {
+        return;
+    }
+    if (auto const owner = columnImpl->GetOwningTableView(); owner && winrt::get_self<TableView>(owner) == this)
+    {
+        ScheduleColumnCellRegeneration(column, false /* resetAutoWidth */, true /* postOffTree */);
+    }
+}
+
+void TableView::ScheduleReattachedColumnCellRegenerations()
+{
+    for (auto const& tracked : m_trackedColumns)
+    {
+        ScheduleReattachedColumnCellRegeneration(tracked.get());
+    }
+}
+
+void TableView::RegenerateColumnCells(const winrt::TableViewColumn& column, bool resetAutoWidth)
+{
+    auto* const columnImpl = winrt::get_self<TableViewColumn>(column);
+
+    // This regeneration also applies a change still pending from an earlier request.
+    resetAutoWidth = columnImpl->TakeQueuedCellContentChangeInternal() || resetAutoWidth;
+
+    // Rebuild realized rows so the new CellTemplate is applied; virtualized rows pick it up on realization.
+    // GenerateElementCore is app code: a throw from one row does not skip the others.
+    std::exception_ptr failure;
+    ForEachRealizedRow([&failure](winrt::TableViewRow const& row)
+    {
+        try
+        {
+            winrt::get_self<TableViewRow>(row)->RefreshCells();
+        }
+        catch (...)
+        {
+            if (!failure)
+            {
+                failure = std::current_exception();
+            }
+        }
     });
 
     // The new template can be narrower or wider than the old cells: recompute only THIS column's Auto
     // content width. Reset only this column's grow-only accumulator -- a global reset would shrink
     // unrelated Auto columns to only the currently-realized rows (the same reason OnColumnsVectorChanged
     // does not reset pre-existing columns).
-    winrt::get_self<TableViewColumn>(column)->ResetDesiredWidthInternal();
+    if (resetAutoWidth)
+    {
+        columnImpl->ResetDesiredWidthInternal();
+    }
     InvalidateMeasure();
+    RefreshCellFocusLevelsInternal();
+
+    if (failure)
+    {
+        // The change has not reached every cell, so it stays pending for the next regeneration.
+        columnImpl->QueueCellContentChangeInternal(resetAutoWidth);
+        std::rethrow_exception(failure);
+    }
+}
+
+// Posted regenerations run app code (GenerateElementCore) with no caller to receive a throw, so,
+// like TableViewRow::QueueRebuildCells, they never let one escape to the dispatcher.
+void TableView::RegenerateColumnCellsFromPost(const winrt::TableViewColumn& column)
+{
+    try
+    {
+        RegenerateColumnCells(column, false /* resetAutoWidth */);
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] A posted cell regeneration failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
+    }
 }
 
 void TableView::OnColumnHeaderChanged(const winrt::TableViewColumn& column)
@@ -436,6 +647,17 @@ void TableView::OnColumnHeaderChanged(const winrt::TableViewColumn& column)
     // grow-only accumulator -- a global reset would shrink UNRELATED Auto columns to only the
     // currently-realized rows. Resetting even when the column is currently Pixel/Star preserves the
     // "switched back to Auto" stale-width safeguard for that one column.
+    // An old UIElement Header is the app's again now, as with ContentControl.Content, not after the
+    // rebuild. Any other content stays until the rebuild, so the header does not go blank meanwhile.
+    auto const headerHost = m_headerHost.get();
+    if (auto const headerCell = TableViewCellsPanel::CellForColumn(headerHost, column).try_as<winrt::TableViewColumnHeader>())
+    {
+        if (headerCell.Content().try_as<winrt::UIElement>()
+            && !winrt::get_self<TableViewColumnHeader>(headerCell)->OwnsContentInternal())
+        {
+            ReleaseHeaderCells(headerHost, HeaderRelease::Column, column);
+        }
+    }
     QueueRebuildHeaders();
     if (column)
     {
@@ -462,10 +684,12 @@ void TableView::OnColumnHeaderToolTipChanged(const winrt::TableViewColumn& colum
     {
         TableViewDetails::ApplyHeaderToolTip(headerCell, column.HeaderToolTip());
     }
+    RefreshHeaderTabStopsInternal();
 }
 
 void TableView::OnColumnFrozenEdgeChanged(const winrt::TableViewColumn& column)
 {
+    CancelColumnReorderDrag();
     if (!column)
     {
         return;

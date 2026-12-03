@@ -34,6 +34,119 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         }
 
         [TestMethod]
+        public void ToggleSwitchRetainsPointerFocusAfterNavigationViewItemClick()
+        {
+            foreach (bool topMode in new[] { false, true })
+            {
+                using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Pointer Focus Test" }))
+                {
+                    if (topMode)
+                    {
+                        FindElement.ByName<CheckBox>("Top mode").Check();
+                        Wait.ForIdle();
+                    }
+
+                    var item = FindElement.ByName("Second item");
+                    var toggle = FindElement.ByName("Focus toggle");
+                    var toggleState = FindElement.ByName<TextBlock>("Toggle state");
+                    var pointerPressedCount = FindElement.ByName<TextBlock>("Pointer pressed count");
+
+                    for (int repetition = 0; repetition < 2; repetition++)
+                    {
+                        InputHelper.LeftClick(item);
+                        Verify.IsTrue(item.HasKeyboardFocus);
+                        Verify.AreEqual((repetition + 1).ToString(), pointerPressedCount.GetText(),
+                            "Ordinary application PointerPressed handlers must still receive the item press.");
+
+                        var previousToggleState = toggleState.GetText();
+                        InputHelper.LeftClick(toggle);
+                        Verify.AreNotEqual(previousToggleState, toggleState.GetText());
+                        Verify.IsTrue(toggle.HasKeyboardFocus, "The first toggle click after item selection must retain focus.");
+
+                        InputHelper.LeftClick(toggle);
+                        Verify.IsTrue(toggle.HasKeyboardFocus, "Subsequent toggle clicks must retain focus.");
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void NestedHandledReleasePreservesOuterScrollViewerFocus()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Pointer Focus Test" }))
+            {
+                FindElement.ByName<CheckBox>("Nested release mode").Check();
+                Wait.ForIdle();
+                var initialFocus = FindElement.ByName("Initial nested focus");
+                var status = FindElement.ByName<TextBlock>("Nested release status");
+                InputHelper.LeftClick(initialFocus);
+                Verify.IsTrue(initialFocus.HasKeyboardFocus);
+
+                InputHelper.LeftClick(FindElement.ByName("Outer release"), skipWait: true);
+                Wait.ForIdle();
+                Verify.AreEqual("Waiting", status.GetText());
+                InputHelper.LeftClick(FindElement.ByName("Inner release"));
+                Wait.ForIdle();
+                Verify.AreEqual("Completed", status.GetText());
+                Verify.IsTrue(FindElement.ByName("Input root ScrollViewer").HasKeyboardFocus,
+                    "The nested handled release must not consume the outer release's pending focus.");
+            }
+        }
+
+        [TestMethod]
+        public void UnhandledReleaseAfterCaptureStillFocusesScrollViewer()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Pointer Focus Test" }))
+            {
+                var captureTarget = FindElement.ByName("Capture target");
+                var toggle = FindElement.ByName("Focus toggle");
+                var scrollViewer = FindElement.ByName("Input root ScrollViewer");
+
+                InputHelper.LeftClick(toggle);
+                InputHelper.LeftMouseButtonDown(captureTarget);
+                Verify.AreEqual("True", FindElement.ByName<TextBlock>("Capture succeeded").GetText());
+                InputHelper.MoveMouse(toggle.GetClickablePoint());
+                InputHelper.LeftMouseButtonUp();
+
+                Verify.IsTrue(scrollViewer.HasKeyboardFocus,
+                    "Releasing capture before the unhandled release bubbles must preserve normal ScrollViewer focus.");
+                InputHelper.LeftClick(toggle);
+                Verify.IsTrue(toggle.HasKeyboardFocus);
+            }
+        }
+
+        [TestMethod]
+        public void PointerFocusFixPreservesOtherControlsAndKeyboardNavigation()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Pointer Focus Test" }))
+            {
+                var toggle = FindElement.ByName("Focus toggle");
+                var button = FindElement.ByName("Other button");
+                var scrollViewer = FindElement.ByName("Focusable ScrollViewer");
+                var toggleState = FindElement.ByName<TextBlock>("Toggle state");
+
+                InputHelper.LeftClick(button);
+                Verify.IsTrue(button.HasKeyboardFocus);
+                InputHelper.LeftClick(toggle);
+                Verify.IsTrue(toggle.HasKeyboardFocus);
+
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(button.HasKeyboardFocus);
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                Wait.ForIdle();
+                Verify.IsTrue(toggle.HasKeyboardFocus);
+
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                Verify.AreEqual("False", toggleState.GetText());
+
+                InputHelper.LeftClick(scrollViewer);
+                Verify.IsTrue(scrollViewer.HasKeyboardFocus, "Do not suppress legitimate ScrollViewer focus.");
+            }
+        }
+
+        [TestMethod]
         public void EnsureTopSettingsRetainsFocusAfterOrientationChanges()
         {
             using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Test" }))
@@ -512,6 +625,202 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                     return new TextBlock(FindElement.ByName("SelectedItemLabel")).DocumentText;
                 }
             }
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionLeavesExpandedMenuItemsTest()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                RemoveSelectionOnHierarchicalMarkupPage();
+                ExpandItem("Menu Item 1");
+
+                Button togglePaneButton = new Button(FindElement.ById("TogglePaneButton"));
+                Button getSelectItemButton = new Button(FindElement.ByName("GetSelectedItemLabelButton"));
+                UIObject menuItem1 = FindElement.ByName("Menu Item 1");
+
+                Log.Comment("Verify that the expanded menu list is a single tab stop when tabbing in from TogglePaneButton");
+                togglePaneButton.SetFocus();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(menuItem1.HasKeyboardFocus);
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(getSelectItemButton.HasKeyboardFocus, "Tab from an expanded Menu Item 1 should leave the menu list, but focus is on " + GetFocusedElementName());
+
+                Log.Comment("Verify that Tab and Shift+Tab from a child item leave the menu list");
+                PressTabFrom("Menu Item 3", ModifierKey.None);
+                Verify.IsTrue(getSelectItemButton.HasKeyboardFocus, "Tab from Menu Item 3 should leave the menu list, but focus is on " + GetFocusedElementName());
+                PressTabFrom("Menu Item 3", ModifierKey.Shift);
+                Verify.IsTrue(togglePaneButton.HasKeyboardFocus, "Shift+Tab from Menu Item 3 should leave the menu list, but focus is on " + GetFocusedElementName());
+            }
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionLeavesExpandedMenuItemsInLeftCompactTest()
+        {
+            VerifyTabNavigationWithoutSelectionInOpenOverlayPane("LeftCompact");
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionLeavesExpandedMenuItemsInLeftMinimalTest()
+        {
+            VerifyTabNavigationWithoutSelectionInOpenOverlayPane("LeftMinimal");
+        }
+
+        private void VerifyTabNavigationWithoutSelectionInOpenOverlayPane(string paneDisplayMode)
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                Log.Comment("Verify Tab navigation without a selection in " + paneDisplayMode + " with the pane open and Settings visible");
+                new CheckBox(FindElement.ByName("Settings Item Visibility")).Check();
+                Wait.ForIdle();
+                RemoveSelectionOnHierarchicalMarkupPage();
+                new ComboBox(FindElement.ByName("PaneDisplayModeCombobox")).SelectItemByName(paneDisplayMode);
+                Wait.ForIdle();
+
+                OpenPaneAndExpandItem("Menu Item 1");
+                PressTabFrom("Menu Item 1", ModifierKey.None);
+                VerifyFocusedElement("Settings", "Tab from Menu Item 1");
+
+                OpenPaneAndExpandItem("Menu Item 1");
+                PressTabFrom("Menu Item 3", ModifierKey.Shift);
+                VerifyFocusedElement("Settings", "Shift+Tab from Menu Item 3");
+            }
+
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                Log.Comment("Verify that the menu list stays a single tab stop in the open " + paneDisplayMode + " pane when it is the pane's only tab stop");
+                RemoveSelectionOnHierarchicalMarkupPage();
+                new ComboBox(FindElement.ByName("PaneDisplayModeCombobox")).SelectItemByName(paneDisplayMode);
+                Wait.ForIdle();
+
+                // The pane traps Tab, so focus re-enters the list at its first item going forward and at its last item going back.
+                OpenPaneAndExpandItem("Menu Item 1");
+                PressTabFrom("Menu Item 1", ModifierKey.None);
+                VerifyFocusedItemInOpenPane("Menu Item 1", "Tab from Menu Item 1");
+
+                OpenPaneAndExpandItem("Menu Item 1");
+                PressTabFrom("Menu Item 3", ModifierKey.Shift);
+                VerifyFocusedItemInOpenPane("Menu Item 29 (Selectable)", "Shift+Tab from Menu Item 3");
+            }
+        }
+
+        private void VerifyFocusedItemInOpenPane(string itemName, string action)
+        {
+            VerifyFocusedElement(itemName, action);
+            WaitAndAssertPaneStatus(PaneOpenStatus.Opened);
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionLeavesExpandedMenuItemsSourceItemsTest()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView DataBinding Test" }))
+            {
+                new Button(FindElement.ByName("GetSelectedItemLabelButton")).Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("No Item Selected", new TextBlock(FindElement.ByName("SelectedItemLabel")).DocumentText);
+
+                ExpandItem("Menu Item 1");
+
+                PressTabFrom("Menu Item 1", ModifierKey.None);
+                VerifyFocusedElement("Settings", "Tab from Menu Item 1");
+
+                PressTabFrom("Menu Item 3", ModifierKey.None);
+                VerifyFocusedElement("Settings", "Tab from Menu Item 3");
+
+                PressTabFrom("Menu Item 3", ModifierKey.Shift);
+                Verify.IsTrue(new Button(FindElement.ById("TogglePaneButton")).HasKeyboardFocus, "Shift+Tab from Menu Item 3 should leave the menu list, but focus is on " + GetFocusedElementName());
+            }
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionLeavesExpandedFooterMenuItemsTest()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                new Button(FindElement.ByName("AddExpandableItemToFooterButton")).Invoke();
+                Wait.ForIdle();
+                RemoveSelectionOnHierarchicalMarkupPage();
+                ExpandItem("Footer Parent");
+
+                PressTabFrom("Footer Parent", ModifierKey.None);
+                VerifyFocusedElement("GetSelectedItemLabelButton", "Tab from Footer Parent");
+
+                PressTabFrom("Footer Child 1", ModifierKey.Shift);
+                string focusedElementName = GetFocusedElementName();
+                Verify.IsTrue(focusedElementName.StartsWith("Menu Item"), "Shift+Tab from Footer Child 1 should move to the menu list, but focus is on " + focusedElementName);
+            }
+        }
+
+        [TestMethod]
+        public void TabNavigationWithoutSelectionWhenMenuIsOnlyTabStopTest()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Menu Only Tab Stop Test" }))
+            {
+                Log.Comment("No selection, Menu Item 1 expanded, and the menu items are the only tab stops in the window");
+                Log.Comment("The menu is re-entered at its first item on Tab and at its last item on Shift+Tab");
+                PressTabFrom("Menu Item 1", ModifierKey.None);
+                VerifyFocusedElement("Menu Item 1", "Tab from Menu Item 1");
+
+                PressTabFrom("Menu Item 3", ModifierKey.Shift);
+                VerifyFocusedElement("Menu Item 4", "Shift+Tab from Menu Item 3");
+            }
+        }
+
+        private static void RemoveSelectionOnHierarchicalMarkupPage()
+        {
+            new Button(FindElement.ByName("RemoveSelectionButton")).Invoke();
+            Wait.ForIdle();
+            new Button(FindElement.ByName("GetSelectedItemLabelButton")).Invoke();
+            Wait.ForIdle();
+            Verify.AreEqual("No Item Selected", new TextBlock(FindElement.ByName("SelectedItemLabel")).DocumentText);
+        }
+
+        private void OpenPaneAndExpandItem(string itemName)
+        {
+            if (new TextBlock(FindElement.ByName("PaneOpenedOrClosedEvent")).DocumentText != "Opened")
+            {
+                new Button(FindElement.ById("TogglePaneButton")).Invoke();
+                Wait.ForIdle();
+            }
+            WaitAndAssertPaneStatus(PaneOpenStatus.Opened);
+            ExpandItem(itemName);
+        }
+
+        private static void ExpandItem(string itemName)
+        {
+            FindElement.ByName(itemName).SetFocus();
+            Wait.ForIdle();
+            AutomationElement itemPeer = AutomationElement.FocusedElement;
+            Verify.AreEqual(itemName, itemPeer.Current.Name);
+            var expandCollapsePattern = (ExpandCollapsePattern)itemPeer.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+            if (expandCollapsePattern.Current.ExpandCollapseState != ExpandCollapseState.Expanded)
+            {
+                expandCollapsePattern.Expand();
+                Wait.ForIdle();
+            }
+            Verify.AreEqual(ExpandCollapseState.Expanded, expandCollapsePattern.Current.ExpandCollapseState);
+        }
+
+        private static void PressTabFrom(string itemName, ModifierKey modifier)
+        {
+            FindElement.ByName(itemName).SetFocus();
+            Wait.ForIdle();
+            Verify.AreEqual(itemName, GetFocusedElementName());
+            KeyboardHelper.PressKey(Key.Tab, modifier, 1);
+            Wait.ForIdle();
+        }
+
+        private static void VerifyFocusedElement(string expectedName, string action)
+        {
+            Verify.AreEqual(expectedName, GetFocusedElementName(), action);
+        }
+
+        private static string GetFocusedElementName()
+        {
+            return AutomationElement.FocusedElement?.Current.Name ?? string.Empty;
         }
 
         [TestMethod]

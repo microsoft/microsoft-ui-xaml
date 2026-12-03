@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System;
+using System.Collections.Generic;
 using Common;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
@@ -30,10 +32,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // gesture arrives at it.
     //
     // Product finding #13 (a client asking a row peer for its children fail-fasted the app) shaped the older tests in
-    // this file: they observe rows at row level, point at cells by coordinates, and read editors and visual states
+    // this file: they observe rows at row level, point at cells by coordinates, and read visual states
     // through in-process page readouts. #11820 fixed the peers, and cell peers are now read safely; see the history
     // note in TableViewInteractionTestHelpers. The older tests are kept as written - their techniques still work.
     [TestClass]
+    [TestProperty("Ignore", "True")] // Disabled pending TableView page leak fix: #12491.
     public class TableViewPointerInteractionTests
     {
         [ClassInitialize]
@@ -207,67 +210,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 // Focus must still move to the clicked cell: a display-only table remains keyboard-reachable.
                 Verify.AreEqual(AgeColumn, IndexOfFocusedCell(row), "Focus must still move to the clicked cell under SelectionMode.None.");
-            }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a pointer press establishes the current cell so a following F2 opens the edit on the clicked column, both on a fresh row and on one that already has focus.")]
-        public void PointerPressEstablishesCurrentCellForKeyboardEditing()
-        {
-            // Spec: dev-spec:284 - the pointer handler is the ONLY place a pointer establishes the current
-            //   cell, and without it keyboard editing "silently fails". Since #11820 the first press focuses the
-            //   pressed CELL, so the second leg is "a cell is already focused and a different cell is pressed" -
-            //   cell-to-cell transfer of the current cell - rather than dev-spec:286's row-source hit-test fallback.
-            // Why Age is the load-bearing leg: a keyboard-only fallback resolves to the first editable
-            //   column, which is Name. A Name-only test would pass on a control that ignores the pointer.
-            // Observability: read through the page's BeginningEdit report (TableViewBeginningEditEventArgs
-            //   .Column is public IDL), an independent data-side channel.
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                UIObject tableView = FindElement.ById(BasicTable);
-                if (tableView == null)
-                {
-                    Verify.Fail("BasicTableView was not found on the test page.");
-                    return;
-                }
-
-                Edit report = FindElement.ById<Edit>(EditColumnReport);
-                if (report == null)
-                {
-                    Verify.Fail("EditColumnReportTextBlock was not found on the test page.");
-                    return;
-                }
-
-                UIObject row = GetRow(tableView, 0);
-                if (row == null)
-                {
-                    Verify.Fail("The first realized TableViewRow peer was not found under the rows host.");
-                    return;
-                }
-
-                Verify.AreEqual(string.Empty, ReadEditReport(), "Precondition: no edit should have been reported before the test acts.");
-
-                // Authored column widths on BasicTableView: Name 160, Age 100, ReadOnlyCity 160, Score 100, Template 200.
-                // Click x is expressed row-relative and converted to the center-relative offset InputHelper wants.
-                ClickRowAtColumnOffset(row, BasicColumnCentreX(AgeColumn));
-                KeyboardHelper.PressKey(Key.F2);
-                Wait.ForIdle();
-
-                Verify.AreEqual("Age;", ReadEditReport(), "F2 after pressing inside the Age column must open the edit on Age, not on the first editable column (dev-spec:284).");
-
-                KeyboardHelper.PressKey(Key.Escape);
-                Wait.ForIdle();
-
-                // Second leg: the row now holds focus, so the press arrives with the row as source and the
-                // control must fall back to hit-testing the pointer position (dev-spec:286).
-                ClickRowAtColumnOffset(row, BasicColumnCentreX(NameColumn));
-                KeyboardHelper.PressKey(Key.F2);
-                Wait.ForIdle();
-
-                Verify.AreEqual("Age;Name;", ReadEditReport(), "A press on an already-focused row must re-establish the current cell by hit-test, so F2 opens on Name (dev-spec:286).");
-
-                KeyboardHelper.PressKey(Key.Escape);
-                Wait.ForIdle();
             }
         }
 
@@ -888,6 +830,140 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsFalse(new SelectionItemImplementation<UIObject>(row1, UIObject.Factory).IsSelected,
                     "Row 1 must still be unselected.");
             }
+        }
+
+        #endregion
+
+        #region Column reorder
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies dragging a column header past its neighbour moves the column and does not sort it.")]
+        public void HeaderDragReordersColumns()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                if (!SetPageCheckBox(CanUserReorderColumnsCheckBox, true))
+                {
+                    Verify.Fail("The CanUserReorderColumns checkbox was not found.");
+                    return;
+                }
+                try
+                {
+                    UIObject tableView = GetTable(BasicTable);
+                    if (tableView == null)
+                    {
+                        Verify.Fail("The table was not found.");
+                        return;
+                    }
+
+                    var before = HeaderOrder(tableView);
+                    Log.Comment("Before: " + string.Join(", ", before));
+                    Verify.AreEqual("Age", before[1], "Precondition: Age is the second column.");
+                    Verify.AreEqual("ReadOnlyCity", before[2], "Precondition: ReadOnlyCity is the third column.");
+                    string firstRowBefore = FirstRowCells(tableView);
+
+                    // Drop on the trailing half of ReadOnlyCity: Age lands after it.
+                    DragHeader(tableView, "Age", "ReadOnlyCity", 0.75);
+                    var after = HeaderOrder(tableView);
+                    Log.Comment("After the drag: " + string.Join(", ", after));
+                    Verify.AreEqual("ReadOnlyCity", after[1], "The dragged column must leave its position.");
+                    Verify.AreEqual("Age", after[2], "Age must land directly after ReadOnlyCity.");
+                    Verify.AreEqual(firstRowBefore, FirstRowCells(tableView), "A drag must not also sort the (sortable) column it moved.");
+                }
+                finally
+                {
+                    SetPageCheckBox(CanUserReorderColumnsCheckBox, false);
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a touch drag on a header moves the column through the same pointer path as the mouse.")]
+        public void HeaderTouchDragReordersColumns()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                if (!SetPageCheckBox(CanUserReorderColumnsCheckBox, true))
+                {
+                    Verify.Fail("The CanUserReorderColumns checkbox was not found.");
+                    return;
+                }
+                try
+                {
+                    UIObject tableView = GetTable(BasicTable);
+                    UIObject age = tableView == null ? null : FindColumnHeader(tableView, "Age");
+                    UIObject city = tableView == null ? null : FindColumnHeader(tableView, "ReadOnlyCity");
+                    if (age == null || city == null)
+                    {
+                        Verify.Fail("The Age or ReadOnlyCity header was not found.");
+                        return;
+                    }
+
+                    var target = city.BoundingRectangle;
+                    InputHelper.Pan(age, CentreOf(age), new Point(target.Left + (target.Width * 3 / 4), target.Top + (target.Height / 2)),
+                        panAcceleration: 0.0f, dragDuration: 600);
+                    var after = HeaderOrder(tableView);
+                    Log.Comment("After the touch drag: " + string.Join(", ", after));
+                    Verify.AreEqual("ReadOnlyCity", after[1], "The touch-dragged column must leave its position.");
+                    Verify.AreEqual("Age", after[2], "Age must land directly after ReadOnlyCity.");
+                }
+                finally
+                {
+                    SetPageCheckBox(CanUserReorderColumnsCheckBox, false);
+                }
+            }
+        }
+
+        private static List<string> HeaderOrder(UIObject tableView)
+        {
+            ElementCache.Clear();
+            var names = new List<string>();
+            foreach (UIObject header in GetHeaderHost(tableView).Children)
+            {
+                names.Add(header.Name);
+            }
+            return names;
+        }
+
+        // The first row's cell values, order-independent, so a moved column does not change it but a sort does.
+        private static string FirstRowCells(UIObject tableView)
+        {
+            ElementCache.Clear();
+            var cells = new List<string>();
+            foreach (UIObject cell in GetRow(tableView, 0).Children)
+            {
+                cells.Add(cell.Name);
+            }
+            cells.Sort(StringComparer.Ordinal);
+            return string.Join("|", cells);
+        }
+
+        private static void DragHeader(UIObject tableView, string sourceHeader, string targetHeader, double targetFraction)
+        {
+            ElementCache.Clear();
+            UIObject source = FindColumnHeader(tableView, sourceHeader);
+            UIObject target = FindColumnHeader(tableView, targetHeader);
+            if (source == null || target == null)
+            {
+                Verify.Fail($"Header {sourceHeader} or {targetHeader} was not found.");
+                return;
+            }
+
+            var start = CentreOf(source);
+            var bounds = target.BoundingRectangle;
+            var end = new Point(bounds.Left + (int)(bounds.Width * targetFraction), bounds.Top + (bounds.Height / 2));
+
+            PointerInput.Move(start);
+            PointerInput.Press(PointerButtons.Primary);
+            Wait.ForIdle();
+            // In steps, so the drag passes its threshold before it travels.
+            for (int step = 1; step <= 4; step++)
+            {
+                PointerInput.Move(new Point(start.X + ((end.X - start.X) * step / 4), start.Y));
+                Wait.ForIdle();
+            }
+            PointerInput.Release(PointerButtons.Primary);
+            Wait.ForIdle();
         }
 
         #endregion

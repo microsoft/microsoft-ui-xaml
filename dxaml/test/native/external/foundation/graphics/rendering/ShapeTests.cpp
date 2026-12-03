@@ -374,6 +374,7 @@ void ShapeTests::PathWithLineTestInternal(DCompRendering dcompRendering)
         path = ref new xaml_shapes::Path();
 
         pathGeometry = ref new PathGeometry();
+        pathGeometry->Transform = ref new TranslateTransform();
 
         line1 = ref new LineSegment();
         Point point1;
@@ -1351,6 +1352,141 @@ void ShapeTests::StrokeDashArrayAssert()
 
 ////////////////////////////////////////////////////////////////////////////
 
+static std::vector<BYTE> RenderElementToPixels(UIElement^ element)
+{
+    auto renderedEvent = std::make_shared<Event>();
+    auto renderSucceeded = std::make_shared<bool>(false);
+    auto pixelsEvent = std::make_shared<Event>();
+    auto pixels = std::make_shared<std::vector<BYTE>>();
+    RenderTargetBitmap^ rtb = nullptr;
+
+    RunOnUIThread([&]()
+    {
+        rtb = ref new RenderTargetBitmap();
+        // A task-based continuation also runs when RenderAsync fails or is canceled, so the wait below never hangs.
+        create_task(rtb->RenderAsync(element)).then([renderedEvent, renderSucceeded](task<void> renderTask)
+        {
+            try
+            {
+                renderTask.get();
+                *renderSucceeded = true;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"RenderAsync failed with 0x%08x.", e->HResult);
+            }
+            catch (const task_canceled&)
+            {
+                LOG_OUTPUT(L"RenderAsync was canceled.");
+            }
+            renderedEvent->Set();
+        });
+    });
+    renderedEvent->WaitForDefault();
+    VERIFY_IS_TRUE(*renderSucceeded);
+
+    RunOnUIThread([&]()
+    {
+        auto getPixelsOperation = rtb->GetPixelsAsync();
+        getPixelsOperation->Completed = ref new AsyncOperationCompletedHandler<IBuffer^>(
+            [pixels, pixelsEvent](IAsyncOperation<IBuffer^>^ operation, AsyncStatus status)
+        {
+            if (status == AsyncStatus::Completed)
+            {
+                IBuffer^ buffer = operation->GetResults();
+                pixels->resize(buffer->Length);
+                if (!pixels->empty())
+                {
+                    DataReader::FromBuffer(buffer)->ReadBytes(Platform::ArrayReference<BYTE>(pixels->data(), static_cast<unsigned int>(pixels->size())));
+                }
+            }
+            pixelsEvent->Set();
+        });
+    });
+    pixelsEvent->WaitForDefault();
+
+    return *pixels;
+}
+
+void ShapeTests::NegativeStrokeDashOffsetMatchesWrappedOffset()
+{
+    TestCleanupWrapper cleanup;
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    auto windowHelper = TestServices::WindowHelper;
+    xaml_shapes::Line^ negativeOffsetLine = nullptr;
+    xaml_shapes::Line^ beyondPeriodOffsetLine = nullptr;
+    xaml_shapes::Line^ wrappedOffsetLine = nullptr;
+    xaml_shapes::Line^ zeroOffsetLine = nullptr;
+
+    RunOnUIThread([&]()
+    {
+        // The dash pattern {2, 2} is expressed in multiples of the stroke thickness, so its period is 4.
+        // An offset of -1 must be wrapped into [0, 4) by the dasher, i.e. it must behave like an offset of 3.
+        // An offset of -5 is more than one period below zero and wraps to the same offset of 3.
+        auto createDashedLine = [](double dashOffset)
+        {
+            auto line = ref new xaml_shapes::Line();
+            line->X1 = 0;
+            line->Y1 = 6;
+            line->X2 = 96;
+            line->Y2 = 6;
+            line->Width = 100;
+            line->Height = 12;
+            line->StrokeThickness = 4;
+            line->Stroke = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Black);
+            line->StrokeDashArray = ref new DoubleCollection();
+            line->StrokeDashArray->Append(2);
+            line->StrokeDashArray->Append(2);
+            line->StrokeDashOffset = dashOffset;
+            return line;
+        };
+
+        negativeOffsetLine = createDashedLine(-1);
+        beyondPeriodOffsetLine = createDashedLine(-5);
+        wrappedOffsetLine = createDashedLine(3);
+        zeroOffsetLine = createDashedLine(0);
+
+        StackPanel^ root = ref new StackPanel();
+        root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+        root->Children->Append(negativeOffsetLine);
+        root->Children->Append(beyondPeriodOffsetLine);
+        root->Children->Append(wrappedOffsetLine);
+        root->Children->Append(zeroOffsetLine);
+        windowHelper->WindowContent = root;
+    });
+    windowHelper->WaitForIdle();
+
+    auto negativeOffsetPixels = RenderElementToPixels(negativeOffsetLine);
+    auto beyondPeriodOffsetPixels = RenderElementToPixels(beyondPeriodOffsetLine);
+    auto wrappedOffsetPixels = RenderElementToPixels(wrappedOffsetLine);
+    auto zeroOffsetPixels = RenderElementToPixels(zeroOffsetLine);
+
+    LOG_OUTPUT(L"> Rendered %u (offset -1), %u (offset -5), %u (offset 3) and %u (offset 0) bytes.",
+        static_cast<unsigned int>(negativeOffsetPixels.size()),
+        static_cast<unsigned int>(beyondPeriodOffsetPixels.size()),
+        static_cast<unsigned int>(wrappedOffsetPixels.size()),
+        static_cast<unsigned int>(zeroOffsetPixels.size()));
+    // An empty buffer means GetPixelsAsync failed or was canceled; none of the comparisons below is meaningful then.
+    VERIFY_IS_FALSE(negativeOffsetPixels.empty());
+    VERIFY_IS_FALSE(beyondPeriodOffsetPixels.empty());
+    VERIFY_IS_FALSE(wrappedOffsetPixels.empty());
+    VERIFY_IS_FALSE(zeroOffsetPixels.empty());
+    VERIFY_ARE_EQUAL(negativeOffsetPixels.size(), wrappedOffsetPixels.size());
+
+    LOG_OUTPUT(L"> Offset -1 renders exactly like the wrapped offset 3.");
+    VERIFY_IS_TRUE(negativeOffsetPixels == wrappedOffsetPixels);
+
+    LOG_OUTPUT(L"> Offset -5 (more than one period below zero) also renders exactly like the wrapped offset 3.");
+    VERIFY_IS_TRUE(beyondPeriodOffsetPixels == wrappedOffsetPixels);
+
+    LOG_OUTPUT(L"> Offset 0 renders differently, so the comparison above is meaningful.");
+    // RenderTargetBitmap captures the dashes' ink bounds, so the zero-offset bitmap may also differ in size.
+    VERIFY_IS_FALSE(negativeOffsetPixels == zeroOffsetPixels);
+}
+
+////////////////////////////////////////////////////////////////////////////
+
 void ShapeTests::ShapeWithLinearGradientBrushAbsolute()
 {
     ShapeWithLinearGradientBrushAbsoluteInternal(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -1621,6 +1757,45 @@ void ShapeTests::ClippedPath()
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
 }
 
+void ShapeTests::PathMaskSurfaceSizeAtFractionalScale()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree, false /* resizeWindow */);
+    auto windowHelper = TestServices::WindowHelper;
+    windowHelper->SetWindowSizeOverrideWithWindowScale(Size(400, 300), 1.75f);
+
+    const struct
+    {
+        const wchar_t* data;
+        const wchar_t* variation;
+    } testCases[] =
+    {
+        { L"M3,9H12V18H3Z", L"IntegralBounds" },
+        { L"M14,14.5H22V16H14Z", L"FractionalBounds" },
+        { L"M-2.5,-8.5H6.5V0.5H-2.5Z", L"NegativeBounds" },
+    };
+
+    for (const auto& testCase : testCases)
+    {
+        RunOnUIThread([&]()
+        {
+            auto path = safe_cast<xaml_shapes::Path^>(XamlReader::Load(
+                L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"Width='28' Height='28' Stretch='None' Fill='Black' Data='" +
+                ref new Platform::String(testCase.data) + L"'/>"));
+
+            auto root = ref new Canvas();
+            root->Children->Append(path);
+            Canvas::SetLeft(path, 40);
+            Canvas::SetTop(path, 40);
+            windowHelper->WindowContent = root;
+        });
+        windowHelper->WaitForIdle();
+
+        TestServices::Utilities->VerifyMockDCompOutput(
+            MockDComp::SurfaceComparison::ReferencedOnly, ref new Platform::String(testCase.variation));
+    }
+}
+
 void ShapeTests::MaxTextureSize()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -1640,6 +1815,59 @@ void ShapeTests::MaxTextureSize()
     TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
+}
+
+void ShapeTests::PathMaskOffsetWhenClampedToMaxTextureSize()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree, false /* resizeWindow */);
+    auto windowHelper = TestServices::WindowHelper;
+    windowHelper->SetWindowSizeOverrideWithWindowScale(Size(400, 300), 1.0f);
+
+    // Force a max texture size of 128. We'll render paths larger than this and have WinUI scale them back down
+    // to max texture size, then confirm that nothing is rendering outside the scaled down surface.
+    TestServices::Utilities->SetMaxTextureSizeOverride(128);
+
+    const struct
+    {
+        const wchar_t* data;
+        float width;
+        float height;
+    } testCases[] =
+    {
+        { L"M128,128H640V160H128Z", 512.0f, 32.0f },    // Too wide
+        { L"M128,128H160V640H128Z", 32.0f, 512.0f },    // Too tall
+        { L"M128,128H640V640H128Z", 512.0f, 512.0f },   // Both
+    };
+
+    for (const auto& testCase : testCases)
+    {
+        xaml_shapes::Path^ path;
+        RunOnUIThread([&]()
+        {
+            path = safe_cast<xaml_shapes::Path^>(XamlReader::Load(
+                L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"Width='640' Height='640' Stretch='None' Fill='Black' Data='" +
+                ref new Platform::String(testCase.data) + L"'/>"));
+            path->RasterizationScale = 0.5f;
+
+            auto root = ref new Canvas();
+            root->Children->Append(path);
+            windowHelper->WindowContent = root;
+        });
+        windowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // A 512-unit span at scale 0.5 needs 256 pixels, which is clamped down to the 128-pixel cap.
+            // Its surface offset was originally calculated to be (Path offset 128 * scale 0.5 = 64), but keeping this
+            // offset would put the shape outside the surface (Path offset 128 * scale 0.25 - surface offset 64 = -32).
+            // The surface offset must be updated to (Path offset 128 * scale 0.5 * fit-to-max-texture-size scale 0.5 = 32).
+            // That puts the element at the correct visual offset of (32 / scale 0.25 = 128).
+            auto verifier = VisualTreeVerifier::CreateFromElement(path);
+            verifier->VerifyVisualOffset(128.0f, 128.0f);
+            verifier->VerifyVisualSize(testCase.width, testCase.height);
+        });
+    }
 }
 
 } } } } } }

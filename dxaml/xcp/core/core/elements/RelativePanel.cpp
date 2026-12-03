@@ -82,21 +82,32 @@ _Check_return_ HRESULT CRelativePanel::ArrangeOverride(_In_ XSIZEF finalSize, _O
 _Check_return_ HRESULT CRelativePanel::GenerateGraph()
 {
     CUIElementCollection* children = static_cast<CUIElementCollection*>(GetChildren());
+    auto& nodes = m_graph.GetNodes();
+    auto previous = nodes.before_begin();
+    auto node = nodes.begin();
 
-    m_graph.GetNodes().clear();
+    if (children)
+    {
+        for (auto child : (*children))
+        {
+            if (node == nodes.end())
+            {
+                node = nodes.emplace_after(previous, static_cast<CUIElement*>(child));
+            }
+            else
+            {
+                // Reuse storage, but reset every constraint and layout field before resolving the graph.
+                *node = RPNode(static_cast<CUIElement*>(child));
+            }
+            previous = node++;
+        }
+    }
+
+    nodes.erase_after(previous, nodes.end());
 
     if (children)
     {
         auto core = GetContext();
-
-        auto it = m_graph.GetNodes().before_begin();
-
-        // Create a node for each child and add it to the graph.
-        for (auto child : (*children))
-        {
-            it = m_graph.GetNodes().emplace_after(it, static_cast<CUIElement*>(child));
-        }
-
         auto namescopeInfo = core->GetAdjustedReferenceObjectAndNamescopeType(this);
 
         // Now that we have all the nodes, we can build an adjacency list

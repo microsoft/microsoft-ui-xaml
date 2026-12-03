@@ -20,7 +20,6 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTestHelpers;
-using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewEditingTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewRowTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewToolTipTestHelpers;
 
@@ -325,11 +324,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies recycled rows keep their tooltip and help text when the bound value does not change between items.")]
+        public void VerifyRecycledRowKeepsToolTipWhenItemsShareTheValue()
+        {
+            TableView tableView = null;
+            var items = MakeManyItems(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateToolTipTable(items, cellToolTipPath: null);
+                // An explicit Source keeps the value constant across the DataContext reset, so a
+                // recycled cell gets no property-changed callback to revive its tooltip.
+                tableView.Columns[0].CellToolTipBinding = new Binding { Source = "Shared role", Mode = BindingMode.OneWay };
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 2000.0);
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 4000.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                Verify.IsGreaterThan(rows.Count, 0, "Rows must be realized after the scroll.");
+
+                foreach (var row in rows)
+                {
+                    var item = row.DataContext as Person;
+                    var wrapper = GetRowCell(row, 0);
+                    var toolTip = RequireToolTip(wrapper, $"the row for {item?.Name}");
+                    Verify.AreEqual("Shared role", toolTip.Content as string, "A recycled row must keep its tooltip content.");
+                    Verify.IsTrue(toolTip.IsEnabled, "A recycled row's tooltip must be enabled.");
+                    Verify.AreEqual("Shared role", AutomationProperties.GetHelpText(wrapper),
+                        "A recycled row must re-publish the tooltip as help text.");
+                }
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a source PropertyChanged updates a live cell tooltip in place, on the same ToolTip instance.")]
         public void VerifyItemPropertyChangeUpdatesCellToolTipInPlace()
         {
             TableView tableView = null;
-            var items = MakeEditableItems("Asha", "Diego", "Mei");
+            var items = MakeNotifyingItems();
             ToolTip original = null;
 
             RunOnUIThread.Execute(() =>
@@ -366,19 +404,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a cell tooltip is present again once an edit on that cell closes.")]
-        public void VerifyCellToolTipIsRestoredAfterAnEditCloses()
+        [TestProperty("Description", "Verifies a live CellToolTipBinding change that clears the only action of the focused read-only cell takes it out of the tab order and hands focus to its row.")]
+        public void VerifyClearingFocusedCellsOnlyToolTipHandsFocusToRow()
         {
             TableView tableView = null;
-            var items = MakeEditableItems("Asha", "Diego", "Mei");
+            var items = MakeNotifyingItems();
 
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateEditableTable(items);
-                tableView.IsReadOnly = false;
-                tableView.Columns[0].CellToolTipBinding =
-                    new Binding { Path = new PropertyPath("Role"), Mode = BindingMode.OneWay };
-
+                tableView = CreateToolTipTable(items, cellToolTipPath: "Role");
                 LoadContent(tableView);
             });
 
@@ -386,25 +420,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("Designer", RequireToolTipContent(GetRowCell(RequireFirstRow(tableView), 0), "row 0"),
-                    "Precondition: the editable cell starts with its tooltip.");
-
-                // SetValue runs BeginEdit -> write -> CommitEdit inside one call, so the mid-edit state
-                // is not observable from here. The spec says nothing about tooltips during editing;
-                // only the restoration is asserted, which holds under any reading - a display cell must
-                // carry its tooltip.
-                var error = CaptureSetValue(GetValueProvider(tableView, items[0], columnIndex: 0), "Asha Kapoor");
-                Verify.IsTrue(error == null, $"The edit must succeed for this test to say anything. Instead: {error?.Message}");
+                var row = RequireFirstRow(tableView);
+                GetCellPeer(row, 0).SetFocus();
+                Verify.AreEqual<object>(GetRowCell(row, 0), Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "Precondition: the tooltip cell takes focus.");
+                items[0].Role = null;
             });
 
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsFalse(tableView.IsEditing, "The edit must have closed.");
-
-                Verify.AreEqual("Designer", RequireToolTipContent(GetRowCell(RequireFirstRow(tableView), 0), "row 0"),
-                    "A cell must carry its tooltip again once the edit closes; losing it permanently is a state the user cannot escape.");
+                var row = RequireFirstRow(tableView);
+                Verify.IsFalse(GetRowCell(row, 0).IsTabStop, "A cell with no action left leaves the tab order.");
+                Verify.AreEqual<object>(row, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "Focus must move from the inactive cell to its row.");
             });
         }
 
@@ -490,19 +520,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // Column 0: tooltip repeats what the cell shows - the most common authoring shape for
                 // this feature, since you tooltip the column you truncate.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = "Name",
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                     CellToolTipBinding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
                 });
 
                 // Column 1: same tooltip text over a different cell value. Without this arm, a peer that
                 // returned empty unconditionally would pass.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = "Role",
-                    Binding = new Binding { Path = new PropertyPath("Role"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Role"),
                     CellToolTipBinding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
                 });
 
@@ -739,7 +769,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(string.Empty, AutomationProperties.GetHelpText(GetHeaderCell(tableView, 0)),
                     "Header tooltips must not publish help text onto the element, where no client would read it.");
 
-                var peer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var peer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
                 Verify.AreEqual("The person's display name", peer.GetHelpText(),
                     "The header peer is the only route a client has to the tooltip text.");
             });
@@ -772,7 +802,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     tableView.SortByColumn(column, direction);
 
-                    var text = new TableViewColumnHeaderAutomationPeer(tableView, column).GetHelpText();
+                    var text = CreateColumnHeaderPeer(tableView, column).GetHelpText();
                     Log.Comment($"HelpText at {direction}: '{text}'");
                     helpTexts.Add(text);
                 }
@@ -811,7 +841,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var duplicatePeer = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0]);
+                var duplicatePeer = CreateColumnHeaderPeer(tableView, tableView.Columns[0]);
                 Verify.AreEqual("Name", duplicatePeer.GetName(), "Precondition: the header name is the string header.");
 
                 var duplicateHelpText = duplicatePeer.GetHelpText();
@@ -819,7 +849,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     $"A tooltip repeating the header name must not be restated as help text; saw '{duplicateHelpText}'.");
 
                 // The second arm is what stops a peer that returns empty unconditionally from passing.
-                Verify.AreEqual("What they do", new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[1]).GetHelpText(),
+                Verify.AreEqual("What they do", CreateColumnHeaderPeer(tableView, tableView.Columns[1]).GetHelpText(),
                     "A tooltip that adds information must still be reported.");
             });
         }
@@ -829,7 +859,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal static class TableViewToolTipTestHelpers
     {
-        // One text column showing Name, optionally tooltipped from another path. cellToolTipPath null
+        internal static List<NotifyingPerson> MakeNotifyingItems() => new List<NotifyingPerson>
+        {
+            new NotifyingPerson { Name = "Asha", Role = "Designer" },
+            new NotifyingPerson { Name = "Diego", Role = "Engineer" },
+            new NotifyingPerson { Name = "Mei", Role = "Architect" },
+        };
+
+        // One text template column showing Name, optionally tooltipped from another path. cellToolTipPath null
         // means the column opts out entirely, which is its own tested behaviour.
         internal static TableView CreateToolTipTable(
             IList items,
@@ -837,7 +874,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IValueConverter converter = null)
         {
             var tableView = CreateTableViewWithColumns(items, height: 300);
-            var column = (TableViewTextColumn)tableView.Columns[0];
+            var column = tableView.Columns[0];
 
             if (cellToolTipPath != null)
             {

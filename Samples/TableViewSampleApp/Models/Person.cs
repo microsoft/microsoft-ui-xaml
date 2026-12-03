@@ -8,13 +8,12 @@ using System.Runtime.CompilerServices;
 // Tabular aliases keep the sample code concise.
 using TableView = Microsoft.UI.Xaml.Controls.Tabular.TableView;
 using TableViewTemplateColumn = Microsoft.UI.Xaml.Controls.Tabular.TableViewTemplateColumn;
-using TableViewTextColumn = Microsoft.UI.Xaml.Controls.Tabular.TableViewTextColumn;
 
 namespace TableViewSampleApp.Models;
 
 /// <summary>
-/// The person row used by most gallery pages. Implements INotifyPropertyChanged so in-cell
-/// editors (two-way bound) and page actions that mutate a row are reflected by the table.
+/// The person row used by most gallery pages. Implements INotifyPropertyChanged so controls in
+/// template cells (two-way bound) and page actions that mutate a row are reflected by the table.
 /// Shared cell templates for this model live in Templates\PersonCellTemplates.xaml.
 /// </summary>
 public sealed class Person : INotifyPropertyChanged
@@ -32,7 +31,11 @@ public sealed class Person : INotifyPropertyChanged
     private string? _avatarPath;
     private int _employeeId;
     private int? _managerId;
+    private int? _mentorId;
     private string _office = string.Empty;
+    private string _notes = string.Empty;
+    private bool _isEditingRole;
+    private string _pendingRole = string.Empty;
 
     public string FirstName
     {
@@ -46,7 +49,21 @@ public sealed class Person : INotifyPropertyChanged
         set => Set(ref _lastName, value);
     }
 
-    public string FullName => $"{_firstName} {_lastName}";
+    // <snippet Groups Hierarchy>
+    // The Name column binds FullName. Its setter lets page actions rename a person: the first word
+    // becomes FirstName and the rest LastName. Each part raises PropertyChanged, and so does FullName.
+    public string FullName
+    {
+        get => $"{_firstName} {_lastName}".Trim();
+        set
+        {
+            var name = (value ?? string.Empty).Trim();
+            var split = name.IndexOfAny(new[] { ' ', '\t' });
+            FirstName = split < 0 ? name : name[..split];
+            LastName = split < 0 ? string.Empty : name[(split + 1)..].Trim();
+        }
+    }
+    // </snippet>
 
     /// <summary>
     /// Single-character initial. Falls back to '?' when neither name is set. The shared
@@ -97,7 +114,7 @@ public sealed class Person : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Formatted JoinDate suitable for a TableViewTextColumn Binding.
+    /// Formatted JoinDate suitable for a text cell template's Binding.
     /// SortPage binds a plain text column to this string (display) while
     /// sorting on the actual <see cref="JoinDate"/> DateTimeOffset via
     /// SortMemberPath="JoinDate" so the order is correct chronologically.
@@ -166,11 +183,42 @@ public sealed class Person : INotifyPropertyChanged
         set => Set(ref _managerId, value);
     }
 
+    /// <summary>EmployeeId of this person's mentor, or null for someone without one (a root of the mentor tree).</summary>
+    public int? MentorId
+    {
+        get => _mentorId;
+        set => Set(ref _mentorId, value);
+    }
+
     /// <summary>Office location; one of <c>PersonData.Offices</c>.</summary>
     public string Office
     {
         get => _office;
         set => Set(ref _office, value);
+    }
+
+    /// <summary>Free-text note; edited by an always-live TextBox on the Cell templating page.</summary>
+    public string Notes
+    {
+        get => _notes;
+        set => Set(ref _notes, value);
+    }
+
+    /// <summary>
+    /// App-owned edit state for the Cell templating page's edit-on-demand Role cell. It lives on
+    /// the item, not the element, so a recycled row re-realizes the editor for the right person.
+    /// </summary>
+    public bool IsEditingRole
+    {
+        get => _isEditingRole;
+        set => Set(ref _isEditingRole, value);
+    }
+
+    /// <summary>The Role being typed; copied to <see cref="Role"/> only when the edit commits.</summary>
+    public string PendingRole
+    {
+        get => _pendingRole;
+        set => Set(ref _pendingRole, value);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
