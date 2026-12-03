@@ -11,12 +11,14 @@
 #include "FlowLayoutState.h"
 
 class FlowLayout :
-    public ReferenceTracker<FlowLayout, winrt::implementation::FlowLayoutT, VirtualizingLayout>,
+    public winrt::implementation::FlowLayoutT<FlowLayout, VirtualizingLayout>,
     public IFlowLayoutAlgorithmDelegates,
     public OrientationBasedMeasures,
     public FlowLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(VirtualizingLayout)
+
     FlowLayout();
 
     // Disambiguate EnsureProperties and ClearProperties

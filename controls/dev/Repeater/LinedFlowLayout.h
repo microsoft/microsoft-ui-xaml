@@ -11,10 +11,12 @@
 #include "LinedFlowLayoutItemAspectRatios.h"
 
 class LinedFlowLayout :
-    public ReferenceTracker<LinedFlowLayout, winrt::implementation::LinedFlowLayoutT, VirtualizingLayout>,
+    public winrt::implementation::LinedFlowLayoutT<LinedFlowLayout, VirtualizingLayout>,
     public LinedFlowLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(VirtualizingLayout)
+
     LinedFlowLayout();
     ~LinedFlowLayout();
 
@@ -821,6 +823,7 @@ private:
     // m_invalidateMeasureTimerTickCount reaches 7. By then the interval is 1.7s and the total time elapsed is about 5s
     // when the timer is no longer re-started.
     winrt::DispatcherTimer m_invalidateMeasureTimer{ nullptr };
+    winrt::DispatcherTimer::Tick_revoker m_invalidateMeasureTimerTickRevoker{};
 
     // Fields used to support the LayoutsTestHooks
     double m_averageItemAspectRatioDbg{ 0.0 };

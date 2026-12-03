@@ -12,6 +12,8 @@ class BreadcrumbLayout :
     public winrt::implements<BreadcrumbLayout, NonVirtualizingLayout>
 {
 public:
+    ForwardRefToBaseReferenceTracker(NonVirtualizingLayout)
+
     BreadcrumbLayout();
     BreadcrumbLayout(const winrt::BreadcrumbBar& breadcrumb);
 

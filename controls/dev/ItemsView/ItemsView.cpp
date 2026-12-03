@@ -1419,37 +1419,40 @@ void ItemsView::OnSelectionModelSelectionChanged(
 
     if (selectionInvalidatedDueToCollectionChange)
     {
-        // Delay the SelectionModel's selection changes in ApplySelectionModelSelectionChange until the upcoming ItemsView::OnSourceListChanged
-        // call or asynchronous ApplyDelayedSelectionModelSelectionChange call because neither m_itemsRepeater's Children nor m_itemsRepeater's
-        // ItemsSourceView may have been updated yet.
-        // In some scenarios, ItemsView::OnSourceListChanged is called before ItemsView::OnSelectionModelSelectionChanged - in those cases
-        // the asynchronous ApplyDelayedSelectionModelSelectionChange call is needed.
-        // In other scenarios, ItemsView::OnSourceListChanged is called after ItemsView::OnSelectionModelSelectionChanged - in those cases
-        // the asynchronous ApplyDelayedSelectionModelSelectionChange call is a no-op (because m_applySelectionChangeOnSourceListChanged is reset in ItemsView::OnSourceListChanged).
-        if (!m_applySelectionChangeOnSourceListChanged)
+        // Delay applying SelectionModel's collection-driven selection changes until a Normal-priority
+        // DispatcherQueue callback so both ItemsRepeater and SelectionModel have finished processing
+        // all synchronous CollectionChanged notifications before SelectedItem/containers are updated.
+        // Invoking ApplySelectionModelSelectionChange from OnSourceListChanged is unsafe when
+        // ItemsView::OnSourceListChanged subscribes before SelectionModel, because SelectionModel still
+        // holds pre-mutation indices during subsequent collection changes.
+        if (!m_applySelectionChangePending)
         {
-            ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged set. ApplySelectionModelSelectionChange execution delayed.");
+            if (auto dispatcherQueue = DispatcherQueue())
+            {
+                auto weakThis{ winrt::make_weak(static_cast<winrt::ItemsView>(*this)) };
 
-            m_applySelectionChangeOnSourceListChanged = true;
+                if (dispatcherQueue.TryEnqueue(
+                    winrt::DispatcherQueuePriority::Normal,
+                    winrt::DispatcherQueueHandler([weakThis]()
+                    {
+                        if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+                        {
+                            // Exit early if Xaml core has already shut down.
+                            return;
+                        }
 
-            auto weakThis{ winrt::make_weak(static_cast<winrt::ItemsView>(*this)) };
-
-            DispatcherQueue().TryEnqueue(
-                winrt::DispatcherQueuePriority::Low,
-                winrt::DispatcherQueueHandler([weakThis]()
+                        if (auto strongThis = weakThis.get())
+                        {
+                            ItemsView* rawThis = winrt::get_self<ItemsView>(strongThis);
+                            rawThis->ApplyDelayedSelectionModelSelectionChange();
+                        }
+                    })))
                 {
-                    if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
-                    {
-                        // Exit early if Xaml core has already shut down.
-                        return;
-                    }
+                    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangePending set. ApplySelectionModelSelectionChange execution delayed.");
 
-                    if (auto strongThis = weakThis.get())
-                    {
-                        ItemsView* rawThis = winrt::get_self<ItemsView>(strongThis);
-                        rawThis->ApplyDelayedSelectionModelSelectionChange();
-                    }
-                }));
+                    m_applySelectionChangePending = true;
+                }
+            }
         }
     }
     else
@@ -1460,11 +1463,9 @@ void ItemsView::OnSelectionModelSelectionChanged(
 
 void ItemsView::ApplyDelayedSelectionModelSelectionChange()
 {
-    if (m_applySelectionChangeOnSourceListChanged)
+    if (m_applySelectionChangePending)
     {
-        ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged reset. ApplySelectionModelSelectionChange invoked.");
-
-        m_applySelectionChangeOnSourceListChanged = false;
+        ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangePending reset. ApplySelectionModelSelectionChange invoked.");
 
         // Finally apply the SelectionModel's changes notified in ItemsView::OnSelectionModelSelectionChanged
         // now that both m_itemsRepeater's Children & m_itemsRepeater's ItemsSourceView are up-to-date.
@@ -1475,6 +1476,8 @@ void ItemsView::ApplyDelayedSelectionModelSelectionChange()
 void ItemsView::ApplySelectionModelSelectionChange()
 {
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    m_applySelectionChangePending = false;
 
     // Update ItemsView properties
     SelectedItem(m_selectionModel.SelectedItem());
@@ -1548,10 +1551,7 @@ void ItemsView::OnSourceListChanged(
     const winrt::IInspectable& dataSource,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged", m_applySelectionChangeOnSourceListChanged);
-
-    // Apply any potential selection changes that were delayed in the prior ItemsView::OnSelectionModelSelectionChanged call.
-    ApplyDelayedSelectionModelSelectionChange();
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_applySelectionChangePending", m_applySelectionChangePending);
 
     // When the item count goes from 0 to strictly positive, the ItemTemplate property may
     // have to be set to a default template which includes an ItemContainer.

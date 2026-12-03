@@ -10,10 +10,12 @@
 #include "NonVirtualizingLayout.h"
 
 class ColumnMajorUniformToLargestGridLayout :
-    public ReferenceTracker<ColumnMajorUniformToLargestGridLayout, winrt::implementation::ColumnMajorUniformToLargestGridLayoutT, NonVirtualizingLayout>,
+    public winrt::implementation::ColumnMajorUniformToLargestGridLayoutT<ColumnMajorUniformToLargestGridLayout, NonVirtualizingLayout>,
     public ColumnMajorUniformToLargestGridLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(NonVirtualizingLayout)
+
     ColumnMajorUniformToLargestGridLayout() = default;
     winrt::Size MeasureOverride(
         winrt::NonVirtualizingLayoutContext const& context,

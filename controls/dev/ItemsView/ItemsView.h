@@ -359,9 +359,9 @@ private:
 
     bool m_setVerticalScrollControllerOnLoaded{ false };
 
-    // Set to True in ItemsView::OnSelectionModelSelectionChanged to delay the application
-    // of the selection changes until the imminent ItemsView::OnSourceListChanged call.
-    bool m_applySelectionChangeOnSourceListChanged{ false };
+    // Set to True in ItemsView::OnSelectionModelSelectionChanged when applying collection-driven
+    // selection changes is deferred to a Normal-priority DispatcherQueue callback.
+    bool m_applySelectionChangePending{ false };
 
     std::shared_ptr<SelectorBase> m_selector;
 
