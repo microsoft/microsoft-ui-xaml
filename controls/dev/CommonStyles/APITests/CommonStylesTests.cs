@@ -455,12 +455,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(68.0, defaultAppBarToggleButton.Width);
                 Verify.AreEqual(68.0, defaultAppBarToggleButton.ActualWidth);
 
-                foreach (var name in new[] { "FullSizeAppBarButton", "CompactAppBarButton", "RightLabelAppBarButton", "CollapsedLabelAppBarButton" })
+                foreach (var name in new[] { "FullSizeAppBarButton", "CompactAppBarButton", "CollapsedLabelAppBarButton" })
                 {
                     var appBarButton = (AppBarButton)root.FindName(name);
                     Verify.AreEqual(45.0, appBarButton.Width);
                     Verify.AreEqual(45.0, appBarButton.ActualWidth);
                 }
+
+                // DefaultLabelPosition="Right" auto-sizes Width to NaN when Width has no local value.
+                var rightLabelAppBarButton = (AppBarButton)root.FindName("RightLabelAppBarButton");
+                Verify.IsTrue(Double.IsNaN(rightLabelAppBarButton.Width));
+                Verify.IsTrue(rightLabelAppBarButton.ActualWidth > 45.0);
 
                 var localWidthAppBarButton = (AppBarButton)root.FindName("LocalWidthAppBarButton");
                 Verify.AreEqual(90.0, localWidthAppBarButton.Width);

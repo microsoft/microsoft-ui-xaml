@@ -308,11 +308,14 @@ namespace MUXControlsTestApp
         {
             SimpleVerify simpleVerify = new SimpleVerify();
             FrameworkElement[] defaultWidthElements = { AppBarButton1, AppBarButton2, AppBarToggleButton1, AppBarToggleButton2 };
-            FrameworkElement[] appBarButtonWidthElements = { AppBarButtonWidthFullSize, AppBarButtonWidthCompact, AppBarButtonWidthRight, AppBarButtonWidthCollapsed };
+            FrameworkElement[] appBarButtonWidthElements = { AppBarButtonWidthFullSize, AppBarButtonWidthCompact, AppBarButtonWidthCollapsed };
             FrameworkElement[] appBarToggleButtonWidthElements = { AppBarToggleButtonWidthFullSize, AppBarToggleButtonWidthCompact };
 
             VerifyWidth(defaultWidthElements, simpleVerify, 68);
             VerifyWidth(appBarButtonWidthElements, simpleVerify, 45);
+            // DefaultLabelPosition="Right" auto-sizes Width to NaN when Width has no local value.
+            simpleVerify.IsTrue(double.IsNaN(AppBarButtonWidthRight.Width), "AppBarButtonWidthRight.Width should be NaN");
+            simpleVerify.IsTrue(AppBarButtonWidthRight.ActualWidth > 45, "AppBarButtonWidthRight.ActualWidth should auto-size beyond 45");
             VerifyWidth(appBarToggleButtonWidthElements, simpleVerify, 47);
             VerifyWidth(new FrameworkElement[] { AppBarButtonLocalWidth }, simpleVerify, 90);
 
