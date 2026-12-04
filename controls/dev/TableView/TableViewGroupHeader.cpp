@@ -47,10 +47,18 @@ TableViewGroupHeader::TableViewGroupHeader()
 namespace
 {
     class TableViewGroupBindingAutomationPeer :
-        public TableViewBindingAutomationPeerT<TableViewGroupBindingAutomationPeer, winrt::IExpandCollapseProvider, winrt::IGridItemProvider, winrt::IScrollItemProvider>
+        public TableViewBindingAutomationPeerT<TableViewGroupBindingAutomationPeer, winrt::IExpandCollapseProvider, winrt::IGridItemProvider, winrt::IScrollItemProvider,
+            ITableViewItemAutomationPeerAccess>
     {
     public:
         explicit TableViewGroupBindingAutomationPeer(winrt::TableViewGroupHeader const& header) : m_header(winrt::make_weak(header)) {}
+
+        TableViewGroupBindingAutomationPeer(winrt::TableViewGroupHeader const& header, winrt::TableView const& table, winrt::hstring const& identity)
+            : m_header(winrt::make_weak(header))
+            , m_table(winrt::make_weak(table))
+            , m_identity(identity)
+        {
+        }
 
         // Served here so a held pattern object follows the group, not whichever group the header shows later.
         winrt::IInspectable GetPatternCore(winrt::PatternInterface const& pattern)
@@ -106,6 +114,27 @@ namespace
 
         winrt::UIElement TryBoundContainer() { return TryBoundHeader().first; }
 
+        // A detached group element still names its group: once its header recycles, it resolves by identity.
+        int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept override
+        {
+            try
+            {
+                if (auto const header = TryBoundHeader().first)
+                {
+                    auto const owner = winrt::get_self<TableViewGroupHeader>(header)->GetOwningTableView();
+                    return owner.as<::IUnknown>().get() == table
+                        ? winrt::get_self<TableView>(owner)->GetRowsRepeaterInternal().GetElementIndex(header) : -1;
+                }
+                auto const owner = m_table.get();
+                return owner && owner.as<::IUnknown>().get() == table
+                    ? winrt::get_self<TableView>(owner)->GetGroupHeaderIndexInternal(m_identity) : -1;
+            }
+            catch (...)
+            {
+                return -1;
+            }
+        }
+
     private:
         winrt::AutomationPeer HeaderPeer()
         {
@@ -131,6 +160,8 @@ namespace
         }
 
         winrt::weak_ref<winrt::TableViewGroupHeader> m_header{ nullptr };
+        winrt::weak_ref<winrt::TableView> m_table{ nullptr };
+        winrt::hstring m_identity;
     };
 }
 
@@ -165,7 +196,7 @@ void TableViewGroupHeader::SyncGroupAutomationPeerInternal(
         }
         else
         {
-            binding = winrt::make<TableViewGroupBindingAutomationPeer>(*this);
+            binding = winrt::make<TableViewGroupBindingAutomationPeer>(*this, owner, groupIdentity);
             tableView->SetGroupAutomationElementInternal(groupIdentity, binding);
         }
         m_groupBinding = winrt::make_weak(binding);
