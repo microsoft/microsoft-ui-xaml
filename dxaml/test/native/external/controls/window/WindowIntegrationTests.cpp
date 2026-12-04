@@ -4751,5 +4751,112 @@ void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()
 #endif
     }
 
+    void WindowIntegrationTests::SetTitleBarDragRegionFollowsMovedTitleBar()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/11353.
+        // The title bar is a fixed-size element centered in the window, so maximize and restore move it
+        // without changing its size. WM_SIZE refreshes the caption region before layout runs, so the
+        // region used to keep the element's old position: dragging or double-clicking the moved element
+        // did nothing.
+        const double barSize = 300.0;
+        const int tolerance = 2;
+
+        WindowAutoCloser window1;
+        HWND windowHandle = nullptr;
+        xaml_controls::Grid^ bar = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(safe_cast<xaml::Window^>(xaml_markup::XamlReader::Load(
+                L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Grid>"
+                L"    <Grid x:Name='Bar' Width='300' Height='300' HorizontalAlignment='Center' VerticalAlignment='Center' Background='Red'/>"
+                L"  </Grid>"
+                L"</Window>")));
+
+            bar = safe_cast<xaml_controls::Grid^>(safe_cast<xaml::FrameworkElement^>(window1->Content)->FindName(L"Bar"));
+            window1->ExtendsContentIntoTitleBar = true;
+            window1->SetTitleBar(bar);
+            window1->Activate();
+
+            IWindowNative* windowNative = nullptr;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(window1.get())->QueryInterface(
+                __uuidof(IWindowNative), (void**)&windowNative));
+            VERIFY_SUCCEEDED(windowNative->get_WindowHandle(&windowHandle));
+            windowNative->Release();
+
+            window1->AppWindow->ResizeClient({ 800, 600 });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The caption region must sit on the bar's current position, in physical client pixels,
+        // and no stale caption region may be left at the bar's previous position.
+        int previousX = INT_MIN;
+        int previousY = INT_MIN;
+        auto verifyCaptionMatchesBar = [&](const wchar_t* step)
+        {
+            RunOnUIThread([&]()
+            {
+                const double scale = bar->XamlRoot->RasterizationScale;
+                const wf::Rect bounds = bar->TransformToVisual(nullptr)->TransformBounds(wf::Rect(0, 0, static_cast<float>(barSize), static_cast<float>(barSize)));
+                const int expectedX = static_cast<int>(std::round(bounds.X * scale));
+                const int expectedY = static_cast<int>(std::round(bounds.Y * scale));
+                const int expectedSize = static_cast<int>(std::round(barSize * scale));
+
+                auto source = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(window1->AppWindow->Id);
+                auto rects = source->GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+
+                const bool moved = previousX != INT_MIN &&
+                    (std::abs(previousX - expectedX) > tolerance || std::abs(previousY - expectedY) > tolerance);
+
+                bool found = false;
+                bool foundStale = false;
+                for (unsigned int i = 0; i < rects->Length; i++)
+                {
+                    const auto r = rects[i];
+                    LOG_OUTPUT(L"%s: caption rect %u = (%d, %d, %d, %d)", step, i, r.X, r.Y, r.Width, r.Height);
+                    const bool sizeMatches = std::abs(r.Width - expectedSize) <= tolerance &&
+                        std::abs(r.Height - expectedSize) <= tolerance;
+                    if (sizeMatches && std::abs(r.X - expectedX) <= tolerance && std::abs(r.Y - expectedY) <= tolerance)
+                    {
+                        found = true;
+                    }
+                    else if (moved && sizeMatches && std::abs(r.X - previousX) <= tolerance && std::abs(r.Y - previousY) <= tolerance)
+                    {
+                        foundStale = true;
+                    }
+                }
+
+                LOG_OUTPUT(L"%s: expected caption rect (%d, %d, %d, %d), maximized=%d",
+                    step, expectedX, expectedY, expectedSize, expectedSize, !!::IsZoomed(windowHandle));
+                VERIFY_IS_TRUE(found, L"A caption region should match the title bar's current position and size");
+                VERIFY_IS_FALSE(foundStale, L"No caption region should remain at the title bar's previous position");
+
+                previousX = expectedX;
+                previousY = expectedY;
+            });
+        };
+
+        verifyCaptionMatchesBar(L"Normal");
+
+        RunOnUIThread([&]()
+        {
+            ::ShowWindow(windowHandle, SW_MAXIMIZE);
+            VERIFY_IS_TRUE(!!::IsZoomed(windowHandle), L"Window should be maximized");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyCaptionMatchesBar(L"Maximized");
+
+        RunOnUIThread([&]()
+        {
+            ::ShowWindow(windowHandle, SW_RESTORE);
+            VERIFY_IS_FALSE(!!::IsZoomed(windowHandle), L"Window should be restored");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyCaptionMatchesBar(L"Restored");
+    }
+
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Window
