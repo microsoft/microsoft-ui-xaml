@@ -135,6 +135,87 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
+        void StateTriggersIntegrationTests::UserControlAdaptiveTriggersBeforeEnteringTree()
+        {
+            Platform::String^ xamlContents =
+                L"<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"             xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel x:Name='MainStack' Orientation='Horizontal'>"
+                L"    <VisualStateManager.VisualStateGroups>"
+                L"      <VisualStateGroup>"
+                L"        <VisualState>"
+                L"          <VisualState.StateTriggers>"
+                L"            <AdaptiveTrigger x:Name='WidthTrigger' MinWindowWidth='0'/>"
+                L"          </VisualState.StateTriggers>"
+                L"          <VisualState.Setters>"
+                L"            <Setter Target='MainStack.Orientation' Value='Vertical'/>"
+                L"          </VisualState.Setters>"
+                L"        </VisualState>"
+                L"      </VisualStateGroup>"
+                L"      <VisualStateGroup>"
+                L"        <VisualState>"
+                L"          <VisualState.StateTriggers>"
+                L"            <AdaptiveTrigger x:Name='HeightTrigger' MinWindowHeight='0'/>"
+                L"          </VisualState.StateTriggers>"
+                L"          <VisualState.Setters>"
+                L"            <Setter Target='HeightTarget.Text' Value='Tall'/>"
+                L"          </VisualState.Setters>"
+                L"        </VisualState>"
+                L"      </VisualStateGroup>"
+                L"    </VisualStateManager.VisualStateGroups>"
+                L"    <TextBlock x:Name='HeightTarget' Text='Default'/>"
+                L"  </StackPanel>"
+                L"</UserControl>";
+
+            TestCleanupWrapper cleanup;
+            Microsoft::UI::Xaml::Controls::UserControl^ root = nullptr;
+            StackPanel^ stack = nullptr;
+            TextBlock^ heightTarget = nullptr;
+            AdaptiveTrigger^ widthTrigger = nullptr;
+            AdaptiveTrigger^ heightTrigger = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Microsoft::UI::Xaml::Controls::UserControl^>(XamlReader::Load(xamlContents));
+                stack = safe_cast<StackPanel^>(root->Content);
+                heightTarget = safe_cast<TextBlock^>(root->FindName("HeightTarget"));
+                widthTrigger = safe_cast<AdaptiveTrigger^>(root->FindName("WidthTrigger"));
+                heightTrigger = safe_cast<AdaptiveTrigger^>(root->FindName("HeightTrigger"));
+
+                VERIFY_ARE_EQUAL(Orientation::Horizontal, stack->Orientation);
+                VERIFY_IS_TRUE(heightTarget->Text == "Default");
+                widthTrigger->MinWindowWidth = 1000000;
+                heightTrigger->MinWindowHeight = 1000000;
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(Orientation::Horizontal, stack->Orientation);
+                VERIFY_IS_TRUE(heightTarget->Text == "Default");
+                widthTrigger->MinWindowWidth = 0;
+                heightTrigger->MinWindowHeight = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(Orientation::Vertical, stack->Orientation);
+                VERIFY_IS_TRUE(heightTarget->Text == "Tall");
+
+                widthTrigger->MinWindowWidth = root->XamlRoot->Size.Width + 100;
+                heightTrigger->MinWindowHeight = root->XamlRoot->Size.Height + 100;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(Orientation::Horizontal, stack->Orientation);
+                VERIFY_IS_TRUE(heightTarget->Text == "Default");
+            });
+        }
+
         void StateTriggersIntegrationTests::UserControl_Groups()
         {
             LOG_OUTPUT(L"ParseQualifier");

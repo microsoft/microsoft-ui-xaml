@@ -29,7 +29,6 @@
 #include <TimelineCollection.h>
 #include "TimelineLookupList.h"
 #include <MetadataAPI.h>
-#include <ContentRoot.h>
 
 #define EVENTLISTENER_INTERNAL 4
 
@@ -615,25 +614,9 @@ _Check_return_ HRESULT VisualStateManagerActuator::InitializeStateTriggers(_In_ 
     int vsIndex = 0;
     VisualTree *visualTree = VisualTree::GetForElementNoRef(pControl);
 
-    // If we're not in the live tree, we'll use the main visual tree as a fallback.
-    // If we enter the live tree, we'll re-evaluate our state triggers.
-    if (!visualTree)
-    {
-        // If we are not in the live tree yet, we can use the one from the CoreWindow to
-        // start with which will be the correct one if this element does not go under an
-        // island (non island scenarios). We will re-evaluate when the control enters the
-        // tree anyway.
-
-        if (const auto contentRootCoordinator = pControl->GetContext()->GetContentRootCoordinator())
-        {
-            if (CContentRoot* contentRoot = contentRootCoordinator->Unsafe_IslandsIncompatible_CoreWindowContentRoot())
-            {
-                visualTree = contentRoot->GetVisualTreeNoRef();
-            }
-        }
-    }
-
-    // If we still don't have a visual tree, we'll just bail.
+    // A detached control's eventual window is unknown. Evaluating against the CoreWindow
+    // can apply setters that survive rebuilding the trigger maps when the control enters its tree.
+    // CControl::EnterImpl initializes the triggers with the correct visual tree.
     if (!visualTree)
     {
         return S_OK;

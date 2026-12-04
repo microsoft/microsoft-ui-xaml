@@ -46,6 +46,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"User control, single group, single VisualState, single StateTrigger.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTree)
+                TEST_METHOD_PROPERTY(L"Description", L"Adaptive width and height triggers wait for the control's visual tree before applying setters.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(UserControl_Groups)
                 TEST_METHOD_PROPERTY(L"Description", L"User control, multiple groups, single VisualState, single StateTrigger.")
             END_TEST_METHOD()
