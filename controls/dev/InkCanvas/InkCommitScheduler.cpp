@@ -295,38 +295,39 @@ void InkCommitScheduler::OnXamlFrameDone(uint64_t coveredRequests, bool xamlComm
     m_phase = Phase::WaitingForCompositorCommit;
     // A completion that arrives after this wait has ended (watchdog, Close) must not act on a later wait.
     const uint64_t generation = ++m_waitGeneration;
-    RestartWatchdog();
-
-    winrt::Windows::Foundation::IAsyncAction commit{ nullptr };
-    try
+    if (!RestartWatchdog())
     {
-        commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
-    }
-    catch (winrt::hresult_error const&)
-    {
-        // The compositor is closed (XAML is shutting down on this thread): nothing more will be presented.
-        OnCompositorCommitCompleted(generation, coveredRequests);
         return;
     }
 
     // Completed may run on any thread; return to the UI thread before touching state.
     std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
-    commit.Completed([weakThis, generation, coveredRequests](auto const&, auto const&)
-        {
-            auto self = weakThis.lock();
-            if (!self)
+    try
+    {
+        auto commit = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread().RequestCommitAsync();
+        commit.Completed([weakThis, generation, coveredRequests](auto const&, auto const&)
             {
-                return;
-            }
-            const bool queued = self->m_uiDispatcher.TryEnqueue([self, generation, coveredRequests]()
+                auto self = weakThis.lock();
+                if (!self)
                 {
-                    self->OnCompositorCommitCompleted(generation, coveredRequests);
-                });
-            if (!queued)
-            {
-                self->CommitDirectly();
-            }
-        });
+                    return;
+                }
+                const bool queued = self->m_uiDispatcher.TryEnqueue([self, generation, coveredRequests]()
+                    {
+                        self->OnCompositorCommitCompleted(generation, coveredRequests);
+                    });
+                if (!queued)
+                {
+                    self->CommitDirectly();
+                }
+            });
+    }
+    catch (winrt::hresult_error const&)
+    {
+        // The compositor is closed (XAML is shutting down on this thread), or the operation was closed before its
+        // handler could be set: nothing more will be presented, so do not wait for it.
+        OnCompositorCommitCompleted(generation, coveredRequests);
+    }
 }
 
 // UI thread. PrivateDevice only.
@@ -377,31 +378,51 @@ void InkCommitScheduler::FinishWait() noexcept
     }
 }
 
-void InkCommitScheduler::RestartWatchdog() noexcept
+bool InkCommitScheduler::RestartWatchdog() noexcept
 {
-    if (!m_watchdog)
+    try
     {
-        m_watchdog = m_uiDispatcher.CreateTimer();
-        m_watchdog.IsRepeating(false);
-        m_watchdog.Interval(c_watchdogInterval);
-        std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
-        m_watchdog.Tick([weakThis](auto const&, auto const&)
-            {
-                if (auto self = weakThis.lock())
+        if (!m_watchdog)
+        {
+            m_watchdog = m_uiDispatcher.CreateTimer();
+            m_watchdog.IsRepeating(false);
+            m_watchdog.Interval(c_watchdogInterval);
+            std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
+            m_watchdog.Tick([weakThis](auto const&, auto const&)
                 {
-                    self->OnWatchdog();
-                }
-            });
+                    if (auto self = weakThis.lock())
+                    {
+                        self->OnWatchdog();
+                    }
+                });
+        }
+        m_watchdog.Stop();
+        m_watchdog.Start();
+        return true;
     }
-    m_watchdog.Stop();
-    m_watchdog.Start();
+    catch (winrt::hresult_error const&)
+    {
+        // The dispatcher is shutting down (RO_E_CLOSED), so no frame will end this wait and no timer can bound it.
+        // Commit now rather than leave DirectInk waiting.
+        m_watchdog = nullptr;
+        CommitNow();
+        FinishWait();
+        return false;
+    }
 }
 
 void InkCommitScheduler::StopWatchdog() noexcept
 {
     if (m_watchdog)
     {
-        m_watchdog.Stop();
+        try
+        {
+            m_watchdog.Stop();
+        }
+        catch (winrt::hresult_error const&)
+        {
+            // The dispatcher is shutting down and will run no more ticks; a stray one is a no-op once Idle anyway.
+        }
     }
 }
 

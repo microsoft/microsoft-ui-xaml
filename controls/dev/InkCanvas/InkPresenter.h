@@ -359,13 +359,13 @@ public:
     // commit handler that routes DirectInk's commit requests to the scheduler, so the device DirectInk edits, the
     // device whose batch ids it polls and the device the scheduler commits are always the same. The root visual
     // must have been created on that device. Then requests a structural commit so the bound ink becomes visible.
-    // synchronous blocks until the bind has run and rethrows a failure (the caller falls back to another host
-    // device); otherwise the bind is queued and a failure is only traced. The ink queue is FIFO, so a bind always
-    // lands after an unbind queued before it.
+    // The bind is always queued, never waited for. If onBindFailed is set, a failed bind posts its HRESULT to it on
+    // the UI thread (the caller falls back to another host device); otherwise a failure is dropped. The ink queue
+    // is FIFO, so a bind always lands after an unbind queued before it.
     void BindRootVisual(
         winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
         std::shared_ptr<InkCommitScheduler> const& scheduler,
-        bool synchronous);
+        std::function<void(HRESULT)> onBindFailed = nullptr);
     // Internal. Queues SetCommitRequestHandler(nullptr) / SetRootVisual(nullptr, nullptr) on the ink thread.
     void UnbindRootVisual();
 

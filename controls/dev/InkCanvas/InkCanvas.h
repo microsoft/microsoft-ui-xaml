@@ -48,6 +48,9 @@ private:
 
     void AttachToVisualLink();
     void DetachFromVisualLink();
+    bool TryAttach(void (InkCanvas::*attach)());
+    void AttachToFallbackCompositor(bool isSystemCompositor);
+    void OnXamlDeviceBindFailed(HRESULT hr, uint64_t attachGeneration);
 
     // Compositor fork: IsSystemCompositor() detects (via CompositionEngine::GetForSystemEngine) whether the
     // process runs on the system composition engine. A system-backed process roots the ink on XAML's own
@@ -117,6 +120,10 @@ private:
     // touching torn-down visual resources. Data ops (see QueueInkPresenterWorkItem) do NOT gate on
     // this. AttachToVisualLink clears it for the rapid Loaded/Unloaded re-attach case.
     std::atomic<bool> m_isDetached{ false };
+
+    // UI thread. Bumped by every DetachFromVisualLink so a queued XAML-device bind that fails after its attach was
+    // superseded does not tear down the current one.
+    uint64_t m_attachGeneration{ 0 };
 
     InkTelemetry::CanvasState m_telemetryState;
 

@@ -128,7 +128,8 @@ private:
     void OnCompositorCommitCompleted(uint64_t generation, uint64_t coveredRequests) noexcept;
     void CommitNow() noexcept;
     void FinishWait() noexcept;
-    void RestartWatchdog() noexcept;
+    // False if no timer could be armed; the wait was then ended with an immediate commit.
+    bool RestartWatchdog() noexcept;
     void StopWatchdog() noexcept;
     void OnWatchdog() noexcept;
     void CommitDirectly() noexcept;

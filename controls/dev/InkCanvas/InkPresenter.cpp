@@ -438,7 +438,7 @@ void InkPresenter::QueueInkPresenterWorkItem(std::function<void(inking::InkPrese
 void InkPresenter::BindRootVisual(
     winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
     std::shared_ptr<InkCommitScheduler> const& scheduler,
-    bool synchronous)
+    std::function<void(HRESULT)> onBindFailed)
 {
     auto commitHandler = scheduler->CreateCommitRequestHandler();
     auto bind = [rootVisual, scheduler, commitHandler](inking::InkPresenter const& presenter)
@@ -461,14 +461,32 @@ void InkPresenter::BindRootVisual(
             scheduler->RequestStructuralCommit();
         };
 
-    if (synchronous)
-    {
-        RunInkPresenterWorkItemSync(std::move(bind), false /* pumpMessages */);
-    }
-    else
+    if (!onBindFailed)
     {
         QueueInkPresenterWorkItem(std::move(bind));
+        return;
     }
+
+    // Never wait for the bind here: the shared ink thread may be busy with another canvas's long work item
+    // (SaveAsync, LoadAsync), and a UI thread blocked on it would freeze. Report a failure back on the UI thread.
+    QueueInkPresenterWorkItem(
+        [bind = std::move(bind), onBindFailed = std::move(onBindFailed), uiDispatcher = m_uiDispatcher](inking::InkPresenter const& presenter)
+        {
+            HRESULT hr = S_OK;
+            try
+            {
+                bind(presenter);
+            }
+            catch (...)
+            {
+                hr = winrt::to_hresult();
+            }
+            if (FAILED(hr))
+            {
+                // A false return means the UI thread is shutting down, so there is nothing left to fall back for.
+                static_cast<void>(uiDispatcher.TryEnqueue([onBindFailed, hr]() { onBindFailed(hr); }));
+            }
+        });
 }
 
 void InkPresenter::UnbindRootVisual()
