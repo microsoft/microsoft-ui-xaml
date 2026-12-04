@@ -501,6 +501,138 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TextAdapterChildRangeIntegrationTests::VerifyRangeFromChildForHyperlinkTruncatedByMaxLines()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto textBlock = ref new xaml_controls::TextBlock();
+            textBlock->Width = 200;
+            textBlock->FontSize = 16;
+            textBlock->TextWrapping = xaml::TextWrapping::Wrap;
+            textBlock->MaxLines = 1;
+            xaml_automation::AutomationProperties::SetAutomationId(textBlock, L"TruncatedLinks");
+            auto visibleLink = ref new docs::Hyperlink();
+            xaml_automation::AutomationProperties::SetAutomationId(visibleLink, L"VisibleLink");
+            visibleLink->Inlines->Append(MakeRun(L"Shown"));
+            textBlock->Inlines->Append(visibleLink);
+            textBlock->Inlines->Append(ref new docs::LineBreak());
+            textBlock->Inlines->Append(MakeRun(L"Second line "));
+            auto hiddenLink = ref new docs::Hyperlink();
+            xaml_automation::AutomationProperties::SetAutomationId(hiddenLink, L"HiddenLink");
+            hiddenLink->Inlines->Append(MakeRun(L"Hidden"));
+            textBlock->Inlines->Append(hiddenLink);
+            TestServices::WindowHelper->WindowContent = textBlock;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            auto textPattern = GetTextPattern(automation.Get(), host.Get(), L"TruncatedLinks");
+            auto visibleLink = FindByAutomationId(automation.Get(), host.Get(), L"VisibleLink");
+            auto hiddenLink = FindByAutomationId(automation.Get(), host.Get(), L"HiddenLink");
+            VERIFY_IS_NOT_NULL(visibleLink.Get());
+            VERIFY_IS_NOT_NULL(hiddenLink.Get());
+            if (!textPattern || !visibleLink || !hiddenLink)
+            {
+                return;
+            }
+
+            LOG_OUTPUT(L"Control: the link on the laid-out line has a range with its text.");
+            wrl::ComPtr<IUIAutomationTextRange> visibleRange;
+            VERIFY_SUCCEEDED(textPattern->RangeFromChild(visibleLink.Get(), &visibleRange));
+            VERIFY_IS_NOT_NULL(visibleRange.Get());
+            if (visibleRange)
+            {
+                VerifyTextEquals(L"Shown", GetRangeText(visibleRange.Get()));
+            }
+
+            LOG_OUTPUT(L"The link that MaxLines keeps out of the laid-out text has no range.");
+            wrl::ComPtr<IUIAutomationTextRange> hiddenRange;
+            const HRESULT hiddenResult = textPattern->RangeFromChild(hiddenLink.Get(), &hiddenRange);
+            LOG_OUTPUT(L"RangeFromChild(HiddenLink) returned 0x%08x, range %s.", static_cast<unsigned int>(hiddenResult), hiddenRange ? L"present" : L"null");
+            VERIFY_IS_TRUE(FAILED(hiddenResult) || hiddenRange == nullptr);
+        });
+    }
+
+    void TextAdapterChildRangeIntegrationTests::VerifyCollapsedSelectionIsReportedAsDegenerateRange()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            auto textBlock = ref new xaml_controls::TextBlock();
+            textBlock->Text = L"Caret here";
+            textBlock->IsTextSelectionEnabled = true;
+            xaml_automation::AutomationProperties::SetAutomationId(textBlock, L"CaretTextBlock");
+            panel->Children->Append(textBlock);
+
+            auto richTextBlock = ref new xaml_controls::RichTextBlock();
+            richTextBlock->IsTextSelectionEnabled = true;
+            xaml_automation::AutomationProperties::SetAutomationId(richTextBlock, L"CaretRichTextBlock");
+            auto paragraph = ref new docs::Paragraph();
+            paragraph->Inlines->Append(MakeRun(L"Rich caret here"));
+            richTextBlock->Blocks->Append(paragraph);
+            panel->Children->Append(richTextBlock);
+
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<xaml_controls::StackPanel^>(TestServices::WindowHelper->WindowContent);
+            auto textBlock = safe_cast<xaml_controls::TextBlock^>(panel->Children->GetAt(0));
+            auto caret = textBlock->ContentStart->GetPositionAtOffset(5, docs::LogicalDirection::Forward);
+            textBlock->Select(caret, caret);
+
+            auto richTextBlock = safe_cast<xaml_controls::RichTextBlock^>(panel->Children->GetAt(1));
+            auto richCaret = richTextBlock->ContentStart->GetPositionAtOffset(7, docs::LogicalDirection::Forward);
+            richTextBlock->Select(richCaret, richCaret);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+
+            for (auto automationId : { L"CaretTextBlock", L"CaretRichTextBlock" })
+            {
+                LOG_OUTPUT(L"%s: the collapsed selection is one degenerate range inside the text.", automationId);
+                auto pattern = GetTextPattern(automation.Get(), host.Get(), automationId);
+                if (!pattern)
+                {
+                    continue;
+                }
+                wrl::ComPtr<IUIAutomationTextRangeArray> selection;
+                VERIFY_SUCCEEDED(pattern->GetSelection(&selection));
+                auto ranges = GetRanges(selection.Get());
+                VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(ranges.size()));
+                if (ranges.size() != 1)
+                {
+                    continue;
+                }
+                auto range = ranges[0];
+                VERIFY_ARE_EQUAL(0, CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_Start, range.Get(), TextPatternRangeEndpoint_End));
+                VERIFY_IS_TRUE(GetRangeText(range.Get()).empty());
+                // The caret was placed a few positions into the text, so the text splits into a non-empty part before it
+                // and a non-empty part after it.
+                auto document = GetDocumentRange(pattern.Get());
+                const std::wstring whole = GetRangeText(document.Get());
+                const std::wstring before = GetRangeText(RangeBefore(document.Get(), range.Get()).Get());
+                const std::wstring after = GetRangeText(RangeAfter(document.Get(), range.Get()).Get());
+                LOG_OUTPUT(L"Before the caret \"%s\", after it \"%s\".", before.c_str(), after.c_str());
+                VERIFY_IS_FALSE(before.empty());
+                VERIFY_IS_FALSE(after.empty());
+                VERIFY_IS_TRUE(before + after == whole);
+            }
+        });
+    }
     void TextAdapterChildRangeIntegrationTests::VerifyParagraphMovesOnRichTextBlockOverflowRange()
     {
         TestCleanupWrapper cleanup;

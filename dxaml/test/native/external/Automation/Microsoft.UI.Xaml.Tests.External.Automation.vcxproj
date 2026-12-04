@@ -71,6 +71,7 @@
     <ClInclude Include="provider\UIAPropertyIdMappingIntegrationTests.h" />
     <ClInclude Include="provider\UIAWrapperNavigationIntegrationTests.h" />
     <ClInclude Include="provider\AutomationValueMarshallingIntegrationTests.h" />
+    <ClInclude Include="provider\UIAHwndInteropPeerIntegrationTests.h" />
     <ClInclude Include="regression\RegressionTests.h" />
     <ClInclude Include="xamluiabridge\App.g.h" />
     <ClInclude Include="xamluiabridge\App.g.hpp" />
@@ -115,6 +116,7 @@
     <ClCompile Include="provider\UIAPropertyIdMappingIntegrationTests.cpp" />
     <ClCompile Include="provider\UIAWrapperNavigationIntegrationTests.cpp" />
     <ClCompile Include="provider\AutomationValueMarshallingIntegrationTests.cpp" />
+    <ClCompile Include="provider\UIAHwndInteropPeerIntegrationTests.cpp" />
     <ClCompile Include="provider\UiaCoverageTestHelpers.cpp" />
     <ClCompile Include="regression\RegressionTests.cpp" />
     <ClCompile Include="xamluiabridge\XAMLUIABridgeHostCanvas.cpp" />
