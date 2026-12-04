@@ -89,13 +89,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 if (m_debugSettings != nullptr)
                 {
-                    RunOnUIThread([&]()
+                    // Must not throw from the destructor.
+                    try
                     {
-                        m_debugSettings->LayoutCycleTracingLevel = m_oldLevel;
-                        m_debugSettings = nullptr;
-                    });
+                        RunOnUIThread([&]()
+                        {
+                            m_debugSettings->LayoutCycleTracingLevel = m_oldLevel;
+                            m_debugSettings = nullptr;
+                        });
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"Restoring LayoutCycleTracingLevel on the UI thread failed.");
+                    }
                 }
             }
+
+            ScopedLayoutCycleTracingLevel(const ScopedLayoutCycleTracingLevel&) = delete;
+            ScopedLayoutCycleTracingLevel& operator=(const ScopedLayoutCycleTracingLevel&) = delete;
+            ScopedLayoutCycleTracingLevel(ScopedLayoutCycleTracingLevel&&) = delete;
+            ScopedLayoutCycleTracingLevel& operator=(ScopedLayoutCycleTracingLevel&&) = delete;
 
         private:
             xaml::DebugSettings^ m_debugSettings = nullptr;

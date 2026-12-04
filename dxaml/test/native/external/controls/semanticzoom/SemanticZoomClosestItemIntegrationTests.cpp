@@ -273,6 +273,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // replaces the window content with a new scene.
             auto releaseScene = wil::scope_exit([&]()
             {
+                // Each registration holds a strong reference to the SemanticZoom; drop those while the scene still holds one.
+                try
+                {
+                    if (viewChangeStarted.IsAttached())
+                    {
+                        viewChangeStarted.Detach();
+                    }
+                    if (viewChangeCompleted.IsAttached())
+                    {
+                        viewChangeCompleted.Detach();
+                    }
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to detach the SemanticZoom view change handlers.");
+                }
+
                 try
                 {
                     RunOnUIThread([&]()
@@ -399,9 +416,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 });
                 TestServices::InputHelper->ScrollMouseWheel(scene.probe, -1);
+
+                // The wheel is injected asynchronously and SemanticZoom reads the current Ctrl state when it handles
+                // it, so keep Ctrl down until the zoom out has started.
+                VERIFY_IS_TRUE(log->zoomOutStartedEvent->WaitForNoThrow(c_viewChangeTimeout));
             }
 
-            VERIFY_IS_TRUE(log->zoomOutStartedEvent->WaitForNoThrow(c_viewChangeTimeout));
             VERIFY_IS_TRUE(log->zoomOutCompletedEvent->WaitForNoThrow(c_viewChangeTimeout));
             TestServices::WindowHelper->WaitForIdle();
 
@@ -479,6 +499,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // replaces the window content with a new scene.
             auto releaseScene = wil::scope_exit([&]()
             {
+                // Each registration holds a strong reference to the SemanticZoom; drop those while the scene still holds one.
+                try
+                {
+                    if (viewChangeStarted.IsAttached())
+                    {
+                        viewChangeStarted.Detach();
+                    }
+                    if (viewChangeCompleted.IsAttached())
+                    {
+                        viewChangeCompleted.Detach();
+                    }
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to detach the SemanticZoom view change handlers.");
+                }
+
                 try
                 {
                     RunOnUIThread([&]()
@@ -590,9 +627,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 });
                 TestServices::InputHelper->ScrollMouseWheel(scene.probe, -1);
+
+                // The wheel is injected asynchronously and SemanticZoom reads the current Ctrl state when it handles
+                // it, so keep Ctrl down until the zoom out has started.
+                VERIFY_IS_TRUE(log->zoomOutStartedEvent->WaitForNoThrow(c_viewChangeTimeout));
             }
 
-            VERIFY_IS_TRUE(log->zoomOutStartedEvent->WaitForNoThrow(c_viewChangeTimeout));
             VERIFY_IS_TRUE(log->zoomOutCompletedEvent->WaitForNoThrow(c_viewChangeTimeout));
             TestServices::WindowHelper->WaitForIdle();
 

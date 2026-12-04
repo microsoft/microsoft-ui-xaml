@@ -389,7 +389,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::vector<xaml_shapes::Rectangle^> plainChildren;
         auto log = std::make_shared<StartedLog>();
         auto storyboardMonitor = ref new StoryboardMonitorWrapper();
-        auto detachMonitor = wil::scope_exit([&]() { storyboardMonitor->DetachStartedHandler(); });
+        // StoryboardMonitor is not thread safe and is invoked on the UI thread, so detach there; must not throw while unwinding.
+        auto detachMonitor = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { storyboardMonitor->DetachStartedHandler(); });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Detaching the storyboard monitor on the UI thread failed.");
+            }
+        });
 
         RunOnUIThread([&]()
         {
