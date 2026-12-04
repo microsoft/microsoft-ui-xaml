@@ -583,7 +583,7 @@ shape and other experimental placement members on AppWindow. This spec reshapes
 | `AppWindowPlacementDetails.Create` | Removed. Your app cannot create an instance in the MVP. The proposal's constructor can be added later. |
 | `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
 | `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
-| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The MVP details do not report full screen. |
+| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of the MVP. |
 | `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi`, `DeviceName` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
