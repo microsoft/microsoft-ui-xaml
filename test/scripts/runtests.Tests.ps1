@@ -160,6 +160,20 @@ public static class FakeTaef
         (Get-Content -LiteralPath (Join-Path $payload 'custom.payload-root.wtl') -Raw) | Should Be ($payload + '\')
         (Get-Content -LiteralPath (Join-Path $payload 'custom.controls-api.wtl') -Raw) | Should Be ($appDirectory + '\')
     }
+
+    It 'propagates failure to the PowerShell process used by the VM wrapper (root=<RootExit>, app=<AppExit>, matches=<MatchCount>)' -TestCases @(
+        @{ RootExit = 7; AppExit = 0; MatchCount = 1; ExpectedExit = 7 },
+        @{ RootExit = 0; AppExit = 9; MatchCount = 1; ExpectedExit = 9 },
+        @{ RootExit = 0; AppExit = 0; MatchCount = 0; ExpectedExit = 1 }
+    ) {
+        param($RootExit, $AppExit, $MatchCount, $ExpectedExit)
+        Set-Content -LiteralPath (Join-Path $payload 'exitcode.txt') -Value $RootExit
+        Set-Content -LiteralPath (Join-Path $appDirectory 'exitcode.txt') -Value $AppExit
+        Set-Content -LiteralPath (Join-Path $payload 'matches.txt') -Value $MatchCount
+        Set-Content -LiteralPath (Join-Path $appDirectory 'matches.txt') -Value $MatchCount
+        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NonInteractive -NoProfile -ExecutionPolicy Bypass -File $runner '*' -HostingMode None -SkipPackageUninstall
+        $LASTEXITCODE | Should Be $ExpectedExit
+    }
 }
 
 Describe 'VM runner summary aggregation' {

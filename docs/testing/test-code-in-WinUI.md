@@ -283,6 +283,8 @@ Logs and other generated files are isolated under `TestResults\payload-root` and
 (or the corresponding subdirectories of an explicit `/outputFolder`). An explicit `/logFile` name receives the
 same host-specific suffix, including when its path is absolute. Discovery logs have their own subdirectories.
 The VM runner validates the combined TAEF summaries, so a later passing host cannot mask an earlier failing host.
+`runtests.ps1` also propagates the combined exit code to the PowerShell process used by `runtests.cmd`, including
+failure when neither host has a matching test.
 
 `AssemblyInitialize` runs the XAML message loop on an owned worker, preserving the harness's MTA apartment.
 `AssemblyCleanup` requests

@@ -347,3 +347,4 @@ Write-Host $ExtraArgs
 Invoke-Taef -TaefArgs (@("/p:SkipConsoleWindowMinimize", "/select:`"$queryArgs`"") + $argsEx + $ExtraArgs)
 
 Pop-Location
+exit $LASTEXITCODE
