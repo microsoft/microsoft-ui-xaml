@@ -587,7 +587,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto panel = ref new xaml_controls::StackPanel();
             auto textBlock = ref new xaml_controls::TextBlock();
-            textBlock->Text = L"Caret here";
+            textBlock->Inlines->Append(MakeRun(L"Caret here"));
             textBlock->IsTextSelectionEnabled = true;
             xaml_automation::AutomationProperties::SetAutomationId(textBlock, L"CaretTextBlock");
             panel->Children->Append(textBlock);
@@ -607,12 +607,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             auto panel = safe_cast<xaml_controls::StackPanel^>(TestServices::WindowHelper->WindowContent);
+            // Each caret is placed a number of characters into its Run's text.
             auto textBlock = safe_cast<xaml_controls::TextBlock^>(panel->Children->GetAt(0));
-            auto caret = textBlock->ContentStart->GetPositionAtOffset(5, docs::LogicalDirection::Forward);
+            auto run = safe_cast<docs::Run^>(textBlock->Inlines->GetAt(0));
+            auto caret = run->ContentStart->GetPositionAtOffset(3, docs::LogicalDirection::Forward);
             textBlock->Select(caret, caret);
 
             auto richTextBlock = safe_cast<xaml_controls::RichTextBlock^>(panel->Children->GetAt(1));
-            auto richCaret = richTextBlock->ContentStart->GetPositionAtOffset(7, docs::LogicalDirection::Forward);
+            auto paragraph = safe_cast<docs::Paragraph^>(richTextBlock->Blocks->GetAt(0));
+            auto richRun = safe_cast<docs::Run^>(paragraph->Inlines->GetAt(0));
+            auto richCaret = richRun->ContentStart->GetPositionAtOffset(5, docs::LogicalDirection::Forward);
             richTextBlock->Select(richCaret, richCaret);
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -622,8 +626,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto automation = CreateUiaClient();
             auto host = GetHostElement(automation.Get());
 
-            // TextPointer offsets count the element edges before the text too: one (the implicit Run) in the TextBlock's
-            // content, two (Paragraph and Run) in the RichTextBlock's, so the carets sit after "Car" and after "Rich ".
+            // The carets sit 3 characters into "Caret here" and 5 characters into "Rich caret here".
             struct Case
             {
                 const wchar_t* automationId;
