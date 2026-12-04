@@ -266,8 +266,8 @@ target_link_options(MicrosoftUIXamlPhone PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/SECTION:.idata,R>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/STACK:0x40000,0x1000>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/TLBID:1>"
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/VERSION:10.0>"
 )
+winui_set_dxaml_dll_link_metadata(MicrosoftUIXamlPhone)
 set_target_properties(MicrosoftUIXamlPhone PROPERTIES
     COMPILE_PDB_NAME Microsoft.UI.Xaml.Phone
     COMPILE_WARNING_AS_ERROR FALSE
@@ -292,8 +292,8 @@ add_dependencies(MicrosoftUIXamlPhoneMui MicrosoftUIXamlPhoneResources)
 target_link_options(MicrosoftUIXamlPhoneMui PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NOENTRY>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NODEFAULTLIB>"
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/VERSION:10.0>"
 )
+winui_set_dxaml_dll_link_metadata(MicrosoftUIXamlPhoneMui)
 set_target_properties(MicrosoftUIXamlPhoneMui PROPERTIES
     LINKER_LANGUAGE CXX
     OUTPUT_NAME Microsoft.UI.Xaml.Phone.dll
