@@ -1,0 +1,388 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include <XamlTailored.h>
+#include "TestCleanupWrapper.h"
+#include "MediaPlayerElementPeerAndPropertyTests.h"
+#include "MediaTransportControlsTestHelpers.h"
+#include <wil/resource.h>
+#include <map>
+
+#undef GetClassName // Conflicts with the automation peer method of the same name
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
+    namespace Foundation { namespace Graphics { namespace Media {
+
+        using namespace MediaTestHelpers;
+
+        bool MediaPlayerElementPeerAndPropertyTests::ClassSetup()
+        {
+            CommonTestSetupHelper::CommonTestClassSetup();
+            return true;
+        }
+
+        bool MediaPlayerElementPeerAndPropertyTests::TestSetup()
+        {
+            TestServices::WindowHelper->InitializeXaml();
+            return true;
+        }
+
+        bool MediaPlayerElementPeerAndPropertyTests::TestCleanup()
+        {
+            TestServices::WindowHelper->ShutdownXaml();
+            TestServices::WindowHelper->VerifyTestCleanup();
+            return true;
+        }
+
+        namespace
+        {
+            std::wstring GetRuntimeClassName(Platform::Object^ object)
+            {
+                Microsoft::WRL::Wrappers::HString name;
+                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(object)->GetRuntimeClassName(name.GetAddressOf()));
+                return name.GetRawBuffer(nullptr);
+            }
+
+            // Every interface that an object reports through IInspectable::GetIids can be queried on it.
+            void VerifyIidsAreQueryable(IInspectable* object, const wchar_t* what)
+            {
+                ULONG count = 0;
+                IID* iids = nullptr;
+                VERIFY_SUCCEEDED(object->GetIids(&count, &iids), WEX::Common::String().Format(L"%s: GetIids", what));
+                auto freeIids = wil::scope_exit([&]() { CoTaskMemFree(iids); });
+                VERIFY_IS_GREATER_THAN(count, 0u, WEX::Common::String().Format(L"%s reports its interfaces", what));
+                VERIFY_IS_NOT_NULL(iids, WEX::Common::String().Format(L"%s returns the list of its interfaces", what));
+                for (ULONG i = 0; i < count && iids != nullptr; i++)
+                {
+                    Microsoft::WRL::ComPtr<IUnknown> unknown;
+                    VERIFY_SUCCEEDED(object->QueryInterface(iids[i], reinterpret_cast<void**>(unknown.GetAddressOf())),
+                        WEX::Common::String().Format(L"%s: reported interface %u can be queried", what, i));
+                }
+            }
+
+            void VerifyActivationFactoryIidsAreQueryable(const wchar_t* runtimeClassName)
+            {
+                Microsoft::WRL::ComPtr<IActivationFactory> factory;
+                VERIFY_SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(runtimeClassName).Get(), IID_PPV_ARGS(&factory)),
+                    WEX::Common::String().Format(L"Activation factory of %s", runtimeClassName));
+                VerifyIidsAreQueryable(factory.Get(), WEX::Common::String().Format(L"The activation factory of %s", runtimeClassName));
+            }
+
+            // Must be called on the UI thread. A peer is a DependencyObject, so attached properties that target
+            // DependencyObject (here AutomationProperties.ItemStatus) can be set on it, read back and cleared.
+            void VerifyAttachedPropertyOnPeer(xaml::DependencyObject^ peer, const wchar_t* what)
+            {
+                auto isEmpty = [](Platform::String^ value) { return value == nullptr || value->Length() == 0; };
+                VERIFY_IS_TRUE(isEmpty(xaml_automation::AutomationProperties::GetItemStatus(peer)), WEX::Common::String().Format(L"%s: no ItemStatus by default", what));
+                xaml_automation::AutomationProperties::SetItemStatus(peer, L"Buffering");
+                VerifyText(L"Buffering", xaml_automation::AutomationProperties::GetItemStatus(peer), WEX::Common::String().Format(L"%s: ItemStatus set on the peer", what));
+                peer->ClearValue(xaml_automation::AutomationProperties::ItemStatusProperty);
+                VERIFY_IS_TRUE(isEmpty(xaml_automation::AutomationProperties::GetItemStatus(peer)), WEX::Common::String().Format(L"%s: ItemStatus cleared", what));
+            }
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: MediaTransportControlsAutomationPeer created by the app
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::TransportControlsAutomationPeerReportsClassAndCustomType()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/);
+
+            RunOnUIThread([&]()
+            {
+                auto peer = ref new xaml_automation_peers::MediaTransportControlsAutomationPeer(scene.mtc);
+                VerifyText(L"MediaTransportControls", peer->GetClassName(), L"Class name");
+                VERIFY_ARE_EQUAL(xaml_automation_peers::AutomationControlType::Custom, peer->GetAutomationControlType(), L"Control type");
+                VERIFY_IS_TRUE(IsSameObject(scene.mtc, peer->Owner), L"The peer is owned by the transport controls");
+                VERIFY_IS_TRUE(GetRuntimeClassName(peer) == L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer", L"Runtime class name");
+                VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(peer), L"The transport controls peer");
+                VerifyActivationFactoryIidsAreQueryable(L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer");
+                VerifyAttachedPropertyOnPeer(peer, L"The transport controls peer");
+
+                auto second = ref new xaml_automation_peers::MediaTransportControlsAutomationPeer(scene.mtc);
+                VERIFY_IS_FALSE(IsSameObject(peer, second), L"Each construction creates a new peer");
+                VERIFY_IS_TRUE(IsSameObject(scene.mtc, second->Owner), L"The second peer has the same owner");
+
+                LOG_OUTPUT(L"A null owner is rejected.");
+                HRESULT hr = S_OK;
+                try
+                {
+                    auto invalid = ref new xaml_automation_peers::MediaTransportControlsAutomationPeer(nullptr);
+                    (void)invalid;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                VERIFY_ARE_EQUAL(E_INVALIDARG, hr, L"Creating the peer without an owner fails with E_INVALIDARG");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: MediaPlayerElementAutomationPeer class name
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::MediaPlayerElementPeerReportsClassName()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, false /*transportControls*/);
+
+            RunOnUIThread([&]()
+            {
+                auto peer = ref new xaml_automation_peers::MediaPlayerElementAutomationPeer(scene.mpe);
+                VerifyText(L"MediaPlayerElementAutomationPeer", peer->GetClassName(), L"Class name");
+                VerifyText(L"media player", peer->GetLocalizedControlType(), L"Localized control type");
+                VERIFY_IS_TRUE(IsSameObject(scene.mpe, peer->Owner), L"The peer is owned by the element");
+                VERIFY_IS_TRUE(GetRuntimeClassName(peer) == L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"Runtime class name");
+                VerifyIidsAreQueryable(reinterpret_cast<IInspectable*>(peer), L"The media player element peer");
+                VerifyActivationFactoryIidsAreQueryable(L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer");
+                VerifyAttachedPropertyOnPeer(peer, L"The media player element peer");
+
+                LOG_OUTPUT(L"A null owner is rejected.");
+                HRESULT hr = S_OK;
+                try
+                {
+                    auto invalid = ref new xaml_automation_peers::MediaPlayerElementAutomationPeer(nullptr);
+                    (void)invalid;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                VERIFY_ARE_EQUAL(E_INVALIDARG, hr, L"Creating the peer without an owner fails with E_INVALIDARG");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: AutoPlay with and without a MediaPlayer
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::AutoPlayReadsStoreWithoutPlayerAndUpdatesExistingPlayer()
+        {
+            TestCleanupWrapper cleanup;
+
+            LOG_OUTPUT(L"An element without a MediaPlayer reads AutoPlay from its property store (only reads: writing would create a player).");
+            RunOnUIThread([&]()
+            {
+                auto detached = ref new xaml_controls::MediaPlayerElement();
+                VERIFY_IS_NULL(detached->MediaPlayer, L"Precondition: no MediaPlayer yet");
+                VERIFY_IS_FALSE(detached->AutoPlay, L"Default AutoPlay");
+                VERIFY_IS_FALSE(safe_cast<Platform::IBox<bool>^>(detached->GetValue(xaml_controls::MediaPlayerElement::AutoPlayProperty))->Value, L"AutoPlay in the property store");
+                VERIFY_IS_NULL(detached->PosterSource, L"Default PosterSource");
+                VERIFY_IS_NULL(detached->MediaPlayer, L"Reading the properties does not create a MediaPlayer");
+                detached = nullptr;
+            });
+
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, false /*transportControls*/);
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(IsSameObject(scene.player, scene.mpe->MediaPlayer), L"Precondition: the app MediaPlayer is set");
+                VERIFY_IS_FALSE(scene.player->AutoPlay);
+                VERIFY_IS_FALSE(scene.mpe->AutoPlay, L"AutoPlay reads the player's value");
+
+                scene.mpe->AutoPlay = true;
+                VERIFY_IS_TRUE(scene.player->AutoPlay, L"Setting AutoPlay updates the player");
+                VERIFY_IS_TRUE(scene.mpe->AutoPlay);
+                VERIFY_IS_TRUE(safe_cast<Platform::IBox<bool>^>(scene.mpe->GetValue(xaml_controls::MediaPlayerElement::AutoPlayProperty))->Value, L"AutoPlay in the property store");
+
+                scene.mpe->AutoPlay = false;
+                VERIFY_IS_FALSE(scene.player->AutoPlay, L"Clearing AutoPlay updates the player");
+                VERIFY_IS_FALSE(scene.mpe->AutoPlay);
+                VERIFY_IS_TRUE(IsSameObject(scene.player, scene.mpe->MediaPlayer), L"The element keeps the app MediaPlayer");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: pointer events with IsFullWindow set
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::InputEventsForwardOnceWithElementSenderWhileFullWindowIsSet()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, false /*transportControls*/);
+
+            struct Presses
+            {
+                std::atomic<int> count{ 0 };
+                std::atomic<bool> senderIsElement{ true };
+                Event pressed;
+            };
+            auto presses = std::make_shared<Presses>();
+            auto pressedRegistration = CreateSafeEventRegistration(xaml_controls::MediaPlayerElement, PointerPressed);
+            auto restoreFullWindow = wil::scope_exit([&]()
+            {
+                try { RunOnUIThread([&]() { scene.mpe->IsFullWindow = false; }); }
+                catch (...) { WEX::Logging::Log::Warning(L"Failed to reset IsFullWindow"); }
+            });
+
+            // Product bug: MediaPlayerElement::add_<Event> (EVENT_IMPL_ADD in MediaPlayerElement_partial.cpp) calls RedirectEvents(),
+            // i.e. DependencyObject::MoveEventSources(layout root), on every add while IsFullWindow is true. MoveEventSources replaces
+            // the layout root's event list with the element's, so the registrations moved there by an earlier add are lost (a debug
+            // assertion fails on checked builds). Once fixed, also attach a second input handler (for example PointerReleased) here
+            // and verify that both handlers run exactly once per click with the element as sender.
+            RunOnUIThread([&]()
+            {
+                scene.mpe->IsFullWindow = true;
+                VERIFY_IS_TRUE(scene.mpe->IsFullWindow);
+                auto element = scene.mpe;
+                pressedRegistration.Attach(
+                    scene.mpe,
+                    ref new xaml_input::PointerEventHandler([presses, element](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^)
+                {
+                    if (!IsSameObject(sender, element))
+                    {
+                        presses->senderIsElement = false;
+                    }
+                    ++presses->count;
+                    presses->pressed.Set();
+                }));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            TestServices::InputHelper->LeftMouseClick(scene.mpe);
+            presses->pressed.WaitFor(c_eventTimeout);
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(1, presses->count.load(), L"One click raises the handler once");
+            VERIFY_IS_TRUE(presses->senderIsElement.load(), L"The handler gets the MediaPlayerElement as sender");
+
+            RunOnUIThread([&]() { pressedRegistration.Detach(); });
+            TestServices::InputHelper->LeftMouseClick(scene.mpe);
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(1, presses->count.load(), L"A removed handler is not called");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: input event handlers added to the element
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::InputEventHandlersReceiveElementAsSenderUntilRemoved()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, false /*transportControls*/);
+
+            struct EventLog
+            {
+                wil::srwlock lock;
+                std::map<std::wstring, int> counts;
+                std::atomic<int> total{ 0 };
+                std::atomic<bool> senderIsElement{ true };
+
+                void Record(const wchar_t* name, Platform::Object^ sender, uintptr_t elementIdentity)
+                {
+                    Microsoft::WRL::ComPtr<IUnknown> senderIdentity;
+                    if (sender == nullptr ||
+                        FAILED(reinterpret_cast<IInspectable*>(sender)->QueryInterface(IID_PPV_ARGS(&senderIdentity))) ||
+                        reinterpret_cast<uintptr_t>(senderIdentity.Get()) != elementIdentity)
+                    {
+                        senderIsElement = false;
+                    }
+                    {
+                        auto guard = lock.lock_exclusive();
+                        ++counts[name];
+                    }
+                    ++total;
+                }
+
+                int Count(const wchar_t* name)
+                {
+                    auto guard = lock.lock_shared();
+                    auto it = counts.find(name);
+                    return it == counts.end() ? 0 : it->second;
+                }
+            };
+            auto log = std::make_shared<EventLog>();
+            std::vector<std::function<void()>> removers;
+            auto removeAll = wil::scope_exit([&]()
+            {
+                try { RunOnUIThread([&]() { for (auto& remove : removers) { remove(); } removers.clear(); }); }
+                catch (...) { WEX::Logging::Log::Warning(L"Failed to remove the input event handlers"); }
+            });
+
+            RunOnUIThread([&]()
+            {
+                auto mpe = scene.mpe;
+                Microsoft::WRL::ComPtr<IUnknown> identity;
+                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(mpe)->QueryInterface(IID_PPV_ARGS(&identity)));
+                const uintptr_t elementIdentity = reinterpret_cast<uintptr_t>(identity.Get());
+
+#define ADD_ELEMENT_HANDLER(EventName, HandlerType, SenderType, ArgsType) \
+                { \
+                    auto token = mpe->EventName += ref new HandlerType([log, elementIdentity](SenderType sender, ArgsType) { log->Record(L"" #EventName, sender, elementIdentity); }); \
+                    removers.push_back([mpe, token]() { mpe->EventName -= token; }); \
+                }
+                using DragStartingHandler = wf::TypedEventHandler<xaml::UIElement^, xaml::DragStartingEventArgs^>;
+                using DropCompletedHandler = wf::TypedEventHandler<xaml::UIElement^, xaml::DropCompletedEventArgs^>;
+                using ContextRequestedHandler = wf::TypedEventHandler<xaml::UIElement^, xaml_input::ContextRequestedEventArgs^>;
+                using ContextCanceledHandler = wf::TypedEventHandler<xaml::UIElement^, xaml::RoutedEventArgs^>;
+                ADD_ELEMENT_HANDLER(KeyUp, xaml_input::KeyEventHandler, Platform::Object^, xaml_input::KeyRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(KeyDown, xaml_input::KeyEventHandler, Platform::Object^, xaml_input::KeyRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(GotFocus, xaml::RoutedEventHandler, Platform::Object^, xaml::RoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(LostFocus, xaml::RoutedEventHandler, Platform::Object^, xaml::RoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(DragStarting, DragStartingHandler, xaml::UIElement^, xaml::DragStartingEventArgs^)
+                ADD_ELEMENT_HANDLER(DropCompleted, DropCompletedHandler, xaml::UIElement^, xaml::DropCompletedEventArgs^)
+                ADD_ELEMENT_HANDLER(DragEnter, xaml::DragEventHandler, Platform::Object^, xaml::DragEventArgs^)
+                ADD_ELEMENT_HANDLER(DragLeave, xaml::DragEventHandler, Platform::Object^, xaml::DragEventArgs^)
+                ADD_ELEMENT_HANDLER(DragOver, xaml::DragEventHandler, Platform::Object^, xaml::DragEventArgs^)
+                ADD_ELEMENT_HANDLER(Drop, xaml::DragEventHandler, Platform::Object^, xaml::DragEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerPressed, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerMoved, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerReleased, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerEntered, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerExited, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerCaptureLost, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerCanceled, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(PointerWheelChanged, xaml_input::PointerEventHandler, Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(Tapped, xaml_input::TappedEventHandler, Platform::Object^, xaml_input::TappedRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(DoubleTapped, xaml_input::DoubleTappedEventHandler, Platform::Object^, xaml_input::DoubleTappedRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(Holding, xaml_input::HoldingEventHandler, Platform::Object^, xaml_input::HoldingRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ContextRequested, ContextRequestedHandler, xaml::UIElement^, xaml_input::ContextRequestedEventArgs^)
+                ADD_ELEMENT_HANDLER(ContextCanceled, ContextCanceledHandler, xaml::UIElement^, xaml::RoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(RightTapped, xaml_input::RightTappedEventHandler, Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ManipulationStarting, xaml_input::ManipulationStartingEventHandler, Platform::Object^, xaml_input::ManipulationStartingRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ManipulationInertiaStarting, xaml_input::ManipulationInertiaStartingEventHandler, Platform::Object^, xaml_input::ManipulationInertiaStartingRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ManipulationStarted, xaml_input::ManipulationStartedEventHandler, Platform::Object^, xaml_input::ManipulationStartedRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ManipulationDelta, xaml_input::ManipulationDeltaEventHandler, Platform::Object^, xaml_input::ManipulationDeltaRoutedEventArgs^)
+                ADD_ELEMENT_HANDLER(ManipulationCompleted, xaml_input::ManipulationCompletedEventHandler, Platform::Object^, xaml_input::ManipulationCompletedRoutedEventArgs^)
+#undef ADD_ELEMENT_HANDLER
+                VERIFY_ARE_EQUAL(29u, static_cast<unsigned int>(removers.size()), L"A handler is added for every input event");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Mouse input over the element: enter, move, left click, right click, wheel and leave.");
+            TestServices::InputHelper->MoveMouse(scene.outside);
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::InputHelper->MoveMouse(scene.mpe);
+            TestServices::InputHelper->LeftMouseClick(scene.mpe);
+            TestServices::InputHelper->ClickMouseButton(test_infra::MouseButton::Right, scene.mpe);
+            TestServices::InputHelper->ScrollMouseWheel(scene.mpe, 1);
+            TestServices::InputHelper->MoveMouse(scene.outside);
+            TestServices::WindowHelper->WaitForIdle();
+
+            const wchar_t* raised[] = { L"PointerEntered", L"PointerMoved", L"PointerPressed", L"PointerReleased", L"Tapped", L"RightTapped", L"PointerWheelChanged", L"PointerExited" };
+            for (auto name : raised)
+            {
+                std::wstring eventName(name);
+                WaitUntil([log, eventName]() { return log->Count(eventName.c_str()) > 0; }, WEX::Common::String().Format(L"the %s handler on the element", name));
+            }
+            VERIFY_IS_TRUE(log->senderIsElement.load(), L"Every handler gets the MediaPlayerElement as sender");
+            LOG_OUTPUT(L"Handler calls before removal: %d", log->total.load());
+
+            LOG_OUTPUT(L"After every handler is removed, the same input calls none of them.");
+            RunOnUIThread([&]() { for (auto& remove : removers) { remove(); } removers.clear(); });
+            const int totalBeforeRemoval = log->total.load();
+            TestServices::InputHelper->MoveMouse(scene.mpe);
+            TestServices::InputHelper->LeftMouseClick(scene.mpe);
+            TestServices::InputHelper->ScrollMouseWheel(scene.mpe, 1);
+            TestServices::InputHelper->MoveMouse(scene.outside);
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(totalBeforeRemoval, log->total.load(), L"Removed handlers are not called");
+        }
+
+    } } }
+} } } }
