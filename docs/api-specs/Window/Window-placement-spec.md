@@ -496,7 +496,6 @@ namespace Microsoft.UI.Windowing
 
     // A read-only snapshot. Only AppWindow.GetCurrentPlacement creates instances.
     [experimental]
-    [threading(both)]
     [marshaling_behavior(agile)]
     runtimeclass AppWindowPlacementDetails
     {
@@ -588,14 +587,15 @@ shape and other experimental placement members on AppWindow. This spec reshapes
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
 | `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
-| `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. Unchanged. The default stays `All`. |
+| `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. The default stays `All`. |
+| `PlacementRestorationBehavior.AllowShowArranged` | Renamed to `AllowShowSnapped`, to match the proposal. The value stays 4. |
 
 The existing experimental `PlacementRestorationBehavior` enum has the same flag values as the
-proposal's enum: 1 for maximized, 2 for full screen, and 4 for snapped. The existing enum
-names the snapped flag `AllowShowArranged`; the proposal names it `AllowShowSnapped`. The
-existing enum also has `UseStartupInfoForFirstWindow` and `All`, which the proposal does not
-have. Future work needs to reconcile the names. The existing enum's default, `All`, also
-differs from the proposal's default.
+proposal's enum: 1 for maximized (`AllowShowMaximized`), 2 for full screen
+(`AllowShowFullScreen`), and 4 for snapped (`AllowShowSnapped`). The existing enum also has
+`UseStartupInfoForFirstWindow` and `All`, which the proposal does not have. The existing
+property's default, `All`, differs from the proposal's default. Future work needs to reconcile
+these differences.
 
 ### Known limitations and work items
 
