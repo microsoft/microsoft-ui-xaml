@@ -11,8 +11,6 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Composition;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.Web.WebView2.Core;
 
 using System;
@@ -312,10 +310,13 @@ namespace MUXControlsTestApp
         bool _areWebviewElementsCleanedUp = false;
         bool _isApplicationLanguageOverrideSet = false;
         string _customUserDataFolder = string.Empty;
+        bool _isTransparentAcrylicBackdropTestActive = false;
         SystemBackdrop _previousWindowBackdrop;
-        DesktopAcrylicBackdrop _transparentAcrylicBackdrop;
+        Brush _previousPageRootBackground;
 
         const string TransparentAcrylicBackdropTestTitle = "Transparent Acrylic Backdrop Test";
+        // The semi-transparent label shows that the WebView2 still renders content on top of the backdrop. It stays in the
+        // top-left corner because the interaction test samples pixels from 25% of the WebView2's size inwards.
         const string TransparentAcrylicBackdropHtml = @"<!DOCTYPE html>
 <html>
 <head>
@@ -328,30 +329,23 @@ namespace MUXControlsTestApp
             height: 100%;
             background: transparent;
             overflow: hidden;
-            font-family: sans-serif;
         }
 
-        body {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .message {
-            padding: 16px 24px;
-            border: 2px solid rgba(255, 255, 255, 0.85);
-            border-radius: 12px;
+        .label {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            padding: 4px 8px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 4px;
             color: white;
-            background: rgba(0, 0, 0, 0.2);
-            font-size: 28px;
-            font-weight: 600;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(0px);
+            background: rgba(0, 0, 0, 0.4);
+            font: 14px sans-serif;
         }
     </style>
 </head>
 <body>
-    <div class='message'>Acrylic should be visible through this WebView2</div>
+    <div class='label'>Transparent WebView2</div>
 </body>
 </html>";
 
@@ -1011,36 +1005,47 @@ namespace MUXControlsTestApp
 
         async Task ConfigureTransparentAcrylicBackdropTestAsync(WebView2 webView)
         {
-            if (!ReferenceEquals(App.CurrentWindow.SystemBackdrop, _transparentAcrylicBackdrop))
-            {
-                _previousWindowBackdrop = App.CurrentWindow.SystemBackdrop;
-            }
+            _isTransparentAcrylicBackdropTestActive = true;
+            _previousWindowBackdrop = App.CurrentWindow.SystemBackdrop;
+            App.CurrentWindow.SystemBackdrop = new DesktopAcrylicBackdrop();
 
-            _transparentAcrylicBackdrop ??= new DesktopAcrylicBackdrop();
-            App.CurrentWindow.SystemBackdrop = _transparentAcrylicBackdrop;
+            // With the system compositor, XAML behind the WebView2 is rendered, so the page's opaque background would
+            // hide the backdrop. The in-process compositor shows the backdrop behind the WebView2 either way.
+            _previousPageRootBackground = PageRootGrid.Background;
+            PageRootGrid.Background = null;
 
             webView.DefaultBackgroundColor = Colors.Transparent;
             await webView.EnsureCoreWebView2Async();
-            webView.NavigateToString(TransparentAcrylicBackdropHtml);
 
-            Status1.Text = "Window backdrop: Acrylic";
-            Status2.Text = "WebView background: Transparent";
-            Status3.Text = "Acrylic should be visible";
+            // Another selection or the test cleanup may have run while EnsureCoreWebView2Async was pending.
+            if (!_isTransparentAcrylicBackdropTestActive || !ReferenceEquals(FindName("MyWebView2"), webView))
+            {
+                return;
+            }
+
+            // OnNavigationCompleted fills Status2, which the interaction test waits on to know the page has loaded.
+            webView.NavigateToString(TransparentAcrylicBackdropHtml);
         }
 
         void ResetTransparentAcrylicBackdropTest()
         {
-            var myWebView2 = FindName("MyWebView2") as WebView2;
-            if (myWebView2 != null)
+            if (!_isTransparentAcrylicBackdropTestActive)
+            {
+                return;
+            }
+
+            _isTransparentAcrylicBackdropTestActive = false;
+
+            if (FindName("MyWebView2") is WebView2 myWebView2)
             {
                 myWebView2.DefaultBackgroundColor = GetDefaultWebViewBackgroundColor();
             }
 
-            if (ReferenceEquals(App.CurrentWindow.SystemBackdrop, _transparentAcrylicBackdrop) || _previousWindowBackdrop != null)
-            {
-                App.CurrentWindow.SystemBackdrop = _previousWindowBackdrop;
-                _previousWindowBackdrop = null;
-            }
+            App.CurrentWindow.SystemBackdrop = _previousWindowBackdrop;
+            _previousWindowBackdrop = null;
+
+            PageRootGrid.Background = _previousPageRootBackground;
+            _previousPageRootBackground = null;
         }
 
         void AddWebViewControl(string webviewName)

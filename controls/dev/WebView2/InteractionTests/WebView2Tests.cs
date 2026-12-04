@@ -3282,7 +3282,7 @@ namespace WebView2Temporary
 
         static void CheckAcrylicRendering(IntPtr targetHwnd, string webViewName)
         {
-            Log.Comment("Checking hwnd 0x{0:x6} for acrylic (non-solid) rendering in {1}.", targetHwnd, webViewName);
+            Log.Comment("Checking hwnd 0x{0:x6} for the backdrop showing through {1}.", targetHwnd, webViewName);
 
             var targetRect = new NativeMethods.RECT();
             _ = NativeMethods.GetWindowRect(targetHwnd, ref targetRect);
@@ -3310,12 +3310,13 @@ namespace WebView2Temporary
             if (memoryBitmap != IntPtr.Zero)
             {
                 NativeMethods.SelectObject(memoryHdc, memoryBitmap);
-                NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT);
+                // A failed capture leaves the bitmap black, which could match the reference by accident.
+                Verify.IsTrue(NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT), "PrintWindow failed.");
 
                 var dpi = NativeMethods.GetDpiForWindow(targetHwnd);
                 var scale = dpi / 96.0;
 
-                VerifyWebViewNonSolidColor(webViewName, scale, memoryHdc);
+                VerifyWebViewMatchesBackdrop(webViewName, scale, targetRect, memoryHdc);
 
                 NativeMethods.DeleteObject(memoryBitmap);
             }
@@ -3324,51 +3325,55 @@ namespace WebView2Temporary
             NativeMethods.ReleaseDC(targetHwnd, targetHdc);
         }
 
-        // Samples multiple points spread across the WebView2 and verifies that not all of them
-        // are the same color, indicating that acrylic (or some non-solid compositor effect) is
-        // being composited through the transparent WebView2 background.
-        static void VerifyWebViewNonSolidColor(string webViewName, double scale, IntPtr memoryHdc)
+        // The test page clears its background, so the empty page area next to the WebView2 shows what is behind the
+        // window, and a transparent WebView2 must show the same. Without transparency it shows a solid theme color.
+        // Comparing against that reference, rather than expecting acrylic, keeps the check independent of how the
+        // capture renders the system backdrop (PrintWindow draws it black), the wallpaper, and window activation.
+        static void VerifyWebViewMatchesBackdrop(string webViewName, double scale, NativeMethods.RECT windowRect, IntPtr memoryHdc)
         {
-            var webview = FindElement.ById(webViewName);
-            Rectangle bounds = webview.BoundingRectangle;
+            Rectangle bounds = FindElement.ById(webViewName).BoundingRectangle;
 
-            // Sample a grid of points spread over most of the WebView2 area (avoiding edges)
-            var samplePoints = new[]
+            // BoundingRectangle is in screen coordinates, but the captured bitmap starts at the window's origin.
+            int left = bounds.X - windowRect.Left;
+            int top = bounds.Y - windowRect.Top;
+
+            uint reference = GetCapturedPixel(memoryHdc, scale, left - 20, top + bounds.Height / 2);
+            Log.Comment("Backdrop reference left of {0}: 0x{1:x6}", webViewName, reference);
+            Log.Warning("The backdrop check may fail locally if monitor DPI is not 100%.");
+
+            // The grid starts at a quarter of the size, which keeps it clear of the page's label in the top-left corner.
+            foreach (int row in new[] { 1, 2, 3 })
             {
-                (x: bounds.X + bounds.Width / 4,     y: bounds.Y + bounds.Height / 4),
-                (x: bounds.X + bounds.Width / 2,     y: bounds.Y + bounds.Height / 4),
-                (x: bounds.X + 3 * bounds.Width / 4, y: bounds.Y + bounds.Height / 4),
-                (x: bounds.X + bounds.Width / 4,     y: bounds.Y + bounds.Height / 2),
-                (x: bounds.X + bounds.Width / 2,     y: bounds.Y + bounds.Height / 2),
-                (x: bounds.X + 3 * bounds.Width / 4, y: bounds.Y + bounds.Height / 2),
-                (x: bounds.X + bounds.Width / 4,     y: bounds.Y + 3 * bounds.Height / 4),
-                (x: bounds.X + bounds.Width / 2,     y: bounds.Y + 3 * bounds.Height / 4),
-                (x: bounds.X + 3 * bounds.Width / 4, y: bounds.Y + 3 * bounds.Height / 4),
-            };
-
-            uint? firstColor = null;
-            bool foundVariation = false;
-            foreach (var pt in samplePoints)
-            {
-                int px = Convert.ToInt32(pt.x * scale);
-                int py = Convert.ToInt32(pt.y * scale);
-                uint color = NativeMethods.GetPixel(memoryHdc, px, py);
-                Log.Comment("Acrylic sample at ({0},{1}): 0x{2:x6}", px, py, color);
-
-                if (firstColor == null)
+                foreach (int column in new[] { 1, 2, 3 })
                 {
-                    firstColor = color;
-                }
-                else if (color != firstColor.Value)
-                {
-                    foundVariation = true;
-                    break;
+                    uint color = GetCapturedPixel(memoryHdc, scale, left + column * bounds.Width / 4, top + row * bounds.Height / 4);
+                    Verify.IsTrue(ColorsMatch(color, reference),
+                        string.Format("TransparentAcrylicBackdropTest: {0} sample ({1},{2}) is 0x{3:x6}, but the backdrop next to it is 0x{4:x6}.",
+                            webViewName, column, row, color, reference));
                 }
             }
+        }
 
-            Log.Warning("Acrylic non-solid check may fail locally if monitor DPI is not 100% or if the desktop is a uniform color.");
-            Verify.IsTrue(foundVariation,
-                string.Format("TransparentAcrylicBackdropTest: Expected non-solid color across WebView2 sample points, but all sampled pixels were 0x{0:x6}. Acrylic backdrop may not be rendering through the transparent WebView2.", firstColor ?? 0));
+        static uint GetCapturedPixel(IntPtr memoryHdc, double scale, int x, int y)
+        {
+            const uint CLR_INVALID = 0xFFFFFFFF;
+
+            uint color = NativeMethods.GetPixel(memoryHdc, Convert.ToInt32(x * scale), Convert.ToInt32(y * scale));
+            Verify.AreNotEqual(CLR_INVALID, color, string.Format("Pixel ({0},{1}) is outside the captured window bitmap.", x, y));
+            return color;
+        }
+
+        static bool ColorsMatch(uint color1, uint color2)
+        {
+            const int tolerance = 8;
+            for (int shift = 0; shift <= 16; shift += 8)
+            {
+                if (Math.Abs((int)((color1 >> shift) & 0xFF) - (int)((color2 >> shift) & 0xFF)) > tolerance)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         static void CheckWindowPixel(IntPtr targetHwnd, string testName)

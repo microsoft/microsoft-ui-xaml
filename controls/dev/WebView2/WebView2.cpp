@@ -217,6 +217,7 @@ void WebView2::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs const
     else if (property == s_DefaultBackgroundColorProperty)
     {
         SetControllerDefaultBackgroundColor();
+        UpdateDefaultVisualBackgroundColor();
     }
 }
 
@@ -954,8 +955,12 @@ winrt::IAsyncAction WebView2::CreateCoreWebViewFromEnvironment(HWND hwndParent, 
 // This helps avoid flicker when CoreWebView2 is intializing or shutting down.
 winrt::Color WebView2::GetThemeBackgroundColor()
 {
-    // Allow full transparency to let system backdrop (e.g. Acrylic, Mica, Full Transparency) shine through
-    if (this->DefaultBackgroundColor() == winrt::Colors::Transparent())
+    // Allow full transparency:
+    // In-process compositor: show the window's system backdrop (e.g. Acrylic, Mica, Full Transparency)
+    // System compositor: XAML elements behind the WebView are visible too.
+    // Any color with A == 0 is treated as transparent.
+    // High contrast needs no special case: the system backdrop itself falls back to a solid color there.
+    if (this->DefaultBackgroundColor().A == 0)
     {
         return winrt::Colors::Transparent();
     }
