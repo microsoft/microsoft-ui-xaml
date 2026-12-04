@@ -31,6 +31,27 @@ private:
     void UnListenToCollectionChanges();
     void ListenToCollectionChanges();
 
+    // The source holds its handlers weakly, so once this view's last reference is gone it no longer raises changes,
+    // which would hand it out again while its delete is queued. Not the { get_weak(), &method } delegate form: that
+    // resolves to InspectingDataSource, which has no producer of its own (the interfaces are ItemsSourceView's). Keep
+    // C++/WinRT's own weak reference here; a QI-based one (make_weak, IWeakReferenceSource) is XAML's, through
+    // m_inner, and still resolves after final_release.
+    template <typename Sender, typename Args>
+    auto WeakHandler(void (InspectingDataSource::*method)(Sender const&, Args const&))
+    {
+        return [weakThis = ItemsSourceView::get_weak(), self = this, method](Sender const& sender, Args const& args)
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                (self->*method)(sender, args);
+            }
+        };
+    }
+
+    // A reference taken while the delete was queued revived the view, and the weak references the handlers hold stay
+    // dead, so subscribe again with a new one.
+    void OnRevived() noexcept override;
+
     void OnCollectionChanged(
         const winrt::IInspectable& sender,
         const winrt::NotifyCollectionChangedEventArgs& e);
@@ -51,5 +72,7 @@ private:
     tracker_ref<winrt::IObservableVector<winrt::IInspectable>> m_observableVector{ this };
     tracker_ref<winrt::IBindableObservableVector> m_bindableObservableVector{ this };
     winrt::event_token m_eventToken{ };
+    // Set when a revival found the source unreachable; see OnRevived.
+    bool m_readSourceSafely{ false };
     winrt::IKeyIndexMapping m_uniqueIdMaping{ nullptr };
 };

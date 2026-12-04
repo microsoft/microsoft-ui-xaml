@@ -42,6 +42,9 @@ public:
     static winrt::event_token BuildTreeCompleted(winrt::TypedEventHandler<winrt::IInspectable, winrt::IInspectable> const& value); // subscribe
     static void BuildTreeCompleted(winrt::event_token const& token); // unsubscribe
     static void NotifyBuildTreeCompleted();
+
+    static void RecordItemsSourceViewForRevival(winrt::ItemsSourceView const& view);
+    static winrt::ItemsSourceView ReviveRecordedItemsSourceView();
     
 private:
     static MUXControlsTestHooks* s_testHooks;

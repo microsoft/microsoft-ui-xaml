@@ -54,6 +54,13 @@ InspectingDataSource::~InspectingDataSource()
 
 int32_t InspectingDataSource::GetSizeCore()
 {
+    if (m_readSourceSafely)
+    {
+        if (auto const vectorView = m_vectorView.safe_get()) { return static_cast<int>(vectorView.Size()); }
+        if (auto const vector = m_vector.safe_get()) { return static_cast<int>(vector.Size()); }
+        return 0;
+    }
+
     if (m_vectorView)
     {
         return static_cast<int>(m_vectorView.get().Size());
@@ -66,6 +73,13 @@ int32_t InspectingDataSource::GetSizeCore()
 
 winrt::IInspectable InspectingDataSource::GetAtCore(int index)
 {
+    if (m_readSourceSafely)
+    {
+        if (auto const vectorView = m_vectorView.safe_get()) { return vectorView.GetAt(static_cast<unsigned>(index)); }
+        if (auto const vector = m_vector.safe_get()) { return vector.GetAt(static_cast<unsigned>(index)); }
+        throw winrt::hresult_out_of_bounds();
+    }
+
     if (m_vectorView)
     {
         return m_vectorView.get().GetAt(static_cast<unsigned>(index));
@@ -108,6 +122,13 @@ int InspectingDataSource::IndexFromKeyCore(winrt::hstring const& id)
 int InspectingDataSource::IndexOfCore(winrt::IInspectable const& value)
 {
     int index = -1;
+    if (m_readSourceSafely)
+    {
+        auto v = static_cast<uint32_t>(-1);
+        if (auto const vectorView = m_vectorView.safe_get()) { return vectorView.IndexOf(value, v) ? static_cast<int>(v) : -1; }
+        if (auto const vector = m_vector.safe_get()) { return vector.IndexOf(value, v) ? static_cast<int>(v) : -1; }
+        return -1;
+    }
     if (m_vectorView)
     {
         auto v = static_cast<uint32_t>(-1);
@@ -159,6 +180,48 @@ void InspectingDataSource::UnListenToCollectionChanges()
     }
 }
 
+void InspectingDataSource::OnRevived() noexcept
+{
+    try
+    {
+        // The tracker_refs may name a source the GC found unreachable while the view was dying (collected, or for a
+        // native source, unreachable as of that walk). Then the view stays detached and reads the source only through
+        // safe_get, so a later Count or GetAt cannot use a collected one. Held here so the source stays alive while the
+        // view subscribes.
+        auto const vectorView = m_vectorView.safe_get();
+        auto const vector = m_vector.safe_get();
+        m_readSourceSafely = !vectorView && !vector;
+        if (m_readSourceSafely)
+        {
+            // Count re-reads through safe_get. Nothing is raised: the handlers' tracker_refs may name collected objects
+            // too. A native source that was only unreachable as of that walk is read again, but no longer listened to.
+            InvalidateCachedSize();
+        }
+
+        if (!m_eventToken.value)
+        {
+            return;
+        }
+
+        UnListenToCollectionChanges();
+        m_eventToken = {};
+        if (m_readSourceSafely)
+        {
+            return;
+        }
+
+        // Changes the source raised while the view was dying did not reach it.
+        InvalidateCachedSize();
+        ListenToCollectionChanges();
+        OnItemsSourceChanged(winrt::NotifyCollectionChangedEventArgs(
+            winrt::NotifyCollectionChangedAction::Reset, nullptr, nullptr, -1, -1));
+    }
+    catch (...)
+    {
+        // The source refused; the view stays detached.
+    }
+}
+
 void InspectingDataSource::ListenToCollectionChanges()
 {
     if (!m_vector)
@@ -182,17 +245,17 @@ void InspectingDataSource::ListenToCollectionChanges()
 
     if(incc)
     {
-        m_eventToken = incc.CollectionChanged({ this, &InspectingDataSource::OnCollectionChanged });
+        m_eventToken = incc.CollectionChanged(WeakHandler(&InspectingDataSource::OnCollectionChanged));
         m_notifyCollectionChanged.set(incc);
     }
     else if (const auto bindableObservableVector = m_vector.try_as<winrt::IBindableObservableVector>())
     {
-        m_eventToken = bindableObservableVector.VectorChanged({ this, &InspectingDataSource::OnBindableVectorChanged });
+        m_eventToken = bindableObservableVector.VectorChanged(WeakHandler(&InspectingDataSource::OnBindableVectorChanged));
         m_bindableObservableVector.set(bindableObservableVector);
 
     }
     else if(const auto observableVector = m_vector.try_as<winrt::IObservableVector<winrt::IInspectable>>()){
-        m_eventToken = observableVector.VectorChanged({ this, &InspectingDataSource::OnVectorChanged });
+        m_eventToken = observableVector.VectorChanged(WeakHandler(&InspectingDataSource::OnVectorChanged));
         m_observableVector.set(observableVector);
     }
 }

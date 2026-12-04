@@ -5,7 +5,27 @@
 #include "common.h"
 #include "MUXControlsTestHooks.h"
 
+#if defined(REPEATER_INCLUDED) && DBG
+#include "ItemsSourceView.h"
+#endif
+
 MUXControlsTestHooks* MUXControlsTestHooks::s_testHooks = nullptr;
+
+void MUXControlsTestHooks::RecordItemsSourceViewForRevival([[maybe_unused]] winrt::ItemsSourceView const& view)
+{
+#if defined(REPEATER_INCLUDED) && DBG
+    ItemsSourceView::RecordForRevival(view);
+#endif
+}
+
+winrt::ItemsSourceView MUXControlsTestHooks::ReviveRecordedItemsSourceView()
+{
+#if defined(REPEATER_INCLUDED) && DBG
+    return ItemsSourceView::ReviveRecorded();
+#else
+    return nullptr;
+#endif
+}
 
 void MUXControlsTestHooks::EnsureHooks()
 {

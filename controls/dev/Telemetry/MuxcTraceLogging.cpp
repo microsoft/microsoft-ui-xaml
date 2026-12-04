@@ -165,3 +165,22 @@ void UnRegisterTraceLogging()
     TraceLoggingUnregister(g_hPerfProvider);
     TraceLoggingUnregister(g_hLoggingProvider);
 }
+
+void TraceReferenceTrackerQueuedDeleteRefused(char const* function) noexcept
+{
+    TraceLoggingWrite(
+        g_hLoggingProvider,
+        "ReferenceTrackerQueuedDeleteRefused" /* eventName */,
+        TraceLoggingLevel(WINEVENT_LEVEL_WARNING),
+        TraceLoggingString(function, "Function"));
+}
+
+void TraceReferenceTrackerQueuedDeleteLeaked(char const* function, uint32_t count) noexcept
+{
+    TraceLoggingWrite(
+        g_hLoggingProvider,
+        "ReferenceTrackerQueuedDeleteLeaked" /* eventName */,
+        TraceLoggingLevel(WINEVENT_LEVEL_WARNING),
+        TraceLoggingString(function, "Function"),
+        TraceLoggingUInt32(count, "Count"));
+}

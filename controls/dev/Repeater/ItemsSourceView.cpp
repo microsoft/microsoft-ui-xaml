@@ -9,6 +9,29 @@
 
 #pragma region IDataSource
 
+#if DBG
+ItemsSourceView::~ItemsSourceView()
+{
+    auto expected = this;
+    s_revivalTarget.compare_exchange_strong(expected, nullptr);
+}
+
+void ItemsSourceView::RecordForRevival(winrt::ItemsSourceView const& view) noexcept
+{
+    s_revivalTarget = view ? winrt::get_self<ItemsSourceView>(view) : nullptr;
+}
+
+winrt::ItemsSourceView ItemsSourceView::ReviveRecorded() noexcept
+{
+    // Deletes run on the UI thread, as this test hook does, so a recorded view is not freed under it.
+    if (auto const view = s_revivalTarget.exchange(nullptr))
+    {
+        return *view;
+    }
+    return nullptr;
+}
+#endif
+
 int32_t ItemsSourceView::Count()
 {
     if (m_cachedSize == -1)

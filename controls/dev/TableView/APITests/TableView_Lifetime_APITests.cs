@@ -10,6 +10,7 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -380,6 +381,177 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             AssertCollected(tracked);
         }
 
+        // Scenario: an unloaded TableView with a selected row is collected; its release runs on the finalizer thread, so its
+        // delete is queued on the UI thread. Before the delete runs, the app removes the selected row, inserts one and resets.
+        // Expected: the changes complete and the released table does not handle them (no SelectionChanged).
+        // A failure means: the table's subscriptions still call into it, and it reads tracker_refs naming collected objects
+        // (under PageHeap, an access violation or a tracker_ref assert).
+        [TestMethod]
+        [TestProperty("Description", "Verifies source changes that reach an unloaded TableView released on the finalizer thread, before its queued delete runs, do not call into it.")]
+        [TestProperty("data:Source", "{Items, Sorted}")]
+        public void VerifySourceChangesSkipATableViewReleasedOffThread()
+        {
+            var sorted = ((string)TestContext.DataRow["Source"]).Trim() == "Sorted";
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
+
+            RunOnUIThread.Execute(() => CreateAndLoadSelectedTable(items, sorted, tracked, selectionChanges));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+
+            var collected = false;
+            var raisedBefore = 0;
+            Exception thrown = null;
+            RunOnUIThread.Execute(() =>
+            {
+                raisedBefore = selectionChanges[0];
+                // Collected on the UI thread, so the delete the finalizer posts here cannot run before the changes.
+                for (var attempt = 0; attempt < 5 && !collected; attempt++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    // The second collect can queue interop finalizers that still hold the table.
+                    GC.WaitForPendingFinalizers();
+                    collected = !tracked["TableView"].IsAlive;
+                }
+
+                if (collected)
+                {
+                    try
+                    {
+                        items.RemoveAt(0);
+                        items.Insert(0, new Person { Name = "Person 40", Role = "Role 40" });
+                        items.Clear();
+                    }
+                    catch (Exception e)
+                    {
+                        thrown = e;
+                    }
+                }
+            });
+            SettleAfterLoad();
+
+            Verify.IsTrue(collected, "Precondition: the TableView was collected while it was still subscribed to the source.");
+            Verify.IsNull(thrown, $"A source change must not reach a released TableView: {thrown}");
+            Verify.AreEqual(raisedBefore, selectionChanges[0], "A released TableView must not raise SelectionChanged for later source changes.");
+            Verify.AreEqual(0, items.Count, "The app's changes must complete.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadSelectedTable(ObservableCollection<Person> items, bool sorted, Dictionary<string, WeakReference> tracked, int[] selectionChanges)
+        {
+            object itemsSource = items;
+            if (sorted)
+            {
+                var source = TableViewSource.From(items);
+                source.Sort("Name", SortDirection.Ascending);
+                itemsSource = source;
+            }
+
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            tableView.SelectionChanged += (s, e) => selectionChanges[0]++;
+            LoadContent(tableView);
+            tableView.UpdateLayout();
+            tableView.Select(0);
+            Verify.AreEqual(0, tableView.SelectedIndex, "Precondition: row 0 is selected.");
+
+            tracked["TableView"] = new WeakReference(tableView);
+        }
+        // Scenario: a loaded TableView with a selected row is unloaded and collected.
+        // Expected: once the delete its release queued has run, nothing of the table listens to the source anymore.
+        // A failure means: the native table (with its rows' ItemsSourceView) leaked, e.g. through a reference it holds to
+        // itself that the GC cannot see; the projection's WeakReference alone cannot show that.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unloaded TableView, once collected, is deleted: nothing of it still listens to its items source.")]
+        [TestProperty("data:Source", "{Items, Sorted}")]
+        public void VerifyCollectedTableViewIsDeleted()
+        {
+            var sorted = ((string)TestContext.DataRow["Source"]).Trim() == "Sorted";
+            var items = new SubscriberCountingCollection(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
+
+            RunOnUIThread.Execute(() => CreateAndLoadSelectedTable(items, sorted, tracked, selectionChanges));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Verify.IsGreaterThan(items.Subscribers, 0, "Precondition: the loaded table listens to its source."));
+
+            RunOnUIThread.Execute(() => Content = null);
+            AssertCollected(tracked);
+
+            var subscribers = -1;
+            for (var attempt = 0; attempt < 5 && subscribers != 0; attempt++)
+            {
+                CollectGarbage(passes: 1);
+                RunOnUIThread.Execute(() => subscribers = items.Subscribers);
+            }
+            Verify.AreEqual(0, subscribers, "The collected table was deleted and stopped listening to its source.");
+        }
+
+        // Scenario: a loaded TableView with a selected row is removed from the tree while the app keeps it, the GC runs,
+        // and the app puts the table back and inserts an item that is shown first.
+        // Expected: the table follows the source: the new item is shown in the first row and the selection moves with
+        // its item.
+        // A failure means: the table took itself for released while it was only detached, and ignored its source.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a TableView kept by the app across removal from the tree and a collection, then put back, still follows its source.")]
+        [TestProperty("data:Source", "{Items, Sorted}")]
+        public void VerifyTableViewReattachedAfterCollectionFollowsItsSource()
+        {
+            var sorted = ((string)TestContext.DataRow["Source"]).Trim() == "Sorted";
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
+            TableView tableView = null;
+            object selected = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                CreateAndLoadSelectedTable(items, sorted, tracked, selectionChanges);
+                tableView = (TableView)Content;
+                selected = tableView.SelectedItem;
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+            CollectGarbage();
+            Verify.IsTrue(tracked["TableView"].IsAlive, "Precondition: the app keeps the table.");
+
+            RunOnUIThread.Execute(() => LoadContent(tableView));
+            SettleAfterLoad();
+
+            var added = new Person { Name = "A new person", Role = "Role" };
+            RunOnUIThread.Execute(() => items.Insert(0, added));
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.UpdateLayout();
+                Verify.AreSame(selected, tableView.SelectedItem, "The selection stays on its item.");
+                Verify.AreEqual(1, tableView.SelectedIndex, "SelectedIndex moved with the item.");
+                var first = GetRowsRepeater(tableView).TryGetElement(0) as FrameworkElement;
+                Verify.IsNotNull(first, "The first row is realized.");
+                Verify.AreSame(added, first.DataContext, "The first row shows the inserted item.");
+            });
+        }
+
+        private sealed class SubscriberCountingCollection : ObservableCollection<Person>
+        {
+            public SubscriberCountingCollection(IEnumerable<Person> items) : base(items) { }
+
+            // Handlers added to the collection; the table's parts remove theirs when they are deleted.
+            public int Subscribers { get; private set; }
+
+            public override event NotifyCollectionChangedEventHandler CollectionChanged
+            {
+                add { Subscribers++; base.CollectionChanged += value; }
+                remove { Subscribers--; base.CollectionChanged -= value; }
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies realizing automation peers for a TableView does not keep the control alive after unload.")]
         public void VerifyAutomationPeersDoNotKeepTheTableAlive()
@@ -635,6 +807,88 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return source;
         }
 
+        // Scenario: with a handler on the shown rows view (kept referenced), a live tick is posted and the GC then runs on
+        // the UI thread, so any rows view whose last reference goes on the finalizer thread has its delete queued behind
+        // the tick that changes its rows.
+        // Expected: the tick reaches the handler through the shown view, which is still the view the table shows and
+        // holds every row, sorted.
+        // A failure means: the tick reached the handler through a rows view the table had replaced (main minted one per
+        // tick, revived it from its queued delete and then freed it), or the shown view went stale.
+        [TestMethod]
+        [TestProperty("Description", "Verifies collecting garbage while a live-shaping tick is queued keeps the shown rows view, which raises the tick to its handler and holds the rows sorted.")]
+        public void VerifyCollectingDuringLiveTicksKeepsRowsViewsUsable()
+        {
+            var items = new ObservableCollection<NotifyingPerson>(
+                Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i:D2}" }));
+            TableView tableView = null;
+            TableViewSource source = null;
+            ItemsSourceView subscribed = null;
+            object sender = null;
+            global::System.Collections.Specialized.NotifyCollectionChangedEventHandler handler = (s, e) => sender = s;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = TableViewSource.From(items).Sort(item => ((NotifyingPerson)item).Role, SortDirection.Ascending);
+                source.IsLiveShaping = true;
+                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                subscribed = GetRowsRepeater(tableView).ItemsSourceView;
+                subscribed.CollectionChanged += handler;
+                items[0].Role = "Role 99";
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                sender = null;
+                items[1].Role = "Role 98";
+                for (var pass = 0; pass < 5; pass++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var view = GetRowsRepeater(tableView).ItemsSourceView;
+                Verify.IsTrue(IsSameNativeObject(subscribed, view), "The table still shows the subscribed rows view.");
+                Verify.AreEqual(items.Count, view.Count, "The shown rows view holds every row.");
+                for (var i = 1; i < view.Count; i++)
+                {
+                    Verify.IsLessThanOrEqual(
+                        string.CompareOrdinal(((NotifyingPerson)view.GetAt(i - 1)).Role, ((NotifyingPerson)view.GetAt(i)).Role), 0,
+                        "The rows are sorted by Role.");
+                }
+
+                Verify.IsNotNull(sender, "The tick reached the handler.");
+                Verify.IsTrue(IsSameNativeObject(sender, view), "The tick came from the shown rows view.");
+
+                subscribed.CollectionChanged -= handler;
+            });
+
+            sender = null;
+            subscribed = null;
+            CollectGarbage();
+            GC.KeepAlive(source);
+        }
+
+        // A handler's sender can be projected as a plain IInspectable, so compare the native identities.
+        private static bool IsSameNativeObject(object first, object second)
+        {
+            var iidUnknown = new Guid("00000000-0000-0000-C000-000000000046");
+            using (var firstUnknown = ((global::WinRT.IWinRTObject)first).NativeObject.As(iidUnknown))
+            using (var secondUnknown = ((global::WinRT.IWinRTObject)second).NativeObject.As(iidUnknown))
+            {
+                return firstUnknown.ThisPtr == secondUnknown.ThisPtr;
+            }
+        }
         [MethodImpl(MethodImplOptions.NoInlining)]
         private WeakReference LoadInNewTable(TableViewSource source)
         {

@@ -587,6 +587,11 @@ TableView::TableView()
 
     SetDefaultStyleKey(this);
 
+    if (!ShouldFallbackToComPointers())
+    {
+        m_reachabilityProbe.set(winrt::Microsoft::UI::Xaml::Controls::RowDefinition{});
+    }
+
     // Construction is only a setup heuristic; equivalent resources or custom templates are valid.
     static thread_local bool s_reportedMissingResources{ false };
     if (!TabularControlsResources::HasBeenCreatedOnCurrentThread() && !s_reportedMissingResources)
@@ -2136,14 +2141,14 @@ void TableView::AdoptItemsSource(bool reclaimActiveSource)
         auto weakThis = get_weak();
         sourceImpl->SetProjectionChangedHandler([weakThis]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
             {
                 strongThis->OnTableViewSourceProjectionChanged();
             }
         });
         sourceImpl->SetShapingChangedHandler([weakThis](bool reorderOnly)
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsUnreachable())
             {
                 strongThis->OnTableViewSourceShapingChanged(reorderOnly);
             }
@@ -2299,7 +2304,7 @@ void TableView::UpdateRowHierarchyResetSubscription()
     if (view)
     {
         m_rowHierarchyResetRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForHierarchy });
+            winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForHierarchy });
         m_rowHierarchyResetView = view;
     }
 }
@@ -2308,6 +2313,11 @@ void TableView::OnRowsSourceResetForHierarchy(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsUnreachable())
+    {
+        return;
+    }
+
     // Reset only: splices restamp via ElementIndexChanged or the toggling verb. A Reset may
     // republish metadata for the same rows (e.g. a collapsed node losing its last child).
     if (!args || args.Action() != winrt::NotifyCollectionChangedAction::Reset)
@@ -2407,13 +2417,18 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
         if (auto view = repeater.ItemsSourceView())
         {
             m_itemsSourceCollectionChangedRevoker = view.CollectionChanged(
-                winrt::auto_revoke, { this, &TableView::OnItemsSourceCollectionChanged });
+                winrt::auto_revoke, { get_weak(), &TableView::OnItemsSourceCollectionChanged });
         }
     }
 }
 
 void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
+    if (IsUnreachable())
+    {
+        return;
+    }
+
     SupersedeTipOperation();
     UpdateEmptyState();
     QueueTerminalGridLineRefresh();
@@ -2433,7 +2448,7 @@ void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceV
     if (view)
     {
         m_reshapeFocusDetectorRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForFocus });
+            winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForFocus });
         m_reshapeFocusDetectorView = view;
     }
 }
@@ -2442,6 +2457,11 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    if (IsUnreachable())
+    {
+        return;
+    }
+
     // Only a Reset recycles every realized row; on Add/Remove focus rides along with its element.
     if (args.Action() != winrt::NotifyCollectionChangedAction::Reset)
     {

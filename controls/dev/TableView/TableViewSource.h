@@ -240,5 +240,7 @@ private:
     // tracker_ref so the GC can walk this strong reference into the (possibly managed) projected
     // rows and collect any cycle; also swaps to null safely during finalization.
     tracker_ref<winrt::ItemsSourceView> m_itemsSourceView{ this };
+    // The IUnknown identity of the rows m_itemsSourceView wraps when it is the flat projection's view, else null.
+    void const* m_flatViewRows{};
     TableViewRowMetadataProvider m_rowMetadata{};
 };

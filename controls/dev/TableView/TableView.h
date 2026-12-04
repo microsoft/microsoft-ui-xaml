@@ -963,6 +963,10 @@ private:
     void UpdateEmptyState();
     void UpdateItemsSourceCollectionChangedSubscription();
     void OnItemsSourceCollectionChanged(const winrt::IInspectable& sender, const winrt::IInspectable& args);
+    // A source change can reach a table the GC found unreachable before its last reference is released; its tracker_refs
+    // then name collected objects. (Once released, the table's get_weak() handlers no longer resolve, and a table revived
+    // while its delete is queued does not subscribe again.)
+    bool IsUnreachable() const { return m_reachabilityProbe && !m_reachabilityProbe.safe_get(); }
 
     winrt::event_token m_columnsVectorChangedToken{};
 
@@ -1178,6 +1182,11 @@ private:
     TableViewSourceSortBinding m_tableViewSourceSort;
 
     tracker_ref<winrt::ItemsRepeater> m_rowsRepeater{ this };
+    // A DependencyObject only this table references, so the GC's last walk found it reachable exactly when it found the
+    // table reachable (without a tracker host there is no walk and it stays reachable; safe_get also fails off-thread and
+    // after core shutdown). Not the table itself: a tracker_ref to it would be a real AddRef, a cycle that leaks the table. Template
+    // parts don't work either: one can be reachable through something else (e.g. a pegged repeater).
+    tracker_ref<winrt::DependencyObject> m_reachabilityProbe{ this };
     tracker_ref<winrt::ContentControl> m_emptyStatePresenter{ this };
     tracker_ref<winrt::FrameworkElement> m_headerRow{ this };
     tracker_ref<winrt::Panel> m_headerHost{ this };
@@ -1324,6 +1333,7 @@ private:
     bool m_reshapeFocusArmedThisTurn{ false };
     bool m_reshapeFocusTurnQueued{ false };
     winrt::event_token m_reshapeFocusLayoutToken{};
+    winrt::FrameworkElement::Loaded_revoker m_reshapeFocusLoadedRevoker{};
     // Covers realize -> arrange -> deferred re-shape work, yet bounded so a restore never fights
     // the user for focus.
     static constexpr int32_t s_reshapeFocusRestoreAttempts{ 24 };
