@@ -526,6 +526,7 @@ SplitView::OnIsPaneOpenChanged(bool isOpen, bool isClosingAlreadyRaised)
         if (!m_displayModeStateChangedEventHandler && IsInLiveTree())
         {
             // Queue PaneOpened before raising PaneOpening, so a close from its handlers completes after it.
+            m_isPaneOpeningOrClosing = false;
             IFC_RETURN(OnPaneOpenedOrClosed(true));
             isCompleted = true;
         }
@@ -562,6 +563,8 @@ SplitView::OnIsPaneOpenChanged(bool isOpen, bool isClosingAlreadyRaised)
 
     if (!isCompleted && !m_displayModeStateChangedEventHandler)
     {
+        // Completed here, so no DisplayModeStates notification may complete it again later.
+        m_isPaneOpeningOrClosing = false;
         IFC_RETURN(OnPaneOpenedOrClosed(isOpen));
     }
 
