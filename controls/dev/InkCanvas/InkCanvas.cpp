@@ -73,6 +73,8 @@ thread_local std::weak_ptr<ThreadData> s_tlsThreadData;
 struct ThreadData
 {
     winrt::com_ptr<IInkDesktopHost> m_inkHost;
+    // m_inkHost's thread id, shared with every presenter on it (see InkPresenter::m_inkThreadId).
+    std::shared_ptr<std::atomic<DWORD>> m_inkThreadId{ std::make_shared<std::atomic<DWORD>>(0) };
     // Private DirectComposition device (dcomp.dll) for the lifted path and the system splice fallback. Created on
     // first use by one of those paths; never created on the XAML-device path.
     // Created as IDCompositionDesktopDevice: DCompositionCreateDevice3 does not hand out IDCompositionDevice2 by IID
@@ -401,7 +403,7 @@ void InkCanvas::EnsureInkPresenter()
     // Construct the proxy with the ink host and this control's UI-thread dispatcher (captured here,
     // on the UI thread), then start OS-presenter creation on the ink thread. Start() takes a self
     // weak-ref, which is only safe post-construction - hence it is not done in the proxy's ctor.
-    m_inkPresenterProxy = winrt::make<::InkPresenter>(m_threadData->m_inkHost, DispatcherQueue());
+    m_inkPresenterProxy = winrt::make<::InkPresenter>(m_threadData->m_inkHost, m_threadData->m_inkThreadId, DispatcherQueue());
     winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->Start();
 }
 

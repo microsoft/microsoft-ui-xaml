@@ -18,8 +18,8 @@ namespace
 
     // Commits if the frame pipeline makes no progress for this long (no ticks while minimized, a lost
     // compositor commit completion). Not a pacing delay: with frames arriving, a request completes within
-    // a few frames and the watchdog never fires.
-    constexpr std::chrono::milliseconds c_watchdogInterval{ 250 };
+    // a few frames and the timer never fires.
+    constexpr std::chrono::milliseconds c_frameTimeout{ 250 };
 
     // The handler DirectInk calls on the ink thread. It holds the scheduler strongly: DirectInk releases the
     // handler when the presenter is unbound or destroyed, and the scheduler does not reference the handler.
@@ -60,15 +60,14 @@ InkCommitScheduler::InkCommitScheduler(
 {
 }
 
-// Can run on the ink thread when the handler holds the last reference. Close has already removed every
-// UI-thread registration by then; posted work items hold a strong reference, so none is outstanding.
-InkCommitScheduler::~InkCommitScheduler() = default;
+InkCommitScheduler::~InkCommitScheduler() noexcept = default;
 
 winrt::com_ptr<IInkCommitRequestHandler> InkCommitScheduler::CreateCommitRequestHandler()
 {
     return winrt::make_self<CommitRequestHandler>(shared_from_this()).as<IInkCommitRequestHandler>();
 }
 
+// In practice the ink thread: DirectInk calls OnCommitRequested from CInkSync::EndDry. Thread-agnostic either way.
 void InkCommitScheduler::RequestDryCommit() noexcept
 {
     m_dryRequests.fetch_add(1);
@@ -81,6 +80,7 @@ void InkCommitScheduler::RequestDryCommit() noexcept
     PostToUiThread();
 }
 
+// UI thread from InkCanvas attach/detach; ink thread from InkPresenter::BindRootVisual's work item.
 void InkCommitScheduler::RequestStructuralCommit() noexcept
 {
     m_structuralRequested.store(true);
@@ -112,7 +112,9 @@ void InkCommitScheduler::PostToUiThread() noexcept
         });
     if (!queued)
     {
-        // The UI thread is shutting down: there is no XAML frame left to synchronize with.
+        // The UI thread is shutting down. Nothing visual depends on this commit any more, but DirectInk polls the
+        // device's batch id after a dry request and fakes later BeginDry calls until it lands. Commit so that
+        // poll ends; it is cheap.
         CommitDirectly();
     }
 }
@@ -290,7 +292,7 @@ void InkCommitScheduler::OnXamlFrameDone(uint64_t coveredRequests, bool xamlComm
     // it. Wait for a lifted compositor commit to complete before committing the ink device. Stop forcing ticks.
     UnhookFrameEvents();
     m_phase = Phase::WaitingForCompositorCommit;
-    // A completion that arrives after this wait has ended (watchdog, Close) must not act on a later wait.
+    // A completion that arrives after this wait has ended (frame timer, Close) must not act on a later wait.
     const uint64_t generation = ++m_waitGeneration;
     if (!ResetFrameObserver())
     {
@@ -332,7 +334,7 @@ void InkCommitScheduler::OnCompositorCommitCompleted(uint64_t generation, uint64
 {
     if (m_phase != Phase::WaitingForCompositorCommit || generation != m_waitGeneration)
     {
-        // The wait this completion belongs to already ended (the watchdog or Close committed), possibly followed by
+        // The wait this completion belongs to already ended (the frame timer or Close committed), possibly followed by
         // a newer wait whose own RequestCommitAsync has not completed yet.
         return;
     }
@@ -379,29 +381,29 @@ bool InkCommitScheduler::ResetFrameObserver() noexcept
 {
     try
     {
-        if (!m_watchdog)
+        if (!m_frameTimer)
         {
-            m_watchdog = m_uiDispatcher.CreateTimer();
-            m_watchdog.IsRepeating(false);
-            m_watchdog.Interval(c_watchdogInterval);
+            m_frameTimer = m_uiDispatcher.CreateTimer();
+            m_frameTimer.IsRepeating(false);
+            m_frameTimer.Interval(c_frameTimeout);
             std::weak_ptr<InkCommitScheduler> weakThis = weak_from_this();
-            m_watchdog.Tick([weakThis](auto const&, auto const&)
+            m_frameTimer.Tick([weakThis](auto const&, auto const&)
                 {
                     if (auto self = weakThis.lock())
                     {
-                        self->OnWatchdog();
+                        self->OnFrameTimer();
                     }
                 });
         }
-        m_watchdog.Stop();
-        m_watchdog.Start();
+        m_frameTimer.Stop();
+        m_frameTimer.Start();
         return true;
     }
     catch (winrt::hresult_error const&)
     {
         // The dispatcher is shutting down (RO_E_CLOSED), so no frame will end this wait and no timer can bound it.
         // Commit now rather than leave DirectInk waiting.
-        m_watchdog = nullptr;
+        m_frameTimer = nullptr;
         CommitNow();
         FinishWait();
         return false;
@@ -410,11 +412,11 @@ bool InkCommitScheduler::ResetFrameObserver() noexcept
 
 void InkCommitScheduler::StopFrameObserver() noexcept
 {
-    if (m_watchdog)
+    if (m_frameTimer)
     {
         try
         {
-            m_watchdog.Stop();
+            m_frameTimer.Stop();
         }
         catch (winrt::hresult_error const&)
         {
@@ -424,7 +426,7 @@ void InkCommitScheduler::StopFrameObserver() noexcept
 }
 
 // UI thread.
-void InkCommitScheduler::OnWatchdog() noexcept
+void InkCommitScheduler::OnFrameTimer() noexcept
 {
     if (m_phase == Phase::Idle)
     {
@@ -461,7 +463,7 @@ void InkCommitScheduler::Close() noexcept
     {
         UnhookFrameEvents();
         StopFrameObserver();
-        m_watchdog = nullptr;
+        m_frameTimer = nullptr;
     }
 
     const bool pending = m_phase != Phase::Idle
