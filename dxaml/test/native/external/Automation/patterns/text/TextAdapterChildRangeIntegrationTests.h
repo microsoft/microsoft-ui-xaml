@@ -40,6 +40,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a RichTextBlock whose selection lies in its overflow part reports no selected overflow text and only ranges inside its own document range, and likewise for a first overflow whose selection lies in a second overflow.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyRangeFromChildForHyperlinkTruncatedByMaxLines)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that RangeFromChild of a Hyperlink that MaxLines keeps out of the laid-out text returns no range, while a Hyperlink on the visible line returns its text.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCollapsedSelectionIsReportedAsDegenerateRange)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a collapsed selection in a TextBlock and a RichTextBlock is reported as one degenerate range at the selection position.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyParagraphMovesOnRichTextBlockOverflowRange)
             TEST_METHOD_PROPERTY(L"Description", L"Validates moving a range endpoint by paragraph in the text of a RichTextBlockOverflow.")
         END_TEST_METHOD()
