@@ -29,10 +29,12 @@ namespace TreeViewTrace
 {
     // Time and calls spent in ViewModel's children-changed handler on this thread, which updates the rows when a
     // node's children change. Counted only while the events are enabled. An operation's Stop event reports the
-    // difference from its Start.
+    // difference from its Start. The time of an outer call still in progress is included, so an operation nested in
+    // a call gets the time it spent there; nested calls add to the count but not again to the time.
     inline thread_local uint64_t s_rowUpdateTicks{};
     inline thread_local uint32_t s_rowUpdateCount{};
     inline thread_local uint32_t s_rowUpdateDepth{};
+    inline thread_local uint64_t s_rowUpdateOuterStart{};
 
     inline uint64_t Now() noexcept
     {
@@ -55,11 +57,12 @@ namespace TreeViewTrace
 
         static RowUpdates Current() noexcept
         {
-            return { s_rowUpdateTicks, s_rowUpdateCount };
+            const uint64_t inProgress = s_rowUpdateOuterStart != 0 ? Now() - s_rowUpdateOuterStart : 0;
+            return { s_rowUpdateTicks + inProgress, s_rowUpdateCount };
         }
     };
 
-    // Times one call of ViewModel's children-changed handler. Nested calls are part of the outer one.
+    // Times one call of ViewModel's children-changed handler. Only the outermost call adds time.
     class RowUpdateScope
     {
     public:
@@ -68,9 +71,11 @@ namespace TreeViewTrace
             if (IsTreeViewPerfTracingEnabled())
             {
                 m_entered = true;
+                s_rowUpdateCount++;
                 if (s_rowUpdateDepth++ == 0)
                 {
-                    m_start = Now();
+                    m_outermost = true;
+                    s_rowUpdateOuterStart = Now();
                 }
             }
         }
@@ -80,10 +85,10 @@ namespace TreeViewTrace
             if (m_entered)
             {
                 s_rowUpdateDepth--;
-                if (m_start != 0)
+                if (m_outermost)
                 {
-                    s_rowUpdateTicks += Now() - m_start;
-                    s_rowUpdateCount++;
+                    s_rowUpdateTicks += Now() - s_rowUpdateOuterStart;
+                    s_rowUpdateOuterStart = 0;
                 }
             }
         }
@@ -93,6 +98,6 @@ namespace TreeViewTrace
 
     private:
         bool m_entered{};
-        uint64_t m_start{};
+        bool m_outermost{};
     };
 }
