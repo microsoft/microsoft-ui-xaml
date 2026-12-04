@@ -31,7 +31,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyChildWindowOfInteropPeerIsResolvedToThePeer)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a native child window claimed by an HWND interop peer is looked up through the peer tree when UIA reaches that window.")
         END_TEST_METHOD()
-
     };
 
 } } } } } }
