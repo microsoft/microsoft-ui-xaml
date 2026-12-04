@@ -4961,9 +4961,9 @@ _Check_return_ HRESULT CTextBoxBase::EnableCandidateWindowBoundsTracking(EventHa
 
             // Get the TSF (Cicero) Context object for the control; does AddRef, we need to Release.
             Microsoft::WRL::ComPtr<ITfContext> tfContext;
-            BOOL success = FALSE;
+            LRESULT success = 0;
             IFC_RETURN(GetTextServices()->TxSendMessage(EM_GETOLEINTERFACE, RICHEDIT_GETOLEINTERFACE_CTF,
-                (LPARAM)tfContext.ReleaseAndGetAddressOf(), (LRESULT*)&success));
+                (LPARAM)tfContext.ReleaseAndGetAddressOf(), &success));
             IFCCHECK_RETURN(tfContext && success);
 
             Microsoft::WRL::ComPtr<ITfDocumentMgr> editDocMgr;
