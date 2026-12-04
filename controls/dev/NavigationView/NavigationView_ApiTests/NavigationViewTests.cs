@@ -852,7 +852,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 SplitView splitView = null;
                 Grid root = null;
                 bool closingRaised = false;
-                bool closeAfterReopening = false;
                 int closingCount = 0;
                 int closedCount = 0;
                 RunOnUIThread.Execute(() =>
@@ -916,21 +915,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     Verify.IsTrue(closingRaised);
-                    if (!cancel && navView.IsPaneOpen)
-                    {
-                        closeAfterReopening = true;
-                        navView.IsPaneOpen = false;
-                    }
-                });
-                IdleSynchronizer.Wait();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.IsTrue(closingRaised);
                     Verify.AreEqual(cancel, navView.IsPaneOpen);
                     Verify.AreEqual(cancel, splitView.IsPaneOpen);
-                    Verify.AreEqual(closeAfterReopening ? 2 : 1, closingCount);
-                    Verify.AreEqual(cancel ? 0 : (closeAfterReopening ? 2 : 1), closedCount);
+                    // The deferred light-dismiss close alone must close the pane; no extra close may hide a lost one.
+                    Verify.AreEqual(1, closingCount);
+                    Verify.AreEqual(cancel ? 0 : 1, closedCount);
                     Verify.AreEqual(SplitViewDisplayMode.CompactInline, splitView.DisplayMode);
 
                     string listSizeState = null;
