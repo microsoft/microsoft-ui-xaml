@@ -1,10 +1,9 @@
-Window placement persistence (MVP)
+Window placement persistence
 ---
 
-- [Window placement persistence (MVP)](#window-placement-persistence-mvp)
+- [Window placement persistence](#window-placement-persistence)
 - [1. Background](#1-background)
   - [1.1. Guiding principles](#11-guiding-principles)
-  - [1.2. Relationship to the large proposal](#12-relationship-to-the-large-proposal)
 - [2. Conceptual pages](#2-conceptual-pages)
   - [2.1. Let WinUI remember and restore your window's placement](#21-let-winui-remember-and-restore-your-windows-placement)
   - [2.2. How WinUI and AppWindow work together](#22-how-winui-and-appwindow-work-together)
@@ -37,10 +36,10 @@ with the WinUI framework and Windows app dev ecosystem.
 Users may expect a reopened window to return to its previous position, size, and state.
 This is an often-requested WinUI feature.
 
-This spec defines the minimum viable product (MVP) for window placement persistence.
-Your app sets one property, `Window.PlacementId`, and WinUI saves and restores the window's
-placement. The MVP also adds a read-only way to get a window's current placement from
-AppWindow. The MVP does not add an app-callable way to apply placement.
+This spec defines window placement persistence. Your app sets one property,
+`Window.PlacementId`, and WinUI saves and restores the window's placement. This spec also adds
+a read-only way to get a window's current placement from AppWindow. It does not add an
+app-callable way to apply placement.
 
 All APIs in this spec are experimental.
 
@@ -51,23 +50,12 @@ These principles explain the API shape:
 - **Enable the common case with one property.** Your app sets `PlacementId` in XAML markup or
   code to let WinUI manage the window's placement.
 - **Let `Window.Activate()` still do the work.** Existing WinUI apps already call
-  `Window.Activate()` to show their windows. The MVP adds no new method to call.
-- **Keep the surface small, and keep it compatible with the full design.** Every MVP API uses
-  the name, member names, and values from the
-  [large proposal](../../design-notes/large-window-placement-proposal.md). WinUI can add the
-  rest of that design later without breaking apps that use the MVP.
+  `Window.Activate()` to show their windows. This spec adds no new method to call.
+- **Keep the surface small, and leave room to grow.** WinUI can add more placement APIs later,
+  such as a way to apply placement from app code, without breaking apps that use these APIs.
+  See [6. Future direction](#6-future-direction).
 - **Preserve existing behavior when apps do not opt in.** Stable WinUI and AppWindow APIs
   keep their behavior when your app does not set `PlacementId`.
-
-### 1.2. Relationship to the large proposal
-
-The [large window placement proposal](../../design-notes/large-window-placement-proposal.md)
-describes a fuller design: applying placement from app code, cascading, launch and restart
-handling, full-screen restore, and explicit load and save. We are keeping that proposal as a
-possible future direction.
-
-The MVP ships first. It is a subset of the proposal. It also keeps two behaviors that WinUI
-has today, where the proposal differs. See [6. Future direction](#6-future-direction).
 
 ## 2. Conceptual pages
 <!--
@@ -327,8 +315,8 @@ AppWindow reports `MinimizedFromSnapped` on a best-effort basis. Windows does no
 report that a minimized window restores to snapped. For a snapped window that is minimized,
 AppWindow can report `Minimized` with an all-zero `SnappedRect`.
 
-The MVP ships all six values. Adding values to an enum later can break app code that switches
-over it.
+This spec includes all six values now, because adding values to an enum later can break app
+code that switches over it.
 
 **WinUI APIs (`Microsoft.UI.Xaml`)**
 
@@ -406,7 +394,7 @@ Saving requires all of these conditions:
 
 ### 4.5. Window.Activate
 
-Call this existing method to present a window. The MVP does not change its signature.
+Call this existing method to present a window. This spec does not change its signature.
 
 ```cs but actually midl3
 void Activate(); // existing
@@ -468,7 +456,7 @@ current displays:
 | --- | --- |
 | The display configuration is unchanged | Keep the saved bounds, if they fit in the work area. |
 | Displays are rearranged | Find the saved display by `DeviceName`, then move the bounds to that display's current position. |
-| The saved display is disconnected | Choose the connected display with the largest intersection with the saved normal bounds, or the nearest display if none intersects. |
+| The saved display is disconnected | Choose the connected display that overlaps the saved normal bounds the most, or the nearest display if none intersects. |
 | Display scaling changes | Adjust the normal size to keep approximately the same size in device-independent pixels (DIPs). |
 | The taskbar or another reserved area changes | Adjust the bounds to the current work area. |
 | The saved bounds do not fit in the selected display's work area | Move the window into the work area. If the window is resizable, also reduce its size to fit. |
@@ -544,38 +532,26 @@ namespace Microsoft.UI.Xaml
 This section will not be moved to public docs.
 -->
 
-The [large window placement proposal](../../design-notes/large-window-placement-proposal.md)
-is a possible future direction. WinUI can add its pieces later. Each addition below is
+WinUI and AppWindow can add more placement APIs later. Each possible addition below is
 additive to the ABI. MIDL3 lets a later interface add `{ set; }` to a property that shipped
 get-only.
 
-| Later addition | Effect on apps that use the MVP |
+| Possible addition | Effect on apps that use these APIs |
 | --- | --- |
 | `AppWindowPlacementDetails` constructor `(normalRect, workArea, dpi)` | None. A new factory interface adds it. |
 | `AppWindowPlacementDetails` property setters | None. A new interface adds `{ set; }`. |
 | `IsFullScreen`, `VirtualDesktopId` on `AppWindowPlacementDetails` | None by itself. WinUI needs a new saved-data version to store `IsFullScreen`. |
 | `TryGetDisplayArea`, `MoveToDisplayArea`, `TryCreateCascadedFrom` | None. |
-| `AppWindow.ApplyPlacement`, `PlacementReason` | None, if WinUI's automatic restore keeps the MVP rules. |
-| `AppWindow.PlacementRestorationBehavior` | None for WinUI's automatic placement. The existing experimental property defaults to `All`, and the proposal's default is `AllowShowMaximized` and `AllowShowSnapped`. Reconcile the defaults before the property leaves experimental. |
+| `AppWindow.ApplyPlacement`, `PlacementReason` | None, if WinUI's automatic restore keeps the rules in this spec. |
+| `AppWindow.PlacementRestorationBehavior` | None for WinUI's automatic placement. The existing experimental property defaults to `All`. Choose the default before the property leaves experimental. |
 | `Window.Activate(PlacementReason)` | None. Parameterless `Activate()` means `WindowOpen`. |
 | `Window.PlacementMode`, `WindowPlacementMode` | None, if the default is `RestoreAndSave`. |
-| `Window.TryLoadPlacementDetails`, `Window.SavePlacementDetails`, `Window.TryGetCascadedPlacementDetails` | None. They read the saved data that the MVP writes. |
+| `Window.TryLoadPlacementDetails`, `Window.SavePlacementDetails`, `Window.TryGetCascadedPlacementDetails` | None. They read the saved data that WinUI writes for `PlacementId`. |
 | Automatic cascading in `RestoreAndSave` | **Changes behavior.** Windows that share a `PlacementId` start to cascade. Make it opt-in, or accept the behavior change. |
 
-The MVP differs from the proposal in these behaviors. The first two rows keep current WinUI
-behavior. The other rows are proposal features that the MVP leaves out.
-
-| Behavior | MVP | Proposal |
-| --- | --- | --- |
-| Restore after `AppWindow.Show()` | WinUI restores on the first `Window.Activate()` even if your app already called `AppWindow.Show()`. This matches current WinUI behavior. | WinUI skips automatic placement. |
-| Save after `AppWindow.Show()` only | WinUI does not save. Saving requires `Window.Activate()`. This matches current WinUI behavior. | WinUI saves. |
-| Full screen | Never restored. | Restored when `PlacementRestorationBehavior` allows it. |
-| Cascading | None. | Default in `RestoreAndSave`. |
-| Startup hints | Ignored. | Applied with `PlacementReason.WindowOpenForAppLaunch`. |
-| Virtual desktop | Not captured or restored. | `VirtualDesktopId`. |
-
-If WinUI adds the proposal's APIs, the proposal's `Window.PlacementId` and `Window.Activate`
-docs need to match the MVP's `AppWindow.Show()` behavior, or document it as an exception.
+Any later addition must keep this spec's `AppWindow.Show()` behavior: WinUI restores on the
+first `Window.Activate()` even if your app already called `AppWindow.Show()`, and WinUI saves
+only after `Window.Activate()`. If an addition changes that behavior, its docs must say so.
 
 ## Appendix
 
@@ -583,27 +559,21 @@ docs need to match the MVP's `AppWindow.Show()` behavior, or document it as an e
 
 Earlier experimental Windows App SDK releases include a different `AppWindowPlacementDetails`
 shape and other experimental placement members on AppWindow. This spec reshapes
-`AppWindowPlacementDetails` to the MVP shape. All of these APIs stay experimental.
+`AppWindowPlacementDetails` to the shape in [4.2](#42-appwindowplacementdetails). All of these
+APIs stay experimental.
 
 | Existing experimental API | With this spec |
 | --- | --- |
-| `AppWindowPlacementDetails.Create` | Removed. Your app cannot create an instance in the MVP. The proposal's constructor can be added later. |
+| `AppWindowPlacementDetails.Create` | Removed. Your app cannot create an instance. A constructor can be added later. |
 | `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
 | `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
-| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of the MVP. |
+| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of this spec. |
 | `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi`, `DeviceName` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
 | `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
 | `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. The default stays `All`. |
-| `PlacementRestorationBehavior.AllowShowArranged` | Renamed to `AllowShowSnapped`, to match the proposal. The value stays 4. |
-
-The existing experimental `PlacementRestorationBehavior` enum has the same flag values as the
-proposal's enum: 1 for maximized (`AllowShowMaximized`), 2 for full screen
-(`AllowShowFullScreen`), and 4 for snapped (`AllowShowSnapped`). The existing enum also has
-`UseStartupInfoForFirstWindow` and `All`, which the proposal does not have. The existing
-property's default, `All`, differs from the proposal's default. Future work needs to reconcile
-these differences.
+| `PlacementRestorationBehavior.AllowShowArranged` | Renamed to `AllowShowSnapped`, to match the `Snapped` naming in this spec. The value stays 4. |
 
 ### Known limitations and work items
 
@@ -630,7 +600,7 @@ these differences.
 - WinUI saves before it destroys the native window, while AppWindow still has its presenter.
   If the native window is destroyed without WinUI's shutdown path, WinUI saves from
   `AppWindow.Destroying`. WinUI saves at most once per close.
-- WinUI stores each placement as a versioned record. The MVP writes version 1, the format
+- WinUI stores each placement as a versioned record. WinUI writes version 1, the format
   WinUI uses today. A later version can add fields such as full-screen intent. A reader that
   supports a later version fills missing fields with defaults: `IsFullScreen = false` and
   `VirtualDesktopId = null`.
