@@ -26,7 +26,9 @@ We're working on the implementation in multiple phases, though there's no guaran
    - WinUI restores only when the AppWindow uses the OverlappedPresenter. When the AppWindow uses the FullScreen or
      CompactOverlay presenter, WinUI saves the windowed placement underneath, using `AppWindow.GetCurrentPlacement`,
      so the window reopens windowed. WinUI never reopens a window full screen.
-   - No support for preserving snapped placement when a window is snapped, minimized, and closed without being restored.
+   - Snapped placement is best effort when a window is snapped, minimized, and closed without being restored.
+     (Work item: Win32 has no reliable signal that a minimized window restores to snapped. See
+     [Open issues and reentrancy](#open-issues-and-reentrancy).)
 2. Phase 2: Parity with PlacementEx.
    - Support special handling for app-restart and app-launch.
    - App can run their own placement logic before and after WinUI's.
@@ -178,6 +180,18 @@ but the downlevel path only hides the window again at
 the end of restoration. It does not prevent the earlier visibility event. We still need to avoid
 this extra show and preserve the app's decision to hide the window.
 
+**`MinimizedFromSnapped` is best effort.**
+
+Win32 has no reliable signal that a minimized window restores to snapped. `IsWindowArranged` returns
+false while the window is minimized, and both copies of PlacementEx depend on it: the one in IXP and
+WinUI's `external\inc\PlacementEx\PlacementEx.h`. As a result:
+
+- `AppWindow.GetCurrentPlacement` can report `Minimized` with an all-zero `SnappedRect`.
+- A `PlacementId` window that is snapped, minimized, and then closed can reopen at `NormalRect`, not
+  snapped. See scenario `restore-minimized-snapped`.
+
+We still need a reliable way to capture this state.
+
 ## Tests
 
 - Automated tests: `WindowIntegrationTests_Placement.cpp` 
@@ -279,8 +293,8 @@ does not become the window's normal size.
 
 Scenario `restore-minimized-snapped`
 
-> **Not supported yet in Phase 1.** WinUI does not reliably capture the snapped layout when
-> a snapped window is minimized and then closed without being restored.
+> **Best effort in Phase 1.** WinUI does not reliably capture the snapped layout when
+> a snapped window is minimized and then closed without being restored. This is a work item.
 
 1. Open window in normal state
 2. Move and resize window to different bounds, fully inside the work area

@@ -284,7 +284,7 @@ runtimeclass AppWindowPlacementDetails
 | `WorkArea` | The display's usable bounds, excluding reserved areas such as the taskbar. |
 | `Dpi` | The display's dots per inch (DPI). At least 96. |
 | `State` | Windowed state, including whether the window is minimized and the state to use when restored. See [AppWindowPlacementState](#43-appwindowplacementstate). |
-| `SnappedRect` | Snapped visible-frame bounds, excluding invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. |
+| `SnappedRect` | Snapped visible-frame bounds, excluding invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. For a snapped window that is minimized, `State` can be `Minimized` and `SnappedRect` can be all zero. See [AppWindowPlacementState](#43-appwindowplacementstate). |
 | `DeviceName` | GDI display name, for example `\\.\DISPLAY2`. This is not a permanent physical-device ID. |
 
 - Your app cannot create an instance. `AppWindow.GetCurrentPlacement` returns one.
@@ -322,6 +322,10 @@ enum AppWindowPlacementState
 | `Snapped` | No | Snapped |
 | `MinimizedFromMaximized` | Yes | Maximized |
 | `MinimizedFromSnapped` | Yes | Snapped |
+
+AppWindow reports `MinimizedFromSnapped` on a best-effort basis. Windows does not reliably
+report that a minimized window restores to snapped. For a snapped window that is minimized,
+AppWindow can report `Minimized` with an all-zero `SnappedRect`.
 
 The MVP ships all six values. Adding values to an enum later can break app code that switches
 over it.
@@ -436,6 +440,9 @@ WinUI restores each saved state as follows:
 | `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
 | `MinimizedFromSnapped` | Snapped, at `SnappedRect`. |
 
+- WinUI saves `MinimizedFromSnapped` on a best-effort basis. If your app's window is snapped,
+  minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. See
+  [Known limitations and work items](#known-limitations-and-work-items).
 - WinUI does not restore a window as minimized.
 - WinUI does not restore full screen or compact overlay. A window saved while full screen
   or in compact overlay restores to the windowed placement underneath.
@@ -604,7 +611,7 @@ these differences.
 | Windowed placement under FullScreen and CompactOverlay | Work item, in progress | Current Windows App SDK builds can return the full screen or overlay bounds from `GetCurrentPlacement`, unless the window uses `PersistedStateId`. A pending Windows App SDK change records the overlapped placement when the window leaves `OverlappedPresenter`, and returns it under FullScreen and CompactOverlay, including after the window moves between them. |
 | Saving under FullScreen and CompactOverlay | Work item, in progress | Current WinUI builds skip the save when the window is full screen. A pending WinUI change saves the windowed placement underneath. It depends on the Windows App SDK change above. Both changes ship in the same Windows App SDK release. |
 | Unpackaged apps | Work item | Current WinUI builds require package identity. See [Unpackaged storage dependency](#unpackaged-storage-dependency). |
-| Minimized from snapped | Limitation | Windows does not always report snapped bounds for a minimized window. On Windows 10, the reported bounds are offscreen, so WinUI does not save and keeps the previous saved placement. On Windows 11, Windows reports the window as minimized from normal, so WinUI saves `Minimized` with the normal bounds and replaces the previous saved placement. The window then reopens normal, not snapped. |
+| Minimized from snapped | Limitation | `MinimizedFromSnapped` is best effort. Win32 has no reliable signal that a minimized window restores to snapped, because `IsWindowArranged` returns false while the window is minimized. `AppWindow.GetCurrentPlacement` can report `Minimized` with an all-zero `SnappedRect`. On Windows 10, the reported bounds are offscreen, so WinUI does not save and keeps the previous saved placement. On Windows 11, Windows reports the window as minimized from normal, so WinUI saves `Minimized` with the normal bounds and replaces the previous saved placement. The window then reopens normal, not snapped. |
 | `AppInstance.Restart` | Limitation | Restart does not close windows first, so WinUI does not save. Call `Window.Close()` before `Restart`. |
 | Windows that share a `PlacementId` | Limitation | WinUI does not cascade them, so they open on top of each other. The last successful save wins. |
 | Startup hints | Limitation | WinUI ignores `STARTUPINFO` hints, such as a launch request to start maximized or minimized. |
