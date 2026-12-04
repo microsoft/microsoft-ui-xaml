@@ -1477,6 +1477,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
             IdleSynchronizer.Wait();
 
+            static void CollectUntilCollected(params WeakReference[] targets)
+            {
+                const int maxAttempts = 5;
+                for (int attempt = 0; attempt < maxAttempts; ++attempt)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+
+                    bool anyAlive = false;
+                    foreach (var target in targets)
+                    {
+                        if (target.IsAlive)
+                        {
+                            anyAlive = true;
+                            break;
+                        }
+                    }
+
+                    if (!anyAlive)
+                    {
+                        return;
+                    }
+                }
+            }
+
             void AttachDetachGCAndMutate(object source, Action mutateAfterGC, bool useDerivedRepeater = false, Action<ItemsRepeater> verifyWhileLive = null)
             {
                 WeakReference weakRepeater = null;
@@ -1503,9 +1529,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 // has marked the detached peers unreachable and DeleteInstanceOnUIThread has not yet drained.
                 RunOnUIThread.Execute(() =>
                 {
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                    GC.Collect();
+                    CollectUntilCollected(weakRepeater);
                     Verify.IsFalse(weakRepeater.IsAlive,
                         "Detached ItemsRepeater must not be kept alive by collection-change subscriptions.");
                     mutateAfterGC();
@@ -1594,6 +1618,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             //         or raise SelectionChanged after GC marks it unreachable.
             var itemsSelection = new ObservableCollection<string> { "Sel 1", "Sel 2", "Sel 3" };
             ItemsSourceView selectionView = null;
+            WeakReference weakSelectionModel = null;
             bool expectNoSelectionCallback = false;
             bool selectionChangedAfterGC = false;
             RunOnUIThread.Execute(() =>
@@ -1608,14 +1633,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 };
                 selectionModel.Select(0);
+                weakSelectionModel = new WeakReference(selectionModel);
             });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
+                CollectUntilCollected(weakSelectionModel);
+                Verify.IsFalse(weakSelectionModel.IsAlive,
+                    "Unrooted SelectionModel should be collected before mutating the shared ItemsSourceView.");
                 expectNoSelectionCallback = true;
 
                 Verify.AreEqual(0, CaptureHResult(() => itemsSelection.Clear()),
@@ -1661,9 +1687,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
+                CollectUntilCollected(weakInccView, weakVectorView);
                 Verify.IsFalse(weakInccView.IsAlive, "Unrooted INotifyCollectionChanged ItemsSourceView should be collected.");
                 Verify.IsFalse(weakVectorView.IsAlive, "Unrooted IObservableVector ItemsSourceView should be collected.");
                 expectNoViewCallback = true;
