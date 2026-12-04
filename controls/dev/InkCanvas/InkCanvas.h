@@ -28,7 +28,7 @@ class InkCanvas :
 {
 public:
     InkCanvas();
-    virtual ~InkCanvas();
+    virtual ~InkCanvas() noexcept;
 
     // Public API surface — mirrors Windows.UI.Xaml.Controls.InkCanvas: only the
     // InkPresenter is exposed and all ink configuration flows through it. Returns our

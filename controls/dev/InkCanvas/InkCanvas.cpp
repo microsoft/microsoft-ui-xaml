@@ -125,10 +125,11 @@ InkCanvas::InkCanvas()
     // taking a strong/weak self ref before construction finishes is unsafe.
 }
 
-InkCanvas::~InkCanvas()
+// A throw escaping a destructor terminates the process. Both calls below can throw during app
+// shutdown (SetElementChildVisual, ink host queueing), so each is contained independently.
+InkCanvas::~InkCanvas() noexcept
 {
-    // Backstop for the Unloaded flush; summaryReported keeps it to one event. A throw from a
-    // destructor during teardown would terminate, so contain it.
+    // Backstop for the Unloaded flush; summaryReported keeps it to one event.
     try
     {
         InkTelemetry::ReportCanvasSessionSummary(m_telemetryState, CompositorEngineForTelemetry());
@@ -138,7 +139,13 @@ InkCanvas::~InkCanvas()
     }
 
     // Ensure that we have torn down our dcomp stuff
-    DetachFromVisualLink();
+    try
+    {
+        DetachFromVisualLink();
+    }
+    catch (...)
+    {
+    }
 }
 
 void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
