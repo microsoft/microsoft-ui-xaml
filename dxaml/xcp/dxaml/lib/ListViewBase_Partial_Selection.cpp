@@ -230,10 +230,9 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
                                                             // of reordering items after a drop.
 
     IFCPTR(pArgs);
-    IFC(ListViewBaseGenerated::OnItemsChanged(pArgs));
-
     IFC(pArgs->get_CollectionChange(&action));
 
+    // Update before the base call: it can raise SelectionChanged, and changes made by its handlers must apply after this one.
     if (!m_reorderTrackedIndexes.empty())
     {
         // A Reset has no index (some sources fail get_Index for it).
@@ -246,6 +245,8 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
             UpdateReorderTrackedIndex(action, index, pTrackedIndex);
         }
     }
+
+    IFC(ListViewBaseGenerated::OnItemsChanged(pArgs));
 
     switch (action)
     {
