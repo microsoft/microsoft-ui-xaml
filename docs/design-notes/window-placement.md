@@ -85,6 +85,10 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
 
 - WinUI saves FullScreen or CompactOverlay placement only if the window has usable normal bounds: after a
   successful restore, or once WinUI sees the window presented as Overlapped after `Window.Activate`.
+  Example: if your app enters FullScreen before the first `Activate` and WinUI restores no record, the
+  bounds underneath are creation defaults, so WinUI doesn't save.
+- `GetCurrentPlacement()` reports the state as an `AppWindowPlacementState` value. The values match the
+  saved record's state values, so WinUI stores the state as is.
 - An Overlapped window with no border that covers a monitor looks full screen to PlacementEx. WinUI keeps
   the earlier record for it.
 - Status: the tables above describe a WinUI change in progress (work item). Current builds save on
