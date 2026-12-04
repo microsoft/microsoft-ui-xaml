@@ -99,7 +99,6 @@ function(_winui_configure_native_target target)
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>,$<NOT:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,DISABLED>>:-fno-exceptions>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>,$<NOT:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>,$<OR:$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,COMPILER_ONLY>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,FULL>>>:-fexceptions>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<STREQUAL:${WINUI_NATIVE_ARCH},x64>>:/clang:-mcx16>"
-        "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<CONFIG:fre>,$<NOT:$<STREQUAL:${WINUI_NATIVE_ARCH},arm64>>>:/clang:-mspeculative-load-hardening>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<BOOL:${CMAKE_VS_PLATFORM_NAME}>>:/clang:-Wno-unused-parameter>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-inconsistent-missing-override>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-nonportable-include-path>"
