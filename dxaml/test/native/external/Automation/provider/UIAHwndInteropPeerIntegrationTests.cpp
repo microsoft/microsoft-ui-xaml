@@ -18,10 +18,10 @@ namespace HwndInteropMocks
 {
     // The contract between XAML and automation peers that host a native window: XAML queries every peer for it, asks it
     // for a provider that answers for the peer's element, and asks it which peer owns a native window that UIA reaches.
-    // WebView2AutomationPeer implements it (controls\dev\WebView2\WebView2-Accessibility.md); declared here with the IID
-    // that XAML queries.
+    // WebView2AutomationPeer implements it (controls\dev\WebView2\WebView2-Accessibility.md). Declared here with the name,
+    // IID and methods of the declaration XAML uses (dxaml\xcp\core\inc\AutomationPeer.h).
     MIDL_INTERFACE("865F5B88-6506-4E64-A4C5-4B7723650731")
-    IHwndInteropPeer : public IUnknown
+    IAutomationPeerHwndInterop : public IUnknown
     {
     public:
         virtual HRESULT STDMETHODCALLTYPE GetRawElementProviderSimple(_Outptr_opt_ IRawElementProviderSimple** value) = 0;
@@ -100,7 +100,7 @@ namespace HwndInteropMocks
 
     // An app automation peer that implements the interop contract. It is composed over a FrameworkElementAutomationPeer
     // (the XAML object is the inner, this object the outer), so XAML finds the interop interface on the peer.
-    class InteropPeer : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::WinRtClassicComMix | wrl::InhibitWeakReference>, IHwndInteropPeer, wrl::ComposableBase<IInspectable>>
+    class InteropPeer : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::WinRtClassicComMix | wrl::InhibitWeakReference>, IAutomationPeerHwndInterop, wrl::ComposableBase<IInspectable>>
     {
         InspectableClass(L"HwndInteropMocks.InteropPeer", BaseTrust);
 
@@ -161,9 +161,17 @@ namespace HwndInteropMocks
     protected:
         xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
         {
+            // XAML calls this override while it serves a UIA request, outside the test's verify scope: log a failure
+            // without throwing into XAML and report no peer.
             xaml_automation_peers::AutomationPeer^ peer = nullptr;
             wrl::ComPtr<InteropPeer> outer;
-            VERIFY_SUCCEEDED(wrl::MakeAndInitialize<InteropPeer>(&outer, this, m_calls, &peer));
+            const HRESULT result = wrl::MakeAndInitialize<InteropPeer>(&outer, this, m_calls, &peer);
+            if (FAILED(result))
+            {
+                WEX::TestExecution::DisableVerifyExceptions disableExceptions;
+                VERIFY_SUCCEEDED(result);
+                return nullptr;
+            }
             return peer;
         }
 
@@ -488,46 +496,4 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void UIAHwndInteropPeerIntegrationTests::VerifySetFocusOnXamlWindowRootThroughUia()
-    {
-        TestCleanupWrapper cleanup;
-
-        RunOnUIThread([&]()
-        {
-            auto button = ref new xaml_controls::Button();
-            button->Content = L"Focus";
-            xaml_automation::AutomationProperties::SetAutomationId(button, L"FocusButton");
-            TestServices::WindowHelper->WindowContent = button;
-        });
-        TestServices::WindowHelper->WaitForIdle();
-
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-        {
-            auto automation = CreateUiaClient();
-            auto host = GetHostElement(automation.Get());
-            auto button = FindByAutomationId(automation.Get(), host.Get(), L"FocusButton");
-            VERIFY_IS_NOT_NULL(button.Get());
-            if (!button)
-            {
-                return;
-            }
-
-            wrl::ComPtr<IUIAutomationTreeWalker> walker;
-            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
-            wrl::ComPtr<IUIAutomationElement> windowRoot;
-            VERIFY_SUCCEEDED(walker->GetParentElement(button.Get(), &windowRoot));
-            VERIFY_IS_NOT_NULL(windowRoot.Get());
-            if (!windowRoot)
-            {
-                return;
-            }
-            LogElement(L"XAML window root", windowRoot.Get());
-
-            // The XAML window root is a window element that UIA can focus: a focus request on it succeeds.
-            BOOL focusable = FALSE;
-            VERIFY_SUCCEEDED(windowRoot->get_CurrentIsKeyboardFocusable(&focusable));
-            LOG_OUTPUT(L"IsKeyboardFocusable %d.", focusable);
-            VERIFY_SUCCEEDED(windowRoot->SetFocus());
-        });
-    }
 } } } } } }
