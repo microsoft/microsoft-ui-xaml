@@ -71,7 +71,7 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
 |---|---|
 | `Window.Close` is accepted (`Closed` isn't `Handled`) | Saves in `Shutdown`, before `DestroyWindow`, while AppWindow still has its presenter. |
 | `AppWindow.Destroying` | Fallback when the HWND is destroyed without `Window.Close`, for example by `DestroyWindow`. |
-| `WM_ENDSESSION` with `wParam` TRUE | Saves. A canceled session end doesn't save. This doesn't count as the close save. |
+| `WM_ENDSESSION` with `wParam` TRUE | Saves. A canceled session end doesn't save. This doesn't count as the close save, so a later close saves again. |
 | `WM_DESTROY` | Doesn't save. AppWindow has already cleared its presenter by then. |
 
 - WinUI saves at most once per close, even if `Shutdown` and `Destroying` both run.
@@ -85,7 +85,10 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
 |---|---|
 | Overlapped | The current HWND placement, captured through PlacementEx. |
 | FullScreen or CompactOverlay | The windowed placement underneath, from `AppWindow.GetCurrentPlacement()`. |
-| Other or none | Nothing. WinUI keeps the earlier record. |
+| Other | Nothing. WinUI keeps the earlier record. |
+
+- If AppWindow has already cleared its presenter at a save point, WinUI uses the presenter kind it saw
+  last. AppWindow still has its presenter when it raises `Destroying`, so this is only a safeguard.
 
 - WinUI saves FullScreen or CompactOverlay placement only if the window has usable normal bounds: after a
   successful restore, or once WinUI sees the window presented as Overlapped after `Window.Activate`.
