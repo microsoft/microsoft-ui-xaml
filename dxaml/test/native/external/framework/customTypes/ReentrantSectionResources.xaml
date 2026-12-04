@@ -5,7 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Tests.Native.External.Framework">
-    <Style x:Key="DetailItemsControlStyle" TargetType="ItemsControl">
+    <Style x:Key="Issue12780ItemsControlStyle" TargetType="ItemsControl">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ItemsControl">
@@ -16,19 +16,19 @@
     </Style>
     <DataTemplate x:Key="ItemTemplate">
         <ItemsControl x:Name="ExpectedItems"
-                      Style="{StaticResource DetailItemsControlStyle}"
-                      ItemTemplateSelector="{StaticResource LockupTemplateSelector}">
+                      Style="{StaticResource Issue12780ItemsControlStyle}"
+                      ItemTemplateSelector="{StaticResource SharedItemTemplateSelector}">
             <local:ReentrantLeafItem />
         </ItemsControl>
     </DataTemplate>
-    <DataTemplate x:Key="FixedDetailListSectionTemplate">
+    <DataTemplate x:Key="ExpectedContentTemplate">
         <ContentControl x:Name="ExpectedContent"
-                        ContentTemplateSelector="{StaticResource LockupTemplateSelector}">
+                        ContentTemplateSelector="{StaticResource SharedItemTemplateSelector}">
             <local:ReentrantContentItem />
         </ContentControl>
     </DataTemplate>
     <local:ReentrantResourceTemplateSelector x:Key="SectionTemplateSelector">
         <local:ReentrantTemplateEntry Type="local:ReentrantSectionItem"
-                                      ItemTemplate="{StaticResource FixedDetailListSectionTemplate}" />
+                                      ItemTemplate="{StaticResource ExpectedContentTemplate}" />
     </local:ReentrantResourceTemplateSelector>
 </ResourceDictionary>

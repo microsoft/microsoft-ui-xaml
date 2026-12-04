@@ -67,6 +67,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
         UIElement^ originalContent;
         ResourceDictionary^ selectorResources;
         ContentControl^ root;
+        Platform::String^ setupError;
 
         RunOnUIThread([&]
         {
@@ -103,8 +104,21 @@ namespace Microsoft { namespace UI { namespace Xaml {
             root->ContentTemplateSelector = safe_cast<DataTemplateSelector^>(
                 Application::Current->Resources->Lookup(L"SectionTemplateSelector"));
             TestServices::WindowHelper->WindowContent = root;
-            root->UpdateLayout();
+            try
+            {
+                root->UpdateLayout();
+            }
+            catch (Platform::Exception^ ex)
+            {
+                setupError = ex->Message;
+                // Remove the content so layout doesn't keep failing and block the test cleanup.
+                TestServices::WindowHelper->WindowContent = nullptr;
+            }
         });
+        if (setupError)
+        {
+            VERIFY_FAIL((L"Materializing the templates threw an exception: " + setupError)->Data());
+        }
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]
@@ -122,8 +136,8 @@ namespace Microsoft { namespace UI { namespace Xaml {
             VERIFY_IS_TRUE(selector == leafItem->SelectedBy, L"Both item types must use the same selector instance.");
             // Compare same-typed handles: C++/CX == compares raw interface pointers, which differ
             // between Object^ and DataTemplateSelector^ for a composed custom selector.
-            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(selectorResources->Lookup(L"LockupTemplateSelector")));
-            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"LockupTemplateSelector")));
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(selectorResources->Lookup(L"SharedItemTemplateSelector")));
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"SharedItemTemplateSelector")));
         });
     }
 

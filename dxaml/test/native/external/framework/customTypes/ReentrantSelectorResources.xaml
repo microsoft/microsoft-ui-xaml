@@ -5,7 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Tests.Native.External.Framework">
-    <local:ReentrantResourceTemplateSelector x:Key="LockupTemplateSelector">
+    <local:ReentrantResourceTemplateSelector x:Key="SharedItemTemplateSelector">
         <local:ReentrantTemplateEntry Type="local:ReentrantContentItem" ItemTemplate="{StaticResource ItemTemplate}" />
         <local:ReentrantTemplateEntry Type="local:ReentrantLeafItem" ItemTemplate="{StaticResource LeafTemplate}" />
     </local:ReentrantResourceTemplateSelector>
