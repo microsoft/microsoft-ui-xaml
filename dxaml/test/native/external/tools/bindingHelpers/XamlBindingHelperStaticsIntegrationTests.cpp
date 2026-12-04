@@ -413,6 +413,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // CValueBoxer::BoxValue, which has no byte overload, so the BOOLEAN overload is chosen (BYTE and BOOLEAN
             // are the same native type) and a byte is stored as a Boolean. Once a byte is boxed as a number, add a
             // check that SetPropertyFromByte(child, Grid::RowProperty, 2) makes Grid::GetRow(child) return 2.
+            // What is asserted is the type-independent part of the contract: the call stores a local value.
+            RunOnUIThread([&]()
+            {
+                auto target = ref new Border();
+                VERIFY_IS_TRUE(AreSameObject(DependencyProperty::UnsetValue, target->ReadLocalValue(FrameworkElement::TagProperty)), L"Precondition: Tag has no local value.");
+
+                XamlBindingHelper::SetPropertyFromByte(target, FrameworkElement::TagProperty, 7);
+                auto localValue = target->ReadLocalValue(FrameworkElement::TagProperty);
+                VERIFY_IS_NOT_NULL(localValue, L"SetPropertyFromByte must store a non-null local value.");
+                VERIFY_IS_FALSE(AreSameObject(DependencyProperty::UnsetValue, localValue), L"SetPropertyFromByte must store a local value.");
+            });
+
             DisableErrorReportingScopeGuard disableErrors;
             RunOnUIThread([&]()
             {
