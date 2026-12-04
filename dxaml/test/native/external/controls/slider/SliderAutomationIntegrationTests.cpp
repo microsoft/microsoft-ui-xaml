@@ -297,6 +297,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto valuePropertyChangedEvent = std::make_shared<Event>();
         wrl::ComPtr<AutomationClient::AutomationPropertyChangedHandler<1>> spAutomationPropertyChangedEventHandler;
 
+        // UIA keeps a registered handler attached until it is removed. If the test fails before the explicit removal at
+        // the end, remove it here, before TestCleanupWrapper and ShutdownXaml run. RemoveEventHandler is a no-op when the
+        // handler is not attached (the attach failed, or the explicit removal already ran).
+        auto removeHandler = wil::scope_exit([&]()
+        {
+            if (spAutomationPropertyChangedEventHandler)
+            {
+                try
+                {
+                    UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                    {
+                        spAutomationPropertyChangedEventHandler->RemoveEventHandler();
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Removing the UIA property-changed handler after a test failure failed.");
+                }
+            }
+        });
+
         // The seek slider's automation name is localized, so the test finds it by an AutomationId it assigns.
         Automation::AutomationClient::UIAElementInfo uiaInfo = {};
         uiaInfo.m_AutomationID = L"SeekBurstTestProgressSlider";
