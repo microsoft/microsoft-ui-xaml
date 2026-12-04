@@ -35,6 +35,11 @@ Window placement persistence
   - [4.16. Window.TryGetCascadedPlacementDetails](#416-windowtrygetcascadedplacementdetails)
   - [4.17. Window.SavePlacementDetails](#417-windowsaveplacementdetails)
 - [5. API details](#5-api-details)
+- [6. MVP cut](#6-mvp-cut)
+  - [6.1. MVP cut API surface](#61-mvp-cut-api-surface)
+  - [6.2. MVP cut behavior](#62-mvp-cut-behavior)
+  - [6.3. Differences from the full design](#63-differences-from-the-full-design)
+  - [6.4. Adding the rest of the design later](#64-adding-the-rest-of-the-design-later)
 - [Appendix](#appendix)
   - [Implementation and compatibility notes](#implementation-and-compatibility-notes)
   - [Unpackaged storage dependency](#unpackaged-storage-dependency)
@@ -1209,6 +1214,188 @@ namespace Microsoft.UI.Xaml
     };
 }
 ```
+
+## 6. MVP cut
+<!--
+This section will not be moved to public docs. It defines the first subset of this design
+to ship. Sections 1 through 5 remain the long-term design.
+-->
+
+The MVP cut is the first subset of this design to ship. It lets your app opt a window in to
+automatic placement persistence with `Window.PlacementId`. It adds no app-callable way to
+apply placement.
+
+Every API in the MVP cut is a subset of the API in section 5, with the same name, member
+names, and enum values. All MVP cut APIs are experimental. They move to
+`WindowsAppSDKContract 2.8` and `WinUIContract 12` when they are approved as stable.
+
+### 6.1. MVP cut API surface
+
+| API | Namespace | Purpose |
+| --- | --- | --- |
+| `Window.PlacementId` | `Microsoft.UI.Xaml` | Your app opts the window in. WinUI restores on first `Activate()` and saves when the window closes. |
+| `AppWindow.GetCurrentPlacement` | `Microsoft.UI.Windowing` | Returns the window's placement, including the windowed placement under FullScreen or CompactOverlay. |
+| `AppWindowPlacementDetails` | `Microsoft.UI.Windowing` | Read-only result of `GetCurrentPlacement`. |
+| `AppWindowPlacementState` | `Microsoft.UI.Windowing` | Windowed state, as defined in [4.8](#48-appwindowplacementstate). All six values ship. |
+
+```cs but actually midl3
+namespace Microsoft.UI.Windowing
+{
+    [experimental]
+    enum AppWindowPlacementState
+    {
+        Normal = 0,
+        Maximized = 1,
+        Minimized = 2,
+        Snapped = 3,
+        MinimizedFromMaximized = 4,
+        MinimizedFromSnapped = 5,
+    };
+
+    [experimental]
+    [threading(both)]
+    [marshaling_behavior(agile)]
+    runtimeclass AppWindowPlacementDetails
+    {
+        Windows.Graphics.RectInt32 NormalRect { get; };
+        Windows.Graphics.RectInt32 WorkArea { get; };
+        Int32 Dpi { get; };
+        AppWindowPlacementState State { get; };
+        Windows.Graphics.RectInt32 SnappedRect { get; };
+        String DeviceName { get; };
+    };
+
+    runtimeclass AppWindow
+    {
+        [experimental]
+        {
+            AppWindowPlacementDetails GetCurrentPlacement();
+        }
+    };
+}
+
+namespace Microsoft.UI.Xaml
+{
+    unsealed runtimeclass Window
+    {
+        [experimental]
+        {
+            String PlacementId;
+        }
+    };
+}
+```
+
+**`AppWindowPlacementDetails` in the MVP cut**
+
+- Your app cannot create an instance. Only `AppWindow.GetCurrentPlacement` returns one.
+- All properties are get-only. They have the meanings given in [4.4](#44-appwindowplacementdetails).
+- `SnappedRect` is set when `State` is `Snapped` or `MinimizedFromSnapped`. Otherwise all its
+  fields are zero.
+- The object is a detached snapshot. You can read it on any thread.
+
+**`AppWindow.GetCurrentPlacement` in the MVP cut**
+
+`GetCurrentPlacement` behaves as described in [4.1](#41-appwindowgetcurrentplacement), with
+these differences:
+
+| Presenter | Returned placement |
+| --- | --- |
+| Overlapped | The current state and normal restore bounds. |
+| FullScreen | The windowed state and bounds the window used before it entered full screen. |
+| CompactOverlay | The overlapped placement the window used before it entered CompactOverlay, not the overlay position or size. |
+
+- The result does not say whether the window is full screen or in CompactOverlay.
+  To find out, read `AppWindow.Presenter.Kind`.
+- If the window moves from CompactOverlay to FullScreen, or from FullScreen to
+  CompactOverlay, `GetCurrentPlacement` still returns the overlapped placement from before
+  the window first left `OverlappedPresenter`.
+- If the window has never used `OverlappedPresenter`, `GetCurrentPlacement` returns the
+  window's placement from when AppWindow first set the FullScreen or CompactOverlay presenter.
+- If AppWindow cannot obtain usable placement data, `GetCurrentPlacement` throws an exception.
+
+### 6.2. MVP cut behavior
+
+**Restore**
+
+WinUI restores the window's placement during the first call to `Window.Activate()`, before
+the window is shown, if all of these conditions are met:
+
+- `PlacementId` is not empty.
+- WinUI has a valid saved placement for that `PlacementId`.
+- The window's AppWindow uses `OverlappedPresenter`.
+
+When WinUI restores placement:
+
+| Saved `State` | Restored state |
+| --- | --- |
+| `Normal` | Normal, at `NormalRect`. |
+| `Maximized` | Maximized. `NormalRect` is the restore bounds. |
+| `Minimized` | Normal, at `NormalRect`. |
+| `Snapped` | Snapped, at `SnappedRect`. |
+| `MinimizedFromMaximized` | Maximized. |
+| `MinimizedFromSnapped` | Snapped, at `SnappedRect`. |
+
+- WinUI does not restore a window as minimized.
+- WinUI does not restore full screen. A window saved in FullScreen or CompactOverlay
+  restores to the windowed placement underneath.
+- WinUI does not cascade windows that share a `PlacementId`.
+- If your app sets FullScreen or CompactOverlay before the first `Activate()`, WinUI does
+  not restore placement over it.
+- If you change `PlacementId` after the first `Activate()`, WinUI saves to the new ID
+  later but does not restore again.
+
+**Save**
+
+WinUI saves the window's placement for its `PlacementId`:
+
+- Once, after the window's close is accepted. If your app cancels the close through
+  `Window.Closed`, WinUI does not save.
+- When Windows ends the user session. A canceled session end does not trigger a save.
+
+Saving requires all of these conditions:
+
+- `PlacementId` is not empty.
+- WinUI presented the window through `Window.Activate()`.
+- If the window is in FullScreen or CompactOverlay, WinUI has usable windowed bounds for it.
+  WinUI has them if it restored the window's placement, or if the window used
+  `OverlappedPresenter` after it was presented.
+
+For a window in FullScreen or CompactOverlay, WinUI saves the placement that
+`GetCurrentPlacement` returns. Saving is best effort. If a save fails, WinUI keeps the
+previous saved placement. If two windows share a `PlacementId`, the last successful save wins.
+
+### 6.3. Differences from the full design
+
+| Behavior | MVP cut | Full design |
+| --- | --- | --- |
+| Restore after `AppWindow.Show()` | WinUI restores on the first `Window.Activate()` even if your app already called `AppWindow.Show()`. | WinUI skips automatic placement ([4.12](#412-windowactivate)). |
+| Save after `AppWindow.Show()` only | WinUI does not save. Saving requires `Window.Activate()`. | WinUI saves ([4.11](#411-windowplacementid)). |
+| Full screen | Never restored. | Restored when `PlacementRestorationBehavior` allows it. |
+| Cascading | None. | Default in `RestoreAndSave`. |
+| Startup hints | WinUI ignores STARTUPINFO hints, such as a launch request to start maximized or minimized. | Applied with `PlacementReason.WindowOpenForAppLaunch`. |
+| Virtual desktop | Not captured or restored. | `VirtualDesktopId`. |
+| `AppInstance.Restart` | Does not save first. Call `Window.Close()` before `Restart`. | Same; see [3.5](#35-recreate-windows-after-an-app-or-system-restart). |
+
+Known limitation: when a window is minimized from a snapped state, Windows does not always
+report the snapped bounds. If WinUI cannot read usable snapped bounds, it keeps the previous
+saved placement.
+
+### 6.4. Adding the rest of the design later
+
+Each later addition is additive to the ABI. None changes behavior for apps that use only
+the MVP cut, except automatic cascading.
+
+| Later addition | Effect on MVP cut apps |
+| --- | --- |
+| `AppWindowPlacementDetails` constructor and property setters | None. A new interface adds the constructor and `{ set; }`. |
+| `IsFullScreen`, `VirtualDesktopId` | None. WinUI needs a new saved-data version to store `IsFullScreen`. |
+| `TryGetDisplayArea`, `MoveToDisplayArea`, `TryCreateCascadedFrom` | None. |
+| `ApplyPlacement`, `PlacementReason`, `PlacementRestorationBehavior` | None, if WinUI's automatic restore keeps the MVP cut rules. The default `PlacementRestorationBehavior` (`AllowShowMaximized`, `AllowShowSnapped`) matches the MVP cut. |
+| `Window.Activate(PlacementReason)` | None. Parameterless `Activate()` means `WindowOpen`. |
+| `Window.PlacementMode`, `WindowPlacementMode` | None, if the default is `RestoreAndSave`. |
+| `TryLoadPlacementDetails`, `SavePlacementDetails`, `TryGetCascadedPlacementDetails` | None. They read the saved data that the MVP cut writes. |
+| Automatic cascading in `RestoreAndSave` | Changes behavior. Windows that share a `PlacementId` start to cascade. |
 
 ## Appendix
 
