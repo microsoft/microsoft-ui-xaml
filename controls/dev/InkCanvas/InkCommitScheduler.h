@@ -111,15 +111,23 @@ private:
     enum class Phase
     {
         Idle,
-        // Waiting for XAML to commit a frame (Rendered) or to tick without submitting one.
-        WaitingForXamlFrame,
+        // Waiting for XAML's next frame (Rendered) or for a tick that submits none. WaitingForRendering: no tick
+        // observed yet in this wait. WaitingForRendered: a tick's Rendering was observed (m_requestsAtRendering
+        // holds the requests it covers) and its Rendered has not been raised yet.
+        WaitingForRendering,
+        WaitingForRendered,
         // PrivateDevice only: XAML has committed, waiting for the lifted compositor to complete a commit.
         WaitingForCompositorCommit,
     };
 
+    bool IsWaitingForXamlFrame() const noexcept
+    {
+        return m_phase == Phase::WaitingForRendering || m_phase == Phase::WaitingForRendered;
+    }
+
     void PostToUiThread() noexcept;
     void ProcessRequests() noexcept;
-    void Arm() noexcept;
+    void WaitForXamlFrame() noexcept;
     void HookFrameEvents() noexcept;
     void UnhookFrameEvents() noexcept;
     void OnRendering() noexcept;
@@ -128,9 +136,10 @@ private:
     void OnCompositorCommitCompleted(uint64_t generation, uint64_t coveredRequests) noexcept;
     void CommitNow() noexcept;
     void FinishWait() noexcept;
-    // False if no timer could be armed; the wait was then ended with an immediate commit.
-    bool RestartWatchdog() noexcept;
-    void StopWatchdog() noexcept;
+    // (Re)starts the watchdog timer that bounds the current frame wait. False if no timer could be armed; the wait
+    // was then ended with an immediate commit.
+    bool ResetFrameObserver() noexcept;
+    void StopFrameObserver() noexcept;
     void OnWatchdog() noexcept;
     void CommitDirectly() noexcept;
 
@@ -141,17 +150,16 @@ private:
     // Any thread.
     std::atomic<uint64_t> m_dryRequests{ 0 };
     std::atomic<bool> m_structuralRequested{ false };
-    std::atomic<bool> m_postQueued{ false };
+    // Set once by Close and never cleared. Phase is Idle from then on.
     std::atomic<bool> m_closed{ false };
 
     // UI thread only.
     Phase m_phase{ Phase::Idle };
     // Dry requests known to be visible (committed by XAML's frame or by this scheduler).
     uint64_t m_completedDryRequests{ 0 };
-    // Dry requests that had been made when the current tick's Rendering was raised. EndDry edits the device
-    // while the UI thread is blocked, so every request counted here was applied before that tick's commit.
+    // WaitingForRendered: dry requests that had been made when that tick's Rendering was raised. EndDry edits the
+    // device while the UI thread is blocked, so every request counted here was applied before that tick's commit.
     uint64_t m_requestsAtRendering{ 0 };
-    bool m_renderingWithoutRendered{ false };
     uint32_t m_restarts{ 0 };
     // Identifies the current WaitingForCompositorCommit wait, so a stale RequestCommitAsync completion is ignored.
     uint64_t m_waitGeneration{ 0 };

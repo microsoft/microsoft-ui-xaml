@@ -100,24 +100,19 @@ void InkCommitScheduler::RequestStructuralCommit() noexcept
     }
 }
 
-// Any thread. Coalesces: one queued ProcessRequests picks up every request made before it runs.
+// Any thread. Each request posts its own work item; ProcessRequests is a no-op unless the scheduler is Idle with
+// work pending, so the extra items cost nothing. Not coalescing means a request is never left behind an item the
+// shutting-down dispatcher drops: every request is either queued or committed directly.
 void InkCommitScheduler::PostToUiThread() noexcept
 {
-    if (m_postQueued.exchange(true))
-    {
-        return;
-    }
-
     // TryEnqueue returns false (it does not throw) once the dispatcher is shutting down.
     const bool queued = m_uiDispatcher.TryEnqueue([self = shared_from_this()]()
         {
-            self->m_postQueued.store(false);
             self->ProcessRequests();
         });
     if (!queued)
     {
         // The UI thread is shutting down: there is no XAML frame left to synchronize with.
-        m_postQueued.store(false);
         CommitDirectly();
     }
 }
@@ -127,6 +122,7 @@ void InkCommitScheduler::ProcessRequests() noexcept
 {
     if (m_closed.load())
     {
+        MUX_ASSERT(m_phase == Phase::Idle);
         CommitDirectly();
         return;
     }
@@ -145,7 +141,7 @@ void InkCommitScheduler::ProcessRequests() noexcept
     {
         // XamlDevice structural changes are committed by XAML's own frame (or by an idle tick below), so they
         // go through the same frame watch as dry requests and never commit XAML's device ahead of XAML.
-        Arm();
+        WaitForXamlFrame();
     }
     else if (structuralPending)
     {
@@ -154,14 +150,13 @@ void InkCommitScheduler::ProcessRequests() noexcept
 }
 
 // UI thread. Starts waiting for XAML's next frame.
-void InkCommitScheduler::Arm() noexcept
+void InkCommitScheduler::WaitForXamlFrame() noexcept
 {
-    m_phase = Phase::WaitingForXamlFrame;
-    m_renderingWithoutRendered = false;
+    m_phase = Phase::WaitingForRendering;
     HookFrameEvents();
-    if (m_phase == Phase::WaitingForXamlFrame)
+    if (IsWaitingForXamlFrame())
     {
-        RestartWatchdog();
+        ResetFrameObserver();
     }
 }
 
@@ -229,35 +224,37 @@ void InkCommitScheduler::UnhookFrameEvents() noexcept
 // UI thread, start of every XAML tick (raised whether or not the tick submits a frame).
 void InkCommitScheduler::OnRendering() noexcept
 {
-    if (m_phase != Phase::WaitingForXamlFrame)
+    if (!IsWaitingForXamlFrame())
     {
         return;
     }
 
-    if (m_renderingWithoutRendered)
+    if (m_phase == Phase::WaitingForRendered)
     {
         // The previous tick raised Rendering but never Rendered: XAML had nothing to submit, so no XAML frame
         // will carry the requests counted at that tick.
         OnXamlFrameDone(m_requestsAtRendering, false /* xamlCommitted */);
     }
 
-    if (m_phase == Phase::WaitingForXamlFrame)
+    // OnXamlFrameDone may have ended the wait, moved on to WaitingForCompositorCommit, or kept waiting (in either
+    // sub-state) for a request that arrived after that tick began.
+    if (IsWaitingForXamlFrame())
     {
         m_requestsAtRendering = m_dryRequests.load();
-        m_renderingWithoutRendered = true;
+        m_phase = Phase::WaitingForRendered;
     }
 }
 
 // UI thread. Rendered is raised only for a tick that submitted a frame, after XAML committed its device.
 void InkCommitScheduler::OnRendered() noexcept
 {
-    if (m_phase != Phase::WaitingForXamlFrame || !m_renderingWithoutRendered)
+    if (m_phase != Phase::WaitingForRendered)
     {
         // Subscribed mid-tick: the Rendering for this frame was not observed, so it is unknown which requests
         // it carried. The next tick decides.
         return;
     }
-    m_renderingWithoutRendered = false;
+    m_phase = Phase::WaitingForRendering;
     OnXamlFrameDone(m_requestsAtRendering, true /* xamlCommitted */);
 }
 
@@ -280,7 +277,7 @@ void InkCommitScheduler::OnXamlFrameDone(uint64_t coveredRequests, bool xamlComm
         if (m_dryRequests.load() > m_completedDryRequests)
         {
             // A request arrived after that tick started; wait for the next frame.
-            RestartWatchdog();
+            ResetFrameObserver();
         }
         else
         {
@@ -295,7 +292,7 @@ void InkCommitScheduler::OnXamlFrameDone(uint64_t coveredRequests, bool xamlComm
     m_phase = Phase::WaitingForCompositorCommit;
     // A completion that arrives after this wait has ended (watchdog, Close) must not act on a later wait.
     const uint64_t generation = ++m_waitGeneration;
-    if (!RestartWatchdog())
+    if (!ResetFrameObserver())
     {
         return;
     }
@@ -345,7 +342,7 @@ void InkCommitScheduler::OnCompositorCommitCompleted(uint64_t generation, uint64
         // A newer stroke was dried after the frame we waited for began, so its dry content may not be on screen
         // yet, and committing now would also commit its wet-stroke removal. Wait for the next frame instead.
         ++m_restarts;
-        Arm();
+        WaitForXamlFrame();
         return;
     }
 
@@ -368,7 +365,7 @@ void InkCommitScheduler::CommitNow() noexcept
 void InkCommitScheduler::FinishWait() noexcept
 {
     UnhookFrameEvents();
-    StopWatchdog();
+    StopFrameObserver();
     m_phase = Phase::Idle;
     m_restarts = 0;
 
@@ -378,7 +375,7 @@ void InkCommitScheduler::FinishWait() noexcept
     }
 }
 
-bool InkCommitScheduler::RestartWatchdog() noexcept
+bool InkCommitScheduler::ResetFrameObserver() noexcept
 {
     try
     {
@@ -411,7 +408,7 @@ bool InkCommitScheduler::RestartWatchdog() noexcept
     }
 }
 
-void InkCommitScheduler::StopWatchdog() noexcept
+void InkCommitScheduler::StopFrameObserver() noexcept
 {
     if (m_watchdog)
     {
@@ -463,7 +460,7 @@ void InkCommitScheduler::Close() noexcept
     if (onUiThread)
     {
         UnhookFrameEvents();
-        StopWatchdog();
+        StopFrameObserver();
         m_watchdog = nullptr;
     }
 
