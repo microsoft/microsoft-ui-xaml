@@ -44,7 +44,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
         }
 
         #region 0. Page load

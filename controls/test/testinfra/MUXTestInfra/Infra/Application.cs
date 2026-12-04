@@ -54,6 +54,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
         private readonly UICondition _windowCondition = null;
         private readonly UICondition _appFrameWindowCondition = null;
 
+        internal static readonly TimeSpan AppWatcherTimeout = TimeSpan.FromMinutes(15);
+
         private AutoResetEvent _processExitedEvent;
         private AutoResetEvent _appWatcherThreadStarted;
 
@@ -250,7 +252,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             try
             {
                 app._appWatcherThreadStarted.Set();
-                bool waitForExitResult = process.WaitForExit(15 * 60 * 1000);
+                bool waitForExitResult = process.WaitForExit((int)AppWatcherTimeout.TotalMilliseconds);
                 if (!waitForExitResult)
                 {
                     throw new Exception("AppWatcherThread: Test app process ran for an unexpectedly long time.");
