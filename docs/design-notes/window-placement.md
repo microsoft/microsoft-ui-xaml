@@ -189,6 +189,13 @@ WinUI's `external\inc\PlacementEx\PlacementEx.h`. As a result:
 - `AppWindow.GetCurrentPlacement` can report `Minimized` with an all-zero `SnappedRect`.
 - A `PlacementId` window that is snapped, minimized, and then closed can reopen at `NormalRect`, not
   snapped. See scenario `restore-minimized-snapped`.
+- Restoring a window that was minimized from maximized does reopen it maximized. Windows keeps
+  `WPF_RESTORETOMAXIMIZED` while the window is minimized.
+
+Confirmed on a VM running Windows build 26734. While the snapped window was minimized,
+`IsWindowArranged` returned false, and `GetWindowPlacement` reported `showCmd` 2 (`SW_SHOWMINIMIZED`)
+and `flags` 0. The window reopened normal at `NormalRect`. In the control case, a window that was
+maximized, minimized, and then closed reopened maximized.
 
 We still need a reliable way to capture this state.
 

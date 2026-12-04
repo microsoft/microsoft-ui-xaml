@@ -441,7 +441,8 @@ WinUI restores each saved state as follows:
 | `MinimizedFromSnapped` | Snapped, at `SnappedRect`. |
 
 - WinUI saves `MinimizedFromSnapped` on a best-effort basis. If your app's window is snapped,
-  minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. See
+  minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. A window
+  that was maximized, minimized, and then closed does reopen maximized. See
   [Known limitations and work items](#known-limitations-and-work-items).
 - WinUI does not restore a window as minimized.
 - WinUI does not restore full screen or compact overlay. A window saved while full screen
