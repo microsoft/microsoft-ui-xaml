@@ -96,7 +96,6 @@ target_link_libraries(GenXbf PRIVATE
 )
 
 target_link_options(GenXbf PRIVATE
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/VERSION:10.0>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/INCREMENTAL:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NATVIS:${WINUI_WilRoot}/natvis/wil.natvis>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/SECTION:.idata,R>"
@@ -109,6 +108,7 @@ target_link_options(GenXbf PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NXCOMPAT>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/guard:cf>"
 )
+winui_set_dxaml_dll_link_metadata(GenXbf)
 
 set_target_properties(GenXbf PROPERTIES
     ARCHIVE_OUTPUT_NAME GenXbf

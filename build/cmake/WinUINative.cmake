@@ -153,6 +153,19 @@ function(winui_configure_native_target target)
     _winui_configure_core_target("${target}")
 endfunction()
 
+function(winui_set_dxaml_dll_link_metadata target)
+    # Match the PE versions from ModuleLink.props and its linker defaults.
+    set_property(TARGET "${target}" PROPERTY VERSION 10.0)
+    set(_subsystem_version 6.00)
+    if(WINUI_NATIVE_ARCH STREQUAL "arm64")
+        set(_subsystem_version 6.02)
+    endif()
+    target_link_options("${target}" PRIVATE
+        "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/OSVERSION:10.0>"
+        "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/SUBSYSTEM:WINDOWS,${_subsystem_version}>"
+    )
+endfunction()
+
 function(winui_configure_controls_target target)
     if(NOT TARGET "${target}")
         message(FATAL_ERROR "Unknown Controls target: ${target}")

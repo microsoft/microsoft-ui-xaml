@@ -145,7 +145,6 @@ function(winui_configure_resource_only_dll target)
     )
     target_link_options("${target}" PRIVATE
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/ERRORREPORT:QUEUE>"
-        "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/VERSION:10.0>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/INCREMENTAL:NO>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NOENTRY>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
@@ -154,8 +153,10 @@ function(winui_configure_resource_only_dll target)
         "$<$<LINK_LANG_AND_ID:CXX,MSVC>:/GUARD:CF>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/Brepro>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/SECTION:.idata,R>"
+        "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/STACK:0x40000,0x1000>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NATVIS:${WINUI_WilRoot}/natvis/wil.natvis>"
     )
+    winui_set_dxaml_dll_link_metadata("${target}")
     set_target_properties("${target}" PROPERTIES
         LINKER_LANGUAGE CXX
         LINK_LIBRARIES_STRATEGY REORDER_MINIMALLY
