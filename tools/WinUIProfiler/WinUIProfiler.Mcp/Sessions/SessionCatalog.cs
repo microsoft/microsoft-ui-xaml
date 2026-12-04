@@ -308,6 +308,7 @@ internal static class SessionCatalog
         Analysis("launchFrames", contents.LaunchFrames > 0, "launch", ["frames"],
             contents.ViewError ?? LaunchTools.NoLaunch(info, contents.Ticks)),
         Analysis("objects", info.UIElements + info.Visuals > 0, "objects", ["types", "list", "history"], ObjectTools.NoObjects),
+        Analysis("gpu", info.Visuals > 0, "gpu", GpuTools.Views, GpuTools.NoBindings),
     ];
 
     /// <summary>What a reader of a session's results should know: what's missing from it, and why.</summary>

@@ -1066,8 +1066,7 @@ bool TableViewRow::EnsureOwningTableViewInternal(winrt::TableView const& owner, 
         {
             if (auto host = m_cellsHost.get())
             {
-                ResetCellAutomationNames();
-                host.Children().Clear();
+                ReleaseCellElements(host);
             }
             if (peerImpl)
             {
@@ -1117,8 +1116,7 @@ void TableViewRow::RefreshColumnsSubscriptionInternal()
 
     if (auto host = m_cellsHost.get())
     {
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         InvalidateCellsCurrent();
     }
 
@@ -1824,8 +1822,7 @@ void TableViewRow::RefreshCells()
 {
     if (auto host = m_cellsHost.get())
     {
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         InvalidateCellsCurrent();
     }
 
@@ -2030,8 +2027,7 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
     };
     if (!columns)
     {
-        ResetCellAutomationNames();
-        host.Children().Clear();
+        ReleaseCellElements(host);
         return false;
     }
 
@@ -2146,8 +2142,7 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
     // Column adds/removes/reorders or template changes rebuild cells; width-only changes are picked
     // up automatically by the cell panel's arrange (it reads each column's resolved ActualWidth), so
     // no cell rebuild is needed for those.
-    ResetCellAutomationNames();
-    host.Children().Clear();
+    ReleaseCellElements(host);
     m_cellVisualGeometry.reset();
 
     int32_t visibleColumnIndex = 0;
@@ -2293,6 +2288,40 @@ void TableViewRow::ClearOwnedCellToolTips(const winrt::Panel& host)
             TableViewDetails::ClearOwnedToolTip(cellWrapper);
         }
     }
+}
+
+void TableViewRow::ReleaseCellElements(const winrt::Panel& host)
+{
+    ResetCellAutomationNames();
+    ClearOwnedCellToolTips(host);
+
+    // Removed bindings must detach before the visual leaves the tree. ItemsRepeater keeps the source
+    // items alive, so a detached binding can otherwise remain subscribed and keep its cell, text,
+    // and DirectWrite layout alive through the item's PropertyChanged event.
+    auto const children = host.Children();
+    for (uint32_t i = 0; i < children.Size(); ++i)
+    {
+        if (auto const cell = children.GetAt(i).try_as<winrt::Grid>())
+        {
+            if (cell.GetBindingExpression(TableViewDetails::EnsureCellToolTipValueProperty()))
+            {
+                cell.ClearValue(TableViewDetails::EnsureCellToolTipValueProperty());
+            }
+
+            if (auto const text = TableViewCell::Child(cell).try_as<winrt::TextBlock>())
+            {
+                ClearLocalValueIfSet(text, winrt::TextBlock::TextProperty());
+            }
+            else if (auto const presenter = TableViewCell::Child(cell).try_as<winrt::ContentPresenter>())
+            {
+                ClearLocalValueIfSet(presenter, winrt::ContentPresenter::ContentProperty());
+            }
+
+            cell.DataContext(nullptr);
+        }
+    }
+
+    children.Clear();
 }
 
 // Installs a generated display element as a cell's content, including the ContentPresenter wiring a

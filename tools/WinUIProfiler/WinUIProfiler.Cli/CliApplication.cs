@@ -42,6 +42,11 @@ internal static partial class CliApplication
           WinUIProfiler.Cli cpu <session.sqlite> [--thread <tid>] [--top <count>] [--json]
           WinUIProfiler.Cli composition <session.sqlite> [--view winui|native] [--resource <native-resource-id>]
                                                          [--offset <count>] [--count <count>] [--json]
+          WinUIProfiler.Cli gpu <session.sqlite> [--view ElementTextures|ElementSurfaces|TextureElements]
+                                                 [--element <address>] [--object <id>] [--surface <address>]
+                                                 [--texture <address>] [--texture-object <id>]
+                                                 [--offset <count>] [--count <count>] [--json]
+          WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.
@@ -77,6 +82,14 @@ internal static partial class CliApplication
           composition  Shows native resource/proxy generations and matching observed releases, or WinUI creation
                      counters with inferred sequence associations (the default winui view). --resource filters by
                      NativeResourceId, not a COM or XAML ID. --count defaults to 1000; 0 reads all.
+          gpu        Links UI elements to the GPU resources they showed: the rows of the session file's view of the
+                     same name. ElementTextures (the default): element, peer, composition node, visual, surface,
+                     texture and allocation. ElementSurfaces: the visuals' surface bindings alone. TextureElements:
+                     one row per texture with the elements that share it. --element and --surface take an address,
+                     --object an object ID from 'objects', --texture an address and --texture-object a texture's
+                     TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
+          latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
+                     CPU Precise is public; CPA requires the internal module. See latency --help.
 
           WinUIProfiler.Cli events <session.sqlite> (--frame <id> | --region <id> | --row <start-seq> --thread <id> |
                                                    --thread <id> --first-seq <seq> --last-seq <seq>)
@@ -140,6 +153,11 @@ internal static partial class CliApplication
             return SnapshotCommands.RunAsync(args, output, error, cancellationToken).GetAwaiter().GetResult();
         }
 
+        if (args.Length > 0 && args[0] == "latency")
+        {
+            return LatencyCommandAsync(args, output, error, cancellationToken).GetAwaiter().GetResult();
+        }
+
         if (args.Length > 0 && args[0] is "events" or "info")
         {
             return QueryCommands(args, output, error, cancellationToken);
@@ -148,6 +166,11 @@ internal static partial class CliApplication
         if (args.Length > 0 && args[0] == "composition")
         {
             return Composition(args, output, error, cancellationToken);
+        }
+
+        if (args.Length > 0 && args[0] == "gpu")
+        {
+            return Gpu(args, output, error, cancellationToken);
         }
 
         if (args is ["processes" or "summary" or "dump" or "record" or "launch" or "objects" or "timeline" or "frames" or "interesting", "--help"])
@@ -676,23 +699,33 @@ internal static partial class CliApplication
             return 3;
         }
 
+        var sampling = CpuProfileReader.ReadSampling(writer.Path);
+        if (!options.Json)
+        {
+            output.WriteLine($"Read {events} events of process {options.ProcessId}" +
+                (launcherEvents == 0 ? "" : $" and {launcherEvents} of its launcher") + " from the trace.");
+            WriteSessionInfo(SessionFile.ReadInfo(writer.Path), output);
+            WriteCpuSampling(sampling, output);
+            output.WriteLine($"Session file: {writer.Path} ({writer.Status.FileBytes / 1024.0 / 1024:F1} MB)");
+        }
+        SymbolizeResult? symbolization = null;
+        if (options.SymbolPath is { } symbolPath && sampling is { Samples: > 0 })
+        {
+            symbolization = SessionSymbolizer.Symbolize(writer.Path, symbolPath, options.Force,
+                options.Json ? null : output.WriteLine, warning => error.WriteLine($"Warning: {warning}"),
+                cancellationToken: cancellationToken);
+        }
         if (options.Json)
         {
-            WriteJson(new { Path = writer.Path, Events = events, LauncherEvents = launcherEvents, Session = SessionFile.ReadInfo(writer.Path) }, output);
+            WriteJson(new
+            {
+                Path = writer.Path, Events = events, LauncherEvents = launcherEvents,
+                Session = SessionFile.ReadInfo(writer.Path), Symbolization = symbolization
+            }, output);
             return 0;
         }
 
-        output.WriteLine($"Read {events} events of process {options.ProcessId}" +
-            (launcherEvents == 0 ? "" : $" and {launcherEvents} of its launcher") + " from the trace.");
-        WriteSessionInfo(SessionFile.ReadInfo(writer.Path), output);
-        var sampling = CpuProfileReader.ReadSampling(writer.Path);
-        WriteCpuSampling(sampling, output);
-        output.WriteLine($"Session file: {writer.Path} ({writer.Status.FileBytes / 1024.0 / 1024:F1} MB)");
-        if (options.SymbolPath is { } symbolPath && sampling is { Samples: > 0 })
-        {
-            WriteSymbolized(SessionSymbolizer.Symbolize(writer.Path, symbolPath, options.Force, output.WriteLine,
-                warning => error.WriteLine($"Warning: {warning}"), cancellationToken: cancellationToken), output);
-        }
+        if (symbolization is not null) WriteSymbolized(symbolization, output);
 
         return 0;
     }

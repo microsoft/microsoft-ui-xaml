@@ -211,6 +211,7 @@ private:
     // Returns true when the rebuild reached the row-chrome refresh (grid lines and row background).
     bool RebuildCells(bool updateExistingCellPeerItems = true);
     bool RebuildCellsCore(bool updateExistingCellPeerItems);
+    void ReleaseCellElements(const winrt::Panel& host);
     void ClearOwnedCellToolTips(const winrt::Panel& host);
 
     // Coalesces a burst of Columns-collection changes into a single cell rebuild on the next

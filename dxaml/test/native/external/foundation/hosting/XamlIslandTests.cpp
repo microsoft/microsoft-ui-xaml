@@ -4086,6 +4086,89 @@ void XamlIslandTests::ValidateDispatcherShutdownModeInDesktopApp()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::ValidateExitClosesAllWindowsInDesktopApp()
+{
+    constexpr int windowCount = 3;
+    std::array<HWND, windowCount> hwnds {};
+    int windowsVisibleBeforeExit = 0;
+    int closedEventCount = 0;
+    int closedEventCountAfterExit = -1;
+    int windowsAliveAfterExit = -1;
+    bool exitQueued = false;
+
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^) {
+                ref new Application();
+
+                auto windows = std::make_shared<std::vector<Window^>>();
+                for (int i = 0; i < windowCount; i++)
+                {
+                    Window^ window = ref new Window();
+                    window->Closed += ref new TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                        [&](Platform::Object^, WindowEventArgs^) { closedEventCount++; });
+                    window->Activate();
+
+                    HWND hwnd {};
+                    if (SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+                        ABI::Microsoft::UI::WindowId { window->AppWindow->Id.Value }, &hwnd)))
+                    {
+                        hwnds[i] = hwnd;
+                    }
+                    windows->push_back(window);
+                }
+
+                // Call Exit later from the message loop, the way an app does from a button click.
+                exitQueued = DispatcherQueue::GetForCurrentThread()->TryEnqueue(ref new DispatcherQueueHandler([&, windows]
+                {
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd) && ::IsWindowVisible(hwnd))
+                        {
+                            windowsVisibleBeforeExit++;
+                        }
+                    }
+
+                    Application::Current->Exit();
+
+                    closedEventCountAfterExit = closedEventCount;
+                    windowsAliveAfterExit = 0;
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd))
+                        {
+                            windowsAliveAfterExit++;
+                        }
+                    }
+
+                    // If Exit left a window open, close it so the message loop ends and the test reports
+                    // a failure instead of hanging. This is a no-op for windows that are already closed.
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }));
+                if (!exitQueued)
+                {
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }
+            }));
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_TRUE(exitQueued);
+    LOG_OUTPUT(L"Windows visible before Exit: %d, Closed events during Exit: %d, HWNDs alive after Exit: %d",
+        windowsVisibleBeforeExit, closedEventCountAfterExit, windowsAliveAfterExit);
+    VERIFY_ARE_EQUAL(windowCount, windowsVisibleBeforeExit);
+    VERIFY_ARE_EQUAL(windowCount, closedEventCountAfterExit);
+    VERIFY_ARE_EQUAL(0, windowsAliveAfterExit);
+}
+
 struct ApplicationBehaviorState
 {
     Application^ application = nullptr;
@@ -4285,6 +4368,65 @@ void XamlIslandTests::ApplicationBehaviorAtCoreShutdown()
         CloseObject(windowsXamlManager);
     });
     WaitForSingleObjectWithTimeout(uiThread);
+}
+
+// Application.FocusVisualKind is one value per process, but each UI thread's Xaml core keeps its own copy, which backs
+// the IsApplicationFocusVisualKindReveal theme resource.
+void XamlIslandTests::FocusVisualKindUpdatesEachUIThreadCore()
+{
+    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+
+    auto isRevealResourceSet = []()
+    {
+        auto button = safe_cast<Button^>(XamlReader::Load(
+            L"<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"UseSystemFocusVisuals='{ThemeResource IsApplicationFocusVisualKindReveal}'/>"));
+        return button->UseSystemFocusVisuals;
+    };
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+    auto ih2 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"The other UI thread's core must pick up the value without setting it.");
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A set from a thread without a Xaml core must reach every UI thread's core.");
+    Application::Current->FocusVisualKind = FocusVisualKind::HighVisibility;
+    LowBudgetWaitForIdle(ih1);
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A core created after the value was set must start from it.");
+    Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+    auto ih3 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih3, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    ih1 = nullptr;
+    ih2 = nullptr;
+    ih3 = nullptr;
+
+    ::RoUninitialize();
 }
 
 void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()
