@@ -459,8 +459,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                                 continue;
                             }
                             writes++;
-                            object afterSet = property.GetValue(target.Instance);
-                            result.Check(AreSameValue(afterSet, value), $"{key}: setting the current value {Describe(value)} changed it to {Describe(afterSet)}");
+                            if (TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterSet))
+                            {
+                                result.Check(AreSameValue(afterSet, value), $"{key}: setting the current value {Describe(value)} changed it to {Describe(afterSet)}");
+                            }
 
                             ApiSurfaceAllowList.KnownPropertyStoreSplits.TryGetValue(key, out KnownPropertyStoreSplit sampleSplit);
                             object sample = dp != null ? DistinctSample(property.PropertyType, value, includeNumericAndString: false) : null;
@@ -472,30 +474,34 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                             if (sample != null && result.Invoke(key, SweepOperation.SetSample, () => property.SetValue(target.Instance, sample)))
                             {
                                 samples++;
-                                object afterSample = property.GetValue(target.Instance);
-                                object storedSample = ((DependencyObject)target.Instance).GetValue(dp);
-                                if (ApiSurfaceAllowList.KnownSampleOutcomes.TryGetValue(key, out KnownSampleOutcome outcome))
+                                bool readSample = TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterSample);
+                                bool readStoredSample = TryReadAfterWrite(result, key, SweepOperation.GetValueAfterWrite, () => ((DependencyObject)target.Instance).GetValue(dp), out object storedSample);
+                                // A failed read-back is already recorded; skip the value checks but still restore below.
+                                if (readSample && readStoredSample)
                                 {
-                                    // Asserts both the getter and GetValue against the recorded outcome.
-                                    VerifyKnownSampleOutcome(key, property.PropertyType, outcome, sample, afterSample, storedSample, result);
+                                    if (ApiSurfaceAllowList.KnownSampleOutcomes.TryGetValue(key, out KnownSampleOutcome outcome))
+                                    {
+                                        // Asserts both the getter and GetValue against the recorded outcome.
+                                        VerifyKnownSampleOutcome(key, property.PropertyType, outcome, sample, afterSample, storedSample, result);
+                                    }
+                                    else if (sampleSplit != null)
+                                    {
+                                        result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
+                                        // The setter writes only the private field, so the DependencyProperty store keeps its prior value.
+                                        result.Check(AreSameValue(storedSample, storedBefore),
+                                            AreSameValue(storedSample, sample)
+                                                ? $"{key} [{sampleSplit.ConcernId}]: known defect no longer reproduces (the setter now updates GetValue) - remove the KnownPropertyStoreSplits entry"
+                                                : $"{key} [{sampleSplit.ConcernId}]: known defect expected GetValue to keep {Describe(storedBefore)} after setting {Describe(sample)}, read {Describe(storedSample)}");
+                                    }
+                                    else
+                                    {
+                                        result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
+                                        result.Check(AreSameValue(storedSample, sample), $"{key}: set {Describe(sample)} but GetValue read {Describe(storedSample)}");
+                                    }
                                 }
-                                else if (sampleSplit != null)
+                                if (result.Invoke(key, SweepOperation.Restore, () => property.SetValue(target.Instance, value))
+                                    && TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterRestore))
                                 {
-                                    result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
-                                    // The setter writes only the private field, so the DependencyProperty store keeps its prior value.
-                                    result.Check(AreSameValue(storedSample, storedBefore),
-                                        AreSameValue(storedSample, sample)
-                                            ? $"{key} [{sampleSplit.ConcernId}]: known defect no longer reproduces (the setter now updates GetValue) - remove the KnownPropertyStoreSplits entry"
-                                            : $"{key} [{sampleSplit.ConcernId}]: known defect expected GetValue to keep {Describe(storedBefore)} after setting {Describe(sample)}, read {Describe(storedSample)}");
-                                }
-                                else
-                                {
-                                    result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
-                                    result.Check(AreSameValue(storedSample, sample), $"{key}: set {Describe(sample)} but GetValue read {Describe(storedSample)}");
-                                }
-                                if (result.Invoke(key, SweepOperation.Restore, () => property.SetValue(target.Instance, value)))
-                                {
-                                    object afterRestore = property.GetValue(target.Instance);
                                     result.Check(AreSameValue(afterRestore, value), $"{key}: restoring {Describe(value)} read {Describe(afterRestore)}");
                                 }
                             }
@@ -991,24 +997,40 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             {
                 return;
             }
-            object afterSet = get();
-            result.Check(AreSameValue(afterSet, original), $"{attached.Key}: setting the current value {Describe(original)} changed it to {Describe(afterSet)}");
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterSet))
+            {
+                result.Check(AreSameValue(afterSet, original), $"{attached.Key}: setting the current value {Describe(original)} changed it to {Describe(afterSet)}");
+            }
 
             object sample = DistinctSample(attached.ValueType, original, includeNumericAndString: true);
             if (sample == null || !result.Invoke(attached.Key, SweepOperation.SetSample, () => attached.Setter.Invoke(null, new object[] { target, sample })))
             {
                 return;
             }
-            object afterSample = get();
-            object storedSample = target.GetValue(attached.Property);
-            result.Check(AreSameValue(afterSample, sample), $"{attached.Key}: Set {Describe(sample)} but Get returned {Describe(afterSample)}");
-            result.Check(AreSameValue(storedSample, sample), $"{attached.Key}: Set {Describe(sample)} but GetValue returned {Describe(storedSample)}");
-
-            if (result.Invoke(attached.Key, SweepOperation.ClearValue, () => target.ClearValue(attached.Property)))
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterSample))
             {
-                object afterClear = get();
+                result.Check(AreSameValue(afterSample, sample), $"{attached.Key}: Set {Describe(sample)} but Get returned {Describe(afterSample)}");
+            }
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetValueAfterWrite, () => target.GetValue(attached.Property), out object storedSample))
+            {
+                result.Check(AreSameValue(storedSample, sample), $"{attached.Key}: Set {Describe(sample)} but GetValue returned {Describe(storedSample)}");
+            }
+
+            if (result.Invoke(attached.Key, SweepOperation.ClearValue, () => target.ClearValue(attached.Property))
+                && TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterClear))
+            {
                 result.Check(AreSameValue(afterClear, original), $"{attached.Key}: ClearValue read {Describe(afterClear)}, expected the original {Describe(original)}");
             }
+        }
+
+        // Reads a value after a write through SweepResult.Invoke, so a read that throws is recorded as a failure of this
+        // member instead of aborting the whole sweep. Returns false (and records the failure) when the read throws.
+        private static bool TryReadAfterWrite(SweepResult result, string key, string operation, Func<object> read, out object value)
+        {
+            object readValue = null;
+            bool succeeded = result.Invoke(key, operation, () => readValue = read());
+            value = readValue;
+            return succeeded;
         }
         // Returns a value of 'type' different from 'current', or null when the type has no safe distinct sample.
         private static object DistinctSample(Type type, object current, bool includeNumericAndString)

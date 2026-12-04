@@ -48,7 +48,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     //     prises one open with raw UIA pattern ids, and these do not start.
     //
     // NOT COVERED HERE, deliberately:
-    //   * The Value pattern on cells - Category 10 owns the advertisement gate in full (four tests).
     //   * Tooltip -> HelpText mapping and its duplicate suppression - Category 14. This file keeps
     //     only the sort-state half of header help text, which has no tooltip in play.
     //   * "Invoke sorts the column" - Category 7.5 owns the positive path; this file owns the
@@ -500,7 +499,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(new BoxingIntList(200), 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Value", "."));
+                tableView.Columns.Add(MakeTextTemplateColumn("Value", "."));
                 tableView.SelectionMode = TableViewSelectionMode.Single;
                 LoadContent(tableView);
             });
@@ -540,6 +539,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row of DisplayMemberBinding columns is named from the bound values, as its realized row is.")]
+        public void VerifyUnrealizedRowNameUsesDisplayMemberBinding()
+        {
+            TableView tableView = null;
+            AutomationPeer itemPeer = null;
+            string unrealizedName = null;
+            // No ToString override, so a missing column value would surface as the type name.
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = $"Role {i}" }).ToList();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role") } });
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(150), "Precondition: the selected row must not be realized.");
+
+                itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                unrealizedName = itemPeer.GetName();
+                Verify.IsTrue(unrealizedName.Contains("Person 150") && unrealizedName.Contains("Role 150"),
+                    $"The unrealized row must be named from its DisplayMemberBinding values (got '{unrealizedName}').");
+                ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
+                Verify.IsNotNull(row, "Realize must create the selected row.");
+                Verify.AreEqual(FrameworkElementAutomationPeer.CreatePeerForElement(row).GetName(), unrealizedName,
+                    "An unrealized row must be named as it is once realized.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row is named through each DisplayMemberBinding's Converter, ConverterParameter and TargetNullValue, as its realized row is.")]
+        public void VerifyUnrealizedRowNameAppliesDisplayMemberBindingConverter()
+        {
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = i == 150 ? null : $"Role {i}" }).ToList();
+            var name = VerifyUnrealizedRowNamedAsRealized(items, tableView =>
+            {
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name"), Converter = new TagConverter(), ConverterParameter = "p" } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role"), TargetNullValue = "No role" } });
+            });
+            Verify.IsTrue(name.Contains("[Person 150|p]") && name.Contains("No role"), $"The unrealized name must apply the converter and TargetNullValue (got '{name}').");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unrealized row is named from DisplayMemberBinding, not SortMemberPath, when they differ; columns without DisplayMemberBinding contribute nothing.")]
+        public void VerifyUnrealizedRowNameIgnoresSortMemberPath()
+        {
+            var items = Enumerable.Range(0, 200).Select(i => new PlainPerson { Name = $"Person {i}", Role = $"Role {i}" }).ToList();
+            var name = VerifyUnrealizedRowNamedAsRealized(items, tableView =>
+            {
+                tableView.Columns.Add(new TableViewColumn { Header = "Name", SortMemberPath = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+                tableView.Columns.Add(new TableViewColumn { Header = "Sort only", SortMemberPath = "Role" });
+            });
+            Verify.AreEqual("Person 150", name, "Only the DisplayMemberBinding value may name the unrealized row.");
+        }
+
+        private string VerifyUnrealizedRowNamedAsRealized(List<PlainPerson> items, Action<TableView> addColumns)
+        {
+            TableView tableView = null;
+            AutomationPeer itemPeer = null;
+            string unrealizedName = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                addColumns(tableView);
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(150);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(150), "Precondition: the selected row must not be realized.");
+                itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
+                unrealizedName = itemPeer.GetName();
+                ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
+                Verify.IsNotNull(row, "Realize must create the selected row.");
+                Verify.AreEqual(FrameworkElementAutomationPeer.CreatePeerForElement(row).GetName(), unrealizedName,
+                    "An unrealized row must be named as it is once realized.");
+            });
+            return unrealizedName;
+        }
+
+        private sealed class TagConverter : IValueConverter
+        {
+            public object Convert(object value, Type targetType, object parameter, string language) => $"[{value}|{parameter}]";
+            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a held data-item peer keeps its name when its row is realized, then forwards the row's enabled state, culture and ScrollItem.")]
         public void VerifyRealizedDataItemPeerForwardsRowState()
         {
@@ -565,6 +679,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 itemPeer = new ProviderPeerProbe().ToPeer(RequireSelectionProvider(tableView).GetSelection()[0]);
                 unrealizedName = itemPeer.GetName();
+                Verify.IsFalse(unrealizedName.Contains(nameof(PlainPerson)),
+                    $"An unrealized row must not be named after its item's type (got '{unrealizedName}').");
                 Verify.IsNull(itemPeer.GetPattern(PatternInterface.ScrollItem), "An unrealized row has no element to scroll into view.");
                 ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
             });
@@ -1315,6 +1431,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var next = probe.ToPeer(container.FindItemByProperty(selected[0], null, null));
                 Verify.IsNotNull(next, "FindItemByProperty must resolve the unrealized selected row's element as its start.");
                 Verify.IsTrue(next.GetName().Contains($"Person {target + 1}"), $"FindItemByProperty must return the row after the selection, saw '{next.GetName()}'.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty(Name) finds an unrealized row by the name composed from its DisplayMemberBinding values.")]
+        public void VerifyFindItemByPropertyNameMatchesUnrealizedComposedName()
+        {
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                const int target = 150;
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the target row must not be realized.");
+
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var composedName = $"Person {target}, Role {target}";
+                var found = probe.ToPeer(container.FindItemByProperty(null, AutomationElementIdentifiers.NameProperty, composedName));
+                Verify.IsNotNull(found, "FindItemByProperty(Name) must match an unrealized row's composed name.");
+                Verify.AreEqual(composedName, found.GetName());
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(target)), found, "FindItemByProperty must return the target row's peer.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies FindItemByProperty(ValueProperty) returns no match even for displayed values in realized and unrealized rows.")]
+        public void VerifyFindItemByPropertyValueReturnsNoMatch()
+        {
+            TableView tableView = null;
+            // String items make the displayed value and the item's string representation identical:
+            // the removed ValueProperty matching branch would have returned a match for these values.
+            var items = Enumerable.Range(0, 200).Select(i => $"Value {i}").ToList();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 500, 300);
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Value",
+                    DisplayMemberBinding = new Binding(),
+                });
+                LoadContent(tableView);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var firstRow = repeater.TryGetElement(0) as TableViewRow;
+                Verify.IsNotNull(firstRow, "Precondition: the first row is realized.");
+                Verify.AreEqual(items[0], GetCellText(GetRowCell(firstRow, 0)),
+                    "Precondition: the queried value is displayed, not absent from the source.");
+                Verify.IsNull(repeater.TryGetElement(150), "Precondition: the second queried row is offscreen.");
+
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[0]),
+                    "ValueProperty must not match a realized row's displayed value.");
+                Verify.IsNull(container.FindItemByProperty(null, ValuePatternIdentifiers.ValueProperty, items[150]),
+                    "ValueProperty must not match an unrealized row's value.");
+                Verify.IsNull(repeater.TryGetElement(150), "An unsupported-property query must not realize the offscreen row.");
             });
         }
 
@@ -2109,7 +2295,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var source = TableViewSource.From(Enumerable.Range(0, 80).Select(i => new Person { Name = $"P{i}", Role = $"G{i / 10}" }).ToList());
             source.GroupBy(item => (object)((Person)item).Role);
             var tableView = CreateTableViewShell(source, 600, 300);
-            tableView.Columns.Add(MakeTextColumn("Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
             return tableView;
         }
 
@@ -2149,8 +2335,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static TableView CreateNamedPeopleTable(object items)
         {
             var tableView = CreateTableViewShell(items, 600, 300);
-            tableView.Columns.Add(MakeTextColumn("Name"));
-            tableView.Columns.Add(MakeTextColumn("Role"));
+            tableView.Columns.Add(new TableViewColumn { Header = "Name", DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") } });
+            tableView.Columns.Add(new TableViewColumn { Header = "Role", DisplayMemberBinding = new Binding { Path = new PropertyPath("Role") } });
             tableView.SelectionMode = TableViewSelectionMode.Single;
             return tableView;
         }
@@ -2218,7 +2404,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .Select(i => new SizedPerson { Name = $"Person {i}", RowHeight = i < 150 ? 24.0 : 140.0 + (i % 4) * 20.0 })
                     .ToList();
                 tableView = CreateTableViewShell(items, 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
                 tableView.Columns.Add(MakeTemplateColumn("Body", (DataTemplate)XamlReader.Load(
                     @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                           <Border Height=""{Binding RowHeight}"" />
@@ -2296,7 +2482,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 })
                 .ToList();
             var tableView = CreateTableViewShell(items, width, 320);
-            tableView.Columns.Add(MakeTextColumn("Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
             var notes = MakeTemplateColumn("Notes", (DataTemplate)XamlReader.Load(
                 @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                       <TextBlock Text=""{Binding Notes}"" TextWrapping=""Wrap"" />
@@ -2319,7 +2505,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .Select(i => new SizedPerson { Name = $"Person {i}", RowHeight = i < 150 ? 24.0 : 140.0 + (i % 4) * 20.0 })
                     .ToList();
                 tableView = CreateTableViewShell(items, 600, 300);
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
                 tableView.Columns.Add(MakeTemplateColumn("Body", (DataTemplate)XamlReader.Load(
                     @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                           <Border Height=""{Binding RowHeight}"" />
@@ -2803,7 +2989,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 tableView.Columns[1].Visibility = Visibility.Collapsed;
                 // Alias over Role, so its cells read differently from the Name column's.
                 tableView.Columns.RemoveAt(2);
-                tableView.Columns.Add(MakeTextColumn("Alias", "Role"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Alias", "Role"));
                 LoadContent(tableView);
             });
 
@@ -2827,6 +3013,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.IsTrue(children[i] is TableViewCellAutomationPeer,
                         $"Row peer child {i} must be a TableViewCellAutomationPeer.");
+                    // Cells are read-only and their text is the Name; there is no Value pattern to offer.
+                    Verify.IsNull(children[i].GetPattern(PatternInterface.Value),
+                        $"Cell peer {i} must not offer the Value pattern.");
+                    Verify.IsFalse(children[i] is IValueProvider,
+                        $"Cell peer {i} must not implement IValueProvider.");
                 }
 
                 // Visible-column order: the collapsed column is the middle one, so the two survivors are
@@ -3212,14 +3403,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // A non-string header has no textual prefix. It must be an object that is neither
                 // IStringable nor a String-typed IPropertyValue - a boxed primitive is NOT one, because
                 // PropertyValue implements IStringable and stringifies happily.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
-                    Binding = new Binding { Path = new PropertyPath("Role"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Role"),
                 });
 
                 // A string header over an empty value.
-                tableView.Columns.Add(MakeTextColumn("Name"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Name"));
 
                 LoadContent(tableView);
             });
@@ -3261,10 +3452,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
                 var icon = new SymbolIcon { Symbol = Symbol.Important };
                 AutomationProperties.SetName(icon, "Priority");
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = icon,
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
                 tableView.HeadersVisibility = TableViewHeadersVisibility.None;
                 LoadContent(tableView);
@@ -3411,7 +3602,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var rowPeer = RequireRowPeer(tableView, 0);
                 var cellPeer = GetCellPeer(rowPeer, 0);
 
-                // Spec silent; reasoned from the text-column case being named and template columns having
+                // Spec silent; reasoned from text cells being named and other template content having
                 // no reason to be a second-class citizen. A cell holding a button, a rating or a status
                 // glyph is a common shape, and it must not read as nothing.
                 Verify.AreEqual("Active", cellPeer.GetName(),
@@ -3816,14 +4007,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // template root. The header object must be neither IStringable nor a String-typed
                 // IPropertyValue, or TryGetColumnHeaderText short-circuits the fallback under test -
                 // a boxed primitive stringifies and would never reach it.
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
                     HeaderTemplate = (DataTemplate)XamlReader.Load(
                         @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                               <Border AutomationProperties.Name=""Priority"" Width=""30"" Height=""16"" />
                           </DataTemplate>"),
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -3852,14 +4043,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new TitledColumnHeader { Title = "CPU" },
                     HeaderTemplate = (DataTemplate)XamlReader.Load(
                         @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">
                               <TextBlock Text=""{Binding Title}"" />
                           </DataTemplate>"),
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -3887,11 +4078,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
                 tableView.CanUserResizeColumns = true;
-                tableView.Columns.Add(new TableViewTextColumn
+                tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = new Border { Width = 20, Height = 12 },
                     CanUserResize = true,
-                    Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.OneWay },
+                    CellTemplate = MakeTextCellTemplate("Name"),
                 });
 
                 LoadContent(tableView);
@@ -4374,7 +4565,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(tableView.IsReadOnly, "Precondition: TableView is read-only by default.");
                 var row = GetRealizedRows(tableView)[0];
                 Verify.IsTrue(GetCellPeer(row, 3).IsKeyboardFocusable(), "A Hyperlink inside nested Bold/Italic spans makes the cell actionable.");
                 Verify.IsTrue(GetCellPeer(row, 4).IsKeyboardFocusable(), "A focusable Grid (IsTabStop) makes the cell actionable.");
@@ -4470,11 +4660,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableViewShell(MakeItems(), 500, 300);
-                var fixedColumn = MakeTextColumn("Name", width: new GridLength(120));
+                var fixedColumn = MakeTextTemplateColumn("Name", width: new GridLength(120));
                 fixedColumn.CanSort = false;
                 fixedColumn.MinWidth = 120;
                 fixedColumn.MaxWidth = 120;
-                var starColumn = MakeTextColumn("Role", width: new GridLength(1, GridUnitType.Star));
+                var starColumn = MakeTextTemplateColumn("Role", width: new GridLength(1, GridUnitType.Star));
                 starColumn.CanSort = false;
                 tableView.Columns.Add(fixedColumn);
                 tableView.Columns.Add(starColumn);
@@ -4581,16 +4771,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a text column with no Binding has no editor, so its cells are not actionable in an editable table, and UIA SetFocus on an editable cell focuses that exact cell.")]
-        public void VerifyUnboundTextColumnCellIsNotActionable()
+        [TestProperty("Description", "Verifies a generated DisplayMemberBinding cell has a UIA name but refuses keyboard focus and UIA SetFocus.")]
+        public void VerifyDisplayMemberBindingCellIsInactiveAndNamed()
         {
             TableView tableView = null;
 
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateAutomationTable();
-                tableView.IsReadOnly = false;
-                tableView.Columns.Add(new TableViewTextColumn { Header = "Unbound" });
+                tableView = CreateTableViewShell(new List<Person> { new Person { Name = "Asha", Role = "Designer" } }, 500, 300);
+                tableView.HeadersVisibility = TableViewHeadersVisibility.Column;
+                tableView.Columns.Add(new TableViewColumn
+                {
+                    Header = "Name",
+                    DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") },
+                });
                 LoadContent(tableView);
             });
 
@@ -4598,12 +4792,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var row = GetRealizedRows(tableView)[0];
-                Verify.IsFalse(GetCellPeer(row, 3).IsKeyboardFocusable(), "An unbound text column has no editor, so its cell is inactive.");
-                Verify.IsTrue(GetCellPeer(row, 0).IsKeyboardFocusable(), "A bound text cell in an editable table is actionable.");
-                GetCellPeer(row, 0).SetFocus();
-                var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot);
-                Verify.IsFalse(focused is TableViewRow, "UIA SetFocus on a cell must not leave focus on the row.");
+                var row = GetRealizedRows(tableView).Single();
+                var cell = GetRowCell(row, 0);
+                Verify.IsTrue(GetCellContent(cell) is TextBlock, "Precondition: this is generated binding content, not a template.");
+                var peer = GetCellPeer(row, 0);
+                Verify.AreEqual("Asha", peer.GetName(), "Inactive generated cells must still expose their bound text to UIA.");
+                Verify.IsFalse(peer.IsKeyboardFocusable(), "Plain generated text is not an actionable cell.");
+                Verify.IsTrue(row.Focus(FocusState.Keyboard), "Precondition: focus starts on the owning row.");
+                Verify.IsFalse(cell.Focus(FocusState.Keyboard), "The generated text cell must refuse keyboard focus.");
+
+                bool threw = false;
+                try { peer.SetFocus(); } catch (Exception) { threw = true; }
+                Verify.IsTrue(threw, "UIA SetFocus on the inactive generated cell must fail.");
+                Verify.AreEqual<object>(row, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "Both failed focus attempts must leave focus on the owning row.");
             });
         }
 
@@ -4632,7 +4834,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(tableView.IsReadOnly, "Precondition: TableView is read-only by default.");
                 var row = GetRealizedRows(tableView)[0];
                 Verify.IsFalse(GetCellPeer(row, 0).IsKeyboardFocusable(), "A read-only text cell with no tooltip is inactive.");
                 Verify.IsTrue(GetCellPeer(row, 3).IsKeyboardFocusable(), "A cell hosting a nested TableView is actionable.");
@@ -5189,7 +5390,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 // The header rebuild for a new column is queued, so in this turn its header is not realized.
-                extra = MakeTextColumn("Extra", "Name");
+                extra = MakeTextTemplateColumn("Extra", "Name");
                 tableView.Columns.Add(extra);
 
                 var tablePeer = new ProviderResolvingTableViewAutomationPeer(tableView);
@@ -6125,7 +6326,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal static class TableViewAutomationTestHelpers
     {
-        // Three text columns over distinct properties, so a composed cell name is unambiguous about
+        // Three text template columns over distinct properties, so a composed cell name is unambiguous about
         // which column it came from.
         internal static TableView CreateAutomationTable() => CreateAutomationTable(MakeItems());
 
@@ -6143,9 +6344,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static TableView AddAutomationColumns(TableView tableView)
         {
-            tableView.Columns.Add(MakeTextColumn("Name"));
-            tableView.Columns.Add(MakeTextColumn("Role"));
-            tableView.Columns.Add(MakeTextColumn("Alias", "Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Name"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Role"));
+            tableView.Columns.Add(MakeTextTemplateColumn("Alias", "Name"));
 
             return tableView;
         }

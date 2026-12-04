@@ -214,9 +214,18 @@ public:
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
     TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
 
+    BEGIN_TEST_METHOD(ValidateExitClosesAllWindowsInDesktopApp)
+        TEST_METHOD_PROPERTY(L"Description", L"Regression test for #12896: Application.Exit must close every open Window, not skip some while the window list changes.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ApplicationBehaviorAtCoreShutdown)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         TEST_METHOD_PROPERTY(L"Description", L"Validate Application behavior before shutdown, after shutdown, and after restart.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(FocusVisualKindUpdatesEachUIThreadCore)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")  // Changes the process-wide Application.FocusVisualKind.
+        TEST_METHOD_PROPERTY(L"Description", L"Validate Application.FocusVisualKind reaches the Xaml core of every UI thread, whichever thread sets it, including cores created after it was set.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ValidateCallbackErrorPropagatesInDesktopApp)
