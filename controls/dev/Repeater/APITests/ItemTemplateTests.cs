@@ -1266,6 +1266,156 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             Verify.IsFalse(derivedFactoryRef.IsAlive, "Expected C#-derived RecyclingElementFactory instance to be collected.");
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that resolving a native IWeakReference to ElementFactory before a queued off-thread final_release callback runs keeps the factory alive until the reacquired owner releases it.")]
+        public unsafe void VerifyOffThreadReleaseHonorsReacquiredNativeWeakReference()
+        {
+            IntPtr weakRef = IntPtr.Zero;
+            IntPtr revived = IntPtr.Zero;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    IntPtr inner = IntPtr.Zero;
+                    IntPtr instance = IntPtr.Zero;
+                    IntPtr weakRefSource = IntPtr.Zero;
+
+                    try
+                    {
+                        var activationFactory = global::WinRT.ActivationFactory.Get("Microsoft.UI.Xaml.Controls.ElementFactory");
+                        Guid iidElementFactoryFactory = new Guid("D892556F-A875-534F-8D7F-681803342732");
+                        int hr = Marshal.QueryInterface(activationFactory.ThisPtr, ref iidElementFactoryFactory, out IntPtr elementFactoryFactory);
+                        Verify.AreEqual(0, hr, "QI IElementFactoryFactory");
+
+                        try
+                        {
+                            // IElementFactoryFactory::CreateInstance is vtable slot 6.
+                            void** factoryVtbl = *(void***)elementFactoryFactory;
+                            hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, IntPtr*, int>)factoryVtbl[6])(
+                                elementFactoryFactory, IntPtr.Zero, &inner, &instance);
+                            Verify.AreEqual(0, hr, "IElementFactoryFactory::CreateInstance");
+                        }
+                        finally
+                        {
+                            Marshal.Release(elementFactoryFactory);
+                        }
+
+                        if (inner != IntPtr.Zero)
+                        {
+                            Marshal.Release(inner);
+                            inner = IntPtr.Zero;
+                        }
+
+                        Guid iidWeakReferenceSource = new Guid("00000038-0000-0000-C000-000000000046");
+                        hr = Marshal.QueryInterface(instance, ref iidWeakReferenceSource, out weakRefSource);
+                        Verify.AreEqual(0, hr, "QI IWeakReferenceSource");
+
+                        // IWeakReferenceSource::GetWeakReference is vtable slot 3.
+                        IntPtr localWeakRef = IntPtr.Zero;
+                        void** weakSourceVtbl = *(void***)weakRefSource;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)weakSourceVtbl[3])(weakRefSource, &localWeakRef);
+                        Verify.AreEqual(0, hr, "IWeakReferenceSource::GetWeakReference");
+                        Verify.AreNotEqual(IntPtr.Zero, localWeakRef, "Expected non-null IWeakReference");
+                        weakRef = localWeakRef;
+
+                        Marshal.Release(weakRefSource);
+                        weakRefSource = IntPtr.Zero;
+
+                        // Release the sole strong reference on a background thread while the UI thread is blocked
+                        // so the queued final_release callback is guaranteed to sit unexecuted in DispatcherQueue.
+                        IntPtr offThreadPtr = instance;
+                        instance = IntPtr.Zero;
+                        global::System.Threading.Tasks.Task.Run(() => Marshal.Release(offThreadPtr)).Wait();
+
+                        // Resolve the projected weak reference before the queued UI-thread callback runs.
+                        Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+                        IntPtr localRevived = IntPtr.Zero;
+                        void** weakRefVtbl = *(void***)localWeakRef;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                            localWeakRef, &iidInspectable, &localRevived);
+                        Verify.AreEqual(0, hr, "IWeakReference::Resolve before queued callback");
+                        Verify.AreNotEqual(IntPtr.Zero, localRevived, "Expected projected weak reference to resolve before queued callback ran");
+                        revived = localRevived;
+                    }
+                    finally
+                    {
+                        if (weakRefSource != IntPtr.Zero)
+                        {
+                            Marshal.Release(weakRefSource);
+                        }
+                        if (inner != IntPtr.Zero)
+                        {
+                            Marshal.Release(inner);
+                        }
+                        if (instance != IntPtr.Zero)
+                        {
+                            Marshal.Release(instance);
+                        }
+                    }
+                });
+
+                // Pump the UI thread so the queued off-thread final_release callback executes.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+
+                // The reacquired strong owner must still be alive and valid after the queued callback ran,
+                // and releasing it must tear down the factory and disconnect the weak reference.
+                RunOnUIThread.Execute(() =>
+                {
+                    Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+                    void** weakRefVtbl = *(void***)weakRef;
+
+                    IntPtr probe = IntPtr.Zero;
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                        weakRef, &iidInspectable, &probe);
+                    Verify.AreEqual(0, hr, "IWeakReference::Resolve after queued callback");
+                    Verify.AreNotEqual(IntPtr.Zero, probe, "Expected factory to remain alive while reacquired owner holds a strong reference");
+                    Marshal.Release(probe);
+
+                    // Call IInspectable::GetRuntimeClassName (vtable slot 4) directly so no managed RCW AddRef outlives revived.
+                    IntPtr rawClassName = IntPtr.Zero;
+                    try
+                    {
+                        void** inspectableVtbl = *(void***)revived;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)inspectableVtbl[4])(revived, &rawClassName);
+                        Verify.AreEqual(0, hr, "IInspectable::GetRuntimeClassName on revived factory");
+                        string className = global::WinRT.MarshalString.FromAbi(rawClassName);
+                        Verify.AreEqual("Microsoft.UI.Xaml.Controls.ElementFactory", className);
+                    }
+                    finally
+                    {
+                        global::WinRT.MarshalString.DisposeAbi(rawClassName);
+                    }
+
+                    int remainingRefs = Marshal.Release(revived);
+                    revived = IntPtr.Zero;
+                    Verify.AreEqual(0, remainingRefs, "Expected releasing the reacquired owner to be the final release");
+
+                    IntPtr afterRelease = IntPtr.Zero;
+                    hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                        weakRef, &iidInspectable, &afterRelease);
+                    if (afterRelease != IntPtr.Zero)
+                    {
+                        Marshal.Release(afterRelease);
+                    }
+                    Verify.AreEqual(0, hr, "IWeakReference::Resolve after final release");
+                    Verify.AreEqual(IntPtr.Zero, afterRelease, "Expected factory to be destroyed once reacquired owner released it");
+                });
+            }
+            finally
+            {
+                if (revived != IntPtr.Zero)
+                {
+                    RunOnUIThread.Execute(() => Marshal.Release(revived));
+                }
+                if (weakRef != IntPtr.Zero)
+                {
+                    Marshal.Release(weakRef);
+                }
+            }
+        }
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private WeakReference CreateAndUseRecyclingElementFactory(bool useDerivedFactory)
         {
