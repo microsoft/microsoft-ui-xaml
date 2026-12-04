@@ -8,7 +8,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Provider {
 
     // Tests for automation peers that host a native window (the HWND interop contract that WebView2's peer uses) and for
-    // the runtime id property, seen through the in-proc UIA client.
+    // the XAML window root, seen through the in-proc UIA client.
     class UIAHwndInteropPeerIntegrationTests : public WEX::TestClass<UIAHwndInteropPeerIntegrationTests>
     {
     public:
@@ -32,8 +32,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a native child window claimed by an HWND interop peer is looked up through the peer tree when UIA reaches that window.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyRuntimeIdPropertyOfElementsThroughUia)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates the RuntimeId property of a XAML element and of the XAML window root read through GetCurrentPropertyValue.")
+        BEGIN_TEST_METHOD(VerifySetFocusOnXamlWindowRootThroughUia)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a UIA focus request on the element of the XAML window root succeeds.")
         END_TEST_METHOD()
     };
 

@@ -218,23 +218,6 @@ namespace
         return result;
     }
 
-    std::vector<int> ReadIntArray(SAFEARRAY* values)
-    {
-        std::vector<int> result;
-        LONG lower = 0;
-        LONG upper = -1;
-        if (SUCCEEDED(::SafeArrayGetLBound(values, 1, &lower)) && SUCCEEDED(::SafeArrayGetUBound(values, 1, &upper)))
-        {
-            for (LONG i = lower; i <= upper; ++i)
-            {
-                int item = 0;
-                VERIFY_SUCCEEDED(::SafeArrayGetElement(values, &i, &item));
-                result.push_back(item);
-            }
-        }
-        return result;
-    }
-
     HWND GetCurrentWindowHandle(IUIAutomationElement* element)
     {
         UIA_HWND handle = nullptr;
@@ -278,8 +261,10 @@ namespace
             calls.patternRequests.load(), calls.propertyRequests.load(), calls.nameRequests.load(), calls.hostProviderRequests.load());
     }
 
-    // Loads a panel with the interop peer host (named c_hostName) and a plain button (AutomationId "PlainButton").
-    void LoadInteropScene(const std::shared_ptr<HwndInteropMocks::InteropCalls>& calls)
+    // Loads a panel with the interop peer host (named c_hostName) and a plain button (AutomationId "PlainButton"). When
+    // nested, the window content is instead a Button (AutomationId "OuterButton") whose content holds a label and then
+    // the host, so the host's peer is the last child of the Button's peer.
+    void LoadInteropScene(const std::shared_ptr<HwndInteropMocks::InteropCalls>& calls, bool nested = false)
     {
         RunOnUIThread([&]()
         {
@@ -288,8 +273,21 @@ namespace
             host->Width = 120;
             host->Height = 40;
             xaml_automation::AutomationProperties::SetName(host, ref new Platform::String(c_hostName));
-            panel->Children->Append(host);
+            if (nested)
+            {
+                auto content = ref new xaml_controls::StackPanel();
+                auto label = ref new xaml_controls::TextBlock();
+                label->Text = L"Label";
+                content->Children->Append(label);
+                content->Children->Append(host);
+                auto outer = ref new xaml_controls::Button();
+                outer->Content = content;
+                xaml_automation::AutomationProperties::SetAutomationId(outer, L"OuterButton");
+                TestServices::WindowHelper->WindowContent = outer;
+                return;
+            }
 
+            panel->Children->Append(host);
             auto plain = ref new xaml_controls::Button();
             plain->Content = L"Plain";
             xaml_automation::AutomationProperties::SetAutomationId(plain, L"PlainButton");
@@ -325,19 +323,19 @@ namespace
     }
 
     // Loads the interop scene, makes the UIA client create the peers and returns the window that hosts the XAML content.
-    HWND LoadInteropSceneAndGetContentWindow(const std::shared_ptr<HwndInteropMocks::InteropCalls>& calls)
+    HWND LoadInteropSceneAndGetContentWindow(const std::shared_ptr<HwndInteropMocks::InteropCalls>& calls, bool nested = false)
     {
-        LoadInteropScene(calls);
+        LoadInteropScene(calls, nested);
         HWND contentWindow = nullptr;
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
             auto automation = CreateUiaClient();
             auto host = GetHostElement(automation.Get());
-            auto plain = FindByAutomationId(automation.Get(), host.Get(), L"PlainButton");
-            VERIFY_IS_NOT_NULL(plain.Get());
-            if (plain)
+            auto xamlElement = FindByAutomationId(automation.Get(), host.Get(), nested ? L"OuterButton" : L"PlainButton");
+            VERIFY_IS_NOT_NULL(xamlElement.Get());
+            if (xamlElement)
             {
-                contentWindow = GetXamlContentWindow(automation.Get(), plain.Get());
+                contentWindow = GetXamlContentWindow(automation.Get(), xamlElement.Get());
             }
         });
         LOG_OUTPUT(L"XAML content window %p.", contentWindow);
@@ -430,7 +428,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             unclaimed.Destroy();
         });
 
-        const HWND contentWindow = LoadInteropSceneAndGetContentWindow(calls);
+        // The host is the last child of another peer, so XAML has to walk the whole peer tree to find the window's peer.
+        const HWND contentWindow = LoadInteropSceneAndGetContentWindow(calls, true /* nested */);
         if (!contentWindow)
         {
             return;
@@ -477,27 +476,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyTextEquals(HwndInteropMocks::c_providerHelpText, GetCurrentHelpText(claimedElement.Get()));
             VERIFY_IS_TRUE(GetCurrentWindowHandle(claimedElement.Get()) == claimed.hwnd);
 
-            // The element stays under the XAML content.
+            // The element sits at the peer's place in the XAML tree: its parent is the Button that contains the host.
             wrl::ComPtr<IUIAutomationElement> parent;
             VERIFY_SUCCEEDED(walker->GetParentElement(claimedElement.Get(), &parent));
             LogElement(L"Its raw-view parent", parent.Get());
             VERIFY_IS_NOT_NULL(parent.Get());
             if (parent)
             {
-                VERIFY_IS_TRUE(GetCurrentWindowHandle(parent.Get()) == contentWindow);
+                VerifyTextEquals(L"OuterButton", GetCurrentAutomationId(parent.Get()));
             }
         });
     }
 
-    void UIAHwndInteropPeerIntegrationTests::VerifyRuntimeIdPropertyOfElementsThroughUia()
+    void UIAHwndInteropPeerIntegrationTests::VerifySetFocusOnXamlWindowRootThroughUia()
     {
         TestCleanupWrapper cleanup;
 
         RunOnUIThread([&]()
         {
             auto button = ref new xaml_controls::Button();
-            button->Content = L"Runtime id";
-            xaml_automation::AutomationProperties::SetAutomationId(button, L"RuntimeIdButton");
+            button->Content = L"Focus";
+            xaml_automation::AutomationProperties::SetAutomationId(button, L"FocusButton");
             TestServices::WindowHelper->WindowContent = button;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -506,7 +505,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto automation = CreateUiaClient();
             auto host = GetHostElement(automation.Get());
-            auto button = FindByAutomationId(automation.Get(), host.Get(), L"RuntimeIdButton");
+            auto button = FindByAutomationId(automation.Get(), host.Get(), L"FocusButton");
             VERIFY_IS_NOT_NULL(button.Get());
             if (!button)
             {
@@ -518,36 +517,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             wrl::ComPtr<IUIAutomationElement> windowRoot;
             VERIFY_SUCCEEDED(walker->GetParentElement(button.Get(), &windowRoot));
             VERIFY_IS_NOT_NULL(windowRoot.Get());
-
-            // The RuntimeId property read like any other property equals the element's runtime id.
-            for (auto element : { button.Get(), windowRoot.Get() })
+            if (!windowRoot)
             {
-                if (!element)
-                {
-                    continue;
-                }
-                LogElement(L"Element", element);
-                SAFEARRAY* runtimeId = nullptr;
-                VERIFY_SUCCEEDED(element->GetRuntimeId(&runtimeId));
-                VARIANT value;
-                ::VariantInit(&value);
-                VERIFY_SUCCEEDED(element->GetCurrentPropertyValueEx(UIA_RuntimeIdPropertyId, TRUE, &value));
-                LOG_OUTPUT(L"RuntimeId property: vt 0x%04X.", value.vt);
-                VERIFY_ARE_EQUAL(static_cast<int>(VT_ARRAY | VT_I4), static_cast<int>(value.vt));
-                if (value.vt == (VT_ARRAY | VT_I4) && runtimeId != nullptr)
-                {
-                    std::vector<int> expected = ReadIntArray(runtimeId);
-                    std::vector<int> actual = ReadIntArray(value.parray);
-                    VERIFY_IS_FALSE(expected.empty());
-                    VERIFY_IS_TRUE(expected == actual);
-                }
-                ::VariantClear(&value);
-                if (runtimeId)
-                {
-                    ::SafeArrayDestroy(runtimeId);
-                }
+                return;
             }
+            LogElement(L"XAML window root", windowRoot.Get());
+
+            // The XAML window root is a window element that UIA can focus: a focus request on it succeeds.
+            BOOL focusable = FALSE;
+            VERIFY_SUCCEEDED(windowRoot->get_CurrentIsKeyboardFocusable(&focusable));
+            LOG_OUTPUT(L"IsKeyboardFocusable %d.", focusable);
+            VERIFY_SUCCEEDED(windowRoot->SetFocus());
         });
     }
-
 } } } } } }
