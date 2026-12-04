@@ -357,6 +357,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items back to their old size and removes the clip when the transition completes.")]
         public void VerifyLinedFlowLayoutMoveClipsGrowingItems()
         {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red'/>", expectGrowingItems: true);
+        }
+
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with 40px wide items whose layout slots grow while the
+        //           items themselves keep their size.
+        // Expected: no Move clips its element.
+        // A failure means: the clip is sized from the layout slot and hides part of an item that did not grow.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider does not clip items whose layout slot grows but whose rendered size does not.")]
+        public void VerifyLinedFlowLayoutMoveDoesNotClipFixedWidthItems()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Width='40' HorizontalAlignment='Left'/>", expectGrowingItems: false);
+        }
+
+        private void VerifyLinedFlowLayoutMoveClips(string itemXaml, bool expectGrowingItems)
+        {
             ItemsRepeater repeater = null;
             var aspectRatios = new ObservableCollection<double>(Enumerable.Range(0, 40).Select(i => 0.6 + (i * 37 % 13) / 10.0));
             var pending = new HashSet<ItemCollectionTransition>();
@@ -366,6 +382,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             bool recording = false;
             bool animationsEnabled = false;
             int grownCount = 0;
+            int slotGrownCount = 0;
 
             try
             {
@@ -402,9 +419,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                             var clip = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element).Clip;
                             var oldBounds = transition.OldBounds;
                             var newBounds = transition.NewBounds;
-                            float growth = (float)(newBounds.Width - oldBounds.Width);
+                            bool sameLine = Math.Abs(oldBounds.Y - newBounds.Y) < 0.001;
+                            // The clip applies to the rendered size, which is what has to be hidden back to the old slot.
+                            float growth = (float)(((FrameworkElement)element).ActualWidth - oldBounds.Width);
 
-                            if (Math.Abs(oldBounds.Y - newBounds.Y) < 0.001 && growth > 0.5f)
+                            if (sameLine && newBounds.Width - oldBounds.Width > 0.5)
+                            {
+                                slotGrownCount++;
+                            }
+
+                            if (sameLine && growth > 0.5f)
                             {
                                 grownCount++;
                                 clippedElements.Add(element);
@@ -443,7 +467,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     {
                         Layout = layout,
                         ItemsSource = aspectRatios,
-                        ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Background='Red'/></DataTemplate>"),
+                        ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" + itemXaml + "</DataTemplate>"),
                         ItemTransitionProvider = provider,
                         Width = 1000,
                         HorizontalAlignment = HorizontalAlignment.Left,
@@ -472,8 +496,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Log.Comment($"Same-line Moves that grew: {grownCount}");
-                    Verify.IsGreaterThan(grownCount, 0, "Removing the item makes at least one item grow within its line.");
+                    Log.Comment($"Same-line Moves whose slot grew: {slotGrownCount}, whose element grew: {grownCount}");
+                    Verify.IsGreaterThan(slotGrownCount, 0, "Removing the item makes at least one layout slot grow within its line.");
+                    Verify.AreEqual(expectGrowingItems, grownCount > 0, "Same-line Moves whose element grew");
 
                     foreach (var failure in failures)
                     {
