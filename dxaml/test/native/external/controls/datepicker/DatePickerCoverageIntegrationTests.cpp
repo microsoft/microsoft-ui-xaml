@@ -55,11 +55,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
         }
 
-        // Pins the language DatePicker formats with until the returned guard goes out of scope.
+        // Pins the language DatePicker formats with until the returned guard restores the previous override.
         auto OverrideLanguage(Platform::String^ language)
         {
+            Platform::String^ previous = wg::ApplicationLanguages::PrimaryLanguageOverride;
             wg::ApplicationLanguages::PrimaryLanguageOverride = language;
-            return wil::scope_exit([]() { wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr; });
+            return wil::scope_exit([previous]()
+            {
+                try
+                {
+                    wg::ApplicationLanguages::PrimaryLanguageOverride = previous;
+                }
+                catch (...)
+                {
+                    LOG_ERROR(L"Restoring PrimaryLanguageOverride failed.");
+                }
+            });
         }
 
         wg::Calendar^ CreateGregorianCalendar()

@@ -854,7 +854,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             Sleep(50);
         }
+        // Both counters are snapshotted together before the shutdown. The callback count is read first: counts only grow, so
+        // an item registered between the two reads can only make the precondition below more conservative.
         int countBeforeShutdown = callbackCount->load();
+        int registeredBeforeShutdown = registeredItems->load();
 
         LOG_OUTPUT(L"Shut down XAML while every day item still has a pending phase.");
         int countAtShutdown = 0;
@@ -879,14 +882,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             registered = registeredItems->load();
             atCap = itemsAtCap->load();
         }
-        LOG_OUTPUT(L"%d items registered phase work; %d callbacks ran before shutdown was requested, %d when it returned; %d items reached the safety cap.",
-            registered, countBeforeShutdown, countAtShutdown, atCap);
+        LOG_OUTPUT(L"Before shutdown was requested: %d items registered phase work, %d callbacks ran. When it returned: %d items, %d callbacks; %d items reached the safety cap.",
+            registeredBeforeShutdown, countBeforeShutdown, registered, countAtShutdown, atCap);
 
         LOG_OUTPUT(L"Precondition: phase work was running and still pending for every item at shutdown.");
-        VERIFY_IS_TRUE(registered > 0);
-        VERIFY_IS_TRUE(countBeforeShutdown > registered);
+        VERIFY_IS_TRUE(registeredBeforeShutdown > 0);
+        VERIFY_IS_TRUE(countBeforeShutdown > registeredBeforeShutdown);
         VERIFY_ARE_EQUAL(0, atCap);
-        if (registered == 0 || countBeforeShutdown <= registered || atCap != 0)
+        if (registeredBeforeShutdown == 0 || countBeforeShutdown <= registeredBeforeShutdown || atCap != 0)
         {
             return;
         }

@@ -680,6 +680,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NULL(picker->Date);
             VERIFY_IS_FALSE(picker->IsCalendarOpen);
         });
+        if (!peer)
+        {
+            return;
+        }
 
         LOG_OUTPUT(L"Invoke opens the calendar.");
         helper.PrepareOpenedEvent();
