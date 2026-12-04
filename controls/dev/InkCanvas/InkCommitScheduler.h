@@ -27,13 +27,10 @@ class InkCommitScheduler : public std::enable_shared_from_this<InkCommitSchedule
 public:
     enum class HostDevice
     {
-        // The system composition device XAML itself commits every frame (system engine).
         XamlDevice,
-        // A separate dcomp.dll device owned by the ink controls (lifted engine, splice fallback).
         PrivateDevice,
     };
 
-    // UI thread.
     static std::shared_ptr<InkCommitScheduler> Create(
         HostDevice hostDevice,
         winrt::com_ptr<IDCompositionDevice2> const& device,
@@ -46,28 +43,18 @@ public:
 
     HostDevice GetHostDevice() const noexcept { return m_hostDevice; }
 
-    // The device that hosts the ink root visual. IDCompositionDevice2 is the interface both host devices share: XAML's
-    // system device and the DCompositionCreateDevice3 desktop device. It creates the IDCompositionVisual2 root DirectInk
-    // requires and provides Commit; DirectInk QIs it for IDCompositionDesktopDevicePartner3 itself.
-    // DirectInk is handed this same device in SetRootVisual, so the batch ids it polls belong to the device this
-    // scheduler commits.
     IDCompositionDevice2* Device() const noexcept { return m_device.get(); }
 
-    // A custom-dry commit request from DirectInk (OnCommitRequested). Any thread.
     void RequestDryCommit() noexcept;
 
-    // A structural change to the ink root (attach, detach, re-bind) that should become visible. Any thread.
     void RequestStructuralCommit() noexcept;
 
-    // Creates the handler handed to DirectInk's SetCommitRequestHandler for this device.
     winrt::com_ptr<IInkCommitRequestHandler> CreateCommitRequestHandler();
 
-    // UI thread. Called when the last InkCanvas on the thread releases the scheduler's owner: commits anything
-    // still pending and stops watching frames. Later requests commit directly.
+    // Flushes pending work; later requests commit directly.
     void Close() noexcept;
 
 private:
-    // Use Create: the scheduler must be owned by a shared_ptr (shared_from_this, weak frame-event handlers).
     InkCommitScheduler(
         HostDevice hostDevice,
         winrt::com_ptr<IDCompositionDevice2> const& device,

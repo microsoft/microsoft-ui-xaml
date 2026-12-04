@@ -11,14 +11,10 @@
 
 namespace
 {
-    // How many times a private-device dry commit restarts its wait for a newer dry request before it commits
-    // anyway. Back-to-back strokes rarely need more than one restart; the cap bounds the delay under
-    // continuous drying.
+    // Max wait restarts for newer dry requests.
     constexpr uint32_t c_maxRestarts = 3;
 
-    // Commits if the frame pipeline makes no progress for this long (no ticks while minimized, a lost
-    // compositor commit completion). Not a pacing delay: with frames arriving, a request completes within
-    // a few frames and the timer never fires.
+    // Commit anyway if frames stall this long.
     constexpr std::chrono::milliseconds c_frameTimeout{ 250 };
 
     // The handler DirectInk calls on the ink thread. It holds the scheduler strongly: DirectInk releases the
