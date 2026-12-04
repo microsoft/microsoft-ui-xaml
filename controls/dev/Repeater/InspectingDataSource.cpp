@@ -182,8 +182,10 @@ void InspectingDataSource::ListenToCollectionChanges()
 
     auto makeWeakHandler = [this](auto method)
     {
-        return [weakCppWinRT = ItemsSourceView::get_weak(),
-                weakXaml = winrt::make_weak(static_cast<winrt::ItemsSourceView>(*this)),
+        auto weakCppWinRT = this->ItemsSourceView::get_weak();
+        auto weakXaml = winrt::make_weak(static_cast<winrt::ItemsSourceView>(*this));
+        return [weakCppWinRT = std::move(weakCppWinRT),
+                weakXaml = std::move(weakXaml),
                 method](auto const& sender, auto const& args)
         {
             // Check C++/WinRT weak_ref first so an off-thread queued delete is never revived
