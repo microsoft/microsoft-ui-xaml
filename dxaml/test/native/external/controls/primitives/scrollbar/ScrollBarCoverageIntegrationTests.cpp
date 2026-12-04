@@ -480,10 +480,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 hr = e->HResult;
             }
 
-            // Once the handler stops resizing, layout settles at the last requested width.
+            // Once the handler stops resizing, layout settles at the last requested width. 352 is a multiple of 4, so layout
+            // rounding keeps it exact at fractional scale factors (125%, 150%, 175%).
             log->toggle = false;
             scrollBar->SizeChanged -= token;
-            scrollBar->Width = 350.0;
+            scrollBar->Width = 352.0;
             try
             {
                 root->UpdateLayout();
@@ -502,7 +503,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // checks that a layout cycle is reported, not which of the two equivalent codes the projection uses.
         VERIFY_IS_TRUE(hr == static_cast<HRESULT>(0x802B0014) || hr == static_cast<HRESULT>(0x88000FA8));
         VERIFY_IS_GREATER_THAN(log->sizeChanges, 2);
-        VERIFY_ARE_EQUAL(350.0, finalWidth);
+        VERIFY_ARE_EQUAL(352.0, finalWidth);
     }
 
     void ScrollBarCoverageIntegrationTests::DoubleTapIsHandledAndPeerReportsOrientation()

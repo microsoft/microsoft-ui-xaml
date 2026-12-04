@@ -848,6 +848,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void ListViewBaseCoverageIntegrationTests::SelectionActiveTracksFocusWithSelectedItems()
     {
         TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
         auto list = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='300' SelectionMode='Multiple' IsTabStop='True'", L""), MakeItems(5));
         RunOnUIThread([&]()
         {

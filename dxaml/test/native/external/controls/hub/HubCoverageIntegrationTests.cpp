@@ -481,6 +481,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void HubCoverageIntegrationTests::VerticalHubUpDownMovesBetweenSections()
     {
         TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
         auto hub = LoadHub(ref new Platform::String(
             L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
             L"  <Hub x:Name='hub' Orientation='Vertical' Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top'>"
@@ -886,7 +892,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     LOG_OUTPUT(L"Failed to release the Ctrl key.");
                 }
             });
+            // SemanticZoom reads the live Ctrl state when it handles the asynchronously delivered wheel input,
+            // so Ctrl stays down until the input has been processed.
             TestServices::InputHelper->ScrollMouseWheel(target, -1);
+            TestServices::WindowHelper->WaitForIdle();
         }
         VERIFY_IS_TRUE(log->completed->WaitForNoThrow(std::chrono::milliseconds(10000)));
         TestServices::WindowHelper->WaitForIdle();

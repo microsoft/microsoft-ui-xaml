@@ -173,6 +173,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         // Ctrl+wheel (zoom out) at the center of the element; Ctrl is released even if injection fails.
+        // The wheel input is delivered asynchronously and SemanticZoom reads the live Ctrl state when it handles it,
+        // so Ctrl stays down until the input has been processed.
         void CtrlWheelZoomOut(xaml::FrameworkElement^ target)
         {
             TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
@@ -188,6 +190,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             });
             TestServices::InputHelper->ScrollMouseWheel(target, -1);
+            TestServices::WindowHelper->WaitForIdle();
         }
 
         // Must run on the UI thread. The group header container (GroupItem or ListViewHeaderItem) showing the group.
@@ -680,7 +683,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto toggleStateChanged = std::make_shared<Event>();
         wrl::ComPtr<AC::AutomationPropertyChangedHandler<1>> handler;
         std::shared_ptr<AC::AutomationClientManager> clientManager;
-        AC::UIAElementInfo uiaInfo;
+        AC::UIAElementInfo uiaInfo{};
         uiaInfo.m_Name = L"toggleSemanticZoom";
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
@@ -689,11 +692,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             handler.Attach(new AC::AutomationPropertyChangedHandler<1>(clientManager, toggleStateChanged, TreeScope_Element, propertyIds));
             handler->AttachEventHandler();
         });
+        // When the setup is dispatched to the UI thread, a failure there is logged and swallowed, so check what it produced.
+        VERIFY_IS_NOT_NULL(clientManager.get());
+        VERIFY_IS_NOT_NULL(handler.Get());
+        if (!clientManager || !handler)
+        {
+            return;
+        }
         auto removeHandler = wil::scope_exit([&]()
         {
             try
             {
-                UIAutomationHelper::RunOnCorrectThreadForUIA([&]() { handler->RemoveEventHandler(); });
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                {
+                    if (handler)
+                    {
+                        handler->RemoveEventHandler();
+                    }
+                });
             }
             catch (...)
             {
