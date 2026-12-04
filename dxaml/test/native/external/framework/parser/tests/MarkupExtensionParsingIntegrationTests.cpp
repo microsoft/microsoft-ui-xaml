@@ -129,6 +129,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         std::wstring ReplaceAll(std::wstring text, const std::wstring& from, const std::wstring& to)
         {
+            if (from.empty())
+            {
+                return text;
+            }
+
             for (size_t pos = text.find(from); pos != std::wstring::npos; pos = text.find(from, pos + to.size()))
             {
                 text.replace(pos, from.size(), to);
@@ -208,20 +213,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 { L"{Button}", L"'Button'" },                                   // a real type that is not a markup extension
             };
 
-            std::vector<std::wstring> messages;
             for (const auto& testCase : cases)
             {
-                messages.push_back(VerifyLoadFails(MakeTextBlockMarkup(L"Tag", testCase.extension), { testCase.expectedFragment }));
+                VerifyLoadFails(MakeTextBlockMarkup(L"Tag", testCase.extension), { testCase.expectedFragment });
             }
 
             // A malformed type name ({Binding.Path}) and a well-formed name of a missing type
             // ({NotAMarkupExtensionType}) are different diagnoses. Both fail at the same position, so with the
             // offending name replaced by a placeholder the two messages must still differ. No wording is assumed.
-            const std::wstring malformedName = ReplaceAll(messages[0], L"Binding.Path", L"<name>");
-            const std::wstring missingType = ReplaceAll(messages[2], L"NotAMarkupExtensionType", L"<name>");
+            const std::wstring malformedMessage = VerifyLoadFails(MakeTextBlockMarkup(L"Tag", L"{Binding.Path}"), { L"'Binding.Path'" });
+            const std::wstring missingMessage = VerifyLoadFails(MakeTextBlockMarkup(L"Tag", L"{NotAMarkupExtensionType}"), { L"'NotAMarkupExtensionType'" });
+            const std::wstring malformedName = ReplaceAll(malformedMessage, L"Binding.Path", L"<name>");
+            const std::wstring missingType = ReplaceAll(missingMessage, L"NotAMarkupExtensionType", L"<name>");
             LOG_OUTPUT(L"Normalized diagnoses: [%s] vs [%s]", malformedName.c_str(), missingType.c_str());
-            VERIFY_IS_FALSE(malformedName.empty());
-            VERIFY_IS_FALSE(missingType.empty());
+            VERIFY_IS_TRUE(malformedName != malformedMessage, L"The malformed-name message must contain the offending name.");
+            VERIFY_IS_TRUE(missingType != missingMessage, L"The missing-type message must contain the offending name.");
             VERIFY_IS_TRUE(malformedName != missingType, L"A malformed type name must not be reported as a missing type.");
 
             // The error reports where the failing attribute is: here it starts on the second line, in column 5
