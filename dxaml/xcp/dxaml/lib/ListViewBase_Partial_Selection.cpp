@@ -169,6 +169,52 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Keeps an index tracked by ReorderItemsTo pointing at the same item, or sets it to -1 if that item is removed or replaced.
+static void UpdateReorderTrackedIndex(
+    _In_ wfc::CollectionChange action,
+    _In_ UINT changedIndex,
+    _Inout_ INT* pTrackedIndex)
+{
+    const INT index = static_cast<INT>(changedIndex);
+
+    if (*pTrackedIndex < 0)
+    {
+        return;
+    }
+
+    switch (action)
+    {
+        case wfc::CollectionChange_ItemInserted:
+            if (index <= *pTrackedIndex)
+            {
+                ++(*pTrackedIndex);
+            }
+            break;
+
+        case wfc::CollectionChange_ItemRemoved:
+            if (index == *pTrackedIndex)
+            {
+                *pTrackedIndex = -1;
+            }
+            else if (index < *pTrackedIndex)
+            {
+                --(*pTrackedIndex);
+            }
+            break;
+
+        case wfc::CollectionChange_ItemChanged:
+            if (index == *pTrackedIndex)
+            {
+                *pTrackedIndex = -1;
+            }
+            break;
+
+        default:
+            *pTrackedIndex = -1;
+            break;
+    }
+}
+
 // Handles changes to the Items collection.  We should adjust m_pAnchorIndex if
 // any item before that index was added or removed. Additionally, we should
 // cancel a drag/drop if the item we're dragging is removed, and we should cancel
@@ -184,9 +230,24 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
                                                             // of reordering items after a drop.
 
     IFCPTR(pArgs);
+    IFC(pArgs->get_CollectionChange(&action));
+
+    // Update before the base call: it can raise SelectionChanged, and changes made by its handlers must apply after this one.
+    if (!m_reorderTrackedIndexes.empty())
+    {
+        // A Reset has no index (some sources fail get_Index for it).
+        if (action != wfc::CollectionChange_Reset)
+        {
+            IFC(pArgs->get_Index(&index));
+        }
+        for (INT* pTrackedIndex : m_reorderTrackedIndexes)
+        {
+            UpdateReorderTrackedIndex(action, index, pTrackedIndex);
+        }
+    }
+
     IFC(ListViewBaseGenerated::OnItemsChanged(pArgs));
 
-    IFC(pArgs->get_CollectionChange(&action));
     switch (action)
     {
         case wfc::CollectionChange_Reset:
