@@ -91,14 +91,18 @@ bool IsHrIgnoredForErrorContext(HRESULT hr)
 // or after reclaiming an existing ErrorContext to be reused.
 void InitializeErrorContext(_In_ ErrorContext* pContext)
 {
-    memset(pContext, 0, sizeof(ErrorContext));
+    // Reinterpret as raw storage: this is an intentional byte-zero of a reused
+    // allocation, not a typed object lifecycle operation.
+    memset(static_cast<void*>(pContext), 0, sizeof(ErrorContext));
 }
 
 // Zeros out a WarningContext. To be used after allocating a new WarningContext,
 // or after reclaiming an existing WarningContext to be reused.
 void InitializeWarningContext(_In_ WarningContext* context)
 {
-    memset(context, 0, sizeof(*context));
+    // Reinterpret as raw storage: this is an intentional byte-zero of a reused
+    // allocation, not a typed object lifecycle operation.
+    memset(static_cast<void*>(context), 0, sizeof(*context));
 }
 
 // Allocates an ErrorContext.
