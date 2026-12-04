@@ -33,6 +33,8 @@ CSvgImageSource::CSvgImageSource(
     , m_rasterizeWidth(std::numeric_limits<float>::infinity())
     , m_rasterizeHeight(std::numeric_limits<float>::infinity())
 {
+    // RasterizePixelWidth/Height are in logical pixels.
+    m_decodePixelType = DirectUI::DecodePixelType::Logical;
 }
 
 _Check_return_ HRESULT
