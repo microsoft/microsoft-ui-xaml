@@ -29,6 +29,6 @@
     </DataTemplate>
     <local:ReentrantResourceTemplateSelector x:Key="SectionTemplateSelector">
         <local:ReentrantTemplateEntry Type="local:ReentrantSectionItem"
-                                     ItemTemplate="{StaticResource FixedDetailListSectionTemplate}" />
+                                      ItemTemplate="{StaticResource FixedDetailListSectionTemplate}" />
     </local:ReentrantResourceTemplateSelector>
 </ResourceDictionary>

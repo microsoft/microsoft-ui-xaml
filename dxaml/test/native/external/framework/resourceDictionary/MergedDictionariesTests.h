@@ -90,16 +90,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelector)
                 TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true,OptimizeApplyStyles:false}")
-                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
-                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ReentrantNestedMergedDictionarySelector)
                 TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector whose nested merged dictionary refers back to it, from two independent templates.")
-                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true,OptimizeApplyStyles:false}")
-                TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
-                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
         private:

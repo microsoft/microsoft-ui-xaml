@@ -55,6 +55,9 @@ namespace Microsoft { namespace UI { namespace Xaml {
         return true;
     }
 
+    // Regression test for issue 12780. Two merged dictionaries refer to each other's selectors and templates,
+    // so materializing a template looks up a selector that's still being undeferred. That temporary miss must
+    // not be cached by the parent dictionary, or a later lookup of the same key fails.
     void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelector()
     {
         using namespace ::Tests::Native::External::Framework;
