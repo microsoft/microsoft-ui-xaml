@@ -48,12 +48,12 @@ public:
     _Check_return_ HRESULT TryCloseLightDismissiblePane();
 
     _Check_return_ HRESULT OnPaneOpening();
-    _Check_return_ HRESULT OnPaneClosing(bool isLightDismissClose);
+    _Check_return_ HRESULT OnPaneClosing(bool isClosingAlreadyRaised);
     _Check_return_ HRESULT OnPaneOpenedOrClosed(bool isPaneOpen);
 
     _Check_return_ HRESULT ExecuteLightDismiss(_In_ CSplitViewPaneClosingEventArgs* args);
-    bool ConsumeLightDismissClose();
-    void SupersedeLightDismiss();
+    bool TryCommitPendingLightDismiss();
+    void ClearPendingLightDismiss();
 
     CDependencyObject* ProcessTabStop(
         _In_ bool isForward,

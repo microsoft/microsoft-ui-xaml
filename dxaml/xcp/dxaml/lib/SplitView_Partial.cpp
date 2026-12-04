@@ -444,18 +444,18 @@ _Check_return_ HRESULT SplitView::OnPropertyChanged2(_In_ const PropertyChangedP
 {
     // Settle the pending light dismiss before the base class raises binding and property-changed
     // callbacks, which can reenter (reopen the pane, or request another light dismiss).
-    bool isLightDismissClose = false;
+    bool isClosingAlreadyRaised = false;
     if (args.m_pDP->GetIndex() == KnownPropertyIndex::SplitView_IsPaneOpen)
     {
         auto splitViewCore = static_cast<CSplitView*>(GetHandle());
         if (args.m_pNewValue->AsBool())
         {
             // A reopened pane must not be closed by an older dismiss's deferred close.
-            splitViewCore->SupersedeLightDismiss();
+            splitViewCore->ClearPendingLightDismiss();
         }
         else
         {
-            isLightDismissClose = splitViewCore->ConsumeLightDismissClose();
+            isClosingAlreadyRaised = splitViewCore->TryCommitPendingLightDismiss();
         }
     }
 
@@ -464,7 +464,7 @@ _Check_return_ HRESULT SplitView::OnPropertyChanged2(_In_ const PropertyChangedP
     switch (args.m_pDP->GetIndex())
     {
         case KnownPropertyIndex::SplitView_IsPaneOpen:
-            IFC_RETURN(OnIsPaneOpenChanged(!!args.m_pNewValue->AsBool(), isLightDismissClose));
+            IFC_RETURN(OnIsPaneOpenChanged(!!args.m_pNewValue->AsBool(), isClosingAlreadyRaised));
             break;
 
         case KnownPropertyIndex::SplitView_DisplayMode:
@@ -507,7 +507,7 @@ SplitView::ChangeVisualState(_In_ bool useTransitions)
 }
 
 _Check_return_ HRESULT
-SplitView::OnIsPaneOpenChanged(bool isOpen, bool isLightDismissClose)
+SplitView::OnIsPaneOpenChanged(bool isOpen, bool isClosingAlreadyRaised)
 {
     auto splitViewCore = static_cast<CSplitView*>(GetHandle());
 
@@ -542,7 +542,7 @@ SplitView::OnIsPaneOpenChanged(bool isOpen, bool isLightDismissClose)
     {
         // Call into the core object to raise the PaneClosing event, which is raised asynchronously.
         // This will also restore focus to whichever element had focus when the pane opened.
-        IFC_RETURN(splitViewCore->OnPaneClosing(isLightDismissClose));
+        IFC_RETURN(splitViewCore->OnPaneClosing(isClosingAlreadyRaised));
     }
 
     // Callbacks above may have reopened or closed the pane again; follow its actual state.

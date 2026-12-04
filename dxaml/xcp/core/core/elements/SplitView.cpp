@@ -250,35 +250,36 @@ _Check_return_ HRESULT CSplitView::ExecuteLightDismiss(_In_ CSplitViewPaneClosin
 
     if (args->m_cancel)
     {
-        SupersedeLightDismiss();
+        ClearPendingLightDismiss();
         return S_OK;
     }
 
-    // The close claims the pending light dismiss (ConsumeLightDismissClose), so its
+    // This close commits the pending light dismiss (TryCommitPendingLightDismiss), so its
     // PaneClosing is not raised again.
     CValue value;
     value.SetBool(FALSE);
     const HRESULT hr = SetValueByKnownIndex(KnownPropertyIndex::SplitView_IsPaneOpen, value);
     if (m_spPendingLightDismissArgs.get() == args)
     {
-        SupersedeLightDismiss();
+        ClearPendingLightDismiss();
     }
     return hr;
 }
 
-bool CSplitView::ConsumeLightDismissClose()
+// Called for every close. Returns true if the close commits a pending, uncanceled light dismiss
+// (from its executor, its PaneClosing handler or a bound view model). That dismiss has already
+// raised or queued PaneClosing, so the caller must not raise it again.
+bool CSplitView::TryCommitPendingLightDismiss()
 {
-    // A close while an uncanceled light dismiss is pending (from its executor, its PaneClosing
-    // handler or a bound view model) commits that dismiss, whose PaneClosing is already raised or queued.
     if (m_spPendingLightDismissArgs && !m_spPendingLightDismissArgs->m_cancel)
     {
-        SupersedeLightDismiss();
+        ClearPendingLightDismiss();
         return true;
     }
     return false;
 }
 
-void CSplitView::SupersedeLightDismiss()
+void CSplitView::ClearPendingLightDismiss()
 {
     m_spPendingLightDismissArgs.reset();
 }
@@ -464,14 +465,14 @@ _Check_return_ HRESULT CSplitView::OnPaneOpening()
     return S_OK;
 }
 
-_Check_return_ HRESULT CSplitView::OnPaneClosing(bool isLightDismissClose)
+_Check_return_ HRESULT CSplitView::OnPaneClosing(bool isClosingAlreadyRaised)
 {
-    // If this isn't the light-dismiss close, then we're not closing due to some light-dismissible
+    // If this close doesn't commit a light dismiss, then we're not closing due to some light-dismissible
     // action but rather are closing because the app explicitly set IsPaneOpen = false.
     // In this case, we haven't fired the PaneClosing event yet, so do it now before we
     // fire the PaneClosed event.  Note, this closing action is not cancelable, so we
     // don't care if the app sets the Cancel property on the closing event args.
-    if (!isLightDismissClose)
+    if (!isClosingAlreadyRaised)
     {
         xref_ptr<CSplitViewPaneClosingEventArgs> spArgs;
         spArgs.init(new CSplitViewPaneClosingEventArgs);
