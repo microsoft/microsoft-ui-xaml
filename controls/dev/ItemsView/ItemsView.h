@@ -360,8 +360,14 @@ private:
     bool m_setVerticalScrollControllerOnLoaded{ false };
 
     // Set to True in ItemsView::OnSelectionModelSelectionChanged when applying collection-driven
-    // selection changes is deferred to a Normal-priority DispatcherQueue callback.
+    // selection changes is deferred to OnSourceListChanged (when SelectionModel subscribed first)
+    // or a Normal-priority DispatcherQueue callback.
     bool m_applySelectionChangePending{ false };
+
+    // Tracks whether m_selectionModel subscribed to the current ItemsSource's CollectionChanged
+    // event before m_itemsRepeater. Only then has m_selectionModel already processed the current
+    // notification when ItemsView::OnSourceListChanged runs.
+    bool m_isSelectionModelListeningBeforeItemsRepeater{ false };
 
     std::shared_ptr<SelectorBase> m_selector;
 

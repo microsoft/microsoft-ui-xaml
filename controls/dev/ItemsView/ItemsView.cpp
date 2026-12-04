@@ -344,6 +344,8 @@ void ItemsView::UpdateItemsRepeater(
 
     m_itemsRepeater.set(itemsRepeater);
 
+    m_isSelectionModelListeningBeforeItemsRepeater = (m_selectionModel.Source() != nullptr);
+
     HookItemsRepeaterEvents();
     HookItemsSourceViewEvents();
 }
@@ -930,7 +932,13 @@ void ItemsView::OnItemsRepeaterItemsSourceChanged(
     // Updating the selection model's ItemsSource here rather than earlier in ItemsView::OnPropertyChanged/ItemsView::OnItemsSourceChanged so that
     // Layout::OnItemsChangedCore is executed before ItemsView::OnSelectionModelSelectionChanged. Otherwise OnSelectionModelSelectionChanged
     // would operate on out-of-date ItemsRepeater children.
-    m_selectionModel.Source(itemsSource);
+    if (m_selectionModel.Source() != itemsSource)
+    {
+        // ItemsRepeater and ItemsView::OnSourceListChanged are already subscribed to the new
+        // ItemsSourceView, so SelectionModel will receive CollectionChanged after OnSourceListChanged.
+        m_isSelectionModelListeningBeforeItemsRepeater = false;
+        m_selectionModel.Source(itemsSource);
+    }
 
     m_currentElementSelectionModel.Source(itemsSource);
 }
@@ -1268,6 +1276,7 @@ void ItemsView::OnItemsSourceChanged()
 
         m_selectionModel.Source(itemsSource);
         m_currentElementSelectionModel.Source(itemsSource);
+        m_isSelectionModelListeningBeforeItemsRepeater = (itemsSource != nullptr);
     }
 }
 
@@ -1419,12 +1428,11 @@ void ItemsView::OnSelectionModelSelectionChanged(
 
     if (selectionInvalidatedDueToCollectionChange)
     {
-        // Delay applying SelectionModel's collection-driven selection changes until a Normal-priority
-        // DispatcherQueue callback so both ItemsRepeater and SelectionModel have finished processing
-        // all synchronous CollectionChanged notifications before SelectedItem/containers are updated.
-        // Invoking ApplySelectionModelSelectionChange from OnSourceListChanged is unsafe when
-        // ItemsView::OnSourceListChanged subscribes before SelectionModel, because SelectionModel still
-        // holds pre-mutation indices during subsequent collection changes.
+        // Delay applying SelectionModel's collection-driven selection changes until the upcoming
+        // ItemsView::OnSourceListChanged call (when SelectionModel subscribed before ItemsRepeater)
+        // or a Normal-priority DispatcherQueue callback (when ItemsRepeater subscribed before SelectionModel)
+        // so both ItemsRepeater and SelectionModel have processed the collection change before
+        // SelectedItem/containers are updated.
         if (!m_applySelectionChangePending)
         {
             if (auto dispatcherQueue = DispatcherQueue())
@@ -1552,6 +1560,14 @@ void ItemsView::OnSourceListChanged(
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
     ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_applySelectionChangePending", m_applySelectionChangePending);
+
+    // Only apply a pending collection-driven selection change synchronously here when SelectionModel
+    // subscribed before ItemsRepeater (so SelectionModel has already updated for this mutation).
+    // Otherwise SelectionModel still holds pre-mutation indices and will update after OnSourceListChanged.
+    if (m_isSelectionModelListeningBeforeItemsRepeater)
+    {
+        ApplyDelayedSelectionModelSelectionChange();
+    }
 
     // When the item count goes from 0 to strictly positive, the ItemTemplate property may
     // have to be set to a default template which includes an ItemContainer.
