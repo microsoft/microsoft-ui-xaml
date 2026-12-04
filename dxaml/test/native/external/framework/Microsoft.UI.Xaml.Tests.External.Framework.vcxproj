@@ -64,6 +64,7 @@
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\ComponentConnectorTests.h" />
+    <ClInclude Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\CustomPages.h" />
     <ClInclude Include="controlTemplates\tests\ControlTemplateIntegrationTests.h" />
     <ClInclude Include="customTypes\App.xaml.h">
@@ -177,9 +178,13 @@
     <ClInclude Include="parser\tests\CollectionInitializationStringIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlNodeStreamValidationTests.h" />
     <ClInclude Include="parser\tests\XClassPeerTypeTests.h" />
+    <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlTextRouteParsingIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlBinaryWriterIntegrationTests.h" />
     <ClInclude Include="peers\tests\PeerIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
+    <ClInclude Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.h" />
     <ClInclude Include="resourceDictionary\MergedDictionariesTests.h" />
     <ClInclude Include="resourceDictionary\ResourceDictionaryBasicTests.h" />
     <ClInclude Include="resourceDictionary\ScopedResourcesTests.h" />
@@ -192,6 +197,7 @@
     <ClInclude Include="styles\tests\TestCustomResourceLoader.h" />
     <ClInclude Include="vsm\tests\VsmIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualStateGroupEventsTests.h" />
+    <ClInclude Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.h" />
     <ClInclude Include="xdefer\tests\ElementDeferralTests.h" />
     <ClInclude Include="xdefer\tests\ElementTraits.h" />
   </ItemGroup>
@@ -201,6 +207,7 @@
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\ComponentConnectorTests.cpp" />
+    <ClCompile Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\CustomPages.cpp" />
     <ClCompile Include="controlTemplates\tests\ControlTemplateIntegrationTests.cpp" />
     <ClCompile Include="customTypes\App.xaml.cpp" />
@@ -249,8 +256,12 @@
     <ClCompile Include="parser\tests\CollectionInitializationStringIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlNodeStreamValidationTests.cpp" />
     <ClCompile Include="parser\tests\XClassPeerTypeTests.cpp" />
+    <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlTextRouteParsingIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlBinaryWriterIntegrationTests.cpp" />
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
+    <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Notification\BasicNotificationTests.cpp" />
     <ClCompile Include="resourceDictionary\ResourceDictionaryBasicTests.cpp" />
     <ClCompile Include="resourceDictionary\MergedDictionariesTests.cpp" />
@@ -264,6 +275,7 @@
     <ClCompile Include="styles\tests\TestCustomResourceLoader.cpp" />
     <ClCompile Include="vsm\tests\VsmIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualStateGroupEventsTests.cpp" />
+    <ClCompile Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.cpp" />
     <ClCompile Include="xdefer\tests\ElementDeferralTests.cpp" />
   </ItemGroup>
   <ItemGroup>

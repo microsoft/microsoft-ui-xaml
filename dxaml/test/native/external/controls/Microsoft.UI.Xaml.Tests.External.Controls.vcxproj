@@ -158,6 +158,7 @@
     <ClInclude Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.h" />
+    <ClInclude Include="listviewbaseitem\ListViewItemPressedTiltIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutIntegrationTests.h" />
     <ClInclude Include="moco\Employee.h" />
@@ -277,6 +278,7 @@
     <ClCompile Include="listviewbaseitem\ListViewBaseItemIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.cpp" />
+    <ClCompile Include="listviewbaseitem\ListViewItemPressedTiltIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutAutomationIntegrationTests.cpp" />
     <ClCompile Include="moco\MoCoIntegrationTests.cpp" />

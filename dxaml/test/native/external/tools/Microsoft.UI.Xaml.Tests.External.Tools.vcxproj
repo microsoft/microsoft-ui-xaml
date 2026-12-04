@@ -71,6 +71,7 @@
     <ClInclude Include="appAnalysis\RuleTesterHelper.h" />
     <ClInclude Include="appAnalysis\TestHelpers.h" />
     <ClInclude Include="bindingHelpers\XamlBindingHelperTests.h" />
+    <ClInclude Include="bindingHelpers\XamlBindingHelperStaticsIntegrationTests.h" />
     <ClInclude Include="diag\AddRemoveDictionaryItems.h" />
     <ClInclude Include="diag\AnimatedValueTests.h" />
     <ClInclude Include="diag\CollectionTests.h" />
@@ -106,6 +107,7 @@
     <ClCompile Include="appAnalysis\ResourceUsingXNameRuleIntegrationTests.cpp" />
     <ClCompile Include="appAnalysis\NonVirtualizingPanelRuleIntegrationTests.cpp" />
     <ClCompile Include="bindingHelpers\XamlBindingHelperTests.cpp" />
+    <ClCompile Include="bindingHelpers\XamlBindingHelperStaticsIntegrationTests.cpp" />
     <ClCompile Include="diag\XamlDiagnosticsTests.cpp" />
     <ClCompile Include="diag\SourceInfoTests.cpp" />
     <ClCompile Include="diag\ReplaceResourceTests.cpp" />
