@@ -433,7 +433,7 @@ void TableView::RecordDeclinedSortKey(const winrt::TableViewColumn& column)
     }
     auto key = EffectiveSortKey(column);
     ForgetDeclinedSortKeys(column);
-    DeclinedSortKey declined{ winrt::make_weak(column), std::move(key.MemberPath) };
+    DeclinedSortKey declined{ winrt::make_weak(column), std::move(key.MemberPath), {} };
     declined.Generation = winrt::get_self<TableViewColumn>(column)->SortKeyGenerationInternal();
     if (key.Comparer)
     {
