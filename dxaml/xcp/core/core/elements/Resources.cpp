@@ -384,6 +384,37 @@ CResourceDictionary::RemoveKey(
 // The scope passed in defines the scope to search for the key if not first
 // found in the current dictionary.
 //------------------------------------------------------------------------
+// TEMP-COUNTERS-BEGIN (do not commit)
+namespace TempCounters
+{
+    static std::atomic<uint64_t> s_calls{0}, s_eligible{0}, s_hits{0}, s_missesCached{0}, s_missesSkipped{0};
+    static void Dump(const wchar_t* reason, const xstring_ptr_view* skippedKey)
+    {
+        static SRWLOCK lock = SRWLOCK_INIT;
+        AcquireSRWLockExclusive(&lock);
+        CreateDirectoryW(L"C:\\ResourceCounters", nullptr);
+        wchar_t path[MAX_PATH];
+        swprintf_s(path, L"C:\\ResourceCounters\\%lu.txt", GetCurrentProcessId());
+        wchar_t buf[1024];
+        int n = swprintf_s(buf, L"[%llu] %s calls=%llu eligible=%llu hits=%llu missesCached=%llu missesSkipped=%llu%s%.*s\r\n",
+            GetTickCount64(), reason, s_calls.load(), s_eligible.load(), s_hits.load(), s_missesCached.load(), s_missesSkipped.load(),
+            skippedKey ? L" key=" : L"",
+            skippedKey ? static_cast<int>(std::min<XUINT32>(skippedKey->GetCount(), 200)) : 0,
+            skippedKey ? skippedKey->GetBuffer() : L"");
+        HANDLE h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE)
+        {
+            DWORD written;
+            WriteFile(h, buf, n * sizeof(wchar_t), &written, nullptr);
+            CloseHandle(h);
+        }
+        ReleaseSRWLockExclusive(&lock);
+    }
+    struct Final { ~Final() { Dump(L"final", nullptr); } };
+    static Final s_final;
+}
+// TEMP-COUNTERS-END
+
 _Check_return_ HRESULT
 CResourceDictionary::GetKeyNoRefImpl(
     const ResourceKey& key,
@@ -393,6 +424,9 @@ CResourceDictionary::GetKeyNoRefImpl(
     _Inout_opt_ bool* keyBeingUndeferredInSubtree)
 {
     Diagnostics::EnterLeaveDictionaryLogger logger(m_pResourceLookupLoggerNoRef, this, key.GetKey());
+
+    // TEMP-COUNTERS
+    if ((++TempCounters::s_calls % 2000) == 0) { TempCounters::Dump(L"periodic", nullptr); }
 
     ResourceKey modifiedKey(key);
 
@@ -415,9 +449,11 @@ CResourceDictionary::GetKeyNoRefImpl(
 
     if (useKeysNotFoundCache)
     {
+        ++TempCounters::s_eligible; // TEMP-COUNTERS
         if (m_keysNotFoundCache &&
             m_keysNotFoundCache->Exists(key))
         {
+            ++TempCounters::s_hits; // TEMP-COUNTERS
             // We checked this key before and it wasn't found, no need to check again.
             return S_OK;
         }
@@ -515,8 +551,16 @@ CResourceDictionary::GetKeyNoRefImpl(
         }
 
         m_keysNotFoundCache->Add(key);
+        ++TempCounters::s_missesCached; // TEMP-COUNTERS
 
         return S_OK;
+    }
+
+    // TEMP-COUNTERS
+    if (!value && useKeysNotFoundCache && keyBeingUndeferred)
+    {
+        ++TempCounters::s_missesSkipped;
+        TempCounters::Dump(L"skipped", &key.GetKey());
     }
 
     *keyNoRef = value;
