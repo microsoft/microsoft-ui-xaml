@@ -1310,7 +1310,6 @@ bool ViewModel::IndexOfNode(winrt::TreeViewNode const& targetNode, uint32_t& ind
 
 void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, winrt::IInspectable const& args)
 {
-    TreeViewTrace::RowUpdateScope traceRowUpdate;
     winrt::CollectionChange collectionChange = args.as<winrt::IVectorChangedEventArgs>().CollectionChange();
     unsigned int index = args.as<winrt::IVectorChangedEventArgs>().Index();
 
@@ -1485,28 +1484,10 @@ void ViewModel::TreeViewNodePropertyChanged(winrt::TreeViewNode const& sender, w
 void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
 {
     auto targetNode = sender.as<winrt::TreeViewNode>();
-
-    // Covers the rows added or removed for the node's existing children, and the Expanding or Collapsed handlers,
-    // including any children they add.
-    const bool tracing = IsTreeViewPerfTracingEnabled();
-    const bool tracedIsExpanded = tracing && targetNode.IsExpanded();
-    const auto rowUpdatesAtStart = tracing ? TreeViewTrace::RowUpdates::Current() : TreeViewTrace::RowUpdates{};
     TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_START,
-        TraceLoggingBool(tracedIsExpanded, "IsExpanded"),
+        TraceLoggingBool(targetNode.IsExpanded(), "IsExpanded"),
         TraceLoggingUInt32(targetNode.Children().Size(), "ChildCount"),
         TraceLoggingUInt32(Size(), "RowCount"));
-    auto traceStop = gsl::finally([&]()
-    {
-        if (tracing)
-        {
-            const auto rowUpdates = TreeViewTrace::RowUpdates::Current();
-            TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_STOP,
-                TraceLoggingBool(tracedIsExpanded, "IsExpanded"),
-                TraceLoggingUInt32(Size(), "RowCount"),
-                TraceLoggingFloat64(TreeViewTrace::TicksToMs(rowUpdates.Ticks - rowUpdatesAtStart.Ticks), "RowUpdateMs"),
-                TraceLoggingUInt32(rowUpdates.Count - rowUpdatesAtStart.Count, "RowUpdateCount"));
-        }
-    });
 
     if (targetNode.IsExpanded())
     {
@@ -1540,6 +1521,9 @@ void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const&
         //Notify TreeView that a node is being collapsed
         m_nodeCollapsedEventSource(targetNode, nullptr);
     }
+
+    TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_STOP,
+        TraceLoggingUInt32(Size(), "RowCount"));
 }
 
 void ViewModel::TreeViewNodeHasChildrenPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
