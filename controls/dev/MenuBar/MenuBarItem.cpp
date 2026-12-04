@@ -301,14 +301,14 @@ void MenuBarItem::OpenFlyoutFrom(FlyoutLocation location)
         CloseMenuFlyout();
         if (location == FlyoutLocation::Left)
         {
-            if (const auto item = FocusAndReturnNextFocusableItem(index, -1).try_as<MenuBarItem>())
+            if (const auto item = TryGetImplementation<MenuBarItem>(FocusAndReturnNextFocusableItem(index, -1)))
             {
                 item->ShowMenuFlyout();
             }
         }
         else
         {
-            if (const auto item = FocusAndReturnNextFocusableItem(index, +1).try_as<MenuBarItem>())
+            if (const auto item = TryGetImplementation<MenuBarItem>(FocusAndReturnNextFocusableItem(index, +1)))
             {
                 item->ShowMenuFlyout();
             }

@@ -46,5 +46,10 @@ private:
 // group header". See IGroupedEntryTag.
 inline winrt::com_ptr<GroupedEntry> TryGetGroupedEntry(winrt::IInspectable const& value)
 {
-    return value && value.try_as<IGroupedEntryTag>() ? value.try_as<GroupedEntry>() : nullptr;
+    if (auto tag = value.try_as<IGroupedEntryTag>())
+    {
+        return winrt::get_self<GroupedEntry>(tag)->get_strong();
+    }
+
+    return nullptr;
 }

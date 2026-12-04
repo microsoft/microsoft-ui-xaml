@@ -56,7 +56,12 @@ namespace TableViewDetails
             return nullptr;
         }
 
-        return element.GetValue(s_cellToolTipRecordProperty).try_as<CellToolTipRecord>();
+        if (auto record = TryGetSelf<CellToolTipRecord>(element.GetValue(s_cellToolTipRecordProperty)))
+        {
+            return record->get_strong();
+        }
+
+        return nullptr;
     }
 
     inline void ForgetRecord(const winrt::FrameworkElement& element)
