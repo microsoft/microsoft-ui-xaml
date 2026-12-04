@@ -119,6 +119,7 @@ namespace Diagnostics
 
     std::vector<std::shared_ptr<RuntimeElement>> RuntimeObjectCache::Roots(DWORD threadId) const
     {
+        auto lock = m_cacheLock.lock_shared();
         std::vector<std::shared_ptr<RuntimeElement>> roots;
         roots.reserve(m_parentlessObjects.size());
         for (auto& object : m_parentlessObjects)

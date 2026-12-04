@@ -63,9 +63,11 @@ namespace Diagnostics
         virtual void SetParent(std::shared_ptr<RuntimeObject> parent);
         bool HasParent() const;
 
-        // Gets and sets the XamlRoot associated with this object.  Currently only supported
-        // for DesktopWindowXamlSource elements
-        std::shared_ptr<RuntimeObject> GetXamlRoot() const;
+        // Gets (if set) and sets the XamlRoot associated with this object.  Currently only supported
+        // for top-level roots (DesktopWindowXamlSource and XamlIsland). TryGetXamlRoot returns
+        // false if a XamlRoot was never associated, e.g. if the root was never given to a
+        // callback that supports IVisualTreeServiceCallback3.
+        bool TryGetXamlRoot(std::shared_ptr<RuntimeObject>& xamlRoot) const;
         void SetXamlRoot(std::shared_ptr<RuntimeObject> xamlRoot);
 
         InstanceHandle GetHandle() const;
