@@ -5,7 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+#if CSWINRT3_0
+using WindowsRuntime.InteropServices;
+#else
 using System.Runtime.InteropServices.WindowsRuntime;
+#endif
 using System.Threading;
 using System.Threading.Tasks;
 using WEX.Logging.Interop;
@@ -988,7 +992,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
             Verify.IsNotNull(scrollViewer);
             Verify.IsNotNull(lastContainer);
             Rect bounds = lastContainer.TransformToVisual(scrollViewer).TransformBounds(
-                new Rect(0, 0, lastContainer.ActualWidth, lastContainer.ActualHeight));
+                new Rect(0, 0, (float)lastContainer.ActualWidth, (float)lastContainer.ActualHeight));
             double viewport = vertical ? scrollViewer.ViewportHeight : scrollViewer.ViewportWidth;
             Verify.IsTrue(viewport > 0);
             Verify.IsTrue(vertical ? bounds.Bottom >= viewport - bounds.Height : bounds.Right >= viewport - bounds.Width,

@@ -140,7 +140,7 @@ namespace MUXControlsTestApp
                     KeyboardScrollOffsetAtFocus.Text = CurrentOffset.ToString(CultureInfo.InvariantCulture);
                     UpdateFocusedBounds();
                     Rect bounds = item.TransformToVisual(KeyboardScrollingList).TransformBounds(
-                        new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+                        new Rect(0, 0, (float)item.ActualWidth, (float)item.ActualHeight));
                     KeyboardScrollTopAtFocus.Text = bounds.Y.ToString(CultureInfo.InvariantCulture);
                 }
                 else if (focusedElement is ListViewHeaderItem)
@@ -269,7 +269,7 @@ namespace MUXControlsTestApp
                 (element is ListViewItem || element is ListViewHeaderItem))
             {
                 Rect bounds = element.TransformToVisual(KeyboardScrollingList).TransformBounds(
-                    new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+                    new Rect(0, 0, (float)element.ActualWidth, (float)element.ActualHeight));
                 KeyboardScrollFocusedTop.Text = bounds.Y.ToString(CultureInfo.InvariantCulture);
             }
         }
@@ -455,7 +455,7 @@ namespace MUXControlsTestApp
                 var button = ((ListViewItem)KeyboardScrollingList.ContainerFromIndex(10)).FindVisualChildByType<Button>();
                 button.Focus(FocusState.Keyboard);
                 Rect bounds = button.TransformToVisual(KeyboardScrollingList).TransformBounds(
-                    new Rect(0, 0, button.ActualWidth, button.ActualHeight));
+                    new Rect(0, 0, (float)button.ActualWidth, (float)button.ActualHeight));
                 KeyboardScrollExpectedNestedOffset.Text =
                     (FocusEntryPosition.SelectedIndex == 1 ?
                         bounds.Bottom + CurrentOffset + 80 - KeyboardScrollingList.Height :

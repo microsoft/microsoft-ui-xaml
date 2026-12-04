@@ -14,7 +14,11 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
+#if CSWINRT3_0
+using Windows.Storage.Streams;
+#else
 using System.Runtime.InteropServices.WindowsRuntime;
+#endif
 using MUXControlsTestApp;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Private.Controls;

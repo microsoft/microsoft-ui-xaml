@@ -335,14 +335,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     {
                         var cacheLength = repeater.VerticalCacheLength;
                         Verify.AreEqual(
-                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            new Rect(0, (float)(-cacheLength / 2 * scrollPresenter.Height), (float)scrollPresenter.Width, (float)((1 + cacheLength) * scrollPresenter.Height)),
                             measureRealizationRects.Last(),
                             "The window grows to its full height and not sideways.");
                         Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");
                     }
                     else
                     {
-                        Verify.AreEqual(new Rect(0, 0, scrollPresenter.Width, scrollPresenter.Height), measureRealizationRects.Last(),
+                        Verify.AreEqual(new Rect(0, 0, (float)scrollPresenter.Width, (float)scrollPresenter.Height), measureRealizationRects.Last(),
                             "The window stays the viewport: the extent fits in it.");
                         Verify.IsLessThanOrEqual(measureRealizationRects.Count, 3, "No growth passes.");
 
@@ -362,7 +362,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Log.Comment($"Measure passes: {measureRealizationRects.Count}, last realization window: {measureRealizationRects.Last()}");
                         var cacheLength = repeater.VerticalCacheLength;
                         Verify.AreEqual(
-                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            new Rect(0, (float)(-cacheLength / 2 * scrollPresenter.Height), (float)scrollPresenter.Width, (float)((1 + cacheLength) * scrollPresenter.Height)),
                             measureRealizationRects.Last(),
                             "The window grows again to its full height and not sideways.");
                         Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");

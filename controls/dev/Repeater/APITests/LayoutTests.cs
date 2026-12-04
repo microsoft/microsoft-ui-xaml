@@ -214,7 +214,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 int scrollId = -1;
                 RoutedEventHandler anchorGotFocusHandler = (sender, args) => anchorGotFocus.Set();
                 RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+#if CSWINRT3_0
+                global::System.EventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#else
                 TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#endif
                 {
                     if (args.CorrelationId == scrollId)
                     {
@@ -232,7 +236,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         anchor.GotFocus += anchorGotFocusHandler;
                         Verify.IsTrue(anchor.Focus(FocusState.Programmatic));
 
+#if CSWINRT3_0
+                        global::System.EventHandler<ScrollView, ScrollingAnchorRequestedEventArgs> anchorRequestedHandler = (sender, args) =>
+#else
                         TypedEventHandler<ScrollView, ScrollingAnchorRequestedEventArgs> anchorRequestedHandler = (sender, args) =>
+#endif
                         {
                             args.AnchorElement = anchor;
                             anchorRequestedCount++;
@@ -267,9 +275,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         }
                         Verify.AreEqual(1, containersForFirstItem, "Only one container may represent item zero.");
                         var bounds = LayoutInformation.GetLayoutSlot(anchor);
-                        Verify.IsGreaterThan(bounds.Width, 0.0);
-                        Verify.IsGreaterThan(bounds.Height, 0.0);
-                        Verify.IsLessThan(Math.Abs(bounds.Y), 1.0, "The focused anchor must be arranged in the first row.");
+                        Verify.IsGreaterThan((double)bounds.Width, 0.0);
+                        Verify.IsGreaterThan((double)bounds.Height, 0.0);
+                        Verify.IsLessThan((double)Math.Abs(bounds.Y), 1.0, "The focused anchor must be arranged in the first row.");
                     });
 
                     // Wait explicitly for the queued async GotFocus on anchor before moving focus away,
@@ -356,7 +364,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 int scrollId = -1;
                 RoutedEventHandler anchorGotFocusHandler = (sender, args) => anchorGotFocus.Set();
                 RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+#if CSWINRT3_0
+                global::System.EventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#else
                 TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#endif
                 {
                     if (args.CorrelationId == scrollId)
                     {
@@ -486,7 +498,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 RoutedEventHandler headerGotFocusHandler = (sender, args) => headerGotFocus.Set();
                 RoutedEventHandler innerGotFocusHandler = (sender, args) => innerGotFocus.Set();
                 RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+#if CSWINRT3_0
+                global::System.EventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#else
                 TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#endif
                 {
                     if (args.CorrelationId == scrollId)
                     {
@@ -516,7 +532,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     RunOnUIThread.Execute(() =>
                     {
                         bool group0Cleared = false;
+#if CSWINRT3_0
+                        global::System.EventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+#else
                         TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+#endif
                         {
                             if (object.ReferenceEquals(args.Element, group0))
                             {
@@ -638,7 +658,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 RoutedEventHandler item0GotFocusHandler = (sender, args) => item0GotFocus.Set();
                 RoutedEventHandler item1GotFocusHandler = (sender, args) => item1GotFocus.Set();
                 RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+#if CSWINRT3_0
+                global::System.EventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#else
                 TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+#endif
                 {
                     if (args.CorrelationId == scrollId)
                     {
@@ -669,7 +693,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                         bool item0Cleared = false;
                         bool item1Cleared = false;
+#if CSWINRT3_0
+                        global::System.EventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+#else
                         TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+#endif
                         {
                             if (object.ReferenceEquals(args.Element, textBox0))
                             {
