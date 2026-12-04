@@ -62,6 +62,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
 #ifdef MUX_PRERELEASE
+        BEGIN_TEST_METHOD(TitleBarThemeTracksWindowContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Title-bar theme follows only the content root, including replacement and independent windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TitleBarThemeTracksApplicationAndSystem)
+            TEST_METHOD_PROPERTY(L"Description", L"Empty windows follow application/system theme before show and detach safely on close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TitleBarThemePreservesAppOverride)
+            TEST_METHOD_PROPERTY(L"Description", L"Explicit AppWindow title-bar themes, including Legacy, override automatic theme updates.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         // Window placement
 
         BEGIN_TEST_METHOD(WindowPlacementRestoreNormal)

@@ -137,6 +137,11 @@ namespace DirectUI
         void MakeWindowRTL();
 
     private:
+        _Check_return_ HRESULT InitializeTitleBarTheme(_In_ ixp::IAppWindow* appWindow);
+        _Check_return_ HRESULT UpdateTitleBarThemeSource();
+        _Check_return_ HRESULT UpdateTitleBarTheme();
+        void RemoveTitleBarThemeSource();
+        void ShutdownTitleBarTheme();
         _Check_return_ HRESULT ApplyInitialWindowPlacement();
         void TryApplySavedWindowPlacement();
         bool HasOverlappedPresenter();
@@ -301,6 +306,13 @@ namespace DirectUI
         HWND m_positioningBridgeWindowHandle = NULL;
         wrl::ComPtr<InputSiteHelper::IIslandInputSite> m_islandInputSite = nullptr;
         ctl::ComPtr<ixp::IAppWindowStatics> m_appWindowStatics;
+
+        ctl::ComPtr<ixp::IAppWindowTitleBarExperimental> m_titleBarForFrameworkTheme;
+        ctl::WeakRefPtr m_weakTitleBarThemeSource;
+        wrl::ComPtr<wf::ITypedEventHandler<xaml::FrameworkElement*, IInspectable*>> m_titleBarThemeChangedHandler;
+        EventRegistrationToken m_contentThemeChangedToken{};
+        EventRegistrationToken m_fallbackThemeChangedToken{};
+        std::shared_ptr<bool> m_titleBarThemeAlive;
 
         // Client-area size constraints requested on Window, in DIPs.
         //

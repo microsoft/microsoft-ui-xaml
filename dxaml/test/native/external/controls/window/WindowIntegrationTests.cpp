@@ -7,11 +7,13 @@
 #include <cmath>
 // Used to subclass the test HWND and inspect its native sizing request.
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <limits>
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
+#include <ThemeHelper.h>
 #include <ControlHelper.h>
 #include <WindowAutoCloser.h>
 #include <Versioning.h>
@@ -24,12 +26,37 @@
 #include <vector>
 
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "dwmapi.lib")
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 namespace
 {
+#ifdef MUX_PRERELEASE
+    bool CanVerifyNativeTitleBarTheme()
+    {
+        HIGHCONTRASTW highContrast{ sizeof(highContrast) };
+        VERIFY_IS_TRUE(!!::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(highContrast), &highContrast, 0));
+        if (!IsOSBuildAtLeast(17763) || (highContrast.dwFlags & HCF_HIGHCONTRASTON))
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped,
+                L"Native title-bar theme assertions require Windows 10 RS5 or later with high contrast off.");
+            return false;
+        }
+        return true;
+    }
+
+    bool HasDarkNativeTitleBar(HWND windowHandle)
+    {
+        BOOL dark = FALSE;
+        // The attribute was 19 on RS5/19H1, then changed to 20 in Windows 10 20H1.
+        const DWORD attribute = IsOSBuildAtLeast(19041) ? DWMWA_USE_IMMERSIVE_DARK_MODE : 19;
+        VERIFY_SUCCEEDED(::DwmGetWindowAttribute(windowHandle, attribute, &dark, sizeof(dark)));
+        return !!dark;
+    }
+#endif
+
     HWND GetWindowHandle(xaml::Window^ window)
     {
         Microsoft::WRL::ComPtr<IWindowNative> windowNative;
@@ -379,6 +406,194 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NOT_NULL(systemBackdropBrush);
         });
     }
+
+#ifdef MUX_PRERELEASE
+    void WindowIntegrationTests::TitleBarThemeTracksWindowContent()
+    {
+        if (!CanVerifyNativeTitleBarTheme())
+        {
+            return;
+        }
+
+        TestCleanupWrapper cleanup;
+        ApplicationThemeOverrider appTheme(xaml::ApplicationTheme::Light);
+        WindowAutoCloser window;
+        WindowAutoCloser otherWindow;
+        xaml_controls::Grid^ root;
+        xaml_controls::Grid^ oldRoot;
+        xaml_controls::Button^ child;
+        HWND hwnd = nullptr;
+        HWND otherHwnd = nullptr;
+        Microsoft::UI::Windowing::TitleBarTheme originalPreferredTheme;
+        RunOnUIThread([&]()
+        {
+            window.Attach(ref new xaml::Window());
+            hwnd = GetWindowHandle(window.get());
+            originalPreferredTheme = window->AppWindow->TitleBar->PreferredTheme;
+            root = ref new xaml_controls::Grid();
+            root->RequestedTheme = xaml::ElementTheme::Dark;
+            child = ref new xaml_controls::Button();
+            child->RequestedTheme = xaml::ElementTheme::Light;
+            root->Children->Append(child);
+            window->Content = root;
+            VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd), L"Content theme is supplied before first show.");
+            window->AppWindow->Show();
+
+            otherWindow.Attach(ref new xaml::Window());
+            otherHwnd = GetWindowHandle(otherWindow.get());
+            auto otherRoot = ref new xaml_controls::Grid();
+            otherRoot->RequestedTheme = xaml::ElementTheme::Light;
+            otherWindow->Content = otherRoot;
+            otherWindow->Activate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd));
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(otherHwnd));
+            child->RequestedTheme = xaml::ElementTheme::Dark;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd), L"Descendant changes do not choose the window theme.");
+            root->RequestedTheme = xaml::ElementTheme::Light;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(hwnd));
+            oldRoot = root;
+            root = ref new xaml_controls::Grid();
+            root->RequestedTheme = xaml::ElementTheme::Dark;
+            window->Content = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd));
+            oldRoot->RequestedTheme = xaml::ElementTheme::Dark;
+            oldRoot->RequestedTheme = xaml::ElementTheme::Light;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd), L"Detached content cannot change the title bar.");
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(otherHwnd));
+            VERIFY_ARE_EQUAL(originalPreferredTheme, window->AppWindow->TitleBar->PreferredTheme,
+                L"WinUI must not assign the app's PreferredTheme.");
+            window->Content = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(hwnd), L"Clearing content restores the application fallback.");
+            window->Content = root;
+            root->RequestedTheme = xaml::ElementTheme::Light;
+            root->RequestedTheme = xaml::ElementTheme::Dark;
+            window->Close();
+        });
+        window.Close();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            root->RequestedTheme = xaml::ElementTheme::Light;
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(otherHwnd));
+        });
+    }
+
+    void WindowIntegrationTests::TitleBarThemeTracksApplicationAndSystem()
+    {
+        if (!CanVerifyNativeTitleBarTheme())
+        {
+            return;
+        }
+
+        TestCleanupWrapper cleanup;
+        ApplicationThemeOverrider appTheme(xaml::ApplicationTheme::Light);
+        const auto originalSystemTheme = TestServices::ThemingHelper->SystemTheme;
+        TestCleanupWrapper restoreSystemTheme([&]()
+        {
+            TestServices::ThemingHelper->SystemTheme = originalSystemTheme;
+        });
+        WindowAutoCloser window;
+        HWND hwnd = nullptr;
+        RunOnUIThread([&]()
+        {
+            window.Attach(ref new xaml::Window());
+            hwnd = GetWindowHandle(window.get());
+            VERIFY_IS_FALSE(HasDarkNativeTitleBar(hwnd), L"Empty windows get the fallback before show.");
+            window->AppWindow->Show();
+        });
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Dark);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd)); });
+
+        TestServices::ThemingHelper->UnsetApplicationRequestedTheme();
+        TestServices::ThemingHelper->SystemTheme = xaml::ApplicationTheme::Light;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_FALSE(HasDarkNativeTitleBar(hwnd)); });
+
+        TestServices::ThemingHelper->SystemTheme = xaml::ApplicationTheme::Dark;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(HasDarkNativeTitleBar(hwnd)); });
+
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Light);
+        TestServices::ThemingHelper->SystemTheme = xaml::ApplicationTheme::Dark;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_FALSE(HasDarkNativeTitleBar(hwnd), L"RequestedTheme overrides system app mode."); });
+
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Dark);
+        window.Close();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Light);
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void WindowIntegrationTests::TitleBarThemePreservesAppOverride()
+    {
+        if (!CanVerifyNativeTitleBarTheme())
+        {
+            return;
+        }
+
+        using Microsoft::UI::Windowing::TitleBarTheme;
+        TestCleanupWrapper cleanup;
+        for (auto preferredTheme : { TitleBarTheme::Light, TitleBarTheme::Dark, TitleBarTheme::Legacy })
+        {
+            WindowAutoCloser window;
+            xaml_controls::Grid^ root;
+            HWND hwnd = nullptr;
+            bool expectedDark = false;
+            RunOnUIThread([&]()
+            {
+                window.Attach(ref new xaml::Window());
+                hwnd = GetWindowHandle(window.get());
+                window->AppWindow->TitleBar->PreferredTheme = preferredTheme;
+                expectedDark = HasDarkNativeTitleBar(hwnd);
+                root = ref new xaml_controls::Grid();
+                root->RequestedTheme = xaml::ElementTheme::Dark;
+                window->Content = root;
+                window->Activate();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(expectedDark, HasDarkNativeTitleBar(hwnd));
+                root->RequestedTheme = xaml::ElementTheme::Light;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(expectedDark, HasDarkNativeTitleBar(hwnd));
+                window->Content = nullptr;
+                VERIFY_ARE_EQUAL(expectedDark, HasDarkNativeTitleBar(hwnd));
+                VERIFY_ARE_EQUAL(preferredTheme, window->AppWindow->TitleBar->PreferredTheme);
+            });
+        }
+    }
+#endif
 
     // - Check top offsets and erase colors across title-bar, presenter, and border changes.
     // - Windows 10: paint eligible top rows black for DWM.

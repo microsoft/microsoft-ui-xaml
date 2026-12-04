@@ -177,6 +177,9 @@ void DesktopWindowImpl::OnCreate() noexcept
     ctl::ComPtr<ixp::IAppWindow> appWindow;
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 
+    // Initialize before exposing the window so AppWindow.Show also gets the initial theme.
+    IFCFAILFAST(InitializeTitleBarTheme(appWindow.Get()));
+
     // Watch for presenter changes so a Width/Height or Min/Max constraint set while a non-sizing presenter
     // (FullScreen/CompactOverlay) was active gets applied when we return to one that sizes. See
     // OnAppWindowChanged. The Windows 10 top-border workaround also needs the settled presenter state,
@@ -283,6 +286,8 @@ _Check_return_ HRESULT DesktopWindowImpl::put_ContentImpl(_In_opt_ xaml::IUIElem
 
     IFC_RETURN(m_windowChrome->put_Content(static_cast<IInspectable*>(pContent)));
 
+    IFC_RETURN(UpdateTitleBarThemeSource());
+
     // Parenting the Window's content to the WindowChrome causes it to get disconnected from the
     // Window's namescope. Although named objects that live on Entered properties will have their
     // names registered in the new namescope, those that don't (e.g. objects assigned to custom
@@ -305,6 +310,116 @@ _Check_return_ HRESULT DesktopWindowImpl::put_ContentImpl(_In_opt_ xaml::IUIElem
     }
 
     return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::InitializeTitleBarTheme(_In_ ixp::IAppWindow* appWindow)
+{
+    ctl::ComPtr<ixp::IAppWindowTitleBar> titleBar;
+    IFC_RETURN(appWindow->get_TitleBar(&titleBar));
+    IFC_RETURN(titleBar.As(&m_titleBarForFrameworkTheme));
+
+    m_titleBarThemeAlive = std::make_shared<bool>(true);
+    m_titleBarThemeChangedHandler = wrl::Callback<wf::ITypedEventHandler<xaml::FrameworkElement*, IInspectable*>>(
+        [this, alive = m_titleBarThemeAlive](xaml::IFrameworkElement*, IInspectable*) -> HRESULT
+        {
+            if (*alive)
+            {
+                IFC_RETURN(UpdateTitleBarTheme());
+            }
+            return S_OK;
+        });
+
+    // WindowChrome inherits the application/system theme even when Content is null or not an FE.
+    IFC_RETURN(m_windowChrome->add_ActualThemeChanged(m_titleBarThemeChangedHandler.Get(), &m_fallbackThemeChangedToken));
+    IFC_RETURN(UpdateTitleBarThemeSource());
+    return S_OK;
+}
+
+void DesktopWindowImpl::RemoveTitleBarThemeSource()
+{
+    auto source = m_weakTitleBarThemeSource.AsOrNull<xaml::IFrameworkElement>();
+    if (source && m_contentThemeChangedToken.value != 0)
+    {
+        VERIFYHR(source.Cast<FrameworkElement>()->remove_ActualThemeChanged(m_contentThemeChangedToken));
+    }
+    m_contentThemeChangedToken.value = 0;
+    m_weakTitleBarThemeSource.Reset();
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::UpdateTitleBarThemeSource()
+{
+    if (!m_titleBarForFrameworkTheme)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml::IUIElement> content;
+    IFC_RETURN(get_ContentImpl(&content));
+    auto source = content.AsOrNull<xaml::IFrameworkElement>();
+    if (source != m_weakTitleBarThemeSource.AsOrNull<xaml::IFrameworkElement>())
+    {
+        RemoveTitleBarThemeSource();
+        if (source)
+        {
+            IFC_RETURN(ctl::AsWeak(source.Get(), &m_weakTitleBarThemeSource));
+            IFC_RETURN(source.Cast<FrameworkElement>()->add_ActualThemeChanged(
+                m_titleBarThemeChangedHandler.Get(), &m_contentThemeChangedToken));
+        }
+    }
+
+    IFC_RETURN(UpdateTitleBarTheme());
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::UpdateTitleBarTheme()
+{
+    // Keep the receiver alive if applying the theme reenters window teardown.
+    auto titleBar = m_titleBarForFrameworkTheme;
+    if (!titleBar || m_bIsClosed)
+    {
+        return S_OK;
+    }
+
+    auto theme = m_dxamlCoreNoRef->GetHandle()->GetFrameworkTheming()->GetBaseTheme();
+    ctl::ComPtr<xaml::IUIElement> content;
+    IFC_RETURN(get_ContentImpl(&content));
+    auto source = content.AsOrNull<xaml::IFrameworkElement>();
+    if (source)
+    {
+        xaml::ElementTheme actualTheme;
+        IFC_RETURN(source->get_ActualTheme(&actualTheme));
+        if (actualTheme != xaml::ElementTheme_Default)
+        {
+            theme = actualTheme == xaml::ElementTheme_Light ? Theming::Theme::Light : Theming::Theme::Dark;
+        }
+    }
+
+    // AppWindow owns explicit PreferredTheme precedence, high contrast, and both title-bar renderers.
+    IFC_RETURN(titleBar->SetFrameworkTheme(
+        theme == Theming::Theme::Light ? ixp::TitleBarTheme_Light : ixp::TitleBarTheme_Dark));
+    return S_OK;
+}
+
+void DesktopWindowImpl::ShutdownTitleBarTheme()
+{
+    if (m_titleBarThemeAlive)
+    {
+        // An ActualThemeChanged callback may already be queued when we remove its handler.
+        *m_titleBarThemeAlive = false;
+    }
+    RemoveTitleBarThemeSource();
+    if (m_fallbackThemeChangedToken.value != 0)
+    {
+        VERIFYHR(m_windowChrome->remove_ActualThemeChanged(m_fallbackThemeChangedToken));
+        m_fallbackThemeChangedToken.value = 0;
+    }
+    m_titleBarThemeChangedHandler.Reset();
+    auto titleBar = m_titleBarForFrameworkTheme;
+    m_titleBarForFrameworkTheme.Reset();
+    if (titleBar)
+    {
+        VERIFYHR(titleBar->ClearFrameworkTheme());
+    }
 }
 
 // Window::CoreWindow always returns NULL on WinUI Desktop
@@ -2261,6 +2376,8 @@ _Check_return_ HRESULT DesktopWindowImpl::get_WindowHandle(_Out_ HWND* pValue)
 
 void DesktopWindowImpl::Shutdown()
 {
+    ShutdownTitleBarTheme();
+
     if (AreNewWindowingApisEnabled())
     {
         RefreshWindowPlacementEligibility();

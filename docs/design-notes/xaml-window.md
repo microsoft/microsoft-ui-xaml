@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Automatic title-bar theme](#automatic-title-bar-theme)
 
 ## Overview
 
@@ -89,3 +90,30 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Automatic title-bar theme
+
+`DesktopWindowImpl` supplies a framework theme through the public experimental
+`AppWindowTitleBar.SetFrameworkTheme` API. It sets the initial theme during window
+creation, before either `Window.Activate` or `AppWindow.Show` can show the window.
+
+WinUI uses `Window.Content.ActualTheme` when the content is a `FrameworkElement`.
+For null or non-`FrameworkElement` content, WinUI uses the effective application
+theme: the application's requested theme, or Windows app mode when no application
+theme is set. Each window observes its content root's `ActualThemeChanged` event
+and rewires that subscription when the app replaces or clears the content.
+WinUI does not inspect descendants to choose the title-bar theme.
+
+The private `WindowChrome` supplies application and system theme notifications
+even when the window has no content. Closing the window removes both theme
+subscriptions, invalidates queued callbacks, and calls `ClearFrameworkTheme`.
+
+AppWindow owns precedence and rendering. Any explicit assignment to
+`AppWindowTitleBar.PreferredTheme`, including `Legacy` or its current value,
+overrides the framework theme. WinUI does not assign that property or set DWM
+theme attributes. AppWindow retains its existing high-contrast and color-override
+behavior.
+
+This integration requires SDK metadata and a matching runtime that contain
+`IAppWindowTitleBarExperimental.SetFrameworkTheme` and `ClearFrameworkTheme`.
+An SDK that predates those methods cannot build or run this integration.
