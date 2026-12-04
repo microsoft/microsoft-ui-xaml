@@ -90,10 +90,6 @@ For Visual Studio generators, also pass `-T ClangCL`.
 
 ## Differences from MSBuild
 
-* PGO is turned off
-  - Pipelines only collect MSVC PGO data
-  - `lld` rejects `/USEPROFILE`; explicitly enable with `-DWINUI_ENABLE_PGO=ON`
-  - `Build.cmd /clang` always turns it off.
 * TestInProduction (TiP) pinned to stub 0.1.5 in `packages.config` (no-op
   tests, no telemetry)
   + Newer TiPs (like 2.0.2) rife with cl-isms Clang rejects
@@ -126,6 +122,11 @@ For Visual Studio generators, also pass `-T ClangCL`.
 
 # Notes
 
+* PGO is turned off even for MSVC builds
+  - Open builds don't have PGO data
+  - Clang doesn't support MSVC PGO data
+    + `lld` rejects `/USEPROFILE`; explicitly enable with `-DWINUI_ENABLE_PGO=ON`
+    + `Build.cmd /clang` always turns it off.
 * CMake owns its build tree and does not consume MSBuild outputs; only the XamlCompiler
   task runs through MSBuild due to [a known issue][xc-bug].
 * No `/external:W4`: warnings in `SYSTEM` includes are not reported, which keeps
