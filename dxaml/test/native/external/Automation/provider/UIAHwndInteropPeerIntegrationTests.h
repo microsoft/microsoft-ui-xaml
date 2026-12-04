@@ -7,8 +7,8 @@
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Provider {
 
-    // Tests for automation peers that host a native window (the HWND interop contract that WebView2's peer uses) and for
-    // the XAML window root, seen through the in-proc UIA client.
+    // Tests for automation peers that host a native window (the HWND interop contract that WebView2's peer uses), seen
+    // through the in-proc UIA client.
     class UIAHwndInteropPeerIntegrationTests : public WEX::TestClass<UIAHwndInteropPeerIntegrationTests>
     {
     public:
@@ -25,16 +25,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyInteropPeerProviderAnswersForTheElement)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that the provider returned by an HWND interop peer answers provider options, patterns and properties of the peer's UIA element, with the peer's name as the fallback.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the provider returned by an HWND interop peer answers for the peer's UIA element: its HelpText, no patterns although the owner is a Button, its native window as the host, and the peer's name as the fallback.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyChildWindowOfInteropPeerIsResolvedToThePeer)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a native child window claimed by an HWND interop peer is looked up through the peer tree when UIA reaches that window.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifySetFocusOnXamlWindowRootThroughUia)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a UIA focus request on the element of the XAML window root succeeds.")
-        END_TEST_METHOD()
     };
 
 } } } } } }

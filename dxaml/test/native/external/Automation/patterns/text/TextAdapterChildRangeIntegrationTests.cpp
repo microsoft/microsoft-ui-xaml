@@ -622,10 +622,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto automation = CreateUiaClient();
             auto host = GetHostElement(automation.Get());
 
-            for (auto automationId : { L"CaretTextBlock", L"CaretRichTextBlock" })
+            // TextPointer offsets count the element edges before the text too: one (the implicit Run) in the TextBlock's
+            // content, two (Paragraph and Run) in the RichTextBlock's, so the carets sit after "Car" and after "Rich ".
+            struct Case
             {
-                LOG_OUTPUT(L"%s: the collapsed selection is one degenerate range inside the text.", automationId);
-                auto pattern = GetTextPattern(automation.Get(), host.Get(), automationId);
+                const wchar_t* automationId;
+                const wchar_t* before;
+                const wchar_t* after;
+            };
+            for (const Case& item : { Case{ L"CaretTextBlock", L"Car", L"et here" }, Case{ L"CaretRichTextBlock", L"Rich ", L"caret here" } })
+            {
+                LOG_OUTPUT(L"%s: the collapsed selection is one degenerate range after \"%s\".", item.automationId, item.before);
+                auto pattern = GetTextPattern(automation.Get(), host.Get(), item.automationId);
                 if (!pattern)
                 {
                     continue;
@@ -641,19 +649,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 auto range = ranges[0];
                 VERIFY_ARE_EQUAL(0, CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_Start, range.Get(), TextPatternRangeEndpoint_End));
                 VERIFY_IS_TRUE(GetRangeText(range.Get()).empty());
-                // The caret was placed a few positions into the text, so the text splits into a non-empty part before it
-                // and a non-empty part after it.
+                // The text before the range is the text before the caret, and the rest of the text follows it (the
+                // RichTextBlock text ends with the paragraph's line end).
                 auto document = GetDocumentRange(pattern.Get());
                 const std::wstring whole = GetRangeText(document.Get());
                 const std::wstring before = GetRangeText(RangeBefore(document.Get(), range.Get()).Get());
                 const std::wstring after = GetRangeText(RangeAfter(document.Get(), range.Get()).Get());
                 LOG_OUTPUT(L"Before the caret \"%s\", after it \"%s\".", before.c_str(), after.c_str());
-                VERIFY_IS_FALSE(before.empty());
-                VERIFY_IS_FALSE(after.empty());
+                VerifyTextEquals(item.before, before);
+                VERIFY_IS_TRUE(after.compare(0, wcslen(item.after), item.after) == 0);
                 VERIFY_IS_TRUE(before + after == whole);
             }
         });
     }
+
     void TextAdapterChildRangeIntegrationTests::VerifyParagraphMovesOnRichTextBlockOverflowRange()
     {
         TestCleanupWrapper cleanup;

@@ -20,29 +20,36 @@ namespace DirectTextRangeMocks
     using TextUnit = ::Microsoft::UI::Xaml::Automation::Text::TextUnit;
     using TextEndpoint = ::Microsoft::UI::Xaml::Automation::Text::TextPatternRangeEndpoint;
 
-    // A text range implemented by the app; XAML ranges cannot compare themselves with it.
+    // A text range implemented by the app; XAML ranges cannot compare themselves with it. Counts the calls it receives
+    // through the methods a XAML range could use while comparing or moving against it.
     [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
     ref class ForeignTextRange sealed : public xap::ITextRangeProvider
     {
+    internal:
+        int CallCount() { return m_calls; }
+
     public:
-        virtual xap::ITextRangeProvider^ Clone() { return ref new ForeignTextRange(); }
-        virtual bool Compare(xap::ITextRangeProvider^ textRangeProvider) { return textRangeProvider == this; }
-        virtual int CompareEndpoints(TextEndpoint endpoint, xap::ITextRangeProvider^ textRangeProvider, TextEndpoint targetEndpoint) { return 0; }
+        virtual xap::ITextRangeProvider^ Clone() { ++m_calls; return ref new ForeignTextRange(); }
+        virtual bool Compare(xap::ITextRangeProvider^ textRangeProvider) { ++m_calls; return textRangeProvider == this; }
+        virtual int CompareEndpoints(TextEndpoint endpoint, xap::ITextRangeProvider^ textRangeProvider, TextEndpoint targetEndpoint) { ++m_calls; return 0; }
         virtual void ExpandToEnclosingUnit(TextUnit unit) {}
         virtual xap::ITextRangeProvider^ FindAttribute(int attributeId, Platform::Object^ value, bool backward) { return nullptr; }
         virtual xap::ITextRangeProvider^ FindText(Platform::String^ text, bool backward, bool ignoreCase) { return nullptr; }
         virtual Platform::Object^ GetAttributeValue(int attributeId) { return nullptr; }
         virtual void GetBoundingRectangles(Platform::Array<double>^* returnValue) { *returnValue = ref new Platform::Array<double>(0); }
         virtual xap::IRawElementProviderSimple^ GetEnclosingElement() { return nullptr; }
-        virtual Platform::String^ GetText(int maxLength) { return L"foreign"; }
+        virtual Platform::String^ GetText(int maxLength) { ++m_calls; return L"foreign"; }
         virtual int Move(TextUnit unit, int count) { return 0; }
         virtual int MoveEndpointByUnit(TextEndpoint endpoint, TextUnit unit, int count) { return 0; }
-        virtual void MoveEndpointByRange(TextEndpoint endpoint, xap::ITextRangeProvider^ textRangeProvider, TextEndpoint targetEndpoint) {}
+        virtual void MoveEndpointByRange(TextEndpoint endpoint, xap::ITextRangeProvider^ textRangeProvider, TextEndpoint targetEndpoint) { ++m_calls; }
         virtual void Select() {}
         virtual void AddToSelection() {}
         virtual void RemoveFromSelection() {}
         virtual void ScrollIntoView(bool alignToTop) {}
         virtual Platform::Array<xap::IRawElementProviderSimple^>^ GetChildren() { return ref new Platform::Array<xap::IRawElementProviderSimple^>(0); }
+
+    private:
+        int m_calls = 0;
     };
 
     // Maps a provider returned by a XAML text range back to its automation peer through the protected
@@ -234,7 +241,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(document->Compare(snapshot));
             VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Alpha Link Omega", document->GetText(-1)));
             // The foreign range itself was not used either.
-            VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"foreign", foreign->GetText(-1)));
+            VERIFY_ARE_EQUAL(0, foreign->CallCount());
         });
     }
 
