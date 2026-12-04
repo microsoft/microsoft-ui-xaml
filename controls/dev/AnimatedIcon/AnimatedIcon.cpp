@@ -192,7 +192,7 @@ void AnimatedIcon::OnAnimatedIconStatePropertyChanged(
     const winrt::DependencyObject& sender,
     const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    if (auto const senderAsAnimatedIcon = sender.try_as<AnimatedIcon>())
+    if (auto const senderAsAnimatedIcon = TryGetImplementation<AnimatedIcon>(sender))
     {
         senderAsAnimatedIcon->OnStatePropertyChanged();
     }

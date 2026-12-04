@@ -97,7 +97,7 @@ void BreadcrumbBar::UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate()
     // Copy the item template to the ellipsis item too
     if (const auto& ellipsisBreadcrumbBarItem = m_ellipsisBreadcrumbBarItem.get())
     {
-        if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisBreadcrumbBarItem))
+        if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(ellipsisBreadcrumbBarItem))
         {
             itemImpl->SetEllipsisDropDownItemDataTemplate(newItemTemplate);
         }
@@ -180,7 +180,7 @@ void BreadcrumbBar::UpdateLastElement(const winrt::BreadcrumbBarItem& newLastBre
     // last element
     ResetLastBreadcrumbBarItem();
 
-    if (const auto& newLastItemImpl = winrt::get_self<BreadcrumbBarItem>(newLastBreadcrumbBarItem))
+    if (const auto newLastItemImpl = TryGetSelf<BreadcrumbBarItem>(newLastBreadcrumbBarItem))
     {
         newLastItemImpl->SetPropertiesForLastItem();
         m_lastBreadcrumbBarItem.set(newLastBreadcrumbBarItem);
@@ -191,7 +191,7 @@ void BreadcrumbBar::OnElementPreparedEvent(const winrt::ItemsRepeater&, const wi
 {
     if (const auto& item = args.Element().try_as<winrt::BreadcrumbBarItem>())
     {
-        if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(item))
+        if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(item))
         {
             itemImpl->SetIsEllipsisDropDownItem(false /*isEllipsisDropDownItem*/);
 
@@ -240,7 +240,7 @@ void BreadcrumbBar::OnElementIndexChangedEvent(const winrt::ItemsRepeater& sende
 
         if (const auto& item = args.Element().try_as<winrt::BreadcrumbBarItem>())
         {
-            if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(item))
+            if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(item))
             {
                 itemImpl->SetIndex(newIndex);
             }

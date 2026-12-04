@@ -310,7 +310,7 @@ void TabViewItem::RequestClose()
 {
     if (auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
     {
-        if (auto internalTabView = winrt::get_self<TabView>(tabView))
+        if (auto internalTabView = TryGetSelf<TabView>(tabView))
         {
             internalTabView->RequestCloseTab(*this, false);
         }

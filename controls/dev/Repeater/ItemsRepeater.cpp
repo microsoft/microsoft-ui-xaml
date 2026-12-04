@@ -349,8 +349,12 @@ winrt::UIElement ItemsRepeater::GetOrCreateElementImpl(int index)
 /*static*/
 winrt::com_ptr<VirtualizationInfo> ItemsRepeater::TryGetVirtualizationInfo(const winrt::UIElement& element)
 {
-    auto value = element.GetValue(GetVirtualizationInfoProperty());
-    return winrt::get_self<VirtualizationInfo>(value)->get_strong();
+    if (auto value = element.GetValue(GetVirtualizationInfoProperty()))
+    {
+        return winrt::get_self<VirtualizationInfo>(value)->get_strong();
+    }
+
+    return nullptr;
 }
 
 /*static*/

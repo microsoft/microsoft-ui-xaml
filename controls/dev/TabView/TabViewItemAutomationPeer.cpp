@@ -57,7 +57,7 @@ winrt::hstring TabViewItemAutomationPeer::GetNameCore()
 
 bool TabViewItemAutomationPeer::IsSelected()
 {
-    if (auto tvi = Owner().try_as<TabViewItem>())
+    if (auto tvi = TryGetImplementation<TabViewItem>(Owner()))
     {
         return tvi->IsSelected();
     }
@@ -88,7 +88,7 @@ void TabViewItemAutomationPeer::RemoveFromSelection()
 
 void TabViewItemAutomationPeer::Select()
 {
-    if (auto owner = Owner().try_as<TabViewItem>().get())
+    if (auto owner = TryGetImplementation<TabViewItem>(Owner()))
     {
         owner->IsSelected(true);
     }
