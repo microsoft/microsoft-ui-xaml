@@ -596,6 +596,22 @@ static winrt::ExpandCollapseState GroupExpandCollapseState(bool isExpandable, bo
         : winrt::ExpandCollapseState::Collapsed;
 }
 
+int32_t TableView::GetGroupHeaderIndexInternal(winrt::hstring const& identity)
+{
+    int32_t index = -1;
+    TableViewRowInfo info{};
+    auto const repeater = m_rowsRepeater.get();
+    auto const view = repeater ? repeater.ItemsSourceView() : nullptr;
+    if (identity.empty() || !view || !m_tableViewSourceRowMetadata ||
+        !m_tableViewSourceRowMetadata->TryGetIndexForIdentity(identity, index) ||
+        index < 0 || index >= view.Count() ||
+        !TryGetTableViewSourceRowInfo(index, info) || info.Kind != TableViewRowKind::GroupHeader)
+    {
+        return -1;
+    }
+    return index;
+}
+
 std::optional<winrt::ExpandCollapseState> TableView::TryGetGroupExpandCollapseState(winrt::hstring const& identity)
 {
     try
@@ -780,7 +796,12 @@ bool TableView::FocusContainerByIdentity(
         return true;
     }
 
-    auto element = repeater.GetOrCreateElement(index);
+    auto element = repeater.TryGetElement(index);
+    MadeRowsAnchor madeAnchor{ *this };
+    if (!element)
+    {
+        element = madeAnchor.GetOrCreate(repeater, index);
+    }
     if (!element)
     {
         return true;

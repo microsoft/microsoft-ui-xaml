@@ -1220,15 +1220,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a recycled row exposes a fresh, working peer for its new item: name, selection, navigation, cells and FindItemByProperty (#12444).")]
+        [TestProperty("Description", "Verifies a recycled row exposes a fresh, working peer for its new item, while its previous peer keeps naming its own item: name, selection, navigation, cells and FindItemByProperty (#12444).")]
         public void VerifyRecycledRowExposesWorkingPeerForItsItem()
         {
             TableView tableView = null;
-            var before = new Dictionary<TableViewRow, AutomationPeer>();
+            var items = MakeNamedPeople(200);
+            var before = new Dictionary<TableViewRow, (AutomationPeer peer, NamedPerson item)>();
 
             RunOnUIThread.Execute(() =>
             {
-                tableView = CreateNamedPeopleTable(MakeNamedPeople(200));
+                tableView = CreateNamedPeopleTable(items);
                 LoadContent(tableView);
             });
 
@@ -1238,7 +1239,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 foreach (var row in GetRealizedRows(tableView))
                 {
-                    before[row] = RowPeerOf(row);
+                    before[row] = (RowPeerOf(row), (NamedPerson)row.DataContext);
                 }
                 GetBodyScroller(tableView).ChangeView(null, 2000.0, null, true);
             });
@@ -1253,6 +1254,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var rows = GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0).OrderBy(r => repeater.GetElementIndex(r)).ToList();
                 var recycled = 0;
                 AutomationPeer stale = null;
+                NamedPerson staleItem = null;
                 var withNext = 0;
 
                 foreach (var row in rows)
@@ -1262,9 +1264,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     if (before.TryGetValue(row, out var old))
                     {
                         recycled++;
-                        stale = old;
-                        Verify.AreNotSame(old, peer, $"{item.Name}'s recycled row must expose a new peer.");
-                        VerifyElementNotAvailable(() => old.GetName(), "Name on the row's previous peer");
+                        stale = old.peer;
+                        staleItem = old.item;
+                        Verify.AreNotSame(old.peer, peer, $"{item.Name}'s recycled row must expose a new peer.");
+                        var oldName = old.peer.GetName();
+                        Verify.IsTrue(oldName.StartsWith(old.item.Name + ","),
+                            $"The row's previous peer must keep naming {old.item.Name}, not the row's new item; saw '{oldName}'.");
                     }
                     Verify.IsTrue(peer.GetName().StartsWith(item.Name + ","), $"{item.Name}'s row must expose a peer naming it; saw '{peer.GetName()}'.");
 
@@ -1289,9 +1294,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var next = probe.ToPeer(container.FindItemByProperty(probe.ToProvider(RowPeerOf(rows[0])), null, null));
                 Verify.AreSame(RowPeerOf(rows[1]), next, "FindItemByProperty after a row's peer must return the next row's peer.");
-                Verify.IsNull(container.FindItemByProperty(probe.ToProvider(stale), null, null),
-
-                    "FindItemByProperty must refuse a stale peer as its start.");
+                var afterStale = probe.ToPeer(container.FindItemByProperty(probe.ToProvider(stale), null, null));
+                var expectedAfterStale = items[items.IndexOf(staleItem) + 1].Name;
+                Verify.IsTrue(afterStale != null && afterStale.GetName().StartsWith(expectedAfterStale + ","),
+                    $"FindItemByProperty after a recycled row's previous peer must continue after its item, at {expectedAfterStale}; saw '{afterStale?.GetName()}'.");
             });
         }
 
@@ -1427,6 +1433,352 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Releases the row a lookup realized and lets the repeater reuse it for rows near the top.
+        // Runs off the UI thread.
+        private static void RecycleMadeRows(TableView tableView)
+        {
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 200.0);
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 0.0);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row FindItemByProperty realized off-screen does not stay the repeater's anchor, so the viewport's rows stay realized.")]
+        public void VerifyFindItemByPropertyFarRowReleasesAnchor()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // A selected row has a container-free peer, so the lookup after it realizes the target off-screen.
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var found = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(selected[0], null, null));
+                Verify.IsNotNull(found, "FindItemByProperty must return the off-screen row.");
+                Verify.IsTrue(found.GetName().Contains($"Person {target}"), $"FindItemByProperty must return the row after the selection, saw '{found.GetName()}'.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "The found row must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup; a stuck anchor leaves the viewport blank.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row FindItemByProperty realized off-screen stays a valid startAfter after its row recycles, without scrolling or keeping the row realized.")]
+        public void VerifyFindItemByPropertyFoundRowContinuesAfterRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+            AutomationPeer found = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                foundProvider = container.FindItemByProperty(selected[0], null, null);
+                found = new ProviderPeerProbe().ToPeer(foundProvider);
+                Verify.IsTrue(found.GetName().StartsWith($"Person {target},"), $"Precondition: the lookup must return the target, saw '{found.GetName()}'.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the found row must have been released.");
+                Verify.IsTrue(found.GetName().StartsWith($"Person {target},"), $"The found element must keep naming its item after its row recycles, saw '{found.GetName()}'.");
+
+                var offset = GetBodyScroller(tableView).VerticalOffset;
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = probe.ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsNotNull(next, "The found element must remain a valid startAfter after its row recycles.");
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(target + 1)), next, "Lookup must continue at the row after the found element.");
+                Verify.AreEqual(offset, GetBodyScroller(tableView).VerticalOffset, "Lookup must not scroll.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a detached row element follows its item when the source moves it, and becomes unavailable once the item is removed.")]
+        public void VerifyDetachedRowPeerFollowsMoveAndIsGoneAfterRemove()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+            AutomationPeer found = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<NamedPerson>(MakeNamedPeople(200));
+            var person = items[target];
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                foundProvider = container.FindItemByProperty(selected[0], null, null);
+                found = new ProviderPeerProbe().ToPeer(foundProvider);
+                Verify.IsTrue(found.GetName().StartsWith($"{person.Name},"), $"Precondition: the lookup must return the target, saw '{found.GetName()}'.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the found row must have been released.");
+                items.Move(target, 20);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.IsTrue(found.GetName().StartsWith($"{person.Name},"), $"The element must follow its moved item, saw '{found.GetName()}'.");
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next != null && next.GetName().StartsWith($"{items[21].Name},"),
+                    $"Lookup must continue after the item's new position, at {items[21].Name}; saw '{next?.GetName()}'.");
+                items.Remove(person);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                VerifyElementNotAvailable(() => found.GetName(), "Name after the item was removed");
+                Verify.IsNull(container.FindItemByProperty(foundProvider, null, null), "A removed item's element must not be a valid startAfter.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a detached row element whose item occurs more than once becomes unavailable once the source shifts, rather than naming another occurrence.")]
+        public void VerifyDetachedDuplicateRowPeerIsGoneAfterShift()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<NamedPerson>(MakeNamedPeople(200));
+            items[10] = items[target];
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                foundProvider = container.FindItemByProperty(selected[0], null, null);
+                Verify.IsNotNull(foundProvider, "Precondition: the lookup must return the target.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the found row must have been released.");
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next != null && next.GetName().StartsWith($"{items[target + 1].Name},"),
+                    $"Before the source changes, lookup must continue after the found occurrence; saw '{next?.GetName()}'.");
+                items.Insert(0, new NamedPerson { Name = "Inserted", Role = "Role" });
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                Verify.IsNull(container.FindItemByProperty(foundProvider, null, null),
+                    "Once the source shifts, a detached element cannot tell which occurrence it was and must not be a valid startAfter.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row of a string source that FindItemByProperty realized off-screen stays a valid startAfter after its row recycles, and keeps naming its value after the source shifts.")]
+        public void VerifyFindItemByPropertyFoundStringRowContinuesAfterRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+            AutomationPeer found = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<string>(Enumerable.Range(0, 200).Select(i => $"Value {i}"));
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableViewShell(items, 600, 300);
+                tableView.Columns.Add(MakeTextTemplateColumn("Value", "."));
+                tableView.SelectionMode = TableViewSelectionMode.Single;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(target - 1);
+                tableView.UpdateLayout();
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                foundProvider = container.FindItemByProperty(selected[0], null, null);
+                found = new ProviderPeerProbe().ToPeer(foundProvider);
+                Verify.AreEqual($"Value {target}", found.GetName(), "Precondition: the lookup must return the target.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the found row must have been released.");
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next != null && next.GetName() == $"Value {target + 1}",
+                    $"The found string row must remain a valid startAfter after its row recycles; saw '{next?.GetName()}'.");
+                items.Insert(0, "Inserted");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // After the shift, the element either still names its value or is gone; it never names another row.
+                string name = null;
+                try { name = found.GetName(); } catch (global::System.Exception) { }
+                Verify.IsTrue(name == null || name == $"Value {target}", $"The element must never name another row after the source shifts; saw '{name}'.");
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsTrue(next == null || next.GetName() == $"Value {target + 1}",
+                    $"Lookup after the shift must not continue from another row; saw '{next?.GetName()}'.");
+            });
+        }
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group header FindItemByProperty realized off-screen stays a valid startAfter after its header recycles.")]
+        public void VerifyFindItemByPropertyFoundGroupContinuesAfterRecycle()
+        {
+            TableView tableView = null;
+            IRawElementProviderSimple foundProvider = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateManyGroupsTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var probe = new ProviderPeerProbe();
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                // Each group has a header and ten data rows. G6's header follows G5's last row.
+                var start = probe.ToProvider(RowPeerOf(repeater.GetOrCreateElement(65)));
+                Verify.IsNull(repeater.TryGetElement(66), "Precondition: G6's header must not be realized.");
+                foundProvider = container.FindItemByProperty(start, AutomationElementIdentifiers.ControlTypeProperty, (int)AutomationControlType.Group);
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(66)), probe.ToPeer(foundProvider), "Precondition: the lookup must return G6's header.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(66), "Precondition: G6's header must have been released.");
+
+                var container = (IItemContainerProvider)RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer);
+                var next = new ProviderPeerProbe().ToPeer(container.FindItemByProperty(foundProvider, null, null));
+                Verify.IsNotNull(next, "The found group element must remain a valid startAfter after its header recycles.");
+                Verify.AreSame(RowPeerOf(repeater.TryGetElement(67)), next, "Lookup must continue at G6's first data row.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup.");
+            });
+        }
+        public void VerifyGridGetItemFarCellSurvivesRecycle()
+        {
+            const int target = 150;
+            TableView tableView = null;
+            IRawElementProviderSimple cellProvider = null;
+            var items = MakeNamedPeople(200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateNamedPeopleTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row must not be realized.");
+                cellProvider = RequireGridProvider(tableView).GetItem(target, 1);
+                Verify.IsNotNull(cellProvider, "GetItem must return a provider for an off-screen cell.");
+            });
+
+            RecycleMadeRows(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the cell's row must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized after the lookup; a stuck anchor leaves the viewport blank.");
+
+                var cell = new ProviderPeerProbe().ToPeer(cellProvider);
+                Verify.IsTrue(cell.GetName().Contains($"Role {target}"), $"The cell must still describe its item after recycling, saw '{cell.GetName()}'.");
+
+                var gridItem = (IGridItemProvider)cell.GetPattern(PatternInterface.GridItem);
+                Verify.AreEqual(target, gridItem.Row, "The cell must report its item's row.");
+                Verify.AreEqual(1, gridItem.Column, "The cell must report its column.");
+
+                var virtualized = cell.GetPattern(PatternInterface.VirtualizedItem) as IVirtualizedItemProvider;
+                Verify.IsNotNull(virtualized, "An unrealized cell must advertise VirtualizedItem.");
+                virtualized.Realize();
+                tableView.UpdateLayout();
+                Verify.IsNotNull(repeater.TryGetElement(target), "Realize must realize the cell's row.");
+
+                var scrollItem = cell.GetPattern(PatternInterface.ScrollItem) as IScrollItemProvider;
+                Verify.IsNotNull(scrollItem, "A realized cell must advertise ScrollItem.");
+                scrollItem.ScrollIntoView();
+                Verify.IsTrue(cell.GetName().Contains($"Role {target}"), $"The realized cell must describe its item, saw '{cell.GetName()}'.");
+            });
+        }
         [TestMethod]
         [TestProperty("Description", "Verifies FindItemByProperty(Name) finds an unrealized row by the name composed from its DisplayMemberBinding values.")]
         public void VerifyFindItemByPropertyNameMatchesUnrealizedComposedName()
@@ -2185,7 +2537,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies held row elements never describe another item after a sort, and every row's current element names its own item (#12444).")]
+        [TestProperty("Description", "Verifies held row elements follow their items through a sort and never describe another item, and every row's current element names its own item (#12444).")]
         public void VerifyHeldRowElementsNeverRetargetAfterSort()
         {
             TableViewSource source = null;
@@ -2229,9 +2581,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     staleCount += name == null ? 1 : 0;
                     Verify.IsTrue(name == null || name.StartsWith(item.Name + ","), $"{item.Name}'s held element must not describe another item, saw '{name}'.");
                 }
-                // Reversing the order moves the initially realized items out of their rows, so held
-                // elements that followed their item instead of going stale would leave this at zero.
-                Verify.IsGreaterThan(staleCount, 0, "At least one held element must have gone stale.");
+                // Reversing the order moves the initially realized items out of their rows. Every item
+                // is still in the source, so each held element follows its item instead of going stale.
+                Verify.AreEqual(0, staleCount, "A sort keeps every item in the source, so no held element may go stale.");
 
                 var repeater = GetRowsRepeater(tableView);
                 foreach (var row in GetRealizedRows(tableView).Where(r => repeater.GetElementIndex(r) >= 0))

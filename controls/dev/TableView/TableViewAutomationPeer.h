@@ -92,6 +92,10 @@ private:
     void RaiseStructureChanged(winrt::AutomationStructureChangeType const& structureChangeType);
     com_ptr<TableView> GetImpl();
     winrt::AutomationPeer GetOrCreateSelectedItemPeer(TableView& table, winrt::IInspectable const& item, int32_t index, bool create);
+    // Container-free peers for rows and cells realized only to answer FindItemByProperty or GetItem.
+    // The realized row is released as the call returns, so a provider tied to it would go stale.
+    winrt::AutomationPeer GetOrCreateEnumeratedItemPeer(TableView& table, int32_t index);
+    winrt::AutomationPeer GetOrCreateCellItemPeer(TableView& table, int32_t index, winrt::TableViewColumn const& column);
     winrt::IScrollProvider GetBodyScrollProvider();
     winrt::IScrollProvider BodyScrollProvider();
     bool IsLastRowAtBottom();
@@ -101,4 +105,7 @@ private:
     std::vector<ColumnHeaderPeerCacheEntry> m_columnHeaderPeerCache;
     // Peers for unrealized selected rows, so repeated GetSelection calls return the same provider.
     std::vector<tracker_ref<winrt::AutomationPeer>> m_selectedItemPeerCache;
+    // Recently handed-out enumerated row and cell peers, so a repeated lookup returns the same provider.
+    std::vector<tracker_ref<winrt::AutomationPeer>> m_enumeratedItemPeerCache;
+    std::vector<tracker_ref<winrt::AutomationPeer>> m_cellItemPeerCache;
 };
