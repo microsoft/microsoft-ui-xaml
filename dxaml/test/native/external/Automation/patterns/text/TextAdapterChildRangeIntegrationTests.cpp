@@ -498,6 +498,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_LESS_THAN_OR_EQUAL(CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_Start, range.Get(), TextPatternRangeEndpoint_End), 0);
             }
             VERIFY_IS_TRUE(ContainsText(GetRangeText(overflowDocument.Get()), L"Bravo"));
+
+            LOG_OUTPUT(L"Select \"ravo\", which starts after the first position of the overflow part: the RichTextBlock still reports only ranges inside its own document range.");
+            auto ravo = CollapsedAtStart(overflowDocument.Get());
+            VERIFY_SUCCEEDED(ravo->MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 5, &moved));
+            VERIFY_SUCCEEDED(ravo->MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, 1, &moved));
+            VerifyTextEquals(L"ravo", GetRangeText(ravo.Get()));
+            VERIFY_SUCCEEDED(ravo->Select());
+
+            wrl::ComPtr<IUIAutomationTextRangeArray> innerSelection;
+            VERIFY_SUCCEEDED(masterPattern->GetSelection(&innerSelection));
+            const auto innerRanges = GetRanges(innerSelection.Get());
+            LOG_OUTPUT(L"%u selection range(s) in the RichTextBlock.", static_cast<unsigned int>(innerRanges.size()));
+            for (const auto& range : innerRanges)
+            {
+                const auto text = GetRangeText(range.Get());
+                LOG_OUTPUT(L"Selection range: \"%s\".", text.c_str());
+                VERIFY_IS_FALSE(ContainsText(text, L"ravo"));
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_Start, masterDocument.Get(), TextPatternRangeEndpoint_Start), 0);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_End, masterDocument.Get(), TextPatternRangeEndpoint_End), 0);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(CompareRangeEndpoints(range.Get(), TextPatternRangeEndpoint_Start, range.Get(), TextPatternRangeEndpoint_End), 0);
+            }
         });
     }
 
