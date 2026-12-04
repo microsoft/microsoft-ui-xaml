@@ -6,6 +6,7 @@
 #include "TreeViewNode.h"
 #include "Vector.h"
 #include "VectorChangedEventArgs.h"
+#include "TreeViewTrace.h"
 
 using TreeNodeSelectionState = TreeViewNode::TreeNodeSelectionState;
 
@@ -240,6 +241,13 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
 {
     if (!AreChildrenNodesEqualToItemsSource())
     {
+        const bool tracing = IsTreeViewPerfTracingEnabled();
+        const auto rowUpdatesAtStart = tracing ? TreeViewTrace::RowUpdates::Current() : TreeViewTrace::RowUpdates{};
+        TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_START,
+            TraceLoggingInt32(m_itemsDataSource ? m_itemsDataSource.Count() : 0, "ItemCount"),
+            TraceLoggingUInt32(Children().Size(), "OldChildCount"),
+            TraceLoggingBool(IsExpanded(), "IsExpanded"));
+
         const auto children = winrt::get_self<TreeViewNodeVector>(Children());
         children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
 
@@ -251,6 +259,14 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
             node->Content(item);
             node->IsContentMode(true);
             children->Append(*node, false /* updateItemsSource */);
+        }
+
+        if (tracing)
+        {
+            const auto rowUpdates = TreeViewTrace::RowUpdates::Current();
+            TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_STOP,
+                TraceLoggingFloat64(TreeViewTrace::TicksToMs(rowUpdates.Ticks - rowUpdatesAtStart.Ticks), "RowUpdateMs"),
+                TraceLoggingUInt32(rowUpdates.Count - rowUpdatesAtStart.Count, "RowUpdateCount"));
         }
     }
 }
