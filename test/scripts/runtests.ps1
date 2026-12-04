@@ -75,14 +75,68 @@ function Invoke-Taef {
         throw "The controls API test app's local TAEF executable is missing: '$controlsTaef'."
     }
 
-    Write-Host ".\te.exe" $testDllList $TaefArgs
-    & .\te.exe $testDllList $TaefArgs
-    $exitCode = $LASTEXITCODE
-
     # Keep controls API activation and ms-appx resources rooted in the app, not the shared payload.
-    Write-Host $controlsTaef $controlsApiTestDll $TaefArgs
-    & $controlsTaef $controlsApiTestDll $TaefArgs
-    if ($exitCode -eq 0) { $exitCode = $LASTEXITCODE }
+    $hosts = @(
+        @{ Name = 'payload-root'; Executable = '.\te.exe'; Modules = $testDllList },
+        @{ Name = 'controls-api'; Executable = $controlsTaef; Modules = @($controlsApiTestDll) }
+    )
+    $outputRoot = Join-Path (Get-Location) 'TestResults'
+    $commonArgs = @()
+    foreach ($argument in $TaefArgs)
+    {
+        if ($argument -match '^/outputFolder:(.*)$')
+        {
+            $outputRoot = $Matches[1].Trim('"')
+            if ([string]::IsNullOrWhiteSpace($outputRoot)) { throw 'TAEF outputFolder must not be empty.' }
+        }
+        else { $commonArgs += $argument }
+    }
+
+    $listing = @($commonArgs | Where-Object { $_ -match '^/list(Properties)?$' }).Count -gt 0
+    $exitCode = 0
+    $invocations = 0
+    foreach ($testHost in $hosts)
+    {
+        $executable = $testHost.Executable
+        $modules = $testHost.Modules
+        $outputFolder = Join-Path $outputRoot $testHost.Name
+        $hostArgs = @($commonArgs | ForEach-Object {
+            if ($_ -match '^/logFile:(.*)$')
+            {
+                $logFile = $Matches[1].Trim('"')
+                if ([string]::IsNullOrWhiteSpace($logFile)) { throw 'TAEF logFile must not be empty.' }
+                $logName = [IO.Path]::GetFileNameWithoutExtension($logFile) + '.' + $testHost.Name + [IO.Path]::GetExtension($logFile)
+                '/logFile:' + [IO.Path]::Combine([IO.Path]::GetDirectoryName($logFile), $logName)
+            }
+            else { $_ }
+        })
+        $hostArgs += "/outputFolder:$outputFolder"
+
+        if (-not $listing)
+        {
+            $discoveryFolder = Join-Path $outputFolder 'discovery'
+            New-Item -ItemType Directory -Path $discoveryFolder -Force -ErrorAction Stop | Out-Null
+            $discoveryArgs = @($hostArgs | Where-Object { $_ -notmatch '^/(logFile|outputFolder):' })
+            $selected = @(& $executable $modules $discoveryArgs /list "/outputFolder:$discoveryFolder")
+            if ($LASTEXITCODE -ne 0) { throw "TAEF test discovery failed for '$($testHost.Name)' with exit code $LASTEXITCODE." }
+            if (@($selected | Where-Object { $_.StartsWith(' ' * 16) }).Count -eq 0)
+            {
+                Write-Host "No matching tests in $($testHost.Name); skipping execution."
+                continue
+            }
+        }
+
+        New-Item -ItemType Directory -Path $outputFolder -Force -ErrorAction Stop | Out-Null
+        Write-Host $executable $modules $hostArgs
+        & $executable $modules $hostArgs
+        if ($exitCode -eq 0) { $exitCode = $LASTEXITCODE }
+        $invocations++
+    }
+    if ($invocations -eq 0)
+    {
+        Write-Warning 'No tests matched the selection.'
+        $exitCode = 1
+    }
     $global:LASTEXITCODE = $exitCode
 }
 

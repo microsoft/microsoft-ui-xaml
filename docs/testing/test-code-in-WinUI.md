@@ -278,6 +278,11 @@ embedded WinRT manifest and resolves unpackaged `ms-appx` resources relative to 
 test-payload directory. `runtests.ps1` discovers and runs controls API tests separately from the other modules,
 which retain the payload-root launcher. Helix binary lists may contain multiple quoted or unquoted paths, but
 `MUXControlsTestApp.dll` must be the only module in its invocation.
+Before executing tests, `runtests.ps1` lists the selection in each host and skips hosts with no matching tests.
+Logs and other generated files are isolated under `TestResults\payload-root` and `TestResults\controls-api`
+(or the corresponding subdirectories of an explicit `/outputFolder`). An explicit `/logFile` name receives the
+same host-specific suffix, including when its path is absolute. Discovery logs have their own subdirectories.
+The VM runner validates the combined TAEF summaries, so a later passing host cannot mask an earlier failing host.
 
 `AssemblyInitialize` runs the XAML message loop on an owned worker, preserving the harness's MTA apartment.
 `AssemblyCleanup` requests
