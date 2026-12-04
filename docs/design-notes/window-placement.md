@@ -63,13 +63,32 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
 
 ## When do we save the placement data?
 
-- Save on the `WM_DESTROY` and `WM_ENDSESSION` messages
+| Trigger | What WinUI does |
+|---|---|
+| `Window.Close` is accepted (`Closed` isn't `Handled`) | Saves in `Shutdown`, before `DestroyWindow`, while AppWindow still has its presenter. |
+| `AppWindow.Destroying` | Fallback when the HWND is destroyed without `Window.Close`, for example by `DestroyWindow`. |
+| `WM_ENDSESSION` with `wParam` TRUE | Saves. A canceled session end doesn't save. This doesn't count as the close save. |
+| `WM_DESTROY` | Doesn't save. AppWindow has already cleared its presenter by then. |
+
+- WinUI saves at most once per close, even if `Shutdown` and `Destroying` both run.
 - WinUI saves only after the first `Window.Activate` finishes with the window still open. Closing from
   a `SizeChanged` or `Activated` handler during that call doesn't create or overwrite a saved placement,
   even if the handler calls `Activate` again before closing.
 - Saving requires a non-empty id and available storage.
-- Current builds capture the HWND only when its AppWindow uses an `OverlappedPresenter`. The MVP spec also saves
-  the windowed placement underneath FullScreen and CompactOverlay (work item).
+- WinUI saves based on the presenter at save time:
+
+| Presenter | What WinUI saves |
+|---|---|
+| Overlapped | The current HWND placement, captured through PlacementEx. |
+| FullScreen or CompactOverlay | The windowed placement underneath, from `AppWindow.GetCurrentPlacement()`. |
+| Other or none | Nothing. WinUI keeps the earlier record. |
+
+- WinUI saves FullScreen or CompactOverlay placement only if the window has usable normal bounds: after a
+  successful restore, or once WinUI sees the window presented as Overlapped after `Window.Activate`.
+- An Overlapped window with no border that covers a monitor looks full screen to PlacementEx. WinUI keeps
+  the earlier record for it.
+- Status: the tables above describe a WinUI change in progress (work item). Current builds save on
+  `WM_DESTROY` and `WM_ENDSESSION`, and capture the HWND only when its AppWindow uses an `OverlappedPresenter`.
 - Save and restore are best effort; storage failures don't prevent the window from opening or closing.
 
 ## Where and how data is saved

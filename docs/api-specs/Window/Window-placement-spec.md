@@ -586,23 +586,29 @@ shape and other experimental placement members on AppWindow. This spec reshapes
 | `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The MVP details do not report full screen. |
 | `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi`, `DeviceName` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
-| `AppWindow.PersistedStateId`, `PlacementRestorationBehavior`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds`, `SetCurrentPlacement` | Unchanged and still experimental. Not part of this spec. |
+| `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
+| `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Because the details do not report full screen, `SetCurrentPlacement` no longer switches the window to the FullScreen presenter. |
+| `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. The default changes from `All` to maximized and snapped only, which matches the proposal's default. With the new default, AppWindow does not restore full screen or apply `STARTUPINFO` hints unless your app opts in. |
 
-The existing experimental `PlacementRestorationBehavior` enum has different values from the
-proposal's enum of the same name. Future work needs to reconcile them.
+The existing experimental `PlacementRestorationBehavior` enum has the same flag values as the
+proposal's enum: 1 for maximized, 2 for full screen, and 4 for snapped. The existing enum
+names the snapped flag `AllowShowArranged`; the proposal names it `AllowShowSnapped`. The
+existing enum also has `UseStartupInfoForFirstWindow` and `All`, which the proposal does not
+have. Future work needs to reconcile the names.
 
 ### Known limitations and work items
 
 | Item | Type | Detail |
 | --- | --- | --- |
-| CompactOverlay to FullScreen | Work item | `GetCurrentPlacement` needs to carry the underlying overlapped placement when a window moves from CompactOverlay to FullScreen. Current builds can return the overlay bounds. FullScreen to CompactOverlay already works. |
-| Saving under FullScreen and CompactOverlay | Work item | Current WinUI builds skip the save when the window is full screen. The MVP saves the windowed placement underneath. |
+| Windowed placement under FullScreen and CompactOverlay | Work item, in progress | Current Windows App SDK builds can return the full screen or overlay bounds from `GetCurrentPlacement`, unless the window uses `PersistedStateId`. A pending Windows App SDK change records the overlapped placement when the window leaves `OverlappedPresenter`, and returns it under FullScreen and CompactOverlay, including after the window moves between them. |
+| Saving under FullScreen and CompactOverlay | Work item, in progress | Current WinUI builds skip the save when the window is full screen. A pending WinUI change saves the windowed placement underneath. It depends on the Windows App SDK change above. |
 | Unpackaged apps | Work item | Current WinUI builds require package identity. See [Unpackaged storage dependency](#unpackaged-storage-dependency). |
 | Minimized from snapped | Limitation | Windows does not always report snapped bounds for a minimized window. On Windows 10, the reported bounds are offscreen, so WinUI does not save and keeps the previous saved placement. On Windows 11, Windows reports the window as minimized from normal, so WinUI saves `Minimized` with the normal bounds and replaces the previous saved placement. The window then reopens normal, not snapped. |
 | `AppInstance.Restart` | Limitation | Restart does not close windows first, so WinUI does not save. Call `Window.Close()` before `Restart`. |
 | Windows that share a `PlacementId` | Limitation | WinUI does not cascade them, so they open on top of each other. The last successful save wins. |
 | Startup hints | Limitation | WinUI ignores `STARTUPINFO` hints, such as a launch request to start maximized or minimized. |
 | Full screen | By design | WinUI does not restore full screen. The window restores to its windowed placement underneath. |
+| Borderless window that covers a display | Limitation | If a window uses `OverlappedPresenter` with no border or title bar and covers a whole display, Windows reports it as full screen. Its normal bounds are not reliable, so WinUI does not save and keeps the previous saved placement. Use the FullScreen presenter instead. |
 | Snapping turned off | Limitation | When the Windows snap setting is off, Windows 10 restores a saved snapped window at its normal bounds. Windows 11 restores the snap. |
 | Windows that are not resizable | Limitation | On Windows 11, WinUI keeps the window's current size. On Windows 10, WinUI can apply the saved size, so the window can extend beyond the work area. |
 
