@@ -6,13 +6,8 @@ include_guard(GLOBAL)
 include(CMakeParseArguments)
 
 function(winui_initialize_pgo pgo_build_mode)
+    # PGO off for open builds: https://github.com/microsoft/microsoft-ui-xaml/issues/11289
     set(_winui_pgo_default OFF)
-    if(
-        pgo_build_mode STREQUAL "Optimize"
-        AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang"
-    )
-        set(_winui_pgo_default ON)
-    endif()
     option(
         WINUI_ENABLE_PGO
         "Use the trained profile when linking fre product binaries."
