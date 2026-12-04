@@ -19,12 +19,13 @@ We're working on the implementation in multiple phases, though there's no guaran
 1. Phase 1: Minimum Viable Product (MVP) (near parity with UWP)
    - App can set `Window.PlacementId` and call `Window.Activate` to enable WinUI's automatic placement.
    - WinUI doesn't evict old placement entries.
-   - App must have package identity for now. Unpackaged support is planned before the MVP ships; it depends on
-     [WinAppSDK PR 6946](https://github.com/microsoft/WindowsAppSDK/pull/6946).
+   - Packaged and unpackaged apps are supported. (Work item: unpackaged support depends on
+     [WinAppSDK PR 6946](https://github.com/microsoft/WindowsAppSDK/pull/6946).)
    - Special handling for app launch and restart scenarios not supported.
    - No support for window cascading.
-   - When the AppWindow uses the FullScreen or CompactOverlay presenter, WinUI saves the windowed placement underneath,
-     using `AppWindow.GetCurrentPlacement`. WinUI doesn't restore full screen. (Work item: current builds skip this save.)
+   - WinUI restores only when the AppWindow uses the OverlappedPresenter. When the AppWindow uses the FullScreen or
+     CompactOverlay presenter, WinUI saves the windowed placement underneath, using `AppWindow.GetCurrentPlacement`,
+     so the window reopens windowed. WinUI never reopens a window full screen.
    - No support for preserving snapped placement when a window is snapped, minimized, and closed without being restored.
 2. Phase 2: Parity with PlacementEx.
    - Support special handling for app-restart and app-launch.
@@ -39,10 +40,13 @@ We're working on the implementation in multiple phases, though there's no guaran
 
 ## Using automatic window placement
 
-To enable in an app with package identity, just set `Window.PlacementId` and call `Activate`.
+To enable automatic placement, set `Window.PlacementId` and call `Activate`.
 
-If the app has no package identity, WinUI skips automatic placement and reports the reason through
-`RoOriginateError` and `OutputDebugString`. The window still opens normally.
+An unpackaged app must first call `ApplicationData.SetContextForUnpackaged`, before it activates a
+window that has a `PlacementId`. If the unpackaged app doesn't set the context, WinUI skips automatic
+placement and reports the reason through `RoOriginateError` and `OutputDebugString`. The window still
+opens normally. (Work item: unpackaged support depends on
+[WinAppSDK PR 6946](https://github.com/microsoft/WindowsAppSDK/pull/6946).)
 
 ```cs
 window w = new Window() { PlacementId="MyWindow" };
@@ -87,8 +91,8 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
   successful restore, or once WinUI sees the window presented as Overlapped after `Window.Activate`.
   Example: if your app enters FullScreen before the first `Activate` and WinUI restores no record, the
   bounds underneath are creation defaults, so WinUI doesn't save.
-- `GetCurrentPlacement()` reports the state as an `AppWindowPlacementState` value. The values match the
-  saved record's state values, so WinUI stores the state as is.
+- `GetCurrentPlacement()` reports the state in `State` and the snapped bounds in `SnappedRect`.
+  `State` values match the saved record's state values, so WinUI stores the state as is.
 - An Overlapped window with no border that covers a monitor looks full screen to PlacementEx. WinUI keeps
   the earlier record for it.
 - Status: the tables above describe a WinUI change in progress (work item). Current builds save on
@@ -97,9 +101,10 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
 
 ## Where and how data is saved
 
-WinUI uses `Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalSettings`, in a container
-named `Microsoft.UI.Xaml.WindowPlacement`. ApplicationData scopes the settings to the current
-user and package. It stores in the registry.  This is a private format, not a public API.
+WinUI uses `Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalSettings` for a packaged app,
+and `ApplicationData.GetForUnpackaged().LocalSettings` for an unpackaged app. In both cases WinUI uses
+a container named `Microsoft.UI.Xaml.WindowPlacement`. ApplicationData scopes the settings to the
+current user and to the package or the unpackaged context. It stores in the registry.  This is a private format, not a public API.
 
 Each key is `P_` followed by 16 lowercase hexadecimal digits representing a hash of the placement ID.
 This keeps keys short and also allows us to  have case-sensitive IDs (the keys are case insensitive).
@@ -133,7 +138,8 @@ or DIPs.
 | 152 | `PlacementId` | UTF-16LE | The exact, case-sensitive id, with no terminating null. |
 
 `SavedAt` is metadata only; WinUI does not use it to evict records or decide whether to restore.
-Phase 1 does not capture or restore virtual-desktop ids. It also does not store presenter kinds,
+Phase 1 does not capture or restore virtual-desktop ids. It also does not store presenter kinds
+(a window closed in FullScreen or CompactOverlay reopens windowed),
 visibility, activation, or Z-order. It derives sizing policy from the destination HWND.
 
 ## Implementation guide
@@ -180,7 +186,8 @@ snap data. It does not demonstrate support for capturing the snap, minimize, the
 
 ## Phase 1 Scenarios
 
-For phase 1, WinUI doesn't support any customization, cascading, or AppWindow presenters other than OverlappedPresenter.
+For phase 1, WinUI doesn't support any customization or cascading. It restores only with an OverlappedPresenter.
+It saves the windowed placement under FullScreen and CompactOverlay presenters.
 Here are some specific ways WinUI handles window placement given a windowing scenario.
 
 Scenario `restore-normal`
@@ -371,3 +378,35 @@ usable record, WinUI uses the app's requested size or existing or OS defaults.
 4. Close window
 5. Re-open window using the same PlacementId
 6. Assert: Window should open in normal state with the same bounds as after (3)
+
+Scenario `close-in-full-screen`
+
+A window closed in full screen reopens in the windowed placement it had underneath.
+
+1. Open window in normal state
+2. Move and resize window to different bounds, fully inside the work area
+3. Optionally maximize or snap the window
+4. Switch the AppWindow to the FullScreen presenter
+5. Close window
+6. Re-open window
+7. Assert: Window uses the OverlappedPresenter, not FullScreen
+8. Assert: Window state and bounds match the state after (2) or (3)
+
+Scenario `close-in-compact-overlay`
+
+A window closed in compact overlay reopens in its underlying overlapped placement.
+
+1. Open window in normal state
+2. Move and resize window to different bounds, fully inside the work area
+3. Switch the AppWindow to the CompactOverlay presenter
+4. Close window
+5. Re-open window
+6. Assert: Window uses the OverlappedPresenter in normal state with the same bounds as after (2)
+
+Scenario `full-screen-before-activate`
+
+WinUI doesn't save creation-default bounds as if the user chose them.
+
+1. With no saved record, create a window and switch it to FullScreen before the first `Window.Activate`
+2. Call `Window.Activate`, then close the window without leaving FullScreen
+3. Assert: WinUI doesn't create a saved record for the id
