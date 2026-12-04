@@ -3,7 +3,9 @@
 Automatic window placement (also called "persistence") is WinUI feature that lets the app author
 easily configure the WinUI window so that it opens where the user left it.
 
-- [API spec](https://github.com/microsoft/microsoft-ui-xaml/pull/12371) currently in progress.
+- [MVP API spec](../api-specs/Window/Window-placement-spec.md): the API that ships first.
+- [Large window placement proposal](large-window-placement-proposal.md): the full design, kept as a possible future direction.
+- Both are in review in [PR 12371](https://github.com/microsoft/microsoft-ui-xaml/pull/12371).
 
 This feature is built on [PlacementEx](../../external/inc/PlacementEx/RememberingWindowPositions.md), a C++
 header library to support this scenario.  We expect to update PlacementEx occasionally if there are new changes,
@@ -17,17 +19,18 @@ We're working on the implementation in multiple phases, though there's no guaran
 1. Phase 1: Minimum Viable Product (MVP) (near parity with UWP)
    - App can set `Window.PlacementId` and call `Window.Activate` to enable WinUI's automatic placement.
    - WinUI doesn't evict old placement entries.
-   - App must have package identity.
+   - App must have package identity for now. Unpackaged support is planned before the MVP ships; it depends on
+     [WinAppSDK PR 6946](https://github.com/microsoft/WindowsAppSDK/pull/6946).
    - Special handling for app launch and restart scenarios not supported.
    - No support for window cascading.
-   - WinUI only saves window placement when the AppWindow is using an OverlappedPresenter (no FullScreen support)
+   - When the AppWindow uses the FullScreen or CompactOverlay presenter, WinUI saves the windowed placement underneath,
+     using `AppWindow.GetCurrentPlacement`. WinUI doesn't restore full screen. (Work item: current builds skip this save.)
    - No support for preserving snapped placement when a window is snapped, minimized, and closed without being restored.
 2. Phase 2: Parity with PlacementEx.
    - Support special handling for app-restart and app-launch.
    - App can run their own placement logic before and after WinUI's.
-   - App can be unpackaged (have no package identity)
    - Supports window cascading.
-   - Supports AppWindow FullScreen presenter.
+   - Restores the AppWindow FullScreen presenter.
    - Allow more mixing of Window APIs with AppWindow and HWND, and harden against reentrancy scenarios: https://github.com/microsoft/microsoft-ui-xaml/issues/12512
 3. Phase 3: Roundouts as needed.
    - WinUI automatically evict old placement entries
@@ -65,7 +68,8 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
   a `SizeChanged` or `Activated` handler during that call doesn't create or overwrite a saved placement,
   even if the handler calls `Activate` again before closing.
 - Saving requires a non-empty id and available storage.
-- Phase 1: WinUI captures the current HWND only when its AppWindow uses an `OverlappedPresenter`.
+- Current builds capture the HWND only when its AppWindow uses an `OverlappedPresenter`. The MVP spec also saves
+  the windowed placement underneath FullScreen and CompactOverlay (work item).
 - Save and restore are best effort; storage failures don't prevent the window from opening or closing.
 
 ## Where and how data is saved
