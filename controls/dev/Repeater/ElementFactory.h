@@ -6,7 +6,7 @@
 #include "ElementFactory.g.h"
 
 class ElementFactory :
-    public winrt::implementation::ElementFactoryT<ElementFactory>
+    public ReferenceTracker<ElementFactory, winrt::implementation::ElementFactoryT>
 {
 public:
 #pragma region IElementFactory
@@ -18,21 +18,4 @@ public:
     virtual winrt::UIElement GetElementCore(winrt::ElementFactoryGetArgs const& args);
     virtual void RecycleElementCore(winrt::ElementFactoryRecycleArgs const& args);
 #pragma endregion
-
-    // TODO: Bug 14901501: Figure out a better way to have reference tracking for types doing in-component derivation (e.g. RecyclingElementFactory : ElementFactory)
-    virtual int32_t __stdcall NonDelegatingQueryInterface(const winrt::guid& id, void** object)
-    {
-        return __super::NonDelegatingQueryInterface(id, object);
-    }
-
-    virtual unsigned long __stdcall NonDelegatingAddRef()
-    {
-        return __super::NonDelegatingAddRef();
-    }
-
-    virtual unsigned long __stdcall NonDelegatingRelease()
-    {
-        return __super::NonDelegatingRelease();
-    }
-
 };

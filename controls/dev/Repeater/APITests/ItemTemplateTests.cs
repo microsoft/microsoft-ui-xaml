@@ -1244,6 +1244,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that GC finalization of RecyclingElementFactory and C#-derived RecyclingElementFactoryDerived instances marshals cleanup to the UI thread without leaking TrackerPtrs (triggers ValidateTrackerPtrs assertion in debug XAML builds without the fix).")]
+        public void VerifyRecyclingElementFactoryFinalizationMarshalsCleanupToUIThread()
+        {
+            var factoryRef = CreateAndUseRecyclingElementFactory(useDerivedFactory: false);
+            var derivedFactoryRef = CreateAndUseRecyclingElementFactory(useDerivedFactory: true);
+
+            for (int gcPass = 0; gcPass < 4; gcPass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                // Pump the UI thread so queued final releases and PerFrameCallback tracker validation execute.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(factoryRef.IsAlive, "Expected RecyclingElementFactory instance to be collected.");
+            Verify.IsFalse(derivedFactoryRef.IsAlive, "Expected C#-derived RecyclingElementFactory instance to be collected.");
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference CreateAndUseRecyclingElementFactory(bool useDerivedFactory)
+        {
+            RecyclingElementFactory factory = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                factory = useDerivedFactory
+                    ? new RecyclingElementFactoryDerived()
+                    : new RecyclingElementFactory();
+
+                factory.RecyclePool = new RecyclePool();
+                factory.Templates["Text"] = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock/></DataTemplate>");
+                factory.Templates["Button"] = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Button/></DataTemplate>");
+                factory.SelectTemplateKey += (sender, args) =>
+                {
+                    args.TemplateKey = "Text";
+                };
+
+                var owner = new StackPanel();
+                var element = factory.GetElement(new ElementFactoryGetArgs() { Data = 1, Parent = owner });
+                Verify.IsTrue(element is TextBlock);
+            });
+
+            IdleSynchronizer.Wait();
+
+            return new WeakReference(factory);
+        }
+
         private partial class ThrowingContainerSelector : DataTemplateSelector
         {
             protected override DataTemplate SelectTemplateCore(object item)
