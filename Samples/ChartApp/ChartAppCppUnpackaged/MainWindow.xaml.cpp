@@ -714,33 +714,42 @@ namespace winrt::ChartsSample::implementation
 
     void MainWindow::ReportError(hresult_error const& error, TextBlock const& status)
     {
-        auto text = ErrorText(error);
-        status.Text(text);
-        AnnounceStatus(text);
+        AnnounceStatus(status, ErrorText(error));
     }
 
-    void MainWindow::AnnounceStatus(hstring const& message)
+    void MainWindow::AnnounceStatus(TextBlock const& target, hstring const& message)
     {
+        target.Text(message);
         if (message.empty()) return;
-        // A live-region update is dropped when focus moves at the same time (leaving an edited field,
-        // or a button disabled by the edit), so raise a notification after focus has settled.
-        DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, [weak = get_weak(), message]
+        RaiseLiveRegionChanged(target);
+    }
+
+    void MainWindow::RaiseLiveRegionChanged(TextBlock const& target)
+    {
+        if (m_closing) return;
+        // A live-region update can be dropped when focus moves at the same time (leaving an edited field,
+        // or a button disabled by the edit), so raise LiveRegionChanged after focus has settled.
+        DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, [weak = get_weak(), target]
         {
             auto self = weak.get();
-            if (!self) return;
-            if (auto peer = Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(self->StatusText()))
+            if (!self || self->m_closing || target.Visibility() != Visibility::Visible) return;
+            if (target.ActualHeight() == 0.0) target.UpdateLayout();
+            if (self->m_closing || target.Visibility() != Visibility::Visible || target.ActualHeight() == 0.0) return;
+            // FromElement is null until a UIA client has reached the element; create the peer then.
+            auto peer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(target);
+            if (!peer)
             {
-                peer.RaiseNotificationEvent(
-                    Automation::Peers::AutomationNotificationKind::Other,
-                    Automation::Peers::AutomationNotificationProcessing::MostRecent,
-                    message,
-                    L"ChartsSampleStatus");
+                peer = Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(target);
+            }
+            if (peer)
+            {
+                peer.RaiseAutomationEvent(Automation::Peers::AutomationEvents::LiveRegionChanged);
             }
         });
     }
 
     void MainWindow::ApplyEdit(std::function<void()> const& edit, TextBlock const& status, hstring const& message,
-        Chart const& chart, std::function<void()> const& restore, hstring const& announcement)
+        Chart const& chart, std::function<void()> const& restore, bool announceSuccess)
     {
         if (!m_ready || m_syncing || m_closing) return;
         try
@@ -748,8 +757,10 @@ namespace winrt::ChartsSample::implementation
             edit();
             // Brush changes alone can leave the rendered plot at its previous appearance.
             if (chart) chart.InvalidateArrange();
-            status.Text(message);
-            AnnounceStatus(announcement.empty() ? message : announcement);
+            if (announceSuccess)
+                AnnounceStatus(status, message);
+            else
+                status.Text(message);
         }
         catch (hresult_error const& error)
         {
@@ -789,8 +800,7 @@ namespace winrt::ChartsSample::implementation
                 (area ? AreaMarkupChart() : BarMarkupChart()).InvalidateArrange();
             }
             synchronize();
-            status.Text(message);
-            AnnounceStatus(message);
+            AnnounceStatus(status, message);
         }
         catch (hresult_error const& error)
         {
@@ -798,8 +808,7 @@ namespace winrt::ChartsSample::implementation
             auto const text = error.code() == E_INVALIDARG
                 ? hstring{ area ? L"The area option is not valid. Choose an available option." : L"The bar option is not valid. Choose an available option." }
                 : hstring{ area ? L"Area options: " : L"Bar options: " } + ErrorText(error);
-            status.Text(text);
-            AnnounceStatus(text);
+            AnnounceStatus(status, text);
         }
     }
 
@@ -816,16 +825,13 @@ namespace winrt::ChartsSample::implementation
             SyncPresentationKnobs();
             SyncAxisAvailability();
             UpdateDataText();
-            PresentationKnobStatusText().Text(message);
-            AnnounceStatus(message);
+            AnnounceStatus(PresentationKnobStatusText(), message);
         }
         catch (hresult_error const& error)
         {
             SyncPresentationKnobs();
             SyncAxisAvailability();
-            auto const text = ErrorText(error);
-            PresentationKnobStatusText().Text(text);
-            AnnounceStatus(text);
+            AnnounceStatus(PresentationKnobStatusText(), ErrorText(error));
         }
     }
 
@@ -918,8 +924,12 @@ namespace winrt::ChartsSample::implementation
     {
         bool present = HasProfitSeries();
         AxisControls().IsEnabled(present);
-        AxisSeriesWarning().Visibility(!present && AxesEditorPanel().Visibility() == Visibility::Visible
-            ? Visibility::Visible : Visibility::Collapsed);
+        auto visibility = !present && AxesEditorPanel().Visibility() == Visibility::Visible
+            ? Visibility::Visible : Visibility::Collapsed;
+        bool becameVisible = visibility == Visibility::Visible && AxisSeriesWarning().Visibility() != Visibility::Visible;
+        AxisSeriesWarning().Visibility(visibility);
+        if (becameVisible && m_ready && !m_closing)
+            RaiseLiveRegionChanged(AxisSeriesWarning());
     }
 
     void MainWindow::SyncAreaOptions()
@@ -1251,8 +1261,7 @@ namespace winrt::ChartsSample::implementation
         {
             m_secondaryState->stop.store(true);
             SecondaryButton().IsEnabled(false);
-            StatusText().Text(L"Closing the secondary UI thread...");
-            AnnounceStatus(L"Closing the secondary UI thread...");
+            AnnounceStatus(StatusText(), L"Closing the secondary UI thread...");
             return;
         }
         m_secondaryState = std::make_shared<SecondaryChartState>();
@@ -1261,15 +1270,13 @@ namespace winrt::ChartsSample::implementation
         {
             m_secondaryThread = std::thread{ RunSecondaryWindow, m_secondaryState };
             m_secondaryPoll.Start();
-            StatusText().Text(L"Opening an independently updating chart on a secondary UI thread.");
-            AnnounceStatus(L"Opening an independently updating chart on a secondary UI thread.");
+            AnnounceStatus(StatusText(), L"Opening an independently updating chart on a secondary UI thread.");
         }
         catch (std::system_error const&)
         {
             m_secondaryState.reset();
             m_secondaryLifetime = nullptr;
-            StatusText().Text(L"Unable to start the secondary UI thread. Close other sample windows and try again.");
-            AnnounceStatus(L"Unable to start the secondary UI thread. Close other sample windows and try again.");
+            AnnounceStatus(StatusText(), L"Unable to start the secondary UI thread. Close other sample windows and try again.");
         }
     }
 
@@ -1280,8 +1287,7 @@ namespace winrt::ChartsSample::implementation
         m_secondaryThread.join();
         m_secondaryPoll.Stop();
         auto const secondaryMessage = m_secondaryState->error.empty() ? hstring{ L"Secondary UI thread closed. Toggle to open it again." } : m_secondaryState->error;
-        StatusText().Text(secondaryMessage);
-        AnnounceStatus(secondaryMessage);
+        AnnounceStatus(StatusText(), secondaryMessage);
         m_secondaryState.reset();
         m_secondaryLifetime = nullptr;
         SecondaryButton().IsEnabled(true);
@@ -1765,8 +1771,10 @@ namespace winrt::ChartsSample::implementation
             axis.IntervalType(IntervalTypes[index]);
             warning.Text(note);
             warning.Visibility(note.empty() ? Visibility::Collapsed : Visibility::Visible);
+            // Announce only the warning live region when a note applies so it does not collide with status.
+            if (!note.empty()) RaiseLiveRegionChanged(warning);
         }, StatusText(), L"Date interval updated.", nullptr, [&] { box.SelectedIndex(static_cast<int32_t>(axis.IntervalType())); },
-            note.empty() ? hstring{} : L"Date interval updated. " + note);
+            note.empty());
     }
 
     void MainWindow::ApplyDateFormat(bool monthly)
