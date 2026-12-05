@@ -60,6 +60,7 @@ public sealed partial class FramesView : UserControl
     // The scope (a tick, or an interesting row's span), bucket, filter and offset of the event page shown.
     private (string Scope, string? Bucket, string? Filter, int Offset)? shownPage;
     private CancellationTokenSource? eventsRead;
+    private CancellationTokenSource? snapshotOverlapRead;
 
     public FramesView()
     {
@@ -208,6 +209,7 @@ public sealed partial class FramesView : UserControl
             }
 
             fileRead = true;
+            if (selected is not null) _ = ShowSnapshotOverlapAsync();
             UpdateEmpty();
             if (reselect is { } id)
             {
@@ -411,6 +413,42 @@ public sealed partial class FramesView : UserControl
         UpdateTitle();
         ShowRegionRows(row as InterestingRowItem);
         ShowEvents(0);
+        _ = ShowSnapshotOverlapAsync();
+    }
+
+    private async Task ShowSnapshotOverlapAsync()
+    {
+        snapshotOverlapRead?.Cancel();
+        SnapshotOverlapNote.Visibility = Visibility.Collapsed;
+        var row = selected;
+        long? frame = (row as FrameRow)?.Frame.FrameId;
+        long? region = row is InterestingRowItem { IsRegion: true } item ? item.Row.RegionId : null;
+        if (path is not { } file || frame is null && region is null) return;
+        using var cancellation = new CancellationTokenSource();
+        snapshotOverlapRead = cancellation;
+        var current = shown;
+        try
+        {
+            var result = await Task.Run(() => SessionFile.ReadSnapshotOverlap(file, frame, region, cancellation.Token));
+            if (current != shown || selected != row || cancellation.IsCancellationRequested) return;
+            SnapshotOverlapNote.Text = result.OverlapMilliseconds is { } overlap
+                ? Format("SnapshotOverlapFormat", overlap, result.Captures.Count) + " " + result.Note
+                : Format("SnapshotOverlapUnknown", result.Note);
+            SnapshotOverlapNote.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (current == shown && selected == row)
+            {
+                ReadError.Message = error.Message;
+                ReadError.IsOpen = true;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(snapshotOverlapRead, cancellation)) snapshotOverlapRead = null;
+        }
     }
 
     private void UpdateTitle()

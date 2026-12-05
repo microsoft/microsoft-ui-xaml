@@ -167,6 +167,8 @@
   <data name="SnapshotResourceValue" xml:space="preserve"><value>Value</value></data>
   <data name="SnapshotResourceUnavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="SnapshotResourceNotRecorded" xml:space="preserve"><value>Resources were not recorded in this older snapshot.</value></data>
+  <data name="SnapshotOverlapFormat" xml:space="preserve"><value>Snapshot overlap: {0:N3} ms from {1} retained capture(s).</value></data>
+  <data name="SnapshotOverlapUnknown" xml:space="preserve"><value>Snapshot overlap unknown. {0}</value></data>
   <data name="SnapshotResourceAvailable" xml:space="preserve"><value>Resource snapshot available.</value></data>
   <data name="SnapshotResourceUnsupported" xml:space="preserve"><value>IXamlDiagnosticsPrivate resource snapshots are unavailable in this target ({0}).</value></data>
   <data name="SnapshotResourceFailed" xml:space="preserve"><value>GetResourceSnapShot failed ({0}).</value></data>

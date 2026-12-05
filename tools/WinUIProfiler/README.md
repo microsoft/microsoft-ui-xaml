@@ -1229,6 +1229,30 @@ Limits:
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
 
+### Snapshot overlap
+
+Selecting a tick or region in **Frames** shows its overlap with retained tree
+capture intervals. The CLI exposes the same evidence:
+
+```powershell
+& $cli overlap session.sqlite --frame 12 --json
+& $cli overlap session.sqlite --region 35 --json
+```
+
+Capture intervals are clipped to the selected interval. Their union is reported,
+so simultaneous captures are not counted twice. Raw tick/region times and event
+counts are unchanged. Overlap identifies potential measurement interference,
+not time attributable to the profiler; app work can happen concurrently, and
+capture effects can continue afterward. No correction factor or automatic
+subtraction is applied.
+
+Only retained successful captures have timing evidence. Older files, absent
+snapshots and incomplete intervals report unknown evidence rather than zero
+overhead. This is a live-recording QPC comparison, not a way to place a separate
+snapshot on an imported ETL's clock. For an overhead experiment, repeat the same
+action with and without capture using the same app/runtime, machine, starting
+state and boundaries; do not compare different intervals or different machines.
+
 ### Objects tab
 
 The Objects tab (`Views\ObjectsView.xaml`) lists the UI elements and
