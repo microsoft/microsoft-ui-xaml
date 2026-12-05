@@ -42,7 +42,8 @@ defines a read-only way to get a window's current placement from AppWindow. It d
 an app-callable way to apply placement.
 
 The AppWindow APIs in this spec are in `WindowsAppSDKContract` 2.8. `Window.PlacementId` is
-in `WinUIContract` 12.
+in `WinUIContract` 12. Until they ship as stable, preview releases mark these APIs
+experimental.
 
 ### 1.1. Guiding principles
 
@@ -55,8 +56,9 @@ These principles explain the API shape:
 - **Keep the surface small and extensible.** Other placement APIs, such as a way to apply
   placement from app code, can extend this surface without breaking apps that use these APIs.
   See [Possible additions](#possible-additions).
-- **Opt in only.** When your app does not set `PlacementId`, WinUI does not save or restore
-  the window's placement.
+- **Preserve existing behavior when apps do not opt in.** When your app does not set
+  `PlacementId`, WinUI does not save or restore the window's placement, and existing WinUI and
+  AppWindow APIs keep their behavior.
 
 ## 2. Conceptual pages
 <!--
