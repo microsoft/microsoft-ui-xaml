@@ -12,7 +12,7 @@ using System.Security.Policy;
 
 #if PBTCOMPILER
 namespace MS.Internal.Markup
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
 namespace System.Xaml
 #else
 namespace System.Windows.Markup 

@@ -20,7 +20,7 @@ namespace MS.Internal.PresentationCffRasterizer
 namespace MS.Internal.PresentationUI
 #elif DRT
 namespace MS.Internal.Drt
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
 namespace MS.Internal.WindowsBase  //current copy of XmlMarkupCompatibilityReader uses this ns for FAAA.
 #else
 #error Attempt to define FriendAccessAllowedAttribute in an unknown assembly.

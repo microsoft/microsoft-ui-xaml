@@ -24,8 +24,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
     /// methods in overload resolution.
     /// </para>
     /// <para>
-    /// For any other object (e.g. a runtime type), these forward to the reflection member (runtime types go through
-    /// <see cref="KnownRuntimeTypes"/> first), so the behavior of the compiler doesn't change at all.
+    /// For any other object (e.g. a runtime type), forwarding to the reflection member would need the annotations: the members
+    /// of <see cref="Type"/> only work on the closed set of runtime types in <c>KnownRuntimeTypes</c> (the built-in types of the
+    /// XAML language), and everything else throws <see cref="NotSupportedException"/>.
     /// </para>
     /// </remarks>
     internal static class LmrReflection
@@ -359,7 +360,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.GetInterfaceCore(name, false);
             }
-            return type.GetInterface(name);
+            // Not supported on the known runtime types either: the compiler never needs it, and that keeps Type.GetInterface
+            // unused in the native binary (see LmrTypeBase.GetInterface).
+            throw NotLmr(type, "Type.GetInterface");
         }
 
         public static Type GetInterfaceLmr(this Type type, string name, bool ignoreCase)
@@ -368,7 +371,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.GetInterfaceCore(name, ignoreCase);
             }
-            return type.GetInterface(name, ignoreCase);
+            // See GetInterfaceLmr(Type, string)
+            throw NotLmr(type, "Type.GetInterface");
         }
 
         #endregion
@@ -435,7 +439,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.InvokeMemberCore(name, invokeAttr, binder, target, args, modifiers, culture, namedParameters);
             }
-            return type.InvokeMember(name, invokeAttr, binder, target, args, modifiers, culture, namedParameters);
+            throw NotLmr(type, "Type.InvokeMember");
         }
 
         #endregion
@@ -448,7 +452,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.MakeGenericTypeCore(typeArguments);
             }
-            return type.MakeGenericType(typeArguments);
+            throw NotLmr(type, "Type.MakeGenericType");
         }
 
         public static Type MakeArrayTypeLmr(this Type type)
@@ -457,7 +461,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.MakeArrayTypeCore();
             }
-            return type.MakeArrayType();
+            throw NotLmr(type, "Type.MakeArrayType");
         }
 
         public static Type MakeArrayTypeLmr(this Type type, int rank)
@@ -466,7 +470,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrType.MakeArrayTypeCore(rank);
             }
-            return type.MakeArrayType(rank);
+            throw NotLmr(type, "Type.MakeArrayType");
         }
 
         #endregion
@@ -479,7 +483,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrMethod.MakeGenericMethodCore(typeArguments);
             }
-            return method.MakeGenericMethod(typeArguments);
+            throw NotLmr(method, "MethodInfo.MakeGenericMethod");
         }
 
         public static MethodBody GetMethodBodyLmr(this MethodBase method)
@@ -492,7 +496,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrConstructor.GetMethodBodyCore();
             }
-            return method.GetMethodBody();
+            throw NotLmr(method, "MethodBase.GetMethodBody");
         }
 
         #endregion
@@ -505,7 +509,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetTypesCore();
             }
-            return assembly.GetTypes();
+            throw NotLmr(assembly, "Assembly.GetTypes");
         }
 
         public static Type[] GetExportedTypesLmr(this Assembly assembly)
@@ -514,7 +518,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetExportedTypesCore();
             }
-            return assembly.GetExportedTypes();
+            throw NotLmr(assembly, "Assembly.GetExportedTypes");
         }
 
         public static Type GetTypeLmr(this Assembly assembly, string name)
@@ -523,7 +527,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetTypeCore(name);
             }
-            return assembly.GetType(name);
+            throw NotLmr(assembly, "Assembly.GetType");
         }
 
         public static Type GetTypeLmr(this Assembly assembly, string name, bool throwOnError)
@@ -532,7 +536,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetTypeCore(name, throwOnError);
             }
-            return assembly.GetType(name, throwOnError);
+            throw NotLmr(assembly, "Assembly.GetType");
         }
 
         public static Type GetTypeLmr(this Assembly assembly, string name, bool throwOnError, bool ignoreCase)
@@ -541,7 +545,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetTypeCore(name, throwOnError, ignoreCase);
             }
-            return assembly.GetType(name, throwOnError, ignoreCase);
+            throw NotLmr(assembly, "Assembly.GetType");
         }
 
         public static AssemblyName[] GetReferencedAssembliesLmr(this Assembly assembly)
@@ -550,7 +554,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetReferencedAssembliesCore();
             }
-            return assembly.GetReferencedAssemblies();
+            throw NotLmr(assembly, "Assembly.GetReferencedAssemblies");
         }
 
         /// <summary>
@@ -562,7 +566,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.LocationCore;
             }
-            return assembly.Location;
+            throw NotLmr(assembly, "Assembly.Location");
         }
 
         public static string GetCodeBaseLmr(this Assembly assembly)
@@ -571,7 +575,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.CodeBaseCore;
             }
-            return assembly.CodeBase;
+            throw NotLmr(assembly, "Assembly.CodeBase");
         }
 
         public static FileStream GetFileLmr(this Assembly assembly, string name)
@@ -580,7 +584,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetFileCore(name);
             }
-            return assembly.GetFile(name);
+            throw NotLmr(assembly, "Assembly.GetFile");
         }
 
         public static FileStream[] GetFilesLmr(this Assembly assembly)
@@ -589,7 +593,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetFilesCore();
             }
-            return assembly.GetFiles();
+            throw NotLmr(assembly, "Assembly.GetFiles");
         }
 
         public static FileStream[] GetFilesLmr(this Assembly assembly, bool getResourceModules)
@@ -598,7 +602,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrAssembly.GetFilesCore(getResourceModules);
             }
-            return assembly.GetFiles(getResourceModules);
+            throw NotLmr(assembly, "Assembly.GetFiles");
         }
 
         #endregion
@@ -611,7 +615,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.GetTypesCore();
             }
-            return module.GetTypes();
+            throw NotLmr(module, "Module.GetTypes");
         }
 
         public static Type GetTypeLmr(this Module module, string className)
@@ -620,7 +624,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.GetTypeCore(className, false, false);
             }
-            return module.GetType(className);
+            throw NotLmr(module, "Module.GetType");
         }
 
         public static Type GetTypeLmr(this Module module, string className, bool ignoreCase)
@@ -629,7 +633,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.GetTypeCore(className, false, ignoreCase);
             }
-            return module.GetType(className, ignoreCase);
+            throw NotLmr(module, "Module.GetType");
         }
 
         public static Type GetTypeLmr(this Module module, string className, bool throwOnError, bool ignoreCase)
@@ -638,7 +642,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.GetTypeCore(className, throwOnError, ignoreCase);
             }
-            return module.GetType(className, throwOnError, ignoreCase);
+            throw NotLmr(module, "Module.GetType");
         }
 
         public static Type ResolveTypeLmr(this Module module, int metadataToken)
@@ -647,7 +651,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.ResolveTypeCore(metadataToken, null, null);
             }
-            return module.ResolveType(metadataToken);
+            throw NotLmr(module, "Module.ResolveType");
         }
 
         public static Type ResolveTypeLmr(this Module module, int metadataToken, Type[] genericTypeArguments, Type[] genericMethodArguments)
@@ -656,7 +660,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.ResolveTypeCore(metadataToken, genericTypeArguments, genericMethodArguments);
             }
-            return module.ResolveType(metadataToken, genericTypeArguments, genericMethodArguments);
+            throw NotLmr(module, "Module.ResolveType");
         }
 
         public static MethodBase ResolveMethodLmr(this Module module, int metadataToken)
@@ -665,7 +669,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.ResolveMethodCore(metadataToken, null, null);
             }
-            return module.ResolveMethod(metadataToken);
+            throw NotLmr(module, "Module.ResolveMethod");
         }
 
         public static MethodBase ResolveMethodLmr(this Module module, int metadataToken, Type[] genericTypeArguments, Type[] genericMethodArguments)
@@ -674,7 +678,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.ResolveMethodCore(metadataToken, genericTypeArguments, genericMethodArguments);
             }
-            return module.ResolveMethod(metadataToken, genericTypeArguments, genericMethodArguments);
+            throw NotLmr(module, "Module.ResolveMethod");
         }
 
         /// <summary>
@@ -686,7 +690,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.NameCore;
             }
-            return module.Name;
+            throw NotLmr(module, "Module.Name");
         }
 
         /// <summary>
@@ -698,7 +702,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             {
                 return lmrModule.FullyQualifiedNameCore;
             }
-            return module.FullyQualifiedName;
+            throw NotLmr(module, "Module.FullyQualifiedName");
         }
 
         #endregion
@@ -727,6 +731,19 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
                     throw new ArgumentNullException(nameof(types));
                 }
             }
+        }
+
+        private static Exception NotLmr(object value, string member)
+        {
+            if (value == null)
+            {
+                // What calling the reflection member on null does
+                return new NullReferenceException();
+            }
+
+            return new NotSupportedException(string.Format(CultureInfo.InvariantCulture,
+                "{0} isn't supported on '{1}' ({2}) by the XAML compiler, which can only reflect over the types and assemblies it reads from metadata.",
+                member, value, value.GetType().FullName));
         }
 
         #endregion
