@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<Project>
+  <!--
+    Imported at the end of Microsoft.Cpp.Default.props (through ForceImportAfterCppDefaultProps), once it has set
+    DefaultPlatformToolset for the installed Visual Studio and before Microsoft.Cpp.props resolves PlatformToolset.
+    Without this, a project with no PlatformToolset falls back to the legacy v100 toolset for x64 and Win32.
+    ForceImportBeforeCppProps is left free because the WinAppSDK mono build passes it globally to inject its compiler.
+  -->
+  <PropertyGroup>
+    <PlatformToolset Condition="'$(PlatformToolset)' == ''">$(DefaultPlatformToolset)</PlatformToolset>
+  </PropertyGroup>
+</Project>

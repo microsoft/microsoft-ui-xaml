@@ -10,9 +10,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PlatformToolset>v142</PlatformToolset>
-    <PlatformToolset Condition="'$(VisualStudioVersion)' >= '17.0'">v143</PlatformToolset>
-    <PlatformToolset Condition="'$(VisualStudioVersion)' >= '18.0'">v145</PlatformToolset>
+    <!-- Use the installed Visual Studio's default C++ toolset. -->
+    <ForceImportAfterCppDefaultProps>$(MSBuildThisFileDirectory)..\eng\DefaultPlatformToolset.props</ForceImportAfterCppDefaultProps>
     <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
     <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
     <CppTargetsFilePath>$(VCTargetsPath)\Microsoft.Cpp.targets</CppTargetsFilePath>

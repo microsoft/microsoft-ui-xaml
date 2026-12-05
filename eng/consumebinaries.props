@@ -16,8 +16,8 @@
     </ItemGroup>
 
     <PropertyGroup Condition="$(MSBuildProjectExtension)=='.vcxproj'">
-        <PlatformToolset>v142</PlatformToolset>
-        <PlatformToolset Condition="'$(VisualStudioVersion)' &gt;= '18.0'">v145</PlatformToolset>
+        <!-- Use the installed Visual Studio's default C++ toolset. -->
+        <ForceImportAfterCppDefaultProps>$(MSBuildThisFileDirectory)DefaultPlatformToolset.props</ForceImportAfterCppDefaultProps>
     </PropertyGroup>
 
 </Project>

@@ -80,10 +80,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PlatformToolSet Condition="'$(VisualStudioVersion)'>='16.0'">v142</PlatformToolSet>
-    <PlatformToolSet Condition="'$(VisualStudioVersion)'>='17.0'">v143</PlatformToolSet>
-    <PlatformToolSet Condition="'$(VisualStudioVersion)'>='18.0'">v145</PlatformToolSet>
-    <PlatformToolSet Condition="'$(PlatformToolSet)'==''">v141</PlatformToolSet>
+    <!-- Use the installed Visual Studio's default C++ toolset. -->
+    <ForceImportAfterCppDefaultProps>$(MSBuildThisFileDirectory)DefaultPlatformToolset.props</ForceImportAfterCppDefaultProps>
   </PropertyGroup>
 
   <ItemGroup Label="ProjectConfigurations" Condition="'$(IsWinmdProject)' == 'true'">
