@@ -61,17 +61,34 @@ A placement id can contain at most `MAX_PATH` (260) UTF-16 code units. If you se
 WinUI returns `E_INVALIDARG` and leaves the previous id unchanged. WinUI does not truncate ids.
 
 WinUI applies the saved placement when the app calls `Window.Activate` on a window that hasn't been
-shown or activated yet. WinUI doesn't move a window that's already visible. `AppWindow.Show` shows and
-activates the window, so if the app calls it first, the later `Window.Activate` doesn't restore. Later
-`Activate` calls never restore.
+activated yet and isn't visible. WinUI doesn't move a window that's already visible.
+`AppWindow.Show` shows and activates the window, so if the app calls it first, the later
+`Window.Activate` doesn't restore. Later `Activate` calls never restore.
 
 Saving doesn't depend on restore. The first `Window.Activate` opts the window into saving, even when
 WinUI didn't restore during that call. WinUI doesn't track or save placement for a window shown only
 through `AppWindow.Show`.
 
+| Sequence | Restores? | Saves on close? |
+|---|---|---|
+| `Activate` | Yes | Yes |
+| `AppWindow.Show()`, then `Activate` | No | Yes |
+| `AppWindow.Show(false)`, then `Activate` | No | Yes |
+| `AppWindow.Show()`, `AppWindow.Hide()`, then `Activate` | No | Yes |
+| `AppWindow.Show(false)`, `AppWindow.Hide()`, then `Activate` | Yes | Yes |
+| `AppWindow.Show()` only | No | No |
+
+`AppWindow.Show(false)` followed by `Hide` restores because the window was never activated and isn't
+visible when `Activate` runs.
+
+Skipping the restore doesn't skip the rest of initial placement. For example, WinUI still applies a
+`Width`/`Height` that the app set before `Activate`.
+
 Implementation: WinUI restores only if `m_bInitialWindowActivation` is still set and
 `IsWindowVisible(m_hwnd)` is false. WinUI clears `m_bInitialWindowActivation` on the first
-`WM_ACTIVATE` that arrives while the window isn't minimized.
+`WM_ACTIVATE` that arrives while the window isn't minimized. That's the same signal that raises the
+first `Window.VisibilityChanged`. The visibility check covers windows shown without activation, such
+as `AppWindow.Show(false)`, `SW_SHOWNA`, or shown minimized.
 
 After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placement.
 

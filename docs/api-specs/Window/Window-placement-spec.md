@@ -221,6 +221,8 @@ if (AppSettings.WasFullScreen)
 }
 ```
 
+The window can briefly appear at its windowed placement before it switches to full screen.
+
 When the window closes in full screen, WinUI saves the windowed placement underneath. After
 your app reopens the window in full screen, the user can leave full screen, and the window
 returns to that placement, such as maximized or at its normal bounds.
@@ -366,8 +368,8 @@ than 260 characters.
 
 Setting this property does not move the window. When the ID is not empty, WinUI:
 
-- Restores saved placement when your app first presents the window with
-  [`Window.Activate()`, if eligible](#45-windowactivate).
+- Restores saved placement during
+  [`Window.Activate()`, if the window is eligible](#45-windowactivate).
 - [Saves placement automatically](#automatic-saving) when the window closes.
 
 If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
@@ -428,7 +430,7 @@ Saving requires all of these conditions:
 ### 4.5. Window.Activate
 
 Call `Activate` to present a window. If the window has a `PlacementId`, `Activate` can also
-restore the window's saved placement before it presents the window for the first time.
+restore the window's saved placement.
 
 ```cs but actually midl3
 void Activate();
@@ -436,8 +438,8 @@ void Activate();
 
 **Restoring placement**
 
-When your app calls `Activate` on a window that has not been shown or activated yet, WinUI
-restores the window's saved position, size, and state, if all of these conditions are met:
+When your app calls `Activate` on a window that has not been activated yet and is not visible,
+WinUI restores the window's saved position, size, and state, if all of these conditions are met:
 
 - `PlacementId` is not empty.
 - WinUI has valid saved placement for that `PlacementId`.
@@ -490,8 +492,7 @@ The exact result depends on the display configuration and the Windows version.
 
 **Other calls**
 
-WinUI restores placement only before the window is first shown. On later calls, WinUI does
-not read saved placement.
+If the window has already been activated, or is visible, WinUI does not read saved placement.
 
 **Errors**
 
