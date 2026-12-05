@@ -400,16 +400,12 @@ Saving requires all of these conditions:
   returned with the window still open. Showing the window only through `AppWindow.Show()`
   does not let WinUI save the window's placement. WinUI saves after the first `Activate()`
   even if it did not restore placement during that call.
-- If the window is in FullScreen or CompactOverlay when it closes, WinUI must know the window's
-  normal size and position. WinUI knows them if it restored the window's placement, or if the
-  window used `OverlappedPresenter` at any point after your app activated it.
+- If the window is in FullScreen or CompactOverlay when it closes, WinUI saves the window's
+  normal size and position instead. WinUI knows them if it restored the window's placement, or
+  if the window used `OverlappedPresenter` at any point after your app activated it.
 
-**Saving behavior**
-
-- For a window in FullScreen or CompactOverlay, WinUI saves the windowed placement underneath.
-- Automatic saving is best effort. If a save fails, WinUI keeps the previous saved placement.
-- WinUI does not guarantee that saved placement survives a crash, forced termination, or
-  power loss.
+Saving is best effort. If a save fails, WinUI keeps the previous saved placement. Saved
+placement might not survive a crash, forced termination, or power loss.
 
 ### 4.5. Window.Activate
 
