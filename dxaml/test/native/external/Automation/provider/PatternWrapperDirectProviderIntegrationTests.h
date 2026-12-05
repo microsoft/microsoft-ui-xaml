@@ -38,7 +38,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyTextRangeWrapperRejectsForeignRangesAndUnsupportedAttributes)
-            TEST_METHOD_PROPERTY(L"Description", L"A text range rejects ranges that XAML did not create and fails FindAttribute for the AnnotationObjects/Link attributes, without calling the app.")
+            TEST_METHOD_PROPERTY(L"Description", L"A text range rejects ranges that XAML did not create and fails FindAttribute for the AnnotationObjects/Link attributes (not supported by XAML yet; update once supported), without calling the app.")
         END_TEST_METHOD()
     };
 

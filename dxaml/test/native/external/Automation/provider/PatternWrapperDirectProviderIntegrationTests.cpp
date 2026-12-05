@@ -502,6 +502,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0L, foreign->m_calls);
             VERIFY_ARE_EQUAL(rangeCalls, scene.mocks.text->m_range->m_calls);
 
+            // XAML's text range wrapper deliberately does not support FindAttribute for the AnnotationObjects and Link
+            // attributes yet: UIA does not translate those provider objects back to XAML's wrappers, and the product
+            // code states that UIA must be fixed first. Once XAML supports them, replace this block with a positive
+            // check that the request reaches the app's range.
             LOG_OUTPUT(L"FindAttribute fails for the AnnotationObjects and Link attributes without calling the app.");
             for (TEXTATTRIBUTEID attribute : { UIA_AnnotationObjectsAttributeId, UIA_LinkAttributeId })
             {

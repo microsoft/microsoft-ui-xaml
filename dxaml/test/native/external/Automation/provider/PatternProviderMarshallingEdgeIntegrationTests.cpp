@@ -17,9 +17,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
-        // An app array larger than XAML's internal array limit (16,777,215 entries).
-        constexpr LONG c_internalArrayLimit = 16777215;
-        constexpr LONG c_oversizedCount = c_internalArrayLimit + 1;
+        // A very large app array (2^24 entries, 64 MB of ints).
+        constexpr LONG c_oversizedCount = 16777216;
 
         int IntAt(SAFEARRAY* values, LONG index)
         {
@@ -444,8 +443,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
-        // An oversized int array may come back complete, cut at XAML's internal limit, or fail cleanly; values that are
-        // returned must be the app's values at their positions.
+        // No public contract bounds these arrays, so an oversized int array may come back complete, shortened, or fail
+        // cleanly; it never holds more entries than the app supplied, and every returned value is the app's value at
+        // its position.
         void VerifyOversizedIntArray(HRESULT hr, SAFEARRAY* values, int (*expectedAt)(LONG), const wchar_t* what)
         {
             if (FAILED(hr))
@@ -456,7 +456,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             const LONG count = SafeArrayCount(values);
             LOG_OUTPUT(L"%s returned %d entries.", what, count);
-            VERIFY_IS_TRUE(count == c_oversizedCount || count == c_internalArrayLimit, what);
+            VERIFY_IS_TRUE(count >= 2 && count <= c_oversizedCount, what);
             VERIFY_ARE_EQUAL(expectedAt(0), IntAt(values, 0), what);
             VERIFY_ARE_EQUAL(expectedAt(1), IntAt(values, 1), what);
             VERIFY_ARE_EQUAL(expectedAt(count - 1), IntAt(values, count - 1), what);
