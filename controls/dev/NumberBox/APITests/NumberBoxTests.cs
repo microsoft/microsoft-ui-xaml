@@ -24,6 +24,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class NumberBoxTests : ApiTestBase
     {
         [TestMethod]
+        public void VerifyExpressionWithManyOperandsAndNegativeNumbers()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.AcceptsExpression = true;
+                numberBox.NumberFormatter = new global::Windows.Globalization.NumberFormatting.DecimalFormatter(
+                    new[] { "en-US" }, "US");
+
+                var operands = Enumerable.Range(1, 256).Select(value =>
+                    (value % 2 == 0 ? "-" : "") + value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+                numberBox.Text = "(" + string.Join(" + ", operands) + ") * 2";
+
+                Verify.AreEqual(-256.0, numberBox.Value,
+                    "A long expression must preserve token boundaries, unary negative numbers and parentheses.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyExpressionTokenizationWithDecimalCommaAndInvalidSuffix()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.AcceptsExpression = true;
+                numberBox.NumberFormatter = new global::Windows.Globalization.NumberFormatting.DecimalFormatter(
+                    new[] { "fr-FR" }, "FR");
+                numberBox.Text = "1,5 + -2,5 * (3 + 1)";
+                Verify.AreEqual(-8.5, numberBox.Value, "Numeric prefixes must be parsed by the configured locale.");
+
+                numberBox.Text = "1,5 + --2,5";
+                Verify.AreEqual(-8.5, numberBox.Value, "An invalid negative-number suffix must not commit a partial expression.");
+
+                numberBox.Text = "1,5 + (2,5 * 3";
+                Verify.AreEqual(-8.5, numberBox.Value, "Unmatched parentheses must not commit a partial expression.");
+            });
+        }
+
+        [TestMethod]
         public void VerifyTextAlignmentPropogates()
         {
             var numberBox = SetupNumberBox();
