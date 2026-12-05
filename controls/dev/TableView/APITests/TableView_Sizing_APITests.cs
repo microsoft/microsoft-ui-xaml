@@ -811,7 +811,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "A 0* column with the default MinWidth must take no width at all.");
 
                 Log.Comment($"0* with MinWidth=75 resolved to {explicitMin.Columns[0].ActualWidth}.");
-                Verify.AreEqual(75.0, explicitMin.Columns[0].ActualWidth,
+                var scale = explicitMin.XamlRoot.RasterizationScale;
+                var expectedMin = explicitMin.UseLayoutRounding
+                    ? Math.Round(75.0 * scale, MidpointRounding.AwayFromZero) / scale : 75.0;
+                Verify.AreEqual(expectedMin, explicitMin.Columns[0].ActualWidth,
                     "An explicitly-set MinWidth must still be honored on a 0* column.");
             });
         }
@@ -1192,6 +1195,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(startWidth + 70.0, tableView.Columns[0].ActualWidth,
                     "ActualWidth must follow the width the drag wrote.");
+
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    var lines = row.FindVisualChildByName("PART_VerticalGridLinesHost") as Panel;
+                    Verify.IsNotNull(lines);
+                    var divider = (FrameworkElement)lines.Children[0];
+                    VerifyNear(tableView.Columns[0].ActualWidth, divider.ActualWidth, 0.5,
+                        "The vertical divider must follow the resized column.");
+                }
             });
         }
 

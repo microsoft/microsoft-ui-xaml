@@ -21,17 +21,19 @@ namespace TableViewDetails
         winrt::Thickness cellPadding;
         winrt::Thickness textPadding;
         winrt::Thickness groupHeaderPadding;
+        winrt::Thickness rowFocusVisualMargin;
+        winrt::Thickness selectionIndicatorMargin;
     };
 
     inline DensityFallbackMetrics const& GetDensityFallbackMetrics(
         winrt::TableViewDensity density = winrt::TableViewDensity::Standard)
     {
         static constexpr DensityFallbackMetrics medium{
-            32.0, { 12, 6, 12, 6 }, { 12, 5, 12, 7 }, { 4, 6, 12, 6 } };
+            32.0, { 12, 6, 12, 6 }, { 12, 5, 12, 7 }, { 4, 6, 12, 6 }, { 0, -1, 0, -1 }, { 3, 2, 3, 2 } };
         static constexpr DensityFallbackMetrics large{
-            40.0, { 12, 10, 12, 10 }, { 12, 9, 12, 11 }, { 4, 10, 12, 10 } };
+            40.0, { 12, 10, 12, 10 }, { 12, 9, 12, 11 }, { 4, 10, 12, 10 }, { 0, -1, 0, -1 }, { 3, 2, 3, 2 } };
         static constexpr DensityFallbackMetrics smallMetrics{
-            24.0, { 12, 2, 12, 2 }, { 12, 1, 12, 3 }, { 4, 2, 12, 2 } };
+            24.0, { 12, 2, 12, 2 }, { 12, 1, 12, 3 }, { 4, 2, 12, 2 }, { 0, -2, 0, -2 }, { 3, 1, 3, 1 } };
 
         switch (density)
         {

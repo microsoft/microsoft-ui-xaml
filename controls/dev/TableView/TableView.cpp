@@ -459,6 +459,10 @@ namespace
     {
         auto& cache = owner->GetResourceCacheInternal();
         cache.density.hasRowMinHeight = false;
+        cache.density.hasRowFocusVisualMargin = false;
+        cache.density.hasSelectionIndicatorMargin = false;
+        cache.density.hasGroupHeaderFocusVisualMargin = false;
+        cache.density.hasGroupHeaderInteractionMargin = false;
         cache.density.hasCellPadding = false;
         cache.density.hasHeaderCellPadding = false;
         cache.density.hasGroupHeaderMinHeight = false;
@@ -860,7 +864,9 @@ void TableView::OnThemeSettingsChanged(
         RefreshGridLinesOnRealizedRows();
         ForEachRealizedRow([](winrt::TableViewRow const& row)
         {
-            winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+            auto const rowImpl = winrt::get_self<TableViewRow>(row);
+            rowImpl->RefreshDensityFocusVisualMargin();
+            rowImpl->RefreshVisualState();
         });
         QueueTerminalGridLineRefresh();
         // Lead-cell padding and indent are imperative; re-derive from the new metrics.
@@ -1155,7 +1161,9 @@ try
                     strongThis->RefreshGridLinesOnRealizedRows();
                     strongThis->ForEachRealizedRow([](winrt::TableViewRow const& row)
                     {
-                        winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+                        auto const rowImpl = winrt::get_self<TableViewRow>(row);
+                        rowImpl->RefreshDensityFocusVisualMargin();
+                        rowImpl->RefreshVisualState();
                     });
                     strongThis->QueueTerminalGridLineRefresh();
                     // Re-apply indent and lead-cell reservation against the new theme's metrics.
@@ -2531,20 +2539,23 @@ static T GetDensityResource(
     std::wstring_view baseKey,
     bool& hasValue,
     T& value,
-    T const& fallback)
+    T const& fallback,
+    bool allowNegative = false,
+    std::optional<std::wstring_view> suffixOverride = std::nullopt)
 {
     if (!hasValue)
     {
         std::wstring key{ baseKey };
-        key += DensitySuffix(owner.Density());
+        key += suffixOverride.value_or(DensitySuffix(owner.Density()));
         value = winrt::unbox_value_or<T>(LookupElementResource(owner, key), fallback);
         if constexpr (std::is_same_v<T, winrt::Thickness>)
         {
             if (!std::isfinite(value.Left) || !std::isfinite(value.Top) ||
                 !std::isfinite(value.Right) || !std::isfinite(value.Bottom) ||
-                value.Left < 0.0 || value.Top < 0.0 || value.Right < 0.0 || value.Bottom < 0.0)
+                (!allowNegative &&
+                    (value.Left < 0.0 || value.Top < 0.0 || value.Right < 0.0 || value.Bottom < 0.0)))
             {
-                TVDiag::LogRetailF(L"[TableView] Invalid padding resource '%s'; using density defaults.", key.c_str());
+                TVDiag::LogRetailF(L"[TableView] Invalid density resource '%s'; using density defaults.", key.c_str());
                 value = fallback;
             }
         }
@@ -2576,6 +2587,24 @@ double TableView::GetDensityRowMinHeight()
     auto& metrics = GetTableViewResourceCache(this).density;
     return GetDensityResource(*this, L"TableViewRowMinHeight", metrics.hasRowMinHeight, metrics.rowMinHeight,
         TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
+}
+
+winrt::Thickness TableView::GetDensityRowFocusVisualMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewRowFocusVisualMargin",
+        metrics.hasRowFocusVisualMargin, metrics.rowFocusVisualMargin,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+}
+
+winrt::Thickness TableView::GetDensitySelectionIndicatorMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewSelectionIndicatorMargin",
+        metrics.hasSelectionIndicatorMargin, metrics.selectionIndicatorMargin,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).selectionIndicatorMargin, false,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
 }
 
 winrt::Thickness TableView::GetDensityCellPadding()
@@ -2724,15 +2753,39 @@ double TableView::GetDensityGroupHeaderMinHeight()
         metrics.groupHeaderMinHeight, TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
+winrt::Thickness TableView::GetDensityGroupHeaderFocusVisualMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewGroupHeaderFocusVisualMargin",
+        metrics.hasGroupHeaderFocusVisualMargin, metrics.groupHeaderFocusVisualMargin,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+}
+
+winrt::Thickness TableView::GetDensityGroupHeaderInteractionMargin()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    auto fallback = TableViewDetails::GetDensityFallbackMetrics(Density()).selectionIndicatorMargin;
+    fallback.Left = fallback.Right = 1;
+    return GetDensityResource(*this, L"TableViewGroupHeaderInteractionMargin",
+        metrics.hasGroupHeaderInteractionMargin, metrics.groupHeaderInteractionMargin, fallback, false,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+}
+
 winrt::Style TableView::GetGroupHeaderStyle(winrt::TableViewGroupHeader const& header)
 {
-    if (auto const style = header ? header.Style() : nullptr)
+    return GetContainerStyle(header, winrt::TypeName{
+        winrt::hstring_name_of<winrt::TableViewGroupHeader>(), winrt::TypeKind::Metadata });
+}
+
+winrt::Style TableView::GetContainerStyle(winrt::FrameworkElement const& container, winrt::TypeName const& type)
+{
+    if (auto const style = container ? container.Style() : nullptr)
     {
         return style;
     }
     // Implicit styles do not populate the public Style property; exclude the framework default.
-    return LookupElementResource(*this, box_value(winrt::TypeName{
-        winrt::hstring_name_of<winrt::TableViewGroupHeader>(), winrt::TypeKind::Metadata }),
+    return LookupElementResource(*this, box_value(type),
         IsHighContrast(), false).try_as<winrt::Style>();
 }
 
