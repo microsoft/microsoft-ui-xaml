@@ -21,7 +21,7 @@ Window placement persistence
 - [Appendix](#appendix)
   - [Possible additions](#possible-additions)
   - [Relationship to existing experimental APIs](#relationship-to-existing-experimental-apis)
-  - [Known limitations and work items](#known-limitations-and-work-items)
+  - [Known limitations](#known-limitations)
   - [Implementation and compatibility notes](#implementation-and-compatibility-notes)
   - [Unpackaged storage dependency](#unpackaged-storage-dependency)
 
@@ -457,25 +457,18 @@ WinUI restores each saved state as follows:
 | `Normal` | Normal, at `NormalRect`. |
 | `Maximized` | Maximized. `NormalRect` is the restore bounds. |
 | `Minimized` | Normal, at `NormalRect`. |
-| `Snapped` | Snapped, at `SnappedRect`. |
+| `Snapped` | Snapped, at `SnappedRect`, when Windows can restore the snap. Otherwise normal, at `NormalRect`. |
 | `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
-| `MinimizedFromSnapped` | Snapped, at `SnappedRect`. |
+| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, when Windows can restore the snap. Otherwise normal, at `NormalRect`. |
 
 - WinUI never opens a window minimized. If the window was minimized when it closed, it reopens
   in the state it had before it was minimized, as the table shows.
-- WinUI saves `MinimizedFromSnapped` on a best-effort basis. If your app's window is snapped,
-  minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. A window
-  that was maximized, minimized, and then closed does reopen maximized. See
-  [Known limitations and work items](#known-limitations-and-work-items).
+- A window that was snapped and then minimized can reopen normal, at `NormalRect`.
 - WinUI does not restore full screen or compact overlay. If the window's placement is saved
   while the window is full screen or in compact overlay, the window reopens at the windowed
   placement underneath.
 - If your app sets the FullScreen or CompactOverlay presenter before the first `Activate()`,
   the window keeps that presenter. WinUI does not restore placement over it.
-- WinUI does not apply startup hints from the process's `STARTUPINFO`, such as a request to
-  start maximized or minimized.
-- Some results differ by Windows version. See
-  [Known limitations and work items](#known-limitations-and-work-items).
 
 If the window does not meet the conditions above, WinUI does not change the window's
 placement.
@@ -484,17 +477,13 @@ placement.
 
 **Display adaptation**
 
-WinUI saves the window's display, work area, and DPI with the placement. WinUI uses them to
-adapt saved bounds to the current displays:
+WinUI adjusts the restored placement to fit the current displays. For example, WinUI can:
 
-| Display configuration when WinUI restores the placement | How WinUI adjusts saved bounds |
-| --- | --- |
-| The display configuration is unchanged | Keep the saved bounds, if they fit in the work area. |
-| Displays are rearranged | Find the display the window was on, then move the bounds to that display's current position. |
-| The saved display is disconnected | Choose the connected display that overlaps the saved normal bounds the most, or the nearest display if none intersects. |
-| Display scaling changes | Adjust the normal size to keep approximately the same size in device-independent pixels (DIPs). |
-| The taskbar or another reserved area changes | Adjust the bounds to the current work area. |
-| The saved bounds do not fit in the selected display's work area | Move the window into the work area. If the window is resizable, also reduce its size to fit. |
+- Move the window to another display if the original display is disconnected.
+- Adjust the window's size when display scaling changes.
+- Move or resize the window so that it fits in the display's work area.
+
+The exact result depends on the display configuration and the Windows version.
 
 **Other calls**
 
@@ -593,13 +582,10 @@ other members in this table stay experimental.
 | `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. The default stays `All`. |
 | `PlacementRestorationBehavior.AllowShowArranged` | Renamed to `AllowShowSnapped`, to match the `Snapped` naming in this spec. The value stays 4. |
 
-### Known limitations and work items
+### Known limitations
 
 | Item | Type | Detail |
 | --- | --- | --- |
-| Windowed placement under FullScreen and CompactOverlay | Work item, in progress | Current Windows App SDK builds can return the full screen or overlay bounds from `GetCurrentPlacement`, unless the window uses `PersistedStateId`. A pending Windows App SDK change records the overlapped placement when the window leaves `OverlappedPresenter`, and returns it under FullScreen and CompactOverlay, including after the window moves between them. |
-| Saving under FullScreen and CompactOverlay | Work item, in progress | Current WinUI builds skip the save when the window is full screen. A pending WinUI change saves the windowed placement underneath. It depends on the Windows App SDK change above. Both changes ship in the same Windows App SDK release. |
-| Unpackaged apps | Work item | Current WinUI builds require package identity. See [Unpackaged storage dependency](#unpackaged-storage-dependency). |
 | Minimized from snapped | Limitation | `MinimizedFromSnapped` is best effort. Win32 has no reliable signal that a minimized window restores to snapped, because `IsWindowArranged` returns false while the window is minimized. `AppWindow.GetCurrentPlacement` can report `Minimized` with an all-zero `SnappedRect`. On Windows 10, the reported bounds are offscreen, so WinUI does not save and keeps the previous saved placement. On Windows 11, Windows reports the window as minimized from normal, so WinUI saves `Minimized` with the normal bounds and replaces the previous saved placement. The window then reopens normal, not snapped. |
 | `AppInstance.Restart` | Limitation | Restart does not close windows first, so WinUI does not save. Call `Window.Close()` before `Restart`. |
 | Windows that share a `PlacementId` | Limitation | WinUI does not cascade them, so they open on top of each other. The last successful save wins. |
