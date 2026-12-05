@@ -350,8 +350,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Scenario: remove an item from an ItemsRepeater whose LinedFlowLayout stretches its lines, so some items stay in
         //           their line while sliding and growing. A LinedFlowLayoutItemCollectionTransitionProvider subclass inspects
         //           the item visuals right after the base StartTransitions call.
-        // Expected: each same-line Move whose element grew has an InsetClip whose right inset is the width increase, every
-        //           other Move has no clip, and each clip is gone when TransitionCompleted is raised for its element.
+        // Expected: when each same-line Move starts, its element shows its old size (a growing element is clipped back to it),
+        //           and each clip is gone when TransitionCompleted is raised for its element.
         // A failure means: items snap to their new size and overlap their neighbors while sliding, or keep a stale clip.
         [TestMethod]
         [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items back to their old size and removes the clip when the transition completes.")]
@@ -371,12 +371,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Width='40' HorizontalAlignment='Left'/>", expectGrowingItems: false);
         }
 
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with a 10px margin around every item, so each layout
+        //           slot is 20px wider and taller than its item.
+        // Expected: when each same-line Move starts, its element shows its old size.
+        // A failure means: items with margins snap to their new size while sliding, or are clipped by the wrong amount.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items that have margins back to their old size.")]
+        public void VerifyLinedFlowLayoutMoveClipsGrowingItemsWithMargins()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Margin='10'/>", expectGrowingItems: true);
+        }
+
         private void VerifyLinedFlowLayoutMoveClips(string itemXaml, bool expectGrowingItems)
         {
             ItemsRepeater repeater = null;
             var aspectRatios = new ObservableCollection<double>(Enumerable.Range(0, 40).Select(i => 0.6 + (i * 37 % 13) / 10.0));
             var pending = new HashSet<ItemCollectionTransition>();
             var clippedElements = new HashSet<UIElement>();
+            var oldSizes = new Dictionary<UIElement, Size>();
             var failures = new List<string>();
             var completedEvent = new AutoResetEvent(false);
             bool recording = false;
@@ -415,32 +427,47 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                 continue;
                             }
 
-                            var element = transition.Start().Element;
+                            var element = (FrameworkElement)transition.Start().Element;
                             var clip = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element).Clip;
                             var oldBounds = transition.OldBounds;
                             var newBounds = transition.NewBounds;
-                            bool sameLine = Math.Abs(oldBounds.Y - newBounds.Y) < 0.001;
-                            // The clip applies to the rendered size, which is what has to be hidden back to the old slot.
-                            float growth = (float)(((FrameworkElement)element).ActualWidth - oldBounds.Width);
 
-                            if (sameLine && newBounds.Width - oldBounds.Width > 0.5)
+                            if (clip != null)
+                            {
+                                clippedElements.Add(element);
+                            }
+
+                            if (Math.Abs(oldBounds.Y - newBounds.Y) >= 0.001)
+                            {
+                                continue;
+                            }
+
+                            if (newBounds.Width - oldBounds.Width > 0.5)
                             {
                                 slotGrownCount++;
                             }
 
-                            if (sameLine && growth > 0.5f)
+                            if (!oldSizes.TryGetValue(element, out var oldSize))
+                            {
+                                failures.Add($"The Move from {oldBounds} to {newBounds} is for an element that was not realized before the change.");
+                                continue;
+                            }
+
+                            if (element.ActualWidth > oldSize.Width + 1)
                             {
                                 grownCount++;
-                                clippedElements.Add(element);
-
-                                if (!(clip is Microsoft.UI.Composition.InsetClip insetClip) || Math.Abs(insetClip.RightInset - growth) > 0.01f)
-                                {
-                                    failures.Add($"A Move from {oldBounds} to {newBounds} has clip {clip} instead of an InsetClip with RightInset {growth}.");
-                                }
                             }
-                            else if (clip != null)
+
+                            // The element is already at its new size; a clip may only hide what it grew by. Layout rounding
+                            // can shift the old size by up to a pixel.
+                            var insetClip = clip as Microsoft.UI.Composition.InsetClip;
+                            double visibleWidth = element.ActualWidth - (insetClip?.RightInset ?? 0.0f);
+                            double visibleHeight = element.ActualHeight - (insetClip?.BottomInset ?? 0.0f);
+
+                            if (Math.Abs(visibleWidth - Math.Min(oldSize.Width, element.ActualWidth)) > 1 ||
+                                Math.Abs(visibleHeight - Math.Min(oldSize.Height, element.ActualHeight)) > 1)
                             {
-                                failures.Add($"A Move from {oldBounds} to {newBounds} has an unexpected clip.");
+                                failures.Add($"The Move from {oldBounds} to {newBounds} starts at {visibleWidth}x{visibleHeight} instead of its old size {oldSize.Width}x{oldSize.Height} (now {element.ActualWidth}x{element.ActualHeight}).");
                             }
                         }
                     };
@@ -487,6 +514,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
+                    for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(repeater); i++)
+                    {
+                        var element = (FrameworkElement)Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(repeater, i);
+                        oldSizes[element] = new Size(element.ActualWidth, element.ActualHeight);
+                    }
+
                     recording = true;
                     aspectRatios.RemoveAt(1);
                 });
@@ -496,9 +529,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Log.Comment($"Same-line Moves whose slot grew: {slotGrownCount}, whose element grew: {grownCount}");
+                    Log.Comment($"Same-line Moves whose slot grew: {slotGrownCount}, whose element grew: {grownCount}, elements clipped: {clippedElements.Count}");
                     Verify.IsGreaterThan(slotGrownCount, 0, "Removing the item makes at least one layout slot grow within its line.");
                     Verify.AreEqual(expectGrowingItems, grownCount > 0, "Same-line Moves whose element grew");
+
+                    if (!expectGrowingItems)
+                    {
+                        Verify.AreEqual(0, clippedElements.Count, "No Move clips an element that did not grow.");
+                    }
 
                     foreach (var failure in failures)
                     {

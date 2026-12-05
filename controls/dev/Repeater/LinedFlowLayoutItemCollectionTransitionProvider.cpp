@@ -184,10 +184,13 @@ void LinedFlowLayoutItemCollectionTransitionProvider::StartMoveTransitions(
 
             // The element has already been arranged at its new size. If it grew, we'll clip it back to its old size
             // and animate the clip away alongside the translation. A clip cannot show more than the new size,
-            // so a shrinking element still snaps. The insets apply to the rendered size, which can be smaller than the layout slot.
+            // so a shrinking element still snaps. The layout slots include the element's margins, so we compare its
+            // rendered size plus margins with the old slot; an element smaller than its old slot is not clipped.
             const auto element = progress.Element();
-            const float rightInset = std::max(0.0f, element.ActualSize().x - oldBounds.Width);
-            const float bottomInset = std::max(0.0f, element.ActualSize().y - oldBounds.Height);
+            const auto elementAsFE = element.try_as<winrt::FrameworkElement>();
+            const winrt::Thickness margin = elementAsFE ? elementAsFE.Margin() : winrt::Thickness{ 0 };
+            const float rightInset = std::max(0.0f, element.ActualSize().x + static_cast<float>(margin.Left + margin.Right) - oldBounds.Width);
+            const float bottomInset = std::max(0.0f, element.ActualSize().y + static_cast<float>(margin.Top + margin.Bottom) - oldBounds.Height);
 
             // XAML applies UIElement.Clip through this same visual clip, so we only replace a clip we set ourselves.
             const auto currentClip = visual.Clip();
