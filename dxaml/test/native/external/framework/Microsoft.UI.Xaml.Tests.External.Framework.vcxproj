@@ -61,6 +61,8 @@
   <ItemGroup>
     <ClInclude Include="activation\abi_tests\ActivationABITests.h" />
     <ClInclude Include="settings\XamlOptionalChangesTests.h" />
+    <ClInclude Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.h" />
+    <ClInclude Include="errorReporting\ErrorServiceFallbackIntegrationTests.h" />
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\ComponentConnectorTests.h" />
@@ -198,6 +200,8 @@
   <ItemGroup>
     <ClCompile Include="activation\abi_tests\ActivationABITests.cpp" />
     <ClCompile Include="settings\XamlOptionalChangesTests.cpp" />
+    <ClCompile Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.cpp" />
+    <ClCompile Include="errorReporting\ErrorServiceFallbackIntegrationTests.cpp" />
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\ComponentConnectorTests.cpp" />
