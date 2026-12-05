@@ -373,8 +373,7 @@ Setting this property does not move the window. When the ID is not empty, WinUI:
 - [Saves placement automatically](#automatic-saving) when the window closes.
 
 If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
-saves, but does not restore again. If two windows share an ID, WinUI does not offset one from
-the other, and WinUI keeps the last successfully saved placement.
+saves, but does not restore again.
 
 **Storage**
 
