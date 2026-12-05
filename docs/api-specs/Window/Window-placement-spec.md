@@ -404,8 +404,7 @@ Saving requires all of these conditions:
   normal size and position instead. WinUI knows them if it restored the window's placement, or
   if the window used `OverlappedPresenter` at any point after your app activated it.
 
-Saving is best effort. If a save fails, WinUI keeps the previous saved placement. Saved
-placement might not survive a crash, forced termination, or power loss.
+Saving is best effort. If a save fails, WinUI keeps the previous saved placement.
 
 ### 4.5. Window.Activate
 
