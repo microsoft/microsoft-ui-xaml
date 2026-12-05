@@ -1,0 +1,43 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Button {
+
+    // AppBarButton automation peer (accelerator key, focusability, expand/collapse), its sub-menu owner role in the
+    // CommandBar overflow, and the labeled-element contract.
+    class AppBarButtonCoverageIntegrationTests : public WEX::TestClass<AppBarButtonCoverageIntegrationTests>
+    {
+    public:
+        BEGIN_TEST_CLASS(AppBarButtonCoverageIntegrationTests)
+            TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+            TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+            TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+            TEST_CLASS_PROPERTY(L"IsolationLevel", L"Test") // One method uses the in-proc UIA client.
+        END_TEST_CLASS()
+
+        TEST_CLASS_SETUP(ClassSetup)
+        TEST_METHOD_SETUP(TestSetup)
+        TEST_METHOD_CLEANUP(TestCleanup)
+
+        BEGIN_TEST_METHOD(VerifyStandaloneAppBarButtonPeerAcceleratorKeyFocusAndState)
+            TEST_METHOD_PROPERTY(L"Description", L"Outside a CommandBar, the AppBarButton peer reports KeyboardAcceleratorTextOverride (trimmed) as accelerator key unless AutomationProperties.AcceleratorKey is set, is keyboard focusable only while enabled, and reports Expanded only while the button's flyout is open.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyOverflowAppBarButtonPeerExpandCollapse)
+            TEST_METHOD_PROPERTY(L"Description", L"For an overflow AppBarButton with a MenuFlyout, Expand opens the sub menu and reports Expanded, Collapse closes it and reports Collapsed, and UI Automation clients are notified of the ExpandCollapseState change.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySubMenuOwnerRoleOfOverflowAppBarButton)
+            TEST_METHOD_PROPERTY(L"Description", L"Through its sub-menu owner interface, an overflow AppBarButton prepares nothing without a flyout, rejects a parent owner, keeps its open sub menu open when the sub-menu direction changes, and closes it on CloseSubMenu.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyLabeledElementReportsLabelOnlyAtEffectivePosition)
+            TEST_METHOD_PROPERTY(L"Description", L"An AppBarButton reports its label only at its effective label position: the CommandBar default position unless LabelPosition is Collapsed, and never for an empty label.")
+        END_TEST_METHOD()
+    };
+
+} } } } } }

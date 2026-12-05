@@ -101,6 +101,7 @@
     <ClInclude Include="appbar\AppBarIntegrationTests.h" />
     <ClInclude Include="appbarbutton\AppBarButtonAutomationIntegrationTests.h" />
     <ClInclude Include="appbarbutton\AppBarButtonIntegrationTests.h" />
+    <ClInclude Include="appbarbutton\AppBarButtonCoverageIntegrationTests.h" />
     <ClInclude Include="appbarelementcontainer\AppBarElementContainerIntegrationTests.h" />
     <ClInclude Include="appbarseparator\AppBarSeparatorIntegrationTests.h" />
     <ClInclude Include="appbartogglebutton\AppBarToggleButtonAutomationIntegrationTests.h" />
@@ -124,9 +125,11 @@
     <ClInclude Include="commandbar\CommandBarIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingContainerIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingIntegrationTests.h" />
+    <ClInclude Include="commanding\CommandingContainerCoverageIntegrationTests.h" />
     <ClInclude Include="contentcontrol\ContentControlIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogAutomationIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogIntegrationTests.h" />
+    <ClInclude Include="contentdialog\ContentDialogClosingDeferralIntegrationTests.h" />
     <ClInclude Include="contentpresenter\ContentPresenterIntegrationTests.h" />
     <ClInclude Include="contentpresenter\DataContextEventRecorder.h" />
     <ClInclude Include="control\ControlIntegrationTests.h" />
@@ -160,6 +163,7 @@
     <ClInclude Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutIntegrationTests.h" />
+    <ClInclude Include="menuflyout\MenuFlyoutCoverageIntegrationTests.h" />
     <ClInclude Include="moco\Employee.h" />
     <ClInclude Include="moco\MoCoAutomationGroupingIntegrationTests.h" />
     <ClInclude Include="moco\MoCoAutomationIntegrationTests.h" />
@@ -179,6 +183,8 @@
     <ClInclude Include="primitives\loopingselector\LoopingSelectorIntegrationTests.h" />
     <ClInclude Include="primitives\popup\PopupAutomationIntegrationTests.h" />
     <ClInclude Include="primitives\popup\PopupIntegrationTests.h" />
+    <ClInclude Include="primitives\popup\PopupCoverageIntegrationTests.h" />
+    <ClInclude Include="primitives\popup\PopupAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="primitives\repeatbutton\RepeatButtonIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbControlIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbIntegrationTests.h" />
@@ -221,6 +227,7 @@
     <ClCompile Include="appbar\AppBarAutomationIntegrationTests.cpp" />
     <ClCompile Include="appbarbutton\AppBarButtonIntegrationTests.cpp" />
     <ClCompile Include="appbarbutton\AppBarButtonAutomationIntegrationTests.cpp" />
+    <ClCompile Include="appbarbutton\AppBarButtonCoverageIntegrationTests.cpp" />
     <ClCompile Include="appbarelementcontainer\AppBarElementContainerIntegrationTests.cpp" />
     <ClCompile Include="appbarseparator\AppBarSeparatorIntegrationTests.cpp" />
     <ClCompile Include="appbartogglebutton\AppBarToggleButtonIntegrationTests.cpp" />
@@ -244,9 +251,11 @@
     <ClCompile Include="commandbar\CommandBarGamepadOrRemoteTests.cpp" />
     <ClCompile Include="commanding\CommandingIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingContainerIntegrationTests.cpp" />
+    <ClCompile Include="commanding\CommandingContainerCoverageIntegrationTests.cpp" />
     <ClCompile Include="contentcontrol\ContentControlIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogAutomationIntegrationTests.cpp" />
+    <ClCompile Include="contentdialog\ContentDialogClosingDeferralIntegrationTests.cpp" />
     <ClCompile Include="contentpresenter\ContentPresenterIntegrationTests.cpp" />
     <ClCompile Include="contentpresenter\DataContextEventRecorder.cpp" />
     <ClCompile Include="control\ControlIntegrationTests.cpp" />
@@ -279,6 +288,7 @@
     <ClCompile Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutAutomationIntegrationTests.cpp" />
+    <ClCompile Include="menuflyout\MenuFlyoutCoverageIntegrationTests.cpp" />
     <ClCompile Include="moco\MoCoIntegrationTests.cpp" />
     <ClCompile Include="moco\MoCoGroupingIntegrationTests.cpp" />
     <ClCompile Include="moco\MoCoAutomationIntegrationTests.cpp" />
@@ -297,6 +307,8 @@
     <ClCompile Include="primitives\loopingselector\LoopingSelectorAutomationIntegrationTests.cpp" />
     <ClCompile Include="primitives\popup\PopupIntegrationTests.cpp" />
     <ClCompile Include="primitives\popup\PopupAutomationIntegrationTests.cpp" />
+    <ClCompile Include="primitives\popup\PopupCoverageIntegrationTests.cpp" />
+    <ClCompile Include="primitives\popup\PopupAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="primitives\repeatbutton\RepeatButtonIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbControlIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbIntegrationTests.cpp" />
