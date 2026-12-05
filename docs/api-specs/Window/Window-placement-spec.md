@@ -10,7 +10,7 @@ Window placement persistence
 - [3. Examples](#3-examples)
   - [3.1. Persist window placement automatically](#31-persist-window-placement-automatically)
   - [3.2. Remember placement separately for each document window](#32-remember-placement-separately-for-each-document-window)
-  - [3.3. Open a new window at the size of an existing window](#33-open-a-new-window-at-the-size-of-an-existing-window)
+  - [3.3. Reopen a window in full screen](#33-reopen-a-window-in-full-screen)
 - [4. API reference](#4-api-reference)
   - [4.1. AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement)
   - [4.2. AppWindowPlacementDetails](#42-appwindowplacementdetails)
@@ -178,34 +178,57 @@ public void OpenDocumentWindow(Document document)
 }
 ```
 
-### 3.3. Open a new window at the size of an existing window
+### 3.3. Reopen a window in full screen
 
-This example opens a new window with the same normal size as an existing window, offset down
-and to the right. It uses `GetCurrentPlacement`, so it works even when the existing window is
-maximized, snapped, full screen, or in compact overlay. In each of those cases, `NormalRect`
-is the window's position and size in the normal state, not maximized or snapped.
+WinUI does not restore full screen. To reopen a window in full screen, your app records
+whether the window was full screen, and switches to the FullScreen presenter after
+`Activate`.
+
+This example is a video player. When the window closes, the app stores its own
+`WasFullScreen` flag. When the app launches, it calls `Activate`, so WinUI restores the
+windowed placement. Then, if the flag is set, the app switches to full screen.
 
 ```csharp
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Windows.Graphics;
 
-AppWindowPlacementDetails placement = existingWindow.AppWindow.GetCurrentPlacement();
-RectInt32 normal = placement.NormalRect;
+public sealed partial class PlayerWindow : Window
+{
+    public PlayerWindow()
+    {
+        InitializeComponent();
+        PlacementId = "Contoso.VideoPlayer.Main";
 
-// The new window does not set PlacementId. If it did, and WinUI had saved placement for that
-// ID, WinUI would restore the saved placement on Activate() and replace these bounds.
-Window newWindow = new MainWindow();
-
-// NormalRect and MoveAndResize both use physical pixels in screen coordinates.
-const int offsetInPixels = 32;
-newWindow.AppWindow.MoveAndResize(new RectInt32(
-    normal.X + offsetInPixels,
-    normal.Y + offsetInPixels,
-    normal.Width,
-    normal.Height));
-newWindow.Activate();
+        Closed += (sender, args) =>
+        {
+            // AppSettings is your app's own settings store.
+            AppSettings.WasFullScreen =
+                AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        };
+    }
+}
 ```
+
+```csharp
+var window = new PlayerWindow();
+
+// WinUI restores the saved windowed placement, such as normal or maximized.
+window.Activate();
+
+if (AppSettings.WasFullScreen)
+{
+    window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+}
+```
+
+When the window closes in full screen, WinUI saves the windowed placement underneath. After
+your app reopens the window in full screen, the user can leave full screen, and the window
+returns to that placement, such as maximized or at its normal bounds.
+
+Switch to the FullScreen presenter after `Activate`, not before. If your app sets the
+FullScreen presenter before the first `Activate`, WinUI does not restore placement. WinUI also
+does not save the window's placement on close, unless the window used `OverlappedPresenter`
+after your app activated it. See [Automatic saving](#automatic-saving).
 
 ## 4. API reference
 
@@ -221,6 +244,16 @@ Returns an independent snapshot of the window's position, size, state, and displ
 
 ```cs but actually midl3
 AppWindowPlacementDetails GetCurrentPlacement();
+```
+
+For example, read the window's normal bounds, even when the window is maximized or full screen:
+
+```csharp
+AppWindowPlacementDetails placement = window.AppWindow.GetCurrentPlacement();
+
+// Physical pixels, in screen coordinates.
+RectInt32 normalBounds = placement.NormalRect;
+bool isMaximized = placement.State == AppWindowPlacementState.Maximized;
 ```
 
 Call this method on the AppWindow's owning UI thread before the window is destroyed.
