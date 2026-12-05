@@ -522,7 +522,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             string featureCtrlFlags = FeatureControlFlags.ToString();
             if (string.Compare(SaveState.XamlFeatureControlFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
             {
-                SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                // A design-time build doesn't generate pass 2 code (for example the entry point in App.xaml.g.hpp).
+                // Keep the old flags saved so that the next real build still sees the change and regenerates it.
+                if (!IsDesignTimeBuild)
+                {
+                    SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                }
                 return true;
             }
 
