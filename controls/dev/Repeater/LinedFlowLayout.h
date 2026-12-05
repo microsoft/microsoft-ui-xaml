@@ -777,7 +777,9 @@ private:
     // Keyed by canonical IUnknown* identity while m_element keeps each UIElement tracked.
     std::unordered_map<void*, ElementWidthEntry> m_elementWidths;
     uint64_t m_elementWidthsGeneration{ 0 };
+    uint32_t m_activeMeasureConstrainedLinesDepth{ 0 };
     bool m_hasElementWidths{ false };
+    bool m_pendingClearElementWidths{ false };
 
     std::vector<int> m_lineItemCounts;
     std::vector<float> m_itemsInfoArrangeWidths;

@@ -243,7 +243,14 @@ void LinedFlowLayout::UninitializeForContextCore(
         m_isVirtualizingContext = false;
         m_elementManager.ClearRealizedRange();
     }
-    ClearElementWidths();
+    if (m_activeMeasureConstrainedLinesDepth > 0)
+    {
+        m_pendingClearElementWidths = true;
+    }
+    else
+    {
+        ClearElementWidths();
+    }
     m_forceRelayout = true;
 
     InvalidateMeasureTimerStop(false /*isForDestructor*/);
@@ -2997,8 +3004,8 @@ void LinedFlowLayout::EnsureAndResizeItemAspectRatios(
 void LinedFlowLayout::ClearElementWidths()
 {
     m_elementWidths.clear();
-    m_elementWidthsGeneration = 0;
     m_hasElementWidths = false;
+    m_pendingClearElementWidths = false;
 }
 
 void LinedFlowLayout::PruneStaleElementWidths()
@@ -6399,11 +6406,26 @@ int LinedFlowLayout::MeasureConstrainedLines(
     const bool hasOldElementWidths = m_hasElementWidths;
     m_hasElementWidths = true;
     ++m_elementWidthsGeneration;
+    ++m_activeMeasureConstrainedLinesDepth;
 
     struct ElementWidthsPruneGuard
     {
         LinedFlowLayout* layout;
-        ~ElementWidthsPruneGuard() { layout->PruneStaleElementWidths(); }
+        ~ElementWidthsPruneGuard()
+        {
+            --layout->m_activeMeasureConstrainedLinesDepth;
+            if (layout->m_activeMeasureConstrainedLinesDepth == 0)
+            {
+                if (layout->m_pendingClearElementWidths)
+                {
+                    layout->ClearElementWidths();
+                }
+                else
+                {
+                    layout->PruneStaleElementWidths();
+                }
+            }
+        }
     } pruneGuard{ this };
     
     int firstStillSizedLineIndex;

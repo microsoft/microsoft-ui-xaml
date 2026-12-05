@@ -938,6 +938,7 @@ void FlowLayoutAlgorithm::SetLayoutOrigin()
 winrt::UIElement FlowLayoutAlgorithm::GetElementIfRealized(
     int dataIndex)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
     if (m_elementManager.IsDataIndexRealized(dataIndex))
     {
         return m_elementManager.GetRealizedElement(dataIndex);
