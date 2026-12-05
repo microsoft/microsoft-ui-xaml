@@ -23,7 +23,7 @@ Window placement persistence
   - [Relationship to existing experimental APIs](#relationship-to-existing-experimental-apis)
   - [Known limitations](#known-limitations)
   - [Implementation and compatibility notes](#implementation-and-compatibility-notes)
-  - [Unpackaged storage dependency](#unpackaged-storage-dependency)
+  - [Storage dependency for apps without package identity](#storage-dependency-for-apps-without-package-identity)
 
 ## 1. Background
 <!--
@@ -92,8 +92,8 @@ WinUI does not reopen a window minimized or full screen. A window that the user 
 minimized reopens in the state it would restore to. A window that the user closed in full
 screen reopens at its windowed position and size.
 
-Both packaged and unpackaged apps support placement persistence. If your app is unpackaged,
-initialize its ApplicationData context at startup, as shown in
+Apps with and without package identity support placement persistence. If your app has no
+package identity, initialize its ApplicationData context at startup, as shown in
 [section 3.1](#31-persist-window-placement-automatically).
 
 ### 2.2. How WinUI and AppWindow work together
@@ -145,16 +145,16 @@ Window window = new MainWindow
 window.Activate();
 ```
 
-If your app is unpackaged, first initialize ApplicationData once during startup, before you
-activate any window that has a `PlacementId`:
+If your app has no package identity, first initialize ApplicationData once during startup,
+before you activate any window that has a `PlacementId`:
 
 ```csharp
-// Unpackaged only.
+// Apps without package identity only.
 Microsoft.Windows.Storage.ApplicationData.SetContextForUnpackaged("Contoso", "Editor");
 ```
 
 See [the storage requirements](#44-windowplacementid).
-The remaining examples assume unpackaged apps have completed this initialization.
+The remaining examples assume apps without package identity have completed this initialization.
 
 ### 3.2. Remember placement separately for each document window
 
@@ -366,8 +366,8 @@ than 260 characters.
 
 Setting this property does not move the window. When the ID is not empty, WinUI:
 
-- Restores saved placement on the window's
-  [first `Window.Activate()`, if eligible](#45-windowactivate).
+- Restores saved placement when your app first presents the window with
+  [`Window.Activate()`, if eligible](#45-windowactivate).
 - [Saves placement automatically](#automatic-saving) when the window closes.
 
 If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
@@ -376,19 +376,19 @@ the other, and WinUI keeps the last successfully saved placement.
 
 **Storage**
 
-An **unpackaged** app has no package identity; see
+For more about package identity, see
 [Package identity](https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview).
 
-- **Packaged apps:** WinUI saves placement in per-user app settings. Windows removes these
-  settings when you uninstall the app.
-- **Unpackaged apps:** Initialize the process-wide publisher and product context with
-  `ApplicationData.SetContextForUnpackaged` before you activate a window that has a
+- **Apps with package identity:** WinUI saves placement in per-user app settings. Windows
+  removes these settings when you uninstall the app.
+- **Apps without package identity:** Initialize the process-wide publisher and product
+  context with `ApplicationData.SetContextForUnpackaged` before you activate a window that has a
   `PlacementId`. WinUI saves placement in per-user settings scoped to that context. Use the
   same context across processes and app versions that should share placement data. Your
   app's uninstaller is responsible for removing the settings.
 
-If your unpackaged app does not initialize the context, WinUI does not restore or save
-placement, and writes a message to the debugger output.
+If your app has no package identity and does not initialize the context, WinUI does not
+restore or save placement, and writes a message to the debugger output.
 
 WinUI may evict older placement entries. Treat saved placement as a preference, not as the
 only copy of application state.
@@ -409,7 +409,8 @@ Saving requires all of these conditions:
 - Your app presented the window through `Window.Activate()`, and the first `Activate()` call
   returned with the window still open. If your app closes the window during that call, for
   example from an `Activated` handler, WinUI does not save. Showing the window only through
-  `AppWindow.Show()` does not let WinUI save the window's placement.
+  `AppWindow.Show()` does not let WinUI save the window's placement. WinUI saves after the
+  first `Activate()` even if it did not restore placement during that call.
 - If the window is in FullScreen or CompactOverlay, WinUI has usable windowed bounds for it.
   WinUI has them if it restored the window's placement, or if the window used
   `OverlappedPresenter` after your app activated it.
@@ -426,17 +427,17 @@ Saving requires all of these conditions:
 
 ### 4.5. Window.Activate
 
-Call `Activate` to present a window. If the window has a `PlacementId`, the first call can
-also restore the window's saved placement.
+Call `Activate` to present a window. If the window has a `PlacementId`, `Activate` can also
+restore the window's saved placement before it presents the window for the first time.
 
 ```cs but actually midl3
 void Activate();
 ```
 
-**First call**
+**Restoring placement**
 
-On the first call to `Activate`, WinUI restores the window's saved position, size, and state,
-if all of these conditions are met:
+When your app calls `Activate` on a window that has not been shown or activated yet, WinUI
+restores the window's saved position, size, and state, if all of these conditions are met:
 
 - `PlacementId` is not empty.
 - WinUI has valid saved placement for that `PlacementId`.
@@ -444,11 +445,13 @@ if all of these conditions are met:
 
 This is called **automatic placement**. In this case:
 
-- If the window is not visible yet, WinUI applies the placement before it shows the window.
-- If your app already showed the window through `AppWindow.Show()`, WinUI applies the
-  placement, and the visible window moves.
+- WinUI applies the placement before it shows the window.
 - WinUI adapts the saved placement to the current displays. See
   [Display adaptation](#display-adaptation).
+
+WinUI does not move a window that is already visible. If your app shows and activates the
+window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
+WinUI still saves the window's placement when the window closes.
 
 WinUI restores each saved state as follows:
 
@@ -487,8 +490,8 @@ The exact result depends on the display configuration and the Windows version.
 
 **Other calls**
 
-WinUI restores placement only on the first call. On other calls, WinUI does not read saved
-placement.
+WinUI restores placement only before the window is first shown. On later calls, WinUI does
+not read saved placement.
 
 **Errors**
 
@@ -597,8 +600,8 @@ other members in this table stay experimental.
 
 ### Implementation and compatibility notes
 
-- For packaged apps, WinUI uses `ApplicationData.GetDefault().LocalSettings`.
-- For unpackaged apps, WinUI uses parameterless
+- For apps with package identity, WinUI uses `ApplicationData.GetDefault().LocalSettings`.
+- For apps without package identity, WinUI uses parameterless
   `Microsoft.Windows.Storage.ApplicationData.GetForUnpackaged().LocalSettings`, scoped to the
   process-wide publisher and product context.
 - WinUI saves before it destroys the native window, while AppWindow still has its presenter.
@@ -611,11 +614,11 @@ other members in this table stay experimental.
 - WinUI versions that support only version 1 skip restore for a record with a later version.
   They do not fail.
 
-### Unpackaged storage dependency
+### Storage dependency for apps without package identity
 
-Unpackaged placement persistence depends on the proposed parameterless
+Placement persistence for apps without package identity depends on the proposed parameterless
 `ApplicationData.GetForUnpackaged()` and `ApplicationData.SetContextForUnpackaged` APIs in
-the [unpackaged storage API spec PR](https://github.com/microsoft/WindowsAppSDK/pull/6946).
-These APIs must be available when unpackaged placement persistence ships.
+the [storage API spec PR for apps without package identity](https://github.com/microsoft/WindowsAppSDK/pull/6946).
+These APIs must be available when placement persistence ships for apps without package identity.
 The existing overload that takes publisher and product arguments does not initialize the
 process-wide context WinUI needs.

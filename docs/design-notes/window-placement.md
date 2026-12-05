@@ -60,10 +60,18 @@ w.Activate();
 A placement id can contain at most `MAX_PATH` (260) UTF-16 code units. If you set a longer id,
 WinUI returns `E_INVALIDARG` and leaves the previous id unchanged. WinUI does not truncate ids.
 
-The first `Window.Activate` opts the window into automatic placement and attempts to restore its saved
-placement. Later `Activate` calls don't restore it again. WinUI doesn't restore, track, or save placement
-for a window shown only through `AppWindow.Show`. If the app calls `Window.Activate` afterward, that
-first call still runs initial placement even though the window is already visible.
+WinUI applies the saved placement when the app calls `Window.Activate` on a window that hasn't been
+shown or activated yet. WinUI doesn't move a window that's already visible. `AppWindow.Show` shows and
+activates the window, so if the app calls it first, the later `Window.Activate` doesn't restore. Later
+`Activate` calls never restore.
+
+Saving doesn't depend on restore. The first `Window.Activate` opts the window into saving, even when
+WinUI didn't restore during that call. WinUI doesn't track or save placement for a window shown only
+through `AppWindow.Show`.
+
+Implementation: WinUI restores only if `m_bInitialWindowActivation` is still set and
+`IsWindowVisible(m_hwnd)` is false. WinUI clears `m_bInitialWindowActivation` on the first
+`WM_ACTIVATE` that arrives while the window isn't minimized.
 
 After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placement.
 
