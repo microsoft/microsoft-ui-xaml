@@ -12,6 +12,7 @@ using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Ingestion;
+using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Processing;
 using WinUIProfiler.Engine.Target;
 
@@ -82,6 +83,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
     // What SetCpuSampling gave, stored when the file is closed.
     private CpuSamplingResult? cpuSampling;
     private long droppedSamples;
+    private ProcessInstanceKey? metricProcess;
+    private long metricSampleId;
+    private long lastMetricQpc = -1;
     private readonly int processId;
     private readonly SessionStart source;
     private readonly long emptyFileBytes;
@@ -377,6 +381,28 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
 
     internal void MarkHardFaultCaptureEnabled() => queue.Add(new(0, null, null, HardFaultCaptureEnabled: true));
 
+    // The four-per-second process readings share the bounded writer queue. Unlike kernel stack sampling,
+    // they wait for space rather than silently losing readings when the event writer is behind.
+    internal void PostMetric(MetricReading reading)
+    {
+        var values = MetricHistory.ValidateReading(reading);
+        if (reading.Process.ProcessId != processId ||
+            reading.Process.CreationTimeFileTime != source.ProcessCreatedUtc?.ToFileTimeUtc())
+            throw new InvalidDataException("The metric reading belongs to a different process instance.");
+        if (source.EtlPath is not null || source.QpcFrequency is null or <= 0 or > long.MaxValue / MetricHistory.WindowSeconds ||
+            source.StartQpc is not { } start || reading.TimestampQpc < start)
+            throw new InvalidDataException("The metric reading does not belong to the recording's live QPC clock.");
+        if (failure is not null || Volatile.Read(ref closed) != 0) return;
+        try
+        {
+            queue.Add(new(0, null, null, Metric: reading with { Values = Array.AsReadOnly(values) }));
+        }
+        catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException)
+        {
+            // Closed meanwhile.
+        }
+    }
+
     private sealed record CpuSamplingResult(CpuSamplingSummary? Summary, string? Note);
 
     internal async Task SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token = default)
@@ -421,7 +447,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
     }
 
     private readonly record struct QueueItem(long Sequence, ProfilerEvent? Event, CompletedSample? Sample,
-        SnapshotWrite? Snapshot = null, bool HardFaultCaptureEnabled = false);
+        SnapshotWrite? Snapshot = null, bool HardFaultCaptureEnabled = false, MetricReading? Metric = null);
 
     // For a recorded trace: when the process was created and by which process, from the kernel's process start event.
     // Stored with the next batch of events, or when the file is closed; a later call replaces it. The process's name is
@@ -438,6 +464,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         var batch = new List<(long Sequence, ProfilerEvent Event)>(BatchSize);
         var samples = new List<CompletedSample>();
         var snapshots = new List<SnapshotWrite>();
+        var metrics = new List<MetricReading>();
         try
         {
             while (queue.TryTake(out var first, Timeout.Infinite))
@@ -445,7 +472,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 Add(first);
                 RestoreAutomaticCheckpointsIfNeeded();
                 var started = Stopwatch.GetTimestamp();
-                while (batch.Count + samples.Count + snapshots.Count < BatchSize)
+                while (batch.Count + samples.Count + snapshots.Count + metrics.Count < BatchSize)
                 {
                     var remaining = BatchInterval - Stopwatch.GetElapsedTime(started);
                     if (remaining <= TimeSpan.Zero || !queue.TryTake(out var next, remaining))
@@ -466,6 +493,11 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 {
                     WriteSamples(samples);
                     samples.Clear();
+                }
+                if (metrics.Count > 0)
+                {
+                    WriteMetrics(metrics);
+                    metrics.Clear();
                 }
                 foreach (var snapshot in snapshots) WriteSnapshot(snapshot);
                 snapshots.Clear();
@@ -496,6 +528,10 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
             else if (item.Sample is { } sample)
             {
                 samples.Add(sample);
+            }
+            else if (item.Metric is { } metric)
+            {
+                metrics.Add(metric);
             }
             else
             {
@@ -589,6 +625,74 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
             throw;
         }
 
+        Interlocked.Exchange(ref fileBytes, DatabaseBytes());
+    }
+
+    private void WriteMetrics(List<MetricReading> readings)
+    {
+        var encoded = new List<(MetricReading Reading, string Payload, long Bytes)>();
+        var overhead = 2 * pageSize;
+        long incomingBytes = overhead;
+        var available = LimitBytes * TrimAt - emptyFileBytes - Interlocked.Read(ref emptyCpuBytes);
+        foreach (var reading in readings)
+        {
+            if (metricProcess is { } process && process != reading.Process || reading.TimestampQpc < lastMetricQpc)
+                throw new InvalidDataException("Metric readings changed process identity or QPC order.");
+            metricProcess = reading.Process;
+            lastMetricQpc = reading.TimestampQpc;
+            var text = JsonSerializer.Serialize(reading.Values);
+            var bytes = Encoding.UTF8.GetByteCount(text) + RowOverheadBytes;
+            if (bytes + overhead > available)
+                throw new IOException("A metric reading exceeds the session file's size limit.");
+            if (incomingBytes + bytes > available)
+            {
+                WriteMetricBatch(encoded);
+                encoded.Clear();
+                incomingBytes = overhead;
+            }
+            encoded.Add((reading, text, bytes));
+            incomingBytes += bytes;
+        }
+        if (encoded.Count > 0) WriteMetricBatch(encoded);
+    }
+
+    private void WriteMetricBatch(List<(MetricReading Reading, string Payload, long Bytes)> readings)
+    {
+        // Do not evict newer data to make room for queued readings already outside committed retention.
+        var boundary = Interlocked.Read(ref completeFromQpc);
+        var incomingBytes = readings.Sum(item => item.Reading.TimestampQpc >= boundary ? item.Bytes : 0);
+        if (incomingBytes > 0) TrimIfNeeded(incomingBytes + 2 * pageSize);
+        using var transaction = connection.BeginTransaction();
+        var first = readings[0].Reading;
+        Sql.Execute(connection, """
+            INSERT OR IGNORE INTO ProcessMetricInfo
+                (Id, ProcessId, CreationTimeFileTime, InstanceId, QpcFrequency, FirstQpc, TotalSamples, PercentUnit, MemoryUnit)
+            VALUES (1, $pid, $created, $instance, $frequency, $first, 0, 'Percent', 'MiB')
+            """, transaction, ("$pid", first.Process.ProcessId), ("$created", first.Process.CreationTimeFileTime),
+            ("$instance", first.Process.InstanceId.ToString("D")), ("$frequency", source.QpcFrequency), ("$first", first.TimestampQpc));
+        using var insert = Sql.Prepare(connection,
+            "INSERT INTO ProcessMetricReadings (SampleId, Qpc, Payload) VALUES ($id, $qpc, $payload)",
+            ("$id", SqliteType.Integer), ("$qpc", SqliteType.Integer), ("$payload", SqliteType.Text));
+        insert.Transaction = transaction;
+        var trimmed = false;
+        foreach (var (reading, text, _) in readings)
+        {
+            metricSampleId++;
+            // Events may have advanced retention while these readings were queued.
+            if (reading.TimestampQpc < Interlocked.Read(ref completeFromQpc))
+            {
+                trimmed = true;
+                continue;
+            }
+            insert.Parameters["$id"].Value = metricSampleId;
+            insert.Parameters["$qpc"].Value = reading.TimestampQpc;
+            insert.Parameters["$payload"].Value = text;
+            insert.ExecuteNonQuery();
+        }
+        Sql.Execute(connection, """
+            UPDATE ProcessMetricInfo SET TotalSamples = TotalSamples + $count, Trimmed = MAX(Trimmed, $trimmed)
+            """, transaction, ("$count", readings.Count), ("$trimmed", trimmed));
+        transaction.Commit();
         Interlocked.Exchange(ref fileBytes, DatabaseBytes());
     }
 
@@ -842,7 +946,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
 
     // Deletes the oldest data until what's stored plus the incoming batch fits under the trim point: the oldest events, with
     // the CPU samples from before the first event left, or else the oldest CPU samples, when they're older than every event
-    // or no event can be deleted. Whole tree captures also participate by their end QPC. The call stacks and code
+    // or no event can be deleted. Process readings participate by acquisition QPC and whole tree captures by end QPC. The call stacks and code
     // addresses no sample has any more go with them.
     private bool TrimIfNeeded(long incomingBytes, SqliteTransaction? transaction = null, SqliteTransaction? cpuTransaction = null)
     {
@@ -854,12 +958,20 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
             long? firstEvent = oldest != 0 && newest > oldest
                 ? Sql.Scalar(connection, "SELECT Qpc FROM Events ORDER BY Seq LIMIT 1", transaction) : null;
             var firstSample = cpu?.FirstQpc(cpuTransaction);
+            var metricTimes = Sql.Longs(connection,
+                "SELECT Qpc FROM ProcessMetricReadings ORDER BY Qpc LIMIT 1", transaction);
+            long? firstMetric = metricTimes.Count == 0 ? null : metricTimes[0];
             var snapshotTimes = Sql.Longs(connection, "SELECT EndQpc FROM TreeSnapshots ORDER BY EndQpc, CaptureId LIMIT 1", transaction);
             long? firstSnapshot = snapshotTimes.Count == 0 ? null : snapshotTimes[0];
             if (firstSnapshot is not null && (firstEvent is null || firstSnapshot <= firstEvent) &&
-                (firstSample is null || firstSnapshot <= firstSample))
+                (firstSample is null || firstSnapshot <= firstSample) && (firstMetric is null || firstSnapshot <= firstMetric))
             {
                 TrimSnapshot(transaction);
+            }
+            else if (firstMetric is not null && (firstEvent is null || firstMetric < firstEvent) &&
+                (firstSample is null || firstMetric <= firstSample))
+            {
+                TrimMetrics(firstEvent, transaction);
             }
             else if (firstEvent is { } eventQpc && (firstSample is null || eventQpc <= firstSample))
             {
@@ -889,6 +1001,22 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
             (SELECT CaptureId FROM TreeSnapshots ORDER BY EndQpc, CaptureId LIMIT 1)
         """, transaction);
 
+    private void TrimMetrics(long? firstEvent, SqliteTransaction? transaction)
+    {
+        var current = transaction ?? connection.BeginTransaction();
+        using var owned = transaction is null ? current : null;
+        var deleted = Sql.Execute(connection, """
+            DELETE FROM ProcessMetricReadings WHERE SampleId IN (
+                SELECT SampleId FROM ProcessMetricReadings WHERE $event IS NULL OR Qpc < $event
+                ORDER BY SampleId LIMIT MAX(1, (SELECT COUNT(*) FROM ProcessMetricReadings) / $fraction))
+            """, current, ("$event", firstEvent), ("$fraction", TrimFraction));
+        if (deleted > 0)
+        {
+            Sql.Execute(connection, "UPDATE ProcessMetricInfo SET Trimmed = 1", current);
+        }
+        owned?.Commit();
+    }
+
     // Deletes the oldest events, with the CPU samples from before the first event left.
     private void TrimEvents(long oldest, long newest, SqliteTransaction? transaction, SqliteTransaction? cpuTransaction)
     {
@@ -908,6 +1036,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                     AND TypeId IN (SELECT TypeId FROM EventTypes WHERE Launcher = 0) ORDER BY Seq LIMIT 1),
                 (SELECT Qpc FROM Events WHERE Seq = $cutoff))
             """, current, ("$cutoff", cutoff));
+        if (Sql.Execute(connection, "DELETE FROM ProcessMetricReadings WHERE Qpc < $qpc", current, ("$qpc", qpc)) > 0)
+            Sql.Execute(connection, "UPDATE ProcessMetricInfo SET Trimmed = 1", current);
         Sql.Execute(connection, "UPDATE SessionInfo SET CompleteFromSeq = $cutoff, CompleteFromQpc = $qpc", current,
             ("$cutoff", cutoff), ("$qpc", qpc));
         owned?.Commit();

@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     private static readonly TimeSpan TraceScanDelay = TimeSpan.FromMilliseconds(400);
     private readonly LiveSessionViewModel model = new();
     private readonly SessionSource session = new();
+    private readonly MetricHistoryViewModel metricViewer = new();
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
     private MetricHistory? renderedHistory;
     private long renderedSamples = -1;
@@ -76,6 +77,7 @@ public sealed partial class MainWindow : Window
         LaunchPanel.Source = session;
         CpuPanel.Source = session;
         session.Opened += Session_Opened;
+        metricViewer.Changed += (_, _) => ShowMetricCharts();
         if (UsageTelemetry.TakeNotice() is { } notice)
         {
             TelemetryNotice.Message = notice;
@@ -519,13 +521,12 @@ public sealed partial class MainWindow : Window
 
             // A trace's session file grows while it is read, so the tabs follow it as they follow a connection's.
             session.ShowRecording(recording?.Path, model.State is "Connected" or "TraceReading" or "TraceStopping");
-            TraceMetricsNote.Visibility = model.TracePath is null ? Visibility.Collapsed : Visibility.Visible;
+            TraceMetricsNote.Visibility = model.TracePath is null || metricViewer.IsSaved ? Visibility.Collapsed : Visibility.Visible;
             var history = model.History;
             var samples = history?.TotalSamples ?? 0;
-            if (!ReferenceEquals(history, renderedHistory) || samples != renderedSamples)
+            if (!metricViewer.IsSaved && (!ReferenceEquals(history, renderedHistory) || samples != renderedSamples))
             {
-                UtilizationChart.ShowSeries(history, true, Stopwatch.Frequency);
-                MemoryChart.ShowSeries(history, false, Stopwatch.Frequency);
+                metricViewer.ShowLive(history, Stopwatch.Frequency);
                 renderedHistory = history;
                 renderedSamples = samples;
             }
@@ -734,6 +735,7 @@ PrivateRuntime);
             _ = EndFileUsage();
             recordingUsage = UsageSession.Start("online", () => TelemetryTarget.ForTarget(options.Kind, options.Target));
             session.BeginRecording();
+            ResetMetricCharts();
             await model.ConnectAsync(options, progress);
             if (!closing && generation == connectionGeneration && model.Connection?.State == "Connected")
             {
@@ -765,6 +767,7 @@ PrivateRuntime);
             _ = EndFileUsage();
             recordingUsage = UsageSession.Start("offline", () => TelemetryTarget.ForProcessName(process.Name));
             session.BeginRecording();
+            ResetMetricCharts();
             await model.OpenTraceAsync(path, process, SessionsDirectory, LaunchPanel.LoadConfig().Providers);
         }
         catch (Exception error)
@@ -812,7 +815,41 @@ PrivateRuntime);
 
         _ = EndFileUsage();
         fileUsage = UsageSession.Start("offline", () => TelemetryTarget.ForSessionFile(path));
+        _ = metricViewer.OpenAsync(path);
     }
+
+    private void ResetMetricCharts()
+    {
+        renderedHistory = null;
+        renderedSamples = -1;
+        metricViewer.ShowLive(null, Stopwatch.Frequency);
+    }
+
+    private void ShowMetricCharts()
+    {
+        if (closing) return;
+        UtilizationChart.ShowSeries(metricViewer.Data, true);
+        MemoryChart.ShowSeries(metricViewer.Data, false);
+        MetricNavigation.Visibility = metricViewer.IsSaved ? Visibility.Visible : Visibility.Collapsed;
+        PreviousMetrics.IsEnabled = metricViewer.CanPrevious;
+        NextMetrics.IsEnabled = metricViewer.CanNext;
+        LatestMetrics.IsEnabled = !metricViewer.IsLoading;
+        TraceMetricsNote.Visibility = !metricViewer.IsSaved && model.TracePath is not null ? Visibility.Visible : Visibility.Collapsed;
+        MetricReadError.Message = metricViewer.Error ?? "";
+        MetricReadError.IsOpen = metricViewer.Error is not null;
+        MetricHistoryStatus.Text = !metricViewer.IsSaved ? "" : metricViewer.IsLoading ? Text("MetricsLoading") :
+            metricViewer.Error is not null ? "" : metricViewer.Window is not { } window ? Text("MetricsNotRecorded") :
+            window.FirstSampleId is null ? Text("MetricsNoRetainedSamples") :
+            Format(window.Info.Trimmed ? "MetricsRetainedFormat" : "MetricsRecordedFormat",
+                (window.StartQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency,
+                (window.StartQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency + MetricHistory.WindowSeconds,
+                window.Series[0].Points.Count, window.Info.TotalSamples,
+                (window.Info.FirstRetainedQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency);
+    }
+
+    private async void PreviousMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.PreviousAsync();
+    private async void NextMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.NextAsync();
+    private async void LatestMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.LatestAsync();
 
     // Ends the usage session of the connection or trace reading once the model is idle again, or when the window closes.
     private Task EndRecordingUsage(bool force)

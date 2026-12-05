@@ -25,7 +25,7 @@ missed slots without overlapping captures. Metric polling and UI updates are
 independent. Connection-state, heartbeat and
 new-sample notifications schedule coalesced updates on the UI dispatcher; there
 is no periodic UI refresh timer. State-only notifications do not redraw unchanged
-metric histories. Each series retains at most 481 points and two minutes.
+metric histories. Each live series retains at most 481 points and two minutes.
 Charts start at the left and fill toward the right, then scroll over the latest
 two minutes. Time labels show seconds since the first acquisition. The combined
 CPU/GPU axis is `min(100, 10 * highest available utilization in the visible data)`;
@@ -34,6 +34,29 @@ scale. Disconnect freezes the final history and does not terminate the
 target. Reconnecting starts a new metric scope. Closing the profiler cancels
 connection work, joins polling and disconnects the TAP without killing the target.
 Unavailable and warm-up measurements remain labelled gaps, never invented zeros.
+
+When a live session has a recording, every acquired five-metric reading is queued
+to that process's existing session writer, independently of the display ring.
+The event database retains raw acquisition QPCs, the recorded QPC frequency,
+PID/creation time/instance identity, percent and MiB units, sources, zero values
+and explicit unavailable reasons. These readings share the session's existing
+size limit; oldest readings can be trimmed with the other recorded data.
+There is no decimation. Metric polling is joined before the recording closes.
+
+Opening a saved recording shows its latest retained **Process metrics** charts.
+**Earlier**, **Later** and **Latest** navigate retained windows. Each read and
+chart is bounded to two minutes and 481 acquisitions; keyset paging also exposes
+earlier readings when more than 481 share a time window. Labels remain seconds
+since the original first acquisition, and the panel identifies budget trimming.
+Older recordings and imported ETL traces explicitly report metrics **not recorded**,
+not invented zeros. Changing recordings or starting another target clears the
+previous charts, including pending saved-file reads.
+
+The focused writer-to-reader and shared chart-presentation regressions run with:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --metric-tests
+```
 
 The chart visuals, legends and searchable target-selection dialog are declared
 in XAML. Executable and trace file browsing use
@@ -837,10 +860,14 @@ unsigned JSON numbers too. When querying a handle, use JSON's `->` operator
 to retain its exact JSON text; `json_extract`/`->>` can round integers above
 SQLite's signed 64-bit range.
 
-A recording has a shared 500 MB limit across its event and CPU databases. Before a batch would
+A recording has a shared 500 MB limit across its event and CPU databases, including live process
+readings in `ProcessMetricInfo` and `ProcessMetricReadings` in the event database. Before a batch would
 take it past the limit, the oldest data is deleted: the oldest events, with the
 CPU samples from before the first event left, or else, when samples are older
-than every event, the oldest samples. The call stacks and code addresses no
+than every event, the oldest samples. Process readings participate by acquisition
+QPC; event trimming also removes readings before the committed event boundary.
+`ProcessMetricInfo.Trimmed` records metric loss without changing event-only coverage.
+The call stacks and code addresses no
 sample has any more go with them. `SessionInfo.CompleteFromSeq` records the
 first event still stored, the connection panel says from when the file is
 complete, and `CpuSampling.Note` says when samples were deleted. Closed

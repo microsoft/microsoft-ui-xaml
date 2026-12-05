@@ -1,0 +1,289 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using Microsoft.Data.Sqlite;
+using WinUIProfiler.App.ViewModels;
+using WinUIProfiler.Contracts;
+using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Metrics;
+using WinUIProfiler.Engine.Storage;
+
+internal static class MetricHistoryTests
+{
+    private const long Frequency = 1000, StartQpc = 10_000;
+    private static readonly DateTime Created = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static ProcessInstanceKey Process(uint pid = 42) => new(pid, Created.ToFileTimeUtc(), Guid.NewGuid());
+    private static SessionStart Start(ProcessInstanceKey process) =>
+        new((int)process.ProcessId, "MetricTests", process.CreationTimeFileTime is { } created ? DateTime.FromFileTimeUtc(created) : null,
+            Frequency, StartQpc, SessionCoverage.Connection);
+
+    internal static async Task RunAsync()
+    {
+        var directory = Path.GetFullPath($".metric-history-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var process = Process();
+            var path = Path.Combine(directory, "history.sqlite");
+            var readings = Enumerable.Range(0, 1201).Select(index =>
+                Reading(process, StartQpc + index * 250L + (index >= 10 ? 2000 : 0), index)).ToArray();
+            var live = new MetricHistory(process, Frequency);
+            using (var writer = SessionWriter.Create(path, Start(process)))
+            {
+                foreach (var reading in readings)
+                {
+                    live.Add(reading);
+                    writer.PostMetric(reading);
+                }
+                Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == readings.Length);
+                Check(SessionFile.ReadMetricWindow(path)!.HasPrevious, "Earlier readings are already readable while recording.");
+                writer.Close("Test complete");
+                Check(writer.Failure is null, "Metric recording completes without an error.");
+            }
+            Check(live.TotalSamples == readings.Length && live.FirstTimestampQpc == StartQpc &&
+                live.Snapshot().All(series => series.Points.Count <= MetricHistory.MaximumPoints &&
+                    series.Points[0].TimestampQpc > StartQpc), "Only the live ring expires, not the recording.");
+            RoundTrip(path, process, readings);
+            await PresentationAsync(path, directory);
+            DuplicateTimes(Path.Combine(directory, "duplicate.sqlite"), process);
+            IdentitiesAndGroups(Path.Combine(directory, "group"));
+            Budget(Path.Combine(directory, "budget.sqlite"), process);
+            MixedRetention(Path.Combine(directory, "mixed.sqlite"), process);
+            FailedBatch(Path.Combine(directory, "failed.sqlite"), process);
+            Console.WriteLine("Passed: persisted five-series metrics, bounded navigable windows, gaps/zeros/units/identity, old recordings, retention, atomic failures and stale-target presentation.");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static MetricReading Reading(ProcessInstanceKey process, long qpc, int index = 1)
+    {
+        var gap = index == 2;
+        var values = Enum.GetValues<ProcessMetric>().Select(metric =>
+            new MetricValue(metric, gap ? null : index == 0 ? 0 : metric <= ProcessMetric.Gpu ? 2.5 : 64.5 + (int)metric,
+                $"source \"{metric}\" \u03bc", gap ? "Warm-up / counter unavailable" : null)).ToArray();
+        return new(process, qpc, values);
+    }
+
+    private static void RoundTrip(string path, ProcessInstanceKey process, IReadOnlyList<MetricReading> expected)
+    {
+        var window = SessionFile.ReadMetricWindow(path)!;
+        Check(window.Info.Process == process && window.Info.QpcFrequency == Frequency &&
+            window.Info.FirstTimestampQpc == StartQpc && window.Info.TotalSamples == expected.Count &&
+            !window.Info.Trimmed && window.Info.PercentUnit == "Percent" && window.Info.MemoryUnit == "MiB",
+            "Reopening preserves the full process identity, acquisition origin, recorded clock and graph units.");
+        while (window.HasPrevious)
+            window = SessionFile.ReadMetricWindow(path, beforeSampleId: window.FirstSampleId)!;
+
+        var actual = new List<MetricReading>();
+        do
+        {
+            Check(window.Series.Count == 5 && window.Series.All(series => series.Points.Count <= MetricHistory.MaximumPoints),
+                "Every saved window is bounded by 481 acquisitions for all five metrics.");
+            var presentation = MetricChartData.FromWindow(window);
+            Check(presentation.ForChart(true).Count == 2 && presentation.ForChart(false).Count == 3 &&
+                presentation.Layout(true).Maximum == 25 && presentation.Layout(false).Maximum == 128,
+                "Saved charts use the same percent/MiB split and visible-data scales as live charts.");
+            var times = window.Series[0].Points.Select(point => point.TimestampQpc).ToArray();
+            Check(times.Length > 0 && times[^1] - times[0] <= Frequency * MetricHistory.WindowSeconds &&
+                presentation.Layout(true).GetX(times[0], 1) is >= 0 and <= 1 &&
+                presentation.Layout(true).GetX(times[^1], 1) is >= 0 and <= 1,
+                "Saved chart points occupy a bounded two-minute QPC window.");
+            for (var index = 0; index < times.Length; index++)
+                actual.Add(new(process, times[index], window.Series.Select(series =>
+                {
+                    var point = series.Points[index];
+                    return new MetricValue(series.Metric, point.Value, point.Source, point.UnavailableReason);
+                }).ToArray()));
+            if (!window.HasNext) break;
+            window = SessionFile.ReadMetricWindow(path, afterSampleId: window.LastSampleId)!;
+        } while (true);
+        Check(actual.Count == expected.Count && actual.Zip(expected).All(pair =>
+            pair.First.Process == pair.Second.Process && pair.First.TimestampQpc == pair.Second.TimestampQpc &&
+            pair.First.Values.SequenceEqual(pair.Second.Values)), "All retained acquisitions round-trip with no decimation or boundary loss.");
+        var cpu = actual.Take(11).Select(reading => new MetricPoint(reading.TimestampQpc,
+            reading.Values[0].Value, reading.Values[0].Source, reading.Values[0].UnavailableReason)).ToArray();
+        Check(cpu[0].Value == 0 && cpu[2].Value is null && cpu[2].UnavailableReason == "Warm-up / counter unavailable" &&
+            !MetricChartData.StartsSegment(cpu[1], cpu[0], Frequency) &&
+            MetricChartData.StartsSegment(cpu[3], cpu[2], Frequency) &&
+            MetricChartData.StartsSegment(cpu[10], cpu[9], Frequency),
+            "The actual chart segment rule keeps zero values, explicit missing gaps and skipped-acquisition gaps.");
+    }
+
+    private static async Task PresentationAsync(string path, string directory)
+    {
+        var viewer = new MetricHistoryViewModel();
+        await viewer.OpenAsync(path);
+        Check(viewer.IsSaved && viewer.Data is not null && viewer.CanPrevious && !viewer.CanNext, "Opening a recording shows its latest retained chart.");
+        await viewer.PreviousAsync();
+        var previousId = viewer.Window!.FirstSampleId;
+        Check(viewer.CanNext && viewer.Data!.WindowStartQpc == viewer.Window.StartQpc, "Earlier navigation uses the saved page's QPC origin.");
+        await viewer.NextAsync();
+        Check(viewer.Window!.FirstSampleId > previousId, "Later navigation returns to retained later readings.");
+        await viewer.LatestAsync();
+        Check(!viewer.CanNext, "Latest navigation reaches the end.");
+
+        var oldPath = Path.Combine(directory, "older.sqlite");
+        using (var writer = SessionWriter.Create(oldPath, Start(Process()))) writer.Close("No metrics");
+        var oldRead = viewer.OpenAsync(oldPath);
+        Check(viewer.Data is null, "Changing files immediately clears the previous target's charts.");
+        await oldRead;
+        Check(viewer.Window is null && viewer.Data is null && viewer.Error is null, "A session without acquisitions reports not recorded, never zero metrics.");
+        using (var connection = SessionFile.Open(oldPath, mode: SqliteOpenMode.ReadWrite))
+        {
+            Sql.Execute(connection, "DROP TABLE ProcessMetricReadings; DROP TABLE ProcessMetricInfo; PRAGMA user_version = 1;");
+        }
+        await viewer.OpenAsync(oldPath);
+        Check(viewer.Window is null && viewer.Data is null && viewer.Error is null, "Older version-1 files without metric tables remain readable as not recorded.");
+        await viewer.OpenAsync(Path.Combine(directory, "missing.sqlite"));
+        Check(viewer.Error is not null && viewer.Data is null, "A read failure is surfaced instead of leaving stale chart data.");
+
+        var next = Process(43);
+        var history = new MetricHistory(next, Frequency);
+        history.Add(Reading(next, StartQpc, 0));
+        using (var connection = SessionFile.Open(path, mode: SqliteOpenMode.ReadWrite))
+        using (var held = connection.BeginTransaction(deferred: false))
+        {
+            // Closed recordings use DELETE journaling: this write lock delays the real saved-file reader.
+            Sql.Execute(connection, "UPDATE ProcessMetricInfo SET TotalSamples = TotalSamples", held);
+            var pending = viewer.OpenAsync(path);
+            viewer.ShowLive(history, Frequency);
+            held.Commit();
+            await pending;
+        }
+        Check(!viewer.IsSaved && viewer.Error is null && !viewer.IsLoading &&
+            viewer.Data!.Series[0].Points.Single().Value == 0 && viewer.Data.TotalSamples == 1,
+            "A previous saved read cannot overwrite a new live target after completing.");
+        viewer.ShowLive(null, Frequency);
+        Check(viewer.Data is null && viewer.Window is null && !viewer.CanPrevious && !viewer.CanNext, "Starting another target clears metric presentation and navigation.");
+    }
+
+    private static void DuplicateTimes(string path, ProcessInstanceKey process)
+    {
+        using (var writer = SessionWriter.Create(path, Start(process)))
+        {
+            for (var index = 0; index < 600; index++) writer.PostMetric(Reading(process, StartQpc, index));
+            writer.Close("Duplicate QPCs");
+            Check(writer.Failure is null, "Equal-QPC acquisitions are valid.");
+        }
+        var latest = SessionFile.ReadMetricWindow(path)!;
+        Check(latest.Series[0].Points.Count == MetricHistory.MaximumPoints && latest.HasPrevious, "Burst acquisitions are bounded without discarding earlier equal-QPC readings.");
+        var earlier = SessionFile.ReadMetricWindow(path, beforeSampleId: latest.FirstSampleId)!;
+        Check(earlier.FirstSampleId == 1 && earlier.Series[0].Points.Count + latest.Series[0].Points.Count == 600,
+            "Keyset paging exposes every equal-QPC reading exactly once.");
+    }
+
+    private static void IdentitiesAndGroups(string directory)
+    {
+        var first = Process();
+        var second = new ProcessInstanceKey(43, null, Guid.NewGuid());
+        using var group = new ProcessRecordingGroup([Start(first), Start(second)], (int)first.ProcessId, null, directory);
+        group.PostMetric(Reading(first, StartQpc));
+        group.PostMetric(Reading(second, StartQpc));
+        group.PostMetric(Reading(Process(99), StartQpc));
+        Throws<InvalidDataException>(() => group.PostMetric(Reading(
+            new(first.ProcessId, first.CreationTimeFileTime + 1, first.InstanceId), StartQpc)));
+        var paths = group.RecordingPaths;
+        group.Close("Test complete");
+        Check(paths.Count == 2 && SessionFile.ReadMetricWindow(paths[0])!.Info.Process == first &&
+            SessionFile.ReadMetricWindow(paths[1])!.Info.Process == second &&
+            paths.All(path => SessionFile.ReadMetricWindow(path)!.Info.TotalSamples == 1),
+            "Recording groups route metrics by target identity; unknown creation remains unknown and reused PIDs are rejected.");
+
+        var badPath = Path.Combine(directory, "changed-instance.sqlite");
+        using (var writer = SessionWriter.Create(badPath, Start(first)))
+        {
+            writer.PostMetric(Reading(first, StartQpc));
+            Wait(() => SessionFile.ReadMetricWindow(badPath)?.Info.TotalSamples == 1);
+            writer.PostMetric(Reading(new(first.ProcessId, first.CreationTimeFileTime, Guid.NewGuid()), StartQpc + 250));
+            writer.Close("Changed identity");
+            Check(writer.Failure is InvalidDataException && SessionFile.ReadMetricWindow(badPath)!.Info.Process == first,
+                "A changed instance GUID cannot contaminate an existing metric scope.");
+        }
+        var memory = ProcessMetricSession.ToValue(ProcessMetric.WorkingSet,
+            new(ValueKind.Integer, ValueUnit.Bytes, 1024 * 1024, null, null, null, DataQuality.Complete), "NT memory");
+        Check(memory.Value == 1, "The persisted metric path uses the existing bytes-to-MiB conversion.");
+    }
+
+    private static void Budget(string path, ProcessInstanceKey process)
+    {
+        using var writer = SessionWriter.Create(path, Start(process), 1024 * 1024);
+        for (var index = 0; index < 5000; index++) writer.PostMetric(Reading(process, StartQpc + index * 250L));
+        writer.Close("Budget test");
+        var window = SessionFile.ReadMetricWindow(path)!;
+        Check(writer.Failure is null && writer.Status.FileBytes <= writer.LimitBytes && new FileInfo(path).Length <= writer.LimitBytes &&
+            window.Info.TotalSamples == 5000 && window.Info.Trimmed && window.Info.FirstRetainedQpc > StartQpc &&
+            window.Series.All(series => series.Points[^1].TimestampQpc == StartQpc + 4999 * 250L),
+            "Metric-only sessions trim oldest readings under the existing budget, preserving the latest readings and original origin.");
+        var previous = SessionFile.ReadMetricWindow(path, beforeSampleId: window.FirstSampleId);
+        Check(previous is not null && previous.HasNext && previous.Series[0].Points.Count <= MetricHistory.MaximumPoints,
+            "Earlier retained data stays navigable after budget trimming.");
+    }
+
+    private static void MixedRetention(string path, ProcessInstanceKey process)
+    {
+        using var writer = SessionWriter.Create(path, Start(process), 1024 * 1024);
+        for (var index = 0; index < 1000; index++) writer.PostMetric(Reading(process, StartQpc + index * 250L));
+        Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == 1000);
+        var padding = new string('x', 1500);
+        for (var batch = 0; batch < 4; batch++)
+        {
+            for (var index = batch * 200 + 1; index <= (batch + 1) * 200; index++)
+                writer.Process(index, new(StartQpc + 250_000 + index * 250L, 0, (int)process.ProcessId, 1,
+                    XamlProvider.Xaml, true, "MetricRetention", 0, [new("Padding", padding)]));
+            Wait(() =>
+            {
+                using var connection = SessionFile.Open(path);
+                return Sql.Scalar(connection, "SELECT MAX(Seq) FROM Events") == (batch + 1) * 200 || writer.Failure is not null;
+            });
+        }
+        var retainedEvents = writer.Status.StoredEvents;
+        for (var index = 0; index < 400; index++) writer.PostMetric(Reading(process, StartQpc + 250_000));
+        Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == 1400);
+        Check(writer.Status.StoredEvents == retainedEvents,
+            "Queued metrics older than the committed boundary do not evict newer events to reserve unused space.");
+        writer.Close("Mixed budget");
+        using var connection = SessionFile.Open(path);
+        var cutoff = Sql.Scalar(connection, "SELECT CompleteFromQpc FROM SessionInfo");
+        Check(writer.Failure is null && writer.Status.FileBytes <= writer.LimitBytes && cutoff > StartQpc &&
+            Sql.Scalar(connection, "SELECT COUNT(*) FROM ProcessMetricReadings WHERE Qpc < $cutoff", null, ("$cutoff", cutoff)) == 0 &&
+            SessionFile.ReadMetricWindow(path)!.Info.Trimmed, "Event and metric retention share the same budget and committed event coverage boundary.");
+    }
+
+    private static void FailedBatch(string path, ProcessInstanceKey process)
+    {
+        using var writer = SessionWriter.Create(path, Start(process));
+        var mutable = Reading(process, StartQpc);
+        writer.PostMetric(mutable);
+        ((MetricValue[])mutable.Values)[0] = new(ProcessMetric.Cpu, 99, "Changed after enqueue", null);
+        Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == 1);
+        Check(SessionFile.ReadMetricWindow(path)!.Series[0].Points[0].Value == 2.5, "Queued readings freeze the caller's values.");
+        using (var connection = SessionFile.Open(path, mode: SqliteOpenMode.ReadWrite))
+            Sql.Execute(connection, """
+                CREATE TRIGGER RejectMetrics BEFORE INSERT ON ProcessMetricReadings BEGIN
+                    SELECT RAISE(ABORT, 'Test metric write failure');
+                END
+                """);
+        writer.PostMetric(Reading(process, StartQpc + 250));
+        writer.PostMetric(Reading(process, StartQpc + 500));
+        writer.Close("Injected failure");
+        var saved = SessionFile.ReadMetricWindow(path)!;
+        Check(writer.Failure is SqliteException && saved.Info.TotalSamples == 1 &&
+            saved.Series.All(series => series.Points.Count == 1), "Failed transactions do not advertise or partially store metric acquisitions.");
+    }
+
+    private static void Wait(Func<bool> condition) =>
+        Check(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)), "The actual writer committed the expected readings.");
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+    private static void Throws<T>(Action action) where T : Exception
+    {
+        try { action(); }
+        catch (T) { return; }
+        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+    }
+}
