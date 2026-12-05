@@ -248,16 +248,6 @@ Returns an independent snapshot of the window's position, size, state, and displ
 AppWindowPlacementDetails GetCurrentPlacement();
 ```
 
-For example, read the window's normal bounds, even when the window is maximized or full screen:
-
-```csharp
-AppWindowPlacementDetails placement = window.AppWindow.GetCurrentPlacement();
-
-// Physical pixels, in screen coordinates.
-RectInt32 normalBounds = placement.NormalRect;
-bool isMaximized = placement.State == AppWindowPlacementState.Maximized;
-```
-
 Call this method on the AppWindow's owning UI thread before the window is destroyed.
 The window can be hidden, including before you first show it or after you hide it.
 
