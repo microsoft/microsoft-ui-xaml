@@ -611,6 +611,17 @@ void AnimationTimingCoverageIntegrationTests::VerifySplineColorKeyFrameWithoutKe
         LOG_OUTPUT(L"Seek to %.2fs while paused", seconds);
         const int64 seekTicks = static_cast<int64>(seconds * c_ticksPerSecond);
         RunOnUIThread([&]() { if (storyboard) { storyboard->Seek(Ticks(seekTicks)); } });
+
+        // The color checks inside a segment also hold for the value before the seek, so first make sure the seek
+        // was applied, then let one more tick apply the animated value.
+        int64 currentTicks = -1;
+        for (int attempt = 0; attempt < c_maxPollTicks && !IsTicksNear(seekTicks, currentTicks); ++attempt)
+        {
+            TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+            RunOnUIThread([&]() { if (storyboard) { currentTicks = storyboard->GetCurrentTime().Duration; } });
+        }
+        VerifyTicksNear(seekTicks, currentTicks);
+        TestServices::WindowHelper->SynchronouslyTickUIThread(1);
     };
     // Black -> red: only the red channel may change. Red -> blue: red and blue move in opposite directions.
     auto isBlackToRed = [](::Windows::UI::Color c) { return c.A == 0xff && c.G == 0 && c.B == 0; };
