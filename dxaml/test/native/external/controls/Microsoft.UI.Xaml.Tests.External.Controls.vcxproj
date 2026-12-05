@@ -231,6 +231,7 @@
     <ClInclude Include="splitview\SplitViewIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewPaneAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="stackpanel\StackPanelIntegrationTests.h" />
+    <ClInclude Include="symbolicon\IconElementCoverageIntegrationTests.h" />
     <ClInclude Include="symbolicon\SymbolIconIntegrationTests.h" />
     <ClInclude Include="textblock\TextBlockIntegrationTests.h" />
     <ClInclude Include="textbox\ContextMenuEventArgsIntegrationTests.h" />
@@ -383,6 +384,7 @@
     <ClCompile Include="splitview\SplitViewCoverageIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewPaneAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="stackpanel\StackPanelIntegrationTests.cpp" />
+    <ClCompile Include="symbolicon\IconElementCoverageIntegrationTests.cpp" />
     <ClCompile Include="symbolicon\SymbolIconIntegrationTests.cpp" />
     <ClCompile Include="textblock\TextBlockIntegrationTests.cpp" />
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />

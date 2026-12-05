@@ -1,0 +1,525 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include "ImageDecodeCoverageIntegrationTests.h"
+#include "../GraphicsCoverageTestHelpers.h"
+#include <XamlTailored.h>
+#include <TestEvent.h>
+#include <TestCleanupWrapper.h>
+#include <FileLoader.h>
+#include <functional>
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
+
+namespace
+{
+    const uint32_t c_red = 0xFFFF0000;
+    const uint32_t c_green = 0xFF00FF00;
+    const uint32_t c_blue = 0xFF0000FF;
+
+    Platform::String^ GetImagePath(const wchar_t* fileName)
+    {
+        return GetPackageFolder() + L"resources\\native\\external\\foundation\\graphics\\image\\" + ref new Platform::String(fileName);
+    }
+
+    // An .ico with one solid 32bpp BMP image (empty AND mask) per { size, color } entry, written in the given order.
+    wsts::IRandomAccessStream^ CreateIcoStream(const std::vector<std::pair<uint32_t, uint32_t>>& images)
+    {
+        std::vector<uint8_t> bytes;
+        const auto put = [&bytes](uint32_t value, int size)
+        {
+            for (int i = 0; i < size; ++i)
+            {
+                bytes.push_back(static_cast<uint8_t>(value >> (8 * i)));
+            }
+        };
+        const auto maskSize = [](uint32_t size) { return (size + 31) / 32 * 4 * size; };
+        put(0, 2);
+        put(1, 2);
+        put(static_cast<uint32_t>(images.size()), 2);
+        uint32_t offset = 6 + 16 * static_cast<uint32_t>(images.size());
+        for (const auto& image : images)
+        {
+            const uint32_t dataSize = 40 + image.first * image.first * 4 + maskSize(image.first);
+            put(image.first, 1); put(image.first, 1); put(0, 2); put(1, 2); put(32, 2); put(dataSize, 4); put(offset, 4);
+            offset += dataSize;
+        }
+        for (const auto& image : images)
+        {
+            put(40, 4); put(image.first, 4); put(2 * image.first, 4); put(1, 2); put(32, 2);
+            bytes.insert(bytes.end(), 24, 0);
+            for (uint32_t i = 0; i < image.first * image.first; ++i)
+            {
+                put(image.second, 4);
+            }
+            bytes.insert(bytes.end(), maskSize(image.first), 0);
+        }
+
+        auto stream = ref new wsts::InMemoryRandomAccessStream();
+        auto writer = ref new wsts::DataWriter(stream);
+        writer->WriteBytes(Platform::ArrayReference<uint8_t>(bytes.data(), static_cast<unsigned int>(bytes.size())));
+        Concurrency::create_task(writer->StoreAsync()).wait();
+        writer->DetachStream();
+        return stream;
+    }
+
+    bool IsGifFrameColor(uint32_t color)
+    {
+        return IsNearColor(color, c_blue) || IsNearColor(color, c_red);
+    }
+
+    // A 100x100 Image showing animated GIFs. XAML objects are created and released on the UI thread.
+    class GifHarness
+    {
+    public:
+        void Create()
+        {
+            RunOnUIThread([&]()
+            {
+                m_image = ref new xaml_controls::Image();
+                m_image->Width = 100;
+                m_image->Height = 100;
+                m_image->Stretch = xaml_media::Stretch::Fill;
+                auto root = ref new xaml_controls::Canvas();
+                root->Children->Append(m_image);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        // The source is set after the Image is in the tree.
+        void Show(const wchar_t* fileName, bool autoPlay)
+        {
+            LOG_OUTPUT(L"> Showing %s with AutoPlay=%d.", fileName, autoPlay);
+            auto state = std::make_shared<ImageLoadState>();
+            RunOnUIThread([&]()
+            {
+                if (m_bitmap)
+                {
+                    m_bitmap->Stop();
+                }
+                m_bitmap = CreateObservedBitmapImage(state);
+                m_bitmap->AutoPlay = autoPlay;
+                m_image->Source = m_bitmap;
+                m_bitmap->UriSource = ref new wf::Uri(GetImagePath(fileName));
+            });
+            WaitForImageOpened(state);
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(m_bitmap->IsAnimatedBitmap);
+                VERIFY_ARE_EQUAL(autoPlay, m_bitmap->IsPlaying);
+            });
+        }
+
+        uint32_t Color()
+        {
+            const uint32_t color = CaptureElement(m_image, 100.0)->At(10, 10);
+            LOG_OUTPUT(L"Frame color %08x", color);
+            return color;
+        }
+
+        bool WaitForColor(const wchar_t* what, const std::function<bool(uint32_t)>& predicate, ULONGLONG timeoutMs)
+        {
+            const ULONGLONG start = GetTickCount64();
+            do
+            {
+                if (predicate(Color()))
+                {
+                    LOG_OUTPUT(L"Saw %s after %llu ms", what, GetTickCount64() - start);
+                    return true;
+                }
+                Sleep(50);
+            } while (GetTickCount64() - start < timeoutMs);
+            LOG_OUTPUT(L"Did not see %s within %llu ms", what, timeoutMs);
+            return false;
+        }
+
+        // Samples over more than one frame delay: a stopped animation keeps showing the same frame.
+        void VerifyStaysColor(uint32_t expected, int samples, DWORD intervalMs)
+        {
+            for (int i = 0; i < samples; ++i)
+            {
+                Sleep(intervalMs);
+                VERIFY_IS_TRUE(IsNearColor(Color(), expected));
+            }
+        }
+
+        void Stop()
+        {
+            LOG_OUTPUT(L"> Stop");
+            RunOnUIThread([&]()
+            {
+                m_bitmap->Stop();
+                VERIFY_IS_FALSE(m_bitmap->IsPlaying);
+            });
+        }
+
+        void Play()
+        {
+            LOG_OUTPUT(L"> Play");
+            RunOnUIThread([&]()
+            {
+                m_bitmap->Play();
+                VERIFY_IS_TRUE(m_bitmap->IsPlaying);
+            });
+        }
+
+        void VerifyIsPlaying(bool expected)
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(expected, m_bitmap->IsPlaying);
+            });
+        }
+
+        void Release()
+        {
+            RunOnUIThread([&]()
+            {
+                if (m_bitmap)
+                {
+                    try
+                    {
+                        m_bitmap->Stop();
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        LOG_OUTPUT(L"Stop failed with 0x%08x", e->HResult);
+                    }
+                }
+                m_bitmap = nullptr;
+                m_image = nullptr;
+            });
+        }
+
+    private:
+        xaml_controls::Image^ m_image = nullptr;
+        xaml_imaging::BitmapImage^ m_bitmap = nullptr;
+    };
+}
+
+bool ImageDecodeCoverageIntegrationTests::ClassSetup()
+{
+    CommonTestSetupHelper::CommonTestClassSetup();
+    return true;
+}
+
+bool ImageDecodeCoverageIntegrationTests::TestSetup()
+{
+    TestServices::WindowHelper->InitializeXaml();
+    return true;
+}
+
+bool ImageDecodeCoverageIntegrationTests::TestCleanup()
+{
+    TestServices::WindowHelper->ShutdownXaml();
+    TestServices::WindowHelper->VerifyTestCleanup();
+    return true;
+}
+
+//------------------------------------------------------------------------
+//
+// MultiSizeIcon.ico holds solid 16x16 green, 32x32 blue and 48x48 red images. For a decode size the closest image
+// is used, where stretching counts twice as much as shrinking (summed over width and height): 21 still uses 16x16
+// (distance 20 vs 22), 22 uses 32x32 (20 vs 24), 37 uses 32x32 (20 vs 22) and 38 uses 48x48 (20 vs 24).
+// MultiSizeIconSmallPng.ico has the same 32x32 and 48x48 images, but a 16x16 PNG that WIC lists and cannot decode
+// next to BMP images, so a 16x16 decode falls back to the image used for the natural size.
+//
+//------------------------------------------------------------------------
+void ImageDecodeCoverageIntegrationTests::VerifyIcoBitmapImageDecodesClosestFrame()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    xaml_controls::Image^ image = nullptr;
+    xaml_controls::Image^ smallImage = nullptr;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        RunOnUIThread([&]()
+        {
+            image = nullptr;
+            smallImage = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        image = ref new xaml_controls::Image();
+        image->Width = 40;
+        image->Height = 40;
+        image->Stretch = xaml_media::Stretch::Fill;
+        smallImage = ref new xaml_controls::Image();
+        smallImage->Width = 16;
+        smallImage->Height = 16;
+        smallImage->Stretch = xaml_media::Stretch::Fill;
+        xaml_controls::Canvas::SetLeft(smallImage, 100);
+
+        auto root = ref new xaml_controls::Canvas();
+        root->Children->Append(image);
+        root->Children->Append(smallImage);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    struct Decoded
+    {
+        uint32_t color;
+        int pixelWidth;
+        int pixelHeight;
+    };
+
+    // Shows the file (or icoStream when set) decoded at the given physical size in the 40x40 Image. Without a decode
+    // size, the source is set before the BitmapImage is in the tree, so it is decoded at its natural size.
+    wsts::IRandomAccessStream^ icoStream = nullptr;
+    auto decode = [&](const wchar_t* fileName, int decodeWidth, int decodeHeight)
+    {
+        LOG_OUTPUT(L"> %s with DecodePixelWidth=%d DecodePixelHeight=%d", fileName, decodeWidth, decodeHeight);
+        const bool naturalSize = (decodeWidth == 0 && decodeHeight == 0);
+        auto state = std::make_shared<ImageLoadState>();
+        xaml_imaging::BitmapImage^ bitmap = nullptr;
+        RunOnUIThread([&]()
+        {
+            image->Source = nullptr;
+            bitmap = CreateObservedBitmapImage(state);
+            bitmap->DecodePixelWidth = decodeWidth;
+            bitmap->DecodePixelHeight = decodeHeight;
+            if (icoStream)
+            {
+                try
+                {
+                    bitmap->SetSource(icoStream->CloneStream());
+                }
+                catch (Platform::Exception^ e)
+                {
+                    LOG_OUTPUT(L"SetSource failed with 0x%08x", e->HResult);
+                    state->failed = true;
+                    state->done->Set();
+                }
+            }
+            else
+            {
+                bitmap->UriSource = ref new wf::Uri(GetImagePath(fileName));
+            }
+            if (!naturalSize)
+            {
+                image->Source = bitmap;
+            }
+        });
+        if (naturalSize)
+        {
+            wh->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                image->Source = bitmap;
+            });
+        }
+        WaitForImageOpened(state);
+        wh->WaitForIdle();
+
+        auto captured = CaptureElementWhen(image, 40.0, 20, 20, &IsOpaque);
+        Decoded result = { captured->At(20, 20), 0, 0 };
+        const uint32_t corner = captured->At(3, 36);
+        LOG_OUTPUT(L"Center %08x, corner %08x", result.color, corner);
+        VERIFY_IS_TRUE(IsNearColor(corner, result.color));
+
+        RunOnUIThread([&]()
+        {
+            result.pixelWidth = bitmap->PixelWidth;
+            result.pixelHeight = bitmap->PixelHeight;
+            image->Source = nullptr;
+            bitmap = nullptr;
+        });
+        LOG_OUTPUT(L"PixelWidth %d, PixelHeight %d", result.pixelWidth, result.pixelHeight);
+        return result;
+    };
+
+    // The natural size decode shows the image whose size BitmapImage reports.
+    const auto colorOfImage = [](const Decoded& decoded)
+    {
+        VERIFY_ARE_EQUAL(decoded.pixelWidth, decoded.pixelHeight);
+        return (decoded.pixelWidth == 16) ? c_green : (decoded.pixelWidth == 32) ? c_blue : (decoded.pixelWidth == 48) ? c_red : 0u;
+    };
+    const Decoded natural = decode(L"MultiSizeIcon.ico", 0, 0);
+    VERIFY_ARE_NOT_EQUAL(0u, colorOfImage(natural));
+    VERIFY_IS_TRUE(IsNearColor(natural.color, colorOfImage(natural)));
+
+    struct DecodeCase
+    {
+        int width;
+        int height;
+        uint32_t color;
+    };
+    const DecodeCase cases[] =
+    {
+        { 16, 0, c_green },
+        { 17, 16, c_green },
+        { 21, 0, c_green },
+        { 22, 0, c_blue },
+        { 24, 0, c_blue },
+        { 32, 0, c_blue },
+        { 37, 0, c_blue },
+        { 38, 0, c_red },
+        { 48, 0, c_red },
+        { 64, 0, c_red },
+    };
+    for (const auto& decodeCase : cases)
+    {
+        const Decoded decoded = decode(L"MultiSizeIcon.ico", decodeCase.width, decodeCase.height);
+        VERIFY_IS_TRUE(IsNearColor(decoded.color, decodeCase.color));
+        // PixelWidth/PixelHeight report the natural size whatever the decode size.
+        VERIFY_ARE_EQUAL(natural.pixelWidth, decoded.pixelWidth);
+        VERIFY_ARE_EQUAL(natural.pixelHeight, decoded.pixelHeight);
+    }
+
+    const Decoded smallPngNatural = decode(L"MultiSizeIconSmallPng.ico", 0, 0);
+    VERIFY_IS_TRUE(IsNearColor(smallPngNatural.color, colorOfImage(smallPngNatural)));
+    const Decoded smallPng16 = decode(L"MultiSizeIconSmallPng.ico", 16, 0);
+    VERIFY_IS_TRUE(IsNearColor(smallPng16.color, smallPngNatural.color));
+    const Decoded smallPng32 = decode(L"MultiSizeIconSmallPng.ico", 32, 0);
+    VERIFY_IS_TRUE(IsNearColor(smallPng32.color, c_blue));
+
+    // 16x16 red and 40x40 green are equally far from 24x24 (2 * 8 vs 16 per side). Frame 0 is only replaced by a
+    // closer image, so it stays. WIC does not list .ico images in file order; frame 0 is the one PixelWidth reports.
+    // 23x23 is closer to 16x16 (28 vs 34) and 25x25 closer to 40x40 (36 vs 30).
+    icoStream = CreateIcoStream({ { 16, c_red }, { 40, c_green } });
+    const Decoded tie = decode(L"16x16 red + 40x40 green .ico", 24, 24);
+    VERIFY_ARE_EQUAL(tie.pixelWidth, tie.pixelHeight);
+    VERIFY_IS_TRUE(tie.pixelWidth == 16 || tie.pixelWidth == 40);
+    VERIFY_IS_TRUE(IsNearColor(tie.color, (tie.pixelWidth == 16) ? c_red : c_green));
+    VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 40x40 green .ico", 23, 23).color, c_red));
+    VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 40x40 green .ico", 25, 25).color, c_green));
+    icoStream = nullptr;
+
+    LOG_OUTPUT(L"> MultiSizeIcon.ico decoded to the render size of a 16x16 Image.");
+    double rasterizationScale = 0;
+    auto state = std::make_shared<ImageLoadState>();
+    RunOnUIThread([&]()
+    {
+        rasterizationScale = smallImage->XamlRoot->RasterizationScale;
+        auto bitmap = CreateObservedBitmapImage(state);
+        smallImage->Source = bitmap;
+        bitmap->UriSource = ref new wf::Uri(GetImagePath(L"MultiSizeIcon.ico"));
+    });
+    WaitForImageOpened(state);
+    wh->WaitForIdle();
+    const uint32_t renderSizeColor = CaptureElementWhen(smallImage, 16.0, 8, 8, &IsOpaque)->At(8, 8);
+    LOG_OUTPUT(L"Rasterization scale %f, color %08x", rasterizationScale, renderSizeColor);
+    if (rasterizationScale == 1.0)
+    {
+        VERIFY_IS_TRUE(IsNearColor(renderSizeColor, c_green));
+    }
+    else
+    {
+        LOG_OUTPUT(L"The render size is not 16x16 physical pixels at this scale; not checking the image used.");
+    }
+}
+
+//------------------------------------------------------------------------
+//
+// 08bS4.gif: two frames (blue, then red), 400 ms each, looping. 08bSAnim3.gif: 14 frames of 100 ms, only the first
+// one red. Stop must always go back to the first frame and keep showing it.
+//
+//------------------------------------------------------------------------
+void ImageDecodeCoverageIntegrationTests::VerifyAnimatedGifStopReturnsToFirstFrame()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    GifHarness gif;
+    bool decodingSuspended = false;
+    auto release = wil::scope_exit([&]()
+    {
+        if (decodingSuspended)
+        {
+            wh->SetSuspendOffThreadDecoding(false);
+        }
+        gif.Release();
+    });
+    gif.Create();
+
+    const auto isRed = [](uint32_t color) { return IsNearColor(color, c_red); };
+    const auto isBlue = [](uint32_t color) { return IsNearColor(color, c_blue); };
+    const auto isOpaqueNotRed = [](uint32_t color) { return (color >> 24) == 0xFF && !IsNearColor(color, c_red); };
+
+    LOG_OUTPUT(L"Case: Stop before the animation ever played.");
+    gif.Show(L"animatedgif\\08bS4.gif", false /*autoPlay*/);
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the first frame", isBlue, 3000));
+    gif.Stop();
+    gif.VerifyStaysColor(c_blue, 3, 400);
+
+    LOG_OUTPUT(L"Case: Stop in the middle of the animation, then Stop again.");
+    gif.Show(L"animatedgif\\08bSAnim3.gif", true /*autoPlay*/);
+    VERIFY_IS_TRUE(gif.WaitForColor(L"a later frame", isOpaqueNotRed, 5000));
+    gif.Stop();
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the first frame", isRed, 5000));
+    gif.VerifyStaysColor(c_red, 3, 300);
+    gif.Stop();
+    gif.VerifyStaysColor(c_red, 2, 300);
+    gif.Play();
+    VERIFY_IS_TRUE(gif.WaitForColor(L"a later frame", isOpaqueNotRed, 5000));
+
+    LOG_OUTPUT(L"Case: Stop while a frame present was held up by suspended decoding.");
+    gif.Show(L"animatedgif\\08bS4.gif", true /*autoPlay*/);
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the second frame", isRed, 3000));
+    // While suspended, the thread presenting the next frame waits with the decoder locked, so the image must not be
+    // touched on the UI thread until decoding resumes. After resuming, that present takes 3 more seconds; Stop waits
+    // for it and then finds the following frame's decode just queued.
+    wh->SetSuspendOffThreadDecoding(true);
+    decodingSuspended = true;
+    Sleep(1000);
+    wh->SetSuspendOffThreadDecoding(false);
+    decodingSuspended = false;
+    gif.Stop();
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the first frame", isBlue, 8000));
+    gif.VerifyStaysColor(c_blue, 3, 500);
+    gif.Play();
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the second frame", isRed, 5000));
+}
+
+//------------------------------------------------------------------------
+//
+// 08bS4.gif alternates blue and red every 400 ms. Right after a new frame shows up, the next one is decoded and
+// waits for its present time; a device lost then must present it rather than leave the image blank.
+//
+//------------------------------------------------------------------------
+void ImageDecodeCoverageIntegrationTests::VerifyAnimatedGifDeviceLostWithPendingFrame()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    GifHarness gif;
+    auto release = wil::scope_exit([&]()
+    {
+        gif.Release();
+    });
+    gif.Create();
+    gif.Show(L"animatedgif\\08bS4.gif", true /*autoPlay*/);
+
+    uint32_t shown = 0;
+    VERIFY_IS_TRUE(gif.WaitForColor(L"a frame", [&shown](uint32_t color) { shown = color; return IsGifFrameColor(color); }, 3000));
+    VERIFY_IS_TRUE(gif.WaitForColor(L"the next frame", [shown](uint32_t color) { return IsGifFrameColor(color) && !IsNearColor(color, shown); }, 3000));
+
+    LOG_OUTPUT(L"> Simulating device lost.");
+    wh->SimulateDeviceLost();
+    wh->WaitForIdle();
+
+    gif.VerifyIsPlaying(true);
+    VERIFY_IS_TRUE(gif.WaitForColor(L"a frame after device lost", IsGifFrameColor, 2000));
+
+    // The image never goes blank while the device recovers. Whether the frames keep alternating afterwards is not
+    // checked: after a device lost, AsyncImageDecoder::CleanupDeviceRelatedResources leaves the decoder suspended and
+    // only a render walk of the image resumes playback, so the animation can stay on one frame for good while
+    // IsPlaying stays true. Once that is fixed, also verify the frames keep alternating (blue, then red).
+    for (int sample = 0; sample < 3; ++sample)
+    {
+        Sleep(300);
+        VERIFY_IS_TRUE(IsGifFrameColor(gif.Color()));
+    }
+    gif.VerifyIsPlaying(true);
+}
+
+} } } } } }
