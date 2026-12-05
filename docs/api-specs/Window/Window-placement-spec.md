@@ -41,7 +41,8 @@ This spec defines window placement persistence. Your app sets one property,
 a read-only way to get a window's current placement from AppWindow. It does not add an
 app-callable way to apply placement.
 
-All APIs in this spec are experimental.
+The AppWindow APIs in this spec ship in `WindowsAppSDKContract` 2.8. `Window.PlacementId`
+ships in `WinUIContract` 12. Until then, preview releases mark these APIs experimental.
 
 ### 1.1. Guiding principles
 
@@ -207,9 +208,8 @@ newWindow.Activate();
 ## 4. API reference
 
 The signatures in this section use MIDL3, an API-definition language, not C# application
-code. See section 3 for C# usage and section 5 for the combined API definitions.
-
-All APIs in this section are experimental.
+code. See section 3 for C# usage and section 5 for the combined API definitions, including
+the contract for each API.
 
 **AppWindow APIs (`Microsoft.UI.Windowing`)**
 
@@ -473,13 +473,13 @@ WinUI shows the window at its current placement.
 
 ## 5. API details
 
-All APIs are experimental. When they are approved as stable, the AppWindow APIs move to
-`WindowsAppSDKContract 2.8` and `Window.PlacementId` moves to `WinUIContract 12`.
+The AppWindow APIs are in `WindowsAppSDKContract` 2.8. `GetCurrentPlacement` is on a new
+AppWindow interface for that contract. `Window.PlacementId` is in `WinUIContract` 12.
 
 ```cs but actually midl3
 namespace Microsoft.UI.Windowing
 {
-    [experimental]
+    [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
     enum AppWindowPlacementState
     {
         Normal = 0,
@@ -491,7 +491,7 @@ namespace Microsoft.UI.Windowing
     };
 
     // A read-only snapshot. Only AppWindow.GetCurrentPlacement creates instances.
-    [experimental]
+    [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
     [marshaling_behavior(agile)]
     runtimeclass AppWindowPlacementDetails
     {
@@ -505,7 +505,10 @@ namespace Microsoft.UI.Windowing
 
     runtimeclass AppWindow
     {
-        [experimental]
+        // (existing APIs...)
+
+        // New AppWindow interface for contract 2.8.
+        [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
         {
             AppWindowPlacementDetails GetCurrentPlacement();
         }
@@ -519,7 +522,7 @@ namespace Microsoft.UI.Xaml
     {
         void Activate(); // EXISTING-STABLE
 
-        [experimental]
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         {
             String PlacementId;
         }
@@ -559,8 +562,9 @@ only after `Window.Activate()`. If an addition changes that behavior, its docs m
 
 Earlier experimental Windows App SDK releases include a different `AppWindowPlacementDetails`
 shape and other experimental placement members on AppWindow. This spec reshapes
-`AppWindowPlacementDetails` to the shape in [4.2](#42-appwindowplacementdetails). All of these
-APIs stay experimental.
+`AppWindowPlacementDetails` to the shape in [4.2](#42-appwindowplacementdetails). The reshaped
+APIs stay experimental until they ship in the contracts in [section 5](#5-api-details). The
+other members in this table stay experimental.
 
 | Existing experimental API | With this spec |
 | --- | --- |
