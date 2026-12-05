@@ -6,6 +6,7 @@
 #include "InkCanvas.h"
 #include "InkCanvasAutomationPeer.h"
 #include "InkPresenter.h"
+#include "InkCommitScheduler.h"
 #include "RuntimeProfiler.h"
 #include "Microsoft.UI.Xaml.xamlroot.h"
 #include "Microsoft.UI.Composition.h"
@@ -72,14 +73,33 @@ thread_local std::weak_ptr<ThreadData> s_tlsThreadData;
 struct ThreadData
 {
     winrt::com_ptr<IInkDesktopHost> m_inkHost;
-    // System DirectComposition device (dcomp.dll) used by the CreateTargetForHwnd rendering path.
-    winrt::com_ptr<IDCompositionDevice> m_compositionDevice;
+    // m_inkHost's thread id, shared with every presenter on it (see InkPresenter::m_inkThreadId).
+    std::shared_ptr<std::atomic<DWORD>> m_inkThreadId{ std::make_shared<std::atomic<DWORD>>(0) };
+    // Private DirectComposition device (dcomp.dll) for the lifted path and the system splice fallback. Created on
+    // first use by one of those paths; never created on the XAML-device path.
+    // Created as IDCompositionDesktopDevice: DCompositionCreateDevice3 does not hand out IDCompositionDevice2 by IID
+    // (E_NOINTERFACE), but the desktop device derives from it.
+    winrt::com_ptr<IDCompositionDesktopDevice> m_compositionDevice;
     wil::unique_hmodule m_hmodDComp;
-};
+    // One commit scheduler per host device, shared by every canvas on the thread: a device batch spans all of
+    // them, so commits for one canvas must respect dry requests pending for another.
+    std::shared_ptr<InkCommitScheduler> m_privateDeviceCommitScheduler;
+    std::shared_ptr<InkCommitScheduler> m_xamlDeviceCommitScheduler;
 
-// InkCommitRequestHandler (the IInkCommitRequestHandler the presenter calls on every wet->dry
-// transition to commit the shared DComposition device) now lives in InkPresenter.h, so the InkPresenter
-// proxy can re-create it when it re-creates the OS presenter to activate custom drying at runtime.
+    // The last InkCanvas on the thread is going away (UI thread). Flush and stop the schedulers; a DirectInk
+    // presenter that still holds a handler then commits directly.
+    ~ThreadData()
+    {
+        if (m_privateDeviceCommitScheduler)
+        {
+            m_privateDeviceCommitScheduler->Close();
+        }
+        if (m_xamlDeviceCommitScheduler)
+        {
+            m_xamlDeviceCommitScheduler->Close();
+        }
+    }
+};
 
 //
 //  InkCanvas
@@ -107,10 +127,11 @@ InkCanvas::InkCanvas()
     // taking a strong/weak self ref before construction finishes is unsafe.
 }
 
-InkCanvas::~InkCanvas()
+// A throw escaping a destructor terminates the process. Both calls below can throw during app
+// shutdown (SetElementChildVisual, ink host queueing), so each is contained independently.
+InkCanvas::~InkCanvas() noexcept
 {
-    // Backstop for the Unloaded flush; summaryReported keeps it to one event. A throw from a
-    // destructor during teardown would terminate, so contain it.
+    // Backstop for the Unloaded flush; summaryReported keeps it to one event.
     try
     {
         InkTelemetry::ReportCanvasSessionSummary(m_telemetryState, CompositorEngineForTelemetry());
@@ -120,7 +141,13 @@ InkCanvas::~InkCanvas()
     }
 
     // Ensure that we have torn down our dcomp stuff
-    DetachFromVisualLink();
+    try
+    {
+        DetachFromVisualLink();
+    }
+    catch (...)
+    {
+    }
 }
 
 void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
@@ -376,7 +403,7 @@ void InkCanvas::EnsureInkPresenter()
     // Construct the proxy with the ink host and this control's UI-thread dispatcher (captured here,
     // on the UI thread), then start OS-presenter creation on the ink thread. Start() takes a self
     // weak-ref, which is only safe post-construction - hence it is not done in the proxy's ctor.
-    m_inkPresenterProxy = winrt::make<::InkPresenter>(m_threadData->m_inkHost, DispatcherQueue());
+    m_inkPresenterProxy = winrt::make<::InkPresenter>(m_threadData->m_inkHost, m_threadData->m_inkThreadId, DispatcherQueue());
     winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->Start();
 }
 
@@ -445,16 +472,15 @@ void InkCanvas::AttachToVisualLink()
 
     m_hostHwnd = hostHwnd;
 
-    // Ensure the shared system DirectComposition device (both compositor paths render ink through
-    // it). The ink visual is created, bound to the presenter, and rooted under the chosen
-    // compositor's target inside the fork below - deliberately not before it, so nothing is attached
-    // until the compositor engine has been decided.
-    EnsureCompositionDevice();
-
-    // Fork on the compositor engine (IsSystemCompositor detects it via GetForSystemEngine): a
-    // system-backed process splices the ink visual under a lifted MUC visual; a lifted process
-    // bridges it into the XAML tree via ContentExternalOutputLink. Each path binds the ink visual to
-    // the presenter (AttachInkVisualToPresenter) first, then roots it under its own target.
+    // Fork on the compositor engine (IsSystemCompositor detects it via GetForSystemEngine). Each path creates the
+    // ink root on one device, hands DirectInk that same device, and commits it only through that device's
+    // InkCommitScheduler:
+    //   system: XAML's own composition device (AttachToSystemCompositorOnXamlDevice), as UWP does. Fallbacks
+    //           (AttachToFallbackCompositor): the splice (private device under a MUC visual through
+    //           IExpCompositorInterop2), used if the runtime does not expose the system twins of XAML's compositor
+    //           and visuals, or later, from OnXamlDeviceBindFailed, if DirectInk rejects XAML's device; then the
+    //           lifted path, which also works on a system-backed compositor.
+    //   lifted: the private dcomp.dll device bridged in through ContentExternalOutputLink.
     const bool isSystemCompositor = IsSystemCompositor();
 
     // Cache it here, where a throw is still allowed to propagate, so the noexcept telemetry accessor
@@ -463,117 +489,240 @@ void InkCanvas::AttachToVisualLink()
         ? InkTelemetry::CompositorEngine::System
         : InkTelemetry::CompositorEngine::Lifted;
 
-    if (isSystemCompositor)
-    {
-        try
-        {
-            AttachToSystemCompositor();
-        }
-        catch (winrt::hresult_error const& e)
-        {
-            // The system splice depends on runtime/OS pieces that may be missing (e.g. an unregistered
-            // proxy class, 0x80040154). The lifted path also works on a system-backed compositor, so fall
-            // back to it instead of rendering no ink.
-            wchar_t message[160];
-            swprintf_s(
-                message,
-                L"InkCanvas: system compositor attach failed (hr=0x%08X); falling back to the lifted path.\n",
-                static_cast<unsigned int>(e.code()));
-            OutputDebugStringW(message);
-
-            InkTelemetry::ReportError(
-                InkTelemetry::ErrorCategory::Initialization,
-                InkTelemetry::Operation::AttachToCompositor,
-                true /* isRecoverable */,
-                e.code(),
-                &m_telemetryState);
-
-            // Drop the partial system attach; DetachFromVisualLink clears m_hostHwnd, so restore it.
-            DetachFromVisualLink();
-            m_hostHwnd = hostHwnd;
-            m_telemetryEngine = InkTelemetry::CompositorEngine::Lifted;
-            AttachToLiftedCompositor();
-        }
-    }
-    else
-    {
-        AttachToLiftedCompositor();
-    }
-}
-
-// Ensures the per-thread system DirectComposition device used by the rendering paths.
-void InkCanvas::EnsureCompositionDevice()
-{
-    if (m_threadData->m_compositionDevice)
+    if (isSystemCompositor && TryAttach(&InkCanvas::AttachToSystemCompositorOnXamlDevice))
     {
         return;
     }
-    if (!m_threadData->m_hmodDComp)
+    AttachToFallbackCompositor(isSystemCompositor);
+}
+
+// Runs one attach path; on failure undoes the partial attach (restoring the host identity, which
+// DetachFromVisualLink clears) so the caller can try the next path.
+bool InkCanvas::TryAttach(void (InkCanvas::*attach)())
+{
+    const HWND hostHwnd = m_hostHwnd;
+    try
     {
-        m_threadData->m_hmodDComp.reset(::LoadLibraryExW(L"dcomp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32));
-        if (!m_threadData->m_hmodDComp)
+        (this->*attach)();
+        return true;
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        InkTelemetry::ReportError(
+            InkTelemetry::ErrorCategory::Initialization,
+            InkTelemetry::Operation::AttachToCompositor,
+            true /* isRecoverable */,
+            e.code(),
+            &m_telemetryState);
+
+        DetachFromVisualLink();
+        m_hostHwnd = hostHwnd;
+        return false;
+    }
+}
+
+// The attach paths after XAML's device: the splice on a system compositor, then the lifted path (which also
+// works on a system-backed compositor, so ink still renders). Throws if the last one fails.
+void InkCanvas::AttachToFallbackCompositor(bool isSystemCompositor)
+{
+    if (isSystemCompositor)
+    {
+        if (TryAttach(&InkCanvas::AttachToSystemCompositorSplice))
+        {
+            return;
+        }
+        m_telemetryEngine = InkTelemetry::CompositorEngine::Lifted;
+    }
+
+    AttachToLiftedCompositor();
+}
+
+// UI thread. DirectInk rejected XAML's device or the ink root in the queued bind of
+// AttachToSystemCompositorOnXamlDevice. Falls back as a synchronous rejection would have.
+void InkCanvas::OnXamlDeviceBindFailed(HRESULT hr, uint64_t attachGeneration)
+{
+    if (attachGeneration != m_attachGeneration)
+    {
+        // The canvas detached (Unloaded, moved to another window, destroyed) after that bind was queued; a later
+        // attach, if any, queued its own bind.
+        return;
+    }
+
+    InkTelemetry::ReportError(
+        InkTelemetry::ErrorCategory::Initialization,
+        InkTelemetry::Operation::AttachToCompositor,
+        true /* isRecoverable */,
+        hr,
+        &m_telemetryState);
+
+    const HWND hostHwnd = m_hostHwnd;
+    DetachFromVisualLink();
+    m_hostHwnd = hostHwnd;
+    try
+    {
+        AttachToFallbackCompositor(true /* isSystemCompositor */);
+        // Re-apply the presenter size for the new path: the lifted path sizes it in physical pixels.
+        UpdateInkPresenterSize();
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        InkTelemetry::ReportError(
+            InkTelemetry::ErrorCategory::Initialization,
+            InkTelemetry::Operation::AttachToCompositor,
+            false /* isRecoverable */,
+            e.code(),
+            &m_telemetryState);
+        DetachFromVisualLink();
+    }
+}
+
+std::shared_ptr<InkCommitScheduler> InkCanvas::EnsurePrivateDeviceCommitScheduler()
+{
+    auto& threadData = *m_threadData;
+    if (!threadData.m_compositionDevice)
+    {
+        if (!threadData.m_hmodDComp)
+        {
+            threadData.m_hmodDComp.reset(::LoadLibraryExW(L"dcomp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32));
+            if (!threadData.m_hmodDComp)
+            {
+                winrt::throw_hresult(HRESULT_FROM_WIN32(GetLastError()));
+            }
+        }
+        typedef HRESULT(__stdcall* DCompositionCreateDevice3fn)(IUnknown*, REFIID, void** dcompositionDevice);
+        auto createDevice = reinterpret_cast<DCompositionCreateDevice3fn>(::GetProcAddress(threadData.m_hmodDComp.get(), "DCompositionCreateDevice3"));
+        if (!createDevice)
         {
             winrt::throw_hresult(HRESULT_FROM_WIN32(GetLastError()));
         }
+        // A DCompositionCreateDevice3 device is a desktop device, so it also provides the
+        // IDCompositionDesktopDevicePartner3 batch ids DirectInk needs.
+        winrt::check_hresult(createDevice(nullptr, IID_PPV_ARGS(threadData.m_compositionDevice.put())));
     }
-    typedef HRESULT(__stdcall* DCompositionCreateDevice3fn)(IUnknown*, REFIID, void** dcompositionDevice);
-    auto createDevice = reinterpret_cast<DCompositionCreateDevice3fn>(::GetProcAddress(m_threadData->m_hmodDComp.get(), "DCompositionCreateDevice3"));
-    if (!createDevice)
+
+    if (!threadData.m_privateDeviceCommitScheduler)
     {
-        winrt::throw_hresult(HRESULT_FROM_WIN32(GetLastError()));
+        winrt::com_ptr<IDCompositionDevice2> privateDevice;
+        privateDevice.copy_from(threadData.m_compositionDevice.get());
+        threadData.m_privateDeviceCommitScheduler = InkCommitScheduler::Create(
+            InkCommitScheduler::HostDevice::PrivateDevice, privateDevice, DispatcherQueue());
     }
-    winrt::check_hresult(createDevice(nullptr, IID_PPV_ARGS(&m_threadData->m_compositionDevice)));
+    return threadData.m_privateDeviceCommitScheduler;
 }
 
-// Creates this canvas's ink visual on the shared system DComp device and binds it to the OS
-// presenter on the ink thread. Compositor-independent: the same ink visual is rooted under either
-// compositor's target by the caller, so AttachToSystemCompositor and AttachToLiftedCompositor both
-// call this first, before their compositor-specific rooting.
-void InkCanvas::AttachInkVisualToPresenter()
+std::shared_ptr<InkCommitScheduler> InkCanvas::EnsureXamlDeviceCommitScheduler(winrt::com_ptr<IDCompositionDevice2> const& xamlDevice)
 {
-    winrt::check_hresult(m_threadData->m_compositionDevice->CreateVisual(m_inkRootVisual.put()));
-
-    // Clear the detach flag BEFORE queuing so the ink thread doesn't drop the SetRootVisual work.
-    m_isDetached.store(false, std::memory_order_release);
-
-    // Bind the visual to the presenter on the ink thread. SetRootVisual(rootVisual, device) roots the
-    // ink; SetCommitRequestHandler wires the DComp commit the presenter requests on every wet->dry
-    // transition (normal drying, and custom-dry EndDry) so the removal + new content land in one frame.
-    // The presenter holds a ref on the handler; it is replaced on re-attach and released at teardown.
-    auto* presenterSelf = winrt::get_self<::InkPresenter>(m_inkPresenterProxy);
-    presenterSelf->QueueInkPresenterWorkItem([rootVisual = m_inkRootVisual, compositionDevice = m_threadData->m_compositionDevice](inking::InkPresenter const& presenter)
-        {
-            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
-            // Pass the composition device (not nullptr): custom drying needs it for the wet->dry
-            // handoff. The OS only uses the resulting commit provider in custom-dry mode.
-            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), compositionDevice.get()));
-            auto commitHandler = winrt::make_self<InkCommitRequestHandler>(compositionDevice);
-            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(commitHandler.as<IInkCommitRequestHandler>().get()));
-            winrt::check_hresult(compositionDevice->Commit());
-        });
+    auto& scheduler = m_threadData->m_xamlDeviceCommitScheduler;
+    if (scheduler && scheduler->Device() != xamlDevice.get())
+    {
+        // XAML's compositor was replaced (for example after a device loss); the old scheduler's device is gone.
+        scheduler->Close();
+        scheduler = nullptr;
+    }
+    if (!scheduler)
+    {
+        scheduler = InkCommitScheduler::Create(InkCommitScheduler::HostDevice::XamlDevice, xamlDevice, DispatcherQueue());
+    }
+    return scheduler;
 }
 
-// Roots the ink visual under the given target. Shared by both compositor paths.
+// Creates this canvas's ink visual on the private DComp device and queues its bind to the OS presenter on the ink
+// thread with that device and its scheduler. The caller roots the visual under its compositor-specific target.
+void InkCanvas::AttachPrivateInkVisualToPresenter()
+{
+    m_isDetached.store(false, std::memory_order_release);
+    m_commitScheduler = EnsurePrivateDeviceCommitScheduler();
+    winrt::check_hresult(m_threadData->m_compositionDevice->CreateVisual(m_inkRootVisual.put()));
+    winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->BindRootVisual(m_inkRootVisual, m_commitScheduler);
+}
+
+// Roots the ink visual under the given target. Shared by the private-device paths.
 void InkCanvas::SetInkRootVisual(IDCompositionTarget* target)
 {
     winrt::check_hresult(target->SetRoot(m_inkRootVisual.get()));
 }
 
-// System compositor path: splices the ink visual directly under a lifted MUC visual via
-// IExpCompositorInterop2::CreateDCompVisualUnderMUCVisual, so lifted XAML natively clips/scrolls/
-// z-orders it. Only reached when IsSystemCompositor() is true, so the interop must be present.
-void InkCanvas::AttachToSystemCompositor()
+// System compositor path, the UWP model: the ink root lives on XAML's own composition device. On the system
+// engine a MUC visual is backed by a system (Windows.UI.Composition) visual, and the system compositor is also
+// the DirectComposition device XAML commits each frame (in dcomp.dll they are one object: UWP XAML obtains its
+// compositor by QI'ing its DComp device, DCompTreeHost.cpp). So the ink root is a DComp visual created on the
+// system compositor-as-device and inserted under the system visual behind a MUC container, and that same device
+// is handed to DirectInk. A system ContainerVisual is not an IDCompositionVisual2, but a DComp visual is a system
+// IVisual, so it can be a child of one (UWP's DCompVisual::InsertWinRTChildAtTop bridges the other direction).
+// Every DirectInk edit of the root - including EndDry's removal of the wet stroke - then lands in the batch XAML
+// commits with the app's own content, so the wet-to-dry handoff is atomic, as in UWP. Throws if the runtime does
+// not expose the system objects (the caller falls back to the splice); DirectInk rejecting them is reported later,
+// on the UI thread, through OnXamlDeviceBindFailed, which falls back the same way.
+void InkCanvas::AttachToSystemCompositorOnXamlDevice()
+{
+    using winrt::Microsoft::UI::Composition::CompositionEngine;
+
+    auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
+
+    auto systemCompositor = CompositionEngine::GetForSystemEngine(compositor);
+    if (!systemCompositor)
+    {
+        throw winrt::hresult_error(E_NOINTERFACE, L"No system compositor behind the XAML compositor.");
+    }
+    auto xamlDevice = systemCompositor.try_as<IDCompositionDevice2>();
+    if (!xamlDevice)
+    {
+        throw winrt::hresult_error(E_NOINTERFACE, L"The system compositor is not an IDCompositionDevice2.");
+    }
+
+    auto container = compositor.CreateContainerVisual();
+    auto systemContainer = CompositionEngine::GetForSystemEngine(container).try_as<winrt::Windows::UI::Composition::ContainerVisual>();
+    if (!systemContainer)
+    {
+        throw winrt::hresult_error(E_NOINTERFACE, L"No system container visual behind the MUC container.");
+    }
+
+    m_isDetached.store(false, std::memory_order_release);
+    winrt::check_hresult(xamlDevice->CreateVisual(m_inkRootVisual.put()));
+    auto systemInkRoot = m_inkRootVisual.try_as<winrt::Windows::UI::Composition::Visual>();
+    if (!systemInkRoot)
+    {
+        throw winrt::hresult_error(E_NOINTERFACE, L"The DComp ink root is not a system visual.");
+    }
+    systemContainer.Children().InsertAtTop(systemInkRoot);
+    m_systemXamlContainer = container;
+    m_commitScheduler = EnsureXamlDeviceCommitScheduler(xamlDevice);
+
+    // Queue the bind; never block the UI thread on the shared ink thread. A rejected device or visual comes back
+    // through OnXamlDeviceBindFailed, which falls back to the splice. Until the bind runs the ink root is an empty
+    // visual. The bind's structural commit request and every later one are committed by XAML's frame, never ahead
+    // of it.
+    winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->BindRootVisual(m_inkRootVisual, m_commitScheduler,
+        [weakThis = winrt::make_weak(static_cast<winrt::InkCanvas>(*this)), attachGeneration = m_attachGeneration](HRESULT hr)
+        {
+            if (auto strongThis = weakThis.get())
+            {
+                winrt::get_self<InkCanvas>(strongThis)->OnXamlDeviceBindFailed(hr, attachGeneration);
+            }
+        });
+
+    winrt::ElementCompositionPreview::SetElementChildVisual(*this, container);
+}
+
+// System compositor fallback: splices a private-device ink visual directly under a lifted MUC visual via
+// IExpCompositorInterop2::CreateDCompVisualUnderMUCVisual, so XAML natively clips/scrolls/z-orders it. The
+// private device is presented separately from XAML's, so it is committed through the deferring scheduler.
+void InkCanvas::AttachToSystemCompositorSplice()
 {
     // Create the ink visual and bind it to the presenter before the compositor-specific splice.
-    AttachInkVisualToPresenter();
+    AttachPrivateInkVisualToPresenter();
 
     auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
 
     winrt::com_ptr<ABI::Microsoft::UI::Composition::Experimental::IExpCompositorInterop2> interop;
-    winrt::check_hresult(winrt::get_unknown(compositor)->QueryInterface(IID_PPV_ARGS(interop.put())));
+    const HRESULT interopHr = winrt::get_unknown(compositor)->QueryInterface(IID_PPV_ARGS(interop.put()));
+    if (FAILED(interopHr))
+    {
+        throw winrt::hresult_error(interopHr, L"The compositor does not expose IExpCompositorInterop2.");
+    }
 
     auto mucRootVisual = compositor.CreateContainerVisual();
-    auto desktopDevice = m_threadData->m_compositionDevice.as<IDCompositionDesktopDevice>();
+    auto desktopDevice = m_threadData->m_compositionDevice;
 
     // Get the MUC visual's IVisual interface pointer through the projection: up-cast to Visual (whose
     // default interface is IVisual) and take its ABI pointer. The projected ContainerVisual's own default
@@ -594,17 +743,18 @@ void InkCanvas::AttachToSystemCompositor()
         desktopDevice.get(),
         m_systemDCompTarget.put()));
     SetInkRootVisual(m_systemDCompTarget.get());
-    winrt::check_hresult(m_threadData->m_compositionDevice->Commit());
+    m_commitScheduler->RequestStructuralCommit();
 
     winrt::ElementCompositionPreview::SetElementChildVisual(*this, mucRootVisual);
 }
 
 // Lifted compositor path: ContentExternalOutputLink produces a lifted PlacementVisual (backed by a
-// system proxy visual) parented into the XAML tree, so lifted XAML clips/scrolls/z-orders the ink.
+// system proxy visual) parented into the XAML tree, so lifted XAML clips/scrolls/z-orders the ink. The ink
+// root is on the private device, committed through the deferring scheduler.
 void InkCanvas::AttachToLiftedCompositor()
 {
     // Create the ink visual and bind it to the presenter before the compositor-specific bridge.
-    AttachInkVisualToPresenter();
+    AttachPrivateInkVisualToPresenter();
 
     // A new link means a fresh, unsized PlacementVisual, so drop the cached size to force PositionInkVisual to re-apply.
     m_lastPlacementWidth = -1;
@@ -629,43 +779,57 @@ void InkCanvas::AttachToLiftedCompositor()
     winrt::com_ptr<IDCompositionTarget> target = m_systemVisualLink.DCompTarget();
     SetInkRootVisual(target.get());
 
-    winrt::check_hresult(m_threadData->m_compositionDevice->Commit());
+    m_commitScheduler->RequestStructuralCommit();
     winrt::ElementCompositionPreview::SetElementChildVisual(*this, m_systemVisualLink.PlacementVisual());
     PositionInkVisual();
 }
 
 void InkCanvas::DetachFromVisualLink()
 {
-    // Mark destruction-safety: flag detach BEFORE we tear down anything so concurrent
-    // ink-thread lambdas observe the detached state and short-circuit instead of touching
-    // the OS presenter / system-visual resources mid-teardown. Cheap acquire/release pair.
     m_isDetached.store(true, std::memory_order_release);
+    // A bind failure reported after this belongs to a superseded attach.
+    ++m_attachGeneration;
+
+    // Unbind the visual from the presenter on the ink thread so the OS stops rendering into (and
+    // holding) a visual that is about to leave the tree. Queued work is FIFO, so a later re-attach's
+    // bind always wins; after Shutdown the queue no-ops.
+    if (m_inkRootVisual && m_inkPresenterProxy)
+    {
+        try
+        {
+            winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->UnbindRootVisual();
+        }
+        catch (winrt::hresult_error const&)
+        {
+            // QueueWorkItem fails once the ink host has shut down; there is no ink thread left to unbind on.
+        }
+    }
 
     // Only a canvas that attached has a child visual to clear. A canvas that was never loaded (e.g. on an unselected
     // tab) is destroyed during app shutdown, where SetElementChildVisual can throw.
-    if (m_systemDCompTarget || m_systemVisualLink || m_inkRootVisual)
+    if (m_systemDCompTarget || m_systemVisualLink || m_systemXamlContainer || m_inkRootVisual)
     {
         winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
     }
 
+    auto scheduler = std::move(m_commitScheduler);
     m_systemDCompTarget = nullptr;
     m_systemVisualLink = nullptr;
+    m_systemXamlContainer = nullptr;
     m_inkRootVisual = nullptr;
     m_hostHwnd = NULL;
 
-    // When we give up our last reference to the system visual, we need to let the
-    // the system compositor know it has work to do.  Note that it is possible that
-    // the application created, the canvas, but never used it (attached it to the tree),
-    // so we may not have a compositor.
-    if (m_threadData->m_compositionDevice)
+    // Releasing the target / link removes the ink from the private device's tree; that becomes visible on the
+    // device's next commit. (On the XAML-device path, XAML's frame commits the removed child visual.)
+    if (scheduler)
     {
-        m_threadData->m_compositionDevice->Commit();
+        scheduler->RequestStructuralCommit();
     }
 }
 
 // Compositor-engine detection: true when the process runs on the system composition engine.
 // CompositionEngine::GetForSystemEngine returns a non-null system object only on a system-backed
-// compositor, so it selects the system splice (AttachToSystemCompositor) over the lifted
+// compositor, so it selects the system paths (AttachToSystemCompositorOnXamlDevice, then the splice) over the lifted
 // ContentExternalOutputLink path (AttachToLiftedCompositor). Evaluated once per process on first
 // use, so every InkCanvas on the thread agrees for the process lifetime.
 bool InkCanvas::IsSystemCompositor()
