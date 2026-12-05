@@ -1512,6 +1512,52 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
 
+## Repeated interaction and stage markers
+
+`interactions session.sqlite --config interactions.json [--json]` pairs recorded
+application markers rather than interpreting each XAML tick as a complete user
+action. Configure the application's provider in the existing marker capture
+configuration **before recording**. Events omitted from a saved recording
+cannot be recovered by adding an analysis configuration afterward.
+
+Example analysis configuration (replace the provider ID and field/event names
+with the contract your app actually records):
+
+```json
+{
+  "schemaVersion": 1,
+  "providerId": "11223344-5566-7788-99aa-bbccddeeff00",
+  "startEvent": "Work/Start",
+  "stopEvent": "Work/Stop",
+  "correlationField": "InteractionId",
+  "stageField": "Stage",
+  "detailFields": ["Reason", "Rebuilds"]
+}
+```
+
+Use a unique correlation ID for each interaction. Numeric, string and GUID IDs
+remain exact; a numeric ID and a string containing that number are distinct.
+Start/stop pairs with the same ID and stage can cross threads. A null `stageField`
+means the markers describe the whole action; otherwise each recorded stage has
+its own interval. Only explicitly selected detail fields are returned, so the
+app can supply stage reasons and actual rebuild counts without capturing text
+contents. Counts mean what the app's event contract defines, not what a generic
+template-call event implies.
+
+The result preserves marker sequences, QPCs and threads and reports elapsed time
+between paired markers. It also identifies the next observed completed tick on
+the starting thread, if that thread ticks, and the elapsed span from action start
+to that tick's end. This is a separate observation, not proof of causality or
+screen presentation; its elapsed gaps are not CPU work.
+
+Events are ordered by `(Qpc, Seq)`, not arrival order alone. Reused IDs with
+overlapping starts are ambiguous; missing starts/stops, correlation IDs or stage
+fields stay explicit, without invented durations. Nested or concurrent stage
+durations must not be summed. Existing tick durations, event association and
+launch milestones are unchanged. Check the returned recording's coverage,
+retention and lost/dropped-event counts before drawing conclusions. Use
+`--offset`/`--count` to page results (default 1,000; count 0 reads all).
+
 ## Launch timeline
 
 The Launch tab (`Views\LaunchView.xaml`) shows when the target reached each

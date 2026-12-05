@@ -1,0 +1,109 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using WinUIProfiler.Cli;
+using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Storage;
+
+internal static class InteractionTests
+{
+    internal static void Run()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-Interactions-{Guid.NewGuid():N}.sqlite");
+        var configPath = path + ".json";
+        var marker = new MarkerProvider("SampleMarkers", Guid.Parse("11223344-5566-7788-99aa-bbccddeeff00"));
+        var config = new InteractionConfig(1, marker.Id, "Work/Start", "Work/Stop", "InteractionId", "Stage")
+            { DetailFields = ["Reason", "Rebuilds"] };
+        try
+        {
+            using (var writer = SessionWriter.Create(path, new(42, "Interactions", null, 1000, 0, SessionCoverage.Trace)))
+            {
+                long sequence = 0;
+                void Mark(long qpc, bool start, object? id, string stage = "Action", int thread = 7, MarkerProvider? provider = null) =>
+                    writer.Process(++sequence, new(qpc, qpc, 42, thread, XamlProvider.Marker, true,
+                        start ? "Work/Start" : "Work/Stop", 0,
+                        [new("InteractionId", id), new("Stage", stage), new("Reason", "LayoutChanged"), new("Rebuilds", 4U)],
+                        provider ?? marker));
+                Mark(150, false, "A");
+                Mark(50, true, "A");
+                Mark(60, true, "B");
+                Mark(170, false, "B", thread: 9);
+                Mark(55, true, "A", "Prepare");
+                Mark(90, false, "A", "Prepare");
+                Mark(100, true, "C");
+                Mark(110, true, "C");
+                Mark(120, false, "C");
+                Mark(140, false, "D");
+                Mark(180, true, "E");
+                Mark(145, true, null);
+                Mark(100, true, "Unrelated", provider: new("Other", Guid.NewGuid()));
+                Mark(200, true, ulong.MaxValue);
+                Mark(210, false, ulong.MaxValue);
+                Mark(220, true, ulong.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                Mark(230, false, ulong.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                writer.Process(++sequence, new(200, 200, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", true), new("FrameNumber", 1U)]));
+                writer.Process(++sequence, new(250, 250, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", false), new("FrameNumber", 1U)]));
+            }
+            var hash = SHA256.HashData(File.ReadAllBytes(path));
+            var ticks = SessionFile.ReadFrames(path);
+            var result = SessionFile.ReadInteractions(path, config);
+            var complete = result.Intervals.Where(item => item.Status == "complete").ToArray();
+            Check(complete.Length == 5 && result.Intervals.Count(item => item.Status == "ambiguous") == 2 &&
+                result.Intervals.Count(item => item.Status == "missingStart") == 1 &&
+                result.Intervals.Count(item => item.Status == "missingStop") == 1 &&
+                result.Intervals.Count(item => item.Status == "missingCorrelation") == 1,
+                "Interleaved/nested actions must pair independently; ambiguous or missing boundaries must not be guessed.");
+            var action = complete.Single(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.String &&
+                item.Start.Correlation.Value.GetString() == "A" && item.Start.Stage == "Action");
+            Check(action.ElapsedMilliseconds == 100 && action.StartToNextTickEndMilliseconds == 200 &&
+                action.NextTickEndQpc == 250 && action.Start!.Sequence > action.Stop!.Sequence,
+                "Use (Qpc, Seq), preserve arrival identity, and separate marker completion from later tick completion.");
+            var preparation = complete.Single(item => item.Start!.Stage == "Prepare");
+            Check(preparation.ElapsedMilliseconds == 35 && preparation.Start!.Details["Reason"].GetString() == "LayoutChanged" &&
+                preparation.Stop!.Details["Rebuilds"].GetUInt32() == 4,
+                "Recorded stage reasons/counts must be retained without treating every call as a rebuild.");
+            Check(complete.Any(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.Number &&
+                    item.Start.Correlation.Value.GetUInt64() == ulong.MaxValue) &&
+                complete.Any(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.String &&
+                    item.Start.Correlation.Value.GetString() == ulong.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                "Full-width numeric and string correlation identities must remain distinct.");
+            Check(ticks.SequenceEqual(SessionFile.ReadFrames(path)) &&
+                hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
+                "Interaction analysis must not mutate tick attribution or the recording.");
+            Check(SessionFile.ReadInteractions(path, config with { ProviderId = Guid.NewGuid() }).Intervals.Count == 0,
+                "Other providers' similarly named events cannot substitute for missing markers.");
+            File.WriteAllText(configPath, JsonSerializer.Serialize(config,
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Check(CliApplication.Run(["interactions", path, "--config", configPath, "--count", "1", "--json"],
+                output, error, default) == 0, $"Interaction CLI failed: {error}");
+            using (var json = JsonDocument.Parse(output.ToString()))
+                Check(json.RootElement.GetProperty("returned").GetInt32() == 1 &&
+                    json.RootElement.GetProperty("intervals")[0].GetProperty("elapsedMilliseconds").GetDouble() == 100 &&
+                    json.RootElement.GetProperty("total").GetInt32() == 10,
+                    "CLI paging must retain exact intervals and distinguish returned from total observations.");
+            File.WriteAllText(configPath, JsonSerializer.Serialize(config with { StageField = "NotRecorded" },
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+            output.GetStringBuilder().Clear();
+            Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, default) == 0 &&
+                output.ToString().Contains("missingStage"), "Missing configured stage fields must be explicit.");
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, canceled.Token) == 4,
+                "Canceled analysis must not return successful empty data.");
+            Console.WriteLine("Passed: interaction boundaries, stages, correlation identity, reordered events, next ticks and read-only CLI.");
+        }
+        finally
+        {
+            foreach (var file in new[] { path, path + "-wal", path + "-shm", configPath })
+                File.Delete(file);
+        }
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

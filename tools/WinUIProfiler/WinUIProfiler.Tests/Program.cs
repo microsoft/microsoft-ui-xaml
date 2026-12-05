@@ -15,6 +15,12 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--interaction-tests"])
+{
+    InteractionTests.Run();
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
@@ -130,6 +136,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 LatencyTests.Run();
 
 const long element = 0x1234;
+InteractionTests.Run();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
