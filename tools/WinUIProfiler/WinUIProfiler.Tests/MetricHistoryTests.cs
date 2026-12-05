@@ -24,6 +24,8 @@ internal static class MetricHistoryTests
         try
         {
             var process = Process();
+            await MalformedRecordingAsync(directory, process);
+            FailedNearBudgetBatch(directory, process);
             var path = Path.Combine(directory, "history.sqlite");
             var readings = Enumerable.Range(0, 1201).Select(index =>
                 Reading(process, StartQpc + index * 250L + (index >= 10 ? 2000 : 0), index)).ToArray();
@@ -272,6 +274,114 @@ internal static class MetricHistoryTests
         var saved = SessionFile.ReadMetricWindow(path)!;
         Check(writer.Failure is SqliteException && saved.Info.TotalSamples == 1 &&
             saved.Series.All(series => series.Points.Count == 1), "Failed transactions do not advertise or partially store metric acquisitions.");
+    }
+
+    private static void FailedNearBudgetBatch(string directory, ProcessInstanceKey process)
+    {
+        foreach (var eventsAndCpu in new[] { false, true })
+        foreach (var reject in new[] { false, true })
+        {
+            var path = Path.Combine(directory, $"near-budget-{eventsAndCpu}-{reject}.sqlite");
+            using var writer = SessionWriter.Create(path, Start(process), 1024 * 1024);
+            var initialMetrics = eventsAndCpu ? 1 : 900;
+            if (eventsAndCpu)
+            {
+                for (var sequence = 1; sequence <= 600; sequence++)
+                    writer.Process(sequence, new(StartQpc + sequence * 250L, 0, (int)process.ProcessId, 1,
+                        XamlProvider.Xaml, true, "MetricReviewRetention", 0, [new("Padding", new string('x', 1000))]));
+                Wait(() => writer.Status.StoredEvents == 600);
+                writer.PostSample(new(StartQpc + 1000, (int)process.ProcessId, 1, [new(null, 0xABC0)]), wait: true);
+                Wait(() =>
+                {
+                    using var connection = SessionFile.Open(path);
+                    if (Sql.Scalar(connection, "SELECT COUNT(*) FROM SessionInfo WHERE CpuDatabaseVersion IS NOT NULL") == 0) return false;
+                    CpuSchema.Attach(connection, CpuSchema.PathFor(path));
+                    return Sql.Scalar(connection, "SELECT COUNT(*) FROM cpu.CpuSamples") == 1;
+                });
+            }
+            for (var index = 0; index < initialMetrics; index++)
+                writer.PostMetric(Reading(process, StartQpc + (eventsAndCpu ? 200_000 : index * 250L)));
+            Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == initialMetrics);
+            var originalStatus = writer.Status;
+            using (var connection = SessionFile.Open(path, includeCpu: eventsAndCpu, mode: SqliteOpenMode.ReadWrite))
+            {
+                var pageSize = Sql.Scalar(connection, "PRAGMA page_size");
+                var usedPages = Sql.Scalar(connection, "PRAGMA page_count") - Sql.Scalar(connection, "PRAGMA freelist_count");
+                if (eventsAndCpu)
+                    usedPages += Sql.Scalar(connection, "PRAGMA cpu.page_count") - Sql.Scalar(connection, "PRAGMA cpu.freelist_count");
+                Check(usedPages * pageSize + 400_000 > writer.LimitBytes * 0.9, "This metric insert requires retention before it can fit.");
+                if (reject)
+                    Sql.Execute(connection, """
+                        CREATE TRIGGER RejectMetrics BEFORE INSERT ON ProcessMetricReadings BEGIN
+                            SELECT RAISE(ABORT, 'Test near-budget metric failure');
+                        END
+                        """);
+            }
+            var reading = Reading(process, StartQpc + 300_000);
+            var values = reading.Values.ToArray();
+            values[0] = values[0] with { Source = new string('x', 400_000) };
+            writer.PostMetric(reading with { Values = values });
+            writer.Close("Near-budget metric insertion");
+
+            using var saved = SessionFile.Open(path, includeCpu: eventsAndCpu);
+            var metricCount = Sql.Scalar(saved, "SELECT COUNT(*) FROM ProcessMetricReadings");
+            var eventCount = Sql.Scalar(saved, "SELECT COUNT(*) FROM Events");
+            Console.WriteLine($"Near-budget metric insert: events/CPU={eventsAndCpu}, reject={reject}, retained metrics={metricCount}, events={eventCount}.");
+            if (reject)
+            {
+                Check(writer.Failure is SqliteException && metricCount == initialMetrics &&
+                    Sql.Scalar(saved, "SELECT TotalSamples FROM ProcessMetricInfo") == initialMetrics &&
+                    Sql.Scalar(saved, "SELECT Trimmed FROM ProcessMetricInfo") == 0 &&
+                    writer.Status.StoredEvents == originalStatus.StoredEvents &&
+                    writer.Status.CompleteFromSeconds == originalStatus.CompleteFromSeconds &&
+                    Sql.Scalar(saved, "SELECT COUNT(*) FROM SessionInfo WHERE CompleteFromSeq IS NOT NULL OR CompleteFromQpc IS NOT NULL") == 0,
+                    "A rejected metric insert after required retention must preserve saved history, metadata and cached coverage.");
+                if (eventsAndCpu)
+                    Check(eventCount == 600 && Sql.Scalar(saved, "SELECT COUNT(*) FROM cpu.CpuSamples") == 1 &&
+                        Sql.Scalar(saved, "SELECT COUNT(*) FROM cpu.CallStacks") == 1 &&
+                        Sql.Scalar(saved, "SELECT COUNT(*) FROM cpu.CodeAddresses") == 1 &&
+                        Sql.Scalar(saved, "SELECT Trimmed FROM cpu.CpuSessionInfo") == 0,
+                        "Failed metric retention must roll back the staged CPU samples, stacks, addresses and loss marker too.");
+            }
+            else
+            {
+                Check(writer.Failure is null && Sql.Scalar(saved, "SELECT TotalSamples FROM ProcessMetricInfo") == initialMetrics + 1 &&
+                    writer.Status.FileBytes <= writer.LimitBytes, "A successful near-budget metric batch stays within the shared limit.");
+                if (eventsAndCpu)
+                    Check(eventCount < 600 && writer.Status.CompleteFromSeconds is not null &&
+                        Sql.Scalar(saved, "SELECT COUNT(*) FROM cpu.CpuSamples") == 0,
+                        "The control metric insert really trims events and their older CPU samples.");
+                else
+                    Check(metricCount < initialMetrics && Sql.Scalar(saved, "SELECT Trimmed FROM ProcessMetricInfo") == 1,
+                        "The control metric insert really trims prior metric history.");
+            }
+        }
+    }
+
+    private static async Task MalformedRecordingAsync(string directory, ProcessInstanceKey process)
+    {
+        var identityPath = Path.Combine(directory, "malformed-identity.sqlite");
+        using (var writer = SessionWriter.Create(identityPath, Start(process))) writer.PostMetric(Reading(process, StartQpc));
+        using (var connection = SessionFile.Open(identityPath, mode: SqliteOpenMode.ReadWrite))
+            Sql.Execute(connection, "UPDATE ProcessMetricInfo SET InstanceId = ''");
+        Throws<InvalidDataException>(() => SessionFile.ReadMetricWindow(identityPath));
+        var viewer = new MetricHistoryViewModel();
+        await viewer.OpenAsync(identityPath);
+        Check(viewer.Error is not null && viewer.Data is null && viewer.Window is null && !viewer.IsLoading,
+            "Malformed saved identity is reported by the actual presentation path instead of escaping its task.");
+
+        var payloadPath = Path.Combine(directory, "malformed-payload.sqlite");
+        using (var writer = SessionWriter.Create(payloadPath, Start(process)))
+            for (var index = 0; index < 600; index++) writer.PostMetric(Reading(process, StartQpc + index * 250L));
+        await viewer.OpenAsync(payloadPath);
+        Check(viewer.Error is null && viewer.CanPrevious && viewer.Data is not null, "The latest uncorrupted window opens normally.");
+        using (var connection = SessionFile.Open(payloadPath, mode: SqliteOpenMode.ReadWrite))
+            Sql.Execute(connection, "UPDATE ProcessMetricReadings SET Payload = 'invalid JSON' WHERE SampleId = 1");
+        Throws<InvalidDataException>(() => SessionFile.ReadMetricWindow(payloadPath, beforeSampleId: viewer.Window!.FirstSampleId));
+        await viewer.PreviousAsync();
+        Check(viewer.Error is not null && viewer.Data is null && viewer.Window is null && !viewer.IsLoading &&
+            !viewer.CanPrevious && !viewer.CanNext, "Malformed payload during chart navigation reports an error and clears stale charts.");
+        Console.WriteLine("Passed: malformed metric identity on open and malformed payload during navigation report presentation errors.");
     }
 
     private static void Wait(Func<bool> condition) =>

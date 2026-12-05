@@ -867,6 +867,9 @@ CPU samples from before the first event left, or else, when samples are older
 than every event, the oldest samples. Process readings participate by acquisition
 QPC; event trimming also removes readings before the committed event boundary.
 `ProcessMetricInfo.Trimmed` records metric loss without changing event-only coverage.
+Process metric batches commit main-database retention and insertion together; a
+rejected insert leaves previously saved history intact. CPU cleanup is staged in
+its own transaction and commits only after the main batch's retention is visible.
 The call stacks and code addresses no
 sample has any more go with them. `SessionInfo.CompleteFromSeq` records the
 first event still stored, the connection panel says from when the file is

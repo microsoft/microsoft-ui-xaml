@@ -658,42 +658,67 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
 
     private void WriteMetricBatch(List<(MetricReading Reading, string Payload, long Bytes)> readings)
     {
-        // Do not evict newer data to make room for queued readings already outside committed retention.
-        var boundary = Interlocked.Read(ref completeFromQpc);
-        var incomingBytes = readings.Sum(item => item.Reading.TimestampQpc >= boundary ? item.Bytes : 0);
-        if (incomingBytes > 0) TrimIfNeeded(incomingBytes + 2 * pageSize);
-        using var transaction = connection.BeginTransaction();
-        var first = readings[0].Reading;
-        Sql.Execute(connection, """
-            INSERT OR IGNORE INTO ProcessMetricInfo
-                (Id, ProcessId, CreationTimeFileTime, InstanceId, QpcFrequency, FirstQpc, TotalSamples, PercentUnit, MemoryUnit)
-            VALUES (1, $pid, $created, $instance, $frequency, $first, 0, 'Percent', 'MiB')
-            """, transaction, ("$pid", first.Process.ProcessId), ("$created", first.Process.CreationTimeFileTime),
-            ("$instance", first.Process.InstanceId.ToString("D")), ("$frequency", source.QpcFrequency), ("$first", first.TimestampQpc));
-        using var insert = Sql.Prepare(connection,
-            "INSERT INTO ProcessMetricReadings (SampleId, Qpc, Payload) VALUES ($id, $qpc, $payload)",
-            ("$id", SqliteType.Integer), ("$qpc", SqliteType.Integer), ("$payload", SqliteType.Text));
-        insert.Transaction = transaction;
-        var trimmed = false;
-        foreach (var (reading, text, _) in readings)
+        // Retention and insertion share main's transaction. Like snapshots, CPU cleanup commits only after main;
+        // a rolled-back retention leaves cached indexes stale, so the failure must stop Run.
+        var originalOldest = Interlocked.Read(ref oldestSequence);
+        var originalCompleteFrom = Interlocked.Read(ref completeFromQpc);
+        var committed = false;
+        try
         {
-            metricSampleId++;
-            // Events may have advanced retention while these readings were queued.
-            if (reading.TimestampQpc < Interlocked.Read(ref completeFromQpc))
+            using var transaction = connection.BeginTransaction();
+            using var cpuTransaction = cpuConnection?.BeginTransaction();
+            // Do not evict newer data to make room for queued readings already outside committed retention.
+            var boundary = Interlocked.Read(ref completeFromQpc);
+            var incomingBytes = readings.Sum(item => item.Reading.TimestampQpc >= boundary ? item.Bytes : 0);
+            if (incomingBytes > 0) TrimIfNeeded(incomingBytes + 2 * pageSize, transaction, cpuTransaction);
+            var first = readings[0].Reading;
+            Sql.Execute(connection, """
+                INSERT OR IGNORE INTO ProcessMetricInfo
+                    (Id, ProcessId, CreationTimeFileTime, InstanceId, QpcFrequency, FirstQpc, TotalSamples, PercentUnit, MemoryUnit)
+                VALUES (1, $pid, $created, $instance, $frequency, $first, 0, 'Percent', 'MiB')
+                """, transaction, ("$pid", first.Process.ProcessId), ("$created", first.Process.CreationTimeFileTime),
+                ("$instance", first.Process.InstanceId.ToString("D")), ("$frequency", source.QpcFrequency), ("$first", first.TimestampQpc));
+            using var insert = Sql.Prepare(connection,
+                "INSERT INTO ProcessMetricReadings (SampleId, Qpc, Payload) VALUES ($id, $qpc, $payload)",
+                ("$id", SqliteType.Integer), ("$qpc", SqliteType.Integer), ("$payload", SqliteType.Text));
+            insert.Transaction = transaction;
+            var trimmed = false;
+            foreach (var (reading, text, _) in readings)
             {
-                trimmed = true;
-                continue;
+                metricSampleId++;
+                // Events may have advanced retention while these readings were queued.
+                if (reading.TimestampQpc < Interlocked.Read(ref completeFromQpc))
+                {
+                    trimmed = true;
+                    continue;
+                }
+                insert.Parameters["$id"].Value = metricSampleId;
+                insert.Parameters["$qpc"].Value = reading.TimestampQpc;
+                insert.Parameters["$payload"].Value = text;
+                insert.ExecuteNonQuery();
             }
-            insert.Parameters["$id"].Value = metricSampleId;
-            insert.Parameters["$qpc"].Value = reading.TimestampQpc;
-            insert.Parameters["$payload"].Value = text;
-            insert.ExecuteNonQuery();
+            Sql.Execute(connection, """
+                UPDATE ProcessMetricInfo SET TotalSamples = TotalSamples + $count, Trimmed = MAX(Trimmed, $trimmed)
+                """, transaction, ("$count", readings.Count), ("$trimmed", trimmed));
+            var committedBytes = DatabaseBytes(excludeFreePages: false, transaction, cpuTransaction);
+            transaction.Commit();
+            committed = true;
+            cpuTransaction?.Commit();
+            Interlocked.Exchange(ref fileBytes, committedBytes);
         }
-        Sql.Execute(connection, """
-            UPDATE ProcessMetricInfo SET TotalSamples = TotalSamples + $count, Trimmed = MAX(Trimmed, $trimmed)
-            """, transaction, ("$count", readings.Count), ("$trimmed", trimmed));
-        transaction.Commit();
-        Interlocked.Exchange(ref fileBytes, DatabaseBytes());
+        catch (Exception error) when (committed && (error is SqliteException or IOException))
+        {
+            RefreshFileBytesAfterFailure();
+            throw;
+        }
+        finally
+        {
+            if (!committed)
+            {
+                Interlocked.Exchange(ref oldestSequence, originalOldest);
+                Interlocked.Exchange(ref completeFromQpc, originalCompleteFrom);
+            }
+        }
     }
 
     private CpuSampleIndex EnsureCpuDatabase()

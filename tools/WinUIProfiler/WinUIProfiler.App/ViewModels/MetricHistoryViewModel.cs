@@ -51,7 +51,7 @@ internal sealed class MetricHistoryViewModel
             Window = window;
             Data = window is null ? null : MetricChartData.FromWindow(window);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or SqliteException or
             ArgumentException or FormatException or OverflowException)
         {
             if (current != revision) return;
