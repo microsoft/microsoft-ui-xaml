@@ -1870,4 +1870,31 @@ void ShapeTests::PathMaskOffsetWhenClampedToMaxTextureSize()
     }
 }
 
+void ShapeTests::PathMarkupCommandAfterCloseUsesFigureStart()
+{
+    RunOnUIThread([&]()
+    {
+        auto loadFigures = [](Platform::String^ data)
+        {
+            auto path = safe_cast<xaml_shapes::Path^>(XamlReader::Load(
+                L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='" + data + L"'/>"));
+            return safe_cast<PathGeometry^>(path->Data)->Figures;
+        };
+
+        // The first figure ends at (10,10) but starts at (0,0), so 'm1,1' must start the next figure at (1,1).
+        auto figures = loadFigures(L"M0,0 L10,0 L10,10 z m1,1 L5,5 z");
+        VERIFY_ARE_EQUAL(2u, figures->Size);
+        VERIFY_IS_TRUE(figures->GetAt(0)->IsClosed);
+        VERIFY_ARE_EQUAL(1.0f, figures->GetAt(1)->StartPoint.X);
+        VERIFY_ARE_EQUAL(1.0f, figures->GetAt(1)->StartPoint.Y);
+
+        // 'H5' keeps the Y of the closed figure's start, so the line ends at (5,0).
+        figures = loadFigures(L"M0,0 L10,0 L10,10 z H5");
+        VERIFY_ARE_EQUAL(2u, figures->Size);
+        auto line = safe_cast<LineSegment^>(figures->GetAt(1)->Segments->GetAt(0));
+        VERIFY_ARE_EQUAL(5.0f, line->Point.X);
+        VERIFY_ARE_EQUAL(0.0f, line->Point.Y);
+    });
+}
+
 } } } } } }

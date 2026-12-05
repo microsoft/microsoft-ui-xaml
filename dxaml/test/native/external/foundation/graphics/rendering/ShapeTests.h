@@ -198,6 +198,10 @@ public:
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(PathMarkupCommandAfterCloseUsesFigureStart)
+        TEST_METHOD_PROPERTY(L"Description", L"In Path markup, commands after 'z' are relative to the closed figure's start point, as in WPF and SVG.")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 
