@@ -42,6 +42,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Print preview renders LinearGradientBrush Pad, Repeat and Reflect spread, the brush Transform, and gradients without stops as transparent.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyPrintPreviewSvgImageBrushAtNaturalSize)
+        TEST_METHOD_PROPERTY(L"Description", L"Print preview fills a Rectangle at the page origin with an SvgImageSource ImageBrush whose SVG has the Rectangle's size, and still prints the content after it.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
 };
 
 } } } } } }

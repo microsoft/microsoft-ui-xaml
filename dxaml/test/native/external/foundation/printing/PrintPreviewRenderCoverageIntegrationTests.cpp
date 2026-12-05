@@ -496,4 +496,81 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         preview.VerifyColor(L"green background", 150, 90, c_green);
     }
 
+    // The SVG is 100x100 and the filled Rectangle is 100x100 at the page origin, so the printed SVG bitmap maps 1:1
+    // onto the Rectangle.
+    void PrintPreviewRenderCoverageIntegrationTests::VerifyPrintPreviewSvgImageBrushAtNaturalSize()
+    {
+        TestCleanupWrapper cleanup;
+        PrintPreviewHarness preview(240.0f, 120.0f);
+
+        const char svgText[] =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">"
+            "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#008000\"/></svg>";
+        auto svgStream = CreateStream(reinterpret_cast<const BYTE*>(svgText), static_cast<unsigned int>(sizeof(svgText) - 1));
+
+        struct SvgLoadState
+        {
+            std::shared_ptr<Event> done = std::make_shared<Event>();
+            std::atomic<bool> opened{ false };
+            std::atomic<bool> failed{ false };
+        };
+        auto state = std::make_shared<SvgLoadState>();
+
+        RunOnUIThread([&]()
+        {
+            auto page = CreatePage(240, 120);
+
+            auto svg = ref new xaml_imaging::SvgImageSource();
+            svg->Opened += ref new wf::TypedEventHandler<xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceOpenedEventArgs^>(
+                [state](xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceOpenedEventArgs^)
+                {
+                    state->opened = true;
+                    state->done->Set();
+                });
+            svg->OpenFailed += ref new wf::TypedEventHandler<xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceFailedEventArgs^>(
+                [state](xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceFailedEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"SvgImageSource.OpenFailed: status %d", static_cast<int>(args->Status));
+                    state->failed = true;
+                    state->done->Set();
+                });
+            svg->SetSourceAsync(svgStream);
+
+            auto brush = ref new xaml_media::ImageBrush();
+            brush->ImageSource = svg;
+            brush->Stretch = xaml_media::Stretch::Fill;
+            AddRectangle(page, 0, 0, 100, 100, brush);
+            // Printed after the SVG-filled rectangle.
+            AddRectangle(page, 120, 0, 40, 40, Solid(c_red));
+
+            HostPage(page);
+            preview.AttachOnUIThread(page);
+        });
+
+        state->done->WaitForDefault();
+        LOG_OUTPUT(L"SVG opened: %d, failed: %d.", state->opened.load() ? 1 : 0, state->failed.load() ? 1 : 0);
+        VERIFY_IS_FALSE(state->failed.load());
+        VERIFY_IS_TRUE(state->opened.load());
+        if (!state->opened.load())
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (!preview.Preview())
+        {
+            return;
+        }
+
+        LOG_OUTPUT(L"The Rectangle shows the SVG's green, and nothing outside it.");
+        preview.VerifyColor(L"rectangle center", 50, 50, c_green);
+        preview.VerifyColor(L"rectangle near the top-left corner", 5, 5, c_green);
+        preview.VerifyColor(L"rectangle near the top-right corner", 95, 5, c_green);
+        preview.VerifyColor(L"rectangle near the bottom-left corner", 5, 95, c_green);
+        preview.VerifyColor(L"rectangle near the bottom-right corner", 95, 95, c_green);
+        preview.VerifyColor(L"right of the rectangle", 110, 50, c_white);
+        preview.VerifyColor(L"below the rectangle", 50, 110, c_white);
+        preview.VerifyColor(L"rectangle printed after the SVG fill", 140, 20, c_red);
+    }
+
 } } } } } }

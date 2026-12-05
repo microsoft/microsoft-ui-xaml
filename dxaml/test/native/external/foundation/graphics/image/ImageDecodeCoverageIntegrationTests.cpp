@@ -27,7 +27,8 @@ namespace
     }
 
     // An .ico with one solid 32bpp BMP image (empty AND mask) per { size, color } entry, written in the given order.
-    wsts::IRandomAccessStream^ CreateIcoStream(const std::vector<std::pair<uint32_t, uint32_t>>& images)
+    // A non-zero brokenSize adds a last directory entry of that size whose image data lies past the end of the file.
+    wsts::IRandomAccessStream^ CreateIcoStream(const std::vector<std::pair<uint32_t, uint32_t>>& images, uint32_t brokenSize = 0)
     {
         std::vector<uint8_t> bytes;
         const auto put = [&bytes](uint32_t value, int size)
@@ -38,15 +39,21 @@ namespace
             }
         };
         const auto maskSize = [](uint32_t size) { return (size + 31) / 32 * 4 * size; };
+        const auto dataSizeOf = [&maskSize](uint32_t size) { return 40 + size * size * 4 + maskSize(size); };
+        const uint32_t entryCount = static_cast<uint32_t>(images.size()) + (brokenSize != 0 ? 1 : 0);
         put(0, 2);
         put(1, 2);
-        put(static_cast<uint32_t>(images.size()), 2);
-        uint32_t offset = 6 + 16 * static_cast<uint32_t>(images.size());
+        put(entryCount, 2);
+        uint32_t offset = 6 + 16 * entryCount;
         for (const auto& image : images)
         {
-            const uint32_t dataSize = 40 + image.first * image.first * 4 + maskSize(image.first);
+            const uint32_t dataSize = dataSizeOf(image.first);
             put(image.first, 1); put(image.first, 1); put(0, 2); put(1, 2); put(32, 2); put(dataSize, 4); put(offset, 4);
             offset += dataSize;
+        }
+        if (brokenSize != 0)
+        {
+            put(brokenSize, 1); put(brokenSize, 1); put(0, 2); put(1, 2); put(32, 2); put(dataSizeOf(brokenSize), 4); put(offset + 4096, 4);
         }
         for (const auto& image : images)
         {
@@ -392,6 +399,16 @@ void ImageDecodeCoverageIntegrationTests::VerifyIcoBitmapImageDecodesClosestFram
     VERIFY_IS_TRUE(IsNearColor(tie.color, (tie.pixelWidth == 16) ? c_red : c_green));
     VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 40x40 green .ico", 23, 23).color, c_red));
     VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 40x40 green .ico", 25, 25).color, c_green));
+
+    // A 24x24 entry whose image data lies past the end of the file would be the closest image for 20x20 (4 per side,
+    // against 2 * 4 per side for 16x16 and 28 per side for 48x48). It cannot be read, so the closest readable image
+    // (16x16 red) is used, and 44x44 still picks 48x48 blue.
+    icoStream = CreateIcoStream({ { 16, c_red }, { 48, c_blue } }, 24);
+    const Decoded withBrokenNatural = decode(L"16x16 red + 48x48 blue + unreadable 24x24 .ico", 0, 0);
+    VERIFY_IS_TRUE(withBrokenNatural.pixelWidth == 16 || withBrokenNatural.pixelWidth == 48);
+    VERIFY_IS_TRUE(IsNearColor(withBrokenNatural.color, (withBrokenNatural.pixelWidth == 16) ? c_red : c_blue));
+    VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 48x48 blue + unreadable 24x24 .ico", 20, 20).color, c_red));
+    VERIFY_IS_TRUE(IsNearColor(decode(L"16x16 red + 48x48 blue + unreadable 24x24 .ico", 44, 44).color, c_blue));
     icoStream = nullptr;
 
     LOG_OUTPUT(L"> MultiSizeIcon.ico decoded to the render size of a 16x16 Image.");

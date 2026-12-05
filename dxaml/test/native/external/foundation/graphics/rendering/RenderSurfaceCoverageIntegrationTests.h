@@ -33,7 +33,7 @@ public:
     BEGIN_TEST_METHOD(VerifyDCompSurfaceTraceFeatureDumpsSurfaces)
         // The trace flags are read once per process, when the first DComp surface is created.
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
-        TEST_METHOD_PROPERTY(L"Description", L"With the DComp surface trace features enabled, drawing a SurfaceImageSource dumps the whole surface and each update rect to PNG files with the drawn content.")
+        TEST_METHOD_PROPERTY(L"Description", L"With the DComp surface trace features enabled, drawing a SurfaceImageSource dumps the whole surface and each update rect to PNG files with the drawn content, and the text surface drawn in the same scene is dumped as well.")
     END_TEST_METHOD()
 };
 

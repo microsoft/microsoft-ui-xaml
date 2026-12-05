@@ -27,7 +27,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyBindingPathStepNonInlineAndEmptyNameBranches)
-        TEST_METHOD_PROPERTY(L"Description", L"With PerfOptIn off and on: an attached-property path step bound to a DependencyObject source, and an intermediate step whose value is an empty IPropertyValue (first connect and reconnect) produce the FallbackValue and recover when a real value returns.")
+        TEST_METHOD_PROPERTY(L"Description", L"With PerfOptIn off and on: an attached-property path step bound to a DependencyObject source, and an intermediate step whose value is an empty IPropertyValue (first connect and reconnect) produce the FallbackValue and recover when a real value returns. A string index that cannot connect in the middle of the path uses FallbackValue until the indexed value exists.")
         TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false,true}")
     END_TEST_METHOD()
 

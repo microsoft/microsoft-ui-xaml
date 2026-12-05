@@ -33,6 +33,10 @@ public:
     BEGIN_TEST_METHOD(VerifyColorKeyFrameSplineAndEasingInterpolation)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies brush colors animated by SplineColorKeyFrame and EasingColorKeyFrame (cubic EaseIn, EaseOut and no easing) match the key spline and easing formulas at seeked times.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifySplineColorKeyFrameWithoutKeySpline)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies a SplineColorKeyFrame whose KeySpline is cleared stays between its neighbouring key frame values inside its segment, reaches its own value at its KeyTime and holds the last key frame value at the end.")
+    END_TEST_METHOD()
 };
 
 } } } } } }
