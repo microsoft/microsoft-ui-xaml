@@ -353,58 +353,11 @@ The default value is empty, which means WinUI does not save or restore the windo
 IDs are case-sensitive and app-scoped.
 
 Setting this property does not move the window. When the ID is not empty, WinUI restores the
-window's saved placement during the first `Window.Activate()`, and saves the placement when
-the window closes.
+window's saved placement during the first [`Window.Activate()`](#45-windowactivate), and
+[saves the placement](#automatic-saving) when the window closes.
 
 If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
 saves, but does not restore again.
-
-<a id="restoring-placement"></a>
-
-**Restoring placement**
-
-WinUI restores the window's saved position, size, and state when all of these are true:
-
-- Your app calls `Window.Activate()` on a window that has not been activated yet and is not
-  visible.
-- WinUI has saved placement for the ID.
-- The window's underlying AppWindow uses `OverlappedPresenter`.
-
-WinUI adapts the saved placement to the current displays, applies it, and then shows the
-window.
-
-WinUI does not move a window that is already visible. If your app shows and activates the
-window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
-
-| Saved `State` | Restored state |
-| --- | --- |
-| `Normal` | Normal, at `NormalRect`. |
-| `Maximized` | Maximized. `NormalRect` is the restore bounds. |
-| `Minimized` | Normal, at `NormalRect`. |
-| `Snapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
-| `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
-| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
-
-- WinUI never opens a window minimized, full screen, or in compact overlay. A window that
-  closed full screen or in compact overlay reopens at the windowed placement underneath.
-- Whether Windows snaps the window can depend on the Windows version and the user's snap
-  settings.
-- If the saved values look invalid, WinUI ignores them.
-
-Restoring placement is best effort. If WinUI cannot apply the saved placement, WinUI shows
-the window at its current placement.
-
-<a id="display-adaptation"></a>
-
-**Display adaptation**
-
-WinUI adjusts the restored placement to fit the current displays. For example, WinUI can:
-
-- Move the window to another display if the original display is disconnected.
-- Adjust the window's size when display scaling changes.
-- Move or resize the window so that it fits in the display's work area.
-
-The exact result depends on the display configuration and the Windows version.
 
 <a id="automatic-saving"></a>
 
@@ -454,9 +407,50 @@ For more about package identity, see
 void Activate();
 ```
 
-If the window has a `PlacementId`, the first call to `Activate` can restore the window's saved
-position, size, and state before WinUI shows the window. See
-[Restoring placement](#restoring-placement).
+If the window has a [`PlacementId`](#44-windowplacementid), the first call to `Activate` can
+restore the window's saved position, size, and state. WinUI restores them when all of these
+are true:
+
+- Your app calls `Window.Activate()` on a window that has not been activated yet and is not
+  visible.
+- WinUI has saved placement for the window's `PlacementId`.
+- The window's underlying AppWindow uses `OverlappedPresenter`.
+
+WinUI adapts the saved placement to the current displays, applies it, and then shows the
+window.
+
+WinUI does not move a window that is already visible. If your app shows and activates the
+window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
+
+| Saved `State` | Restored state |
+| --- | --- |
+| `Normal` | Normal, at `NormalRect`. |
+| `Maximized` | Maximized. `NormalRect` is the restore bounds. |
+| `Minimized` | Normal, at `NormalRect`. |
+| `Snapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
+| `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
+| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
+
+- WinUI never opens a window minimized, full screen, or in compact overlay. A window that
+  closed full screen or in compact overlay reopens at the windowed placement underneath.
+- Whether Windows snaps the window can depend on the Windows version and the user's snap
+  settings.
+- If the saved values look invalid, WinUI ignores them.
+
+Restoring placement is best effort. If WinUI cannot apply the saved placement, WinUI shows
+the window at its current placement.
+
+<a id="display-adaptation"></a>
+
+**Display adaptation**
+
+WinUI adjusts the restored placement to fit the current displays. For example, WinUI can:
+
+- Move the window to another display if the original display is disconnected.
+- Adjust the window's size when display scaling changes.
+- Move or resize the window so that it fits in the display's work area.
+
+The exact result depends on the display configuration and the Windows version.
 
 ## 5. API details
 
