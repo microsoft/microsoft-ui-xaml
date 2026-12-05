@@ -36,10 +36,19 @@ internal static class CompareRunsCommand
                 {
                     output.WriteLine($"{name}:");
                     foreach (var run in side.Runs)
+                    {
                         output.WriteLine($"  {run.Metadata.Id} build={run.Metadata.Build ?? "unknown"}: " +
                             $"successful={run.Successful}, excluded={run.Excluded}, missing={run.Missing}; " +
                             $"median={Number(run.Measurements.Median)}, p95={Number(run.Measurements.P95)}, " +
                             $"range={Number(run.Measurements.Minimum)}..{Number(run.Measurements.Maximum)} {run.Metadata.Unit}");
+                        var metadata = run.Metadata;
+                        output.WriteLine($"    scenario={Text(metadata.Scenario)}; action={Text(metadata.Action)}; " +
+                            $"starting state={Text(metadata.StartingState)}; input={Text(metadata.InputMethod)}; " +
+                            $"app={Text(metadata.App)}; runtime={Text(metadata.Runtime)}");
+                        output.WriteLine($"    machine={Text(metadata.Machine)}; configuration={Text(metadata.Configuration)}; " +
+                            $"start={Text(metadata.StartBoundary)}; end={Text(metadata.EndBoundary)}; kind={metadata.Kind}");
+                        foreach (var reason in run.ExcludedReasons) output.WriteLine($"    excluded: {reason}");
+                    }
                     output.WriteLine($"  Run medians: {Number(side.RunMedians.Median)}; " +
                         $"range={Number(side.RunMedians.Minimum)}..{Number(side.RunMedians.Maximum)}");
                 }
@@ -58,4 +67,5 @@ internal static class CompareRunsCommand
     }
 
     private static string Number(decimal? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+    private static string Text(string? value) => string.IsNullOrWhiteSpace(value) ? "unknown" : value;
 }

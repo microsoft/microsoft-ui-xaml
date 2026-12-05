@@ -69,6 +69,13 @@ internal static class RunComparisonTests
             Check(CliApplication.Run(["compare-runs", path, other, "--json"], output, error, default) == 0 &&
                 output.ToString().Contains("\"medianChange\": null"),
                 "Mismatched inputs must expose raw summaries without a comparison delta.");
+            output.GetStringBuilder().Clear();
+            Check(CliApplication.Run(["compare-runs", path, other], output, error, default) == 0 &&
+                new[] { "starting state=Closed", "starting state=Open", "scenario=Page", "action=Open", "input=Mouse",
+                    "app=Sample", "runtime=Runtime1", "machine=TestMachine", "configuration=Default",
+                    "start=HandlerStart", "end=LayoutComplete", "kind=elapsed", "excluded: Action failed" }
+                .All(text => output.ToString().Contains(text)),
+                "Text output must show both runs' complete metadata and exclusion reasons, not just a mismatch warning.");
             File.WriteAllText(other, "{\"schemaVersion\":1,\"runs\":null}");
             Check(CliApplication.Run(["compare-runs", path, other], output, error, default) == 2,
                 "Invalid input shape must not return an empty successful comparison.");
