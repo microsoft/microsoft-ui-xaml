@@ -441,6 +441,22 @@ void BindingPathStepCoverageIntegrationTests::VerifyBindingPathStepNonInlineAndE
         emptySource->Inner = empty;
         auto emptyTarget = BindText(L"Inner.Foo", emptySource, L"fb");
         VerifyText(emptyTarget, L"fb", L"Empty intermediate value on first connect uses FallbackValue");
+
+        // A string index that cannot connect in the middle of the path leaves nothing for the next step.
+        auto unresolvedTarget = ref new TextBlock();
+        unresolvedTarget->Tag = ref new Border();
+        auto unresolvedBinding = MakeBinding(L"Tag[missing].Foo", nullptr, L"fbU");
+        auto self = ref new RelativeSource();
+        self->Mode = RelativeSourceMode::Self;
+        unresolvedBinding->RelativeSource = self;
+        unresolvedTarget->SetBinding(TextBlock::TextProperty, unresolvedBinding);
+        VerifyText(unresolvedTarget, L"fbU", L"Unresolvable intermediate index uses FallbackValue");
+        auto resolvedTag = ref new PropertySet();
+        auto inner = ref new PathStepCoverageSource();
+        inner->Foo = L"z";
+        resolvedTag->Insert(L"missing", inner);
+        unresolvedTarget->Tag = resolvedTag;
+        VerifyText(unresolvedTarget, L"z", L"The path resolves once the indexed value exists");
     });
 }
 

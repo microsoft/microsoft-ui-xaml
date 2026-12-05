@@ -23,7 +23,7 @@ public:
     TEST_METHOD_CLEANUP(TestCleanup)
 
     BEGIN_TEST_METHOD(VerifyIcoBitmapImageDecodesClosestFrame)
-        TEST_METHOD_PROPERTY(L"Description", L"Decodes multi-size .ico files at sizes around each contained image and verifies the closest image is shown (scaling down preferred, the first image kept on an equal distance), and that an undecodable closest image falls back to the default one.")
+        TEST_METHOD_PROPERTY(L"Description", L"Decodes multi-size .ico files at sizes around each contained image and verifies the closest image is shown (scaling down preferred, the first image kept on an equal distance), and that an undecodable closest image falls back to the default one, and an unreadable image entry is skipped for the closest readable one.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyAnimatedGifStopReturnsToFirstFrame)

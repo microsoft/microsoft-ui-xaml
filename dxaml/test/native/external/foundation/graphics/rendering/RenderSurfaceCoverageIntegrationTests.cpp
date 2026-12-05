@@ -700,8 +700,14 @@ void RenderSurfaceCoverageIntegrationTests::VerifyDCompSurfaceTraceFeatureDumpsS
         image->Height = 30;
         image->Stretch = xaml_media::Stretch::None;
         image->Source = sis;
+        // Text is rasterized into its own DComp surface, which is traced as well.
+        auto text = ref new xaml_controls::TextBlock();
+        text->Text = L"Traced text";
+        text->FontSize = 20;
+        xaml_controls::Canvas::SetTop(text, 50);
         auto root = ref new xaml_controls::Canvas();
         root->Children->Append(image);
+        root->Children->Append(text);
         wh->WindowContent = root;
     });
     VERIFY_IS_NOT_NULL(sisNative.Get());
@@ -744,6 +750,23 @@ void RenderSurfaceCoverageIntegrationTests::VerifyDCompSurfaceTraceFeatureDumpsS
     VERIFY_IS_TRUE(prefix == partialRectDump.substr(0, partialRectDump.size() - wcslen(L"_10_5_20X10.png")));
     const std::wstring wholeDump = prefix + L"_Whole.png";
     VERIFY_IS_TRUE(newDumps.find(wholeDump) != newDumps.end());
+
+    // Names are DCompSurfaceDump_<frame>_<surface>_...; the text surface gets whole-surface dumps of its own.
+    const auto surfaceOf = [](const std::wstring& name)
+    {
+        const size_t frameEnd = name.find(L'_', wcslen(L"DCompSurfaceDump_"));
+        const size_t surfaceEnd = (frameEnd == std::wstring::npos) ? std::wstring::npos : name.find(L'_', frameEnd + 1);
+        return (surfaceEnd == std::wstring::npos) ? std::wstring() : name.substr(frameEnd + 1, surfaceEnd - frameEnd - 1);
+    };
+    const std::wstring sisSurface = surfaceOf(wholeDump);
+    VERIFY_IS_FALSE(sisSurface.empty());
+    bool otherSurfaceDumped = false;
+    for (const auto& name : newDumps)
+    {
+        const std::wstring surface = surfaceOf(name);
+        otherSurfaceDumped = otherSurfaceDumped || (EndsWith(name, L"_Whole.png") && !surface.empty() && surface != sisSurface);
+    }
+    VERIFY_IS_TRUE(otherSurfaceDumped);
 
     // Every dump holds the whole surface as it is after the frame's updates.
     for (const auto& name : { wholeDump, partialRectDump })

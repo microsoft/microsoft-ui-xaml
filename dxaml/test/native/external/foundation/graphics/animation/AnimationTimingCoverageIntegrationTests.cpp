@@ -8,6 +8,7 @@
 #include <TestCleanupWrapper.h>
 #include <array>
 #include <cmath>
+#include <functional>
 #undef GetCurrentTime
 
 using namespace Microsoft::UI::Xaml;
@@ -525,6 +526,109 @@ void AnimationTimingCoverageIntegrationTests::VerifyColorKeyFrameSplineAndEasing
     LOG_OUTPUT(L"SkipToFill holds the last key frame value");
     RunOnUIThread([&]() { if (storyboard) { storyboard->SkipToFill(); } });
     verifyColorsAt(2.0);
+}
+
+//------------------------------------------------------------------------
+//
+// Black -> red over [0s, 1s] and red -> blue over [1s, 2s], both with SplineColorKeyFrames whose KeySpline is
+// cleared. Without a key spline the progress inside a segment is not specified here, so the checks only use what
+// holds for any progress in [0, 1]: inside a segment the color stays between the two key frame values, and each key
+// frame value is reached at its KeyTime.
+//
+//------------------------------------------------------------------------
+void AnimationTimingCoverageIntegrationTests::VerifySplineColorKeyFrameWithoutKeySpline()
+{
+    TestCleanupWrapper cleanup;
+
+    Canvas^ root = nullptr;
+    Storyboard^ storyboard = nullptr;
+    SolidColorBrush^ brush = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (storyboard) { storyboard->Stop(); }
+            storyboard = nullptr;
+            brush = nullptr;
+            root = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        brush = ref new SolidColorBrush(Microsoft::UI::ColorHelper::FromArgb(0xff, 0, 0, 0));
+        auto panel = ref new Canvas();
+        panel->Width = 50;
+        panel->Height = 20;
+        panel->Background = brush;
+        root = ref new Canvas();
+        root->Children->Append(panel);
+
+        auto toRed = ref new SplineColorKeyFrame();
+        toRed->KeyTime = KeyTimeHelper::FromTimeSpan(Ticks(c_ticksPerSecond));
+        toRed->Value = Microsoft::UI::ColorHelper::FromArgb(0xff, 0xff, 0, 0);
+        toRed->KeySpline = nullptr;
+        VERIFY_IS_NULL(toRed->KeySpline);
+
+        auto toBlue = ref new SplineColorKeyFrame();
+        toBlue->KeyTime = KeyTimeHelper::FromTimeSpan(Ticks(2 * c_ticksPerSecond));
+        toBlue->Value = Microsoft::UI::ColorHelper::FromArgb(0xff, 0, 0, 0xff);
+        toBlue->KeySpline = nullptr;
+
+        auto animation = ref new ColorAnimationUsingKeyFrames();
+        animation->KeyFrames->Append(toRed);
+        animation->KeyFrames->Append(toBlue);
+        Storyboard::SetTarget(animation, brush);
+        Storyboard::SetTargetProperty(animation, L"Color");
+        storyboard = ref new Storyboard();
+        storyboard->Children->Append(animation);
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]() { if (storyboard) { storyboard->Begin(); } });
+    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    RunOnUIThread([&]() { if (storyboard) { storyboard->Pause(); } });
+
+    // Values apply on the tick after a seek; poll with a bound until the color satisfies the check.
+    auto readColorWhen = [&](const std::function<bool(::Windows::UI::Color)>& accept)
+    {
+        ::Windows::UI::Color color = {};
+        for (int attempt = 0; attempt < c_maxPollTicks; ++attempt)
+        {
+            TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+            RunOnUIThread([&]() { if (brush) { color = brush->Color; } });
+            if (accept(color))
+            {
+                break;
+            }
+        }
+        LOG_OUTPUT(L"Color #%02X%02X%02X%02X", color.A, color.R, color.G, color.B);
+        return color;
+    };
+    auto seek = [&](double seconds)
+    {
+        LOG_OUTPUT(L"Seek to %.2fs while paused", seconds);
+        const int64 seekTicks = static_cast<int64>(seconds * c_ticksPerSecond);
+        RunOnUIThread([&]() { if (storyboard) { storyboard->Seek(Ticks(seekTicks)); } });
+    };
+    // Black -> red: only the red channel may change. Red -> blue: red and blue move in opposite directions.
+    auto isBlackToRed = [](::Windows::UI::Color c) { return c.A == 0xff && c.G == 0 && c.B == 0; };
+    auto isRedToBlue = [](::Windows::UI::Color c) { return c.A == 0xff && c.G == 0 && c.R + c.B >= 254 && c.R + c.B <= 256; };
+    auto isColor = [](unsigned char r, unsigned char b) { return [r, b](::Windows::UI::Color c) { return c.A == 0xff && c.R == r && c.G == 0 && c.B == b; }; };
+
+    seek(0.5);
+    VERIFY_IS_TRUE(isBlackToRed(readColorWhen(isBlackToRed)), L"Inside the first segment the color is between black and red");
+
+    seek(1.0);
+    VERIFY_IS_TRUE(isColor(0xff, 0)(readColorWhen(isColor(0xff, 0))), L"The first key frame value is reached at its KeyTime");
+
+    seek(1.5);
+    VERIFY_IS_TRUE(isRedToBlue(readColorWhen(isRedToBlue)), L"Inside the second segment the color is between red and blue");
+
+    LOG_OUTPUT(L"SkipToFill holds the last key frame value");
+    RunOnUIThread([&]() { if (storyboard) { storyboard->SkipToFill(); } });
+    VERIFY_IS_TRUE(isColor(0, 0xff)(readColorWhen(isColor(0, 0xff))), L"The last key frame value is held");
 }
 
 } } } } } }
