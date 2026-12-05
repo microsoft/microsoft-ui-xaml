@@ -44,16 +44,44 @@ internal static class InteractionTests
                     [new("IsStart", true), new("FrameNumber", 1U)]));
                 writer.Process(++sequence, new(250, 250, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
                     [new("IsStart", false), new("FrameNumber", 1U)]));
+                writer.Process(++sequence, new(260, 260, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", true), new("FrameNumber", 2U)]));
+                Mark(265, true, "TieLate");
+                writer.Process(++sequence, new(270, 270, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", false), new("FrameNumber", 2U)]));
+                Mark(270, false, "TieLate");
+                writer.Process(++sequence, new(280, 280, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", true), new("FrameNumber", 3U)]));
+                Mark(285, true, "TieEarly");
+                Mark(300, false, "TieEarly");
+                writer.Process(++sequence, new(300, 300, 42, 7, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", false), new("FrameNumber", 3U)]));
+                Mark(310, true, "F");
+                Mark(320, true, "F");
+                Mark(330, false, "F");
+                Mark(340, true, "F");
+                Mark(350, false, "F");
+                Mark(360, false, "F");
             }
             var hash = SHA256.HashData(File.ReadAllBytes(path));
             var ticks = SessionFile.ReadFrames(path);
             var result = SessionFile.ReadInteractions(path, config);
             var complete = result.Intervals.Where(item => item.Status == "complete").ToArray();
-            Check(complete.Length == 5 && result.Intervals.Count(item => item.Status == "ambiguous") == 2 &&
+            Check(complete.Length == 7 && result.Intervals.Count(item => item.Status == "ambiguous") == 9 &&
                 result.Intervals.Count(item => item.Status == "missingStart") == 1 &&
                 result.Intervals.Count(item => item.Status == "missingStop") == 1 &&
                 result.Intervals.Count(item => item.Status == "missingCorrelation") == 1,
                 "Interleaved/nested actions must pair independently; ambiguous or missing boundaries must not be guessed.");
+            Check(result.Intervals.Where(item => (item.Start ?? item.Stop)!.Correlation is
+                    { ValueKind: JsonValueKind.String } id && id.GetString() == "F")
+                .All(item => item.Status == "ambiguous" && item.ElapsedMilliseconds is null &&
+                    (item.Start is null) != (item.Stop is null)),
+                "Overlapping IDs must stay ambiguous until all boundaries are exhausted, without inventing start/stop pairs.");
+            Check(complete.Single(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.String &&
+                    item.Start.Correlation.Value.GetString() == "TieLate").NextTickEndQpc == 300 &&
+                complete.Single(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.String &&
+                    item.Start.Correlation.Value.GetString() == "TieEarly").NextTickEndQpc == 300,
+                "Equal-QPC stops must respect sequence order on both sides of the tick completion.");
             var action = complete.Single(item => item.Start!.Correlation!.Value.ValueKind == JsonValueKind.String &&
                 item.Start.Correlation.Value.GetString() == "A" && item.Start.Stage == "Action");
             Check(action.ElapsedMilliseconds == 100 && action.StartToNextTickEndMilliseconds == 200 &&
@@ -82,7 +110,7 @@ internal static class InteractionTests
             using (var json = JsonDocument.Parse(output.ToString()))
                 Check(json.RootElement.GetProperty("returned").GetInt32() == 1 &&
                     json.RootElement.GetProperty("intervals")[0].GetProperty("elapsedMilliseconds").GetDouble() == 100 &&
-                    json.RootElement.GetProperty("total").GetInt32() == 10,
+                    json.RootElement.GetProperty("total").GetInt32() == 19,
                     "CLI paging must retain exact intervals and distinguish returned from total observations.");
             File.WriteAllText(configPath, JsonSerializer.Serialize(config with { StageField = "NotRecorded" },
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));

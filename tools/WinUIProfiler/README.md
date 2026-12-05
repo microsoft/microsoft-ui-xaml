@@ -1551,7 +1551,10 @@ to that tick's end. This is a separate observation, not proof of causality or
 screen presentation; its elapsed gaps are not CPU work.
 
 Events are ordered by `(Qpc, Seq)`, not arrival order alone. Reused IDs with
-overlapping starts are ambiguous; missing starts/stops, correlation IDs or stage
+overlapping starts remain ambiguous until all their stops have been observed.
+Their markers are reported separately, without guessed start/stop pairs or
+durations. Same-QPC tick completions respect the marker's sequence order.
+Missing starts/stops, correlation IDs or stage
 fields stay explicit, without invented durations. Nested or concurrent stage
 durations must not be summed. Existing tick durations, event association and
 launch milestones are unchanged. Check the returned recording's coverage,

@@ -48,7 +48,7 @@ public static partial class SessionFile
                 frequency = value is long qpc ? qpc : 0;
                 SessionQueries.Report(metadata, 1);
             }
-            var open = new Dictionary<(string Correlation, string Stage), List<InteractionMarker>>();
+            var open = new Dictionary<(string Correlation, string Stage), PendingInteraction>();
             var intervals = new List<InteractionInterval>();
             double? Duration(long start, long end) => frequency > 0 ? (double)(((decimal)end - start) * 1000 / frequency) : null;
             ReadEvents(connection, transaction, info, readFrequency, zero, (_, _, types) =>
@@ -77,29 +77,37 @@ public static partial class SessionFile
                 var key = (identity.Value.GetRawText(), name);
                 if (starts)
                 {
-                    if (!open.TryGetValue(key, out var pending)) open[key] = pending = [];
-                    pending.Add(marker);
+                    if (!open.TryGetValue(key, out var pending)) open[key] = pending = new();
+                    if (pending.Starts.Count > pending.Stops.Count) pending.Ambiguous = true;
+                    pending.Starts.Add(marker);
                 }
-                else if (!open.Remove(key, out var pending))
+                else if (!open.TryGetValue(key, out var pending))
                     intervals.Add(new("missingStart", null, marker, null, null, null, null));
-                else if (pending.Count == 1)
-                    intervals.Add(new("complete", pending[0], marker, Duration(pending[0].Qpc, marker.Qpc), null, null, null));
                 else
-                    intervals.AddRange(pending.Select(start => new InteractionInterval("ambiguous", start, marker, null, null, null, null)));
+                {
+                    pending.Stops.Add(marker);
+                    if (pending.Starts.Count != pending.Stops.Count) return;
+                    open.Remove(key);
+                    if (!pending.Ambiguous)
+                        intervals.Add(new("complete", pending.Starts[0], marker, Duration(pending.Starts[0].Qpc, marker.Qpc), null, null, null));
+                    else AddAmbiguous(pending);
+                }
             }, token);
             foreach (var pending in open.Values)
-                intervals.AddRange(pending.Select(start => new InteractionInterval(
-                    pending.Count > 1 ? "ambiguous" : "missingStop", start, null, null, null, null, null)));
+                if (pending.Ambiguous) AddAmbiguous(pending);
+                else intervals.Add(new("missingStop", pending.Starts[0], null, null, null, null, null));
 
             var threads = intervals.Where(item => item.Status == "complete").Select(item => item.Start!.ThreadId).Distinct().ToArray();
-            var ticks = new Dictionary<int, List<(long Id, long End)>>();
+            var ticks = new Dictionary<int, List<(long Id, long End, long EndSeq)>>();
             if (threads.Length > 0)
             {
                 using var command = Command(connection, transaction, $"""
-                    SELECT FrameId, ThreadId, EndQpc FROM Frames
-                    WHERE ThreadId IN ({string.Join(',', threads.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)))})
-                        AND StartQpc IS NOT NULL AND EndQpc >= StartQpc
-                    ORDER BY ThreadId, EndQpc, FrameId
+                    SELECT f.FrameId, f.ThreadId, f.EndQpc, MAX(e.Seq) AS EndSeq
+                    FROM Frames f JOIN FrameEvents e ON e.FrameId = f.FrameId
+                    WHERE f.ThreadId IN ({string.Join(',', threads.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)))})
+                        AND f.StartQpc IS NOT NULL AND f.EndQpc >= f.StartQpc
+                    GROUP BY f.FrameId, f.ThreadId, f.EndQpc
+                    ORDER BY f.ThreadId, f.EndQpc, EndSeq, f.FrameId
                     """);
                 using var reader = command.ExecuteReader();
                 long read = 0;
@@ -108,7 +116,8 @@ public static partial class SessionFile
                     token.ThrowIfCancellationRequested();
                     var thread = reader.GetInt32(1);
                     if (!ticks.TryGetValue(thread, out var list)) ticks[thread] = list = [];
-                    list.Add((reader.GetInt64(0), reader.GetInt64(2)));
+                    // FrameIndex attributes the stop last and sets EndQpc on that same event.
+                    list.Add((reader.GetInt64(0), reader.GetInt64(2), reader.GetInt64(3)));
                     read++;
                 }
                 SessionQueries.Report(command, read);
@@ -123,7 +132,8 @@ public static partial class SessionFile
                 while (low < high)
                 {
                     var middle = low + (high - low) / 2;
-                    if (list[middle].End < item.Stop!.Qpc) low = middle + 1;
+                    if (list[middle].End < item.Stop!.Qpc ||
+                        list[middle].End == item.Stop.Qpc && list[middle].EndSeq < item.Stop.Sequence) low = middle + 1;
                     else high = middle;
                 }
                 if (low < list.Count)
@@ -135,6 +145,14 @@ public static partial class SessionFile
                 (intervals.Count == 0 ? "No matching interaction markers were observed. " : "") +
                 (frequency <= 0 ? "The recording's QPC frequency was not recorded; durations are unknown. " : "") +
                 "Marker-paired elapsed time and elapsed time to the next completed tick on the starting thread are separate measurements, not CPU work or proof of presentation or causality. Stages may overlap and must not be summed. Missing/ambiguous pairs, lost events, trimmed history or a recording in progress limit conclusions; provider events not recorded cannot be recovered.");
+
+            void AddAmbiguous(PendingInteraction pending)
+            {
+                intervals.AddRange(pending.Starts.Select(start =>
+                    new InteractionInterval("ambiguous", start, null, null, null, null, null)));
+                intervals.AddRange(pending.Stops.Select(stop =>
+                    new InteractionInterval("ambiguous", null, stop, null, null, null, null)));
+            }
         }
         catch (SqliteException failure) when (failure.SqliteErrorCode == raw.SQLITE_INTERRUPT && token.IsCancellationRequested)
         {
@@ -148,6 +166,13 @@ public static partial class SessionFile
 
     private static object? Field(ProfilerEvent evt, string name) =>
         evt.Fields.SingleOrDefault(field => field.Name == name).Value;
+
+    private sealed class PendingInteraction
+    {
+        public List<InteractionMarker> Starts { get; } = [];
+        public List<InteractionMarker> Stops { get; } = [];
+        public bool Ambiguous { get; set; }
+    }
     private static JsonElement? Correlation(object? value) => value switch
     {
         string text when !string.IsNullOrWhiteSpace(text) => JsonSerializer.SerializeToElement(text),
