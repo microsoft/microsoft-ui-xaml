@@ -6,6 +6,10 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using WinUIProfiler.Cli;
+using WinUIProfiler.Contracts;
+using WinUIProfiler.Engine.Metrics;
+using WinUIProfiler.Engine.Storage;
+using WinUIProfiler.Engine.Target;
 
 internal static class ScenarioTests
 {
@@ -20,7 +24,7 @@ internal static class ScenarioTests
         {
             var planPath = Path.Combine(directory, "plan.json");
             var plan = new ScenarioCommands.Plan(1, "roundtrips", "home", "cooperative", 5, 50,
-                [new("out", "detail"), new("back", "home")], [0, 100], 5000);
+                [new("out", "detail"), new("back", "home")], [0, 100], 5000, 60000);
             await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, JsonOptions));
             var executable = Path.Combine(AppContext.BaseDirectory, "WinUIProfiler.Tests.exe");
             Require(File.Exists(executable), "The tests apphost is the runnable cooperative EXE.");
@@ -127,7 +131,7 @@ internal static class ScenarioTests
                 var cancelArgs = Arguments("timeout", "cancel");
                 var run = Task.Run(() => CliApplication.Run(cancelArgs, stdout, stderr, stop.Token));
                 var entered = Path.Combine(directory, "cancel.ndjson");
-                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(70));
                 try
                 {
                     while (!File.Exists(entered) || !(await ReadActiveResultsAsync(entered, deadline.Token))
@@ -167,6 +171,7 @@ internal static class ScenarioTests
                     "Unrepresentable action totals must not overflow into a valid plan.");
             }
             Console.WriteLine("Passed scenario: profiling consent, unsupported input and action count validation.");
+            await RunReviewAsync();
         }
         finally
         {
@@ -176,6 +181,239 @@ internal static class ScenarioTests
                 catch (IOException) when (attempt < 20) { await Task.Delay(100); }
             }
         }
+    }
+
+    internal static async Task RunReviewAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Scenario review tests require Windows.");
+        var directory = Path.Combine(Environment.CurrentDirectory, ".scenario-review-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var failures = new List<Exception>();
+        var executable = Path.Combine(AppContext.BaseDirectory, "WinUIProfiler.Tests.exe");
+        var planPath = Path.Combine(directory, "plan.json");
+        var plan = new ScenarioCommands.Plan(1, "profiled roundtrip", "home", "cooperative", 1, 1,
+            [new("out", "detail"), new("back", "home")], [0, 2], 500, 60000);
+        string[] Arguments(string name, string target, string mode, bool baseline = false) =>
+            ["scenario", "run", "--exe", target, "--arguments", "--scenario-probe " + mode,
+                "--plan", planPath, "--out", Path.Combine(directory, name + ".ndjson"), baseline ? "--baseline" : "--profiled",
+                .. baseline ? Array.Empty<string>() : new[] { "--trust-local-binaries" }];
+        try
+        {
+            foreach (var mode in new[] { "success", "connect-timeout", "connect-aggregate-timeout", "capture-timeout",
+                "capture-deadline", "capture-cancel", "timeout-cleanup", "timeout-late-cancel", "bad-etw", "bad-recording",
+                "etw-after-setup", "capture-failure" })
+            {
+                await Check(mode, async () =>
+                {
+                    var path = Path.Combine(directory, mode + ".ndjson");
+                    await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan with
+                    {
+                        SnapshotPositions = mode is "bad-etw" or "bad-recording" or "etw-after-setup" ? [] : plan.SnapshotPositions
+                    }, JsonOptions));
+                    using var stop = new CancellationTokenSource();
+                    using var connection = new ProfileConnection(mode);
+                    if (mode == "timeout-late-cancel") connection.OnDispose = stop.Cancel;
+                    using var output = new StringWriter();
+                    using var error = new StringWriter();
+                    var run = ScenarioCommands.RunAsync(Arguments(mode, executable, "success"), output, error, stop.Token,
+                        (settings, _) =>
+                        {
+                            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+                            using var child = Process.GetProcessById(int.Parse(settings.Target, System.Globalization.CultureInfo.InvariantCulture));
+                            Require(settings.Kind == TargetLaunchKind.Attach && settings.TrustLocalBinaries &&
+                                settings.ExpectedCreationTimeFileTime == child.StartTime.ToFileTimeUtc() &&
+                                settings.SessionDirectory == path + ".artifacts",
+                                "The profiled path must attach to the real owned child with exact creation identity and consent.");
+                            if (mode == "connect-timeout") throw new TimeoutException("Actual connect deadline.");
+                            if (mode == "connect-aggregate-timeout")
+                                throw new AggregateException(new TimeoutException("Actual connect deadline."), new IOException("Connect cleanup failed."));
+                            connection.Scope = new(Guid.NewGuid(), TargetConnection.Identify(child));
+                            return Task.FromResult<LiveCommands.ILiveConnection>(connection);
+                        });
+                    try
+                    {
+                        if (mode == "capture-cancel")
+                        {
+                            await connection.Capturing.Task.WaitAsync(TimeSpan.FromSeconds(70));
+                            stop.Cancel();
+                        }
+                        var code = await run.WaitAsync(TimeSpan.FromSeconds(70));
+                        Require(code == (mode == "success" ? 0 : mode == "capture-cancel" ? 4 : 3),
+                            "Profiled exit must preserve its real outcome: " + output + error);
+                        using var rows = ReadResults(path);
+                        var summary = rows.Summary;
+                        Require(!summary.GetProperty("baseline").GetBoolean(), "This must exercise the profiled runner, not baseline.");
+                        if (mode == "success")
+                        {
+                            Require(summary.GetProperty("completed").GetInt32() == 2 &&
+                                rows.OfType("checkpoint").All(row => row.GetProperty("snapshotState").GetString() == "captured") &&
+                                connection.Captures == 2 && connection.DisposeCalls == 1,
+                                "Profiled success must attach, capture, disconnect and finish its real child protocol.");
+                        }
+                        else
+                        {
+                            var outcome = mode == "capture-cancel" ? "canceled" :
+                                mode.Contains("timeout", StringComparison.Ordinal) || mode == "capture-deadline" ? "timedOut" : "failed";
+                            Require(summary.GetProperty("failureOutcome").GetString() == outcome &&
+                                summary.GetProperty("attempted").GetInt32() == 0 &&
+                                summary.GetProperty("targetTerminated").GetBoolean(),
+                                "Primary outcome and owned cleanup must survive profiled failure: " + summary);
+                            if (mode is "bad-etw" or "bad-recording")
+                                Require(rows.OfType("attempt").Length == 0,
+                                    "Known recording failure must stop even setup, without requiring any checkpoints.");
+                            if (mode == "etw-after-setup")
+                                Require(rows.OfType("setup").Length == 1 && rows.OfType("action").Length == 0,
+                                    "Recording health must be checked again before each action, not only once after attach.");
+                            if (mode.StartsWith("capture", StringComparison.Ordinal) || mode == "timeout-cleanup")
+                                Require(rows.OfType("checkpoint").Single().GetProperty("outcome").GetString() == outcome,
+                                    "The durable checkpoint must classify the actual capture exception, not merely task cancellation.");
+                            if (mode == "timeout-cleanup")
+                                Require(summary.GetProperty("cleanupErrors").GetArrayLength() > 0 &&
+                                    summary.GetProperty("error").GetString() == "Actual snapshot deadline.",
+                                    "Cleanup errors must be reported separately without replacing the primary timeout.");
+                        }
+                        AssertChildExited(summary.GetProperty("process"));
+                    }
+                    finally
+                    {
+                        stop.Cancel();
+                        await run.WaitAsync(TimeSpan.FromSeconds(70));
+                        CloseOwnedResult(path);
+                    }
+                });
+            }
+
+            var alias = Path.Combine(directory, "alias");
+            var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                Arguments = $"/d /c mklink /J \"{alias}\" \"{AppContext.BaseDirectory.TrimEnd('\\')}\""
+            };
+            using (var helper = Process.Start(start) ?? throw new IOException("Junction helper did not start."))
+            {
+                await helper.WaitForExitAsync();
+                Require(helper.ExitCode == 0, "Creating the actual junction failed: " + await helper.StandardError.ReadToEndAsync());
+            }
+            try
+            {
+                foreach (var canceled in new[] { false, true })
+                    await Check(canceled ? "alias-cancel" : "alias-timeout", async () =>
+                    {
+                        var name = canceled ? "alias-cancel" : "alias-timeout";
+                        var path = Path.Combine(directory, name + ".ndjson");
+                        // Windows strips the extended-path prefix from the queried image name.
+                        var target = @"\\?\" + Path.Combine(alias, "WinUIProfiler.Tests.exe");
+                        await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan with
+                        {
+                            SnapshotPositions = [], TimeoutMilliseconds = canceled ? 10000 : 500
+                        }, JsonOptions));
+                        using var stop = new CancellationTokenSource();
+                        using var output = new StringWriter();
+                        using var error = new StringWriter();
+                        var run = Task.Run(() => CliApplication.Run(Arguments(name, target, "timeout", baseline: true),
+                            output, error, stop.Token));
+                        try
+                        {
+                            if (canceled)
+                            {
+                                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(70));
+                                while (!File.Exists(path) || !(await ReadActiveResultsAsync(path, deadline.Token))
+                                    .Contains("\"type\":\"progress\"", StringComparison.Ordinal))
+                                    await Task.Delay(10, deadline.Token);
+                                stop.Cancel();
+                            }
+                            Require(await run.WaitAsync(TimeSpan.FromSeconds(70)) == (canceled ? 4 : 3), "Alias run must stop.");
+                            using var rows = ReadResults(path);
+                            Require(rows.Summary.GetProperty("targetTerminated").GetBoolean() &&
+                                rows.Summary.GetProperty("failureOutcome").GetString() == (canceled ? "canceled" : "timedOut"),
+                                "A valid aliased launch must close its owned child and preserve the primary stop outcome.");
+                            AssertChildExited(rows.Summary.GetProperty("process"));
+                        }
+                        finally
+                        {
+                            stop.Cancel();
+                            await run.WaitAsync(TimeSpan.FromSeconds(70));
+                            CloseOwnedResult(path);
+                        }
+                    });
+            }
+            finally { Directory.Delete(alias); }
+            if (failures.Count > 0) throw new AggregateException("Scenario review regressions failed.", failures);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+
+        async Task Check(string name, Func<Task> test)
+        {
+            try { await test(); Console.WriteLine("Passed scenario review: " + name + "."); }
+            catch (Exception failure)
+            {
+                failures.Add(new InvalidOperationException(name + ": " + failure.Message, failure));
+                Console.WriteLine("Failed scenario review: " + name + ": " + failure.Message);
+            }
+        }
+    }
+
+    private static void CloseOwnedResult(string path)
+    {
+        if (!File.Exists(path)) return;
+        using var rows = ReadResults(path);
+        var identity = rows.Summary.GetProperty("process");
+        try
+        {
+            using var child = Process.GetProcessById(identity.GetProperty("processId").GetInt32());
+            if (!child.HasExited && child.StartTime.ToFileTimeUtc() == identity.GetProperty("creationTimeFileTime").GetInt64())
+            {
+                child.Kill();
+                child.WaitForExit(5000);
+            }
+        }
+        catch (ArgumentException) { }
+    }
+
+    private sealed class ProfileConnection(string mode) : LiveCommands.ILiveConnection, IDisposable
+    {
+        public string State => "Connected";
+        public string Detail => "";
+        public SessionScope? Scope { get; set; }
+        public string RuntimePath => "test connection";
+        public DateTime? LastHelloUtc => null;
+        public Task Completion => Ended.Task;
+        public MetricHistory? History => null;
+        public EtwStatus? Etw => new(false, 1, 1, 0, 0, 0);
+        private int healthReads;
+        public string? EtwError => mode == "bad-etw" || mode == "etw-after-setup" && ++healthReads > 1 ? "ETW unavailable" : null;
+        public RecordingStatus? Recording => mode == "bad-recording" ? null : new("test.sqlite", 1, 1, 1, null);
+        public string? RecordingError => null;
+        private TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private CancellationTokenSource Stopped { get; } = new();
+        internal TaskCompletionSource Capturing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Captures { get; private set; }
+        internal int DisposeCalls { get; private set; }
+        public async Task<SavedTreeSnapshot> TakeSnapshotAsync(string directory, CancellationToken token)
+        {
+            Captures++;
+            Capturing.TrySetResult();
+            if (mode is "capture-timeout" or "timeout-cleanup" or "timeout-late-cancel")
+                throw new TimeoutException("Actual snapshot deadline.");
+            if (mode == "capture-failure") throw new IOException("Capture failed.");
+            if (mode is "capture-cancel" or "capture-deadline") await Task.Delay(Timeout.Infinite, Stopped.Token);
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, $"test-snapshot-{Captures}.json");
+            await File.WriteAllTextAsync(path, "{\"source\":\"connection test stub\"}", token);
+            return new(path, Guid.NewGuid(), 0, 0, 0, 0, null);
+        }
+        public Task<SavedTreeSnapshot> TakeSnapshotToFileAsync(string path, CancellationToken token) =>
+            throw new NotSupportedException();
+        public ValueTask DisposeAsync()
+        {
+            DisposeCalls++;
+            OnDispose?.Invoke();
+            Stopped.Cancel();
+            Ended.TrySetResult();
+            return mode == "timeout-cleanup" ? ValueTask.FromException(new IOException("Cleanup failed.")) : ValueTask.CompletedTask;
+        }
+        public void Dispose() => Stopped.Dispose();
+        internal Action? OnDispose { get; set; }
     }
 
     private static async Task<(int Code, string Output, string Error)> RunCliAsync(string[] args)
@@ -195,7 +433,7 @@ internal static class ScenarioTests
         var stderr = process.StandardError.ReadToEndAsync();
         try
         {
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
             return (process.ExitCode, await stdout, await stderr);
         }
         finally

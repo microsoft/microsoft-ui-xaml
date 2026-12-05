@@ -368,7 +368,8 @@ dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release
     { "name": "back", "argument": "home" }
   ],
   "snapshotPositions": [0, 100],
-  "timeoutMilliseconds": 5000
+  "timeoutMilliseconds": 5000,
+  "startupTimeoutMilliseconds": 60000
 }
 '@ | Set-Content .\roundtrips.json
 $probe = (Resolve-Path .\WinUIProfiler.Tests\bin\Release\net10.0\WinUIProfiler.Tests.exe).Path
@@ -410,7 +411,12 @@ process start. Recordings and checkpoint tree snapshots go beside the results,
 in `<results-path>.artifacts`. Snapshot calls affect the target and are recorded
 separately from actions. Missing/failed/trimmed recordings, lost/dropped ETW
 events, failed captures or a failed connection make the run incomplete.
+Recording health is checked before setup and every action, even when the plan
+has no checkpoints; a known recording failure stops the workload immediately.
 The console probe cannot pass this profiled path because it is not WinUI.
+The focused tests also exercise this runner's profiled lifecycle with the
+existing live-connection test interface and a real cooperative child. Those
+connection stubs are not a healthy WinUI/TAP integration smoke.
 
 ### Version-1 cooperative protocol
 
@@ -461,12 +467,16 @@ outcomes. Checkpoints have their own timing, process metrics and optional saved
 tree snapshot. A failed/timed-out/canceled action stops remaining actions;
 a late response can never reclassify it as completed. Summary counts distinguish
 planned/attempted/completed/failed/timedOut/canceled/unattempted actions.
+`failureOutcome` preserves the primary timeout, failure or cancellation;
+additional disposal errors appear in `cleanupErrors` without changing it.
 If the runner itself crashes, an output without a final summary is incomplete.
 Stdout prints one JSON summary referencing the durable file.
 
 Exit codes are 0 completed, 2 invalid usage/plan, 3 failed/incomplete/timed out,
-4 external cancellation. Cleanup disconnects profiling first and verifies
-the owned process identity/executable before closing a still-running child.
+4 external cancellation. Cleanup disconnects profiling first and uses the
+original launched process's retained handle and creation identity before
+closing a still-running child. It does not compare image-path text, which
+Windows can normalize differently for junctions and extended paths.
 On success it exits cooperatively; on failure/cancellation the runner may
 terminate only that child and reports `targetTerminated`.
 

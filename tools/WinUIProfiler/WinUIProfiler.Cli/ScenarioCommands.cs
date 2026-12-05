@@ -32,7 +32,8 @@ internal static class ScenarioCommands
         long CreationTimeFileTime, string? Nonce = null, string? StartingState = null, string? Error = null,
         long? WorkStartQpc = null, long? WorkEndQpc = null, long? QpcFrequency = null);
 
-    internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken token,
+        Func<TargetConnectionOptions, CancellationToken, Task<LiveCommands.ILiveConnection>>? connect = null)
     {
         try
         {
@@ -53,7 +54,7 @@ internal static class ScenarioCommands
             }
             var options = Parse(args);
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Scenario execution requires Windows.");
-            return await ExecuteAsync(options, output, token).ConfigureAwait(false);
+            return await ExecuteAsync(options, output, token, connect).ConfigureAwait(false);
         }
         catch (ArgumentException ex)
         {
@@ -137,7 +138,8 @@ internal static class ScenarioCommands
     }
 
     [SupportedOSPlatform("windows")]
-    private static async Task<int> ExecuteAsync(Options options, TextWriter output, CancellationToken token)
+    private static async Task<int> ExecuteAsync(Options options, TextWriter output, CancellationToken token,
+        Func<TargetConnectionOptions, CancellationToken, Task<LiveCommands.ILiveConnection>>? connect)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(options.Output)!);
         await using var file = new FileStream(options.Output, FileMode.CreateNew, FileAccess.Write, FileShare.Read,
@@ -150,7 +152,7 @@ internal static class ScenarioCommands
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         Process? child = null;
         ProcessInstanceKey? identity = null;
-        TargetConnection? connection = null;
+        LiveCommands.ILiveConnection? connection = null;
         var plan = options.Plan;
         var snapshotPositions = plan.SnapshotPositions.ToHashSet();
         long requestId = 0;
@@ -162,6 +164,10 @@ internal static class ScenarioCommands
         var checkpoints = 0;
         var targetTerminated = false;
         Exception? failure = null;
+        string? failureOutcome = null;
+        var cleanupErrors = new List<string>();
+        Task? disconnect = null;
+        var disconnectGate = new object();
         var finished = false;
         using var reader = new StreamReader(pipe, new UTF8Encoding(false, true), false, 4096, leaveOpen: true);
         try
@@ -188,10 +194,12 @@ internal static class ScenarioCommands
             }
             if (!options.Baseline)
             {
-                connection = await TargetConnection.ConnectAsync(new(TargetLaunchKind.Attach,
+                connect ??= async (settings, cancellation) => new LiveCommands.LiveConnection(
+                    await TargetConnection.ConnectAsync(settings, null, cancellation).ConfigureAwait(false));
+                connection = await connect(new(TargetLaunchKind.Attach,
                     child.Id.ToString(CultureInfo.InvariantCulture), "", null, options.PayloadDirectory!, true,
                     checked((ushort)options.Endpoint), identity.Value.CreationTimeFileTime,
-                    options.Output + ".artifacts"), null, token).ConfigureAwait(false);
+                    options.Output + ".artifacts"), token).ConfigureAwait(false);
             }
             for (var repetition = 1; repetition <= plan.Repetitions; repetition++)
             {
@@ -209,7 +217,7 @@ internal static class ScenarioCommands
             // Disconnect TAP while the cooperative target still services commands.
             if (connection is not null)
             {
-                await connection.DisposeAsync().ConfigureAwait(false);
+                await DisconnectAsync().ConfigureAwait(false);
                 CheckRecording();
             }
             await Command("finish", 0, 0, 0, null).ConfigureAwait(false);
@@ -221,16 +229,21 @@ internal static class ScenarioCommands
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             failure = ex;
+            failureOutcome ??= Outcome(ex);
         }
         finally
         {
             // No later reply can change an already failed/timed-out/canceled action into success.
             if (connection is not null)
             {
-                try { await connection.DisposeAsync().ConfigureAwait(false); CheckRecording(); }
+                try
+                {
+                    await DisconnectAsync().ConfigureAwait(false);
+                    if (failure is null) CheckRecording();
+                }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    failure = failure is null ? ex : new AggregateException(failure, ex);
+                    RecordCleanupError(ex);
                 }
             }
             if (child is not null)
@@ -239,8 +252,9 @@ internal static class ScenarioCommands
                 {
                     if (!child.HasExited)
                     {
-                        if (identity is null || child.StartTime.ToFileTimeUtc() != identity.Value.CreationTimeFileTime ||
-                            !string.Equals(child.MainModule?.FileName, options.Executable, StringComparison.OrdinalIgnoreCase))
+                        // This is the original launched Process with its retained handle, not a PID lookup.
+                        // Image-path text can differ for junctions and extended paths; creation identity cannot.
+                        if (identity is null || child.StartTime.ToFileTimeUtc() != identity.Value.CreationTimeFileTime)
                             throw new IOException("Refusing to terminate an unverified process instance.");
                         child.Kill();
                         targetTerminated = true;
@@ -249,12 +263,13 @@ internal static class ScenarioCommands
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    failure = failure is null ? ex : new AggregateException(failure, ex);
+                    RecordCleanupError(ex);
                 }
                 child.Dispose();
             }
         }
-        var exitCode = token.IsCancellationRequested ? 4 : !finished || failure is not null ? 3 : 0;
+        failureOutcome ??= token.IsCancellationRequested ? "canceled" : null;
+        var exitCode = failureOutcome == "canceled" ? 4 : !finished || failure is not null ? 3 : 0;
         var summary = new
         {
             runId, state = exitCode == 4 ? "canceled" : exitCode == 0 ? "completed" : "incomplete", exitCode,
@@ -262,14 +277,37 @@ internal static class ScenarioCommands
             attempted, completed, failed, timedOut, canceled, checkpoints,
             unattempted = (long)plan.Repetitions * plan.Iterations * plan.Steps.Length - attempted,
             baseline = options.Baseline, recording = connection?.Recording, etw = connection?.Etw,
-            error = failure?.Message, failureOutcome = failure is null ? null : token.IsCancellationRequested ? "canceled" :
-                failure is OperationCanceledException ? "timedOut" : "failed", targetTerminated
+            error = failure?.Message, failureOutcome, cleanupErrors, targetTerminated
         };
         await Emit("summary", summary).ConfigureAwait(false);
         // stdout is presentation only; the durable results have already been flushed and the child cleaned up.
         await output.WriteLineAsync(JsonSerializer.Serialize(new { type = "summary", data = summary, resultsPath = options.Output },
             JsonOptions)).ConfigureAwait(false);
         return exitCode;
+
+        string Outcome(Exception exception)
+        {
+            // ConnectAsync can aggregate its primary failure with an additional cleanup failure.
+            while (exception is AggregateException aggregate && aggregate.InnerExceptions.Count > 0)
+                exception = aggregate.InnerExceptions[0];
+            return exception is TimeoutException ? "timedOut" : exception is OperationCanceledException
+                ? token.IsCancellationRequested ? "canceled" : "timedOut" : "failed";
+        }
+
+        void RecordCleanupError(Exception exception)
+        {
+            cleanupErrors.Add(exception.Message);
+            if (failure is null)
+            {
+                failure = exception;
+                failureOutcome = Outcome(exception);
+            }
+        }
+
+        Task DisconnectAsync()
+        {
+            lock (disconnectGate) return disconnect ??= connection!.DisposeAsync().AsTask();
+        }
 
         CancellationTokenSource Deadline(int? milliseconds = null)
         {
@@ -300,8 +338,12 @@ internal static class ScenarioCommands
         {
             token.ThrowIfCancellationRequested();
             if (child!.HasExited) throw new IOException("The cooperative target exited before completing the scenario.");
-            if (kind != "finish" && connection?.Completion.IsCompleted == true)
-                throw new IOException("The profiler connection ended before scenario completion.");
+            if (kind != "finish" && connection is not null)
+            {
+                if (connection.Completion.IsCompleted)
+                    throw new IOException("The profiler connection ended before scenario completion.");
+                CheckRecording();
+            }
             var id = ++requestId;
             var sentQpc = Stopwatch.GetTimestamp();
             if (kind == "step") attempted++;
@@ -342,7 +384,8 @@ internal static class ScenarioCommands
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 commandError = ex;
-                outcome = token.IsCancellationRequested ? "canceled" : ex is OperationCanceledException ? "timedOut" : "failed";
+                outcome = Outcome(ex);
+                failureOutcome ??= outcome;
                 if (kind == "step")
                 {
                     if (outcome == "canceled") canceled++;
@@ -379,7 +422,7 @@ internal static class ScenarioCommands
                 {
                     using var deadline = Deadline();
                     // Stop the whole connection on cancellation before releasing a queued TAP heartbeat.
-                    using var registration = deadline.Token.Register(() => { _ = connection.DisposeAsync(); });
+                    using var registration = deadline.Token.Register(() => { _ = DisconnectAsync(); });
                     snapshot = await connection.TakeSnapshotAsync(options.Output + ".artifacts", CancellationToken.None).ConfigureAwait(false);
                     deadline.Token.ThrowIfCancellationRequested();
                     CheckRecording();
@@ -390,7 +433,8 @@ internal static class ScenarioCommands
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 checkpointError = ex;
-                outcome = token.IsCancellationRequested ? "canceled" : ex is OperationCanceledException ? "timedOut" : "failed";
+                outcome = Outcome(ex);
+                failureOutcome ??= outcome;
             }
             await Emit("checkpoint", new
             {
@@ -403,11 +447,11 @@ internal static class ScenarioCommands
 
         void CheckRecording()
         {
-            if (connection!.Failure is not null || connection.EtwError is not null || connection.RecordingError is not null ||
+            if (connection!.State == "Failed" || connection.EtwError is not null || connection.RecordingError is not null ||
                 connection.Recording is null || connection.Recording.CompleteFromSeconds is not null ||
                 connection.Etw is null or { LostEvents: > 0 } or { DroppedEvents: > 0 })
                 throw new IOException("Profiled scenario recording is incomplete: " +
-                    (connection.Failure?.Message ?? connection.EtwError ?? connection.RecordingError ?? "missing, trimmed or lost events."));
+                    (connection.EtwError ?? connection.RecordingError ?? "missing, trimmed or lost events."));
         }
     }
 

@@ -21,6 +21,12 @@ if (args is ["--scenario-tests"])
     return;
 }
 
+if (args is ["--scenario-review-tests"])
+{
+    await ScenarioTests.RunReviewAsync();
+    return;
+}
+
 if (args is ["--scenario-probe", var scenarioMode, "--winui-profiler-scenario", var scenarioPipe, var scenarioNonce])
 {
     Environment.ExitCode = await ScenarioTests.RunProbeAsync(scenarioMode, scenarioPipe, scenarioNonce);
