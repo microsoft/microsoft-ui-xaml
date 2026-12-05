@@ -445,9 +445,9 @@ restores the window's saved position, size, and state, if all of these condition
 
 This is called **automatic placement**. In this case:
 
-- WinUI applies the placement before it shows the window.
 - WinUI adapts the saved placement to the current displays. See
   [Display adaptation](#display-adaptation).
+- WinUI applies the adapted placement before it shows the window.
 
 WinUI does not move a window that is already visible. If your app shows and activates the
 window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
