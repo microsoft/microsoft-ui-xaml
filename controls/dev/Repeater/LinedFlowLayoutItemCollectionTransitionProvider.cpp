@@ -181,6 +181,47 @@ void LinedFlowLayoutItemCollectionTransitionProvider::StartMoveTransitions(
             visual.Opacity(1.0f);
             visual.Scale(ScaleVisible);
             Translate(animationGroup, compositor, oldBounds, newBounds, waitBeforeAnimations + QuickAnimationDuration / 2, true /* presetInitialValue */);
+
+            // The element has already been arranged at its new size. If it grew, we'll clip it back to its old size
+            // and animate the clip away alongside the translation. A clip cannot show more than the new size,
+            // so a shrinking element still snaps. The insets apply to the rendered size, which can be smaller than the layout slot.
+            const auto element = progress.Element();
+            const float rightInset = std::max(0.0f, element.ActualSize().x - oldBounds.Width);
+            const float bottomInset = std::max(0.0f, element.ActualSize().y - oldBounds.Height);
+
+            // XAML applies UIElement.Clip through this same visual clip, so we only replace a clip we set ourselves.
+            const auto currentClip = visual.Clip();
+            const bool isOurClip = currentClip && m_clipByVisual.HasKey(visual) && m_clipByVisual.Lookup(visual) == currentClip;
+
+            if ((rightInset > Epsilon || bottomInset > Epsilon) && !element.Clip() && (!currentClip || isOurClip))
+            {
+                auto clip = compositor.CreateInsetClip(0.0f, 0.0f, rightInset, bottomInset);
+                visual.Clip(clip);
+                m_clipByVisual.Insert(visual, clip);
+
+                auto clipAnimation = compositor.CreateScalarKeyFrameAnimation();
+                clipAnimation.InsertKeyFrame(1.0f, 0.0f, GetEaseInFunction(compositor));
+                clipAnimation.Duration(DefaultAnimationDuration);
+                clipAnimation.DelayTime(waitBeforeAnimations + QuickAnimationDuration / 2);
+                clip.StartAnimation(L"RightInset", clipAnimation);
+                clip.StartAnimation(L"BottomInset", clipAnimation);
+
+                finishedAction = [strongThis = get_strong(), visual, element, clip, progress]()
+                {
+                    // A later move may have replaced our clip, or the app may have set UIElement.Clip in the meantime.
+                    if (strongThis->m_clipByVisual.HasKey(visual) && strongThis->m_clipByVisual.Lookup(visual) == clip)
+                    {
+                        strongThis->m_clipByVisual.Remove(visual);
+
+                        if (visual.Clip() == clip && !element.Clip())
+                        {
+                            visual.Clip(nullptr);
+                        }
+                    }
+
+                    progress.Complete();
+                };
+            }
         }
         else
         {
