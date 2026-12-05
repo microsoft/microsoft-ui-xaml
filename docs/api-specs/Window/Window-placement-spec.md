@@ -109,7 +109,7 @@ property, refer to the same native window. Each one has a different job:
 `AppWindow.GetCurrentPlacement` returns an `AppWindowPlacementDetails` object. This object is
 a read-only snapshot of the window's position, size, state, and display information. When the
 window is full screen or in compact overlay, the snapshot describes the windowed placement
-underneath. WinUI uses this method to save a window that is full screen or in compact overlay.
+underneath. WinUI uses this method to save the placement of a window that is full screen or in compact overlay.
 
 ## 3. Examples
 
@@ -409,7 +409,7 @@ Saving requires all of these conditions:
 - Your app presented the window through `Window.Activate()`, and the first `Activate()` call
   returned with the window still open. If your app closes the window during that call, for
   example from an `Activated` handler, WinUI does not save. Showing the window only through
-  `AppWindow.Show()` does not make it eligible for saving.
+  `AppWindow.Show()` does not let WinUI save the window's placement.
 - If the window is in FullScreen or CompactOverlay, WinUI has usable windowed bounds for it.
   WinUI has them if it restored the window's placement, or if the window used
   `OverlappedPresenter` after your app activated it.
@@ -467,8 +467,9 @@ WinUI restores each saved state as follows:
   minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. A window
   that was maximized, minimized, and then closed does reopen maximized. See
   [Known limitations and work items](#known-limitations-and-work-items).
-- WinUI does not restore full screen or compact overlay. A window saved while full screen
-  or in compact overlay restores to the windowed placement underneath.
+- WinUI does not restore full screen or compact overlay. If the window's placement is saved
+  while the window is full screen or in compact overlay, the window reopens at the windowed
+  placement underneath.
 - If your app sets the FullScreen or CompactOverlay presenter before the first `Activate()`,
   the window keeps that presenter. WinUI does not restore placement over it.
 - WinUI does not apply startup hints from the process's `STARTUPINFO`, such as a request to
@@ -605,7 +606,7 @@ other members in this table stay experimental.
 | Startup hints | Limitation | WinUI ignores `STARTUPINFO` hints, such as a launch request to start maximized or minimized. |
 | Full screen | By design | WinUI does not restore full screen. The window restores to its windowed placement underneath. |
 | Borderless window that covers a display | Limitation | If a window uses `OverlappedPresenter` with no border or title bar and covers a whole display, Windows reports it as full screen. Its normal bounds are not reliable, so WinUI does not save and keeps the previous saved placement. Use the FullScreen presenter instead. |
-| Snapping turned off | Limitation | When the Windows snap setting is off, Windows 10 restores a saved snapped window at its normal bounds. Windows 11 restores the snap. |
+| Snapping turned off | Limitation | When the Windows snap setting is off, Windows 10 restores a snapped saved placement at its normal bounds. Windows 11 restores the snap. |
 | Windows that are not resizable | Limitation | On Windows 11, WinUI keeps the window's current size. On Windows 10, WinUI can apply the saved size, so the window can extend beyond the work area. |
 
 ### Implementation and compatibility notes
