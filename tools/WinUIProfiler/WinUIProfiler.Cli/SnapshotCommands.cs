@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using WinUIProfiler.Contracts;
 using System.Text.Json.Serialization;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Processing;
@@ -146,6 +147,8 @@ internal static class SnapshotCommands
                 else
                 {
                     output.WriteLine($"Resources: before={result.BeforeStatus}, after={result.AfterStatus}");
+                    if (after is not null) output.WriteLine($"Before: {result.BeforeNote}");
+                    output.WriteLine($"After: {result.AfterNote}");
                     foreach (var row in result.Rows)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -325,8 +328,16 @@ internal static class SnapshotCommands
         var current = after.Document.ResourceSnapshot;
         return new(old?.Status ?? "unavailable", current?.Status ?? "unavailable", old?.HResult, current?.HResult,
             old?.StartQpc, old?.EndQpc, current?.StartQpc, current?.EndQpc,
-            new SnapshotResourceComparison(old, current).Rows);
+            new SnapshotResourceComparison(old, current).Rows, ResourceNote(old), ResourceNote(current));
     }
+
+    private static string ResourceNote(SnapshotResourceCapture? capture) => capture is null
+        ? "Resources were not recorded. The captured trees remain usable. Take a new snapshot with a runtime supporting the matching private resource contract; older counters cannot be recovered."
+        : capture.Status == "available"
+            ? "Resource counters were recorded. Their tracking scope and unavailable values still apply; they are not process heap or managed allocated-byte measurements."
+        : capture.Status == "unavailable" && capture.HResult == unchecked((int)0x80004002)
+            ? "The target does not expose the matching IXamlDiagnosticsPrivate resource contract (0x80004002). Public tree capture remains usable. Check the target runtime's diagnostics support; elevation or provider enablement cannot add a missing interface. The required runtime version is not established."
+            : $"Resource capture failed (0x{unchecked((uint)capture.HResult):X8}); its cause is not established. The captured trees remain usable, but these counters are unknown, not zero. Retry and inspect the error with the target runtime's diagnostics.";
 
     private static IEnumerable<(SnapshotTreeNode Node, int Depth)> Walk(IEnumerable<SnapshotTreeNode> roots,
         int maxDepth, CancellationToken token)
@@ -466,7 +477,8 @@ internal static class SnapshotCommands
         IReadOnlyList<string> Changes, bool ContainsChanges, bool Context, IReadOnlyList<PropertyOutput> Properties,
         IReadOnlyList<DiffMatchOutput> Matches);
     private sealed record ResourceResult(string BeforeStatus, string AfterStatus, int? BeforeHResult, int? AfterHResult,
-        long? BeforeStartQpc, long? BeforeEndQpc, long? AfterStartQpc, long? AfterEndQpc, IReadOnlyList<SnapshotResourceRow> Rows);
+        long? BeforeStartQpc, long? BeforeEndQpc, long? AfterStartQpc, long? AfterEndQpc, IReadOnlyList<SnapshotResourceRow> Rows,
+        string BeforeNote, string AfterNote);
     private sealed record HistoryEvent(long Qpc, double RelativeMilliseconds, int ProcessId, int ThreadId,
         Guid ProviderId, string ProviderName, string Name, int Opcode, int? EventId, int? Version,
         bool TraceLogging, IReadOnlyList<EventField> Fields, IReadOnlyList<string> ObjectFields, long? FrameNumber);
