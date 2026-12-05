@@ -287,7 +287,7 @@ If AppWindow cannot obtain usable placement data, this method throws an exceptio
 
 ### 4.2. AppWindowPlacementDetails
 
-A read-only snapshot of a window's position, size, state, and saved display information.
+A read-only snapshot of a window's position, size, state, and display information.
 
 ```cs but actually midl3
 runtimeclass AppWindowPlacementDetails
@@ -297,7 +297,6 @@ runtimeclass AppWindowPlacementDetails
     Int32 Dpi { get; };
     AppWindowPlacementState State { get; };
     Windows.Graphics.RectInt32 SnappedRect { get; };
-    String DeviceName { get; };
 };
 ```
 
@@ -308,13 +307,12 @@ runtimeclass AppWindowPlacementDetails
 | `Dpi` | The display's dots per inch (DPI). At least 96. |
 | `State` | Windowed state, including whether the window is minimized and the state to use when restored. See [AppWindowPlacementState](#43-appwindowplacementstate). |
 | `SnappedRect` | Snapped visible-frame bounds, excluding invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. For a snapped window that is minimized, `State` can be `Minimized` and `SnappedRect` can be all zero. See [AppWindowPlacementState](#43-appwindowplacementstate). |
-| `DeviceName` | GDI display name, for example `\\.\DISPLAY2`. This is not a permanent physical-device ID. |
 
 - Your app cannot create an instance. `AppWindow.GetCurrentPlacement` returns one.
 - All properties are get-only. The object does not change after AppWindow returns it.
 - Rectangles use physical pixels in screen coordinates that span all displays.
   Negative screen coordinates are valid.
-- `WorkArea`, `Dpi`, and `DeviceName` describe the display the window was on when
+- `WorkArea` and `Dpi` describe the display the window was on when
   AppWindow captured the placement.
 
 **Threading**
@@ -463,11 +461,12 @@ WinUI restores each saved state as follows:
 | `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
 | `MinimizedFromSnapped` | Snapped, at `SnappedRect`. |
 
+- WinUI never opens a window minimized. If the window was minimized when it closed, it reopens
+  in the state it had before it was minimized, as the table shows.
 - WinUI saves `MinimizedFromSnapped` on a best-effort basis. If your app's window is snapped,
   minimized, and then closed, it can reopen normal at `NormalRect` instead of snapped. A window
   that was maximized, minimized, and then closed does reopen maximized. See
   [Known limitations and work items](#known-limitations-and-work-items).
-- WinUI does not restore a window as minimized.
 - WinUI does not restore full screen or compact overlay. A window saved while full screen
   or in compact overlay restores to the windowed placement underneath.
 - If your app sets the FullScreen or CompactOverlay presenter before the first `Activate()`,
@@ -484,13 +483,13 @@ placement.
 
 **Display adaptation**
 
-WinUI uses the saved `WorkArea`, `Dpi`, and `DeviceName` to adapt saved bounds to the
-current displays:
+WinUI saves the window's display, work area, and DPI with the placement. WinUI uses them to
+adapt saved bounds to the current displays:
 
 | Display configuration when WinUI restores the placement | How WinUI adjusts saved bounds |
 | --- | --- |
 | The display configuration is unchanged | Keep the saved bounds, if they fit in the work area. |
-| Displays are rearranged | Find the saved display by `DeviceName`, then move the bounds to that display's current position. |
+| Displays are rearranged | Find the display the window was on, then move the bounds to that display's current position. |
 | The saved display is disconnected | Choose the connected display that overlaps the saved normal bounds the most, or the nearest display if none intersects. |
 | Display scaling changes | Adjust the normal size to keep approximately the same size in device-independent pixels (DIPs). |
 | The taskbar or another reserved area changes | Adjust the bounds to the current work area. |
@@ -535,7 +534,6 @@ namespace Microsoft.UI.Windowing
         Int32 Dpi { get; };
         AppWindowPlacementState State { get; };
         Windows.Graphics.RectInt32 SnappedRect { get; };
-        String DeviceName { get; };
     };
 
     runtimeclass AppWindow
@@ -586,7 +584,8 @@ other members in this table stay experimental.
 | `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
 | `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
 | `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of this spec. |
-| `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi`, `DeviceName` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
+| `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
+| `AppWindowPlacementDetails.DeviceName` | Removed from the public type. WinUI gets the window's display name itself when it saves the placement. |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
 | `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
