@@ -142,7 +142,7 @@ _Check_return_ HRESULT Transition::CreateStoryboardsForTransition(
             IFC(getPeerHR);
         }
         IFC(spTransitionDO.As(&spTransitionAsITransitionPrivate));
-        IFC(pCore->TryGetPeer(nativeUIElement, &spElementDO));
+        IFC(pCore->TryGetOrCreatePeer(nativeUIElement, &spElementDO));
         if (!spElementDO)
         {
             // Peer may not be reachable if element has been removed from the visual tree
