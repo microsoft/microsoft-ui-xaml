@@ -61,6 +61,10 @@
     <ClInclude Include="patterns\textrange\TextRangeIntegrationTests.h" />
     <ClInclude Include="patterns\window\WindowIntegrationTests.h" />
     <ClInclude Include="provider\CustomAutomationPeer.h" />
+    <ClInclude Include="provider\PatternProviderMarshallingEdgeIntegrationTests.h" />
+    <ClInclude Include="provider\PatternWrapperDirectProviderIntegrationTests.h" />
+    <ClInclude Include="provider\PatternWrapperTeardownIntegrationTests.h" />
+    <ClInclude Include="provider\PatternWrapperTestMocks.h" />
     <ClInclude Include="provider\ProviderSideIntegrationTests.h" />
     <ClInclude Include="regression\RegressionTests.h" />
     <ClInclude Include="xamluiabridge\App.g.h" />
@@ -97,6 +101,9 @@
     <ClCompile Include="patterns\textedit\TextEditIntegrationTests.cpp" />
     <ClCompile Include="patterns\textrange\TextRangeIntegrationTests.cpp" />
     <ClCompile Include="patterns\window\WindowIntegrationTests.cpp" />
+    <ClCompile Include="provider\PatternProviderMarshallingEdgeIntegrationTests.cpp" />
+    <ClCompile Include="provider\PatternWrapperDirectProviderIntegrationTests.cpp" />
+    <ClCompile Include="provider\PatternWrapperTeardownIntegrationTests.cpp" />
     <ClCompile Include="provider\ProviderSideIntegrationTests.cpp" />
     <ClCompile Include="regression\RegressionTests.cpp" />
     <ClCompile Include="xamluiabridge\XAMLUIABridgeHostCanvas.cpp" />
