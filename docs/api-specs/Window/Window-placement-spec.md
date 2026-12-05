@@ -228,9 +228,15 @@ your app reopens the window in full screen, the user can leave full screen, and 
 returns to that placement, such as maximized or at its normal bounds.
 
 Switch to the FullScreen presenter after `Activate`, not before. If your app sets the
-FullScreen presenter before the first `Activate`, WinUI does not restore placement. WinUI also
-does not save the window's placement on close, unless the window used `OverlappedPresenter`
-after your app activated it. See [Automatic saving](#automatic-saving).
+FullScreen presenter before the first `Activate`, WinUI does not restore placement. In that
+case:
+
+- The window goes full screen on the default display, not on the display in the saved
+  placement.
+- When the user leaves full screen, the window gets a default position and size, not the
+  saved placement.
+- After the user leaves full screen, the next close can replace the saved placement with that
+  default placement.
 
 ## 4. API reference
 
@@ -368,8 +374,8 @@ than 260 characters.
 
 Setting this property does not move the window. When the ID is not empty, WinUI:
 
-- Restores saved placement during
-  [`Window.Activate()`, if the window is eligible](#45-windowactivate).
+- Restores saved placement when your app calls [`Window.Activate()`](#45-windowactivate)
+  on a window that has not been activated yet and is not visible.
 - [Saves placement automatically](#automatic-saving) when the window closes.
 
 If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
@@ -444,6 +450,11 @@ WinUI restores the window's saved position, size, and state, if all of these con
 - WinUI has valid saved placement for that `PlacementId`.
 - The window's underlying AppWindow uses `OverlappedPresenter`.
 
+Saved placement is valid when WinUI can read it and it passes WinUI's checks. For example,
+WinUI checks that the data uses a supported format and that its sizes and DPI are in a
+reasonable range. The exact checks are an implementation detail. WinUI ignores saved
+placement that is not valid.
+
 This is called **automatic placement**. In this case:
 
 - WinUI adapts the saved placement to the current displays. See
@@ -461,12 +472,15 @@ WinUI restores each saved state as follows:
 | `Normal` | Normal, at `NormalRect`. |
 | `Maximized` | Maximized. `NormalRect` is the restore bounds. |
 | `Minimized` | Normal, at `NormalRect`. |
-| `Snapped` | Snapped, at `SnappedRect`, when Windows can restore the snap. Otherwise normal, at `NormalRect`. |
+| `Snapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
 | `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
-| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, when Windows can restore the snap. Otherwise normal, at `NormalRect`. |
+| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
 
 - WinUI never opens a window minimized. If the window was minimized when it closed, it reopens
   in the state it had before it was minimized, as the table shows.
+- For a snapped state, WinUI asks Windows to snap the window. Whether Windows snaps it can
+  depend on the Windows version and the user's snap settings. If Windows does not snap the
+  window, the window opens normal, at `NormalRect`.
 - A window that was snapped and then minimized can reopen normal, at `NormalRect`.
 - WinUI does not restore full screen or compact overlay. If the window's placement is saved
   while the window is full screen or in compact overlay, the window reopens at the windowed

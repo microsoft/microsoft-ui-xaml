@@ -130,8 +130,6 @@ After `Window.Activate`, later `AppWindow.Show` or hide calls don't rerun placem
   underneath, which can be on a different monitor.
 - An Overlapped window with no border that covers a monitor looks full screen to PlacementEx. WinUI keeps
   the earlier record for it.
-- Status: the tables above describe a WinUI change in progress (work item). Current builds save on
-  `WM_DESTROY` and `WM_ENDSESSION`, and capture the HWND only when its AppWindow uses an `OverlappedPresenter`.
 - Save and restore are best effort; storage failures don't prevent the window from opening or closing.
 
 ## Where and how data is saved
