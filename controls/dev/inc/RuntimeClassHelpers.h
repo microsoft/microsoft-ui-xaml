@@ -140,7 +140,10 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         // C++/WinRT actually does this trick as well in root_implements<>::NonDelegatingRelease, which calls this function.
         // But the dtor for root_implements<> does one extra release, taking the refcount back down to zero again, so this
         // doesn't fix our problem.
-        self->AddRef();
+        // Use NonDelegatingAddRef() rather than AddRef(): when this ReferenceTracker is the inner
+        // of a composed (e.g. C#-derived) object, this->outer() is already being torn down and
+        // calling AddRef() would delegate to the dying outer CCW instead of protecting self.
+        static_cast<ReferenceTracker*>(self.get())->NonDelegatingAddRef();
         DeleteInstanceOnUIThread(std::move(self));
     }
 
