@@ -161,8 +161,8 @@ The remaining examples assume apps without package identity have completed this 
 This example opens one window per document. Each window uses its own `PlacementId`, so
 WinUI remembers each document window's placement separately.
 
-Use a stable, app-defined ID for each document, not a file path. A path can be longer than
-the 260-character limit, and the same file can have more than one path.
+Use a stable, app-defined ID for each document, not a file path. A file's path can change,
+and the same file can have more than one path.
 
 ```csharp
 using Microsoft.UI.Xaml;
@@ -369,8 +369,7 @@ String PlacementId;
 ```
 
 The default value is empty, which means WinUI does not save or restore the window's placement.
-IDs are case-sensitive and app-scoped. The setter throws `E_INVALIDARG` if the ID is longer
-than 260 characters.
+IDs are case-sensitive and app-scoped.
 
 Setting this property does not move the window. When the ID is not empty, WinUI:
 
