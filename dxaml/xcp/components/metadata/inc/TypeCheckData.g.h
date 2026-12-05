@@ -1894,6 +1894,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.Primitives.PlacementMode
     { 0, 0 },
+    // Microsoft.UI.Windowing.PlacementReason
+    { 0, 0 },
     // Microsoft.UI.Input.PointerDeviceType
     { 0, 0 },
     // Microsoft.UI.Xaml.Internal.PointerDirection

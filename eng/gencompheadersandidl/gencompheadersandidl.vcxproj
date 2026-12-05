@@ -19,6 +19,8 @@
   -->
   <PropertyGroup>
     <GenCompSemaphoreFile>$(LiftedIXPGeneratedIncludePath)\HeadersAndIDLsGenerated.txt</GenCompSemaphoreFile>
+    <PlacementDetailsPrivateHeader>$(LiftedIXPGeneratedIncludePath)\Microsoft.UI.Windowing.Internal.h</PlacementDetailsPrivateHeader>
+    <PlacementDetailsPrivateInputFile>$(LiftedIXPGeneratedIncludePath)\PlacementDetailsPrivateMetadataInput.txt</PlacementDetailsPrivateInputFile>
   </PropertyGroup>
   <Target Name="_GenerateIxpHeadersAndIDLs" AfterTargets="Build" Inputs="@(IxpWinMDs)" Outputs="$(GenCompSemaphoreFile)">
     <MakeDir Directories="$(LiftedIXPGeneratedIdlPath)" />
@@ -35,6 +37,34 @@
       <FileWrites Include="$(LiftedIXPGeneratedIdlPath)\*.idl" />
       <FileWrites Include="@(_GeneratedIxpHeaders)" />
       <FileWrites Include="$(GenCompSemaphoreFile)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="_ValidatePlacementDetailsPrivateMetadata">
+    <Error Condition="'$(LiftedIXPPlacementDetailsWinmdPath)' == '' or !Exists('$(LiftedIXPPlacementDetailsWinmdPath)')"
+           Text="Set LiftedIXPPlacementDetailsWinmdPath to the matched SDK Published\Metadata\Private\Microsoft.UI.winmd for the window-placement prototype. This input is used only to generate the private reconstruction ABI header." />
+    <MakeDir Directories="$(LiftedIXPGeneratedIncludePath)" />
+    <WriteLinesToFile File="$(PlacementDetailsPrivateInputFile)"
+                      Lines="$(LiftedIXPPlacementDetailsWinmdPath)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+  </Target>
+  <Target Name="_GeneratePlacementDetailsPrivateHeader"
+          AfterTargets="_GenerateIxpHeadersAndIDLs"
+          DependsOnTargets="_ValidatePlacementDetailsPrivateMetadata"
+          Inputs="$(PlacementDetailsPrivateInputFile);$(LiftedIXPPlacementDetailsWinmdPath);$(AbiWinRtExePath);$(MSBuildProjectFullPath)"
+          Outputs="$(PlacementDetailsPrivateHeader)">
+    <MakeDir Directories="$(LiftedIXPGeneratedIncludePath)" />
+    <Delete Files="$(PlacementDetailsPrivateHeader)" />
+    <Exec Command="$(AbiWinRtExePath) -ref $(ProjectSDKMetadataPath)\windows.winmd -ref $(LiftedIXPWinmdPath)\microsoft.ui.winmd -ref $(LiftedIXPWinmdPath)\microsoft.graphics.winmd -ref $(LiftedIXPWinmdPath)\microsoft.foundation.winmd -in &quot;$(LiftedIXPPlacementDetailsWinmdPath)&quot; -include Microsoft.UI.Windowing.Internal -out $(LiftedIXPGeneratedIncludePath) -ns-prefix always" />
+    <Error Condition="!Exists('$(PlacementDetailsPrivateHeader)')"
+           Text="The matched SDK private metadata does not contain the window-placement reconstruction interface." />
+    <Error Condition="!$([System.IO.File]::ReadAllText('$(PlacementDetailsPrivateHeader)').Contains('IAppWindowPlacementDetailsStaticsInternal'))"
+           Text="The matched SDK private metadata does not contain the window-placement reconstruction interface." />
+  </Target>
+  <Target Name="_CopyPlacementDetailsPrivateHeader" AfterTargets="_GeneratePlacementDetailsPrivateHeader">
+    <Copy SourceFiles="$(PlacementDetailsPrivateHeader)" DestinationFolder="$(XamlPublicHeadersPath)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(PlacementDetailsPrivateHeader)" />
+      <FileWrites Include="$(PlacementDetailsPrivateInputFile)" />
     </ItemGroup>
   </Target>
   <!--

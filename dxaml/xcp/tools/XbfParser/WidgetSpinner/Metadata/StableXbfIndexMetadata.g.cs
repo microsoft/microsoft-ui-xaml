@@ -1002,6 +1002,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         SeekSliderAutomationPeer = 981,
         SplitMenuFlyoutItemAutomationPeer = 982,
         SplitMenuFlyoutItem = 983,
+        PlacementReason = 984,
     }
 
     // Define the stable XBF property indices
@@ -4676,6 +4677,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.PenLineCap, new XamlTypeInfo("Microsoft.UI.Xaml.Media.PenLineCap", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.PenLineJoin, new XamlTypeInfo("Microsoft.UI.Xaml.Media.PenLineJoin", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.PlacementMode, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Primitives.PlacementMode", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.PlacementReason, new XamlTypeInfo("Microsoft.UI.Windowing.PlacementReason", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.PointerDeviceType, new XamlTypeInfo("Microsoft.UI.Input.PointerDeviceType", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.PointerDirection, new XamlTypeInfo("Microsoft.UI.Xaml.Internal.PointerDirection", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.PopupPlacementMode, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Primitives.PopupPlacementMode", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },

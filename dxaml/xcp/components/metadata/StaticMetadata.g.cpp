@@ -5766,6 +5766,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
     },
+    // Microsoft.UI.Windowing.PlacementReason
+    {
+        KnownTypeIndex::PlacementReason, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
     // Microsoft.UI.Input.PointerDeviceType
     {
         KnownTypeIndex::PointerDeviceType, // Index name
@@ -11746,6 +11752,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"PlacementMode"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.PlacementMode"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Controls_Primitives, // Declaring namespace index
+    },
+    // Microsoft.UI.Windowing.PlacementReason
+    {
+        XSTRING_PTR_STORAGE(L"PlacementReason"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Windowing.PlacementReason"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Windowing, // Declaring namespace index
     },
     // Microsoft.UI.Input.PointerDeviceType
     {
@@ -20419,6 +20431,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property
         0, // Property slot count
     },
+    // Microsoft.UI.Windowing.PlacementReason
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
     // Microsoft.UI.Input.PointerDeviceType
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -21819,6 +21839,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Media::PenLineCap>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Media::PenLineJoin>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Windowing::PlacementReason>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Input::PointerDeviceType>),
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode>),
@@ -21879,7 +21900,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[942] =
+extern const MetaDataTypeName c_aTypeNames[943] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22210,6 +22231,7 @@ extern const MetaDataTypeName c_aTypeNames[942] =
     { KnownTypeIndex::MarkupExtension },
     { KnownTypeIndex::MatrixTransform },
     { KnownTypeIndex::ParametricCurve },
+    { KnownTypeIndex::PlacementReason },
     { KnownTypeIndex::PlaneProjection },
     { KnownTypeIndex::PointCollection },
     { KnownTypeIndex::PointerKeyFrame },
@@ -44403,98 +44425,98 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 299;
             return 261;
         case 15:
-            *pnEndIndex = 345;
+            *pnEndIndex = 346;
             return 299;
         case 16:
-            *pnEndIndex = 383;
-            return 345;
+            *pnEndIndex = 384;
+            return 346;
         case 17:
-            *pnEndIndex = 417;
-            return 383;
+            *pnEndIndex = 418;
+            return 384;
         case 18:
-            *pnEndIndex = 457;
-            return 417;
+            *pnEndIndex = 458;
+            return 418;
         case 19:
-            *pnEndIndex = 510;
-            return 457;
+            *pnEndIndex = 511;
+            return 458;
         case 20:
-            *pnEndIndex = 558;
-            return 510;
+            *pnEndIndex = 559;
+            return 511;
         case 21:
-            *pnEndIndex = 592;
-            return 558;
+            *pnEndIndex = 593;
+            return 559;
         case 22:
-            *pnEndIndex = 643;
-            return 592;
+            *pnEndIndex = 644;
+            return 593;
         case 23:
-            *pnEndIndex = 683;
-            return 643;
+            *pnEndIndex = 684;
+            return 644;
         case 24:
-            *pnEndIndex = 716;
-            return 683;
+            *pnEndIndex = 717;
+            return 684;
         case 25:
-            *pnEndIndex = 751;
-            return 716;
+            *pnEndIndex = 752;
+            return 717;
         case 26:
-            *pnEndIndex = 779;
-            return 751;
+            *pnEndIndex = 780;
+            return 752;
         case 27:
-            *pnEndIndex = 793;
-            return 779;
+            *pnEndIndex = 794;
+            return 780;
         case 28:
-            *pnEndIndex = 814;
-            return 793;
+            *pnEndIndex = 815;
+            return 794;
         case 29:
-            *pnEndIndex = 834;
-            return 814;
+            *pnEndIndex = 835;
+            return 815;
         case 30:
-            *pnEndIndex = 855;
-            return 834;
+            *pnEndIndex = 856;
+            return 835;
         case 31:
-            *pnEndIndex = 867;
-            return 855;
+            *pnEndIndex = 868;
+            return 856;
         case 32:
-            *pnEndIndex = 884;
-            return 867;
+            *pnEndIndex = 885;
+            return 868;
         case 33:
-            *pnEndIndex = 898;
-            return 884;
+            *pnEndIndex = 899;
+            return 885;
         case 34:
-            *pnEndIndex = 911;
-            return 898;
+            *pnEndIndex = 912;
+            return 899;
         case 35:
-            *pnEndIndex = 917;
-            return 911;
+            *pnEndIndex = 918;
+            return 912;
         case 36:
-            *pnEndIndex = 923;
-            return 917;
+            *pnEndIndex = 924;
+            return 918;
         case 37:
-            *pnEndIndex = 928;
-            return 923;
+            *pnEndIndex = 929;
+            return 924;
         case 38:
-            *pnEndIndex = 931;
-            return 928;
+            *pnEndIndex = 932;
+            return 929;
         case 39:
-            *pnEndIndex = 936;
-            return 931;
-        case 40:
             *pnEndIndex = 937;
-            return 936;
-        case 41:
+            return 932;
+        case 40:
             *pnEndIndex = 938;
             return 937;
-        case 42:
+        case 41:
             *pnEndIndex = 939;
             return 938;
-        case 43:
+        case 42:
             *pnEndIndex = 940;
             return 939;
-        case 49:
+        case 43:
             *pnEndIndex = 941;
             return 940;
-        case 50:
+        case 49:
             *pnEndIndex = 942;
             return 941;
+        case 50:
+            *pnEndIndex = 943;
+            return 942;
         default:
             *pnEndIndex = 0;
             return 0;
@@ -45009,6 +45031,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::PlacementMode:
             *pnCount = ARRAY_SIZE(satPlacementMode);
             *ppTable = satPlacementMode;
+            return S_OK;
+        case KnownTypeIndex::PlacementReason:
+            *pnCount = ARRAY_SIZE(satPlacementReason);
+            *ppTable = satPlacementReason;
             return S_OK;
         case KnownTypeIndex::PointerDeviceType:
             *pnCount = ARRAY_SIZE(satPointerDeviceType);
