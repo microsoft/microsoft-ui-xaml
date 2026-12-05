@@ -343,6 +343,133 @@ as full paths. Each launch runs the launcher from `<n>\native` in the launch
 directory; see Limits in `WinUIProfiler.Launcher\README.md` for the characters
 that path can have.
 
+## Repeatable cooperative workloads
+
+`scenario run` launches a **specified cooperative EXE**, not an arbitrary app
+and not a keyboard/mouse automation driver. It requires the app to implement
+the protocol below. There is no input injection or Computer Use dependency.
+One run owns only the process it creates; it never terminates pre-existing
+targets or other processes with the same executable name.
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --scenario-tests
+
+# After building Tests, create this plan in the current directory.
+@'
+{
+  "schemaVersion": 1,
+  "name": "250 navigation roundtrips",
+  "startingState": "home",
+  "inputMethod": "cooperative",
+  "repetitions": 5,
+  "iterations": 50,
+  "steps": [
+    { "name": "out", "argument": "detail" },
+    { "name": "back", "argument": "home" }
+  ],
+  "snapshotPositions": [0, 100],
+  "timeoutMilliseconds": 5000
+}
+'@ | Set-Content .\roundtrips.json
+$probe = (Resolve-Path .\WinUIProfiler.Tests\bin\Release\net10.0\WinUIProfiler.Tests.exe).Path
+dotnet run --project .\WinUIProfiler.Cli\WinUIProfiler.Cli.csproj -c Release -- scenario run `
+  --exe $probe --arguments '--scenario-probe success' --plan .\roundtrips.json `
+  --out .\baseline.ndjson --baseline
+```
+
+The Tests console is an actual child-process probe: `out` changes its checked
+state from `home` to `detail`, and `back` returns it to `home`. These are console
+state transitions, **not a WinUI navigation/performance benchmark**. It also
+implements explicit-failure, stalled/progress-only, late-completion and invalid
+identity probes for the focused tests. A real cooperative WinUI app must dispatch
+its own actions and acknowledge completion after its intended UI work finishes.
+
+Each repetition first explicitly restores `startingState`. It then executes the
+ordered `steps` sequence `iterations` times. Thus the example performs **250
+roundtrips, 500 actions**, not 250 individual navigations. Snapshot positions
+are sorted, unique **completed-action offsets within each repetition**: 0 is
+after setup, 100 is after its 50th out/back pair. Setup, checkpoints, waiting and
+shutdown are separate from work actions. Plans are limited to 1,000,000 actions;
+the operation timeout is 1–600,000 ms. `startupTimeoutMilliseconds` separately
+bounds the initial pipe/hello wait (default 15,000 ms, same allowed range);
+it is not work time. Only `cooperative` input is accepted.
+
+Baseline runs the **identical setup/step/finish protocol and checkpoint
+positions without connecting TAP or starting ETW**. Checkpoints contain the
+child's actual cumulative process CPU time (100-ns ticks), private bytes,
+working-set bytes and handle count. They explicitly say
+`snapshotState: "notRequestedBaseline"`; no tree or profiler measurements are
+invented. Run a separate invocation with a new output path for comparisons.
+
+For a compatible cooperative WinUI EXE, replace `--baseline` with
+`--profiled --trust-local-binaries --payload-directory <ConnectionPayloads>`.
+The runner launches the app itself, verifies its protocol hello, then uses the
+existing `TargetConnection` attach path with the exact PID and creation
+FILETIME. Profiling therefore starts **after the cooperative hello**, not from
+process start. Recordings and checkpoint tree snapshots go beside the results,
+in `<results-path>.artifacts`. Snapshot calls affect the target and are recorded
+separately from actions. Missing/failed/trimmed recordings, lost/dropped ETW
+events, failed captures or a failed connection make the run incomplete.
+The console probe cannot pass this profiled path because it is not WinUI.
+
+### Version-1 cooperative protocol
+
+The runner creates a random same-user asynchronous byte-mode named pipe,
+then appends `--winui-profiler-scenario <pipe-name> <nonce>` to the EXE's
+configured command line. The app connects with `NamedPipeClientStream` and
+sends/reads UTF-8 newline-delimited JSON (no other output on this pipe).
+`runId` is the GUID in the suffix of `WinUIProfiler-Scenario-<runId:N>`.
+Both the actual pipe-client PID and every reply's PID/creation FILETIME must
+match the newly launched process. Replies use these fields:
+
+```json
+{
+  "version": 1, "runId": "<GUID>", "id": 0,
+  "kind": "hello", "status": "ready", "nonce": "<nonce>",
+  "processId": 1234, "creationTimeFileTime": 134000000000000000
+}
+```
+
+Requests contain `version`, `runId`, a strictly increasing `id`, `kind`
+(`setup`, `step`, `finish`), `repetition`, `iteration`, `stepIndex` (1-based),
+`startingState`, `inputMethod`, and `name`/`argument` from the configured step
+(null outside steps). Setup uses iteration/stepIndex 0; finish uses all three
+positions 0. Each request needs a correlated reply with the same
+version/runId/id/kind and actual process identity:
+
+- `setup`: `status: "completed"` plus the exact confirmed `startingState`.
+- `step`: `status: "completed"` plus `workStartQpc`, `workEndQpc` and
+  `qpcFrequency` from `Stopwatch.GetTimestamp()`/`Stopwatch.Frequency` around
+  the app's actual work, excluding command waiting.
+- Any operation: `status: "failed"` with an `error` stops the run.
+- `status: "progress"` is optional, **not completion**, and does not extend
+  the deadline. Retry/unknown statuses, mismatched IDs and missing/invalid
+  completed-work intervals fail; the runner never retries an action.
+- `finish`: reply `status: "completed"`, close the pipe and exit 0 within the
+  operation timeout. A missing finish acknowledgement or nonzero exit fails.
+
+Work intervals must fit within the runner's request/reply interval on the
+machine's QPC clock. Round-trip time is separately labeled and includes
+protocol/file I/O and waits; it is **not attributed as work time**. Setup uses
+the same explicit outcome protocol but never increments action counts.
+
+The new `--out` NDJSON file is flushed as the run progresses: `start`, `process`,
+`attempt`, optional `progress`, terminal `setup`/`action`/`finish`, `checkpoint`,
+then `summary`. Actions retain raw request/reply QPCs, target-reported work,
+identity, configured positions and attempted/completed/failed/timedOut/canceled
+outcomes. Checkpoints have their own timing, process metrics and optional saved
+tree snapshot. A failed/timed-out/canceled action stops remaining actions;
+a late response can never reclassify it as completed. Summary counts distinguish
+planned/attempted/completed/failed/timedOut/canceled/unattempted actions.
+If the runner itself crashes, an output without a final summary is incomplete.
+Stdout prints one JSON summary referencing the durable file.
+
+Exit codes are 0 completed, 2 invalid usage/plan, 3 failed/incomplete/timed out,
+4 external cancellation. Cleanup disconnects profiling first and verifies
+the owned process identity/executable before closing a still-running child.
+On success it exits cooperatively; on failure/cancellation the runner may
+terminate only that child and reports `targetTerminated`.
+
 ## Tree snapshots
 
 Each capture also calls the target's private `IXamlDiagnosticsPrivate::GetResourceSnapShot`

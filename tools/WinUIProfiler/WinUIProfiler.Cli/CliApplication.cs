@@ -99,6 +99,7 @@ internal static partial class CliApplication
           WinUIProfiler.Cli live --help
           WinUIProfiler.Cli targets --help
           WinUIProfiler.Cli snapshot --help
+          WinUIProfiler.Cli scenario --help
 
           events     Prints a page of a tick's, region's or interesting row's events, with linked objects.
                      --count defaults to 1000; 0 reads all. --row is StartSeq from 'interesting'.
@@ -151,6 +152,11 @@ internal static partial class CliApplication
         if (args.Length > 0 && args[0] == "snapshot")
         {
             return SnapshotCommands.RunAsync(args, output, error, cancellationToken).GetAwaiter().GetResult();
+        }
+
+        if (args.Length > 0 && args[0] == "scenario")
+        {
+            return ScenarioCommands.RunAsync(args, output, error, cancellationToken).GetAwaiter().GetResult();
         }
 
         if (args.Length > 0 && args[0] == "latency")

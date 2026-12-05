@@ -15,6 +15,24 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--scenario-tests"])
+{
+    await ScenarioTests.RunAsync();
+    return;
+}
+
+if (args is ["--scenario-probe", var scenarioMode, "--winui-profiler-scenario", var scenarioPipe, var scenarioNonce])
+{
+    Environment.ExitCode = await ScenarioTests.RunProbeAsync(scenarioMode, scenarioPipe, scenarioNonce);
+    return;
+}
+
+if (args is ["--scenario-idle"])
+{
+    await Task.Delay(Timeout.Infinite);
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
@@ -1518,6 +1536,7 @@ SurfaceTextureTraceIntegration.RunRegressionTests();
 GraphicsIndexTests.Run();
 EventPipelineTests.Run();
 await CliLiveTests.RunAsync();
+await ScenarioTests.RunAsync();
 CliQueryTests.Run();
 await SnapshotDiffTests.RunAsync();
 await SnapshotStorageTests.RunAsync();
