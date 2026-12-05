@@ -502,10 +502,6 @@ WinUI adjusts the restored placement to fit the current displays. For example, W
 
 The exact result depends on the display configuration and the Windows version.
 
-**Other calls**
-
-If the window has already been activated, or is visible, WinUI does not read saved placement.
-
 **Errors**
 
 Automatic placement is best effort. If WinUI cannot read or apply the saved placement,
