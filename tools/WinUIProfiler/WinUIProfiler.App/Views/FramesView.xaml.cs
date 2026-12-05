@@ -209,7 +209,7 @@ public sealed partial class FramesView : UserControl
             }
 
             fileRead = true;
-            if (selected is not null) _ = ShowSnapshotOverlapAsync();
+            if (selected is not null && snapshotOverlapRead is null) _ = ShowSnapshotOverlapAsync();
             UpdateEmpty();
             if (reselect is { } id)
             {
