@@ -240,10 +240,6 @@ case:
 
 ## 4. API reference
 
-The signatures in this section use MIDL3, an API-definition language, not C# application
-code. See section 3 for C# usage and section 5 for the combined API definitions, including
-the contract for each API.
-
 **AppWindow APIs (`Microsoft.UI.Windowing`)**
 
 ### 4.1. AppWindow.GetCurrentPlacement
@@ -282,12 +278,7 @@ The window can be hidden, including before you first show it or after you hide i
   `OverlappedPresenter`.
 - If the window has never used `OverlappedPresenter`, `GetCurrentPlacement` returns the
   window's placement from before AppWindow first applied the FullScreen or CompactOverlay
-  presenter. For example, these can be the bounds the window was created with.
-
-**Capture behavior**
-
-AppWindow does not capture visibility, activation, Z-order, presenter kind, or presenter
-configuration.
+  presenter.
 
 **Errors**
 
@@ -314,10 +305,10 @@ runtimeclass AppWindowPlacementDetails
 | `WorkArea` | The display's usable bounds, excluding reserved areas such as the taskbar. |
 | `Dpi` | The display's dots per inch (DPI). At least 96. |
 | `State` | Windowed state, including whether the window is minimized and the state to use when restored. See [AppWindowPlacementState](#43-appwindowplacementstate). |
-| `SnappedRect` | Snapped visible-frame bounds, excluding invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. For a snapped window that is minimized, `State` can be `Minimized` and `SnappedRect` can be all zero. See [AppWindowPlacementState](#43-appwindowplacementstate). |
+| `SnappedRect` | Snapped visible-frame bounds, excluding invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. |
 
 - Your app cannot create an instance. `AppWindow.GetCurrentPlacement` returns one.
-- All properties are get-only. The object does not change after AppWindow returns it.
+- The object does not change after AppWindow returns it.
 - Rectangles use physical pixels in screen coordinates that span all displays.
   Negative screen coordinates are valid.
 - `WorkArea` and `Dpi` describe the display the window was on when
@@ -328,8 +319,6 @@ runtimeclass AppWindowPlacementDetails
 You can read the object on any thread.
 
 ### 4.3. AppWindowPlacementState
-
-Use one value to describe the window's state and, when minimized, the state to use when restored.
 
 ```cs but actually midl3
 enum AppWindowPlacementState
@@ -352,17 +341,12 @@ enum AppWindowPlacementState
 | `MinimizedFromMaximized` | Yes | Maximized |
 | `MinimizedFromSnapped` | Yes | Snapped |
 
-AppWindow reports `MinimizedFromSnapped` on a best-effort basis. Windows does not reliably
-report that a minimized window restores to snapped. For a snapped window that is minimized,
-AppWindow can report `Minimized` with an all-zero `SnappedRect`.
-
-If your app switches over this enum, handle all six values. AppWindow can report any of them.
+AppWindow reports `MinimizedFromSnapped` on a best-effort basis. For a snapped window that is
+minimized, AppWindow can report `Minimized` with an all-zero `SnappedRect`.
 
 **WinUI APIs (`Microsoft.UI.Xaml`)**
 
 ### 4.4. Window.PlacementId
-
-Set `PlacementId` to opt the window in to automatic placement persistence.
 
 ```cs but actually midl3
 String PlacementId;
@@ -413,28 +397,23 @@ Saving requires all of these conditions:
 
 - `PlacementId` is not empty.
 - Your app presented the window through `Window.Activate()`, and the first `Activate()` call
-  returned with the window still open. If your app closes the window during that call, for
-  example from an `Activated` handler, WinUI does not save. Showing the window only through
-  `AppWindow.Show()` does not let WinUI save the window's placement. WinUI saves after the
-  first `Activate()` even if it did not restore placement during that call.
+  returned with the window still open. Showing the window only through `AppWindow.Show()`
+  does not let WinUI save the window's placement. WinUI saves after the first `Activate()`
+  even if it did not restore placement during that call.
 - If the window is in FullScreen or CompactOverlay, WinUI has usable windowed bounds for it.
   WinUI has them if it restored the window's placement, or if the window used
   `OverlappedPresenter` after your app activated it.
 
 **Saving behavior**
 
-- For a window that uses `OverlappedPresenter`, WinUI saves its current placement.
-- For a window in FullScreen or CompactOverlay, WinUI calls `AppWindow.GetCurrentPlacement`
-  and saves the windowed placement underneath.
-- WinUI does not record whether the window was full screen or in compact overlay.
+- For a window in FullScreen or CompactOverlay, WinUI saves the windowed placement underneath.
 - Automatic saving is best effort. If a save fails, WinUI keeps the previous saved placement.
-- WinUI does not recreate windows or guarantee that saved placement survives a crash,
-  forced termination, or power loss.
+- WinUI does not guarantee that saved placement survives a crash, forced termination, or
+  power loss.
 
 ### 4.5. Window.Activate
 
-Call `Activate` to present a window. If the window has a `PlacementId`, `Activate` can also
-restore the window's saved placement.
+If the window has a `PlacementId`, `Activate` can restore the window's saved placement.
 
 ```cs but actually midl3
 void Activate();
@@ -449,12 +428,10 @@ WinUI restores the window's saved position, size, and state, if all of these con
 - WinUI has valid saved placement for that `PlacementId`.
 - The window's underlying AppWindow uses `OverlappedPresenter`.
 
-Saved placement is valid when WinUI can read it and it passes WinUI's checks. For example,
-WinUI checks that the data uses a supported format and that its sizes and DPI are in a
-reasonable range. The exact checks are an implementation detail. WinUI ignores saved
-placement that is not valid.
+Saved placement is valid when WinUI can read it and it passes WinUI's checks. The exact
+checks are an implementation detail. WinUI ignores saved placement that is not valid.
 
-This is called **automatic placement**. In this case:
+When WinUI restores placement:
 
 - WinUI adapts the saved placement to the current displays. See
   [Display adaptation](#display-adaptation).
@@ -462,7 +439,6 @@ This is called **automatic placement**. In this case:
 
 WinUI does not move a window that is already visible. If your app shows and activates the
 window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
-WinUI still saves the window's placement when the window closes.
 
 WinUI restores each saved state as follows:
 
@@ -480,15 +456,9 @@ WinUI restores each saved state as follows:
 - For a snapped state, WinUI asks Windows to snap the window. Whether Windows snaps it can
   depend on the Windows version and the user's snap settings. If Windows does not snap the
   window, the window opens normal, at `NormalRect`.
-- A window that was snapped and then minimized can reopen normal, at `NormalRect`.
 - WinUI does not restore full screen or compact overlay. If the window's placement is saved
   while the window is full screen or in compact overlay, the window reopens at the windowed
   placement underneath.
-- If your app sets the FullScreen or CompactOverlay presenter before the first `Activate()`,
-  the window keeps that presenter. WinUI does not restore placement over it.
-
-If the window does not meet the conditions above, WinUI does not change the window's
-placement.
 
 <a id="display-adaptation"></a>
 
@@ -504,7 +474,7 @@ The exact result depends on the display configuration and the Windows version.
 
 **Errors**
 
-Automatic placement is best effort. If WinUI cannot read or apply the saved placement,
+Restoring placement is best effort. If WinUI cannot read or apply the saved placement,
 WinUI shows the window at its current placement.
 
 ## 5. API details
