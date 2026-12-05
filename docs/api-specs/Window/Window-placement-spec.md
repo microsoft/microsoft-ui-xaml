@@ -18,8 +18,8 @@ Window placement persistence
   - [4.4. Window.PlacementId](#44-windowplacementid)
   - [4.5. Window.Activate](#45-windowactivate)
 - [5. API details](#5-api-details)
-- [6. Future direction](#6-future-direction)
 - [Appendix](#appendix)
+  - [Possible additions](#possible-additions)
   - [Relationship to existing experimental APIs](#relationship-to-existing-experimental-apis)
   - [Known limitations and work items](#known-limitations-and-work-items)
   - [Implementation and compatibility notes](#implementation-and-compatibility-notes)
@@ -37,12 +37,12 @@ Users may expect a reopened window to return to its previous position, size, and
 This is an often-requested WinUI feature.
 
 This spec defines window placement persistence. Your app sets one property,
-`Window.PlacementId`, and WinUI saves and restores the window's placement. This spec also adds
-a read-only way to get a window's current placement from AppWindow. It does not add an
-app-callable way to apply placement.
+`Window.PlacementId`, and WinUI saves and restores the window's placement. This spec also
+defines a read-only way to get a window's current placement from AppWindow. It does not define
+an app-callable way to apply placement.
 
-The AppWindow APIs in this spec ship in `WindowsAppSDKContract` 2.8. `Window.PlacementId`
-ships in `WinUIContract` 12. Until then, preview releases mark these APIs experimental.
+The AppWindow APIs in this spec are in `WindowsAppSDKContract` 2.8. `Window.PlacementId` is
+in `WinUIContract` 12.
 
 ### 1.1. Guiding principles
 
@@ -50,13 +50,13 @@ These principles explain the API shape:
 
 - **Enable the common case with one property.** Your app sets `PlacementId` in XAML markup or
   code to let WinUI manage the window's placement.
-- **Let `Window.Activate()` still do the work.** Existing WinUI apps already call
-  `Window.Activate()` to show their windows. This spec adds no new method to call.
-- **Keep the surface small, and leave room to grow.** WinUI can add more placement APIs later,
-  such as a way to apply placement from app code, without breaking apps that use these APIs.
-  See [6. Future direction](#6-future-direction).
-- **Preserve existing behavior when apps do not opt in.** Stable WinUI and AppWindow APIs
-  keep their behavior when your app does not set `PlacementId`.
+- **Let `Window.Activate()` do the work.** WinUI apps call `Window.Activate()` to show their
+  windows. Your app does not call another method to restore placement.
+- **Keep the surface small and extensible.** Other placement APIs, such as a way to apply
+  placement from app code, can extend this surface without breaking apps that use these APIs.
+  See [Possible additions](#possible-additions).
+- **Opt in only.** When your app does not set `PlacementId`, WinUI does not save or restore
+  the window's placement.
 
 ## 2. Conceptual pages
 <!--
@@ -72,7 +72,7 @@ state, even when the display layout or scaling changes.
 ### 2.1. Let WinUI remember and restore your window's placement
 
 To opt a WinUI window in to placement persistence, set `Window.PlacementId` in XAML or code.
-Then call `Window.Activate()` to show the window, as you do today.
+Then call `Window.Activate()` to show the window.
 
 - WinUI saves the window's position, size, and state when the window closes.
 - WinUI restores them the next time your app opens a window with the same `PlacementId` and
@@ -235,7 +235,7 @@ The window can be hidden, including before you first show it or after you hide i
 - The result does not say whether the window is full screen or in compact overlay.
   To find out, read `AppWindow.Presenter.Kind`.
 - If the window moves directly between FullScreen and CompactOverlay, `GetCurrentPlacement`
-  still returns the overlapped placement from before the window first left
+  returns the overlapped placement from before the window first left
   `OverlappedPresenter`.
 - If the window has never used `OverlappedPresenter`, `GetCurrentPlacement` returns the
   window's placement from before AppWindow first applied the FullScreen or CompactOverlay
@@ -315,8 +315,7 @@ AppWindow reports `MinimizedFromSnapped` on a best-effort basis. Windows does no
 report that a minimized window restores to snapped. For a snapped window that is minimized,
 AppWindow can report `Minimized` with an all-zero `SnappedRect`.
 
-This spec includes all six values now, because adding values to an enum later can break app
-code that switches over it.
+If your app switches over this enum, handle all six values. AppWindow can report any of them.
 
 **WinUI APIs (`Microsoft.UI.Xaml`)**
 
@@ -394,10 +393,11 @@ Saving requires all of these conditions:
 
 ### 4.5. Window.Activate
 
-Call this existing method to present a window. This spec does not change its signature.
+Call `Activate` to present a window. If the window has a `PlacementId`, the first call can
+also restore the window's saved placement.
 
 ```cs but actually midl3
-void Activate(); // existing
+void Activate();
 ```
 
 **First call**
@@ -412,7 +412,7 @@ if all of these conditions are met:
 This is called **automatic placement**. In this case:
 
 - If the window is not visible yet, WinUI applies the placement before it shows the window.
-- If your app already showed the window through `AppWindow.Show()`, WinUI still applies the
+- If your app already showed the window through `AppWindow.Show()`, WinUI applies the
   placement, and the visible window moves.
 - WinUI adapts the saved placement to the current displays. See
   [Display adaptation](#display-adaptation).
@@ -461,10 +461,10 @@ current displays:
 | The taskbar or another reserved area changes | Adjust the bounds to the current work area. |
 | The saved bounds do not fit in the selected display's work area | Move the window into the work area. If the window is resizable, also reduce its size to fit. |
 
-**Later calls**
+**Other calls**
 
-After the first call, WinUI does not restore placement again. Later calls behave as they do
-today.
+WinUI restores placement only on the first call. On other calls, WinUI does not read saved
+placement.
 
 **Errors**
 
@@ -473,7 +473,7 @@ WinUI shows the window at its current placement.
 
 ## 5. API details
 
-The AppWindow APIs are in `WindowsAppSDKContract` 2.8. `GetCurrentPlacement` is on a new
+The AppWindow APIs are in `WindowsAppSDKContract` 2.8. `GetCurrentPlacement` is on a separate
 AppWindow interface for that contract. `Window.PlacementId` is in `WinUIContract` 12.
 
 ```cs but actually midl3
@@ -507,7 +507,7 @@ namespace Microsoft.UI.Windowing
     {
         // (existing APIs...)
 
-        // New AppWindow interface for contract 2.8.
+        // MIDL3 generates a separate AppWindow interface for the contract 2.8 members.
         [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
         {
             AppWindowPlacementDetails GetCurrentPlacement();
@@ -530,33 +530,12 @@ namespace Microsoft.UI.Xaml
 }
 ```
 
-## 6. Future direction
-<!--
-This section will not be moved to public docs.
--->
-
-WinUI and AppWindow can add more placement APIs later. Each possible addition below is
-additive to the ABI. MIDL3 lets a later interface add `{ set; }` to a property that shipped
-get-only.
-
-| Possible addition | Effect on apps that use these APIs |
-| --- | --- |
-| `AppWindowPlacementDetails` constructor `(normalRect, workArea, dpi)` | None. A new factory interface adds it. |
-| `AppWindowPlacementDetails` property setters | None. A new interface adds `{ set; }`. |
-| `IsFullScreen`, `VirtualDesktopId` on `AppWindowPlacementDetails` | None by itself. WinUI needs a new saved-data version to store `IsFullScreen`. |
-| `TryGetDisplayArea`, `MoveToDisplayArea`, `TryCreateCascadedFrom` | None. |
-| `AppWindow.ApplyPlacement`, `PlacementReason` | None, if WinUI's automatic restore keeps the rules in this spec. |
-| `AppWindow.PlacementRestorationBehavior` | None for WinUI's automatic placement. The existing experimental property defaults to `All`. Choose the default before the property leaves experimental. |
-| `Window.Activate(PlacementReason)` | None. Parameterless `Activate()` means `WindowOpen`. |
-| `Window.PlacementMode`, `WindowPlacementMode` | None, if the default is `RestoreAndSave`. |
-| `Window.TryLoadPlacementDetails`, `Window.SavePlacementDetails`, `Window.TryGetCascadedPlacementDetails` | None. They read the saved data that WinUI writes for `PlacementId`. |
-| Automatic cascading in `RestoreAndSave` | **Changes behavior.** Windows that share a `PlacementId` start to cascade. Make it opt-in, or accept the behavior change. |
-
-Any later addition must keep this spec's `AppWindow.Show()` behavior: WinUI restores on the
-first `Window.Activate()` even if your app already called `AppWindow.Show()`, and WinUI saves
-only after `Window.Activate()`. If an addition changes that behavior, its docs must say so.
-
 ## Appendix
+
+### Possible additions
+
+For possible additions to these APIs, see the
+[window placement proposal](../../design-notes/large-window-placement-proposal.md).
 
 ### Relationship to existing experimental APIs
 
