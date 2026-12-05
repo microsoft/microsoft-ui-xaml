@@ -1248,8 +1248,11 @@ a page. Keep the original ETL too if you want CPU (Precise) analysis.
    is the entire user interaction. A recorded region of interest includes its
    trigger-to-tick span, but not every app action has a recognized trigger.
 4. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
-   functions and callers. These are samples, not exact executing durations or
-   proof of why the thread waited. For scheduling, open **CPU (Precise)** and
+   functions and callers as recording-wide context. This view and `cpu --thread`
+   aggregate all retained samples for that thread, not just the selected tick;
+   they cannot establish which functions ran during that tick. These are samples,
+   not exact executing durations or proof of why the thread waited.
+   For scheduling, open **CPU (Precise)** and
    select the recorded frame or scenario. It requires the original ETL with
    context-switch, ready-thread and identity events; a live-only SQLite
    recording cannot supply them. Keep Running, Ready, Waiting and Unknown
