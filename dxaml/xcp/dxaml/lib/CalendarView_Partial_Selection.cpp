@@ -298,30 +298,41 @@ _Check_return_ HRESULT CalendarView::RaiseSelectionChangedEventIfChanged()
     // now raise selectedDatesChanged event if there are any actual changes
     if (!addedDates.empty() || !removedDates.empty())
     {
-        SelectedDatesChangedEventSourceType* pEventSource = nullptr;
         ctl::ComPtr<CalendarViewSelectedDatesChangedEventArgs> spEventArgs;
-        ctl::ComPtr<ValueTypeCollection<wf::DateTime>> spAddedDates;
-        ctl::ComPtr<ValueTypeCollection<wf::DateTime>> spRemovedDates;
-
-        IFC_RETURN(ctl::make(&spAddedDates));
-        IFC_RETURN(ctl::make(&spRemovedDates));
-
-        for (auto it = addedDates.begin(); it != addedDates.end(); ++it)
+        const auto ensureEventArgs = [&]() -> HRESULT
         {
-            IFC_RETURN(spAddedDates->Append(*it));
-        }
+            if (!spEventArgs)
+            {
+                ctl::ComPtr<ValueTypeCollection<wf::DateTime>> spAddedDates;
+                ctl::ComPtr<ValueTypeCollection<wf::DateTime>> spRemovedDates;
 
-        for (auto it = removedDates.begin(); it != removedDates.end(); ++it)
+                IFC_RETURN(ctl::make(&spAddedDates));
+                IFC_RETURN(ctl::make(&spRemovedDates));
+
+                for (auto it = addedDates.begin(); it != addedDates.end(); ++it)
+                {
+                    IFC_RETURN(spAddedDates->Append(*it));
+                }
+
+                for (auto it = removedDates.begin(); it != removedDates.end(); ++it)
+                {
+                    IFC_RETURN(spRemovedDates->Append(*it));
+                }
+
+                IFC_RETURN(ctl::make(&spEventArgs));
+                IFC_RETURN(spEventArgs->put_AddedDates(spAddedDates.Cast<wfc::IVectorView<wf::DateTime>>()));
+                IFC_RETURN(spEventArgs->put_RemovedDates(spRemovedDates.Cast<wfc::IVectorView<wf::DateTime>>()));
+            }
+            return S_OK;
+        };
+
+        if (ShouldRaiseEvent(KnownEventIndex::CalendarView_SelectedDatesChanged))
         {
-            IFC_RETURN(spRemovedDates->Append(*it));
+            SelectedDatesChangedEventSourceType* pEventSource = nullptr;
+            IFC_RETURN(ensureEventArgs());
+            IFC_RETURN(GetSelectedDatesChangedEventSourceNoRef(&pEventSource));
+            IFC_RETURN(pEventSource->Raise(this, spEventArgs.Get()));
         }
-
-        IFC_RETURN(ctl::make(&spEventArgs));
-        IFC_RETURN(spEventArgs->put_AddedDates(spAddedDates.Cast<wfc::IVectorView<wf::DateTime>>()));
-        IFC_RETURN(spEventArgs->put_RemovedDates(spRemovedDates.Cast<wfc::IVectorView<wf::DateTime>>()));
-        IFC_RETURN(GetSelectedDatesChangedEventSourceNoRef(&pEventSource));
-        IFC_RETURN(pEventSource->Raise(this, spEventArgs.Get()));
-
 
         BOOLEAN bAutomationListener = FALSE;
         IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_SelectionPatternOnInvalidated, &bAutomationListener));
@@ -339,6 +350,7 @@ _Check_return_ HRESULT CalendarView::RaiseSelectionChangedEventIfChanged()
         }
         if (bAutomationListener)
         {
+            IFC_RETURN(ensureEventArgs());
             ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spAutomationPeer;
             IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
             if (spAutomationPeer)
