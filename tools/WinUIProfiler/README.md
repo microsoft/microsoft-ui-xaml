@@ -1229,6 +1229,57 @@ Limits:
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
 
+### Investigate one slow update
+
+Start with a saved session from a repeatable action in your app, such as opening
+a page. Keep the original ETL too if you want CPU (Precise) analysis.
+
+1. Choose **Open session file...**, then **Frames** and **Slow ticks (over
+   16.7 ms)**. Select a tick. Check its thread, start and duration, and the
+   recording's coverage and lost/dropped-event notes before comparing it with
+   another run. A long tick is elapsed time, not necessarily CPU work.
+2. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
+   operation and follow an event's object link to **Objects**. Template calls
+   do not each mean a control was rebuilt. Look for supporting creation and
+   tree-change events; absent events leave the answer unknown.
+3. Compare event timestamps with the tick's start. The tick's associated counts
+   also include work between the previous tick and this one, such as a click
+   handler. Its duration measures only the tick itself. Neither measure alone
+   is the entire user interaction. A recorded region of interest includes its
+   trigger-to-tick span, but not every app action has a recognized trigger.
+4. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
+   functions and callers. These are samples, not exact executing durations or
+   proof of why the thread waited. For scheduling, open **CPU (Precise)** and
+   select the recorded frame or scenario. It requires the original ETL with
+   context-switch, ready-thread and identity events; a live-only SQLite
+   recording cannot supply them. Keep Running, Ready, Waiting and Unknown
+   separate. See [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+   for capture prerequisites.
+5. If objects appear to grow, distinguish observations from retained memory.
+   Object history spans recorded mentions, not GC reachability. Cumulative
+   creations, outstanding allocations, realized tree nodes and process memory
+   answer different questions. Missing release events do not prove survival
+   or a memory leak. Repeated snapshots can also perturb the target; compare
+   equivalent capture setups and consult each snapshot's limitations.
+
+The same first steps are available read-only from the CLI. Use IDs and thread
+numbers returned by your own recording, not the placeholders below:
+
+```powershell
+& $cli info session.sqlite --json
+& $cli frames session.sqlite --list --show slow --json
+& $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
+& $cli timeline session.sqlite --object <object-id>
+& $cli cpu session.sqlite --thread <ui-thread-id> --json
+& $cli latency imported.sqlite --interval frame:<tick-id> --json
+```
+
+Finish with what the evidence establishes, rather than a guessed fix: "This
+tick was slow and had template calls associated with it. Some calls preceded
+the tick. The recording does not establish how many rebuilt controls or why
+the remaining time was spent." Add measured values and source evidence only
+when your recording supplies them.
+
 ### Objects tab
 
 The Objects tab (`Views\ObjectsView.xaml`) lists the UI elements and
