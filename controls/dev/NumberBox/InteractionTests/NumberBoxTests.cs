@@ -537,6 +537,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     { "(10)", 10 },         // number in parens
                     { "(-9)", -9 },         // negative number in parens
                     { "0^0", 1 },           // who knew?
+                    { "0 / 2", 0 },
 
                     // These should not parse, which means they will reset back to the previous value.
                     { "5x + 3y", resetValue },        // invalid chars
@@ -548,6 +549,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     { "9 - - 7",  resetValue },
                     { "+9", resetValue },
                     { "1 / 0", resetValue },          // divide by zero
+                    { "5 + 12 / (3 - 3)", resetValue },
 
                     // These don't currently work, but maybe should.
                     { "-(3 + 5)", resetValue }, // negative sign in front of parens -- should be -8
@@ -558,8 +560,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Wait.ForIdle();
 
                     EnterText(numBox, pair.Key);
-                    string output = "Expression '" + pair.Key + "' - expected: " + pair.Value + ", actual: " + numBox.Value;
-                    if (Math.Abs(pair.Value - numBox.Value) > 0.00001)
+                    double actual = numBox.Value;
+                    string output = "Expression '" + pair.Key + "' - expected: " + pair.Value + ", actual: " + actual;
+                    if (double.IsNaN(actual) || Math.Abs(pair.Value - actual) > 0.00001)
                     {
                         numErrors++;
                         Log.Warning(output);
