@@ -1,0 +1,31 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
+    namespace Foundation { namespace Input { namespace Focus {
+
+        class XYFocusCacheInputCoverageIntegrationTests : public WEX::TestClass<XYFocusCacheInputCoverageIntegrationTests>
+        {
+        public:
+            BEGIN_TEST_CLASS(XYFocusCacheInputCoverageIntegrationTests)
+                TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+                TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+                TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+                TEST_CLASS_PROPERTY(L"__ExecutionUnit", L"a77e56a5-6336-4de8-840a-6750d0e0239c")
+            END_TEST_CLASS()
+
+            TEST_CLASS_SETUP(ClassSetup)
+            TEST_METHOD_SETUP(TestSetup)
+            TEST_METHOD_CLEANUP(TestCleanup)
+
+            BEGIN_TEST_METHOD(RepeatedDirectionalSearchWithoutCandidateInOneTick)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that repeating a directional search that has no candidate within one UI tick keeps returning no element in all four directions, and that a candidate added later is found after the next tick.")
+            END_TEST_METHOD()
+        };
+
+    } } }
+} } } }

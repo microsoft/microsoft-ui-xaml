@@ -107,6 +107,7 @@
     <ClInclude Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingTests.h" />
     <ClInclude Include="graphics\rendering\ChromeFocusRectangleTests.h" />
+    <ClInclude Include="graphics\rendering\RevealFocusInputCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\ColorTextTests.h" />
     <ClInclude Include="graphics\rendering\CompNodeTests.h" />
     <ClInclude Include="graphics\rendering\CompositionTargetTests.h" />
@@ -159,6 +160,7 @@
     <ClInclude Include="input\DManip\ScrollContentPresenterHeaderFocusTests.h" />
     <ClInclude Include="input\DManip\ScrollContentPresenterPublicApiTests.h" />
     <ClInclude Include="input\DManip\ScrollViewerHeaders.h" />
+    <ClInclude Include="input\DManip\ScrollViewerDManipInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\DManip\SetContact.h" />
     <ClInclude Include="input\DManip\StickyHeaders.h" />
     <ClInclude Include="input\DManip\Sync.h" />
@@ -172,8 +174,11 @@
     <ClInclude Include="input\Focus\FocusInputActivationTests.h" />
     <ClInclude Include="input\Focus\WindowLoseFocusTest.h" />
     <ClInclude Include="input\Focus\XYFocusTests.h" />
+    <ClInclude Include="input\Focus\XYFocusCacheInputCoverageIntegrationTests.h" />
+    <ClInclude Include="input\Focus\IslandFocusNavigationInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Gestures\BasicGestureTests.h" />
     <ClInclude Include="input\Gestures\BasicGestureManipulationTests.h" />
+    <ClInclude Include="input\Gestures\ManipulationArgsInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Gestures\GestureTests.h" />
     <ClInclude Include="input\HitTest\GlobalBoundsTests.h" />
     <ClInclude Include="input\HitTest\HitTestBasic.h" />
@@ -181,6 +186,7 @@
     <ClInclude Include="input\HitTest\HitTestTransform3D.h" />
     <ClInclude Include="input\HitTest\TouchTargeting.h" />
     <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
+    <ClInclude Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\BasicPointerTests.h" />
     <ClInclude Include="input\Pointer\CoreWindowInteropTests.h" />
     <ClInclude Include="input\Pointer\PointerRegressionTests.h" />
@@ -263,6 +269,7 @@
     <ClCompile Include="graphics\rendering\TextBlockTests.cpp" />
     <ClCompile Include="graphics\rendering\RichTextBlockTests.cpp" />
     <ClCompile Include="graphics\rendering\ChromeFocusRectangleTests.cpp" />
+    <ClCompile Include="graphics\rendering\RevealFocusInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\Transform3DCompNodeTests.cpp" />
     <ClCompile Include="graphics\rendering\TransformTests.cpp" />
     <ClCompile Include="graphics\rendering\SISTests.cpp" />
@@ -304,6 +311,7 @@
     <ClCompile Include="input\DManip\ScrollContentPresenterHeaderFocusTests.cpp" />
     <ClCompile Include="input\DManip\ScrollContentPresenterPublicApiTests.cpp" />
     <ClCompile Include="input\DManip\ScrollViewerHeaders.cpp" />
+    <ClCompile Include="input\DManip\ScrollViewerDManipInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\DManip\Redirection.cpp" />
     <ClCompile Include="input\DManip\StickyHeaders.cpp" />
     <ClCompile Include="input\DManip\ListBox.cpp" />
@@ -324,8 +332,11 @@
     <ClCompile Include="input\Focus\AllowFocusOnInteractionTests.cpp" />
     <ClCompile Include="input\Focus\AllowFocusWhenDisabledTests.cpp" />
     <ClCompile Include="input\Focus\XYFocusTests.cpp" />
+    <ClCompile Include="input\Focus\XYFocusCacheInputCoverageIntegrationTests.cpp" />
+    <ClCompile Include="input\Focus\IslandFocusNavigationInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Gestures\BasicGestureTests.cpp" />
     <ClCompile Include="input\Gestures\BasicGestureManipulationTests.cpp" />
+    <ClCompile Include="input\Gestures\ManipulationArgsInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Gestures\GestureTests.cpp" />
     <ClCompile Include="input\HitTest\HitTestBasic.cpp" />
     <ClCompile Include="input\HitTest\HitTestTransform3D.cpp" />
@@ -333,6 +344,7 @@
     <ClCompile Include="input\HitTest\TouchTargeting.cpp" />
     <ClCompile Include="input\HitTest\GlobalBoundsTests.cpp" />
     <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
+    <ClCompile Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\BasicPointerTests.cpp" />
     <ClCompile Include="input\Pointer\ReplayPointerUpdateTests.cpp" />
     <ClCompile Include="input\Pointer\PointerReentrancyTests.cpp" />
