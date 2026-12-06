@@ -766,7 +766,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //           changes; zero-width items with no available width; and no items at all. Also invalid MaxColumns values.
         // Expected: items are sized to the largest item and laid out column-major with the configured spacing; each setter
         //           re-measures; MaxColumns below 1 throws and keeps the old value; zero-width items use the requested
-        //           column count even with no available width; no items take no width.
+        //           column count even with no available width; no items take no space.
         // Failure means: ColumnMajorUniformToLargestGridLayout Measure/ArrangeOverride, CalculateColumns or validation broke.
         [TestMethod]
         public void VerifyColumnMajorLayoutStandalone()
@@ -775,6 +775,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ItemsRepeater repeater = null;
             ItemsRepeater zeroWidthRepeater = null;
             ItemsRepeater emptyRepeater = null;
+            ItemsRepeater emptyDefaultSpacingRepeater = null;
             int measureInvalidatedCount = 0;
 
             RunOnUIThread.Execute(() =>
@@ -807,11 +808,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // No items, with the kind of spacing RadioButtons uses.
                 emptyRepeater = CreateRepeater(new ColumnMajorUniformToLargestGridLayout() { MaxColumns = 3, ColumnSpacing = 10, RowSpacing = 4 }, 0, "<Border Width='40' Height='20' />");
+                emptyDefaultSpacingRepeater = CreateRepeater(new ColumnMajorUniformToLargestGridLayout(), 0, "<Border />");
 
                 var panel = new StackPanel();
                 panel.Children.Add(repeater);
                 panel.Children.Add(zeroWidthRepeater);
                 panel.Children.Add(emptyRepeater);
+                panel.Children.Add(emptyDefaultSpacingRepeater);
                 Content = panel;
             });
             IdleSynchronizer.Wait();
@@ -831,8 +834,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // 5 zero-width items in 3 columns of 2, 2 and 1 items.
                 Verify.AreEqual(new global::Windows.Foundation.Size(0, 2 * 10 + 4), zeroWidthRepeater.DesiredSize, "Zero-width items fit MaxColumns columns even without available width.");
 
-                Verify.AreEqual(0.0f, emptyRepeater.DesiredSize.Width);
-                Log.Comment("No items with RowSpacing = 4: repeater desired size {0} x {1}.", emptyRepeater.DesiredSize.Width, emptyRepeater.DesiredSize.Height);
+                Verify.AreEqual(new global::Windows.Foundation.Size(0, 0), emptyRepeater.DesiredSize);
+                Verify.AreEqual(new global::Windows.Foundation.Size(0, 0), emptyDefaultSpacingRepeater.DesiredSize);
 
                 layout.ColumnSpacing = 0;
                 layout.MaxColumns = 2;
