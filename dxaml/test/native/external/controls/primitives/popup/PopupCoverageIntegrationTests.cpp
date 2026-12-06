@@ -335,113 +335,153 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    namespace
+    {
+        enum class LayoutCycleDriver
+        {
+            ChildSizeChanged,
+            LayoutUpdated,
+        };
+
+        // Places a popup below a target that lives in another popup, toggles the placed child's width from the given
+        // event so that layout never settles, and checks that UpdateLayout reports a layout cycle and that the child is
+        // placed below its target again once the toggling stops.
+        void VerifyPlacedPopupLayoutCycle(LayoutCycleDriver driver)
+        {
+            xaml_controls::Border^ unusedTarget = nullptr;
+            auto root = LoadPlacementScene(&unusedTarget);
+
+            xaml_primitives::Popup^ outerPopup = nullptr;
+            xaml_primitives::Popup^ innerPopup = nullptr;
+            xaml_controls::Border^ targetInOuterPopup = nullptr;
+            xaml_controls::Border^ cyclingChild = nullptr;
+            auto innerPlaced = std::make_shared<Event>();
+            auto innerPlacedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, ActualPlacementChanged);
+
+            RunOnUIThread([&]()
+            {
+                // The placement target lives in an absolutely positioned popup.
+                outerPopup = ref new xaml_primitives::Popup();
+                outerPopup->XamlRoot = root->XamlRoot;
+                outerPopup->ShouldConstrainToRootBounds = true;
+                outerPopup->HorizontalOffset = 50;
+                outerPopup->VerticalOffset = 60;
+                targetInOuterPopup = PopupsAndMenusTestHelpers::CreateBorder(c_targetWidth, c_targetHeight, mu::Colors::Blue);
+                outerPopup->Child = targetInOuterPopup;
+
+                innerPopup = ref new xaml_primitives::Popup();
+                innerPopup->XamlRoot = root->XamlRoot;
+                innerPopup->ShouldConstrainToRootBounds = true;
+                cyclingChild = PopupsAndMenusTestHelpers::CreateBorder(100, 30, mu::Colors::Red);
+                innerPopup->Child = cyclingChild;
+                innerPopup->PlacementTarget = targetInOuterPopup;
+                innerPopup->DesiredPlacement = xaml_primitives::PopupPlacementMode::Bottom;
+                innerPlacedRegistration.Attach(innerPopup, ref new wf::EventHandler<Platform::Object^>([innerPlaced](Platform::Object^, Platform::Object^)
+                {
+                    innerPlaced->Set();
+                }));
+
+                outerPopup->IsOpen = true;
+                innerPopup->IsOpen = true;
+            });
+            auto closeOnExit = wil::scope_exit([innerPopup, outerPopup]() { PopupsAndMenusTestHelpers::ClosePopupsNoThrow({ innerPopup, outerPopup }); });
+            innerPlaced->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            struct CycleLog
+            {
+                int toggles = 0;
+                bool toggle = true;
+            };
+            auto log = std::make_shared<CycleLog>();
+            HRESULT cycleResult = S_OK;
+            HRESULT recoveryResult = S_OK;
+
+            RunOnUIThread([&]()
+            {
+                // Every raise of the driving event changes the placed child's width again, so layout never settles.
+                auto toggleWidth = [log, cyclingChild]()
+                {
+                    ++log->toggles;
+                    if (log->toggle)
+                    {
+                        cyclingChild->Width = (cyclingChild->Width == 100.0) ? 101.0 : 100.0;
+                    }
+                };
+                wf::EventRegistrationToken token{};
+                if (driver == LayoutCycleDriver::ChildSizeChanged)
+                {
+                    token = cyclingChild->SizeChanged += ref new xaml::SizeChangedEventHandler([toggleWidth](Platform::Object^, xaml::SizeChangedEventArgs^) { toggleWidth(); });
+                }
+                else
+                {
+                    // LayoutUpdated is raised when a layout pass completes, which is also when the popup re-places its
+                    // child next to the target, so the popup keeps being re-placed while the cycle runs.
+                    token = cyclingChild->LayoutUpdated += ref new wf::EventHandler<Platform::Object^>([toggleWidth](Platform::Object^, Platform::Object^) { toggleWidth(); });
+                }
+                try
+                {
+                    DisableErrorReportingScopeGuard errorGuard;
+                    cyclingChild->Width = 101.0;
+                    root->UpdateLayout();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    cycleResult = e->HResult;
+                }
+
+                log->toggle = false;
+                if (driver == LayoutCycleDriver::ChildSizeChanged)
+                {
+                    cyclingChild->SizeChanged -= token;
+                }
+                else
+                {
+                    cyclingChild->LayoutUpdated -= token;
+                }
+                cyclingChild->Width = 100.0;
+                try
+                {
+                    root->UpdateLayout();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    recoveryResult = e->HResult;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"UpdateLayout result 0x%08x after %d width toggles; recovery result 0x%08x", cycleResult, log->toggles, recoveryResult);
+            // UpdateLayout reports the cycle as AG_E_LAYOUT_CYCLE (0x88000FA8) in this host rather than the documented
+            // E_LAYOUTCYCLE (0x802B0014); either code means a layout cycle was detected.
+            VERIFY_IS_TRUE(cycleResult == static_cast<HRESULT>(0x802B0014) || cycleResult == static_cast<HRESULT>(0x88000FA8));
+            VERIFY_IS_GREATER_THAN(log->toggles, 2);
+            VERIFY_ARE_EQUAL(S_OK, recoveryResult);
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"After the cycle the child is placed centered below its target again.");
+                VERIFY_IS_TRUE(innerPopup->IsOpen);
+                VERIFY_ARE_EQUAL(xaml_primitives::PopupPlacementMode::Bottom, innerPopup->ActualPlacement);
+                auto bounds = cyclingChild->TransformToVisual(targetInOuterPopup)->TransformBounds(wf::Rect(0, 0, 100, 30));
+                LOG_OUTPUT(L"Child bounds relative to the target: (%f, %f, %f, %f)", bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.X, (c_targetWidth - 100.0f) / 2, 0.5f));
+                VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.Y, c_targetHeight, 0.5f));
+                VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.Width, 100.0f, 0.5f));
+            });
+        }
+    }
+
     void PopupCoverageIntegrationTests::VerifyPlacedPopupLayoutCycleFailsAndRecovers()
     {
         TestCleanupWrapper cleanup;
+        VerifyPlacedPopupLayoutCycle(LayoutCycleDriver::ChildSizeChanged);
+    }
 
-        xaml_controls::Border^ unusedTarget = nullptr;
-        auto root = LoadPlacementScene(&unusedTarget);
-
-        xaml_primitives::Popup^ outerPopup = nullptr;
-        xaml_primitives::Popup^ innerPopup = nullptr;
-        xaml_controls::Border^ targetInOuterPopup = nullptr;
-        xaml_controls::Border^ cyclingChild = nullptr;
-        auto innerPlaced = std::make_shared<Event>();
-        auto innerPlacedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, ActualPlacementChanged);
-
-        RunOnUIThread([&]()
-        {
-            // The placement target lives in an absolutely positioned popup.
-            outerPopup = ref new xaml_primitives::Popup();
-            outerPopup->XamlRoot = root->XamlRoot;
-            outerPopup->ShouldConstrainToRootBounds = true;
-            outerPopup->HorizontalOffset = 50;
-            outerPopup->VerticalOffset = 60;
-            targetInOuterPopup = PopupsAndMenusTestHelpers::CreateBorder(c_targetWidth, c_targetHeight, mu::Colors::Blue);
-            outerPopup->Child = targetInOuterPopup;
-
-            innerPopup = ref new xaml_primitives::Popup();
-            innerPopup->XamlRoot = root->XamlRoot;
-            innerPopup->ShouldConstrainToRootBounds = true;
-            cyclingChild = PopupsAndMenusTestHelpers::CreateBorder(100, 30, mu::Colors::Red);
-            innerPopup->Child = cyclingChild;
-            innerPopup->PlacementTarget = targetInOuterPopup;
-            innerPopup->DesiredPlacement = xaml_primitives::PopupPlacementMode::Bottom;
-            innerPlacedRegistration.Attach(innerPopup, ref new wf::EventHandler<Platform::Object^>([innerPlaced](Platform::Object^, Platform::Object^)
-            {
-                innerPlaced->Set();
-            }));
-
-            outerPopup->IsOpen = true;
-            innerPopup->IsOpen = true;
-        });
-        auto closeOnExit = wil::scope_exit([innerPopup, outerPopup]() { PopupsAndMenusTestHelpers::ClosePopupsNoThrow({ innerPopup, outerPopup }); });
-        innerPlaced->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
-
-        struct CycleLog
-        {
-            int sizeChanges = 0;
-            bool toggle = true;
-        };
-        auto log = std::make_shared<CycleLog>();
-        HRESULT cycleResult = S_OK;
-        HRESULT recoveryResult = S_OK;
-
-        RunOnUIThread([&]()
-        {
-            // Every size change of the placed child changes its width again, so layout never settles.
-            auto token = cyclingChild->SizeChanged += ref new xaml::SizeChangedEventHandler([log, cyclingChild](Platform::Object^, xaml::SizeChangedEventArgs^)
-            {
-                ++log->sizeChanges;
-                if (log->toggle)
-                {
-                    cyclingChild->Width = (cyclingChild->Width == 100.0) ? 101.0 : 100.0;
-                }
-            });
-            try
-            {
-                DisableErrorReportingScopeGuard errorGuard;
-                cyclingChild->Width = 101.0;
-                root->UpdateLayout();
-            }
-            catch (Platform::Exception^ e)
-            {
-                cycleResult = e->HResult;
-            }
-
-            log->toggle = false;
-            cyclingChild->SizeChanged -= token;
-            cyclingChild->Width = 100.0;
-            try
-            {
-                root->UpdateLayout();
-            }
-            catch (Platform::Exception^ e)
-            {
-                recoveryResult = e->HResult;
-            }
-        });
-        TestServices::WindowHelper->WaitForIdle();
-
-        LOG_OUTPUT(L"UpdateLayout result 0x%08x after %d size changes; recovery result 0x%08x", cycleResult, log->sizeChanges, recoveryResult);
-        // UpdateLayout reports the cycle as AG_E_LAYOUT_CYCLE (0x88000FA8) in this host rather than the documented
-        // E_LAYOUTCYCLE (0x802B0014); either code means a layout cycle was detected.
-        VERIFY_IS_TRUE(cycleResult == static_cast<HRESULT>(0x802B0014) || cycleResult == static_cast<HRESULT>(0x88000FA8));
-        VERIFY_IS_GREATER_THAN(log->sizeChanges, 2);
-        VERIFY_ARE_EQUAL(S_OK, recoveryResult);
-
-        RunOnUIThread([&]()
-        {
-            LOG_OUTPUT(L"After the cycle the child is placed centered below its target again.");
-            VERIFY_IS_TRUE(innerPopup->IsOpen);
-            VERIFY_ARE_EQUAL(xaml_primitives::PopupPlacementMode::Bottom, innerPopup->ActualPlacement);
-            auto bounds = cyclingChild->TransformToVisual(targetInOuterPopup)->TransformBounds(wf::Rect(0, 0, 100, 30));
-            LOG_OUTPUT(L"Child bounds relative to the target: (%f, %f, %f, %f)", bounds.X, bounds.Y, bounds.Width, bounds.Height);
-            VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.X, (c_targetWidth - 100.0f) / 2, 0.5f));
-            VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.Y, c_targetHeight, 0.5f));
-            VERIFY_IS_TRUE(ControlHelper::AreClose(bounds.Width, 100.0f, 0.5f));
-        });
+    void PopupCoverageIntegrationTests::VerifyPlacedPopupLayoutUpdatedCycleFailsAndRecovers()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyPlacedPopupLayoutCycle(LayoutCycleDriver::LayoutUpdated);
     }
 
     void PopupCoverageIntegrationTests::VerifyBackButtonPressDismissesOnlyLightDismissPopups()
@@ -859,6 +899,131 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(middle, PopupsAndMenusTestHelpers::GetFocusedElement(TestServices::WindowHelper->WindowContent)));
             VERIFY_IS_TRUE(popup->IsOpen);
+        });
+    }
+
+    void PopupCoverageIntegrationTests::VerifyIslandFocusLossClosesLightDismissPopups()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_primitives::Popup^ lightDismissPopup = nullptr;
+        xaml_primitives::Popup^ childlessLightDismissPopup = nullptr;
+        xaml_primitives::Popup^ plainPopup = nullptr;
+        auto lightDismissClosed = std::make_shared<Event>();
+        auto otherClosedCount = std::make_shared<int>(0);
+        auto lightDismissClosedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
+        auto childlessClosedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
+        auto plainClosedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            button = CreateButton(L"Focused");
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(button->Focus(xaml::FocusState::Keyboard));
+
+            lightDismissPopup = ref new xaml_primitives::Popup();
+            lightDismissPopup->XamlRoot = root->XamlRoot;
+            lightDismissPopup->IsLightDismissEnabled = true;
+            lightDismissPopup->Child = PopupsAndMenusTestHelpers::CreateBorder(80, 40, mu::Colors::Red);
+            lightDismissClosedRegistration.Attach(lightDismissPopup, [lightDismissClosed]() { lightDismissClosed->Set(); });
+
+            childlessLightDismissPopup = ref new xaml_primitives::Popup();
+            childlessLightDismissPopup->XamlRoot = root->XamlRoot;
+            childlessLightDismissPopup->IsLightDismissEnabled = true;
+            childlessClosedRegistration.Attach(childlessLightDismissPopup, [otherClosedCount]() { ++(*otherClosedCount); });
+
+            plainPopup = ref new xaml_primitives::Popup();
+            plainPopup->XamlRoot = root->XamlRoot;
+            plainPopup->VerticalOffset = 100;
+            plainPopup->Child = PopupsAndMenusTestHelpers::CreateBorder(80, 40, mu::Colors::Blue);
+            plainClosedRegistration.Attach(plainPopup, [otherClosedCount]() { ++(*otherClosedCount); });
+
+            plainPopup->IsOpen = true;
+            childlessLightDismissPopup->IsOpen = true;
+            lightDismissPopup->IsOpen = true;
+        });
+        auto closeOnExit = wil::scope_exit([lightDismissPopup, childlessLightDismissPopup, plainPopup]()
+        {
+            PopupsAndMenusTestHelpers::ClosePopupsNoThrow({ lightDismissPopup, childlessLightDismissPopup, plainPopup });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The window that takes keyboard focus away from the XAML content, and the window that had it. Win32 focus is
+        // per thread, so both are only touched on the UI thread.
+        struct Win32Focus
+        {
+            HWND xamlFocusWindow = nullptr;
+            HWND otherWindow = nullptr;
+        };
+        auto win32Focus = std::make_shared<Win32Focus>();
+        auto restoreFocus = wil::scope_exit([win32Focus]()
+        {
+            try
+            {
+                RunOnUIThread([win32Focus]()
+                {
+                    if (win32Focus->otherWindow)
+                    {
+                        if (win32Focus->xamlFocusWindow)
+                        {
+                            ::SetFocus(win32Focus->xamlFocusWindow);
+                        }
+                        ::DestroyWindow(win32Focus->otherWindow);
+                        win32Focus->otherWindow = nullptr;
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: restoring keyboard focus to the XAML content failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(lightDismissPopup->IsOpen);
+            VERIFY_IS_TRUE(childlessLightDismissPopup->IsOpen);
+            VERIFY_IS_TRUE(plainPopup->IsOpen);
+
+            win32Focus->xamlFocusWindow = ::GetFocus();
+            VERIFY_IS_NOT_NULL(win32Focus->xamlFocusWindow);
+            if (!win32Focus->xamlFocusWindow)
+            {
+                return;
+            }
+
+            LOG_OUTPUT(L"Move keyboard focus to a child window of the top-level window, outside the XAML content.");
+            win32Focus->otherWindow = ::CreateWindowExW(0, L"STATIC", L"Focus target outside XAML", WS_CHILD | WS_VISIBLE,
+                0, 0, 1, 1, ::GetAncestor(win32Focus->xamlFocusWindow, GA_ROOT), nullptr, ::GetModuleHandleW(nullptr), nullptr);
+            VERIFY_IS_NOT_NULL(win32Focus->otherWindow);
+            if (!win32Focus->otherWindow)
+            {
+                return;
+            }
+            ::SetFocus(win32Focus->otherWindow);
+            // The host may move Win32 focus on again; the island's reaction to losing focus is what the test checks below.
+            LOG_OUTPUT(L"Win32 focus after SetFocus is %s.", (::GetFocus() == win32Focus->otherWindow) ? L"the other window" : L"elsewhere");
+        });
+        lightDismissClosed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The light-dismiss popup with a child closed; the childless light-dismiss popup and the plain popup stayed open.");
+            VERIFY_IS_FALSE(lightDismissPopup->IsOpen);
+            VERIFY_IS_TRUE(childlessLightDismissPopup->IsOpen);
+            VERIFY_IS_TRUE(plainPopup->IsOpen);
+            VERIFY_ARE_EQUAL(0, *otherClosedCount);
         });
     }
 

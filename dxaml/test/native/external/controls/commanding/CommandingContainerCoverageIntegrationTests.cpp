@@ -264,6 +264,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetB, PopupsAndMenusTestHelpers::GetFocusedElement(root)));
 
+            LOG_OUTPUT(L"The container leaves the tree and enters it again while it keeps its commanding target.");
+            unsigned int index = 0;
+            VERIFY_IS_TRUE(root->Children->IndexOf(container, &index));
+            root->Children->RemoveAt(index);
+            VERIFY_IS_TRUE(targetA->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetA, PopupsAndMenusTestHelpers::GetFocusedElement(root)));
+            root->Children->Append(container);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetB, container->GetValue(commandingTargetProperty)));
+            VERIFY_IS_TRUE(targetB->ReadLocalValue(commandingContainerProperty) == xaml::DependencyProperty::UnsetValue);
+            VERIFY_IS_TRUE(targetB->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The commanding target still takes focus after the container re-entered the tree.");
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetB, PopupsAndMenusTestHelpers::GetFocusedElement(root)));
+
             LOG_OUTPUT(L"After the container leaves the tree, clearing the target clears the last target's value too.");
             unsigned int index = 0;
             VERIFY_IS_TRUE(root->Children->IndexOf(container, &index));

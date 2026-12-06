@@ -34,6 +34,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A SizeChanged handler that keeps resizing the child of a popup placed relative to a target inside another popup makes UpdateLayout fail with a layout cycle error; once the handler is removed the child is placed below its target again.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPlacedPopupLayoutUpdatedCycleFailsAndRecovers)
+            TEST_METHOD_PROPERTY(L"Description", L"A LayoutUpdated handler that keeps resizing the child of a popup placed relative to a target inside another popup, so the popup re-places its child during every pass, makes UpdateLayout fail with a layout cycle error; once the handler is removed the child is placed below its target again.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIslandFocusLossClosesLightDismissPopups)
+            TEST_METHOD_PROPERTY(L"Description", L"When keyboard focus moves from the XAML content to another window, an open light-dismiss popup with a child closes, while a light-dismiss popup without a child and a popup without light dismiss stay open.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyBackButtonPressDismissesOnlyLightDismissPopups)
             TEST_METHOD_PROPERTY(L"Description", L"A back-button press closes and handles an open light-dismiss popup and leaves a popup without light dismiss open and unhandled; the decision follows the current IsLightDismissEnabled value.")
         END_TEST_METHOD()
