@@ -250,7 +250,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetA, PopupsAndMenusTestHelpers::GetFocusedElement(root)));
 
-            LOG_OUTPUT(L"Switching the target clears the previous target's CommandingContainer value.");
+            LOG_OUTPUT(L"Switching the target resets the previous target's CommandingContainer value to a null local value.");
+            // GetValue is null either way while the feature is disabled; only the null local value shows that the previous
+            // target was reset.
             container->SetValue(commandingTargetProperty, targetB);
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetB, container->GetValue(commandingTargetProperty)));
             VERIFY_IS_FALSE(targetA->ReadLocalValue(commandingContainerProperty) == xaml::DependencyProperty::UnsetValue);
@@ -292,7 +294,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"The commanding target still takes focus after the container re-entered the tree.");
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(targetB, PopupsAndMenusTestHelpers::GetFocusedElement(root)));
 
-            LOG_OUTPUT(L"After the container leaves the tree, clearing the target clears the last target's value too.");
+            LOG_OUTPUT(L"After the container leaves the tree, clearing the target resets the last target's value to a null local value too.");
             unsigned int index = 0;
             VERIFY_IS_TRUE(root->Children->IndexOf(container, &index));
             root->Children->RemoveAt(index);

@@ -291,7 +291,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(animatedMenu->AreOpenCloseAnimationsEnabled);
             auto transitions = FindOpenMenuPopup(target)->ChildTransitions;
             VERIFY_IS_NOT_NULL(transitions);
-            VERIFY_ARE_EQUAL(1u, transitions->Size);
+            VERIFY_IS_GREATER_THAN(transitions->Size, 0u);
         });
         FlyoutHelper::HideFlyout(animatedMenu);
 

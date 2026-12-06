@@ -29,7 +29,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCommandingTargetChangeClearsPreviousTargetsContainer)
-            TEST_METHOD_PROPERTY(L"Description", L"When a CommandingContainer's CommandingTarget changes or is cleared, the previous target's CommandingContainer attached value is cleared, while GetValue returns the current target; the container keeps its target, and the target keeps taking focus, after the container leaves and re-enters the tree.")
+            TEST_METHOD_PROPERTY(L"Description", L"When a CommandingContainer's CommandingTarget changes or is cleared, the previous target's CommandingContainer attached property is reset to a null local value (with the feature disabled the container never sets it on a target), while GetValue returns the current target; the container keeps its target, and the target keeps taking focus, after the container leaves and re-enters the tree.")
         END_TEST_METHOD()
     };
 #endif
