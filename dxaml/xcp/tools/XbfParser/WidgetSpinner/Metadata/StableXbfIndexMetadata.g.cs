@@ -3828,6 +3828,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         FrameworkApplication_ResourceManagerInitializing_Deleted0 = 337,
         FrameworkApplication_ResourceManagerRequested = 338,
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
+        FrameworkElement_Loaded2 = 340,
+        FrameworkElement_Unloaded2 = 341,
     }
 
     [Flags]
