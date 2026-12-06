@@ -1,0 +1,38 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft::UI::Xaml::Tests::Foundation::Input {
+
+//
+// Window messages that a desktop Xaml host delivers to Xaml's main control (key up, focus-cue state, paint, capture
+// change). Desktop input reaches Xaml through the content island, so these tests deliver the messages with the
+// IXamlTestHooks::InjectWindowMessage test hook, which also reports whether Xaml handled each message.
+//
+class JupiterControlInjectedMessageTests : public WEX::TestClass<JupiterControlInjectedMessageTests>
+{
+public:
+    BEGIN_TEST_CLASS(JupiterControlInjectedMessageTests)
+        TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+        TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+        TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_CLASS()
+
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_METHOD_SETUP(TestSetup)
+    TEST_METHOD_CLEANUP(TestCleanup)
+
+    BEGIN_TEST_METHOD(InjectedKeyAndCaptureMessagesRouteThroughJupiterControl)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that injected key-down and key-up window messages raise the focused element's key events with the key status from lParam and report the events' Handled flag, that a key-down message without a virtual key is ignored, and that WM_CAPTURECHANGED is reported unhandled without raising events.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(InjectedUpdateUIStateAndPaintMessagesAreHandled)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that WM_UPDATEUISTATE updates the last input device only when the hide-focus flag is part of the change (clear means keyboard, set means none) and is reported unhandled, and that WM_PAINT is reported handled and leaves rendering and layout working.")
+    END_TEST_METHOD()
+};
+
+}

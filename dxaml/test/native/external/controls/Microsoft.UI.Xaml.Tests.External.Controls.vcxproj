@@ -214,6 +214,9 @@
     <ClInclude Include="usercontrol\UserControlIntegrationTests.h" />
     <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.h" />
     <ClInclude Include="window\WindowIntegrationTests.h" />
+    <ClInclude Include="window\WindowCoverageTests.h" />
+    <ClInclude Include="window\WindowChromeCoverageTitleBarTests.h" />
+    <ClInclude Include="window\WindowMessageCoverageWindowTests.h" />
     <ClInclude Include="wrapgrid\WrapGridIntegrationTests.h" />
   </ItemGroup>
   <ItemGroup>
@@ -333,6 +336,9 @@
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests_Placement.cpp" />
+    <ClCompile Include="window\WindowCoverageTests.cpp" />
+    <ClCompile Include="window\WindowChromeCoverageTitleBarTests.cpp" />
+    <ClCompile Include="window\WindowMessageCoverageWindowTests.cpp" />
     <ClCompile Include="wrapgrid\WrapGridIntegrationTests.cpp" />
     <ClCompile Include="TypeInfo.cpp" />
   </ItemGroup>

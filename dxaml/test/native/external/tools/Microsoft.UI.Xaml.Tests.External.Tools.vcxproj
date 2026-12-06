@@ -89,6 +89,7 @@
     <ClInclude Include="ETW\InputEvents\AppBarTests.h" />
     <ClInclude Include="ETW\InputEvents\DragInputTests.h" />
     <ClInclude Include="ETW\InputEvents\KeyboardInputTests.h" />
+    <ClInclude Include="ETW\InputEvents\EventManagerCoverageInputTraceTests.h" />
     <ClInclude Include="ETW\InputEvents\ManipulationInputTests.h" />
     <ClInclude Include="ETW\InputEvents\PointerInputTests.h" />
     <ClInclude Include="ETW\InputEvents\TouchInputTests.h" />
@@ -125,6 +126,7 @@
     <ClCompile Include="ETW\InputEvents\DragInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\ManipulationInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\KeyboardInputTests.cpp" />
+    <ClCompile Include="ETW\InputEvents\EventManagerCoverageInputTraceTests.cpp" />
     <ClCompile Include="ETW\InputEvents\AppBarTests.cpp" />
     <ClCompile Include="ETW\LayoutCausality\PropertyChangedEvents.cpp" />
     <ClCompile Include="ETW\LayoutCausality\BindingEvents.cpp" />
