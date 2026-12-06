@@ -145,6 +145,38 @@ extends:
 
               Write-Host "GitHub PR context validation completed."
 
+      - ${{ if eq(parameters.runFullValidation, true) }}:
+        - job: ValidatePerformanceDependencies
+          displayName: Validate performance tool dependencies
+          dependsOn: ValidateGitHubPrContext
+          pool:
+            type: windows
+          timeoutInMinutes: 15
+          variables:
+            ob_outputDirectory: '$(Build.SourcesDirectory)\out\performance-restore'
+          steps:
+          - task: NuGetAuthenticate@1
+          - task: UseDotNet@2
+            displayName: Install performance tool SDK for restore validation
+            inputs:
+              packageType: sdk
+              version: 10.0.403
+          - task: PowerShell@2
+            displayName: Verify performance reader dependencies from a clean cache
+            timeoutInMinutes: 10
+            inputs:
+              pwsh: true
+              targetType: inline
+              script: |
+                & dotnet restore '$(Build.SourcesDirectory)\test\performance\Reader\TreeViewPerf.TraceReader.csproj' `
+                  --configfile '$(Build.SourcesDirectory)\nuget.config' `
+                  -r win-x64 -p:SelfContained=true --locked-mode `
+                  --packages '$(Agent.TempDirectory)\performance-restore-probe-$(System.JobAttempt)' --no-http-cache
+                if ($LASTEXITCODE -ne 0) { throw 'Performance reader dependency restore failed.' }
+            env:
+              DOTNET_CLI_HOME: '$(Agent.TempDirectory)\performance-dotnet-home'
+              NUGET_HTTP_CACHE_PATH: '$(Agent.TempDirectory)\performance-http-cache-$(System.JobAttempt)'
+
     - ${{ if eq(parameters.runFullValidation, true) }}:
       - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
         parameters:
@@ -185,4 +217,9 @@ extends:
       - template: AzurePipelinesTemplates\WinUI-RunScenarioTests-Stage.yml
         parameters:
           pipelineKind: GitHubPR
+          dependsOn: Build
+
+    - ${{ if eq(parameters.runFullValidation, true) }}:
+      - template: AzurePipelinesTemplates\WinUI-RunPerformanceTests-Stage.yml
+        parameters:
           dependsOn: Build
