@@ -102,6 +102,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Storyboard^ tracked = nullptr;
         Storyboard^ late = nullptr;
         Storyboard^ transient = nullptr;
+        Storyboard^ untraced = nullptr;
         RunOnUIThread([&]()
         {
             auto root = safe_cast<Grid^>(Markup::XamlReader::Load(
@@ -136,7 +137,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 RunOnUIThread([&]()
                 {
-                    for (Storyboard^ storyboard : { tracked, late, transient })
+                    for (Storyboard^ storyboard : { tracked, late, transient, untraced })
                     {
                         if (storyboard != nullptr)
                         {
@@ -146,6 +147,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     tracked = nullptr;
                     late = nullptr;
                     transient = nullptr;
+                    untraced = nullptr;
                 });
             }
             catch (...)
@@ -160,6 +162,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread(action);
             TestServices::WindowHelper->SynchronouslyTickUIThread(2);
         };
+
+        // Before any tracing: the late storyboard runs once, and a storyboard that never ran is released.
+        step([&]() { late->Begin(); });
+        step([&]() { late->Stop(); });
+        RunOnUIThread([]()
+        {
+            Storyboard^ neverRun = ref new Storyboard();
+            neverRun = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
 
         // First traced session: two runs of the tracked storyboard, the first one paused and resumed.
         std::vector<ProfilerEvent> firstSession;
@@ -219,6 +231,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         step([&]() { tracked->Stop(); });
         step([&]() { late->Begin(); });
         step([&]() { late->Stop(); });
+        RunOnUIThread([&]() { untraced = ref new Storyboard(); });
 
         // Second traced session.
         std::vector<ProfilerEvent> secondSession;
@@ -232,7 +245,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             step([&]() { transient->Begin(); });
             step([&]() { transient->Stop(); });
             // Every storyboard is stopped now, so the test can wait for idle while the released one is destroyed.
-            RunOnUIThread([&]() { transient = nullptr; });
+            RunOnUIThread([&]()
+            {
+                transient = nullptr;
+                untraced = nullptr;
+            });
             TestServices::WindowHelper->WaitForIdle();
             secondSession = session.StopAndCollect();
         }
@@ -246,7 +263,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_LESS_THAN(trackedBegin, trackedSecond.size());
         VERIFY_ARE_EQUAL(firstRun + 3, trackedSecond[trackedBegin].runId, L"The run begun while tracing was off is counted.");
 
-        // The late storyboard was not tracked while tracing was off, so its first traced Begin is its first run.
+        // The late storyboard was never traced before, so its first traced Begin is its first run, although it ran twice before.
         const auto lateSecond = EventsNamed(secondSession, c_lateName);
         const uint64_t lateId = VerifySingleIdentity(lateSecond);
         VERIFY_ARE_NOT_EQUAL(trackedId, lateId, L"Each storyboard has its own id.");
@@ -274,9 +291,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(std::wstring(L"Destroyed"), e.state);
                 VERIFY_IS_TRUE(e.storyboardName.empty(), L"A destroyed storyboard reports no name.");
             }
-            else if (e.storyboardId == trackedId || e.storyboardId == lateId)
+            else if (e.operation == L"Destroyed")
             {
-                VERIFY_ARE_NOT_EQUAL(std::wstring(L"Destroyed"), e.operation, L"The storyboards that are still alive are not destroyed.");
+                // The untraced storyboard was released in this session too, but a storyboard that never reported an
+                // event reports no Destroyed either; the tracked and late storyboards are still alive.
+                VERIFY_FAIL(L"Only the released traced storyboard reports Destroyed.");
             }
         }
         VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(destroyedCount), L"The released storyboard reports Destroyed once.");

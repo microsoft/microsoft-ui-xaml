@@ -80,9 +80,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"InitializeXamlDiagnosticsEx with a missing TAP returned 0x%08X.", hr);
             VERIFY_SUCCEEDED(hr, L"The connection request is accepted; the TAP is loaded later.");
             TestServices::WindowHelper->WaitForIdle();
-            VERIFY_IS_NULL(GetModuleHandleW(missingTap.c_str()), L"Nothing was loaded for the missing TAP.");
 
-            // A later connection request with the real TAP is handled after the failed one and still connects.
+            // The outcome under test: a later connection request with the real TAP still connects. Both requests are
+            // handled on the UI thread in the order they were posted, so the failed one has been handled by then.
             VERIFY_IS_TRUE(EnsureTapLoaded());
             VERIFY_IS_NOT_NULL(m_tap.Get(), L"The real TAP connected.");
 

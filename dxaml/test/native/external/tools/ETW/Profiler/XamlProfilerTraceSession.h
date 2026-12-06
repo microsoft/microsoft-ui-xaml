@@ -15,7 +15,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Tools { namespace ETW { namespace Profiler {
 
     // Microsoft-Windows-XAML-Profiler (XamlProfilerTracing.h).
-    constexpr GUID c_xamlProfilerProvider = { 0xa1b2c3d4, 0xe5f6, 0x4a5b, { 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d } };
+    inline constexpr GUID c_xamlProfilerProvider = { 0xa1b2c3d4, 0xe5f6, 0x4a5b, { 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d } };
 
     // One decoded XAML profiler event. Fields that an event doesn't carry keep their defaults.
     struct ProfilerEvent
