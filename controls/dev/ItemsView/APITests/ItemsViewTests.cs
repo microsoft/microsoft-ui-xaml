@@ -1984,6 +1984,187 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Log.Comment("Done");
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that removing selected items back-to-back after replacing ItemsSource does not dereference stale SelectionModel indices.")]
+        public void CanRemoveSelectedItemsBackToBackAfterReplacingItemsSource()
+        {
+            ItemsView itemsView = null;
+            ObservableCollection<int> itemsSource = null;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView = new ItemsView()
+                {
+                    SelectionMode = ItemsViewSelectionMode.Multiple
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 3));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Replace ItemsSource after Loaded so ItemsView.OnSourceListChanged subscribes before SelectionModel.
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 2));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 1: Multiple selection mode with synchronous back-to-back removals of selected items.
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(0);
+                itemsView.Select(1);
+                Verify.AreEqual(2, itemsView.SelectedItems.Count);
+
+                itemsSource.RemoveAt(1);
+                itemsSource.RemoveAt(0);
+                Verify.AreEqual(0, itemsSource.Count);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(itemsView.SelectedItem);
+                Verify.AreEqual(0, itemsView.SelectedItems.Count);
+
+                // Case 2: Single selection mode where a new selection and removal occur in the same UI turn
+                // before any deferred selection callback runs.
+                itemsView.SelectionMode = ItemsViewSelectionMode.Single;
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 2));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(1);
+                itemsSource.RemoveAt(1);
+                itemsView.Select(0);
+                itemsSource.RemoveAt(0);
+                Verify.AreEqual(0, itemsSource.Count);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(itemsView.SelectedItem);
+                Verify.AreEqual(0, itemsView.SelectedItems.Count);
+                Content = null;
+                itemsView = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that GC finalization of LinedFlowLayout (fast path and regular timer path), UniformGridLayout, and C#-derived VirtualizingLayout instances marshals cleanup to the UI thread without leaking TrackerPtrs or outer CCWs.")]
+        public void VerifyLayoutFinalizationMarshalsCleanupToUIThread()
+        {
+            // Keep each managed RCW alive past ItemsView unload so the CLR finalizer thread
+            // releases the final reference to the layout.
+            var linedFlowFastPathRef = CreateDetachAndReturnWeakLayout(() =>
+            {
+                var linedFlowLayout = new LinedFlowLayout() { LineHeight = 50.0 };
+                linedFlowLayout.ItemsInfoRequested += (sender, args) =>
+                {
+                    double[] aspectRatios = new double[20];
+                    for (int i = 0; i < aspectRatios.Length; i++)
+                    {
+                        aspectRatios[i] = 1.0;
+                    }
+                    args.ItemsRangeStartIndex = 0;
+                    args.SetDesiredAspectRatios(aspectRatios);
+                };
+                return linedFlowLayout;
+            });
+
+            // Regular path (no ItemsInfoRequested handler) starts LinedFlowLayout's m_invalidateMeasureTimer.
+            var linedFlowRegularPathRef = CreateDetachAndReturnWeakLayout(() => new LinedFlowLayout() { LineHeight = 50.0 });
+            var uniformGridLayoutRef = CreateDetachAndReturnWeakLayout(() => new UniformGridLayout());
+            var customDerivedLayoutRef = CreateDetachAndReturnWeakLayout(() => new FinalizationDerivedVirtualizingLayout());
+
+            for (int gcPass = 0; gcPass < 4; gcPass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                // Pump the UI thread so queued final releases and PerFrameCallback tracker validation execute.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(linedFlowFastPathRef.IsAlive, "Expected fast-path LinedFlowLayout instance to be collected.");
+            Verify.IsFalse(linedFlowRegularPathRef.IsAlive, "Expected regular-path LinedFlowLayout instance to be collected.");
+            Verify.IsFalse(uniformGridLayoutRef.IsAlive, "Expected UniformGridLayout instance to be collected.");
+            Verify.IsFalse(customDerivedLayoutRef.IsAlive, "Expected C#-derived VirtualizingLayout instance to be collected.");
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference CreateDetachAndReturnWeakLayout(Func<Layout> createLayout)
+        {
+            Layout layout = null;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                layout = createLayout();
+
+                var itemsView = new ItemsView()
+                {
+                    Layout = layout,
+                    ItemsSource = new ObservableCollection<string>(Enumerable.Range(0, 20).Select(k => "Item " + k))
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            // Detach layout while managed code still holds 'layout' so ItemsView/ItemsRepeater release
+            // their references first, leaving the managed RCW as the last strong reference.
+            RunOnUIThread.Execute(() =>
+            {
+                if (Content is ItemsView iv)
+                {
+                    iv.Layout = null;
+                }
+                Content = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+            IdleSynchronizer.Wait();
+
+            // Force ItemsView/ItemsRepeater collection while 'layout' is still rooted on this stack frame.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            RunOnUIThread.Execute(() => { });
+            IdleSynchronizer.Wait();
+
+            var weakRef = new WeakReference(layout);
+            GC.KeepAlive(layout);
+            return weakRef;
+        }
+
         // Snaps the provided value to a power of valuePower.
         // Example: value=3.75 snaps to 1.1^14 = 3.7975, valuePower being 1.1.
         private double SnapToPower(double value)
@@ -2806,6 +2987,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Log.Comment(logComment);
 
             IdleSynchronizer.Wait();
+        }
+    }
+
+    internal partial class FinalizationDerivedVirtualizingLayout : VirtualizingLayout
+    {
+        protected override global::Windows.Foundation.Size MeasureOverride(VirtualizingLayoutContext context, global::Windows.Foundation.Size availableSize)
+        {
+            if (context.ItemCount > 0)
+            {
+                var element = context.GetOrCreateElementAt(0);
+                element.Measure(availableSize);
+            }
+            return new global::Windows.Foundation.Size(100, 100);
+        }
+
+        protected override global::Windows.Foundation.Size ArrangeOverride(VirtualizingLayoutContext context, global::Windows.Foundation.Size finalSize)
+        {
+            if (context.ItemCount > 0)
+            {
+                var element = context.GetOrCreateElementAt(0);
+                element.Arrange(new global::Windows.Foundation.Rect(0, 0, finalSize.Width, 50));
+            }
+            return finalSize;
         }
     }
 }
