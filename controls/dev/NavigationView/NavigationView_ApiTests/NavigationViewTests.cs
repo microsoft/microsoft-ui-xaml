@@ -676,6 +676,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Guard for #7048: the hamburger's bars are drawn on whole pixels of the 16x16 icon, so they only stay crisp if NavigationView lays the pane toggle button's icon out on whole pixels in the left pane modes.")]
+        public void VerifyPaneToggleButtonIconIsOnWholePixels()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.LeftMinimal })
+            {
+                var navView = SetupNavigationView(mode);
+                RunOnUIThread.Execute(() =>
+                {
+                    var toggleButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TogglePaneButton");
+                    var icon = (FrameworkElement)VisualTreeUtils.FindVisualChildByName(toggleButton, "Icon");
+                    Verify.IsTrue(icon is AnimatedIcon, mode + ": the pane toggle button draws an AnimatedIcon");
+
+                    var scale = icon.XamlRoot.RasterizationScale;
+                    var origin = icon.TransformToVisual(null).TransformPoint(new global::Windows.Foundation.Point(0, 0));
+                    Log.Comment(mode + ": icon at " + origin + ", " + icon.ActualWidth + "x" + icon.ActualHeight + ", RasterizationScale " + scale);
+                    Verify.AreEqual(16.0, icon.ActualWidth, mode + ": icon width");
+                    Verify.AreEqual(16.0, icon.ActualHeight, mode + ": icon height");
+                    Verify.IsLessThan(Math.Abs(origin.X * scale - Math.Round(origin.X * scale)), 0.01, mode + ": icon X is on a whole pixel");
+                    Verify.IsLessThan(Math.Abs(origin.Y * scale - Math.Round(origin.Y * scale)), 0.01, mode + ": icon Y is on a whole pixel");
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifyPaneDisplayModeAndDisplayModeMapping()
         {
             var navView = SetupNavigationView();
@@ -3010,6 +3034,413 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsLessThanOrEqual(iconColumn.ActualWidth, availableWidth, $"{description}: the icon column should fit in the item without being clipped");
         }
 
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutItemsReenabledWhileClosed()
+        {
+            VerifyHierarchicalFlyoutItemsEnabledState(enableItems: true, updateWhileClosed: true);
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutItemsDisabledWhileClosed()
+        {
+            VerifyHierarchicalFlyoutItemsEnabledState(enableItems: false, updateWhileClosed: true);
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutItemsReenabledWhileOpen()
+        {
+            VerifyHierarchicalFlyoutItemsEnabledState(enableItems: true, updateWhileClosed: false);
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutItemsDisabledWhileOpen()
+        {
+            VerifyHierarchicalFlyoutItemsEnabledState(enableItems: false, updateWhileClosed: false);
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutReloadSynchronizesPresentation()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                VerifyHierarchicalFlyoutReloadPresentation(mode, reapplyTemplate: false, itemCount: 1, reloadCount: 3);
+            }
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutReloadAfterTemplateReapplication()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                VerifyHierarchicalFlyoutReloadPresentation(mode, reapplyTemplate: true, itemCount: 1, reloadCount: 3);
+            }
+        }
+
+        [TestMethod]
+        public void VerifyHierarchicalFlyoutReloadWithoutEnabledChanges()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                VerifyHierarchicalFlyoutReloadPresentation(
+                    mode, reapplyTemplate: false, itemCount: 8, reloadCount: 3, changeEnabledState: false);
+            }
+        }
+
+        private void VerifyHierarchicalFlyoutReloadPresentation(
+            NavigationViewPaneDisplayMode mode, bool reapplyTemplate, int itemCount, int reloadCount,
+            bool changeEnabledState = true)
+        {
+            NavigationViewItem parent = null;
+            NavigationView navView = null;
+            var items = new List<NavigationViewItem>();
+            var statesObservedInLoaded = new List<string>();
+            using var loadedEvent = new ManualResetEvent(false);
+            using var unloadedEvent = new ManualResetEvent(false);
+            using var enabledChangedEvent = new ManualResetEvent(false);
+            using var navigationLoadedEvent = new ManualResetEvent(false);
+            int pointerEvents = 0;
+            RoutedEventHandler onLoaded = (sender, args) =>
+            {
+                statesObservedInLoaded.Add(GetNavigationViewItemDisabledState((NavigationViewItem)sender));
+            };
+            RoutedEventHandler signalLoaded = (sender, args) => loadedEvent.Set();
+            RoutedEventHandler signalUnloaded = (sender, args) => unloadedEvent.Set();
+            RoutedEventHandler signalNavigationLoaded = (sender, args) => navigationLoadedEvent.Set();
+            DependencyPropertyChangedEventHandler signalEnabledChanged = (sender, args) => enabledChangedEvent.Set();
+            RunOnUIThread.Execute(() =>
+            {
+                parent = new NavigationViewItem { Content = "Destinations" };
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var item = new NavigationViewItem { Content = $"Destination {i}" };
+                    item.Loaded += onLoaded;
+                    item.AddHandler(UIElement.PointerEnteredEvent,
+                        new Microsoft.UI.Xaml.Input.PointerEventHandler((sender, args) => pointerEvents++), true);
+                    item.AddHandler(UIElement.PointerMovedEvent,
+                        new Microsoft.UI.Xaml.Input.PointerEventHandler((sender, args) => pointerEvents++), true);
+                    items.Add(item);
+                    parent.MenuItems.Add(item);
+                }
+                items[itemCount - 1].Loaded += signalLoaded;
+                items[itemCount - 1].Unloaded += signalUnloaded;
+                items[0].IsEnabledChanged += signalEnabledChanged;
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = mode,
+                    IsPaneOpen = false,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 600
+                };
+                navView.MenuItems.Add(parent);
+                navView.Loaded += signalNavigationLoaded;
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            try
+            {
+                Verify.IsTrue(navigationLoadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for NavigationView initialization.");
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => parent.IsExpanded = true);
+                Verify.IsTrue(loadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for all flyout items.");
+                IdleSynchronizer.Wait();
+                for (int reload = 0; reload < reloadCount; reload++)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        unloadedEvent.Reset();
+                        parent.IsExpanded = false;
+                    });
+                    Verify.IsTrue(unloadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for the flyout to unload.");
+                    IdleSynchronizer.Wait();
+                    bool enabled = !changeEnabledState || reload % 2 != 0;
+                    RunOnUIThread.Execute(() =>
+                    {
+                        foreach (var item in items)
+                        {
+                            Verify.IsFalse(item.IsLoaded);
+                            if (reapplyTemplate)
+                            {
+                                var previousRoot = VisualTreeHelper.GetChild(item, 0);
+                                item.Template = null;
+                                item.ClearValue(Control.TemplateProperty);
+                                Verify.IsTrue(item.ApplyTemplate());
+                                Verify.AreNotEqual(previousRoot, VisualTreeHelper.GetChild(item, 0));
+                            }
+                            item.IsEnabled = enabled;
+                        }
+                        statesObservedInLoaded.Clear();
+                        loadedEvent.Reset();
+                    });
+                    RunOnUIThread.Execute(() => parent.IsExpanded = true);
+                    Verify.IsTrue(loadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for all items to reload.");
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        // A stationary cursor over the popup can raise synthesized pointer events, so this is informational.
+                        // The state observed in Loaded below is what proves the result does not depend on hover.
+                        if (pointerEvents != 0)
+                        {
+                            Log.Warning($"{pointerEvents} pointer event(s) reached the items; the final state may have been refreshed by hover.");
+                        }
+                        Verify.AreEqual(itemCount, statesObservedInLoaded.Count);
+                        foreach (var state in statesObservedInLoaded)
+                        {
+                            Verify.AreEqual(enabled ? "Enabled" : "Disabled", state,
+                                "Application Loaded handlers must observe the reconciled enabled state.");
+                        }
+                        foreach (var item in items)
+                        {
+                            Verify.AreEqual(enabled ? "Enabled" : "Disabled", GetNavigationViewItemDisabledState(item));
+                        }
+                    });
+                }
+                RunOnUIThread.Execute(() =>
+                {
+                    enabledChangedEvent.Reset();
+                    items[0].IsEnabled = !items[0].IsEnabled;
+                });
+                Verify.IsTrue(enabledChangedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for a live enabled-state change.");
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(items[0].IsEnabled ? "Enabled" : "Disabled", GetNavigationViewItemDisabledState(items[0]),
+                        "Live enabled-state changes must update the presentation.");
+                });
+            }
+            finally
+            {
+                // The flyout may already be closed when a verification fails, so cleanup must not wait for Unloaded.
+                RunOnUIThread.Execute(() => parent.IsExpanded = false);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in items)
+                    {
+                        item.Loaded -= onLoaded;
+                    }
+                    items[itemCount - 1].Loaded -= signalLoaded;
+                    items[itemCount - 1].Unloaded -= signalUnloaded;
+                    items[0].IsEnabledChanged -= signalEnabledChanged;
+                    navView.Loaded -= signalNavigationLoaded;
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private string GetNavigationViewItemDisabledState(NavigationViewItem item)
+        {
+            var presenter = VisualTreeUtils.FindVisualChildByName(item, "NavigationViewItemPresenter");
+            if (presenter == null)
+            {
+                Verify.Fail("The item must have a presenter before its Loaded handlers run.");
+                return null;
+            }
+            var root = (FrameworkElement)VisualTreeHelper.GetChild(presenter, 0);
+            foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+            {
+                if (group.Name == "DisabledStates")
+                {
+                    return group.CurrentState?.Name;
+                }
+            }
+            Verify.Fail("The item presenter must expose its enabled/disabled states.");
+            return null;
+        }
+
+        private void VerifyHierarchicalFlyoutItemsEnabledState(bool enableItems, bool updateWhileClosed)
+        {
+            NavigationViewItem parentItem = null;
+            NavigationViewItem selectedItem = null;
+            NavigationViewItem unselectedItem = null;
+            NavigationViewItem disabledItem = null;
+            using var loadedEvent = new ManualResetEvent(false);
+            using var unloadedEvent = new ManualResetEvent(false);
+            using var enabledChangedEvent = new ManualResetEvent(false);
+            int pointerEvents = 0;
+            int enabledChanges = 0;
+            var statesObservedInLoaded = new Dictionary<NavigationViewItem, string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                selectedItem = new NavigationViewItem { Content = "Selected destination" };
+                unselectedItem = new NavigationViewItem { Content = "Unselected destination" };
+                disabledItem = new NavigationViewItem { Content = "Disabled control", IsEnabled = false };
+                parentItem = new NavigationViewItem { Content = "Destinations" };
+                parentItem.MenuItems.Add(selectedItem);
+                parentItem.MenuItems.Add(unselectedItem);
+                parentItem.MenuItems.Add(disabledItem);
+                var navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsPaneOpen = false,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 600
+                };
+                navView.MenuItems.Add(parentItem);
+                navView.SelectedItem = selectedItem;
+
+                foreach (var item in new[] { selectedItem, unselectedItem, disabledItem })
+                {
+                    item.Loaded += (sender, args) =>
+                    {
+                        var loadedItem = (NavigationViewItem)sender;
+                        statesObservedInLoaded[loadedItem] = GetNavigationViewItemDisabledState(loadedItem);
+                    };
+                    item.AddHandler(UIElement.PointerEnteredEvent,
+                        new Microsoft.UI.Xaml.Input.PointerEventHandler((sender, args) => pointerEvents++), true);
+                    item.AddHandler(UIElement.PointerMovedEvent,
+                        new Microsoft.UI.Xaml.Input.PointerEventHandler((sender, args) => pointerEvents++), true);
+                }
+                disabledItem.Loaded += (sender, args) => loadedEvent.Set();
+                disabledItem.Unloaded += (sender, args) => unloadedEvent.Set();
+                Content = navView;
+                Content.UpdateLayout();
+                parentItem.IsExpanded = true;
+            });
+
+            try
+            {
+                Verify.IsTrue(loadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for the flyout children to load.");
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(selectedItem.IsLoaded);
+                    Verify.IsTrue(unselectedItem.IsLoaded);
+                    Verify.IsTrue(disabledItem.IsLoaded);
+                    foreach (var item in new[] { selectedItem, unselectedItem })
+                    {
+                        item.IsEnabledChanged += (sender, args) =>
+                        {
+                            enabledChanges++;
+                            if (enabledChanges == 2)
+                            {
+                                enabledChangedEvent.Set();
+                            }
+                        };
+                    }
+                    selectedItem.IsEnabled = !enableItems;
+                    unselectedItem.IsEnabled = !enableItems;
+                });
+                if (enableItems)
+                {
+                    Verify.IsTrue(enabledChangedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for both initial disabled-state notifications.");
+                }
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyHierarchicalFlyoutItemsPresentation(selectedItem, unselectedItem, disabledItem, !enableItems);
+                    if (updateWhileClosed)
+                    {
+                        parentItem.IsExpanded = false;
+                    }
+                });
+
+                if (updateWhileClosed)
+                {
+                    Verify.IsTrue(unloadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for the flyout children to unload.");
+                    IdleSynchronizer.Wait();
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(!updateWhileClosed, selectedItem.IsLoaded);
+                    Verify.AreEqual(!updateWhileClosed, unselectedItem.IsLoaded);
+                    enabledChanges = 0;
+                    enabledChangedEvent.Reset();
+                    selectedItem.IsEnabled = enableItems;
+                    unselectedItem.IsEnabled = enableItems;
+                    if (updateWhileClosed)
+                    {
+                        statesObservedInLoaded.Clear();
+                        loadedEvent.Reset();
+                        parentItem.IsExpanded = true;
+                    }
+                });
+
+                if (updateWhileClosed)
+                {
+                    Verify.IsTrue(loadedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for the flyout children to reload.");
+                }
+                else
+                {
+                    Verify.IsTrue(enabledChangedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for both live enabled-state notifications.");
+                }
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"IsEnabledChanged notifications for the final update: {enabledChanges}");
+                    // A stationary cursor over the popup can raise synthesized pointer events, so this is informational.
+                    if (pointerEvents != 0)
+                    {
+                        Log.Warning($"{pointerEvents} pointer event(s) reached the items; the final state may have been refreshed by hover.");
+                    }
+                    Verify.IsTrue(selectedItem.IsSelected);
+                    Verify.IsFalse(unselectedItem.IsSelected);
+                    if (updateWhileClosed)
+                    {
+                        // Loaded runs before any pointer input can reach the reopened items.
+                        foreach (var item in new[] { selectedItem, unselectedItem, disabledItem })
+                        {
+                            bool expectedEnabled = item != disabledItem && enableItems;
+                            Verify.IsTrue(statesObservedInLoaded.TryGetValue(item, out var observedState),
+                                "Each reopened item must raise Loaded.");
+                            Verify.AreEqual(expectedEnabled ? "Enabled" : "Disabled", observedState,
+                                "Application Loaded handlers must observe the reconciled enabled state.");
+                        }
+                    }
+                    VerifyHierarchicalFlyoutItemsPresentation(selectedItem, unselectedItem, disabledItem, enableItems);
+                });
+            }
+            finally
+            {
+                // The flyout may already be closed when a verification fails, so cleanup must not wait for Unloaded.
+                RunOnUIThread.Execute(() => parentItem.IsExpanded = false);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private void VerifyHierarchicalFlyoutItemsPresentation(
+            NavigationViewItem selectedItem,
+            NavigationViewItem unselectedItem,
+            NavigationViewItem disabledItem,
+            bool enabled)
+        {
+            var disabledPresenter = VisualTreeUtils.FindVisualChildByName(disabledItem, "NavigationViewItemPresenter");
+            Verify.IsNotNull(disabledPresenter);
+            var disabledRoot = VisualTreeHelper.GetChild(disabledPresenter, 0) as FrameworkElement;
+            Verify.IsNotNull(disabledRoot);
+            Verify.IsTrue(disabledRoot.Opacity > 0 && disabledRoot.Opacity < 1);
+            bool presentationMatches = true;
+            foreach (var item in new[] { selectedItem, unselectedItem, disabledItem })
+            {
+                bool expectedEnabled = item != disabledItem && enabled;
+                Verify.IsTrue(item.IsLoaded);
+                Verify.AreEqual(expectedEnabled, item.IsEnabled);
+                var presenter = VisualTreeUtils.FindVisualChildByName(item, "NavigationViewItemPresenter");
+                Verify.IsNotNull(presenter);
+                var root = VisualTreeHelper.GetChild(presenter, 0) as FrameworkElement;
+                Verify.IsNotNull(root);
+                string state = null;
+                foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "DisabledStates")
+                    {
+                        state = group.CurrentState?.Name;
+                    }
+                }
+                string expectedState = expectedEnabled ? "Enabled" : "Disabled";
+                double expectedOpacity = expectedEnabled ? 1 : disabledRoot.Opacity;
+                Log.Comment($"{item.Content}: IsEnabled={item.IsEnabled}, State={state}, ExpectedState={expectedState}, Opacity={root.Opacity}, ExpectedOpacity={expectedOpacity}");
+                presentationMatches &= state == expectedState && Math.Abs(root.Opacity - expectedOpacity) < 0.001;
+            }
+            Verify.IsTrue(presentationMatches, "Every flyout child's enabled visual state and opacity must match IsEnabled.");
+        }
 
         [TestMethod]
         public void VerifyNavigationItemUIAType()
@@ -8506,6 +8937,287 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             IdleSynchronizer.Wait();
+        }
+
+        private const string SelectionTipPrefix = "TiP NavigationViewSelectionTest: ";
+        private readonly List<string> m_selectionTipOutcomes = new List<string>();
+
+        private void OnSelectionTipLoggingMessage(object sender, Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs args)
+        {
+            int index = args.Message.IndexOf(SelectionTipPrefix);
+            if (index >= 0)
+            {
+                lock (m_selectionTipOutcomes)
+                {
+                    m_selectionTipOutcomes.Add(args.Message.Substring(index + SelectionTipPrefix.Length).Trim());
+                }
+            }
+        }
+
+        // Runs uiAction with NavigationView logging on and returns the NavigationViewSelectionTest outcomes it traced, in order.
+        private List<string> CaptureSelectionTipOutcomes(Action uiAction)
+        {
+            lock (m_selectionTipOutcomes)
+            {
+                m_selectionTipOutcomes.Clear();
+            }
+
+            using (new PrivateLoggingHelper("NavigationView", isLoggingInfoLevel: true, isLoggingVerboseLevel: false))
+            {
+                Microsoft.UI.Private.Controls.MUXControlsTestHooks.LoggingMessage += OnSelectionTipLoggingMessage;
+                try
+                {
+                    RunOnUIThread.Execute(uiAction);
+                    IdleSynchronizer.Wait();
+                }
+                finally
+                {
+                    Microsoft.UI.Private.Controls.MUXControlsTestHooks.LoggingMessage -= OnSelectionTipLoggingMessage;
+                }
+            }
+
+            lock (m_selectionTipOutcomes)
+            {
+                var outcomes = new List<string>(m_selectionTipOutcomes);
+                Log.Comment("NavigationViewSelectionTest outcomes: " + string.Join(" | ", outcomes));
+                return outcomes;
+            }
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipSucceedsForMenuSettingsAndClearedSelection()
+        {
+            var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+
+            var outcomes = CaptureSelectionTipOutcomes(() =>
+            {
+                navView.SelectedItem = navView.MenuItems[0];
+                navView.SelectedItem = navView.MenuItems[1];
+                navView.SelectedItem = navView.SettingsItem;
+                navView.SelectedItem = null;
+            });
+
+            Verify.AreEqual(4, outcomes.Count, "One NavigationViewSelectionTest run per selection change");
+            foreach (var outcome in outcomes)
+            {
+                Verify.AreEqual("Succeeded (scenario_completed)", outcome);
+            }
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipSucceedsForChildOfCollapsedParent()
+        {
+            var navView = SetupNavigationViewHierarchy(NavigationViewPaneDisplayMode.Left);
+
+            var outcomes = CaptureSelectionTipOutcomes(() =>
+            {
+                var parent = (NavigationViewItem)navView.MenuItems[0];
+                Verify.IsFalse(parent.IsExpanded);
+                navView.SelectedItem = parent.MenuItems[0];
+                // The child, still not in the visual tree, is now the previous item.
+                navView.SelectedItem = navView.MenuItems[1];
+            });
+
+            // The explicit child has no visual parent, so it is not judged as either the next or the previous item.
+            Verify.AreEqual(2, outcomes.Count);
+            Verify.AreEqual("Succeeded (scenario_completed)", outcomes[0]);
+            Verify.AreEqual("Succeeded (scenario_completed)", outcomes[1]);
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipIgnoresSelectionRedirectedInSelectionChanged()
+        {
+            var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            object first = null;
+            object redirectTarget = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                first = navView.MenuItems[0];
+                redirectTarget = navView.MenuItems[1];
+                navView.SelectionChanged += (sender, args) =>
+                {
+                    if (args.SelectedItem == first)
+                    {
+                        navView.SelectedItem = redirectTarget;
+                    }
+                };
+            });
+
+            var outcomes = CaptureSelectionTipOutcomes(() => navView.SelectedItem = first);
+
+            // The redirect runs inside the first change, so it finishes first; the first change is then superseded.
+            Verify.AreEqual(2, outcomes.Count);
+            Verify.AreEqual("Succeeded (scenario_completed)", outcomes[0]);
+            Verify.AreEqual("Ignored (superseded)", outcomes[1]);
+            RunOnUIThread.Execute(() => Verify.AreEqual(redirectTarget, navView.SelectedItem));
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipIgnoresPreviousItemRemovedBySelectionChanged()
+        {
+            var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            NavigationViewItem previous = null;
+            NavigationViewItem next = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                previous = (NavigationViewItem)navView.MenuItems[0];
+                next = (NavigationViewItem)navView.MenuItems[1];
+                navView.SelectedItem = previous;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectionChanged += (sender, args) =>
+                {
+                    if (args.SelectedItem == next && navView.MenuItems.Contains(previous))
+                    {
+                        // The app takes the previous item out of the menu and marks it for reuse elsewhere.
+                        navView.MenuItems.Remove(previous);
+                        previous.IsSelected = true;
+                    }
+                };
+            });
+
+            var outcomes = CaptureSelectionTipOutcomes(() => navView.SelectedItem = next);
+
+            // The removed item no longer belongs to this NavigationView, so its IsSelected is not a failure.
+            Verify.AreEqual(1, outcomes.Count);
+            Verify.AreEqual("Succeeded (scenario_completed)", outcomes[0]);
+            RunOnUIThread.Execute(() => Verify.AreEqual(next, navView.SelectedItem));
+        }
+
+        // A MenuItemsSource whose IndexOf can select another item once, the way an app's items source might.
+        private sealed class RedirectingItemsSource : IList<object>
+        {
+            private readonly List<object> m_items;
+            public Action OnIndexOf { get; set; }
+
+            public RedirectingItemsSource(IEnumerable<object> items) { m_items = new List<object>(items); }
+
+            public int IndexOf(object item)
+            {
+                var onIndexOf = OnIndexOf;
+                OnIndexOf = null;
+                onIndexOf?.Invoke();
+                return m_items.IndexOf(item);
+            }
+
+            public object this[int index] { get => m_items[index]; set => m_items[index] = value; }
+            public int Count => m_items.Count;
+            public bool IsReadOnly => false;
+            public void Add(object item) => m_items.Add(item);
+            public void Clear() => m_items.Clear();
+            public bool Contains(object item) => m_items.Contains(item);
+            public void CopyTo(object[] array, int arrayIndex) => m_items.CopyTo(array, arrayIndex);
+            public IEnumerator<object> GetEnumerator() => m_items.GetEnumerator();
+            public void Insert(int index, object item) => m_items.Insert(index, item);
+            public bool Remove(object item) => m_items.Remove(item);
+            public void RemoveAt(int index) => m_items.RemoveAt(index);
+            global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => m_items.GetEnumerator();
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipIgnoresSelectionRedirectedByItemsSourceIndexOf()
+        {
+            NavigationView navView = null;
+            RedirectingItemsSource source = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = new RedirectingItemsSource(new object[] { "Item 1", "Item 2", "Item 3" });
+                navView = new NavigationView() {
+                    MenuItemsSource = source,
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800.0,
+                    Height = 600.0,
+                };
+                navView.SelectionChanged += (sender, args) =>
+                {
+                    if ("Item 1".Equals(args.SelectedItem))
+                    {
+                        // The next IndexOf call comes from the TiP check, after SelectionChanged.
+                        source.OnIndexOf = () => navView.SelectedItem = "Item 2";
+                    }
+                };
+                Content = navView;
+            });
+            IdleSynchronizer.Wait();
+
+            var outcomes = CaptureSelectionTipOutcomes(() => navView.SelectedItem = "Item 1");
+
+            // The redirect runs inside the check of the first change, so it finishes first; the first change is then superseded.
+            Verify.AreEqual(2, outcomes.Count);
+            Verify.AreEqual("Succeeded (scenario_completed)", outcomes[0]);
+            Verify.AreEqual("Ignored (superseded)", outcomes[1]);
+            RunOnUIThread.Execute(() => Verify.AreEqual("Item 2", navView.SelectedItem));
+        }
+
+        [TestMethod]
+        public void VerifySelectionTipIgnoresHiddenSettingsItemMovedToAnotherNavigationView()
+        {
+            NavigationView navView = null;
+            NavigationView otherNavView = null;
+            NavigationViewItem first = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                first = new NavigationViewItem() { Content = "Item 1" };
+                navView = new NavigationView() { PaneDisplayMode = NavigationViewPaneDisplayMode.Left, Width = 400.0, Height = 600.0 };
+                navView.MenuItems.Add(first);
+                navView.MenuItems.Add(new NavigationViewItem() { Content = "Item 2" });
+
+                otherNavView = new NavigationView() { PaneDisplayMode = NavigationViewPaneDisplayMode.Left, IsSettingsVisible = false, Width = 400.0, Height = 600.0 };
+                otherNavView.MenuItems.Add(new NavigationViewItem() { Content = "Other item" });
+
+                var panel = new StackPanel() { Orientation = Orientation.Horizontal };
+                panel.Children.Add(navView);
+                panel.Children.Add(otherNavView);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Hiding Settings takes the Settings item out of the footer, so it has no visual parent.
+                navView.IsSettingsVisible = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(navView.SettingsItem);
+                Verify.IsNull(VisualTreeHelper.GetParent((NavigationViewItem)navView.SettingsItem));
+                navView.SelectedItem = navView.SettingsItem;
+                navView.SelectionChanged += (sender, args) =>
+                {
+                    if (args.SelectedItem == first)
+                    {
+                        // The app reuses the hidden Settings item in another NavigationView and selects it there.
+                        var settingsItem = (NavigationViewItem)navView.SettingsItem;
+                        otherNavView.MenuItems.Add(settingsItem);
+                        otherNavView.SelectedItem = settingsItem;
+                    }
+                };
+            });
+            IdleSynchronizer.Wait();
+
+            var outcomes = CaptureSelectionTipOutcomes(() => navView.SelectedItem = first);
+
+            // The Settings item now belongs to the other NavigationView, so its IsSelected is not a failure here.
+            Verify.AreEqual(2, outcomes.Count);
+            foreach (var outcome in outcomes)
+            {
+                Verify.AreEqual("Succeeded (scenario_completed)", outcome);
+            }
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(first, navView.SelectedItem);
+                Verify.IsTrue(((NavigationViewItem)otherNavView.SelectedItem).IsSelected);
+            });
         }
     }
 

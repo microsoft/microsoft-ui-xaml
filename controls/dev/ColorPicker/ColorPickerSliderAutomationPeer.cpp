@@ -64,32 +64,47 @@ void ColorPickerSliderAutomationPeer::SetValue(winrt::hstring const& /*value*/)
 
 void ColorPickerSliderAutomationPeer::RaisePropertyChangedEvent(winrt::Color oldColor, winrt::Color newColor, int oldValue, int newValue)
 {
-    winrt::hstring oldValueString = GetValueString(oldColor, oldValue);
-    winrt::hstring newValueString = GetValueString(newColor, newValue);
+    if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        return;
+    }
+
+    const winrt::hstring formatString = GetFormatString();
+    winrt::hstring oldValueString = GetValueString(oldColor, oldValue, formatString);
+    winrt::hstring newValueString = GetValueString(newColor, newValue, formatString);
 
     __super::RaisePropertyChangedEvent(winrt::ValuePatternIdentifiers::ValueProperty(), box_value(oldValueString), box_value(newValueString));
 }
 
-winrt::hstring ColorPickerSliderAutomationPeer::GetValueString(winrt::Color color, int value)
+winrt::hstring ColorPickerSliderAutomationPeer::GetFormatString()
 {
-    winrt::hstring resourceStringWithName;
     switch (Owner().as<winrt::ColorPickerSlider>().ColorChannel())
     {
     case winrt::ColorPickerHsvChannel::Hue:
-        resourceStringWithName = ResourceAccessor::GetLocalizedStringResource(SR_ValueStringHueSliderWithColorName);
-         break;
+        return ResourceAccessor::GetLocalizedStringResource(SR_ValueStringHueSliderWithColorName);
     case winrt::ColorPickerHsvChannel::Saturation:
-        resourceStringWithName = ResourceAccessor::GetLocalizedStringResource(SR_ValueStringSaturationSliderWithColorName);
-        break;
+        return ResourceAccessor::GetLocalizedStringResource(SR_ValueStringSaturationSliderWithColorName);
     case winrt::ColorPickerHsvChannel::Value:
-        resourceStringWithName = ResourceAccessor::GetLocalizedStringResource(SR_ValueStringValueSliderWithColorName);
-        break;
+        return ResourceAccessor::GetLocalizedStringResource(SR_ValueStringValueSliderWithColorName);
     default:
+        return L"";
+    }
+}
+
+winrt::hstring ColorPickerSliderAutomationPeer::GetValueString(winrt::Color color, int value)
+{
+    return GetValueString(color, value, GetFormatString());
+}
+
+winrt::hstring ColorPickerSliderAutomationPeer::GetValueString(winrt::Color color, int value, winrt::hstring const& formatString)
+{
+    if (formatString.empty())
+    {
         return L"";
     }
 
     return StringUtil::FormatString(
-        resourceStringWithName,
+        formatString,
         value,
         winrt::ColorDisplayNameHelper::ToDisplayName(color).data());
 }

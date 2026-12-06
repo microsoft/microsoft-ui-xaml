@@ -694,7 +694,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsTrue(scrollViewer.ChangeView(null, 0, null, disableAnimation: true));
                 });
                 Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling back.");
-                SettleLayout();
+                // The first measure pass after the jump can still get the scroll anchor from before it. LinedFlowLayout then keeps the
+                // lines around that anchor realized for a few more measure passes, which it schedules itself.
+                SettleLayoutUntil(() => repeater.TryGetElement(3) != null);
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -1099,6 +1101,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             {
                 RunOnUIThread.Execute(() => Content.UpdateLayout());
                 IdleSynchronizer.Wait();
+            }
+        }
+
+        // Settles the layout until the condition, evaluated on the UI thread, is met. Gives up after a few rounds and leaves
+        // the validation to the caller.
+        private void SettleLayoutUntil(Func<bool> condition)
+        {
+            bool isMet = false;
+
+            for (int round = 0; round < 5 && !isMet; round++)
+            {
+                SettleLayout();
+                RunOnUIThread.Execute(() => isMet = condition());
             }
         }
 

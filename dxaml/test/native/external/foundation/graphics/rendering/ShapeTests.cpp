@@ -374,6 +374,7 @@ void ShapeTests::PathWithLineTestInternal(DCompRendering dcompRendering)
         path = ref new xaml_shapes::Path();
 
         pathGeometry = ref new PathGeometry();
+        pathGeometry->Transform = ref new TranslateTransform();
 
         line1 = ref new LineSegment();
         Point point1;

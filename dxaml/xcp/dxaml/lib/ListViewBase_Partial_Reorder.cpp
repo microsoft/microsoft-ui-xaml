@@ -1388,11 +1388,12 @@ static inline void UpdateTrackedIndex(
     }
 }
 
-// Reorder the given list of items (given as a list of indexes) to the given index.
-// Items are inserted in their original order.
+// Reorder the given list of items (given as a list of indexes, sorted in increasing order) to the given index.
+// Items are inserted in their original order, and the moved items that were selected are selected again.
 // Optionally, pTrackedIndex can be specified. It should hold the index of an item you're
 // interested in tracking. When the function returns successfully, pTrackedIndex will be updated
-// with the new index location of the item originally at *pTrackedIndex.
+// with the new index location of the item originally at *pTrackedIndex, or -1 if a SelectionChanged
+// handler removed or replaced that item while the moved items were selected again.
 _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
     _In_ std::vector<UINT>* pReorderItemIndexes,
     _In_ INT insertIndex,
@@ -1439,6 +1440,15 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
         // The number of items that have been reordered so far.
         // We need this to account for indexes shifting during reorder.
         INT numItemsReorderedSoFar = 0;
+
+        // The moved items that were selected, with their current index. Moving an item clears its
+        // selection, so they're selected again after all moves.
+        struct MovedSelectedItem
+        {
+            ctl::ComPtr<IInspectable> item;
+            INT index;
+        };
+        std::vector<MovedSelectedItem> movedSelectedItems;
 
         // Increment the Reorder Counter (used for content animations).
         IFC(OnItemsReordered(pReorderItemIndexes->size()));
@@ -1490,6 +1500,10 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
                     realItemIndex,
                     insertIndex,
                     pTrackedIndex2);
+                for (auto& movedSelectedItem : movedSelectedItems)
+                {
+                    UpdateTrackedIndex(realItemIndex, insertIndex, &movedSelectedItem.index);
+                }
 
                 IFC(m_selection.Has(realItemIndex, currentReorderedItemIndexInSelection, isCurrentReorderedItemSelected));
                 IFC(spItemSourceVector->GetAt(realItemIndex, &spCurrentItem));
@@ -1500,19 +1514,75 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
                 }
 
                 // This remove-then-insert step will clear any selection on the current item.
-                // If this item was selected, we need to re-select it.
+                // If this item was selected, we need to re-select it once all items are moved.
                 if (isCurrentReorderedItemSelected)
                 {
-                    // call the Selector::SelectOneItemInternal
-                    IFC(SelectOneItemInternal(insertIndex, spCurrentItem.Get(), TRUE /* clearOldSelection */));
+                    movedSelectedItems.push_back({ spCurrentItem, insertIndex });
                 }
             }
 
             numItemsReorderedSoFar++;
         }
+
+        if (!movedSelectedItems.empty())
+        {
+            UINT reselectedCount = 0;
+
+            // Each re-selection raises SelectionChanged, and its handlers can change the items, so
+            // OnItemsChanged keeps the tracked indexes current until we're done.
+            for (auto& movedSelectedItem : movedSelectedItems)
+            {
+                m_reorderTrackedIndexes.push_back(&movedSelectedItem.index);
+            }
+            if (pTrackedIndex1 != nullptr)
+            {
+                m_reorderTrackedIndexes.push_back(pTrackedIndex1);
+            }
+            if (pTrackedIndex2 != nullptr)
+            {
+                m_reorderTrackedIndexes.push_back(pTrackedIndex2);
+            }
+
+            // The items were moved in reverse order, so select them again in reverse to keep their original order.
+            for (auto it = movedSelectedItems.rbegin(); it != movedSelectedItems.rend(); ++it)
+            {
+                xaml_controls::ListViewSelectionMode selectionMode = xaml_controls::ListViewSelectionMode_None;
+                BOOLEAN canSelectMultiple = FALSE;
+                bool isSelected = false;
+
+                // A handler can also change the selection mode.
+                IFC(get_SelectionMode(&selectionMode));
+                IFC(get_CanSelectMultiple(&canSelectMultiple));
+
+                if (selectionMode == xaml_controls::ListViewSelectionMode_None ||
+                    (!canSelectMultiple && reselectedCount > 0))
+                {
+                    break;
+                }
+
+                if (it->index < 0)
+                {
+                    continue;
+                }
+
+                IFC(SelectOneItemInternal(it->index, it->item.Get(), !canSelectMultiple /* clearOldSelection */));
+                ++reselectedCount;
+
+                // If a handler deselected the item, for example by clearing the selection, keep the app's selection.
+                if (it->index >= 0)
+                {
+                    IFC(IsIndexSelected(it->index, &isSelected));
+                    if (!isSelected)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
     }
 
 Cleanup:
+    m_reorderTrackedIndexes.clear();
     m_isInItemReorderAfterDrop = FALSE;
     return hr;
 }

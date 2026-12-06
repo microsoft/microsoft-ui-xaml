@@ -67,30 +67,19 @@ LayoutInformation::GetLayoutSlot(
     _In_ xaml::IFrameworkElement* pElement,
     _Out_ wf::Rect* pSlot)
 {
-    HRESULT hr = S_OK;
-    XUINT32 cFloats = 0;
-    XFLOAT* pFloats = NULL;
+    IFCPTR_RETURN(pElement);
+    IFCPTR_RETURN(pSlot);
 
-    IFCPTR(pElement);
-    IFCPTR(pSlot);
-
-    IFC(GetRawLayoutData(pElement, cFloats, pFloats));
-
-    if (cFloats >= 8)
+    // Read the slot from the layout storage. GetRawLayoutData would copy all of the element's layout data into a new
+    // array for these 4 floats, and ItemsRepeater asks for the slot of each child on every arrange.
+    *pSlot = { 0, 0, 0, 0 };
+    if (const auto layoutStorage = static_cast<CFrameworkElement*>(static_cast<FrameworkElement*>(pElement)->GetHandle())->GetLayoutStorage())
     {
-        pSlot->X = pFloats[4];
-        pSlot->Y = pFloats[5];
-        pSlot->Width = pFloats[6];
-        pSlot->Height = pFloats[7];
-    }
-    else
-    {
-        pSlot->X = pSlot->Y = pSlot->Width = pSlot->Height = 0;
+        const auto& finalRect = layoutStorage->m_finalRect;
+        *pSlot = { finalRect.X, finalRect.Y, finalRect.Width, finalRect.Height };
     }
 
-Cleanup:
-    delete [] pFloats;
-    RRETURN(hr);
+    return S_OK;
 }
 
 IFACEMETHODIMP

@@ -15,6 +15,31 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--latency-tests"])
+{
+    LatencyTests.Run();
+    return;
+}
+
+if (args is ["--latency-trace-tests", var etlPath, var latencyPid])
+{
+    LatencyTests.RunTrace(Path.GetFullPath(etlPath), int.Parse(latencyPid, System.Globalization.CultureInfo.InvariantCulture));
+    return;
+}
+
+if (args is ["--latency-symbol-cancel-test", var symbolEtl, var symbolPid])
+{
+    LatencyTests.RunSymbolCancellation(Path.GetFullPath(symbolEtl),
+        int.Parse(symbolPid, System.Globalization.CultureInfo.InvariantCulture));
+    return;
+}
+
+if (args is ["--latency-cpa-trace-tests", var cpaEtl, var cpaPid])
+{
+    LatencyTests.RunTrace(Path.GetFullPath(cpaEtl), int.Parse(cpaPid, System.Globalization.CultureInfo.InvariantCulture), internalCpa: true);
+    return;
+}
+
 if (args is ["--cli-tests", var suite])
 {
     if (suite == "live") await CliLiveTests.RunAsync();
@@ -76,6 +101,12 @@ if (args is ["--graphics-tests"])
     return;
 }
 
+if (args is ["--gpu-tests"])
+{
+    GpuViewTests.Run();
+    return;
+}
+
 if (args is ["--dll-tests"])
 {
     DllRecordingTests.Run();
@@ -96,7 +127,10 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
     return;
 }
 
+LatencyTests.Run();
+
 const long element = 0x1234;
+GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
 var visualPath = Path.ChangeExtension(path, "visuals.sqlite");
