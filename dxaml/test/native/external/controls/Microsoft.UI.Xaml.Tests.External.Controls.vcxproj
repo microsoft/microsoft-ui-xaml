@@ -124,8 +124,8 @@
     <ClInclude Include="commandbar\CommandBarGamepadOrRemoteTests.h" />
     <ClInclude Include="commandbar\CommandBarIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingContainerIntegrationTests.h" />
-    <ClInclude Include="commanding\CommandingIntegrationTests.h" />
     <ClInclude Include="commanding\CommandingContainerCoverageIntegrationTests.h" />
+    <ClInclude Include="commanding\CommandingIntegrationTests.h" />
     <ClInclude Include="contentcontrol\ContentControlIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogAutomationIntegrationTests.h" />
     <ClInclude Include="contentdialog\ContentDialogIntegrationTests.h" />
@@ -250,8 +250,8 @@
     <ClCompile Include="commandbar\CommandBarAutomationIntegrationTests.cpp" />
     <ClCompile Include="commandbar\CommandBarGamepadOrRemoteTests.cpp" />
     <ClCompile Include="commanding\CommandingIntegrationTests.cpp" />
-    <ClCompile Include="commanding\CommandingContainerIntegrationTests.cpp" />
     <ClCompile Include="commanding\CommandingContainerCoverageIntegrationTests.cpp" />
+    <ClCompile Include="commanding\CommandingContainerIntegrationTests.cpp" />
     <ClCompile Include="contentcontrol\ContentControlIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogIntegrationTests.cpp" />
     <ClCompile Include="contentdialog\ContentDialogAutomationIntegrationTests.cpp" />
