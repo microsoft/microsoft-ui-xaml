@@ -55,7 +55,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ApplicationApiCallsEmitPublicApiCallEvents)
-            TEST_METHOD_PROPERTY(L"Description", L"Verifies that Application API calls emit PublicApiCall telemetry while the Xaml provider is enabled: CreateIslandRoot, EnableFailFastOnStowedException and the start of a failing call with HR 0, and OnWindowCreated, OnBackgroundActivated (null args) and SetSynchronizationWindow with the HRESULT each call returns.")
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that Application API calls emit PublicApiCall telemetry while the Xaml provider is enabled: CreateIslandRoot and EnableFailFastOnStowedException with HR 0, and OnWindowCreated, OnBackgroundActivated (null args) and SetSynchronizationWindow with a stop event carrying the failing HRESULT each call returns.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SuspendingAndBackgroundHandlersRegisterOffTheUIThread)
