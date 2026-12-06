@@ -393,6 +393,22 @@ finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
 
+### Understand missing capture data
+
+Missing data is not a measured zero. Check which feature supplied the data:
+
+| Observation | What remains usable and what to do |
+| --- | --- |
+| Resource capture returns `E_NOINTERFACE` (`0x80004002`) | The target lacks the matching private resource-snapshot contract. Public tree capture is independent. Check the target runtime's diagnostics support; elevation and provider enablement cannot add an interface. The error alone does not identify a required runtime version. |
+| Resource capture returns another failure | Keep the HRESULT. The cause is not established by that code alone; retry and inspect the target runtime's diagnostics. Successfully captured trees remain usable, but resource counters are unknown. |
+| No XAML-Profiler events observed | This does not prove no rendering occurred. Check provider enablement and the target build's instrumentation support, then reproduce activity. The recording alone may not distinguish unsupported instrumentation from no matching activity. |
+| Recording starts on attach | Earlier events were not recorded. Launch through the profiler to capture startup when supported, or record an ETL before starting the app. A later tree snapshot can still contain objects whose earlier history is absent. |
+| A snapshot node has no object history | Creation may predate recording, history may have been trimmed, or the necessary identity events were not observed. Inspect coverage and capture limitations; do not infer that the node did not exist. |
+
+The live process graphs and XAML resource counters are separate measurements.
+The graphs describe the whole target process. Neither a successful tree capture
+nor zero ETW loss proves that every optional measurement was recorded.
+
 The TAP captures exactly two
 trees: the realized XAML visual tree and its publicly exposed Composition visual
 tree, with object-to-visual correlations and a bounded set of SDK properties.
