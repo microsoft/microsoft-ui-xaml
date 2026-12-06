@@ -37,6 +37,9 @@ public:
 
     BEGIN_TEST_METHOD(DerivedApplicationOnLaunchedFailureRaisesUnhandledException)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that a Launch activation returns the failure of a throwing OnLaunched override and reports it once, as that error, through Application.UnhandledException, and that a later Launch activation succeeds without a report.")
+        // Whether a wrapped-delegate error reaches Application.UnhandledException can depend on what ran earlier in
+        // the process, so the exact report count is checked in a host process of its own.
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_METHOD()
 };
 

@@ -238,7 +238,7 @@ void JupiterControlInjectedMessageTests::InjectedKeyAndCaptureMessagesRouteThrou
     });
 }
 
-void JupiterControlInjectedMessageTests::InjectedUpdateUIStateAndPaintMessagesAreHandled()
+void JupiterControlInjectedMessageTests::InjectedUpdateUIStateAndPaintMessagesAreProcessed()
 {
     // The default cleanup also resets the last input device to None (WindowHelper::ResetWindowContentAndWaitForIdle).
     TestCleanupWrapper cleanup;

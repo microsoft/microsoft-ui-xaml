@@ -9,7 +9,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Input { namespace Keyboard {
 
         // Keyboard paths of the island window message handling: the F16/F17 copy/paste keys that are consumed before
-        // routed key events, and the Tab accelerator pass for a focused panel that does not host an HWND.
+        // routed key events, the Tab accelerator pass for a focused panel that does not host an HWND, and the extended-key status
+        // that the island packs into character messages.
         class WindowMessageCoverageIntegrationTests : public WEX::TestClass<WindowMessageCoverageIntegrationTests>
         {
         public:
@@ -31,6 +32,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(TabMovesFocusOutOfFocusableCustomPanel)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that Tab moves keyboard focus from a focused custom Panel that does not host an HWND to the next element, and Shift+Tab moves it back.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CharacterReceivedReportsExtendedKeyStatus)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that the numeric keypad divide key raises one CharacterReceived with KeyStatus.IsExtendedKey and types '/' into the focused TextBox, while an ordinary letter key raises one CharacterReceived without it.")
             END_TEST_METHOD()
         };
 

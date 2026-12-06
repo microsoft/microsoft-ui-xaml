@@ -53,5 +53,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(EnableFailFastOnStowedExceptionTogglesDebugSetting)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that the private Application statics EnableFailFastOnStowedException succeeds and turns DebugSettings.FailFastOnErrors on, and that turning it back off is observed.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ApplicationApiCallsEmitPublicApiCallEvents)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that Application API calls emit PublicApiCall telemetry while the Xaml provider is enabled: CreateIslandRoot, EnableFailFastOnStowedException and the start of a failing call with HR 0, and OnWindowCreated, OnBackgroundActivated (null args) and SetSynchronizationWindow with the HRESULT each call returns.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SuspendingAndBackgroundHandlersRegisterOffTheUIThread)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that on a thread without Xaml, Application.Suspending, Resuming, LeavingBackground and EnteredBackground accept a handler with a non-zero token (distinct tokens for two Suspending handlers) and that each registration can be removed with its token.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RequestedThemeIsNotSettableAfterAppXamlLoaded)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that once Xaml has started and loaded the app's App.xaml, setting Application.RequestedTheme fails with E_NOT_SUPPORTED and leaves the theme unchanged.")
+        END_TEST_METHOD()
     };
 } } } } } }

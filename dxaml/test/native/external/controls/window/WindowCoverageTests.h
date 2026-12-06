@@ -51,7 +51,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(WindowApiCallsEmitPublicApiCallEvents)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window method calls emit PublicApiCall telemetry: a start event with HR 0 and, for a rejected Hide call on or off the UI thread, a stop event with the failing HRESULT.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window method calls emit PublicApiCall telemetry: a start event with HR 0 and, for a rejected Hide call on or off the UI thread, a stop event with the failing HRESULT; and that every other IWindowPrivate member (Show, SetAtlasSizeHint, ReleaseGraphicsDeviceOnSuspend, SetAtlasRequestCallback, GetWindowContentBoundsForElement, and MoveWindow from another thread) emits a stop event with the HRESULT it returns.")
         END_TEST_METHOD()
     };
 

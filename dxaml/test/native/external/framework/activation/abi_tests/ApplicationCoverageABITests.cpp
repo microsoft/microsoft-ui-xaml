@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include <MUX-ETWEvents.h>
 #include "ApplicationCoverageABITests.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
@@ -16,11 +17,15 @@
 #include <microsoft.ui.xaml.private.h>
 #include <windows.applicationmodel.activation.h>
 #include <HostingCoverageTestHelpers.h>
+#include <PublicApiCallEventTestHelpers.h>
+#include "TraceConsumerSession.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -452,6 +457,31 @@ void ApplicationCoverageABITests::ApplicationThreadAffinityFromNonUIThread()
 
     const abi_xaml::DispatcherShutdownMode otherMode = abi_xaml::DispatcherShutdownMode_OnLastWindowClose;
 
+    // A regression that let the off-thread write succeed must not leave the process-wide Application in another
+    // shutdown mode for the later tests (closing a Window could then shut the host's dispatcher down), so the UI
+    // thread's value is put back whatever happens.
+    auto restoreShutdownMode = wil::scope_exit([uiThreadMode]()
+    {
+        try
+        {
+            RunOnUIThread([uiThreadMode]()
+            {
+                auto application = GetCurrentApplication();
+                ComPtr<abi_xaml::IApplication3> application3;
+                abi_xaml::DispatcherShutdownMode current = uiThreadMode;
+                if (application && SUCCEEDED(application.As(&application3)) &&
+                    SUCCEEDED(application3->get_DispatcherShutdownMode(&current)) && current != uiThreadMode)
+                {
+                    std::ignore = application3->put_DispatcherShutdownMode(uiThreadMode);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Restoring DispatcherShutdownMode on the UI thread failed.");
+        }
+    });
+
     // The worker shares only owned state, so it is safe even if the wait times out and the thread is detached. It
     // doesn't verify anything itself: a failed verification would throw on a thread that has no handler for it.
     struct OffThreadObservation
@@ -666,4 +696,308 @@ void ApplicationCoverageABITests::EnableFailFastOnStowedExceptionTogglesDebugSet
     });
 }
 
+void ApplicationCoverageABITests::ApplicationApiCallsEmitPublicApiCallEvents()
+{
+    TestCleanupWrapper cleanup;
+
+    // The null-argument calls are expected, traced failures.
+    DisableErrorReportingScopeGuard disableErrorReporting;
+
+    ComPtr<abi_xaml::IFrameworkApplicationPrivate> applicationPrivate;
+    ComPtr<abi_xaml::IApplicationOverridesFeature_UwpSupportApi> overrides;
+    ComPtr<abi_xaml::IDebugSettings> debugSettings;
+    auto releaseAbi = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow(applicationPrivate, overrides, debugSettings); });
+    bool ready = false;
+    RunOnUIThread([&]()
+    {
+        auto application = GetCurrentApplication();
+        VERIFY_IS_NOT_NULL(application.Get());
+        if (!application)
+        {
+            return;
+        }
+        VERIFY_SUCCEEDED(application.As(&applicationPrivate));
+        VERIFY_SUCCEEDED(application.As(&overrides));
+        VERIFY_SUCCEEDED(application->get_DebugSettings(&debugSettings));
+        BOOLEAN failFastOnErrors = TRUE;
+        if (debugSettings)
+        {
+            VERIFY_SUCCEEDED(debugSettings->get_FailFastOnErrors(&failFastOnErrors));
+        }
+        VERIFY_IS_FALSE(!!failFastOnErrors, L"The test host should not run with FailFastOnErrors on.");
+        ready = applicationPrivate && overrides && debugSettings && !failFastOnErrors;
+    });
+    ComPtr<abi_xaml::IFrameworkApplicationStaticsPrivate> staticsPrivate;
+    VERIFY_SUCCEEDED(::RoGetActivationFactory(
+        HStringReference(RuntimeClass_Microsoft_UI_Xaml_Application).Get(), IID_PPV_ARGS(&staticsPrivate)));
+    if (!ready || !staticsPrivate)
+    {
+        return;
+    }
+
+    // Each generated Application method writes a PublicApiCall start event with HR 0 before it runs and a stop event
+    // with its HRESULT when it returns, while the Xaml provider is enabled.
+    TraceConsumerSession traceSession(WINDOWS_UI_XAML_ETW_PROVIDER);
+    TraceConsumer::EnableTracingByEventId(ApiFunctionCallStart_value);
+
+    std::vector<std::pair<std::wstring, bool>> observations;
+    const auto expectApiCallEvent = [&](const wchar_t* label, Platform::String^ criteria, const std::function<void()>& action)
+    {
+        observations.emplace_back(label, ObservePublicApiCall(label, criteria, action));
+    };
+
+    HRESULT createResult = E_PENDING;
+    HRESULT removeResult = E_PENDING;
+    expectApiCallEvent(L"CreateIslandRoot", PublicApiCallCriteria(L"FrameworkApplication_CreateIslandRoot", S_OK), [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            ComPtr<abi_hosting::IXamlIslandRoot> island;
+            createResult = applicationPrivate->CreateIslandRoot(&island);
+            if (island)
+            {
+                removeResult = applicationPrivate->RemoveIsland(island.Get());
+            }
+        });
+    });
+
+    HRESULT windowCreatedResult = S_OK;
+    expectApiCallEvent(L"OnWindowCreated(null)", PublicApiCallCriteria(L"FrameworkApplication_OnWindowCreated", E_INVALIDARG), [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            windowCreatedResult = overrides->OnWindowCreated(nullptr);
+            ClearRestrictedErrorInfo();
+        });
+    });
+
+    HRESULT backgroundActivatedResult = S_OK;
+    expectApiCallEvent(L"OnBackgroundActivated(null)", PublicApiCallCriteria(L"FrameworkApplication_OnBackgroundActivated", E_INVALIDARG), [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            backgroundActivatedResult = overrides->OnBackgroundActivated(nullptr);
+            ClearRestrictedErrorInfo();
+        });
+    });
+
+    HRESULT syncWindowResult = S_OK;
+    expectApiCallEvent(L"SetSynchronizationWindow", PublicApiCallCriteria(L"FrameworkApplication_SetSynchronizationWindow", E_NOTIMPL), [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            syncWindowResult = applicationPrivate->SetSynchronizationWindow(0);
+            ClearRestrictedErrorInfo();
+        });
+    });
+
+    HRESULT enableFailFastResult = E_PENDING;
+    expectApiCallEvent(L"EnableFailFastOnStowedException", PublicApiCallCriteria(L"FrameworkApplication_EnableFailFastOnStowedException", S_OK), [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            // While the flag is on, any stowed error fails the process fast, so it is turned off again right away,
+            // even if something here throws.
+            auto restore = wil::scope_exit([&]()
+            {
+                std::ignore = debugSettings->put_FailFastOnErrors(FALSE);
+            });
+            enableFailFastResult = staticsPrivate->EnableFailFastOnStowedException();
+        });
+    });
+
+    traceSession.Stop();
+
+    LOG_OUTPUT(L"CreateIslandRoot 0x%08X (RemoveIsland 0x%08X), OnWindowCreated 0x%08X, OnBackgroundActivated 0x%08X, SetSynchronizationWindow 0x%08X, EnableFailFastOnStowedException 0x%08X",
+        createResult, removeResult, windowCreatedResult, backgroundActivatedResult, syncWindowResult, enableFailFastResult);
+    VERIFY_ARE_EQUAL(S_OK, createResult);
+    VERIFY_ARE_EQUAL(S_OK, removeResult);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, windowCreatedResult);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, backgroundActivatedResult);
+    VERIFY_ARE_EQUAL(E_NOTIMPL, syncWindowResult);
+    VERIFY_ARE_EQUAL(S_OK, enableFailFastResult);
+
+    RunOnUIThread([&]()
+    {
+        BOOLEAN failFastOnErrors = TRUE;
+        VERIFY_SUCCEEDED(debugSettings->get_FailFastOnErrors(&failFastOnErrors));
+        VERIFY_IS_FALSE(!!failFastOnErrors, L"FailFastOnErrors should be off again.");
+    });
+
+    for (const auto& observation : observations)
+    {
+        VERIFY_IS_TRUE(observation.second, observation.first.c_str());
+    }
+}
+
+void ApplicationCoverageABITests::SuspendingAndBackgroundHandlersRegisterOffTheUIThread()
+{
+    TestCleanupWrapper cleanup;
+
+    // The worker shares only owned state, so it is safe even if the wait times out and the thread is detached. It
+    // doesn't verify anything itself: a failed verification would throw on a thread that has no handler for it.
+    struct Registration
+    {
+        HRESULT addResult = E_PENDING;
+        EventRegistrationToken token = {};
+        HRESULT removeResult = E_PENDING;
+    };
+    struct OffThreadObservation
+    {
+        HRESULT initializeResult = E_PENDING;
+        HRESULT applicationResult = E_PENDING;
+        Registration suspending;
+        Registration secondSuspending;
+        Registration resuming;
+        Registration leavingBackground;
+        Registration enteredBackground;
+        Event completed;
+    };
+    auto observation = std::make_shared<OffThreadObservation>();
+
+    std::thread worker([observation]()
+    {
+        namespace wrl = ::Microsoft::WRL;
+        namespace abi_model = ::ABI::Windows::ApplicationModel;
+        using AgileFlags = wrl::RuntimeClassFlags<wrl::ClassicCom>;
+
+        observation->initializeResult = ::RoInitialize(RO_INIT_MULTITHREADED);
+        {
+            ComPtr<abi_xaml::IApplicationStatics> statics;
+            ComPtr<abi_xaml::IApplication> application;
+            ComPtr<abi_xaml::IApplicationFeature_UwpSupportApi> uwpSupport;
+            observation->applicationResult = ::RoGetActivationFactory(
+                HStringReference(RuntimeClass_Microsoft_UI_Xaml_Application).Get(), IID_PPV_ARGS(&statics));
+            if (SUCCEEDED(observation->applicationResult))
+            {
+                observation->applicationResult = statics->get_Current(&application);
+            }
+            if (SUCCEEDED(observation->applicationResult))
+            {
+                observation->applicationResult = application.As(&uwpSupport);
+            }
+
+            if (uwpSupport)
+            {
+                auto suspendingHandler = wrl::Callback<wrl::Implements<AgileFlags, abi_xaml::ISuspendingEventHandler, wrl::FtmBase>>(
+                    [](IInspectable*, abi_model::ISuspendingEventArgs*) { return S_OK; });
+                auto resumingHandler = wrl::Callback<wrl::Implements<AgileFlags, ::ABI::Windows::Foundation::IEventHandler<IInspectable*>, wrl::FtmBase>>(
+                    [](IInspectable*, IInspectable*) { return S_OK; });
+                auto leavingBackgroundHandler = wrl::Callback<wrl::Implements<AgileFlags, abi_xaml::ILeavingBackgroundEventHandler, wrl::FtmBase>>(
+                    [](IInspectable*, abi_model::ILeavingBackgroundEventArgs*) { return S_OK; });
+                auto enteredBackgroundHandler = wrl::Callback<wrl::Implements<AgileFlags, abi_xaml::IEnteredBackgroundEventHandler, wrl::FtmBase>>(
+                    [](IInspectable*, abi_model::IEnteredBackgroundEventArgs*) { return S_OK; });
+
+                auto& o = *observation;
+                o.suspending.addResult = uwpSupport->add_Suspending(suspendingHandler.Get(), &o.suspending.token);
+                o.secondSuspending.addResult = uwpSupport->add_Suspending(suspendingHandler.Get(), &o.secondSuspending.token);
+                o.resuming.addResult = uwpSupport->add_Resuming(resumingHandler.Get(), &o.resuming.token);
+                o.leavingBackground.addResult = uwpSupport->add_LeavingBackground(leavingBackgroundHandler.Get(), &o.leavingBackground.token);
+                o.enteredBackground.addResult = uwpSupport->add_EnteredBackground(enteredBackgroundHandler.Get(), &o.enteredBackground.token);
+
+                // Only registrations that were made are removed, so the process-wide Application keeps no handler.
+                const auto removeRegistration = [](Registration& registration, const std::function<HRESULT(EventRegistrationToken)>& call)
+                {
+                    if (SUCCEEDED(registration.addResult))
+                    {
+                        registration.removeResult = call(registration.token);
+                    }
+                };
+                removeRegistration(o.suspending, [&](EventRegistrationToken t) { return uwpSupport->remove_Suspending(t); });
+                removeRegistration(o.secondSuspending, [&](EventRegistrationToken t) { return uwpSupport->remove_Suspending(t); });
+                removeRegistration(o.resuming, [&](EventRegistrationToken t) { return uwpSupport->remove_Resuming(t); });
+                removeRegistration(o.leavingBackground, [&](EventRegistrationToken t) { return uwpSupport->remove_LeavingBackground(t); });
+                removeRegistration(o.enteredBackground, [&](EventRegistrationToken t) { return uwpSupport->remove_EnteredBackground(t); });
+            }
+            ClearRestrictedErrorInfo();
+        }
+        if (SUCCEEDED(observation->initializeResult))
+        {
+            ::RoUninitialize();
+        }
+        observation->completed.Set();
+    });
+
+    const bool completed = observation->completed.WaitForNoThrow(std::chrono::seconds(30));
+    if (completed)
+    {
+        worker.join();
+    }
+    else
+    {
+        worker.detach();
+    }
+    VERIFY_IS_TRUE(completed, L"The worker thread should finish.");
+    if (!completed)
+    {
+        return;
+    }
+
+    VERIFY_SUCCEEDED(observation->initializeResult);
+    VERIFY_ARE_EQUAL(S_OK, observation->applicationResult);
+
+    const std::pair<const wchar_t*, const Registration*> registrations[] = {
+        { L"Suspending", &observation->suspending },
+        { L"Suspending (second handler)", &observation->secondSuspending },
+        { L"Resuming", &observation->resuming },
+        { L"LeavingBackground", &observation->leavingBackground },
+        { L"EnteredBackground", &observation->enteredBackground },
+    };
+    for (const auto& [name, registration] : registrations)
+    {
+        LOG_OUTPUT(L"%s: add 0x%08X, token %lld, remove 0x%08X", name, registration->addResult,
+            registration->token.value, registration->removeResult);
+        VERIFY_ARE_EQUAL(S_OK, registration->addResult, name);
+        VERIFY_ARE_NOT_EQUAL(0LL, registration->token.value, name);
+        VERIFY_ARE_EQUAL(S_OK, registration->removeResult, name);
+    }
+    VERIFY_ARE_NOT_EQUAL(observation->suspending.token.value, observation->secondSuspending.token.value,
+        L"Each registration should get its own token.");
+}
+
+void ApplicationCoverageABITests::RequestedThemeIsNotSettableAfterAppXamlLoaded()
+{
+    TestCleanupWrapper cleanup;
+
+    // The rejection is an expected, traced failure.
+    DisableErrorReportingScopeGuard disableErrorReporting;
+
+    RunOnUIThread([]()
+    {
+        const HRESULT c_notSupported = static_cast<HRESULT>(0x80131515L);   // E_NOT_SUPPORTED
+
+        auto application = GetCurrentApplication();
+        VERIFY_IS_NOT_NULL(application.Get());
+        if (!application)
+        {
+            return;
+        }
+
+        abi_xaml::ApplicationTheme original = abi_xaml::ApplicationTheme_Light;
+        VERIFY_ARE_EQUAL(S_OK, application->get_RequestedTheme(&original));
+        const abi_xaml::ApplicationTheme other = (original == abi_xaml::ApplicationTheme_Light)
+            ? abi_xaml::ApplicationTheme_Dark
+            : abi_xaml::ApplicationTheme_Light;
+
+        // If the setter ever accepted the value, the host's theme is put back for the later tests.
+        auto restore = wil::scope_exit([&]()
+        {
+            abi_xaml::ApplicationTheme current = original;
+            if (SUCCEEDED(application->get_RequestedTheme(&current)) && current != original)
+            {
+                std::ignore = application->put_RequestedTheme(original);
+            }
+        });
+
+        const HRESULT putResult = application->put_RequestedTheme(other);
+        ClearRestrictedErrorInfo();
+        abi_xaml::ApplicationTheme after = other;
+        VERIFY_ARE_EQUAL(S_OK, application->get_RequestedTheme(&after));
+        LOG_OUTPUT(L"RequestedTheme %d; put_RequestedTheme(%d) returned 0x%08X; RequestedTheme afterwards %d",
+            static_cast<int>(original), static_cast<int>(other), putResult, static_cast<int>(after));
+
+        VERIFY_ARE_EQUAL(c_notSupported, putResult);
+        VERIFY_ARE_EQUAL(static_cast<int>(original), static_cast<int>(after), L"The rejected value should not be applied.");
+    });
+}
 } } } } } }

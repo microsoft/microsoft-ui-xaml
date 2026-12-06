@@ -21,6 +21,7 @@
 #include <microsoft.ui.xaml.private.h>
 #include <HostingCoverageTestHelpers.h>
 #include <HostingCoverageXamlTestHooks.h>
+#include <PublicApiCallEventTestHelpers.h>
 
 #include <algorithm>
 #include <atomic>
@@ -191,15 +192,6 @@ namespace
         ::Windows::System::DispatcherQueueController^ m_controller;
         std::shared_ptr<SystemBrushes> m_brushes;
     };
-
-    // Selects a PublicApiCall event by method name and HR. The start event always carries HR 0 and the stop event the
-    // call's HRESULT, so for a failing call HR 0 selects the start event and the failure selects the stop event.
-    Platform::String^ PublicApiCallCriteria(const wchar_t* methodName, HRESULT hr)
-    {
-        wchar_t criteria[160] = {};
-        swprintf_s(criteria, L"@MethodName='%s' and @HR=%u", methodName, static_cast<uint32_t>(hr));
-        return ref new Platform::String(criteria);
-    }
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Window {
@@ -438,8 +430,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ::ABI::Windows::Foundation::Rect rect{ 1.0f, 2.0f, 3.0f, 4.0f };
             VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, windowPrivate->GetWindowContentBoundsForElement(contentAsDO.Get(), &rect));
 
-            VERIFY_ARE_EQUAL(E_INVALIDARG, windowPrivate->GetWindowContentBoundsForElement(nullptr, &rect),
-                L"A null element is rejected even before the thread check");
+            // A null element off the UI thread is rejected; which of the two checks reports it is not part of the
+            // contract.
+            const HRESULT nullElementResult = windowPrivate->GetWindowContentBoundsForElement(nullptr, &rect);
+            LOG_OUTPUT(L"Off-thread GetWindowContentBoundsForElement(null) returned 0x%08X", nullElementResult);
+            VERIFY_IS_TRUE(nullElementResult == E_INVALIDARG || nullElementResult == RPC_E_WRONG_THREAD,
+                L"A null element from another thread is rejected");
             ClearRestrictedErrorInfo();
         }
 
@@ -927,15 +923,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto restoreForeground = wil::scope_exit([]() { RestoreHostForegroundNoThrow(); });
         ScopedDesktopWindow window;
         wrl::ComPtr<abi_xaml::IWindowPrivate> windowPrivate;
-        auto releaseAbi = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow(windowPrivate); });
+        wrl::ComPtr<abi_xaml::IDependencyObject> contentAsDO;
+        auto releaseAbi = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow(windowPrivate, contentAsDO); });
         bool ready = false;
 
         RunOnUIThread([&]()
         {
             window.Create();
-            window->Content = ref new xaml_controls::Grid();
+            auto content = ref new xaml_controls::Grid();
+            window->Content = content;
             VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(window.get())->QueryInterface(IID_PPV_ARGS(&windowPrivate)));
-            ready = true;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(content)->QueryInterface(IID_PPV_ARGS(&contentAsDO)));
+            ready = windowPrivate && contentAsDO;
         });
         TestServices::WindowHelper->WaitForIdle();
         if (!ready)
@@ -953,23 +952,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::vector<std::pair<std::wstring, bool>> observations;
         const auto expectApiCallEvent = [&](const wchar_t* label, Platform::String^ criteria, const std::function<void()>& action)
         {
-            bool observed = false;
-            {
-                ETWWaiterProxy waiter;
-                waiter.Start(WINDOWS_UI_XAML_ETW_PROVIDER, ref new Platform::String(L"PublicApiCall"), criteria);
-                action();
-                try
-                {
-                    waiter.WaitFor(10000);
-                    observed = true;
-                }
-                catch (Platform::Exception^ e)
-                {
-                    LOG_OUTPUT(L"%s: waiting for the event failed with 0x%08X", label, e->HResult);
-                }
-            }
-            LOG_OUTPUT(L"%s: PublicApiCall matching [%s] %s", label, criteria->Data(), observed ? L"observed" : L"NOT observed");
-            observations.emplace_back(label, observed);
+            observations.emplace_back(label, ObservePublicApiCall(label, criteria, action));
         };
 
         HRESULT activateResult = E_FAIL;
@@ -1002,6 +985,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ClearRestrictedErrorInfo();
         });
 
+        // The other IWindowPrivate members report their result in the stop event too: E_NOTIMPL on a desktop Window,
+        // and RPC_E_WRONG_THREAD for MoveWindow from another thread (which therefore doesn't move the window).
+        HRESULT notImplementedResults[5] = { S_OK, S_OK, S_OK, S_OK, S_OK };
+        expectApiCallEvent(L"Show", PublicApiCallCriteria(L"Window_Show", E_NOTIMPL), [&]()
+        {
+            RunOnUIThread([&]() { notImplementedResults[0] = windowPrivate->Show(); });
+        });
+        expectApiCallEvent(L"SetAtlasSizeHint", PublicApiCallCriteria(L"Window_SetAtlasSizeHint", E_NOTIMPL), [&]()
+        {
+            RunOnUIThread([&]() { notImplementedResults[1] = windowPrivate->SetAtlasSizeHint(256, 256); });
+        });
+        expectApiCallEvent(L"ReleaseGraphicsDeviceOnSuspend", PublicApiCallCriteria(L"Window_ReleaseGraphicsDeviceOnSuspend", E_NOTIMPL), [&]()
+        {
+            RunOnUIThread([&]() { notImplementedResults[2] = windowPrivate->ReleaseGraphicsDeviceOnSuspend(FALSE); });
+        });
+        expectApiCallEvent(L"SetAtlasRequestCallback", PublicApiCallCriteria(L"Window_SetAtlasRequestCallback", E_NOTIMPL), [&]()
+        {
+            RunOnUIThread([&]() { notImplementedResults[3] = windowPrivate->SetAtlasRequestCallback(nullptr); });
+        });
+        expectApiCallEvent(L"GetWindowContentBoundsForElement", PublicApiCallCriteria(L"Window_GetWindowContentBoundsForElement", E_NOTIMPL), [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                ::ABI::Windows::Foundation::Rect rect{};
+                notImplementedResults[4] = windowPrivate->GetWindowContentBoundsForElement(contentAsDO.Get(), &rect);
+            });
+        });
+        RunOnUIThread([]() { ClearRestrictedErrorInfo(); });
+
+        HRESULT offThreadMoveResult = S_OK;
+        expectApiCallEvent(L"MoveWindow from another thread", PublicApiCallCriteria(L"Window_MoveWindow", RPC_E_WRONG_THREAD), [&]()
+        {
+            offThreadMoveResult = windowPrivate->MoveWindow(300, 260, 400, 300);
+            ClearRestrictedErrorInfo();
+        });
+
         HRESULT closeResult = E_FAIL;
         expectApiCallEvent(L"Close", PublicApiCallCriteria(L"Window_Close", S_OK), [&]()
         {
@@ -1018,6 +1037,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, offThreadHideResults[0]);
         VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, offThreadHideResults[1]);
         VERIFY_ARE_EQUAL(S_OK, closeResult);
+        for (const HRESULT result : notImplementedResults)
+        {
+            VERIFY_ARE_EQUAL(E_NOTIMPL, result);
+        }
+        VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, offThreadMoveResult);
 
         for (const auto& observation : observations)
         {

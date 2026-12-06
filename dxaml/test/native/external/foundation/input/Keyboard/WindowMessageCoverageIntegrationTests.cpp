@@ -111,6 +111,18 @@ namespace
         std::shared_ptr<Event> panelGotFocusEvent = std::make_shared<Event>();
         std::shared_ptr<Event> nextGotFocusEvent = std::make_shared<Event>();
     };
+    // Written and read only on the UI thread. The handler captures it by shared_ptr so a late call can't outlive it.
+    struct CharacterLog
+    {
+        struct Record
+        {
+            wchar_t character;
+            bool isMenuKeyDown;
+            bool isExtendedKey;
+        };
+        std::vector<Record> records;
+        std::shared_ptr<Event> received = std::make_shared<Event>();
+    };
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
@@ -361,6 +373,107 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL(1, log->nextGotFocus);
                 VERIFY_ARE_EQUAL(1, log->panelLostFocus);
                 VERIFY_ARE_EQUAL(1, log->panelGotFocus);
+            });
+        }
+
+        void WindowMessageCoverageIntegrationTests::CharacterReceivedReportsExtendedKeyStatus()
+        {
+            TestCleanupWrapper cleanup;
+
+            xaml_controls::StackPanel^ root = nullptr;
+            xaml_controls::TextBox^ textBox = nullptr;
+            auto releaseElements = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        textBox = nullptr;
+                        root = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the test elements on the UI thread failed.");
+                }
+            });
+
+            auto log = std::make_shared<CharacterLog>();
+            auto characterRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, CharacterReceivedEvent);
+
+            RunOnUIThread([&]()
+            {
+                root = ref new xaml_controls::StackPanel();
+                textBox = ref new xaml_controls::TextBox();
+                textBox->Width = 200;
+                root->Children->Append(textBox);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool ready = false;
+            RunOnUIThread([&]() { ready = root != nullptr && textBox != nullptr; });
+            VERIFY_IS_TRUE(ready);
+            if (!ready)
+            {
+                return;
+            }
+
+            characterRegistration.Attach(root, ref new ::Windows::Foundation::TypedEventHandler<xaml::UIElement^, xaml_input::CharacterReceivedRoutedEventArgs^>(
+                [log](xaml::UIElement^, xaml_input::CharacterReceivedRoutedEventArgs^ args)
+            {
+                log->records.push_back({ args->Character, !!args->KeyStatus.IsMenuKeyDown, !!args->KeyStatus.IsExtendedKey });
+                log->received->Set();
+            }));
+
+            RestoreHostForegroundNoThrow();
+            FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { log->records.clear(); });
+            log->received->Reset();
+
+            // Control: an ordinary letter key is not an extended key.
+            LOG_OUTPUT(L"A raises CharacterReceived without IsExtendedKey.");
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_a#$u$_a");
+            log->received->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                for (const auto& record : log->records)
+                {
+                    LOG_OUTPUT(L"A: CharacterReceived 0x%04X IsMenuKeyDown=%d IsExtendedKey=%d",
+                        static_cast<unsigned int>(record.character), record.isMenuKeyDown, record.isExtendedKey);
+                }
+                VERIFY_ARE_EQUAL(static_cast<size_t>(1), log->records.size());
+                if (!log->records.empty())
+                {
+                    VERIFY_ARE_EQUAL(static_cast<unsigned int>(L'a'), static_cast<unsigned int>(log->records[0].character));
+                    VERIFY_IS_FALSE(log->records[0].isMenuKeyDown);
+                    VERIFY_IS_FALSE(log->records[0].isExtendedKey);
+                }
+                log->records.clear();
+            });
+            log->received->Reset();
+            // The numeric keypad's divide key is an extended key; its character is typed as usual.
+            LOG_OUTPUT(L"Numpad divide raises CharacterReceived with IsExtendedKey.");
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_/#$u$_/");
+            log->received->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                for (const auto& record : log->records)
+                {
+                    LOG_OUTPUT(L"Numpad divide: CharacterReceived 0x%04X IsMenuKeyDown=%d IsExtendedKey=%d",
+                        static_cast<unsigned int>(record.character), record.isMenuKeyDown, record.isExtendedKey);
+                }
+                VERIFY_ARE_EQUAL(static_cast<size_t>(1), log->records.size());
+                if (!log->records.empty())
+                {
+                    VERIFY_ARE_EQUAL(static_cast<unsigned int>(L'/'), static_cast<unsigned int>(log->records[0].character));
+                    VERIFY_IS_FALSE(log->records[0].isMenuKeyDown);
+                    VERIFY_IS_TRUE(log->records[0].isExtendedKey);
+                }
+                VERIFY_ARE_EQUAL(0, wcscmp(L"a/", textBox->Text->Data()), L"Both characters are typed into the TextBox");
             });
         }
 
