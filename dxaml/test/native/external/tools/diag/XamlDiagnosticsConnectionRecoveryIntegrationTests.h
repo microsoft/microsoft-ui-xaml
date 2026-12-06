@@ -35,7 +35,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             BEGIN_TEST_METHOD(MissingTapDllDoesNotBlockLaterConnection)
                 TEST_METHOD_PROPERTY(L"Description",
-                    L"A XAML Diagnostics connection request whose TAP DLL does not exist is accepted without loading anything, and a "
+                    L"A XAML Diagnostics connection request whose TAP DLL does not exist is accepted, and a "
                     L"later connection with the real TAP still connects and reports the live visual tree.")
             END_TEST_METHOD()
         };
