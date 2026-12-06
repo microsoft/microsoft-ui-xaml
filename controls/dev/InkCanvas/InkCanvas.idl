@@ -14,20 +14,27 @@
         Windows.Foundation.Collections.IVectorView<Windows.UI.Input.Inking.InkStroke> Strokes{ get; };
     }
 
-    // Ink-thread-marshaled subset of Windows.UI.Input.Inking.InkStrokeContainer.
+    // Mirror of Windows.UI.Input.Inking.InkStrokeContainer. A container obtained from
+    // InkPresenter.StrokeContainer marshals every call to the presenter's ink thread; one created with the
+    // default constructor is stand-alone (not attached to any presenter) until it is assigned to
+    // InkPresenter.StrokeContainer, as in UWP.
     [MUX_PREVIEW]
     runtimeclass InkStrokeContainer
     {
+        InkStrokeContainer();
+
         void Clear();
         Windows.Foundation.Collections.IVectorView<Windows.UI.Input.Inking.InkStroke> GetStrokes();
         void AddStroke(Windows.UI.Input.Inking.InkStroke stroke);
         void AddStrokes(Windows.Foundation.Collections.IIterable<Windows.UI.Input.Inking.InkStroke> strokes);
         [default_overload]
         [overload("SaveAsync")]
-        Windows.Foundation.IAsyncAction SaveAsync(Windows.Storage.Streams.IOutputStream outputStream);
+        Windows.Foundation.IAsyncOperationWithProgress<UInt32, UInt32> SaveAsync(Windows.Storage.Streams.IOutputStream outputStream);
         [overload("SaveAsync")]
-        Windows.Foundation.IAsyncAction SaveWithFormatAsync(Windows.Storage.Streams.IOutputStream outputStream, Windows.UI.Input.Inking.InkPersistenceFormat inkPersistenceFormat);
-        Windows.Foundation.IAsyncAction LoadAsync(Windows.Storage.Streams.IInputStream inputStream);
+        Windows.Foundation.IAsyncOperationWithProgress<UInt32, UInt32> SaveWithFormatAsync(Windows.Storage.Streams.IOutputStream outputStream, Windows.UI.Input.Inking.InkPersistenceFormat inkPersistenceFormat);
+        Windows.Foundation.IAsyncActionWithProgress<UInt64> LoadAsync(Windows.Storage.Streams.IInputStream inputStream);
+        Windows.Foundation.Collections.IVectorView<Windows.UI.Input.Inking.InkRecognitionResult> GetRecognitionResults();
+        void UpdateRecognitionResults(Windows.Foundation.Collections.IVectorView<Windows.UI.Input.Inking.InkRecognitionResult> recognitionResults);
         Windows.UI.Input.Inking.InkStroke GetStrokeById(UInt32 id);
         Windows.Foundation.Rect DeleteSelected();
         Windows.Foundation.Rect MoveSelected(Windows.Foundation.Point translation);
@@ -70,6 +77,9 @@
     {
         Boolean IsPrimaryBarrelButtonInputEnabled;
         Boolean IsEraserInputEnabled;
+        // Pen haptic feedback while inking (UWP: InkInputConfiguration.IsPenHapticFeedbackEnabled).
+        // No-op on OS versions without IInkInputConfiguration2.
+        Boolean IsPenHapticFeedbackEnabled;
     }
 
     // Mirror of Windows.UI.Input.Inking.InkHighContrastAdjustment (identical values).
@@ -140,7 +150,10 @@
 
         InkHighContrastAdjustment HighContrastAdjustment;
 
-        InkStrokeContainer StrokeContainer{ get; };
+        // Settable as in UWP: assigning a container replaces the presenter's strokes with that container's
+        // (a stand-alone container is attached; one owned by another presenter on the same thread is
+        // shared). Throws while custom drying is active.
+        InkStrokeContainer StrokeContainer;
         InkInputProcessingConfiguration InputProcessingConfiguration{ get; };
         InkInputConfiguration InputConfiguration{ get; };
         InkStrokeInput StrokeInput{ get; };
@@ -173,6 +186,48 @@
         event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeStopping;
         event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeCompleted;
         event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeCanceled;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.IInkPresenterStencil, implemented by InkPresenterRuler and
+    // InkPresenterProtractor.
+    [MUX_PREVIEW]
+    [webhosthidden]
+    interface IInkPresenterStencil
+    {
+        Windows.UI.Input.Inking.InkPresenterStencilKind Kind{ get; };
+        Boolean IsVisible;
+        Windows.UI.Color BackgroundColor;
+        Windows.UI.Color ForegroundColor;
+        Windows.Foundation.Numerics.Matrix3x2 Transform;
+    };
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterRuler for a WinUI InkPresenter (UWP:
+    // new InkPresenterRuler(inkCanvas.InkPresenter)). Fronts the presenter's OS ruler; every instance for
+    // the same presenter controls the same ruler.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterRuler : IInkPresenterStencil
+    {
+        InkPresenterRuler(InkPresenter inkPresenter);
+
+        Double Length;
+        Double Width;
+        Boolean AreTickMarksVisible;
+        Boolean IsCompassVisible;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterProtractor for a WinUI InkPresenter.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterProtractor : IInkPresenterStencil
+    {
+        InkPresenterProtractor(InkPresenter inkPresenter);
+
+        Boolean AreTickMarksVisible;
+        Boolean AreRaysVisible;
+        Boolean IsCenterMarkerVisible;
+        Boolean IsAngleReadoutVisible;
+        Boolean IsResizable;
+        Double Radius;
+        Windows.UI.Color AccentColor;
     }
 
     [MUX_PREVIEW]
