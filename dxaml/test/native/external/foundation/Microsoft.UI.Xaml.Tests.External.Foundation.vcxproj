@@ -55,11 +55,13 @@
     <AdditionalDependencies>
         %(AdditionalDependencies);
         $(WindowsUmLibPath)\Dcomp.lib;
+        ws2_32.lib;
       </AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="graphics\animation\AnimationTestHelper.h" />
+    <ClInclude Include="graphics\animation\AnimationTimingCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\animation\ColorAnimationTests.h" />
     <ClInclude Include="graphics\animation\ColorAnimationOvershootIntegrationTests.h" />
     <ClInclude Include="graphics\animation\ConnectedAnimationTests.h" />
@@ -77,21 +79,25 @@
     <ClInclude Include="graphics\DCompInterop\UIElementFacadeTests.h" />
     <ClInclude Include="graphics\DCompInterop\SystemBackdropTests.h" />
     <ClInclude Include="graphics\DCompInterop\VisualElementTests.h" />
+    <ClInclude Include="graphics\DCompInterop\XamlCompositionInteropCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlDCompInteropTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlLightTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlWinRTCompInteropManipTransformTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlWinRTCompInteropTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlWinRTCompInteropUnrestrictedTests.h" />
+    <ClInclude Include="graphics\GraphicsCoverageTestHelpers.h" />
     <ClInclude Include="graphics\image\AnimatedImageTests.h" />
     <ClInclude Include="graphics\image\AppRegressionTests.h" />
     <ClInclude Include="graphics\image\BitmapSourceTests.h" />
     <ClInclude Include="graphics\image\CulledFromRenderWalk.h" />
     <ClInclude Include="graphics\image\CustomWicBitmap.h" />
     <ClInclude Include="graphics\image\HdrOutputOverrideHelper.h" />
+    <ClInclude Include="graphics\image\ImageDecodeCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\image\ImageEventWaitingContext.h" />
     <ClInclude Include="graphics\image\ImageLifetimeTests.h" />
     <ClInclude Include="graphics\image\ImageTestEngine.h" />
     <ClInclude Include="graphics\image\ImageTests.h" />
+    <ClInclude Include="graphics\image\LargeImageDownloadCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\image\LoadedImageSurfaceTests.h" />
     <ClInclude Include="graphics\image\SoftwareBitmapSourceTests.h" />
     <ClInclude Include="graphics\image\SVGImageSourceTests.h" />
@@ -114,6 +120,8 @@
     <ClInclude Include="graphics\rendering\DebugCounterTests.h" />
     <ClInclude Include="graphics\rendering\DownloadableTextTests.h" />
     <ClInclude Include="graphics\rendering\FontFamilyModelTests.h" />
+    <ClInclude Include="graphics\rendering\GeometryCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\GradientBrushCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\HighContrastAdjustmentTests.h" />
     <ClInclude Include="graphics\rendering\LTETests.h" />
     <ClInclude Include="graphics\rendering\Matrix3DProjectionTests.h" />
@@ -123,6 +131,7 @@
     <ClInclude Include="graphics\rendering\PrimitiveTests.h" />
     <ClInclude Include="graphics\rendering\RenderNothingTests.h" />
     <ClInclude Include="graphics\rendering\RenderPropertyTests.h" />
+    <ClInclude Include="graphics\rendering\RenderSurfaceCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\RenderTargetBitmapTests.h" />
     <ClInclude Include="graphics\rendering\RenderWalkTests.h" />
     <ClInclude Include="graphics\rendering\RichTextBlockTests.h" />
@@ -188,6 +197,8 @@
     <ClInclude Include="input\Pointer\ReplayPointerUpdateTests.h" />
     <!--<ClInclude Include="printing\PrintingIntegrationTestSuite.h" />-->
     <ClInclude Include="printing\PrintDocumentLifetimeTests.h" />
+    <ClInclude Include="printing\PrintPreviewRenderCoverageIntegrationTests.h" />
+    <ClInclude Include="printing\PrintPreviewTestHarness.h" />
     <ClInclude Include="shell\BlockingAppFocusTests.h" />
     <ClInclude Include="shell\LockScreenTests.h" />
     <ClInclude Include="shell\StartMenuTests.h" />
@@ -213,6 +224,7 @@
     <ClInclude Include="text\TextFontFallBack.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="graphics\animation\AnimationTimingCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\animation\DoubleAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\ThemeAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\ThemeTransitionTests.cpp" />
@@ -226,6 +238,7 @@
     <ClCompile Include="graphics\animation\AnimationTestHelper.cpp" />
     <ClCompile Include="graphics\CompositorTree\CompositorTreeDeviceLostTests.cpp" />
     <ClCompile Include="graphics\DCompInterop\PointerPositionPropertySetTests.cpp" />
+    <ClCompile Include="graphics\DCompInterop\XamlCompositionInteropCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\DCompInterop\XamlDCompInteropTests.cpp" />
     <ClCompile Include="graphics\DCompInterop\XamlWinRTCompInteropTests.cpp" />
     <ClCompile Include="graphics\DCompInterop\XamlWinRTCompInteropUnrestrictedTests.cpp" />
@@ -236,11 +249,13 @@
     <ClCompile Include="graphics\DCompInterop\VisualElementTests.cpp" />
     <ClCompile Include="graphics\DCompInterop\SystemBackdropTests.cpp" />
     <ClCompile Include="graphics\image\AnimatedImageTests.cpp" />
+    <ClCompile Include="graphics\image\ImageDecodeCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\image\ImageLifetimeTests.cpp" />
     <ClCompile Include="graphics\image\ImageTestEngine.cpp" />
     <ClCompile Include="graphics\image\ImageTests.cpp" />
     <ClCompile Include="graphics\image\BitmapSourceTests.cpp" />
     <ClCompile Include="graphics\image\AppRegressionTests.cpp" />
+    <ClCompile Include="graphics\image\LargeImageDownloadCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\image\SoftwareBitmapSourceTests.cpp" />
     <ClCompile Include="graphics\image\CulledFromRenderWalk.cpp" />
     <ClCompile Include="graphics\image\CustomWicBitmap.cpp" />
@@ -251,6 +266,8 @@
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementTests.cpp" />
     <ClCompile Include="graphics\motion\MotionTests.cpp" />
+    <ClCompile Include="graphics\rendering\GeometryCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\GradientBrushCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\PrimitiveTests.cpp" />
     <ClCompile Include="graphics\rendering\CompNodeTests.cpp" />
     <ClCompile Include="graphics\rendering\BorderTests.cpp" />
@@ -259,6 +276,7 @@
     <ClCompile Include="graphics\rendering\ColorTextTests.cpp" />
     <ClCompile Include="graphics\rendering\DownloadableTextTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderPropertyTests.cpp" />
+    <ClCompile Include="graphics\rendering\RenderSurfaceCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderTargetBitmapTests.cpp" />
     <ClCompile Include="graphics\rendering\TextBoxTests.cpp" />
     <ClCompile Include="graphics\rendering\TextBlockClippingTests.cpp" />
@@ -341,6 +359,7 @@
     <ClCompile Include="input\Pointer\PointerRegressionTests.cpp" />
     <!--<ClCompile Include="printing\PrintingIntegrationTestSuite.cpp" />-->
     <ClCompile Include="printing\PrintDocumentLifetimeTests.cpp" />
+    <ClCompile Include="printing\PrintPreviewRenderCoverageIntegrationTests.cpp" />
     <ClCompile Include="shell\BlockingAppFocusTests.cpp" />
     <ClCompile Include="shell\LockScreenTests.cpp" />
     <ClCompile Include="shell\StartMenuTests.cpp" />

@@ -153,6 +153,7 @@
     <ClInclude Include="customTypes\XDeferCustomPageResourcesDT.xaml.h">
       <DependentUpon>customTypes\XDeferCustomPageResourcesDT.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
@@ -236,6 +237,7 @@
     <ClCompile Include="customTypes\XDeferCustomPageEvents.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageNested.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
+    <ClCompile Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
     <ClCompile Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.cpp" />
