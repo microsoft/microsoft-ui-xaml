@@ -528,6 +528,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SetTitleBarDragRegionFollowsMovedTitleBar)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the caption drag region follows a fixed-size SetTitleBar element that moves (but does not resize) when the window is maximized and restored.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     };
 
 } } } } } }
