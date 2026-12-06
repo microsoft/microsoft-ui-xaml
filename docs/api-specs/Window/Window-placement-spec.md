@@ -503,8 +503,8 @@ namespace Microsoft.UI.Xaml
 
 ### Possible additions
 
-For possible additions to these APIs, see the
-[window placement proposal](../../design-notes/large-window-placement-proposal.md).
+For possible additions to these APIs, see
+[Window placement: future ideas](../../design-notes/window-placement-future-ideas.md).
 
 ### Relationship to existing experimental APIs
 

@@ -1,15 +1,11 @@
-Window placement persistence (large proposal)
+Window placement: future ideas
 ---
 
-> **Note:** This document is the full window placement proposal. We are keeping it as a
-> possible future direction. It is not the API that ships first.
->
-> WinUI ships a smaller MVP first. See the
-> [Window placement MVP API spec](../api-specs/Window/Window-placement-spec.md).
-> The MVP uses the same names as this proposal, so the rest of this design can be added
-> later without breaking MVP apps.
+> **Note:** This doc is a possible future direction. It is not ready for detailed review.
+> For the API in review, see the
+> [Window placement API spec](../api-specs/Window/Window-placement-spec.md).
 
-- [Window placement persistence (large proposal)](#window-placement-persistence-large-proposal)
+- [Window placement: future ideas](#window-placement-future-ideas)
 - [1. Background](#1-background)
   - [1.1. Guiding principles](#11-guiding-principles)
 - [2. Conceptual pages](#2-conceptual-pages)
