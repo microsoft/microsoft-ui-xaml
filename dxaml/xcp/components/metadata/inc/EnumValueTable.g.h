@@ -1188,6 +1188,14 @@ extern __declspec(selectany) const XTABLE satPlacementMode[] =
     { XSTRING_PTR_STORAGE(L"Top"), 10 },
 };
 
+extern __declspec(selectany) const XTABLE satPlacementReason[] =
+{
+    { XSTRING_PTR_STORAGE(L"Normal"), 0 },
+    { XSTRING_PTR_STORAGE(L"AppLaunch"), 1 },
+    { XSTRING_PTR_STORAGE(L"AppRestart"), 2 },
+    { XSTRING_PTR_STORAGE(L"NoReasonAdjustment"), 3 },
+};
+
 extern __declspec(selectany) const XTABLE satPointerDeviceType[] =
 {
     { XSTRING_PTR_STORAGE(L"Touch"), 0 },

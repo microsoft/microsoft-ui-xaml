@@ -50,6 +50,7 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<WCHAR>;
         interface Windows.Foundation.IReference<Windows.Globalization.DayOfWeek>;
         interface Windows.Foundation.IReference<Microsoft.UI.Input.PointerDeviceType>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Windowing.PlacementReason>;
         interface Windows.Foundation.IReference<Windows.Foundation.Collections.CollectionChange>;
         interface Windows.Foundation.IReference<Windows.Foundation.Numerics.Matrix3x2>;
         interface Windows.Foundation.IReference<Windows.System.VirtualKey>;

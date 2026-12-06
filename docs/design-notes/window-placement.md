@@ -1,5 +1,74 @@
 # Automatic window placement (Window.PlacementId)
 
+This document retains the phase-1 design and storage format. For the current cross-layer
+prototype, including best-effort cascading, use
+[the phase-2 scenarios](window-placement-appwindow-alignment-scenarios.md#cascade).
+WinUI now discovers live sources; AppWindow's `TryCreateCascadedFrom(WindowId)` owns
+cascade geometry. Phase-1 statements below about absent cascading describe that earlier phase.
+The current scenarios also record A22-A24: optional VirtualDesktopId capture/storage,
+best-effort movement for AppRestart/NoReasonAdjustment, non-activating presentation only
+for Activate(AppRestart), and mutable query-free parameterless construction replacing
+Create(normalRect). The matched implementation and focused native/packaged checks pass;
+see the [fresh evidence and coverage limits](../../../WinAppSDK/Src/Components/LiftedIXP/docs/window-placement/window-placement-phase2.md#fresh-a22-a24-implementation-and-validation).
+Phase-1 text and earlier passing runs do not establish these extensions.
+A25 replaces Details.PresenterKind with Boolean IsFullScreen and selects capture/save of
+the underlying Overlapped placement while CompactOverlay is active, not the overlay's
+rectangle or mode. Restoring CompactOverlay itself would need its own rectangle and
+remains deferred. A25 implementation and fresh validation are pending; the phase-1
+save exclusions below and A22-A24 evidence do not describe that selected change.
+A26 selects static Window.TryGetCascadedPlacementDetails(placementId), returning detached
+cascaded details through WinUI's shared live-source query, independently of a destination
+Window. It requires initialized WinUI UI-thread context, has no destination exclusion,
+and does not load saved placement, apply or show anything. Implementation and fresh
+validation are pending; the historical phase-1 API list below does not include it.
+A27 renames the proposed SaveOnClose mode to SaveOnly with value 1 and behavior unchanged.
+The code rename is pending; historical names below describe earlier revisions.
+A28 renames proposed Manual to None with value 2 unchanged. It means no automatic
+load/cascade/save, not that the app must manage placement. Explicit helpers and source
+advertisement remain available. Code still uses Manual; the rename is pending.
+A29 removes proposed AllowShowMinimized. PlacementReason determines minimization without
+a separate permission check; Behavior still restricts underlying maximized/snapped intent.
+The default raw mask becomes 0x0d, retaining reserved legacy 0x8; removed 0x10 stays reserved.
+Private legacy handling and persisted encodings are unchanged. Implementation and fresh
+validation are pending; historical prototype results below do not validate A29.
+A30 preserves IsFullScreen in WinUI explicit save, eligible save on close and static load.
+AllowShowFullScreen remains off by default and controls restoration, not capture or storage.
+Apps can enable it before Activate to honor saved intent without custom storage or snapshot
+edits. Cascade-first discovery and windowed cascade results remain unchanged; older records
+without intent load false. Implementation and fresh storage compatibility validation are
+pending; historical phase-1 exclusions and prototype tests below do not validate A30.
+
+## Paired prototype builds
+
+Build the native SDK first and regenerate the WinUI model sources before building WinUI.
+In the initialized WinUI build environment, supply both metadata inputs and the managed
+projection from that same SDK build:
+
+```powershell
+$published = 'D:\proto\WinAppSDK\Src\Components\LiftedIXP\bin\x64\Release\Published'
+msbuild dxaml\xcp\dxaml\dllsrv\winrt\native\Microsoft.ui.xaml.vcxproj /p:WinUIVersion=3.0.0-dev `
+    "/p:LiftedIXPWinmdPath=$published\Metadata\Experimental\uap10.0.17763" `
+    "/p:LiftedIXPPlacementDetailsWinmdPath=$published\Metadata\Private\Microsoft.UI.winmd" `
+    "/p:IxpProjectionPath=$published\CSharp\Experimental\net6.0-windows10.0.17763.0"
+```
+
+The second input generates only the private placement-reconstruction ABI header.
+It is not merged into public Xaml metadata and does not replace the approved private dependency.
+The build rejects a missing input. Canonical SDK transport of this support header remains a
+prerequisite for builds that do not use the explicit local SDK input; do not add the entire
+Private WinMD to the public SDK payload for this prototype.
+Pass the same three SDK inputs when building controls tests. Use `IxpProjectionPath` when
+building the sample, and stage the matched native SDK DLLs before deployment.
+Before `pack.component.cmd`, also build `src\projection\Microsoft.WinUI.csproj` with the
+three SDK inputs. The native core and controls builds alone do not refresh the public
+managed projection used by the sample.
+
+The current Details API uses `new AppWindowPlacementDetails()`, not `Create(normalRect)`.
+Construction is query-free and leaves incomplete literal data. App-owned reconstruction
+must assign all eight properties, including `VirtualDesktopId`; Apply validates complete
+geometry and metadata. The version-1 GUID slot now stores the optional desktop ID, with
+zero representing null. See the phase-2 scenarios for reason and presentation policy.
+
 Automatic window placement (also called "persistence") is WinUI feature that lets the app author
 easily configure the WinUI window so that it opens where the user left it.
 
