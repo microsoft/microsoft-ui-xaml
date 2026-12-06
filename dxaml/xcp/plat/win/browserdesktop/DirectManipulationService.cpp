@@ -1915,7 +1915,17 @@ CDirectManipulationService::BringIntoViewport(
     IFC(GetDMViewportFromHandle(pViewport, &pDMViewport));
     ASSERT(pDMViewport);
 
-    IFC(pDMViewport->ZoomToRect(bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height, fAnimate));
+    hr = pDMViewport->ZoomToRect(bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height, fAnimate);
+    if (hr == HRESULT_FROM_WIN32(ERROR_INVALID_STATE))
+    {
+        // DManip returns ERROR_INVALID_STATE when it cannot move the content: the viewport was abandoned or is not
+        // enabled, or the current view or target rect has no valid size. Only the last one is not visible through GetStatus.
+        IFC_NOTRACE(hr);
+    }
+    else
+    {
+        IFC(hr);
+    }
 
 #ifdef DM_DEBUG
     if (DMS_TraceDbg())
