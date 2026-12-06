@@ -315,7 +315,7 @@
   <data name="PrivateCommit" xml:space="preserve"><value>Private commit (long dash)</value></data>
   <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="Waiting" xml:space="preserve"><value>Waiting for an authenticated TAP hello and process samples.</value></data>
-  <data name="MetricLimitations.Text" xml:space="preserve"><value>CPU uses processor-time utilization, not frequency-adjusted utility. GPU uses the busiest process GPU Engine counter, not the sum of parallel engines. Values can differ from Task Manager's refresh/aggregation. Missing and warm-up readings break graph lines. XAML ETW events, and those of the marker configuration's providers, are saved to a session file while connected or while a recorded trace is read; the Launch, Frames and Objects tabs show them.</value></data>
+  <data name="MetricLimitations.Text" xml:space="preserve"><value>CPU uses processor-time utilization, not frequency-adjusted utility. GPU uses the busiest process GPU Engine counter, not the sum of parallel engines. Values can differ from Task Manager's refresh/aggregation. Missing and warm-up readings break graph lines. Live process readings are saved with their recording, subject to its size limit. Saved charts navigate retained two-minute windows without decimation. Imported ETL traces and older recordings do not contain these readings. The Launch, Frames and Objects tabs show recorded events.</value></data>
   <data name="TraceMetricsNote.Text" xml:space="preserve"><value>A recorded trace has no running process, so there are no live metrics or tree snapshots for it. The Launch, Frames and Objects tabs show its events.</value></data>
   <data name="TargetSearch.PlaceholderText" xml:space="preserve"><value>Search name, AUMID, or PID</value></data>
   <data name="TargetSearch.AutomationProperties.Name" xml:space="preserve"><value>Search name, AUMID, or PID</value></data>
@@ -332,7 +332,20 @@
   <data name="TargetSummaryPrivateFormat" xml:space="preserve"><value>Target: {0} {1} | private WinUI from {2}</value></data>
   <data name="TraceSummaryFormat" xml:space="preserve"><value>Trace: {0}</value></data>
   <data name="TraceSummaryProcessFormat" xml:space="preserve"><value>Trace: {0} | PID {1}</value></data>
-  <data name="LiveMetricsTab.Header" xml:space="preserve"><value>Live metrics</value></data>
+  <data name="LiveMetricsTab.Header" xml:space="preserve"><value>Process metrics</value></data>
+  <data name="PreviousMetrics.Content" xml:space="preserve"><value>Earlier</value></data>
+  <data name="PreviousMetrics.AutomationProperties.Name" xml:space="preserve"><value>Earlier retained process metric window</value></data>
+  <data name="NextMetrics.Content" xml:space="preserve"><value>Later</value></data>
+  <data name="NextMetrics.AutomationProperties.Name" xml:space="preserve"><value>Later retained process metric window</value></data>
+  <data name="LatestMetrics.Content" xml:space="preserve"><value>Latest</value></data>
+  <data name="LatestMetrics.AutomationProperties.Name" xml:space="preserve"><value>Latest retained process metric window</value></data>
+  <data name="MetricReadError.Title" xml:space="preserve"><value>Could not read saved process metrics</value></data>
+  <data name="MetricHistoryStatus.AutomationProperties.Name" xml:space="preserve"><value>Saved process metric coverage and window</value></data>
+  <data name="MetricsLoading" xml:space="preserve"><value>Loading saved process metrics...</value></data>
+  <data name="MetricsNotRecorded" xml:space="preserve"><value>Process metrics were not recorded in this session. Older recordings and imported ETL traces do not contain live process readings.</value></data>
+  <data name="MetricsNoRetainedSamples" xml:space="preserve"><value>No process metric readings remain within this recording's size limit.</value></data>
+  <data name="MetricsRecordedFormat" xml:space="preserve"><value>{0:N2} - {1:N2} s since first acquisition | {2:N0} readings in this window | {3:N0} acquisitions recorded</value></data>
+  <data name="MetricsRetainedFormat" xml:space="preserve"><value>{0:N2} - {1:N2} s since first acquisition | {2:N0} readings in this window | {3:N0} acquisitions recorded | Older readings were trimmed; retained metrics start at {4:N2} s.</value></data>
   <data name="FramesTab.Header" xml:space="preserve"><value>Frames</value></data>
   <data name="DllsTab.Header" xml:space="preserve"><value>Dlls</value></data>
   <data name="DllsLoadTime.Text" xml:space="preserve"><value>Load time (ms)</value></data>

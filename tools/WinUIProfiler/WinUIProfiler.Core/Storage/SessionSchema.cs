@@ -40,6 +40,23 @@ internal static class SessionSchema
             LauncherName TEXT,         -- its executable name without .exe, when known
             CpuDatabaseVersion INTEGER, -- null without CPU data; otherwise the required .sqlite.cpu companion version
             HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE ProcessMetricInfo (
+            Id INTEGER PRIMARY KEY CHECK (Id = 1),
+            ProcessId INTEGER NOT NULL,
+            CreationTimeFileTime INTEGER,
+            InstanceId TEXT NOT NULL,
+            QpcFrequency INTEGER NOT NULL,
+            FirstQpc INTEGER NOT NULL, -- first acquisition, even after retention deletes it
+            TotalSamples INTEGER NOT NULL,
+            Trimmed INTEGER NOT NULL DEFAULT 0,
+            PercentUnit TEXT NOT NULL CHECK (PercentUnit = 'Percent'),
+            MemoryUnit TEXT NOT NULL CHECK (MemoryUnit = 'MiB'));
+        CREATE TABLE ProcessMetricReadings (
+            SampleId INTEGER PRIMARY KEY,
+            Qpc INTEGER NOT NULL,
+            Payload TEXT NOT NULL);    -- JSON array of all five MetricValues, with source and missing reason.
+                                       -- CPU/GPU use Percent; working sets and private commit use MiB.
+        CREATE INDEX ProcessMetricsByTime ON ProcessMetricReadings (Qpc);
         CREATE TABLE EventTypes (
             TypeId INTEGER PRIMARY KEY,
             Provider TEXT NOT NULL,    -- a XamlProvider name, such as Xaml, XamlDiagnostics or DxgKrnl; Marker for a marker provider

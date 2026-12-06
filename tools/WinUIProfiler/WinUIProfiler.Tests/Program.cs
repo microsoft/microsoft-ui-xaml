@@ -15,9 +15,16 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--metric-tests"])
+{
+    await MetricHistoryTests.RunAsync();
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
+    await MetricHistoryTests.RunAsync();
     return;
 }
 
