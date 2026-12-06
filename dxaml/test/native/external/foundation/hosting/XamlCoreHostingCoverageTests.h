@@ -45,7 +45,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(OffThreadActivationAndPropertyAccessReportWrongThread)
-        TEST_METHOD_PROPERTY(L"Description", L"Validates that activating Xaml types and reading or writing a dependency property from a thread without a Xaml core fail with RPC_E_WRONG_THREAD and leave the element unchanged, also while core shutdown is enabled (a thread without a core is not an idle core), while the same calls succeed on the UI thread.")
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that, while core shutdown is enabled (a thread without a core is not an idle core), activating Xaml types and reading or writing a dependency property from a thread without a Xaml core fail with RPC_E_WRONG_THREAD and leave the element unchanged, while the same calls succeed on the UI thread.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(AutomationPeerRawProviderQueryBeforeUiaClient)
