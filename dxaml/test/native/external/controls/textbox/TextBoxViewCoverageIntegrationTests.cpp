@@ -661,6 +661,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto restored = readCaret(L"Original layout");
         VERIFY_ARE_EQUAL(ltr.width, restored.width);
         VERIFY_ARE_EQUAL(ltr.height, restored.height);
+
+        LOG_OUTPUT(L"At a fractional rasterization scale the RTL caret still carries its direction indicator.");
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 400), 1.25f);
+        TestServices::WindowHelper->WaitForIdle();
+        auto ltrScaled = readCaret(L"Original layout at scale 1.25");
+        VERIFY_IS_GREATER_THAN(ltrScaled.width, 0.0);
+        RunOnUIThread([&]() { ::ActivateKeyboardLayout(loadedLayout, 0); });
+        notifyLanguage(loadedLayout, L"$d$_right#$u$_right");
+        auto rtlScaled = readCaret(L"Hebrew layout at scale 1.25");
+        VERIFY_IS_TRUE(rtlScaled.hasData);
+        VERIFY_IS_GREATER_THAN(rtlScaled.width, ltrScaled.width);
+        VERIFY_ARE_EQUAL(ltrScaled.height, rtlScaled.height);
+        RunOnUIThread([&]() { ::ActivateKeyboardLayout(originalLayout, 0); });
+        notifyLanguage(originalLayout, L"$d$_left#$u$_left");
     }
     void TextBoxViewCoverageIntegrationTests::VerifyRuntimeInheritedFormattingUpdatesRichEditDefaults()
     {

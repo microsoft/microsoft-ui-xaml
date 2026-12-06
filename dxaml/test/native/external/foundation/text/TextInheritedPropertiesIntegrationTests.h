@@ -26,6 +26,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Changing inherited text properties on an ancestor updates RichTextBlock, TextBlock and Control descendants (also inside an InlineUIContainer), while a locally set value keeps precedence.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyInheritedChangesRaiseChildPropertyChangedCallbacks)
+            TEST_METHOD_PROPERTY(L"Description", L"A runtime change of an inherited text property on an ancestor raises, exactly once, the property-changed callbacks that descendants registered for their own corresponding property (TextBlock, RichTextBlock, Control, IconElement, and elements inside an InlineUIContainer), but not on a descendant with a local value.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyTextOptionsDefaultsAndClearValue)
             TEST_METHOD_PROPERTY(L"Description", L"TextOptions attached properties set in markup read back locally and report their defaults through metadata; a cleared TextHintingMode returns to its default.")
         END_TEST_METHOD()

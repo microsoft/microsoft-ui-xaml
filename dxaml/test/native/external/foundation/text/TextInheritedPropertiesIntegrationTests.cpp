@@ -296,6 +296,201 @@ void TextInheritedPropertiesIntegrationTests::VerifyInheritedTextPropertiesPropa
     RunOnUIThread([&]() { root = nullptr; });
 }
 
+void TextInheritedPropertiesIntegrationTests::VerifyInheritedChangesRaiseChildPropertyChangedCallbacks()
+{
+    TestCleanupWrapper cleanup;
+
+    FrameworkElement^ root = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = LoadContent(L"<UserControl x:Name='host'",
+            L"<StackPanel>"
+            L"  <TextBlock x:Name='tb' Text='t'/>"
+            L"  <RichTextBlock x:Name='rtb'><Paragraph>r</Paragraph></RichTextBlock>"
+            L"  <UserControl x:Name='control'><Border Width='10' Height='10'/></UserControl>"
+            L"  <SymbolIcon x:Name='icon' Symbol='Accept'/>"
+            L"  <TextBlock x:Name='local' Text='l' FontFamily='Arial' FontSize='12' FontWeight='Light' Foreground='Green'/>"
+            L"  <RichTextBlock x:Name='outer'><Paragraph>p<InlineUIContainer>"
+            L"    <StackPanel><TextBlock x:Name='innerTb' Text='i'/><RichTextBlock x:Name='innerRtb'><Paragraph>j</Paragraph></RichTextBlock></StackPanel>"
+            L"  </InlineUIContainer></Paragraph></RichTextBlock>"
+            L"</StackPanel>",
+            L"</UserControl>");
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        auto host = Find<UserControl^>(root, L"host");
+        auto tb = Find<TextBlock^>(root, L"tb");
+        auto rtb = Find<RichTextBlock^>(root, L"rtb");
+        auto control = Find<UserControl^>(root, L"control");
+        auto icon = Find<SymbolIcon^>(root, L"icon");
+        auto local = Find<TextBlock^>(root, L"local");
+        auto outer = Find<RichTextBlock^>(root, L"outer");
+        auto innerTb = Find<TextBlock^>(root, L"innerTb");
+        auto innerRtb = Find<RichTextBlock^>(root, L"innerRtb");
+        if (!host || !tb || !rtb || !control || !icon || !local || !outer || !innerTb || !innerRtb)
+        {
+            return;
+        }
+
+        struct Registration
+        {
+            DependencyObject^ target;
+            DependencyProperty^ property;
+            long long token;
+        };
+        std::vector<Registration> registrations;
+        auto unregister = wil::scope_exit([&]()
+        {
+            for (auto& registration : registrations)
+            {
+                try
+                {
+                    registration.target->UnregisterPropertyChangedCallback(registration.property, registration.token);
+                }
+                catch (Platform::Exception^)
+                {
+                }
+            }
+        });
+
+        struct Watch
+        {
+            const wchar_t* name;
+            std::shared_ptr<int> count;
+            bool expectCallback;
+        };
+        auto watch = [&](const wchar_t* name, DependencyObject^ target, DependencyProperty^ property, bool expectCallback)
+        {
+            auto count = std::make_shared<int>(0);
+            auto token = target->RegisterPropertyChangedCallback(property,
+                ref new DependencyPropertyChangedCallback([count](DependencyObject^, DependencyProperty^) { ++(*count); }));
+            registrations.push_back(Registration{ target, property, token });
+            return Watch{ name, count, expectCallback };
+        };
+        auto verifyCallbacks = [](const wchar_t* step, const std::vector<Watch>& watches)
+        {
+            for (const auto& w : watches)
+            {
+                LOG_OUTPUT(L"%s: %s callbacks=%d (expected %d)", step, w.name, *w.count, w.expectCallback ? 1 : 0);
+                VERIFY_ARE_EQUAL(w.expectCallback ? 1 : 0, *w.count, w.name);
+            }
+        };
+
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FontFamily", tb, TextBlock::FontFamilyProperty, true),
+                watch(L"RichTextBlock.FontFamily", rtb, RichTextBlock::FontFamilyProperty, true),
+                watch(L"Control.FontFamily", control, Control::FontFamilyProperty, true),
+                watch(L"local TextBlock.FontFamily", local, TextBlock::FontFamilyProperty, false),
+            };
+            host->FontFamily = ref new Media::FontFamily(L"Courier New");
+            verifyCallbacks(L"FontFamily", watches);
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Courier New", tb->FontFamily->Source) == 0);
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Arial", local->FontFamily->Source) == 0);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FontSize", tb, TextBlock::FontSizeProperty, true),
+                watch(L"RichTextBlock.FontSize", rtb, RichTextBlock::FontSizeProperty, true),
+                watch(L"Control.FontSize", control, Control::FontSizeProperty, true),
+                watch(L"local TextBlock.FontSize", local, TextBlock::FontSizeProperty, false),
+            };
+            host->FontSize = 31;
+            verifyCallbacks(L"FontSize", watches);
+            VERIFY_ARE_EQUAL(31.0, tb->FontSize);
+            VERIFY_ARE_EQUAL(12.0, local->FontSize);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FontWeight", tb, TextBlock::FontWeightProperty, true),
+                watch(L"RichTextBlock.FontWeight", rtb, RichTextBlock::FontWeightProperty, true),
+                watch(L"Control.FontWeight", control, Control::FontWeightProperty, true),
+                watch(L"local TextBlock.FontWeight", local, TextBlock::FontWeightProperty, false),
+            };
+            ::Windows::UI::Text::FontWeight bold;
+            bold.Weight = 700;
+            host->FontWeight = bold;
+            verifyCallbacks(L"FontWeight", watches);
+            VERIFY_ARE_EQUAL(700, tb->FontWeight.Weight);
+            VERIFY_ARE_EQUAL(300, local->FontWeight.Weight);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FontStretch", tb, TextBlock::FontStretchProperty, true),
+                watch(L"RichTextBlock.FontStretch", rtb, RichTextBlock::FontStretchProperty, true),
+                watch(L"Control.FontStretch", control, Control::FontStretchProperty, true),
+            };
+            host->FontStretch = ::Windows::UI::Text::FontStretch::Condensed;
+            verifyCallbacks(L"FontStretch", watches);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FontStyle", tb, TextBlock::FontStyleProperty, true),
+                watch(L"RichTextBlock.FontStyle", rtb, RichTextBlock::FontStyleProperty, true),
+                watch(L"Control.FontStyle", control, Control::FontStyleProperty, true),
+            };
+            host->FontStyle = ::Windows::UI::Text::FontStyle::Italic;
+            verifyCallbacks(L"FontStyle", watches);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.CharacterSpacing", tb, TextBlock::CharacterSpacingProperty, true),
+                watch(L"RichTextBlock.CharacterSpacing", rtb, RichTextBlock::CharacterSpacingProperty, true),
+                watch(L"Control.CharacterSpacing", control, Control::CharacterSpacingProperty, true),
+            };
+            host->CharacterSpacing = 90;
+            verifyCallbacks(L"CharacterSpacing", watches);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.Foreground", tb, TextBlock::ForegroundProperty, true),
+                watch(L"RichTextBlock.Foreground", rtb, RichTextBlock::ForegroundProperty, true),
+                watch(L"Control.Foreground", control, Control::ForegroundProperty, true),
+                watch(L"IconElement.Foreground", icon, IconElement::ForegroundProperty, true),
+                watch(L"local TextBlock.Foreground", local, TextBlock::ForegroundProperty, false),
+            };
+            auto brush = ref new Media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            host->Foreground = brush;
+            verifyCallbacks(L"Foreground", watches);
+            VERIFY_IS_TRUE(tb->Foreground == brush);
+            VERIFY_IS_TRUE(icon->Foreground == brush);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.Language", tb, FrameworkElement::LanguageProperty, true),
+                watch(L"Control.Language", control, FrameworkElement::LanguageProperty, true),
+            };
+            host->Language = L"fr-FR";
+            verifyCallbacks(L"Language", watches);
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"fr-FR", tb->Language) == 0);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"TextBlock.FlowDirection", tb, FrameworkElement::FlowDirectionProperty, true),
+                watch(L"Control.FlowDirection", control, FrameworkElement::FlowDirectionProperty, true),
+            };
+            host->FlowDirection = FlowDirection::RightToLeft;
+            verifyCallbacks(L"FlowDirection", watches);
+            VERIFY_ARE_EQUAL(FlowDirection::RightToLeft, tb->FlowDirection);
+        }
+        {
+            std::vector<Watch> watches = {
+                watch(L"InlineUIContainer TextBlock.TextDecorations", innerTb, TextBlock::TextDecorationsProperty, true),
+                watch(L"InlineUIContainer RichTextBlock.TextDecorations", innerRtb, RichTextBlock::TextDecorationsProperty, true),
+                watch(L"sibling TextBlock.TextDecorations", tb, TextBlock::TextDecorationsProperty, false),
+            };
+            outer->TextDecorations = ::Windows::UI::Text::TextDecorations::Underline;
+            verifyCallbacks(L"TextDecorations", watches);
+            VERIFY_ARE_EQUAL(::Windows::UI::Text::TextDecorations::Underline, innerTb->TextDecorations);
+        }
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]() { root = nullptr; });
+}
+
 void TextInheritedPropertiesIntegrationTests::VerifyTextOptionsDefaultsAndClearValue()
 {
     TestCleanupWrapper cleanup;

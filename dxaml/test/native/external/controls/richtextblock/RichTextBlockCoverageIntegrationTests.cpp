@@ -442,6 +442,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RichTextBlockCoverageIntegrationTests::VerifyStyleSetterLineHeightAndMaxLinesApply()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichTextBlock^ styled = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <StackPanel.Resources>"
+                L"    <Style x:Key='lines' TargetType='RichTextBlock'>"
+                L"      <Setter Property='LineStackingStrategy' Value='BlockLineHeight'/>"
+                L"      <Setter Property='LineHeight' Value='30'/>"
+                L"      <Setter Property='MaxLines' Value='2'/>"
+                L"    </Style>"
+                L"  </StackPanel.Resources>"
+                L"  <RichTextBlock x:Name='styled' Style='{StaticResource lines}' Width='300' FontSize='14'>"
+                L"    <Paragraph>One</Paragraph><Paragraph>Two</Paragraph><Paragraph>Three</Paragraph><Paragraph>Four</Paragraph>"
+                L"  </RichTextBlock>"
+                L"</StackPanel>"));
+            styled = safe_cast<xaml_controls::RichTextBlock^>(root->FindName(L"styled"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Style setters supply LineHeight and MaxLines: two 30 px lines of the four paragraphs are shown.");
+            VERIFY_ARE_EQUAL(30.0, styled->LineHeight);
+            VERIFY_ARE_EQUAL(2, styled->MaxLines);
+            VERIFY_ARE_EQUAL(xaml::DependencyProperty::UnsetValue, styled->ReadLocalValue(xaml_controls::RichTextBlock::LineHeightProperty));
+            LOG_OUTPUT(L"Height %f", styled->DesiredSize.Height);
+            VerifyAreClose(60, styled->DesiredSize.Height, L"Two lines of 30 px");
+
+            LOG_OUTPUT(L"A local value overrides the Style.");
+            styled->MaxLines = 3;
+            styled->LineHeight = 20;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Height %f", styled->DesiredSize.Height);
+            VerifyAreClose(60, styled->DesiredSize.Height, L"Three lines of 20 px");
+            styled = nullptr;
+        });
+    }
+
     void RichTextBlockCoverageIntegrationTests::VerifyParagraphMarginAndTextIndentChangesRemeasure()
     {
         TestCleanupWrapper cleanup;

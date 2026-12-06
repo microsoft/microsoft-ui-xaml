@@ -24,6 +24,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A null FontFamily, a negative LineHeight or MaxLines and a non-RichTextBlockOverflow OverflowContentTarget are rejected and leave the previous value; zero is accepted; HighContrastAdjustment round-trips; ContentStart, ContentEnd and the automation name work on RichTextBlocks whose blocks were never created.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyStyleSetterLineHeightAndMaxLinesApply)
+            TEST_METHOD_PROPERTY(L"Description", L"LineHeight and MaxLines supplied by Style setters are validated and applied (two 30 px lines are shown), and local values then override them.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyParagraphMarginAndTextIndentChangesRemeasure)
             TEST_METHOD_PROPERTY(L"Description", L"Changing a laid-out paragraph's Margin grows the RichTextBlock by the vertical margin and moves its text by the margin; changing TextIndent moves only the first line's text horizontally.")
         END_TEST_METHOD()
