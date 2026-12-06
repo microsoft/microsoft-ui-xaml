@@ -325,9 +325,6 @@ void TitleBar::UpdateIcon()
         templateSettings->IconElement(nullptr);
         GoToState(s_iconCollapsedVisualStateName, false);
     }
-
-    UpdateDragRegion();
-    UpdateIconRegion();
 }
 
 void TitleBar::OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args)
