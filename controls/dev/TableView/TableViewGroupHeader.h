@@ -117,7 +117,7 @@ private:
 
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
-    tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
+    tracker_ref<winrt::Border> m_interactionRoot{ this };
     tracker_ref<winrt::Border> m_contentHost{ this };
     tracker_ref<winrt::ContentPresenter> m_contentPresenter{ this };
     tracker_ref<winrt::Border> m_expanderGutter{ this };
@@ -139,11 +139,13 @@ private:
     tracker_ref<winrt::Binding> m_densityMinHeightBinding{ this };
     tracker_ref<winrt::Binding> m_densityFontSizeBinding{ this };
     tracker_ref<winrt::Binding> m_densityPaddingBinding{ this };
+    tracker_ref<winrt::Binding> m_densityFocusVisualMarginBinding{ this };
     tracker_ref<winrt::Style> m_densityStyle{ this };
     bool m_densityStyleInspected{ false };
     bool m_styleSetsMinHeight{ false };
     bool m_styleSetsPadding{ false };
     bool m_styleSetsFontSize{ false };
+    bool m_styleSetsFocusVisualMargin{ false };
 
     // Set to true by PrepareGroupHeaderElement the first time ToggleRequested is subscribed.
     // Guards against double-hooking when the same container is prepared many times after pool

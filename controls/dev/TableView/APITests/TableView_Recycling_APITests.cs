@@ -507,9 +507,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsGreaterThan(row.BorderThickness.Bottom, 0.0, $"Row {index} must draw its horizontal grid line ({context}).");
                 }
 
-                var cell = GetRowCell(row, 0);
-                Verify.IsGreaterThan(cell.BorderThickness.Right, 0.0, $"Row {index} must draw its vertical grid line ({context}).");
-                Verify.IsNotNull(cell.BorderBrush, $"Row {index}'s vertical grid line must have a brush ({context}).");
+                var line = GetVerticalGridLine(row, 0);
+                Verify.IsGreaterThan(line.BorderThickness.Right, 0.0, $"Row {index} must draw its vertical grid line ({context}).");
+                Verify.IsNotNull(line.BorderBrush, $"Row {index}'s vertical grid line must have a brush ({context}).");
             }
         }
     }

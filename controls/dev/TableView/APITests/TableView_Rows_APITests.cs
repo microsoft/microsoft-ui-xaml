@@ -1540,14 +1540,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     if (current.Vertical)
                     {
-                        Verify.IsGreaterThan(wrapper.BorderThickness.Right, 0.0,
+                        var line = GetVerticalGridLine(row, 0);
+                        Verify.IsGreaterThan(line.BorderThickness.Right, 0.0,
                             $"{current.Value} must draw the vertical cell separator.");
-                        Verify.IsNotNull(wrapper.BorderBrush,
+                        Verify.IsNotNull(line.BorderBrush,
                             $"{current.Value} must give the vertical separator a brush, or it draws nothing.");
                     }
                     else
                     {
-                        Verify.AreEqual(0.0, wrapper.BorderThickness.Right,
+                        Verify.AreEqual(0.0, GetVerticalGridLine(row, 0).BorderThickness.Right,
                             $"{current.Value} must draw no vertical cell separator.");
                     }
                 });
