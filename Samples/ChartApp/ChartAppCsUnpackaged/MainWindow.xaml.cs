@@ -596,14 +596,14 @@ namespace ChartsSample
         {
             if (!_ready || _syncing || _closing || AreaSeriesChoice.SelectedIndex < 0) return;
             Synchronize(SyncAreaOptions);
-            AreaStatusText.Text = $"Editing {SelectedAreaSeries().Title}.";
+            AnnounceStatus(AreaStatusText, $"Editing {SelectedAreaSeries().Title}.");
         }
 
         private void OnBarSeriesChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_ready || _syncing || _closing || BarSeriesChoice.SelectedIndex < 0) return;
             Synchronize(SyncBarOptions);
-            BarStatusText.Text = $"Editing {SelectedBarSeries().Title}.";
+            AnnounceStatus(BarStatusText, $"Editing {SelectedBarSeries().Title}.");
         }
 
         private void EditLine(Action edit, string message) =>
@@ -841,8 +841,12 @@ namespace ChartsSample
         {
             bool available = MarkupChart.Series.Contains(ProfitSeries);
             AxisControls.IsEnabled = available;
-            AxisSeriesWarning.Visibility = !available && AxisEditors.Visibility == Visibility.Visible
+            var visibility = !available && AxisEditors.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
+            bool becameVisible = visibility == Visibility.Visible && AxisSeriesWarning.Visibility != Visibility.Visible;
+            AxisSeriesWarning.Visibility = visibility;
+            if (becameVisible && _ready && !_closing)
+                RaiseLiveRegionChanged(AxisSeriesWarning);
         }
 
         private uint? SelectedOverrideIndex()
@@ -914,15 +918,15 @@ namespace ChartsSample
             if (!_ready || _syncing || _closing || PresentationSeriesComboBox.SelectedIndex < 0) return;
             Synchronize(SyncPresentationKnobs);
             if (SelectedOverrideIndex().HasValue)
-                PresentationKnobStatusText.Text = $"Editing {SelectedPresentationSeries().Title}.";
+                AnnounceStatus(PresentationKnobStatusText, $"Editing {SelectedPresentationSeries().Title}.");
         }
 
         private void OnOverrideIndexChanged(NumberBox sender, NumberBoxValueChangedEventArgs e)
         {
-            if (!_ready || _syncing) return;
+            if (!_ready || _syncing || _closing) return;
             Synchronize(SyncPresentationOverrideEditors);
             if (SelectedOverrideIndex() is uint index)
-                PresentationKnobStatusText.Text = $"Editing point {index} ({_months[(int)index]}).";
+                AnnounceStatus(PresentationKnobStatusText, $"Editing point {index} ({_months[(int)index]}).");
         }
 
         private void EditPresentation(Action edit, Action sync, string message) =>
@@ -969,7 +973,7 @@ namespace ChartsSample
             int shape = MarkerShapeComboBox.SelectedIndex;
             if (shape < 0 || shape > (int)MarkerShape.Plus)
             {
-                PresentationKnobStatusText.Text = "Choose a marker shape.";
+                AnnounceStatus(PresentationKnobStatusText, "Choose a marker shape.");
                 return;
             }
             EditPresentation(() => SelectedPresentationSeries().DataMarkerOverrides[index] =
@@ -1001,7 +1005,7 @@ namespace ChartsSample
 
         private void ApplyEdit(Action edit, Action sync, TextBlock status, string success,
             string invalid = "That value is not supported. The current setting has been restored.", Chart chart = null,
-            string announcement = null)
+            bool announceSuccess = true)
         {
             if (!_ready || _syncing || _closing) return;
             _lastEditSucceeded = false;
@@ -1010,7 +1014,10 @@ namespace ChartsSample
                 edit();
                 // Brush changes alone can leave the rendered plot at its previous appearance.
                 chart?.InvalidateArrange();
-                AnnounceStatus(status, success, announcement);
+                if (announceSuccess)
+                    AnnounceStatus(status, success);
+                else
+                    status.Text = success;
                 _lastEditSucceeded = true;
             }
             catch (ArgumentException)
@@ -1023,20 +1030,27 @@ namespace ChartsSample
             }
         }
 
-        // A live-region update is dropped when focus moves at the same time (leaving an edited field,
-        // or a button disabled by the edit), so raise a notification after focus has settled.
-        private void AnnounceStatus(TextBlock target, string message, string announcement = null)
+        // A live-region update can be dropped when focus moves at the same time (leaving an edited field,
+        // or a button disabled by the edit), so raise LiveRegionChanged after focus has settled.
+        private void AnnounceStatus(TextBlock target, string message)
         {
             target.Text = message;
-            announcement ??= message;
-            if (string.IsNullOrEmpty(announcement)) return;
+            if (string.IsNullOrEmpty(message)) return;
+            RaiseLiveRegionChanged(target);
+        }
+
+        private void RaiseLiveRegionChanged(TextBlock target)
+        {
+            if (_closing) return;
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                FrameworkElementAutomationPeer.CreatePeerForElement(target)?.RaiseNotificationEvent(
-                    AutomationNotificationKind.Other,
-                    AutomationNotificationProcessing.MostRecent,
-                    announcement,
-                    "ChartsSampleStatus");
+                if (_closing || target.Visibility != Visibility.Visible) return;
+                if (target.ActualHeight == 0) target.UpdateLayout();
+                if (_closing || target.Visibility != Visibility.Visible || target.ActualHeight == 0) return;
+                // FromElement is null until a UIA client has reached the element; create the peer then.
+                var peer = FrameworkElementAutomationPeer.FromElement(target) ??
+                    FrameworkElementAutomationPeer.CreatePeerForElement(target);
+                peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             });
         }
 
@@ -1127,7 +1141,9 @@ namespace ChartsSample
                 box.SelectedIndex = (int)axis.IntervalType;
                 warning.Text = DateIntervalNote(axis.IntervalType, daily);
                 warning.Visibility = warning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            }, status, "Date interval updated.", announcement: note.Length > 0 ? $"Date interval updated. {note}" : null);
+                // Announce only the warning live region when a note applies so it does not collide with status.
+                if (_lastEditSucceeded && warning.Text.Length > 0) RaiseLiveRegionChanged(warning);
+            }, status, "Date interval updated.", announceSuccess: note.Length == 0);
         }
 
         private static string DateIntervalNote(DateTimeIntervalType interval, bool daily) => interval switch
