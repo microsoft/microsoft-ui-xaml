@@ -88,6 +88,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"OneCore")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ReentrantMergedDictionaryTemplateSelector)
+                TEST_METHOD_PROPERTY(L"Description", L"Materializes a cross-dictionary selector cycle without retaining a recursive resource miss.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReentrantNestedMergedDictionarySelector)
+                TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector whose nested merged dictionary refers back to it, from two independent templates.")
+            END_TEST_METHOD()
+
         private:
             // Helper method which creates the primary resource dictionary,
             // containing the keys 'KeyAlpha', 'KeyBeta', and 'KeyGamma'
