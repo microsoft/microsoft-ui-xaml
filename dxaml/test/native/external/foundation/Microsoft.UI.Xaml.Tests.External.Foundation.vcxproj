@@ -199,6 +199,8 @@
     <ClInclude Include="shell\LockScreenTests.h" />
     <ClInclude Include="shell\StartMenuTests.h" />
     <ClInclude Include="stowed\StowedExceptionTests.h" />
+    <ClInclude Include="graphics\rendering\XamlRenderingBackgroundTaskCoverageIntegrationTests.h" />
+    <ClInclude Include="stowed\ErrorContextCoverageIntegrationTests.h" />
     <ClInclude Include="text\ContextMenuTests.h" />
     <ClInclude Include="text\FloatieContextMenuTests.h" />
     <ClInclude Include="text\HyperlinkInTextTests.h" />
@@ -207,6 +209,10 @@
     <ClInclude Include="text\PasswordBoxTests.h" />
     <ClInclude Include="text\RichEditBoxTOMTests.h" />
     <ClInclude Include="text\RtblHasContentOverflow.h" />
+    <ClInclude Include="text\TextInheritedPropertiesIntegrationTests.h" />
+    <ClInclude Include="text\TypographyCoverageIntegrationTests.h" />
+    <ClInclude Include="text\TextElementCoverageIntegrationTests.h" />
+    <ClInclude Include="text\CaretBrowsingDialogIntegrationTests.h" />
     <ClInclude Include="text\TextBidiTests.h" />
     <ClInclude Include="text\TextBoxGenericTests.h" />
     <ClInclude Include="text\TextBoxHeaderTests.h" />
@@ -359,6 +365,8 @@
     <ClCompile Include="shell\StartMenuTests.cpp" />
     <ClCompile Include="shell\ThemingTests.cpp" />
     <ClCompile Include="stowed\StowedExceptionTests.cpp" />
+    <ClCompile Include="graphics\rendering\XamlRenderingBackgroundTaskCoverageIntegrationTests.cpp" />
+    <ClCompile Include="stowed\ErrorContextCoverageIntegrationTests.cpp" />
     <ClCompile Include="text\ContextMenuTests.cpp" />
     <ClCompile Include="text\FloatieContextMenuTests.cpp" />
     <ClCompile Include="text\InputScopeTests.cpp" />
@@ -372,6 +380,10 @@
     <ClCompile Include="text\TextBoxHeaderTests.cpp" />
     <ClCompile Include="text\TextFontFallBack.cpp" />
     <ClCompile Include="text\RtblHasContentOverflow.cpp" />
+    <ClCompile Include="text\TextInheritedPropertiesIntegrationTests.cpp" />
+    <ClCompile Include="text\TypographyCoverageIntegrationTests.cpp" />
+    <ClCompile Include="text\TextElementCoverageIntegrationTests.cpp" />
+    <ClCompile Include="text\CaretBrowsingDialogIntegrationTests.cpp" />
     <ClCompile Include="text\TextBidiTests.cpp" />
     <ClCompile Include="text\TextboxSelectionTests.cpp" />
     <ClCompile Include="text\TextBoxKeyInput.cpp" />

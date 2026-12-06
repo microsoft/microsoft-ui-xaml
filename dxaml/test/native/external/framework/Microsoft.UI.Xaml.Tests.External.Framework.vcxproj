@@ -190,6 +190,7 @@
     <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlTextRouteParsingIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlBinaryWriterIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.h" />
     <ClInclude Include="peers\tests\PeerIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
@@ -282,6 +283,7 @@
     <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlTextRouteParsingIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlBinaryWriterIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.cpp" />
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
