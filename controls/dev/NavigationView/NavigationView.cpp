@@ -2245,6 +2245,7 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
         return;
     }
 
+    const auto generation = m_selectionChangeGeneration;
     winrt::UIElement prevIndicator = m_activeIndicator.get();
     winrt::UIElement nextIndicator = FindSelectionIndicator(nextItem);
 
@@ -2266,6 +2267,10 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
         {
             // If the last animation is still playing, force it to complete.
             OnAnimationComplete(nullptr, nullptr);
+            if (generation != m_selectionChangeGeneration)
+            {
+                return;
+            }
         }
     }
 
@@ -2348,15 +2353,22 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
                 {
                     strongThis->OnAnimationComplete(sender, args);
                 });
+
+            m_activeIndicator.set(nextIndicator);
         }
         else if (prevIndicator != nextIndicator)
         {
             // if all else fails, or if animations are turned off, attempt to correctly set the positions and opacities of the indicators.
+            // Update m_activeIndicator before mutating prevIndicator.Opacity so a reentrant selection change
+            // observes the cleared indicator and its own m_activeIndicator is not overwritten on unwind.
+            m_activeIndicator.set(nextIndicator);
             ResetElementAnimationProperties(prevIndicator, 0.0f, false /* forAnimation */);
+            if (generation != m_selectionChangeGeneration)
+            {
+                return;
+            }
             ResetElementAnimationProperties(nextIndicator, 1.0f, false /* forAnimation */);
         }
-
-        m_activeIndicator.set(nextIndicator);
     }
 }
 
@@ -2744,7 +2756,23 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
     }
     else
     {
-        // Otherwise, we'll wait until a container gets realized for this item and raise it then.
+        if (!nextItem)
+        {
+            // Clearing selection has no container to wait for; reset the active indicator immediately
+            // so a subsequent selection change cannot animate from a stale indicator.
+            m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
+            m_selectedItemLayoutUpdatedRevoker.revoke();
+            AnimateSelectionChanged(nullptr);
+            if (selectionOwnershipLost())
+            {
+                return;
+            }
+        }
+
+        // For an unrealized item, wait until a container gets realized and fall back at Low priority.
+        // Clearing selection has no container to realize, so dispatch SelectionChanged at Normal priority
+        // so it is not starved behind Normal-priority work while still avoiding synchronous re-entrancy
+        // during collection or items-source updates.
         m_isSelectionChangedPending = true;
         m_pendingSelectionChangedItem = nextItem;
         m_pendingSelectionChangedDirection = recommendedDirection;
@@ -2753,13 +2781,16 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         // in some scenarios the outer object gets an extra Release() in this process.
         auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
         DispatcherQueue().TryEnqueue(
-            winrt::DispatcherQueuePriority::Low,
-            winrt::DispatcherQueueHandler([weakThis]()
+            nextItem ? winrt::DispatcherQueuePriority::Low : winrt::DispatcherQueuePriority::Normal,
+            winrt::DispatcherQueueHandler([weakThis, generation]()
             {
-                if(auto strongThis = weakThis.get())
+                if (auto strongThis = weakThis.get())
                 {
                     NavigationView* rawThis = winrt::get_self<NavigationView>(strongThis);
-                    rawThis->CompletePendingSelectionChange();
+                    if (rawThis->m_selectionChangeGeneration == generation)
+                    {
+                        rawThis->CompletePendingSelectionChange();
+                    }
                 }
             }));
     }
