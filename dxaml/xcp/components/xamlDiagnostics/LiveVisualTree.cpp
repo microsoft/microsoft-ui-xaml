@@ -419,12 +419,29 @@ void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ IInspectable* root)
         // to get the XamlRoot object associated with the visual tree root, DesktopWindowXamlSource.
         // But here, the DesktopWindowXamlSource has already been disassociated from the visual tree,
         // so instead we'll retrieve the XamlRoot we previously associated with the DesktopWindowXamlSource.
+        // The root may not have a XamlRoot associated with it if it was never given to the callback. For example,
+        // a XamlIsland reports itself when it's created, before any callback is advised, and then
+        // AdviseVisualTreeChange enumerates the DesktopWindowXamlSource that owns it instead of the island.
+        // The callback never got an Add for a XamlRoot for this root in that case, so there is nothing to remove.
         wrl::ComPtr<IVisualTreeServiceCallback3> xamlRootCallback;
-        if (m_visualTreeCallback && SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)))
+        std::shared_ptr<RuntimeObject> xamlRootRuntimeObject;
+        if (m_visualTreeCallback &&
+            SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)) &&
+            rootElement->TryGetXamlRoot(xamlRootRuntimeObject))
         {
-            auto xamlRootRuntimeObject = rootElement->GetXamlRoot();
             xamlRootCallback->OnXamlRootChange(xamlRootRuntimeObject->GetHandle(), VisualMutationType::Remove);
             xamlRootRuntimeObject->Close();
+
+            // A XamlIsland and the DesktopWindowXamlSource that owns it can both be given to the callback with the
+            // same XamlRoot. Only send one Remove for that XamlRoot.
+            for (const auto& otherRoot : GetRuntimeObjectCache()->Roots(rootElement->GetAssociatedThreadId()))
+            {
+                std::shared_ptr<RuntimeObject> otherXamlRoot;
+                if (otherRoot->TryGetXamlRoot(otherXamlRoot) && otherXamlRoot == xamlRootRuntimeObject)
+                {
+                    otherRoot->SetXamlRoot(nullptr);
+                }
+            }
         }
     }
 }
