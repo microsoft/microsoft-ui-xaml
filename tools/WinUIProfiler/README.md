@@ -1512,6 +1512,53 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
 
+## Compare repeated runs
+
+`compare-runs before.json after.json [--json]` summarizes explicitly supplied
+measurements. It does not infer the workload from a trace or run the app.
+Each file has `schemaVersion: 1` and a `runs` array. Each run supplies its
+metadata, successful/missing action values and reasons for excluded actions:
+
+```json
+{
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "metadata": {
+        "id": "run-1", "scenario": "Page", "action": "Open",
+        "startingState": "Closed", "inputMethod": "Mouse", "app": "SampleApp",
+        "build": "before-build", "runtime": "runtime-version",
+        "machine": "test-device", "configuration": "same-VM-settings",
+        "startBoundary": "HandlerStart", "endBoundary": "LayoutComplete",
+        "kind": "elapsed", "unit": "ms"
+      },
+      "values": [10, 20, null],
+      "excludedReasons": ["Action did not complete"]
+    }
+  ]
+}
+```
+
+These are illustrative values, not performance results. Add a separate entry
+for each actual repeated run on each side. Null values are missing measurements,
+not zero; every excluded action needs a reason. Use `elapsed`/`ms` for timing
+or `work`/`count` or `work`/`bytes` for work per action. Do not mix work reduction
+with latency improvement.
+
+The output retains each run's metadata, successful/excluded/missing counts,
+median, range and nearest-rank P95. It also shows the distribution of **run
+medians**, without pooling actions across runs. Unknown or differing scenario,
+starting state, input method, app, runtime, machine/configuration, boundaries, kind or units prevent a
+comparison delta. Build identities may intentionally differ between before and
+after, but must be known and consistent within each side. One run cannot establish
+run-to-run variation, even if it contains many actions.
+
+Repeat on the same machine/configuration, preferably alternating before/after
+to expose drift. A matching metadata record is not independent proof of a
+matched experiment; record the setup honestly. A smaller median does not
+establish statistical significance or prove the fix. Report deterministic
+work reduction separately.
+
 ## Launch timeline
 
 The Launch tab (`Views\LaunchView.xaml`) shows when the target reached each
