@@ -7,11 +7,7 @@
 #include <XamlTailored.h>
 #include <Microsoft.UI.Composition.h>
 #include <WindowsNumerics.h>
-#include <evntrace.h>
-#include <evntcons.h>
-#include <tdh.h>
-#include <memory>
-#include <mutex>
+#include "XamlProfilerTraceSession.h"
 #include <string>
 #include <set>
 #include <vector>
@@ -28,218 +24,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
-        // Microsoft-Windows-XAML-Profiler (XamlProfilerTracing.h).
-        constexpr GUID c_xamlProfilerProvider = { 0xa1b2c3d4, 0xe5f6, 0x4a5b, { 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d } };
-
-
         constexpr wchar_t c_childInserted[] = L"WucVisualChildInserted";
         constexpr wchar_t c_childRemoved[] = L"WucVisualChildRemoved";
 
-        struct ProfilerEvent
-        {
-            std::wstring name;
-            uint64_t parentVisualId = 0;
-            uint64_t childVisualId = 0;
-            uint64_t visualId = 0;
-            uint64_t targetId = 0;
-            std::wstring visualType;
-        };
-
-        // Events decoded by the ETW callback, which ProcessTrace calls while it reads the log file.
-        struct TraceState
-        {
-            std::mutex lock;
-            std::vector<ProfilerEvent> events;
-            DWORD processId = GetCurrentProcessId();
-        };
-
-        bool TryGetUInt64Property(_In_ PEVENT_RECORD record, _In_z_ const wchar_t* name, _Out_ uint64_t& value)
-        {
-            value = 0;
-            PROPERTY_DATA_DESCRIPTOR descriptor{};
-            descriptor.PropertyName = reinterpret_cast<ULONGLONG>(name);
-            descriptor.ArrayIndex = ULONG_MAX;
-            ULONG size = 0;
-            if (TdhGetPropertySize(record, 0, nullptr, 1, &descriptor, &size) != ERROR_SUCCESS || size != sizeof(uint64_t))
-            {
-                return false;
-            }
-            return TdhGetProperty(record, 0, nullptr, 1, &descriptor, size, reinterpret_cast<PBYTE>(&value)) == ERROR_SUCCESS;
-        }
-
-        bool TryGetStringProperty(_In_ PEVENT_RECORD record, _In_z_ const wchar_t* name, _Out_ std::wstring& value)
-        {
-            value.clear();
-            PROPERTY_DATA_DESCRIPTOR descriptor{};
-            descriptor.PropertyName = reinterpret_cast<ULONGLONG>(name);
-            descriptor.ArrayIndex = ULONG_MAX;
-            ULONG size = 0;
-            if (TdhGetPropertySize(record, 0, nullptr, 1, &descriptor, &size) != ERROR_SUCCESS || size < sizeof(wchar_t))
-            {
-                return false;
-            }
-            std::vector<wchar_t> buffer(size / sizeof(wchar_t) + 1, L'\0');
-            if (TdhGetProperty(record, 0, nullptr, 1, &descriptor, size, reinterpret_cast<PBYTE>(buffer.data())) != ERROR_SUCCESS)
-            {
-                return false;
-            }
-            value = buffer.data();
-            return true;
-        }
-
-        void WINAPI OnEventRecord(_In_ PEVENT_RECORD record)
-        {
-            auto state = static_cast<TraceState*>(record->UserContext);
-
-
-            if (!IsEqualGUID(record->EventHeader.ProviderId, c_xamlProfilerProvider) || record->EventHeader.ProcessId != state->processId)
-            {
-                return;
-            }
-
-            ULONG infoSize = 0;
-            if (TdhGetEventInformation(record, 0, nullptr, nullptr, &infoSize) != ERROR_INSUFFICIENT_BUFFER)
-            {
-                return;
-            }
-            std::vector<BYTE> infoBuffer(infoSize);
-            auto info = reinterpret_cast<PTRACE_EVENT_INFO>(infoBuffer.data());
-            if (TdhGetEventInformation(record, 0, nullptr, info, &infoSize) != ERROR_SUCCESS)
-            {
-                return;
-            }
-
-            // TraceLogging event names are reported as the task name.
-            const ULONG nameOffset = info->TaskNameOffset != 0 ? info->TaskNameOffset : info->EventNameOffset;
-            if (nameOffset == 0)
-            {
-                return;
-            }
-
-            ProfilerEvent profilerEvent;
-            profilerEvent.name = reinterpret_cast<const wchar_t*>(infoBuffer.data() + nameOffset);
-            if (profilerEvent.name.compare(0, 9, L"WucVisual") != 0)
-            {
-                return;
-            }
-
-            TryGetUInt64Property(record, L"ParentVisualId", profilerEvent.parentVisualId);
-            TryGetUInt64Property(record, L"ChildVisualId", profilerEvent.childVisualId);
-            TryGetUInt64Property(record, L"VisualId", profilerEvent.visualId);
-            TryGetUInt64Property(record, L"TargetId", profilerEvent.targetId);
-            TryGetStringProperty(record, L"VisualType", profilerEvent.visualType);
-
-            std::lock_guard<std::mutex> guard(state->lock);
-            state->events.push_back(std::move(profilerEvent));
-        }
-
-        // A private ETW session of the test process that enables the XAML profiler provider and logs to a file. An
-        // in-process private session needs no administrator rights, unlike a real-time session. The events are read
-        // back from the file after the session stops.
-        class XamlProfilerTraceSession
-        {
-        public:
-            XamlProfilerTraceSession() = default;
-            XamlProfilerTraceSession(const XamlProfilerTraceSession&) = delete;
-            XamlProfilerTraceSession& operator=(const XamlProfilerTraceSession&) = delete;
-
-            ~XamlProfilerTraceSession()
-            {
-                StopSession();
-                if (!m_file.empty())
-                {
-                    DeleteFileW(m_file.c_str());
-                }
-            }
-
-            void Start()
-            {
-                m_name = L"XamlProfilerVisualTreeTest_" + std::to_wstring(GetCurrentProcessId());
-                wchar_t tempPath[MAX_PATH + 1] = {};
-                VERIFY_IS_GREATER_THAN(GetTempPathW(ARRAYSIZE(tempPath), tempPath), 0UL);
-                m_file = std::wstring(tempPath) + m_name + L".etl";
-                DeleteFileW(m_file.c_str());
-
-                ResetProperties();
-                ULONG status = StartTraceW(&m_session, m_name.c_str(), Properties());
-                if (status == ERROR_ALREADY_EXISTS)
-                {
-                    // A session left over from an earlier, interrupted run of this test in this process.
-                    ResetProperties();
-                    ControlTraceW(0, m_name.c_str(), Properties(), EVENT_TRACE_CONTROL_STOP);
-                    ResetProperties();
-                    status = StartTraceW(&m_session, m_name.c_str(), Properties());
-                }
-                LOG_OUTPUT(L"StartTrace for the private session returned %u.", status);
-                VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"StartTrace");
-
-                status = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE, ~0ULL, 0, 10000 /* wait for the provider enable callback */, nullptr);
-                LOG_OUTPUT(L"EnableTraceEx2 for the XAML profiler provider returned %u.", status);
-                VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"EnableTraceEx2");
-            }
-
-            // Stops the session and returns the WucVisual* events that the test process logged while it ran.
-            std::vector<ProfilerEvent> StopAndCollect()
-            {
-                StopSession();
-
-                auto state = std::make_shared<TraceState>();
-                EVENT_TRACE_LOGFILEW logFile{};
-                logFile.LogFileName = const_cast<LPWSTR>(m_file.c_str());
-                logFile.ProcessTraceMode = PROCESS_TRACE_MODE_EVENT_RECORD;
-                logFile.EventRecordCallback = &OnEventRecord;
-                logFile.Context = state.get();
-                TRACEHANDLE trace = OpenTraceW(&logFile);
-                VERIFY_ARE_NOT_EQUAL(static_cast<TRACEHANDLE>(INVALID_PROCESSTRACE_HANDLE), trace, L"OpenTrace on the log file");
-                auto closeTrace = wil::scope_exit([trace]() { CloseTrace(trace); });
-
-                // Reading a log file is synchronous: ProcessTrace returns after the last event.
-                VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), ProcessTrace(&trace, 1, nullptr, nullptr));
-
-                std::lock_guard<std::mutex> guard(state->lock);
-                return state->events;
-            }
-
-        private:
-            // Disables the provider and stops the session. It doesn't throw, so it is safe in destructors and failure paths.
-            void StopSession() noexcept
-            {
-                if (m_session != 0)
-                {
-                    EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, 0, nullptr);
-                    ResetProperties();
-                    ControlTraceW(m_session, nullptr, Properties(), EVENT_TRACE_CONTROL_STOP);
-                    m_session = 0;
-                }
-            }
-
-            EVENT_TRACE_PROPERTIES* Properties()
-            {
-                return reinterpret_cast<EVENT_TRACE_PROPERTIES*>(m_properties.data());
-            }
-
-            void ResetProperties()
-            {
-                const ULONG nameBytes = static_cast<ULONG>((m_name.size() + 1) * sizeof(wchar_t));
-                const ULONG fileBytes = static_cast<ULONG>((m_file.size() + 1) * sizeof(wchar_t));
-                const ULONG size = static_cast<ULONG>(sizeof(EVENT_TRACE_PROPERTIES)) + nameBytes + fileBytes;
-                m_properties.assign(size, 0);
-                auto properties = Properties();
-                properties->Wnode.BufferSize = size;
-                properties->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
-                properties->Wnode.ClientContext = 1; // QueryPerformanceCounter timestamps
-                properties->Wnode.Guid = c_xamlProfilerProvider;
-                properties->LogFileMode = EVENT_TRACE_PRIVATE_LOGGER_MODE | EVENT_TRACE_PRIVATE_IN_PROC | EVENT_TRACE_FILE_MODE_SEQUENTIAL;
-                properties->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
-                properties->LogFileNameOffset = sizeof(EVENT_TRACE_PROPERTIES) + nameBytes;
-                memcpy(m_properties.data() + properties->LogFileNameOffset, m_file.c_str(), fileBytes);
-            }
-
-            std::vector<BYTE> m_properties;
-            std::wstring m_name;
-            std::wstring m_file;
-            TRACEHANDLE m_session = 0;
-        };
         // The profiler identifies a visual by its IVisual interface pointer.
         uint64_t VisualIdentity(Visual^ visual)
         {
@@ -353,7 +140,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         std::vector<ProfilerEvent> events;
         {
-            XamlProfilerTraceSession session;
+            XamlProfilerTraceSession session(L"WucVisual");
             session.Start();
 
             std::vector<Visual^> sequence;
@@ -466,7 +253,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         std::vector<ProfilerEvent> openEvents;
         {
-            XamlProfilerTraceSession session;
+            XamlProfilerTraceSession session(L"WucVisual");
             session.Start();
             RunOnUIThread([&]()
             {
@@ -531,7 +318,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         std::vector<ProfilerEvent> closeEvents;
         {
-            XamlProfilerTraceSession session;
+            XamlProfilerTraceSession session(L"WucVisual");
             session.Start();
             RunOnUIThread([&]()
             {
