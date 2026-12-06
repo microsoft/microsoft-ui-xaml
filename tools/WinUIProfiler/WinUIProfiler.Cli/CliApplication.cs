@@ -47,6 +47,7 @@ internal static partial class CliApplication
                                                  [--texture <address>] [--texture-object <id>]
                                                  [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
+          WinUIProfiler.Cli overlap <session.sqlite> (--frame <id> | --region <id>) [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.
@@ -137,6 +138,9 @@ internal static partial class CliApplication
 
     internal static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
+        if (args is ["overlap", ..])
+            return SnapshotOverlapCommand.Run(args, output, error, cancellationToken);
+
         if (args is ["--help"] or ["-h"] or ["help"])
         {
             output.WriteLine(Usage);
