@@ -504,7 +504,7 @@ internal static class LiveCommands
     }
 
     [SupportedOSPlatform("windows")]
-    private sealed class LiveConnection(TargetConnection connection) : ILiveConnection
+    internal sealed class LiveConnection(TargetConnection connection) : ILiveConnection
     {
         public string State => connection.State;
         public string Detail => connection.Detail;

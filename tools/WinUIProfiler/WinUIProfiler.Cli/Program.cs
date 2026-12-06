@@ -13,7 +13,7 @@ internal static class Program
     private static readonly string[] Commands =
     [
         "processes", "summary", "dump", "record", "launch", "objects", "timeline", "frames", "interesting", "symbolize", "cpu",
-        "gpu", "events", "info", "live", "targets", "snapshot"
+        "gpu", "events", "info", "live", "targets", "snapshot", "scenario"
     ];
 
     private static int Main(string[] args)
