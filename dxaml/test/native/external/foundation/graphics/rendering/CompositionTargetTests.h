@@ -56,6 +56,10 @@ public:
     BEGIN_TEST_METHOD(RenderingDoesNotStarveInput)
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(NestedTimerDispatchDuringRendering)
+        TEST_METHOD_PROPERTY(L"Description", L"Defer XAML timer work during rendering and resume it after the protected frame returns.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(RenderingNeedsVisibleWindowAndDisplayOn)
         TEST_METHOD_PROPERTY(L"Description", L"Verify frames render only while the window is visible and the display is on, whichever notification arrives last.")
     END_TEST_METHOD()
