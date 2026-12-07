@@ -221,7 +221,6 @@ target_link_libraries(MicrosoftUIXaml PRIVATE
     WinUI::SpectreLegacyStdioFloatRounding
     ${_mux_archives}
     runtimeobject.lib
-    WindowsApp.lib
     windowscodecs.lib
     shlwapi.lib
     d3d11.lib
@@ -256,8 +255,6 @@ target_link_libraries(MicrosoftUIXaml PRIVATE
     crypt32.lib
     setupapi.lib
     ntdll.lib
-    mincore.lib
-    onecore.lib
     ShCore.lib
     winspool.lib
     comdlg32.lib
