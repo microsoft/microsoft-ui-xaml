@@ -392,8 +392,7 @@ String PlacementId;
 ```
 
 The default value is empty, so WinUI does not save or restore placement for the window.
-IDs are case-sensitive and app-scoped. An ID can be at most 260 UTF-16 code units long. If
-your app sets a longer ID, WinUI throws an `ArgumentException` and keeps the previous ID.
+IDs are case-sensitive and app-scoped.
 
 Setting this property does not move the window. When the ID is not empty, WinUI restores the
 window's saved placement during the first [`Window.Activate()`](#45-windowactivate), and

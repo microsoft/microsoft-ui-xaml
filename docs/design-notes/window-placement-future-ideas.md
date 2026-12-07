@@ -841,7 +841,7 @@ String PlacementId;
 ```
 
 The default value is empty. A non-empty ID identifies both the saved placement and the
-live cascade group. IDs are case-sensitive, app-scoped, and limited to 260 characters.
+live cascade group. IDs are case-sensitive and app-scoped.
 
 In default `RestoreAndSave` mode, setting this property lets WinUI:
 
