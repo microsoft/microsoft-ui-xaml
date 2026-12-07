@@ -1222,8 +1222,8 @@ This section will not be moved to public docs.
 
 WinUI ships a subset of this design first, called Window-Placement-v1. The
 [Window placement API spec](../api-specs/Window/Window-placement-spec.md) defines that
-subset: the APIs, their behavior, how they differ from this proposal, and how the rest of
-this proposal can be added later.
+subset: its APIs and their behavior. This doc keeps the rest of the design as a possible
+future direction.
 
 ## Appendix
 
