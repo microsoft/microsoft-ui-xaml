@@ -43,7 +43,9 @@ an app-callable way to apply placement.
 
 The AppWindow APIs in this spec are in `WindowsAppSDKContract` 2.8. `Window.PlacementId` is
 in `WinUIContract` 12. Until they ship as stable, preview releases mark these APIs
-experimental.
+experimental. Other experimental placement APIs are not part of this spec, and they stay
+experimental. See
+[Relationship to existing experimental APIs](#relationship-to-existing-experimental-apis).
 
 ### 1.1. Guiding principles
 
@@ -295,8 +297,8 @@ runtimeclass AppWindowPlacementDetails
 | `State` | Whether the window is normal, maximized, minimized, or snapped. When the window is minimized, also the state it restores to. See [AppWindowPlacementState](#43-appwindowplacementstate). |
 | `SnappedRect` | The snapped window's position and size, not counting invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. |
 
-- `AppWindow.GetCurrentPlacement` returns instances. Your app cannot create one, and the
-  object does not change after AppWindow returns it.
+- `AppWindow.GetCurrentPlacement` returns instances. The object does not change after
+  AppWindow returns it.
 - You can read the object on any thread.
 - Rectangles use physical pixels in screen coordinates that span all displays.
   Negative screen coordinates are valid.
@@ -462,7 +464,7 @@ namespace Microsoft.UI.Windowing
         MinimizedFromSnapped = 5,    // Minimized; restores to Snapped.
     };
 
-    // A read-only snapshot. Only AppWindow.GetCurrentPlacement creates instances.
+    // A read-only snapshot. AppWindow.GetCurrentPlacement returns instances.
     [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
     [marshaling_behavior(agile)]
     runtimeclass AppWindowPlacementDetails
@@ -511,23 +513,36 @@ For possible additions to these APIs, see
 ### Relationship to existing experimental APIs
 
 Earlier experimental Windows App SDK releases include a different `AppWindowPlacementDetails`
-shape and other experimental placement members on AppWindow. This spec updates
-`AppWindowPlacementDetails` to match [4.2](#42-appwindowplacementdetails). The APIs in this
-spec stay experimental until they ship in the contracts in [section 5](#5-api-details). The
-other members in this table stay experimental.
+shape and other experimental placement members on AppWindow. These APIs fall into two groups:
 
-| Existing experimental API | With this spec |
+- **Part of this spec.** These APIs are experimental in preview releases. They become stable
+  in `WindowsAppSDKContract` 2.8 and `WinUIContract` 12, with the shape in
+  [section 5](#5-api-details).
+- **Not part of this spec.** These APIs stay experimental. They do not become stable in
+  `WindowsAppSDKContract` 2.8.
+
+**Part of this spec: stable in `WindowsAppSDKContract` 2.8 and `WinUIContract` 12**
+
+| Experimental API | Stable shape |
 | --- | --- |
-| `AppWindowPlacementDetails.Create` | Still experimental. Not part of this spec. |
-| `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
-| `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
-| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of this spec. |
-| `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
-| `AppWindowPlacementDetails.DeviceName` | Still experimental. Not part of this spec. |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
-| `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
-| `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
-| `AppWindow.PlacementRestorationBehavior` | Still experimental. Not part of this spec. The default stays `All`. |
+| `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
+| `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
+| `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. |
+| `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
+
+`AppWindowPlacementState` and `Window.PlacementId` are new in this spec.
+
+**Not part of this spec: stay experimental, not stable in `WindowsAppSDKContract` 2.8**
+
+| Experimental API | Notes |
+| --- | --- |
+| `AppWindowPlacementDetails.Create` | Creates an `AppWindowPlacementDetails`. The stable class has no public constructor. |
+| `AppWindowPlacementDetails.DeviceName` | |
+| `AppWindowPlacementDetails.IsFullScreen` | Reports the full screen flag that `Flags` carried. |
+| `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | |
+| `AppWindow.SetCurrentPlacement` | Takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
+| `AppWindow.PlacementRestorationBehavior` | The default stays `All`. |
 | `PlacementRestorationBehavior.AllowShowArranged` | Renamed to `AllowShowSnapped`, to match the `Snapped` naming in this spec. The value stays 4. |
 
 ### Known limitations
