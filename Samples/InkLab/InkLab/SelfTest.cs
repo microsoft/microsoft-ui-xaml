@@ -369,7 +369,9 @@ namespace InkLab
             {
                 var canvasPeer = FrameworkElementAutomationPeer.CreatePeerForElement(a);
                 var toolbar = (InkToolbar)SelfTestToolbarHost.Children[0];
+                // Only buttons the toolbar actually hosts: like UWP (RS2+), it does not show an InkToolbarRulerButton.
                 var unnamedTypes = toolbar.Children.OfType<FrameworkElement>()
+                    .Where(fe => fe.IsLoaded)
                     .Where(fe => FrameworkElementAutomationPeer.CreatePeerForElement(fe) is not { } p || string.IsNullOrEmpty(p.GetName()))
                     .Select(fe => fe.GetType().Name).ToList();
                 var unnamed = unnamedTypes.Count;
@@ -581,6 +583,8 @@ namespace InkLab
                 stencil.SelectedStencil = InkToolbarStencilKind.Protractor;
                 await Task.Delay(100);
                 var rulerHiddenBySwitch = !(stencil.Ruler?.IsVisible ?? false);
+                // UWP unchecks only the toggle, so IsStencilButtonChecked is still true; reset it so true is a change.
+                tb.IsStencilButtonChecked = false;
                 tb.IsStencilButtonChecked = true;
                 await Task.Delay(200);
                 var protractor = stencil.Protractor?.IsVisible ?? false;

@@ -456,9 +456,10 @@ namespace winrt::InkLabCpp::implementation
             auto toolbar = SelfTestToolbarHost().Children().GetAt(0).as<InkToolbar>();
             std::wstring unnamedTypes;
             int unnamed = 0;
+            // Only buttons the toolbar actually hosts: like UWP (RS2+), it does not show an InkToolbarRulerButton.
             for (auto const& child : toolbar.Children())
             {
-                if (auto fe = child.try_as<FrameworkElement>())
+                if (auto fe = child.try_as<FrameworkElement>(); fe && fe.IsLoaded())
                 {
                     auto peer = FrameworkElementAutomationPeer::CreatePeerForElement(fe);
                     if (!peer || peer.GetName().empty())
@@ -682,6 +683,8 @@ namespace winrt::InkLabCpp::implementation
             stencil.SelectedStencil(InkToolbarStencilKind::Protractor);
             co_await Wait(100);
             bool rulerHiddenBySwitch = !IsShown(stencil.Ruler());
+            // UWP unchecks only the toggle, so IsStencilButtonChecked is still true; reset it so true is a change.
+            tb.IsStencilButtonChecked(false);
             tb.IsStencilButtonChecked(true);
             co_await Wait(200);
             bool protractor = IsShown(stencil.Protractor());
