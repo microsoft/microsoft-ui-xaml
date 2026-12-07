@@ -832,9 +832,10 @@ void InkPresenter::UnbindRootVisual()
 {
     QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
         {
+            // Best effort, root first (as the bind rollback does): a failure clearing one must not leave the other bound.
             auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
-            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(nullptr));
-            winrt::check_hresult(desktopPresenter->SetRootVisual(nullptr, nullptr));
+            static_cast<void>(desktopPresenter->SetRootVisual(nullptr, nullptr));
+            static_cast<void>(desktopPresenter->SetCommitRequestHandler(nullptr));
         });
 }
 

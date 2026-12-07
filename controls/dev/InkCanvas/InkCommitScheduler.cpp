@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "common.h"
 #include "InkCommitScheduler.h"
+#include "InkTelemetry.h"
 #include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <algorithm>
@@ -354,8 +355,7 @@ void InkCommitScheduler::CommitNow() noexcept
     // Read before committing: every request made so far has already edited the device, so this commit covers it.
     const uint64_t requests = m_dryRequests.load();
     m_structuralRequested.store(false);
-    // A failed commit is not retried: the device is lost or closed, and DirectInk recovers on re-bind.
-    static_cast<void>(m_device->Commit());
+    CommitDevice();
     m_completedDryRequests = (std::max)(m_completedDryRequests, requests);
 }
 
@@ -435,19 +435,40 @@ void InkCommitScheduler::OnFrameTimer() noexcept
 // Any thread. Only used once the UI thread can no longer run the state machine.
 void InkCommitScheduler::CommitDirectly() noexcept
 {
-    static_cast<void>(m_device->Commit());
+    CommitDevice();
+}
+
+// Any thread. A failed commit is not retried: the device is lost or closed. A lost XAML device re-attaches the
+// canvas on a new scheduler (EnsureXamlDeviceCommitScheduler); the failure is reported so it is not silent.
+void InkCommitScheduler::CommitDevice() noexcept
+{
+    const HRESULT hr = m_device->Commit();
+    if (FAILED(hr) && !m_commitFailureReported.exchange(true))
+    {
+        InkTelemetry::ReportError(
+            InkTelemetry::ErrorCategory::Composition,
+            InkTelemetry::Operation::CommitInk,
+            true /* isRecoverable */,
+            hr);
+    }
 }
 
 void InkCommitScheduler::Close() noexcept
 {
-    const bool onUiThread = m_uiDispatcher.HasThreadAccess();
-    if (!onUiThread)
+    if (!m_uiDispatcher.HasThreadAccess())
     {
         if (m_uiDispatcher.TryEnqueue([self = shared_from_this()]() { self->Close(); }))
         {
             return;
         }
-        // No UI thread to run on: its frame events are already gone with it.
+        // No UI thread to run on, so the UI-only state machine can't be read here. Its frame events are already
+        // gone with the thread; flush with only the atomics. An extra commit is harmless.
+        if (!m_closed.exchange(true))
+        {
+            m_structuralRequested.store(false);
+            CommitDirectly();
+        }
+        return;
     }
 
     if (m_closed.exchange(true))
@@ -455,12 +476,9 @@ void InkCommitScheduler::Close() noexcept
         return;
     }
 
-    if (onUiThread)
-    {
-        UnhookFrameEvents();
-        StopFrameObserver();
-        m_frameTimer = nullptr;
-    }
+    UnhookFrameEvents();
+    StopFrameObserver();
+    m_frameTimer = nullptr;
 
     const bool pending = m_phase != Phase::Idle
         || m_dryRequests.load() > m_completedDryRequests
