@@ -215,8 +215,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             };
             auto presses = std::make_shared<Presses>();
             auto pressedRegistration = CreateSafeEventRegistration(xaml_controls::MediaPlayerElement, PointerPressed);
+            // Declared after pressedRegistration, so this runs first on a failure path: revoke the handler while IsFullWindow is
+            // still set (as the success path does), then reset the flag.
             auto restoreFullWindow = wil::scope_exit([&]()
             {
+                try { if (pressedRegistration.IsAttached()) { pressedRegistration.Detach(); } }
+                catch (...) { WEX::Logging::Log::Warning(L"Failed to detach the PointerPressed handler"); }
                 try { RunOnUIThread([&]() { scene.mpe->IsFullWindow = false; }); }
                 catch (...) { WEX::Logging::Log::Warning(L"Failed to reset IsFullWindow"); }
             });
@@ -376,12 +380,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"After every handler is removed, the same input calls none of them.");
             RunOnUIThread([&]() { for (auto& remove : removers) { remove(); } removers.clear(); });
             const int totalBeforeRemoval = log->total.load();
+
+            // A RightTapped handler on the parent proves that the replayed input reached the element.
+            auto parentRightTapped = std::make_shared<Event>();
+            RunOnUIThread([&]()
+            {
+                auto root = scene.root;
+                auto handler = ref new xaml_input::RightTappedEventHandler([parentRightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^) { parentRightTapped->Set(); });
+                root->AddHandler(xaml::UIElement::RightTappedEvent, handler, true /*handledEventsToo*/);
+                removers.push_back([root, handler]() { root->RemoveHandler(xaml::UIElement::RightTappedEvent, handler); });
+            });
             TestServices::InputHelper->MoveMouse(scene.mpe);
             TestServices::InputHelper->LeftMouseClick(scene.mpe);
+            TestServices::InputHelper->ClickMouseButton(test_infra::MouseButton::Right, scene.mpe);
             TestServices::InputHelper->ScrollMouseWheel(scene.mpe, 1);
             TestServices::InputHelper->MoveMouse(scene.outside);
+            parentRightTapped->WaitFor(c_eventTimeout);
             TestServices::WindowHelper->WaitForIdle();
-            VERIFY_ARE_EQUAL(totalBeforeRemoval, log->total.load(), L"Removed handlers are not called");
+            VERIFY_ARE_EQUAL(totalBeforeRemoval, log->total.load(), L"Removed handlers (including RightTapped) are not called");
         }
 
     } } }
