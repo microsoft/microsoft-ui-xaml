@@ -132,4 +132,6 @@ private:
     };
 
     std::vector<Row> m_rows;
+    float m_lastAvailablePrimarySize{ std::numeric_limits<float>::quiet_NaN() };
+    float m_lastRequiredPrimarySize{ std::numeric_limits<float>::quiet_NaN() };
 };
