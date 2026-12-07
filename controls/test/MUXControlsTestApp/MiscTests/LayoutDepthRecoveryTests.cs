@@ -74,7 +74,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Content = root;
                     root.UpdateLayout();
                 }
-                catch (COMException)
+                catch (COMException ex) when (ex.HResult == unchecked((int)0x80004005))
                 {
                     threwDepthFailure = true;
                 }
@@ -96,8 +96,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 // Alternate one ArrangeDepthPanel barrier with ArrangeChunkSize native Borders so each
-                // EnsureMeasure sub-pass stays well under MaxLayoutDepth (50 < 250) while the live
-                // Arrange call stack accumulates past 250 with only a handful of managed frames.
+                // measure-during-arrange pass in CUIElement::ArrangeInternal stays well under MaxLayoutDepth
+                // (50 < 250) while the live Arrange call stack accumulates past 250 with only ~5 managed frames.
                 var root = new ArrangeDepthPanel();
                 ArrangeDepthPanel currentPanel = root;
                 int depth = 1;
@@ -127,7 +127,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Content = root;
                     root.UpdateLayout();
                 }
-                catch (COMException)
+                catch (COMException ex) when (ex.HResult == unchecked((int)0x80004005))
                 {
                     threwDepthFailure = true;
                 }
@@ -149,7 +149,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                var probe = new Border() { Width = 123, Height = 45 };
+                var probe = new Border() { Width = 120, Height = 40, UseLayoutRounding = false };
                 probe.Loaded += (s, e) => probeLoaded.Set();
                 Content = probe;
                 probe.UpdateLayout();
@@ -159,9 +159,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             Verify.IsTrue(probeLoaded.WaitOne(DefaultWaitTimeInMS),
                 "Loaded must still fire on subsequent trees after a MaxLayoutDepth failure.");
-            Verify.AreEqual(123.0, actualWidth,
+            Verify.AreEqual(120.0, actualWidth,
                 "UpdateLayout must continue measuring and arranging elements after a MaxLayoutDepth failure.");
-            Verify.AreEqual(45.0, actualHeight,
+            Verify.AreEqual(40.0, actualHeight,
                 "UpdateLayout must continue measuring and arranging elements after a MaxLayoutDepth failure.");
         }
     }

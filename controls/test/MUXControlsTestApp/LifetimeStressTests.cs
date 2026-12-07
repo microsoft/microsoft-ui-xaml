@@ -1657,10 +1657,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunNativeStress("StressOffThreadPeerFinalReleaseNative", (iteration) =>
             {
                 var objects = new Dictionary<string, WeakReference>();
-                // Batch NavigationView churn so each off-thread release wave drains within
-                // IdleSynchronizer's 10-second dispatcher idle timeout on debug builds.
-                int batches = AggressiveNativeReproEnabled ? 4 : 1;
-                int peersPerBatch = AggressiveNativeReproEnabled ? 4 : 6;
+                // Batch the 64 aggressive NavigationView peers into 8 waves of 8 so total churn stays
+                // unchanged while each off-thread release wave drains within IdleSynchronizer's
+                // 10-second dispatcher idle timeout on debug builds.
+                int batches = AggressiveNativeReproEnabled ? 8 : 1;
+                int peersPerBatch = AggressiveNativeReproEnabled ? 8 : 6;
 
                 for (int b = 0; b < batches; b++)
                 {
