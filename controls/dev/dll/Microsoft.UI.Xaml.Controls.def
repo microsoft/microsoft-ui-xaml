@@ -1,9 +1,9 @@
 LIBRARY
 
 EXPORTS
-DllMain PRIVATE
-DllGetActivationFactory PRIVATE
-DllTryGetActivationFactory PRIVATE
-DllCanUnloadNow PRIVATE
-SendTelemetryOnSuspend PRIVATE
-DeinitializeMUXC PRIVATE
+DllMain @4 PRIVATE
+DllGetActivationFactory @1 PRIVATE
+DllTryGetActivationFactory @5 PRIVATE
+DllCanUnloadNow @3 PRIVATE
+SendTelemetryOnSuspend @6 PRIVATE
+DeinitializeMUXC @2 PRIVATE
