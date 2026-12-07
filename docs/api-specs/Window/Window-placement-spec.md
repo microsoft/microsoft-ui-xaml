@@ -255,7 +255,7 @@ The window can be hidden, including before you first show it or after you hide i
 
 | Presenter | Returned placement |
 | --- | --- |
-| Overlapped | The window's current state and normal bounds. |
+| Overlapped (the default) | The window's current state and normal bounds. |
 | FullScreen | The windowed state and bounds the window used before it entered full screen. |
 | CompactOverlay | The windowed state and bounds the window used before it entered compact overlay. |
 
@@ -403,7 +403,7 @@ are true:
 
 - Your app calls `Window.Activate()` for the first time, and the window is not visible.
 - WinUI has saved placement for the window's `PlacementId`.
-- The window's underlying AppWindow uses `OverlappedPresenter`.
+- The window's underlying AppWindow uses `OverlappedPresenter`, which is the default.
 
 WinUI adapts the saved placement to the current displays, applies it, and then shows the
 window.
@@ -511,19 +511,19 @@ For possible additions to these APIs, see
 ### Relationship to existing experimental APIs
 
 Earlier experimental Windows App SDK releases include a different `AppWindowPlacementDetails`
-shape and other experimental placement members on AppWindow. This spec reshapes
-`AppWindowPlacementDetails` to the shape in [4.2](#42-appwindowplacementdetails). The reshaped
-APIs stay experimental until they ship in the contracts in [section 5](#5-api-details). The
+shape and other experimental placement members on AppWindow. This spec updates
+`AppWindowPlacementDetails` to match [4.2](#42-appwindowplacementdetails). The APIs in this
+spec stay experimental until they ship in the contracts in [section 5](#5-api-details). The
 other members in this table stay experimental.
 
 | Existing experimental API | With this spec |
 | --- | --- |
-| `AppWindowPlacementDetails.Create` | Removed. Your app cannot create an instance. A constructor can be added later. |
+| `AppWindowPlacementDetails.Create` | Still experimental. Not part of this spec. |
 | `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
 | `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
 | `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. The full screen flag maps to an experimental `IsFullScreen` property, which is not part of this spec. |
 | `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
-| `AppWindowPlacementDetails.DeviceName` | Removed from the public type. WinUI gets the window's display name itself when it saves the placement. |
+| `AppWindowPlacementDetails.DeviceName` | Still experimental. Not part of this spec. |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | Still experimental. Not part of this spec. |
 | `AppWindow.SetCurrentPlacement` | Still experimental. Not part of this spec. It takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
