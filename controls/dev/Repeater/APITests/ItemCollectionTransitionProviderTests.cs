@@ -382,6 +382,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Margin='10'/>", expectGrowingItems: true);
         }
 
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with 100px tall items and a 10px top and bottom margin
+        //           in 100px lines, so every item overflows its line height, which does not change.
+        // Expected: when each same-line Move starts, its element shows its old size; its height is not clipped.
+        // A failure means: the clip crops the height of items that overflow a line whose height did not change.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider does not clip the height of growing same-line items that overflow their unchanged line height.")]
+        public void VerifyLinedFlowLayoutMoveDoesNotClipOverflowingHeight()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Height='100' Margin='0,10' VerticalAlignment='Bottom'/>", expectGrowingItems: true);
+        }
+
         private void VerifyLinedFlowLayoutMoveClips(string itemXaml, bool expectGrowingItems)
         {
             ItemsRepeater repeater = null;
