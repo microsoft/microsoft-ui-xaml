@@ -70,7 +70,7 @@ Audience: App developers with a basic understanding of WinUI and no understandin
 -->
 
 When users reopen a window, they often expect it to appear where they left it. The window
-placement persistence APIs let your app save and restore the window's position, size, and
+placement persistence APIs let WinUI save and restore the window's position, size, and
 state, even when the display layout or scaling changes.
 
 ### 2.1. Let WinUI remember and restore your window's placement
@@ -86,8 +86,8 @@ WinUI adapts saved placement to the current displays. See
 [Display adaptation](#display-adaptation).
 
 Reuse the same `PlacementId` when your app recreates a window that the user expects to open
-where it was last closed. Use different IDs for windows whose positions your app should
-remember separately.
+where it was last closed. Use a different ID for each window whose placement WinUI should
+save separately.
 
 WinUI does not reopen a window minimized or full screen. See
 [`Window.Activate`](#45-windowactivate).
