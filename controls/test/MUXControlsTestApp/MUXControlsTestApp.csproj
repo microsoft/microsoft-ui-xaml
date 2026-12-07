@@ -185,6 +185,11 @@
 
   <ItemGroup>
     <Content Include="$(XamlBuildOutputRoot)Samples\AppTestAutomationHelpers\AppTestAutomationHelpers.dll" />
+    <!-- TAEF's .NET interop restricts native DLL lookup to its assembly directory. -->
+    <Content Include="$(NugetPackageDirectory)\Microsoft.Taef\$(TaefNugetPackageVersion)\build\Binaries\$(PlatformTarget)\Wex.Logger.dll">
+      <Link>netstandard2.0\Wex.Logger.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup Condition="$(FeatureTableViewEnabled) == 'true'">
