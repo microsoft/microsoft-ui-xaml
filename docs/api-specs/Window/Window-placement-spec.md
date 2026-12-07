@@ -461,8 +461,8 @@ are true:
 - WinUI has saved placement for the window's `PlacementId`.
 - The window's underlying AppWindow uses `OverlappedPresenter`, which is the default.
 
-WinUI adapts the saved placement to the current displays, applies it, and then shows the
-window.
+WinUI adapts the saved placement to the current displays and applies it as part of showing
+the window.
 
 WinUI does not move a window that is already visible. If your app shows the window before
 the first `Activate()`, for example with `AppWindow.Show()`, WinUI does not apply the saved

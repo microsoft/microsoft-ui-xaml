@@ -857,10 +857,9 @@ If you change the ID after first activation, WinUI uses the new ID for later sav
 cascade-group membership, but does not restore again. If two windows share an ID,
 WinUI keeps the last successfully saved placement data.
 
-If you show the window through `AppWindow.Show()` instead, WinUI does not apply automatic
-placement. Use `AppWindow.ApplyPlacement` explicitly when your app controls placement.
-Showing through `AppWindow.Show`, including `Show(false)`, still makes the window eligible
-for saving; WinUI does not require a call to `Window.Activate` or input activation.
+If you show the window only through `AppWindow.Show()`, including `Show(false)`, WinUI does
+not apply automatic placement and does not save the window's placement. Use
+`AppWindow.ApplyPlacement` explicitly when your app controls placement.
 
 **Storage**
 
@@ -889,7 +888,8 @@ In `RestoreAndSave` and `SaveOnly`, WinUI attempts to save placement:
 
 Saving requires all of the following:
 
-- The window has been presented through `Window.Activate` or `AppWindow.Show`.
+- A call to `Window.Activate()` has completed with the window still open. Showing the window
+  only through `AppWindow.Show()` is not enough.
 - `PlacementId` is nonempty.
 - For a full-screen window, usable underlying windowed bounds are available because WinUI
   applied placement, the window used an overlapped presenter, or it restored from a saved
@@ -1099,7 +1099,8 @@ Use this method to choose when WinUI saves placement:
 To save placement, your window must meet all of these conditions:
 
 - `PlacementId` is nonempty.
-- The window has been presented through `Window.Activate` or `AppWindow.Show`.
+- A call to `Window.Activate()` has completed with the window still open. Showing the window
+  only through `AppWindow.Show()` is not enough.
 - For a full-screen window, usable underlying windowed bounds are available, as described
   under [automatic saving](#automatic-saving).
 
