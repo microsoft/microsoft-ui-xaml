@@ -365,7 +365,8 @@ Saving requires both of these conditions:
   the first `Activate()`.
 - If the window is in FullScreen or CompactOverlay when it closes, WinUI saves the window's
   normal size and position instead. WinUI knows them if it restored the window's placement, or
-  if the window used `OverlappedPresenter` at any point after your app activated it.
+  if the window used `OverlappedPresenter` at any point after your app first called
+  `Window.Activate()`.
 
 Saving is best effort. If a save fails, WinUI keeps the previous saved placement.
 
@@ -400,16 +401,17 @@ If the window has a [`PlacementId`](#44-windowplacementid), the first call to `A
 restore the window's saved position, size, and state. WinUI restores them when all of these
 are true:
 
-- Your app calls `Window.Activate()` on a window that has not been activated yet and is not
-  visible.
+- Your app calls `Window.Activate()` for the first time, and the window is not visible.
 - WinUI has saved placement for the window's `PlacementId`.
 - The window's underlying AppWindow uses `OverlappedPresenter`.
 
 WinUI adapts the saved placement to the current displays, applies it, and then shows the
 window.
 
-WinUI does not move a window that is already visible. If your app shows and activates the
-window first, for example with `AppWindow.Show()`, WinUI does not apply the saved placement.
+WinUI does not move a window that is already visible. If your app shows the window before
+the first `Activate()`, for example with `AppWindow.Show()`, WinUI does not apply the saved
+placement. If your app hides the window again before the first `Activate()`, WinUI restores
+as usual.
 
 | Saved `State` | Restored state |
 | --- | --- |
