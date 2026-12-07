@@ -168,8 +168,12 @@
     <ClInclude Include="hub\HubCoverageIntegrationTests.h" />
     <ClInclude Include="hyperlinkbutton\HyperlinkButtonIntegrationTests.h" />
     <ClInclude Include="iconsourceelement\IconSourceElementIntegrationTests.h" />
+    <ClInclude Include="itemscontrol\ItemsControlApiCoverageHelpers.h" />
     <ClInclude Include="itemscontrol\ItemsControlIntegrationTests.h" />
     <ClInclude Include="itemscontrol\ItemsCoverageIntegrationTests.h" />
+    <ClInclude Include="itemscontrol\ItemsControlPeerCoverageIntegrationTests.h" />
+    <ClInclude Include="itemscontrol\ItemsControlPublicApiCoverageIntegrationTests.h" />
+    <ClInclude Include="itemspresenter\ItemsPresenterSnapPointNotificationIntegrationTests.h" />
     <ClInclude Include="itemsstackpanel\ItemsStackPanelIntegrationTests.h" />
     <ClInclude Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.h" />
     <ClInclude Include="itemsstackpanel\ModernPanelGroupedInteractionIntegrationTests.h" />
@@ -188,6 +192,7 @@
     <ClInclude Include="listviewbaseitem\ListViewItemChromeCoverageIntegrationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.h" />
     <ClInclude Include="listviewbaseitem\ListViewItemPressedTiltIntegrationTests.h" />
+    <ClInclude Include="listviewbaseitem\ListViewBaseItemHintStateIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutIntegrationTests.h" />
     <ClInclude Include="menuflyout\MenuFlyoutCoverageIntegrationTests.h" />
@@ -264,6 +269,8 @@
     <ClInclude Include="usercontrol\UserControlIntegrationTests.h" />
     <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.h" />
     <ClInclude Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.h" />
+    <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridOccupancyIntegrationTests.h" />
+    <ClInclude Include="virtualizingstackpanel\VirtualizingStackPanelSnapPointNotificationIntegrationTests.h" />
     <ClInclude Include="window\WindowIntegrationTests.h" />
     <ClInclude Include="window\WindowCoverageTests.h" />
     <ClInclude Include="window\WindowChromeCoverageTitleBarTests.h" />
@@ -340,6 +347,9 @@
     <ClCompile Include="iconsourceelement\IconSourceElementIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsControlIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsCoverageIntegrationTests.cpp" />
+    <ClCompile Include="itemscontrol\ItemsControlPeerCoverageIntegrationTests.cpp" />
+    <ClCompile Include="itemscontrol\ItemsControlPublicApiCoverageIntegrationTests.cpp" />
+    <ClCompile Include="itemspresenter\ItemsPresenterSnapPointNotificationIntegrationTests.cpp" />
     <ClCompile Include="itemsstackpanel\ItemsStackPanelIntegrationTests.cpp" />
     <ClCompile Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.cpp" />
     <ClCompile Include="itemsstackpanel\ModernPanelGroupedInteractionIntegrationTests.cpp" />
@@ -358,6 +368,7 @@
     <ClCompile Include="listviewbaseitem\ListViewBaseItemAutomationIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewBaseItemPresenterAnimationTests.cpp" />
     <ClCompile Include="listviewbaseitem\ListViewItemPressedTiltIntegrationTests.cpp" />
+    <ClCompile Include="listviewbaseitem\ListViewBaseItemHintStateIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutAutomationIntegrationTests.cpp" />
     <ClCompile Include="menuflyout\MenuFlyoutCoverageIntegrationTests.cpp" />
@@ -433,6 +444,8 @@
     <ClCompile Include="usercontrol\UserControlIntegrationTests.cpp" />
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.cpp" />
     <ClCompile Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.cpp" />
+    <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridOccupancyIntegrationTests.cpp" />
+    <ClCompile Include="virtualizingstackpanel\VirtualizingStackPanelSnapPointNotificationIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests_Placement.cpp" />
     <ClCompile Include="window\WindowCoverageTests.cpp" />
