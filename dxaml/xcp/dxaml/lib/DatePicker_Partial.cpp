@@ -2314,26 +2314,10 @@ _Check_return_ HRESULT DatePicker::RefreshFlyoutButtonAutomationName()
 {
     if (m_tpFlyoutButton.Get())
     {
-        // The parent automation name (AutomationProperties.Name / Header) is intentionally
-        // included in the FlyoutButton's automation name. The FlyoutButton is the only
-        // focusable and invokable element of the DatePicker, so voice-command experiences
-        // (e.g. Voice Access "click <name>") need the parent name here in order to target it.
-        // Double Narrator announcement (GitHub issue #8296) is instead avoided by removing the
-        // containing group peer from the Control/Content views (see DatePickerAutomationPeer),
-        // so the name is exposed on the button only and announced exactly once.
-        wrl_wrappers::HString strParentAutomationName;
-        IFC_RETURN(DirectUI::AutomationProperties::GetNameStatic(this, strParentAutomationName.ReleaseAndGetAddressOf()));
-        if (strParentAutomationName.Length() == 0)
-        {
-            ctl::ComPtr<IInspectable> spHeaderAsInspectable;
-            IFC_RETURN(get_Header(&spHeaderAsInspectable));
-            if (spHeaderAsInspectable)
-            {
-                IFC_RETURN(FrameworkElement::GetStringFromObject(spHeaderAsInspectable.Get(), strParentAutomationName.ReleaseAndGetAddressOf()));
-            }
-        }
-        LPCWSTR pszParent = strParentAutomationName.GetRawBuffer(NULL);
-
+        // Do not duplicate the parent's label (AutomationProperties.Name / LabeledBy / Header)
+        // on the inner FlyoutButton: DatePickerAutomationPeer stays in UIA Control View and
+        // dynamically resolves the label via GetNameCore(), so repeating it here causes Narrator
+        // to announce the label twice (GitHub issue #8296).
         wrl_wrappers::HString strSelectedValue;
         IFC_RETURN(GetSelectedDateAsString(strSelectedValue.GetAddressOf()));
         LPCWSTR pszSelectedValue = strSelectedValue.GetRawBuffer(NULL);
@@ -2342,25 +2326,52 @@ _Check_return_ HRESULT DatePicker::RefreshFlyoutButtonAutomationName()
         IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_NAME_DATEPICKER, strMsgFormat.GetAddressOf()));
         LPCWSTR pszMsgFormat = strMsgFormat.GetRawBuffer(NULL);
 
-        WCHAR szBuffer[MAX_PATH];
-        int cchBuffer = 0;
+        WCHAR szBuffer[MAX_PATH] = {};
+        DWORD cchBuffer = 0;
 
         ctl::ComPtr<wf::IReference<wf::DateTime>> selectedDate;
         IFC_RETURN(get_SelectedDate(&selectedDate));
 
         if (selectedDate)
         {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, pszSelectedValue);
+            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, L"", pszSelectedValue);
         }
         else
         {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, L"");
+            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, L"", L"");
         }
 
-        // no charater wrote, szBuffer is blank don't update NameProperty
-        if (cchBuffer > 0)
+        // Normalize ASCII spaces left behind by empty placeholders (trim leading/trailing
+        // spaces and collapse consecutive spaces) while preserving locale formatting characters.
+        unsigned int writeIndex = 0;
+        bool prevWasSpace = true;
+        for (DWORD readIndex = 0; readIndex < cchBuffer; ++readIndex)
         {
-            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(szBuffer).Get()));
+            const WCHAR ch = szBuffer[readIndex];
+            if (ch == L' ')
+            {
+                if (!prevWasSpace)
+                {
+                    szBuffer[writeIndex++] = ch;
+                    prevWasSpace = true;
+                }
+            }
+            else
+            {
+                szBuffer[writeIndex++] = ch;
+                prevWasSpace = false;
+            }
+        }
+        if (writeIndex > 0 && szBuffer[writeIndex - 1] == L' ')
+        {
+            --writeIndex;
+        }
+        szBuffer[writeIndex] = L'\0';
+
+        // no charater wrote, szBuffer is blank don't update NameProperty
+        if (writeIndex > 0)
+        {
+            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(szBuffer, writeIndex).Get()));
         }
     }
     return S_OK;

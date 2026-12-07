@@ -1166,48 +1166,81 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void DatePickerIntegrationTests::ValidateFlyoutButtonCarriesParentNameForVoiceAccess()
+    void DatePickerIntegrationTests::ValidateAutomationNameDoesNotDuplicateParentLabel()
     {
         TestCleanupWrapper cleanup;
 
-        // The inner FlyoutButton is the only focusable/invokable element, so it must keep the
-        // parent label in its automation name for voice-command experiences (e.g. Voice Access
-        // "click <name>") to target it. The double Narrator announcement (GitHub issue #8296) is
-        // avoided by removing the containing group peer from the Control/Content views rather than
-        // by stripping the button's name.
+        // DatePickerAutomationPeer must remain in the UIA Control/Content views so that
+        // AutomationProperties (Name, LabeledBy, HelpText, AutomationId, etc.) and IsEnabled()
+        // work properly on the picker peer. The inner FlyoutButton must not repeat the parent
+        // label so Narrator announces the label once (GitHub issue #8296).
         auto datePicker = SetupDatePickerTest();
 
-        RunOnUIThread([&]()
+        auto verifyFlyoutButtonName = [](xaml_controls::Button^ flyoutButton, const wchar_t* excludedLabel, bool expectSelectedDate)
         {
-            // Give the DatePicker a label, then set a concrete date so the FlyoutButton's
-            // automation name gets refreshed with the label in scope.
-            datePicker->Header = L"DatePickerTest";
-            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(CreateDate(10, 15, 2015)->GetDateTime());
-
-            // The DatePicker's own peer must still expose the label (AutomationElement.Name contract)...
-            auto datePickerPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(datePicker);
-            VERIFY_IS_TRUE(Platform::String::CompareOrdinal("DatePickerTest", datePickerPeer->GetName()) == 0);
-
-            // ...but the group peer must be removed from the Control and Content views so it is not
-            // announced as a second node (which is what caused the duplicate announcement).
-            VERIFY_IS_FALSE(datePickerPeer->IsControlElement());
-            VERIFY_IS_FALSE(datePickerPeer->IsContentElement());
-        });
-
-        TestServices::WindowHelper->WaitForIdle();
+            auto flyoutButtonPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(flyoutButton);
+            Platform::String^ flyoutButtonName = flyoutButtonPeer->GetName();
+            LOG_OUTPUT(L"FlyoutButton automation name: \"%s\"", flyoutButtonName != nullptr ? flyoutButtonName->Data() : L"");
+            VERIFY_IS_NOT_NULL(flyoutButtonName);
+            VERIFY_IS_TRUE(flyoutButtonName->Length() > 0);
+            VERIFY_IS_TRUE(flyoutButtonName->Data()[0] != L' ');
+            VERIFY_IS_TRUE(flyoutButtonName->Data()[flyoutButtonName->Length() - 1] != L' ');
+            VERIFY_IS_TRUE(wcsstr(flyoutButtonName->Data(), excludedLabel) == nullptr);
+            if (!expectSelectedDate)
+            {
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"date picker", flyoutButtonName) == 0);
+            }
+            else
+            {
+                VERIFY_IS_TRUE(wcsstr(flyoutButtonName->Data(), L"2015") != nullptr);
+            }
+        };
 
         auto flyoutButton = GetFlyoutButtonFromDatePicker(datePicker);
         VERIFY_IS_NOT_NULL(flyoutButton);
 
         RunOnUIThread([&]()
         {
-            // The inner FlyoutButton's automation name must contain the parent label so it remains
-            // targetable by name.
-            auto flyoutButtonPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(flyoutButton);
-            Platform::String^ flyoutButtonName = flyoutButtonPeer->GetName();
-            LOG_OUTPUT(L"FlyoutButton automation name: \"%s\"", flyoutButtonName != nullptr ? flyoutButtonName->Data() : L"");
-            VERIFY_IS_NOT_NULL(flyoutButtonName);
-            VERIFY_IS_TRUE(wcsstr(flyoutButtonName->Data(), L"DatePickerTest") != nullptr);
+            auto datePickerPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(datePicker);
+
+            // Picker peer remains in UIA Control/Content views and accurately reports IsEnabled.
+            VERIFY_IS_TRUE(datePickerPeer->IsControlElement());
+            VERIFY_IS_TRUE(datePickerPeer->IsContentElement());
+            VERIFY_IS_TRUE(datePickerPeer->IsEnabled());
+            datePicker->IsEnabled = false;
+            VERIFY_IS_FALSE(datePickerPeer->IsEnabled());
+            datePicker->IsEnabled = true;
+            VERIFY_IS_TRUE(datePickerPeer->IsEnabled());
+
+            // Verify Header label (including dynamic update after OnApplyTemplate) and null vs non-null date.
+            datePicker->Header = L"DatePickerHeader";
+            datePicker->SelectedDate = nullptr;
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"DatePickerHeader", datePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"DatePickerHeader", false);
+
+            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(CreateDate(10, 15, 2015)->GetDateTime());
+            verifyFlyoutButtonName(flyoutButton, L"DatePickerHeader", true);
+
+            datePicker->Header = L"UpdatedDateHeader";
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"UpdatedDateHeader", datePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"UpdatedDateHeader", true);
+
+            // Verify AutomationProperties.LabeledBy takes precedence over Header and updates dynamically.
+            auto labelTextBlock = ref new xaml_controls::TextBlock();
+            labelTextBlock->Text = L"DatePickerLabel";
+            safe_cast<xaml_controls::Grid^>(TestServices::WindowHelper->WindowContent)->Children->Append(labelTextBlock);
+            xaml_automation::AutomationProperties::SetLabeledBy(datePicker, labelTextBlock);
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"DatePickerLabel", datePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"DatePickerLabel", true);
+
+            // Verify AutomationProperties.Name takes precedence and updates dynamically without stale button names.
+            xaml_automation::AutomationProperties::SetName(datePicker, L"DatePickerName");
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"DatePickerName", datePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"DatePickerName", true);
+
+            xaml_automation::AutomationProperties::SetName(datePicker, L"UpdatedDatePickerName");
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"UpdatedDatePickerName", datePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"UpdatedDatePickerName", true);
         });
     }
 

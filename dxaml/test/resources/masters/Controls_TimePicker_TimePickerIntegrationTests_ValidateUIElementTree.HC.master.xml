@@ -73,7 +73,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Rest ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
@@ -301,7 +301,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Hover ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
@@ -528,7 +528,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Pressed ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
@@ -756,7 +756,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Disabled ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
@@ -985,7 +985,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Focused ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
@@ -1212,7 +1212,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="30" />
             <Property Name="ActualWidth" Value="242" />
-            <Property Name="AutomationProperties.Name" Value="Focused Hover ‎4‎:‎30‎ ‎AM time picker" />
+            <Property Name="AutomationProperties.Name" Value="‎4‎:‎30‎ ‎AM time picker" />
             <Property Name="Background" Value="#FF952AAB" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="#FF00FF00" />
