@@ -154,7 +154,8 @@ before you activate any window that has a `PlacementId`:
 Microsoft.Windows.Storage.ApplicationData.SetContextForUnpackaged("Contoso", "Editor");
 ```
 
-See [the storage requirements](#storage).
+Your app can instead define the context in its executable's resources, so it doesn't need
+to call `SetContextForUnpackaged`. See [the storage requirements](#storage).
 The remaining examples assume apps without package identity have initialized this context.
 
 ### 3.2. Remember placement separately for each document window
@@ -433,13 +434,19 @@ saved placement.
 - **Apps with package identity:** WinUI saves placement in per-user app settings. Windows
   removes these settings when you uninstall the app.
 - **Apps without package identity:** Initialize the process-wide publisher and product
-  context with `ApplicationData.SetContextForUnpackaged` before you activate a window that has a
-  `PlacementId`. WinUI saves placement in per-user settings scoped to that context. Use the
-  same context across processes and app versions that should share placement data. Your
-  app's uninstaller is responsible for removing the settings.
+  context before you activate a window that has a `PlacementId`. Your app can do this in
+  either of these ways:
+  - Call `ApplicationData.SetContextForUnpackaged`.
+  - Define two resources in your app's executable: `ApplicationData.Publisher` and
+    `ApplicationData.Product`, both of resource type `ApplicationDataContext`. Then your app
+    doesn't need to call `SetContextForUnpackaged`.
 
-If your app has no package identity and does not initialize the context, WinUI does not
-restore or save placement, and writes a message to the debugger output.
+  WinUI saves placement in per-user settings scoped to that context. Use the same context
+  across processes and app versions that should share placement data. Your app's
+  uninstaller is responsible for removing the settings.
+
+If your app has no package identity and initializes the context in neither of these ways,
+WinUI does not restore or save placement, and writes a message to the debugger output.
 
 WinUI may delete older saved placements. Treat saved placement as a preference, not as the
 only copy of application state.
@@ -628,9 +635,12 @@ shape and other experimental placement members on AppWindow. These APIs fall int
 
 ### Storage dependency for apps without package identity
 
-Placement persistence for apps without package identity depends on the proposed parameterless
-`ApplicationData.GetForUnpackaged()` and `ApplicationData.SetContextForUnpackaged` APIs in
-the [storage API spec PR for apps without package identity](https://github.com/microsoft/WindowsAppSDK/pull/6946).
+Placement persistence for apps without package identity depends on ApplicationData APIs
+proposed in the
+[storage API spec PR for apps without package identity](https://github.com/microsoft/WindowsAppSDK/pull/6946):
+the parameterless `ApplicationData.GetForUnpackaged()`, `ApplicationData.SetContextForUnpackaged`,
+and the `ApplicationData.Publisher` and `ApplicationData.Product` executable resources of type
+`ApplicationDataContext`. These ApplicationData APIs are experimental only for now.
 These APIs must be available when placement persistence ships for apps without package identity.
 The existing overload that takes publisher and product arguments does not initialize the
 process-wide context WinUI needs.

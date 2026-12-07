@@ -868,11 +868,14 @@ An **unpackaged** app has no package identity; see
 
 - **Packaged apps:** WinUI saves placement in per-user app settings. Windows removes these
   settings when you uninstall the app.
-- **Unpackaged apps:** Initialize the process-wide publisher/product context with
-  `ApplicationData.SetContextForUnpackaged` before any placement-storage access,
-  including explicit helpers. WinUI saves placement in per-user settings scoped to that
-  context. Use the same context across processes and app versions that should share
-  placement data. Your app's uninstaller is responsible for removing the settings.
+- **Unpackaged apps:** Initialize the process-wide publisher/product context before any
+  placement-storage access, including explicit helpers. Either call
+  `ApplicationData.SetContextForUnpackaged`, or define the `ApplicationData.Publisher` and
+  `ApplicationData.Product` resources, of type `ApplicationDataContext`, in your app's
+  executable. If your app does neither, WinUI does not restore or save placement. WinUI
+  saves placement in per-user settings scoped to that context. Use the same context across
+  processes and app versions that should share placement data. Your app's uninstaller is
+  responsible for removing the settings.
 
 WinUI may evict older placement entries. Treat saved placement as a preference, not as the
 only copy of application state.
@@ -1240,9 +1243,11 @@ future direction.
 
 ### Unpackaged storage dependency
 
-Unpackaged placement persistence depends on the proposed parameterless
-`ApplicationData.GetForUnpackaged()` and `ApplicationData.SetContextForUnpackaged` APIs in
-the [unpackaged storage API spec PR](https://github.com/microsoft/WindowsAppSDK/pull/6946).
+Unpackaged placement persistence depends on ApplicationData APIs proposed in the
+[unpackaged storage API spec PR](https://github.com/microsoft/WindowsAppSDK/pull/6946):
+the parameterless `ApplicationData.GetForUnpackaged()`, `ApplicationData.SetContextForUnpackaged`,
+and the `ApplicationData.Publisher` and `ApplicationData.Product` executable resources of type
+`ApplicationDataContext`. These ApplicationData APIs are experimental only for now.
 These APIs must be available when unpackaged placement persistence ships.
 The existing overload that takes publisher/product arguments does not initialize the
 process-wide context WinUI needs.
