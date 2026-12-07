@@ -1266,6 +1266,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             Verify.IsFalse(derivedFactoryRef.IsAlive, "Expected C#-derived RecyclingElementFactory instance to be collected.");
         }
 
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        private static extern uint GetCurrentThreadId();
+
+        [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateEventW(IntPtr lpEventAttributes, [MarshalAs(UnmanagedType.Bool)] bool bManualReset, [MarshalAs(UnmanagedType.Bool)] bool bInitialState, string lpName);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetEvent(IntPtr hEvent);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
         [TestMethod]
         [TestProperty("Description", "Verifies that resolving a native IWeakReference to ElementFactory before a queued off-thread final_release callback runs keeps the factory alive until the reacquired owner releases it.")]
         public unsafe void VerifyOffThreadReleaseHonorsReacquiredNativeWeakReference()
@@ -1280,9 +1297,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     IntPtr inner = IntPtr.Zero;
                     IntPtr instance = IntPtr.Zero;
                     IntPtr weakRefSource = IntPtr.Zero;
+                    IntPtr releaseDoneEvent = IntPtr.Zero;
 
                     try
                     {
+                        uint uiThreadId = GetCurrentThreadId();
                         var activationFactory = global::WinRT.ActivationFactory.Get("Microsoft.UI.Xaml.Controls.ElementFactory");
                         Guid iidElementFactoryFactory = new Guid("D892556F-A875-534F-8D7F-681803342732");
                         int hr = Marshal.QueryInterface(activationFactory.ThisPtr, ref iidElementFactoryFactory, out IntPtr elementFactoryFactory);
@@ -1322,11 +1341,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Marshal.Release(weakRefSource);
                         weakRefSource = IntPtr.Zero;
 
-                        // Release the sole strong reference on a background thread while the UI thread is blocked
-                        // so the queued final_release callback is guaranteed to sit unexecuted in DispatcherQueue.
+                        // Release the sole strong reference on a dedicated background thread and wait with raw
+                        // WaitForSingleObject (never Task.Wait/Thread.Join, which can inline onto the UI thread
+                        // or pump STA DispatcherQueue messages before IWeakReference::Resolve runs).
+                        releaseDoneEvent = CreateEventW(IntPtr.Zero, true, false, null);
+                        Verify.AreNotEqual(IntPtr.Zero, releaseDoneEvent, "CreateEventW");
+
                         IntPtr offThreadPtr = instance;
                         instance = IntPtr.Zero;
-                        global::System.Threading.Tasks.Task.Run(() => Marshal.Release(offThreadPtr)).Wait();
+                        uint releasedThreadId = 0;
+                        var releaseThread = new global::System.Threading.Thread(() =>
+                        {
+                            try
+                            {
+                                releasedThreadId = GetCurrentThreadId();
+                                Marshal.Release(offThreadPtr);
+                            }
+                            finally
+                            {
+                                SetEvent(releaseDoneEvent);
+                            }
+                        });
+                        releaseThread.IsBackground = true;
+                        releaseThread.Start();
+
+                        uint waitResult = WaitForSingleObject(releaseDoneEvent, 10000);
+                        Verify.AreEqual(0u, waitResult, "WaitForSingleObject for off-thread release");
+                        Verify.AreNotEqual(uiThreadId, releasedThreadId, "Expected release to run off the UI thread");
 
                         // Resolve the projected weak reference before the queued UI-thread callback runs.
                         Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
@@ -1340,6 +1381,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                     finally
                     {
+                        if (releaseDoneEvent != IntPtr.Zero)
+                        {
+                            CloseHandle(releaseDoneEvent);
+                        }
                         if (weakRefSource != IntPtr.Zero)
                         {
                             Marshal.Release(weakRefSource);
@@ -1354,6 +1399,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         }
                     }
                 });
+
+                if (revived == IntPtr.Zero)
+                {
+                    return;
+                }
 
                 // Pump the UI thread so the queued off-thread final_release callback executes.
                 RunOnUIThread.Execute(() => { });
@@ -1371,7 +1421,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         weakRef, &iidInspectable, &probe);
                     Verify.AreEqual(0, hr, "IWeakReference::Resolve after queued callback");
                     Verify.AreNotEqual(IntPtr.Zero, probe, "Expected factory to remain alive while reacquired owner holds a strong reference");
-                    Marshal.Release(probe);
+                    if (probe != IntPtr.Zero)
+                    {
+                        Marshal.Release(probe);
+                    }
 
                     // Call IInspectable::GetRuntimeClassName (vtable slot 4) directly so no managed RCW AddRef outlives revived.
                     IntPtr rawClassName = IntPtr.Zero;
