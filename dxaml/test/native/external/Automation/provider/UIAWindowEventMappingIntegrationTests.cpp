@@ -99,10 +99,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void UIAWindowEventMappingIntegrationTests::VerifyAutomationEventsReachSubscribedUiaClients()
     {
         TestCleanupWrapper cleanup;
-        xaml_controls::Button^ button = nullptr;
-        xaml_automation_peers::AutomationPeer^ peer = nullptr;
+        std::vector<xaml_controls::Button^> senders;
         wrl::ComPtr<IUIAutomation> automation;
-        wrl::ComPtr<IUIAutomationElement> buttonElement;
+        wrl::ComPtr<IUIAutomationElement> host;
         auto handler = RecordingUiaEventHandler::Create();
 
         auto releaseObjects = wil::scope_exit([&]()
@@ -113,22 +112,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     automation->RemoveAllEventHandlers();
                 }
-                buttonElement = nullptr;
+                host = nullptr;
                 automation = nullptr;
             });
             RunOnUIThread([&]()
             {
-                peer = nullptr;
-                button = nullptr;
+                senders.clear();
             });
         });
 
+        // Each mapping is raised from its own Button (AutomationId = the mapping's name), so every delivered event is tied
+        // to the XAML event that was raised. The last Button raises events only after the client unsubscribed, so late
+        // copies of the earlier deliveries cannot be mistaken for events delivered after unsubscribing.
+        const size_t mappingCount = ARRAYSIZE(c_eventMappings);
+        const wchar_t* const afterUnsubscribeId = L"AfterUnsubscribe";
         RunOnUIThread([&]()
         {
-            button = ref new xaml_controls::Button();
-            button->Content = L"Event source";
-            xaml_automation::AutomationProperties::SetAutomationId(button, L"EventSource");
-            TestServices::WindowHelper->WindowContent = button;
+            std::vector<std::wstring> ids;
+            for (const auto& mapping : c_eventMappings)
+            {
+                ids.push_back(mapping.name);
+            }
+            ids.push_back(afterUnsubscribeId);
+            senders = CreateSenderButtons(ids);
         });
         TestServices::WindowHelper->WaitForIdle();
 
@@ -140,23 +146,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return;
         }
 
+        LOG_OUTPUT(L"Subscribe to every event on the host element with TreeScope_Subtree, which includes all sender Buttons.");
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
             automation = CreateUiaClient();
-            auto host = GetHostElement(automation.Get());
-            buttonElement = FindByAutomationId(automation.Get(), host.Get(), L"EventSource");
-            VERIFY_IS_NOT_NULL(buttonElement.Get());
-            if (!buttonElement)
+            host = GetHostElement(automation.Get());
+            if (!host)
             {
                 return;
             }
             auto cacheRequest = CreateAutomationIdCacheRequest(automation.Get());
             for (const auto& mapping : c_eventMappings)
             {
-                VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(mapping.uiaEvent, buttonElement.Get(), TreeScope_Element, cacheRequest.Get(), handler.Get()));
+                VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(mapping.uiaEvent, host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get()));
             }
         });
-        if (!buttonElement)
+        if (!host)
         {
             return;
         }
@@ -171,13 +176,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]()
         {
-            peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
-            VERIFY_IS_NOT_NULL(peer);
-            if (peer)
+            for (size_t i = 0; i < mappingCount; ++i)
             {
-                for (const auto& mapping : c_eventMappings)
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(senders[i]);
+                VERIFY_IS_NOT_NULL(peer);
+                if (peer)
                 {
-                    peer->RaiseAutomationEvent(mapping.xamlEvent);
+                    peer->RaiseAutomationEvent(c_eventMappings[i].xamlEvent);
                 }
             }
         });
@@ -186,7 +191,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             for (const auto& mapping : c_eventMappings)
             {
-                if (!HasEvent(records, UiaEventKind::Automation, mapping.uiaEvent, L"EventSource"))
+                if (!HasEvent(records, UiaEventKind::Automation, mapping.uiaEvent, mapping.name))
                 {
                     return false;
                 }
@@ -197,36 +202,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const auto records = handler->Snapshot();
         for (const auto& mapping : c_eventMappings)
         {
-            size_t count = 0;
-            for (const auto& record : records)
+            const auto fromSender = RecordsFromSender(records, mapping.name);
+            LOG_OUTPUT(L"%s: %u event(s) from its sender, expected UIA event %d.", mapping.name, static_cast<unsigned int>(fromSender.size()), static_cast<int>(mapping.uiaEvent));
+            // The test host may deliver one in-proc UIA event more than once, so at least one delivery is required, and
+            // every delivery from this sender must carry the UIA id of the one XAML event it raised.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(fromSender.size()), 1u);
+            for (const auto& record : fromSender)
             {
-                if (record.kind == UiaEventKind::Automation && record.eventId == mapping.uiaEvent)
+                if (record.kind != UiaEventKind::Automation || record.eventId != mapping.uiaEvent)
                 {
-                    VerifyTextEquals(L"EventSource", record.senderAutomationId);
-                    ++count;
+                    LOG_OUTPUT(L"%s was reported as UIA event %d.", mapping.name, static_cast<int>(record.eventId));
                 }
+                VERIFY_ARE_EQUAL(static_cast<int>(UiaEventKind::Automation), static_cast<int>(record.kind));
+                VERIFY_ARE_EQUAL(static_cast<int>(mapping.uiaEvent), static_cast<int>(record.eventId));
             }
-            LOG_OUTPUT(L"%s was received %u time(s) as UIA event %d.", mapping.name, static_cast<unsigned int>(count), static_cast<int>(mapping.uiaEvent));
-            // The test host may deliver one in-proc UIA event more than once, so at least one delivery is required.
-            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(count), 1u);
         }
         VERIFY_IS_TRUE(allReceived);
-        // No event was reported under an id that none of the raised events maps to.
-        for (const auto& record : records)
-        {
-            bool known = false;
-            for (const auto& mapping : c_eventMappings)
-            {
-                known = known || (record.eventId == mapping.uiaEvent);
-            }
-            VERIFY_IS_TRUE(known);
-        }
 
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
             for (const auto& mapping : c_eventMappings)
             {
-                VERIFY_SUCCEEDED(automation->RemoveAutomationEventHandler(mapping.uiaEvent, buttonElement.Get(), handler.Get()));
+                VERIFY_SUCCEEDED(automation->RemoveAutomationEventHandler(mapping.uiaEvent, host.Get(), handler.Get()));
             }
         });
 
@@ -238,9 +235,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         VERIFY_IS_TRUE(noneListening);
 
-        handler->Clear();
+        LOG_OUTPUT(L"Events raised from a sender that raised nothing before do not reach the removed handler.");
         RunOnUIThread([&]()
         {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(senders[mappingCount]);
+            VERIFY_IS_NOT_NULL(peer);
             if (peer)
             {
                 for (const auto& mapping : c_eventMappings)
@@ -250,8 +249,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
         TestServices::WindowHelper->WaitForIdle();
-        const bool anyReceived = handler->WaitFor([](const std::vector<UiaEventRecord>& records) { return !records.empty(); }, std::chrono::milliseconds(1000));
-        LOG_OUTPUT(L"Events received after unsubscribing: %u.", static_cast<unsigned int>(handler->Count()));
+        const bool anyReceived = handler->WaitFor([afterUnsubscribeId](const std::vector<UiaEventRecord>& records)
+        {
+            return !RecordsFromSender(records, afterUnsubscribeId).empty();
+        }, std::chrono::milliseconds(1000));
+        LOG_OUTPUT(L"Events received from %s: %u.", afterUnsubscribeId, static_cast<unsigned int>(RecordsFromSender(handler->Snapshot(), afterUnsubscribeId).size()));
         VERIFY_IS_FALSE(anyReceived);
     }
 

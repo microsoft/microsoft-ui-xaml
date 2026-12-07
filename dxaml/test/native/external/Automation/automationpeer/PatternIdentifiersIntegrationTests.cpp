@@ -99,17 +99,10 @@ namespace
         }
     }
 
-    size_t CountPropertyEvents(const std::vector<UiaEventRecord>& records, PROPERTYID propertyId, const wchar_t* senderAutomationId)
+    // The AutomationId of the Button that raises the change for the factory at the given index.
+    std::wstring RestartSenderId(size_t index)
     {
-        size_t count = 0;
-        for (const auto& record : records)
-        {
-            if (record.kind == UiaEventKind::PropertyChanged && record.propertyId == propertyId && record.senderAutomationId == senderAutomationId)
-            {
-                ++count;
-            }
-        }
-        return count;
+        return L"Restart" + std::to_wstring(index);
     }
 
     const std::chrono::milliseconds c_eventTimeout(15000);
@@ -289,21 +282,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->ShutdownXaml();
         }
 
-        xaml_controls::Button^ button = nullptr;
-        auto releaseButton = wil::scope_exit([&]()
+        // Each factory's change is raised from its own Button, so every delivered change is tied to the identifier that
+        // raised it: an identifier recreated with the UIA property of another one is reported from the wrong sender.
+        std::vector<xaml_controls::Button^> senders;
+        auto releaseSenders = wil::scope_exit([&]()
         {
-            RunOnUIThread([&]() { button = nullptr; });
+            RunOnUIThread([&]() { senders.clear(); });
         });
         RunOnUIThread([&]()
         {
-            button = ref new xaml_controls::Button();
-            button->Content = L"After restart";
-            xaml_automation::AutomationProperties::SetAutomationId(button, L"RestartSource");
-            TestServices::WindowHelper->WindowContent = button;
+            std::vector<std::wstring> ids;
+            for (size_t i = 0; i < factories.size(); ++i)
+            {
+                ids.push_back(RestartSenderId(i));
+            }
+            senders = CreateSenderButtons(ids);
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        LOG_OUTPUT(L"Subscribe a UIA client to the UIA property of each factory's first identifier.");
+        LOG_OUTPUT(L"Subscribe a UIA client on the host element, for its subtree, to the UIA property of each factory's first identifier.");
         std::vector<PROPERTYID> propertyIds;
         for (const auto& factory : factories)
         {
@@ -327,14 +324,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             automation = CreateUiaClient();
             auto host = GetHostElement(automation.Get());
-            auto element = FindByAutomationId(automation.Get(), host.Get(), L"RestartSource");
-            VERIFY_IS_NOT_NULL(element.Get());
-            if (!element)
+            if (!host)
             {
                 return;
             }
             auto cacheRequest = CreateAutomationIdCacheRequest(automation.Get());
-            VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(element.Get(), TreeScope_Element, cacheRequest.Get(), handler.Get(), propertyIds.data(), static_cast<int>(propertyIds.size())));
+            VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get(), propertyIds.data(), static_cast<int>(propertyIds.size())));
             subscribed = true;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -347,11 +342,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"The identifiers read after the restart are valid and stable, and each change raised with them reaches the UIA client.");
         RunOnUIThread([&]()
         {
-            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
-            VERIFY_IS_NOT_NULL(peer);
-            for (const auto& factory : factories)
+            for (size_t i = 0; i < factories.size(); ++i)
             {
+                const auto& factory = factories[i];
                 VerifyFactoryProperties(factory);
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(senders[i]);
+                VERIFY_IS_NOT_NULL(peer);
                 if (peer)
                 {
                     VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { peer->RaisePropertyChangedEvent(factory.firstProperty(), MakeEmptyValue(), MakeRestartValue(factory.firstValue, factory.firstUiaProperty)); }));
@@ -359,11 +355,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
-        const bool allReceived = handler->WaitFor([propertyIds](const std::vector<UiaEventRecord>& records)
+        const bool allReceived = handler->WaitFor([&factories](const std::vector<UiaEventRecord>& records)
         {
-            for (const auto id : propertyIds)
+            for (size_t i = 0; i < factories.size(); ++i)
             {
-                if (!HasEvent(records, UiaEventKind::PropertyChanged, id, L"RestartSource"))
+                if (!HasEvent(records, UiaEventKind::PropertyChanged, factories[i].firstUiaProperty, RestartSenderId(i).c_str()))
                 {
                     return false;
                 }
@@ -372,18 +368,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }, c_eventTimeout);
 
         const auto records = handler->Snapshot();
-        for (const auto& factory : factories)
+        for (size_t i = 0; i < factories.size(); ++i)
         {
-            const size_t count = CountPropertyEvents(records, factory.firstUiaProperty, L"RestartSource");
-            LOG_OUTPUT(L"%s: %u event(s) for UIA property %d.", factory.runtimeClass, static_cast<unsigned int>(count), static_cast<int>(factory.firstUiaProperty));
-            // Each identifier was raised once. The test host may deliver one in-proc UIA event more than once, so at least
-            // one delivery per id is required; an identifier mapped to the UIA property of another one shows up as a
-            // missing id.
-            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(count), 1u);
-            const auto* record = FindLastPropertyEvent(records, factory.firstUiaProperty, L"RestartSource");
-            if (record != nullptr)
+            const auto& factory = factories[i];
+            const auto fromSender = RecordsFromSender(records, RestartSenderId(i));
+            LOG_OUTPUT(L"%s: %u event(s) from its sender, expected UIA property %d.", factory.runtimeClass, static_cast<unsigned int>(fromSender.size()), static_cast<int>(factory.firstUiaProperty));
+            // Each identifier was raised once from its own sender. The test host may deliver one in-proc UIA event more
+            // than once, so at least one delivery is required, and every delivery from this sender must carry the
+            // documented UIA property of the identifier and the value raised with it.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(fromSender.size()), 1u);
+            for (const auto& record : fromSender)
             {
-                VerifyRestartValue(factory.firstValue, factory.firstUiaProperty, *record);
+                if (record.kind != UiaEventKind::PropertyChanged || record.propertyId != factory.firstUiaProperty)
+                {
+                    LOG_OUTPUT(L"%s was reported as UIA property %d.", factory.runtimeClass, static_cast<int>(record.propertyId));
+                }
+                VERIFY_ARE_EQUAL(static_cast<int>(UiaEventKind::PropertyChanged), static_cast<int>(record.kind));
+                VERIFY_ARE_EQUAL(static_cast<int>(factory.firstUiaProperty), static_cast<int>(record.propertyId));
+                VerifyRestartValue(factory.firstValue, factory.firstUiaProperty, record);
             }
         }
         VERIFY_IS_TRUE(allReceived);

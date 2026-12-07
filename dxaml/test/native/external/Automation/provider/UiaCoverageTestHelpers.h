@@ -294,6 +294,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return false;
     }
 
+    // The records whose sender has the given AutomationId.
+    inline std::vector<UiaEventRecord> RecordsFromSender(const std::vector<UiaEventRecord>& records, const std::wstring& senderAutomationId)
+    {
+        std::vector<UiaEventRecord> result;
+        for (const auto& record : records)
+        {
+            if (record.senderAutomationId == senderAutomationId)
+            {
+                result.push_back(record);
+            }
+        }
+        return result;
+    }
+
     inline const UiaEventRecord* FindLastPropertyEvent(const std::vector<UiaEventRecord>& records, PROPERTYID propertyId, const wchar_t* senderAutomationId)
     {
         const UiaEventRecord* found = nullptr;
@@ -531,4 +545,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     // AutomationPeer.RaisePropertyChangedEvent rejects null old and new values, so tests that report a change without a
     // value pass this object. Defined in UiaCoverageTestHelpers.cpp.
     Platform::Object^ MakeEmptyValue();
+
+    // Creates one small Button per AutomationId in a wrapping panel and makes the panel the window content, so a test can
+    // raise each case of a table from its own UIA sender and tie every delivered event to the case that raised it. Must
+    // run on the UI thread. Defined in UiaCoverageTestHelpers.cpp.
+    std::vector<xaml_controls::Button^> CreateSenderButtons(const std::vector<std::wstring>& automationIds);
 } } } } } }

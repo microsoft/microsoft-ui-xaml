@@ -200,6 +200,8 @@ namespace
         if (textPattern)
         {
             VERIFY_SUCCEEDED(textPattern->get_DocumentRange(&document));
+            // The caller skips every attribute check when there is no range, so a missing document range must fail here.
+            VERIFY_IS_NOT_NULL(document.Get());
         }
         return document;
     }

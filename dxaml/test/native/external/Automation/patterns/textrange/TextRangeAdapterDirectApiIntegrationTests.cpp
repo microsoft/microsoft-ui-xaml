@@ -109,7 +109,14 @@ namespace
         }
         auto textProvider = dynamic_cast<xap::ITextProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Text));
         VERIFY_IS_NOT_NULL(textProvider);
-        return textProvider ? textProvider->DocumentRange : nullptr;
+        if (!textProvider)
+        {
+            return nullptr;
+        }
+        // Callers skip their range checks when there is no range, so a missing document range must fail here.
+        auto document = textProvider->DocumentRange;
+        VERIFY_IS_NOT_NULL(document);
+        return document;
     }
 }
 

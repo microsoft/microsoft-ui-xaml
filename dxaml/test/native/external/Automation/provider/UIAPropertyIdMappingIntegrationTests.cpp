@@ -284,6 +284,12 @@ namespace
 
     const std::chrono::milliseconds c_eventTimeout(15000);
 
+    // The AutomationId of the Button that raises the change of the case at the given index.
+    std::wstring CaseSenderId(size_t index)
+    {
+        return L"Prop" + std::to_wstring(index);
+    }
+
     // Shared scene: one Button whose peer raises the property changes, and a UIA client subscribed to the given
     // properties of that Button.
     struct PropertyChangeScene
@@ -323,6 +329,36 @@ namespace
             return subscribed;
         }
 
+        // One sender Button per AutomationId instead of the single Button, and a UIA client subscribed to the given
+        // properties on the host element for its whole subtree.
+        std::vector<xaml_controls::Button^> senders;
+
+        bool SetupSenders(const std::vector<std::wstring>& senderIds, const std::vector<PROPERTYID>& propertyIds)
+        {
+            RunOnUIThread([&]()
+            {
+                senders = CreateSenderButtons(senderIds);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool subscribed = false;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                automation = CreateUiaClient();
+                auto host = GetHostElement(automation.Get());
+                if (!host)
+                {
+                    return;
+                }
+                auto cacheRequest = CreateAutomationIdCacheRequest(automation.Get());
+                std::vector<PROPERTYID> ids(propertyIds);
+                VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get(), ids.data(), static_cast<int>(ids.size())));
+                subscribed = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return subscribed;
+        }
+
         void Release()
         {
             UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
@@ -336,6 +372,7 @@ namespace
             RunOnUIThread([&]()
             {
                 button = nullptr;
+                senders.clear();
             });
         }
     };
@@ -370,57 +407,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         std::vector<PropertyCase> cases;
         std::vector<PROPERTYID> propertyIds;
-        std::vector<std::pair<PROPERTYID, bool>> requiredDeliveries; // UIA id, and whether the delivery must be VT_EMPTY.
+        std::vector<std::wstring> senderIds;
+        std::vector<std::pair<size_t, bool>> requiredDeliveries; // Case index, and whether the delivery must be VT_EMPTY.
         RunOnUIThread([&]()
         {
             cases = GetMappedPropertyCases();
-            for (const auto& propertyCase : cases)
+            for (size_t i = 0; i < cases.size(); ++i)
             {
-                VERIFY_IS_NOT_NULL(propertyCase.property);
-                propertyIds.push_back(propertyCase.uiaProperty);
-                if (IsDeliveryRequired(propertyCase))
+                VERIFY_IS_NOT_NULL(cases[i].property);
+                propertyIds.push_back(cases[i].uiaProperty);
+                senderIds.push_back(CaseSenderId(i));
+                if (IsDeliveryRequired(cases[i]))
                 {
-                    requiredDeliveries.emplace_back(propertyCase.uiaProperty, IsRaisedWithEmptyValueToo(propertyCase.kind));
+                    requiredDeliveries.emplace_back(i, IsRaisedWithEmptyValueToo(cases[i].kind));
                 }
             }
         });
-        LOG_OUTPUT(L"Raising %u property changes.", static_cast<unsigned int>(cases.size()));
-        if (!scene.Setup(propertyIds))
+        LOG_OUTPUT(L"Raising %u property changes, each from its own sender.", static_cast<unsigned int>(cases.size()));
+        // Several cases raise the same payload (true, an empty value, an enum value 1). Raising each case from its own
+        // Button ties every delivered change to the XAML property that raised it, so a property reported under the UIA
+        // id of another one fails even when their payloads are identical.
+        if (!scene.SetupSenders(senderIds, propertyIds))
         {
             return;
         }
 
         RunOnUIThread([&]()
         {
-            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.button);
-            VERIFY_IS_NOT_NULL(peer);
-            if (!peer)
-            {
-                return;
-            }
             for (size_t i = 0; i < cases.size(); ++i)
             {
-                peer->RaisePropertyChangedEvent(cases[i].property, MakeOldValue(cases[i].kind), MakeNewValue(cases[i], i));
-            }
-            for (const auto& propertyCase : cases)
-            {
-                if (IsRaisedWithEmptyValueToo(propertyCase.kind))
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.senders[i]);
+                VERIFY_IS_NOT_NULL(peer);
+                if (!peer)
                 {
-                    peer->RaisePropertyChangedEvent(propertyCase.property, MakeEmptyValue(), MakeEmptyValue());
+                    continue;
+                }
+                peer->RaisePropertyChangedEvent(cases[i].property, MakeOldValue(cases[i].kind), MakeNewValue(cases[i], i));
+                if (IsRaisedWithEmptyValueToo(cases[i].kind))
+                {
+                    peer->RaisePropertyChangedEvent(cases[i].property, MakeEmptyValue(), MakeEmptyValue());
                 }
             }
         });
 
         auto handler = scene.handler;
-        const bool allReceived = handler->WaitFor([requiredDeliveries](const std::vector<UiaEventRecord>& records)
+        const bool allReceived = handler->WaitFor([&cases, &requiredDeliveries](const std::vector<UiaEventRecord>& records)
         {
             for (const auto& required : requiredDeliveries)
             {
+                const auto senderId = CaseSenderId(required.first);
                 bool found = false;
                 for (const auto& record : records)
                 {
-                    found = found || (record.kind == UiaEventKind::PropertyChanged && record.propertyId == required.first &&
-                        record.senderAutomationId == L"PropertySource" && (!required.second || record.valueType == VT_EMPTY));
+                    found = found || (record.kind == UiaEventKind::PropertyChanged && record.propertyId == cases[required.first].uiaProperty &&
+                        record.senderAutomationId == senderId && (!required.second || record.valueType == VT_EMPTY));
                 }
                 if (!found)
                 {
@@ -432,40 +472,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         const auto records = handler->Snapshot();
         // Log every outcome before checking, so one run shows all properties.
-        std::vector<size_t> counts(cases.size(), 0);
+        std::vector<std::vector<UiaEventRecord>> fromSenders(cases.size());
         std::vector<size_t> requiredCounts(cases.size(), 0);
         for (size_t i = 0; i < cases.size(); ++i)
         {
-            for (const auto& record : records)
+            fromSenders[i] = RecordsFromSender(records, CaseSenderId(i));
+            for (const auto& record : fromSenders[i])
             {
-                if (record.kind == UiaEventKind::PropertyChanged && record.propertyId == cases[i].uiaProperty && record.senderAutomationId == L"PropertySource")
+                if (record.kind == UiaEventKind::PropertyChanged && record.propertyId == cases[i].uiaProperty && IsRequiredDelivery(cases[i], record))
                 {
-                    ++counts[i];
-                    if (IsRequiredDelivery(cases[i], record))
-                    {
-                        ++requiredCounts[i];
-                    }
+                    ++requiredCounts[i];
                 }
             }
-            LOG_OUTPUT(L"%s: %u event(s) for UIA property %d, %u of them the required delivery (required: %d).", cases[i].name, static_cast<unsigned int>(counts[i]),
-                static_cast<int>(cases[i].uiaProperty), static_cast<unsigned int>(requiredCounts[i]), IsDeliveryRequired(cases[i]) ? 1 : 0);
+            LOG_OUTPUT(L"%s: %u event(s) from its sender (expected UIA property %d), %u of them the required delivery (required: %d).", cases[i].name,
+                static_cast<unsigned int>(fromSenders[i].size()), static_cast<int>(cases[i].uiaProperty), static_cast<unsigned int>(requiredCounts[i]), IsDeliveryRequired(cases[i]) ? 1 : 0);
         }
         for (size_t i = 0; i < cases.size(); ++i)
         {
             LOG_OUTPUT(L"Checking %s.", cases[i].name);
             if (IsDeliveryRequired(cases[i]))
             {
-                // The test host may deliver one in-proc UIA event more than once, so at least one required delivery per id
-                // is expected; a property reported under the id of another one shows up as a missing id.
+                // The test host may deliver one in-proc UIA event more than once, so at least one required delivery is
+                // expected from the case's sender.
                 VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(requiredCounts[i]), 1u);
             }
-            // Every delivered change carries a value raised for that property.
-            for (const auto& record : records)
+            // Every change delivered from the case's sender carries the documented UIA id of the case and a value
+            // raised for it.
+            for (const auto& record : fromSenders[i])
             {
-                if (record.kind == UiaEventKind::PropertyChanged && record.propertyId == cases[i].uiaProperty && record.senderAutomationId == L"PropertySource")
+                if (record.kind != UiaEventKind::PropertyChanged || record.propertyId != cases[i].uiaProperty)
                 {
-                    VerifyDeliveredValue(cases[i], i, record);
+                    LOG_OUTPUT(L"%s was reported as UIA property %d.", cases[i].name, static_cast<int>(record.propertyId));
                 }
+                VERIFY_ARE_EQUAL(static_cast<int>(UiaEventKind::PropertyChanged), static_cast<int>(record.kind));
+                VERIFY_ARE_EQUAL(static_cast<int>(cases[i].uiaProperty), static_cast<int>(record.propertyId));
+                VerifyDeliveredValue(cases[i], i, record);
             }
         }
         VERIFY_IS_TRUE(allReceived);

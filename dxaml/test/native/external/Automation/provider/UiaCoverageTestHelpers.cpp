@@ -70,4 +70,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return ref new UiaCoverageMocks::EmptyPropertyValue();
     }
 
+    std::vector<xaml_controls::Button^> CreateSenderButtons(const std::vector<std::wstring>& automationIds)
+    {
+        std::vector<xaml_controls::Button^> buttons;
+        auto panel = ref new xaml_controls::VariableSizedWrapGrid();
+        panel->Orientation = xaml_controls::Orientation::Horizontal;
+        panel->ItemWidth = 36;
+        panel->ItemHeight = 16;
+        for (const auto& automationId : automationIds)
+        {
+            auto button = ref new xaml_controls::Button();
+            auto id = ref new Platform::String(automationId.c_str());
+            button->Content = id;
+            xaml_automation::AutomationProperties::SetAutomationId(button, id);
+            panel->Children->Append(button);
+            buttons.push_back(button);
+        }
+        test_infra::TestServices::WindowHelper->WindowContent = panel;
+        return buttons;
+    }
+
 } } } } } }
