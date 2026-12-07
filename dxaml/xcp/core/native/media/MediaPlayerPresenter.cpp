@@ -569,6 +569,12 @@ _Check_return_ HRESULT CMediaPlayerPresenter::UpdateState()
 {
     HRESULT hr = S_OK;
 
+    // Keep polling for a video's first frame, but an empty or audio-only presenter has nothing to refresh.
+    if (!HasVideo() && GetSwapChainHandle() == nullptr)
+    {
+        return S_OK;
+    }
+
     if (GetSwapChainHandle() == nullptr)
     {
         IFC(SetMediaPlayerSwapChain());

@@ -6,11 +6,16 @@
 #include "IFocusController.h"
 #include "NavigationFocusEventArgs.h"
 
+namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace UIBridgeFocus {
+    class FocusControllerUnitTests;
+} } } } }
+
 class __declspec(uuid("078216f2-d1b8-4395-bc8d-da6699be028a")) FocusController : public Microsoft::WRL::RuntimeClass<
     Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::WinRtClassicComMix>,
     xaml_hosting::IFocusController>
 {
     InspectableClass(L"Microsoft.UI.Xaml.Hosting.FocusController", TrustLevel::BaseTrust);
+    friend class ::Windows::UI::Xaml::Tests::UIBridgeFocus::FocusControllerUnitTests;
 private:
     _Check_return_ HRESULT Init();
     _Check_return_ HRESULT DeInit();

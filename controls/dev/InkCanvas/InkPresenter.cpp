@@ -27,13 +27,17 @@ namespace
 
     struct GenericInkCallback : winrt::implements<GenericInkCallback, IInkHostWorkItem>
     {
-        GenericInkCallback(std::function<void()> func)
-            : m_func(std::move(func))
+        // inkThreadId: the host's shared ink thread id, recorded by every work item before it runs (see
+        // InkPresenter::m_inkThreadId).
+        GenericInkCallback(std::shared_ptr<std::atomic<DWORD>> inkThreadId, std::function<void()> func)
+            : m_inkThreadId(std::move(inkThreadId))
+            , m_func(std::move(func))
         {
         }
 
         IFACEMETHODIMP Invoke() try
         {
+            m_inkThreadId->store(::GetCurrentThreadId(), std::memory_order_relaxed);
             m_func();
             return S_OK;
         }
@@ -55,7 +59,37 @@ namespace
         }
 
     private:
+        const std::shared_ptr<std::atomic<DWORD>> m_inkThreadId;
         std::function<void()> m_func;
+    };
+
+    // Completion of a synchronous work item, shared by the waiting caller and the queued work item so neither
+    // side depends on the other's lifetime.
+    struct SyncWorkItemCompletion
+    {
+        winrt::handle done{ ::CreateEventW(nullptr, /* bManualReset */ TRUE, /* bInitialState */ FALSE, nullptr) };
+        std::exception_ptr error;
+        // Whether the work item found an OS presenter to run against (false: never created, or shut down).
+        bool ran{ false };
+    };
+
+    // Owned only by the queued work item. Signals the waiter when the item is released, so a caller is never
+    // left waiting on an item the ink host drops without running it (host shutdown).
+    struct SignalOnRelease
+    {
+        explicit SignalOnRelease(std::shared_ptr<SyncWorkItemCompletion> completion)
+            : m_completion(std::move(completion))
+        {
+        }
+        SignalOnRelease(SignalOnRelease const&) = delete;
+        SignalOnRelease& operator=(SignalOnRelease const&) = delete;
+        ~SignalOnRelease()
+        {
+            ::SetEvent(m_completion->done.get());
+        }
+
+    private:
+        const std::shared_ptr<SyncWorkItemCompletion> m_completion;
     };
 }
 
@@ -704,8 +738,12 @@ void InkInputConfiguration::IsPenHapticFeedbackEnabled(bool value)
 // InkPresenter
 // ---------------------------------------------------------------------------
 
-InkPresenter::InkPresenter(winrt::com_ptr<IInkDesktopHost> const& inkHost, winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
+InkPresenter::InkPresenter(
+    winrt::com_ptr<IInkDesktopHost> const& inkHost,
+    std::shared_ptr<std::atomic<DWORD>> const& inkThreadId,
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
     : m_inkHost(inkHost)
+    , m_inkThreadId(inkThreadId)
     , m_uiDispatcher(uiDispatcher)
 {
     // A default InkDrawingAttributes is agile, so it is safe to cache here on the UI
@@ -733,7 +771,71 @@ void InkPresenter::QueueInkPresenterWorkItem(std::function<void(inking::InkPrese
             }
         };
 
-    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(std::move(workItemWrapper)).get()));
+    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(m_inkThreadId, std::move(workItemWrapper)).get()));
+}
+
+void InkPresenter::BindRootVisual(
+    winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
+    std::shared_ptr<InkCommitScheduler> const& scheduler,
+    std::function<void(HRESULT)> onBindFailed)
+{
+    auto commitHandler = scheduler->CreateCommitRequestHandler();
+    auto bind = [rootVisual, scheduler, commitHandler](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+
+            // DirectInk QIs the device for IDCompositionDesktopDevicePartner3 (it polls the device's batch ids to
+            // learn when a requested commit has landed) and the visual for IDCompositionVisual2, and fails
+            // otherwise. SetCommitRequestHandler must be called on this (the ink host) thread.
+            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), scheduler->Device()));
+            const HRESULT hr = desktopPresenter->SetCommitRequestHandler(commitHandler.get());
+            if (FAILED(hr))
+            {
+                desktopPresenter->SetRootVisual(nullptr, nullptr);
+                winrt::throw_hresult(hr);
+            }
+
+            // DirectInk parents its visuals under the root and commits its own devices; the root's device still
+            // has to be committed for them to show.
+            scheduler->RequestStructuralCommit();
+        };
+
+    if (!onBindFailed)
+    {
+        QueueInkPresenterWorkItem(std::move(bind));
+        return;
+    }
+
+    // Never wait for the bind here: the shared ink thread may be busy with another canvas's long work item
+    // (SaveAsync, LoadAsync), and a UI thread blocked on it would freeze. Report a failure back on the UI thread.
+    QueueInkPresenterWorkItem(
+        [bind = std::move(bind), onBindFailed = std::move(onBindFailed), uiDispatcher = m_uiDispatcher](inking::InkPresenter const& presenter)
+        {
+            HRESULT hr = S_OK;
+            try
+            {
+                bind(presenter);
+            }
+            catch (...)
+            {
+                hr = winrt::to_hresult();
+            }
+            if (FAILED(hr))
+            {
+                // A false return means the UI thread is shutting down, so there is nothing left to fall back for.
+                static_cast<void>(uiDispatcher.TryEnqueue([onBindFailed, hr]() { onBindFailed(hr); }));
+            }
+        });
+}
+
+void InkPresenter::UnbindRootVisual()
+{
+    QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(nullptr));
+            winrt::check_hresult(desktopPresenter->SetRootVisual(nullptr, nullptr));
+        });
 }
 
 // Post the work item to the ink thread and block the calling thread until it runs. Used by the
@@ -761,7 +863,7 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         throwIfNoPresenter();
     }
 
-    if (::GetCurrentThreadId() == m_inkThreadId)
+    if (::GetCurrentThreadId() == m_inkThreadId->load(std::memory_order_relaxed))
     {
         if (!m_osPresenter)
         {
@@ -771,21 +873,22 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         return;
     }
 
-    // Manual-reset event signaled by the ink thread when the work item has finished. Used instead of
-    // std::future so the wait below can be a COM-pumping wait when pumpMessages is set.
-    winrt::handle doneEvent{ ::CreateEventW(nullptr, /* bManualReset */ TRUE, /* bInitialState */ FALSE, nullptr) };
-    winrt::check_bool(static_cast<bool>(doneEvent));
-    std::exception_ptr workError;
-    bool ran = false;
-    auto strongThis = get_strong();
+    // Shared with the work item, and signaled when it has run or been dropped unrun. The work item references
+    // workItem (and the caller's locals it captures) only while running, and this function never returns before
+    // completion is signaled, so those references stay valid.
+    auto completion = std::make_shared<SyncWorkItemCompletion>();
+    winrt::check_bool(static_cast<bool>(completion->done));
 
-    auto workItemWrapper = [&workItem, &doneEvent, &workError, &ran, strongThis]()
+    // Built inline so the callback (owned by the ink host from here on) holds the only SignalOnRelease reference.
+    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(
+        m_inkThreadId,
+        [&workItem, strongThis = get_strong(), completion, signal = std::make_shared<SignalOnRelease>(completion)]()
         {
             try
             {
                 if (strongThis->m_osPresenter)
                 {
-                    ran = true;
+                    completion->ran = true;
                     workItem(strongThis->m_osPresenter);
                 }
             }
@@ -793,15 +896,13 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
             {
                 // Captured here and rethrown on the calling thread below: the ink thread has no way
                 // to raise it at the caller.
-                workError = std::current_exception();
+                completion->error = std::current_exception();
             }
-            ::SetEvent(doneEvent.get());
-        };
+            ::SetEvent(completion->done.get());
+        }).get()));
 
-    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(workItemWrapper).get()));
-
-    // Safe to capture workItem/doneEvent/workError by reference: we block here until the ink thread
-    // has finished running workItemWrapper (it signals doneEvent last).
+    HANDLE handle = completion->done.get();
+    bool waited = false;
     if (pumpMessages)
     {
         // Clipboard path: the OS runs the OLE clipboard on the ink thread, which can SendMessage back
@@ -809,21 +910,22 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         // so pump COM calls - this services the incoming cross-apartment OLE call and lets the
         // ink-thread work finish. COWAIT_DISPATCH_CALLS limits reentrancy to COM (it does not pump
         // arbitrary input / window messages).
-        HANDLE handle = doneEvent.get();
         DWORD signaledIndex = 0;
-        winrt::check_hresult(::CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &handle, &signaledIndex));
+        waited = SUCCEEDED(::CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &handle, &signaledIndex));
     }
-    else
+    if (!waited)
     {
-        ::WaitForSingleObject(doneEvent.get(), INFINITE);
+        // Also the fallback if the pumping wait fails: the work item may still be running, so do not return early.
+        ::WaitForSingleObject(handle, INFINITE);
     }
 
+    std::exception_ptr workError = completion->error;
     if (workError)
     {
         std::rethrow_exception(workError);
     }
 
-    if (!ran)
+    if (!completion->ran)
     {
         throwIfNoPresenter();
     }
@@ -843,7 +945,7 @@ void InkPresenter::Start()
     winrt::get_self<::InkStrokeInput>(m_strokeInput)->SetOwner(weakSelf);
     winrt::get_self<::InkUnprocessedInput>(m_unprocessedInput)->SetOwner(weakSelf);
 
-    auto callback = winrt::make<GenericInkCallback>([weakSelf, inkHost]()
+    auto callback = winrt::make<GenericInkCallback>(m_inkThreadId, [weakSelf, inkHost]()
         {
             auto strong = weakSelf.get();
             if (!strong)
@@ -851,9 +953,6 @@ void InkPresenter::Start()
                 return;
             }
             auto self = winrt::get_self<::InkPresenter>(strong);
-
-            // Record the ink thread id so RunInkPresenterWorkItemSync can detect a same-thread call.
-            self->m_inkThreadId = ::GetCurrentThreadId();
 
             // Create the OS presenter on the ink thread and hand it to the proxy.
             winrt::com_ptr inkPresenterDesktop = winrt::capture<IInkPresenterDesktop>(
@@ -898,7 +997,7 @@ InkPresenter::~InkPresenter()
         return;
     }
 
-    if (!m_inkHost || ::GetCurrentThreadId() == m_inkThreadId)
+    if (!m_inkHost || ::GetCurrentThreadId() == m_inkThreadId->load(std::memory_order_relaxed))
     {
         objects.Release();
         return;
@@ -908,7 +1007,7 @@ InkPresenter::~InkPresenter()
     {
         auto shared = std::make_shared<InkThreadObjects>(std::move(objects));
         winrt::check_hresult(m_inkHost->QueueWorkItem(
-            winrt::make<GenericInkCallback>([shared]() { shared->Release(); }).get()));
+            winrt::make<GenericInkCallback>(m_inkThreadId, [shared]() { shared->Release(); }).get()));
     }
     catch (...)
     {
@@ -981,7 +1080,7 @@ void InkPresenter::Shutdown()
         return;
     }
 
-    if (::GetCurrentThreadId() == m_inkThreadId)
+    if (::GetCurrentThreadId() == m_inkThreadId->load(std::memory_order_relaxed))
     {
         TakeInkThreadObjects().Release();
         return;
@@ -997,7 +1096,7 @@ void InkPresenter::Shutdown()
         return;
     }
 
-    auto work = winrt::make<GenericInkCallback>([strongThis = get_strong(), doneEvent]()
+    auto work = winrt::make<GenericInkCallback>(m_inkThreadId, [strongThis = get_strong(), doneEvent]()
         {
             strongThis->TakeInkThreadObjects().Release();
             ::SetEvent(doneEvent->get());
@@ -1015,27 +1114,6 @@ void InkPresenter::Shutdown()
     {
         OutputDebugStringW(L"InkPresenter: ink-thread shutdown did not finish within 2s; continuing teardown.\n");
     }
-}
-
-void InkPresenter::SetRootVisual(winrt::com_ptr<IDCompositionVisual> const& rootVisual, winrt::com_ptr<IDCompositionDevice> const& device)
-{
-    QueueInkPresenterWorkItem([rootVisual, device](inking::InkPresenter const& presenter)
-        {
-            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
-            if (!rootVisual)
-            {
-                winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(nullptr));
-                winrt::check_hresult(desktopPresenter->SetRootVisual(nullptr, nullptr));
-                return;
-            }
-
-            // Pass the composition device (not nullptr): custom drying needs it for the wet->dry
-            // handoff. The OS only uses the resulting commit provider in custom-dry mode.
-            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), device.get()));
-            auto commitHandler = winrt::make_self<InkCommitRequestHandler>(device);
-            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(commitHandler.as<IInkCommitRequestHandler>().get()));
-            winrt::check_hresult(device->Commit());
-        });
 }
 
 void InkPresenter::OnHighContrastChanged()

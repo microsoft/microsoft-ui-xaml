@@ -4,6 +4,7 @@
 using Common;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
@@ -180,6 +181,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // Verify it's in the visual tree
                 Verify.IsNotNull(systemBackdropElement.XamlRoot, "SystemBackdropElement should be in the visual tree");
+            });
+        }
+
+        [TestMethod]
+        public void EmptyElementHasNoBackdropVisual()
+        {
+            SystemBackdropElement systemBackdropElement = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                systemBackdropElement = new SystemBackdropElement();
+                systemBackdropElement.Width = 200;
+                systemBackdropElement.Height = 200;
+
+                var stackPanel = new StackPanel();
+                stackPanel.Children.Add(systemBackdropElement);
+
+                Content = stackPanel;
+                Content.UpdateLayout();
+            });
+
+            // Let the Loaded event run, then arrange again: both used to create the backdrop visual.
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(systemBackdropElement.IsLoaded, "SystemBackdropElement should be loaded");
+
+                systemBackdropElement.Width = 300;
+                Content.UpdateLayout();
+
+                Verify.IsNull(ElementCompositionPreview.GetElementChildVisual(systemBackdropElement),
+                    "A SystemBackdropElement with no SystemBackdrop should not create a backdrop visual");
             });
         }
 
