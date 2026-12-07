@@ -36,6 +36,8 @@
     <ItemGroup>
         <ClInclude Include="CalendarDatePicker\CalendarDatePickerIntegrationTests.h" />
         <ClInclude Include="CalendarView\CalendarViewAutomationPeerIntegrationTests.h" />
+        <ClInclude Include="CalendarView\CalendarViewChromeCoverageIntegrationTests.h" />
+        <ClInclude Include="CalendarView\CalendarViewGenerationCoverageIntegrationTests.h" />
         <ClInclude Include="CalendarView\CalendarViewIntegrationTests.h" />
         <ClInclude Include="datavirtualization\IItemsRangeInfoIntegrationTests.h" />
         <ClInclude Include="datavirtualization\ISelectionInfoIntegrationTests.h" />
@@ -53,6 +55,8 @@
     <ItemGroup>
         <ClCompile Include="CalendarDatePicker\CalendarDatePickerIntegrationTests.cpp" />
         <ClCompile Include="CalendarView\CalendarViewIntegrationTests.cpp" />
+        <ClCompile Include="CalendarView\CalendarViewChromeCoverageIntegrationTests.cpp" />
+        <ClCompile Include="CalendarView\CalendarViewGenerationCoverageIntegrationTests.cpp" />
         <ClCompile Include="CalendarView\CalendarViewAutomationPeerIntegrationTests.cpp" />
         <ClCompile Include="datavirtualization\ItemIndexRangeIntegrationTests.cpp" />
         <ClCompile Include="datavirtualization\IItemsRangeInfoIntegrationTests.cpp" />
