@@ -813,7 +813,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         EnsureFocusedWindow();
 
-        const int groupCount = 3;
+        // More groups than the 16 entries of one generator item block, so the last focused group lives in a later block.
+        const int groupCount = 18;
+        const int lastFocusedGroup = groupCount - 1;
+        const int enteredGroup = 1;
         xaml_controls::StackPanel^ root = nullptr;
         xaml_controls::ListView^ listView = nullptr;
         xaml_controls::Button^ beforeButton = nullptr;
@@ -825,7 +828,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             root = LoadXaml<xaml_controls::StackPanel>(
                 L"<StackPanel " XAML_NAMESPACES L" Width='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
                 L"  <Button x:Name='beforeButton' Content='before'/>"
-                L"  <ListView x:Name='listView' Width='200'>"
+                L"  <ListView x:Name='listView' Width='200' Height='300'>"
                 L"    <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>"
                 L"    <ListView.GroupStyle>"
                 L"      <GroupStyle>"
@@ -852,7 +855,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             listView = safe_cast<xaml_controls::ListView^>(root->FindName(L"listView"));
             auto source = ref new xaml_data::CollectionViewSource();
             source->IsSourceGrouped = true;
-            source->Source = MakeGroups(groupCount, 2);
+            source->Source = MakeGroups(groupCount, 1);
             listView->ItemsSource = source->View;
             TestServices::WindowHelper->WindowContent = root;
         });
@@ -884,7 +887,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     return;
                 }
                 LOG_OUTPUT(L"GroupItem %d shows the items of group %d.", group, group);
-                VERIFY_ARE_EQUAL(2u, groupItemsControl->Items->Size);
+                VERIFY_ARE_EQUAL(1u, groupItemsControl->Items->Size);
                 if (groupItemsControl->Items->Size > 0)
                 {
                     VerifyStringValue((L"g" + std::to_wstring(group) + L"-0").c_str(), groupItemsControl->Items->GetAt(0));
@@ -906,25 +909,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         };
 
-        LOG_OUTPUT(L"A pointer focus on the second group's header makes it the last focused group.");
+        LOG_OUTPUT(L"A pointer focus on the last group's header makes it the last focused group.");
         RunOnUIThread([&]()
         {
-            VERIFY_IS_TRUE(headers->GetAt(1)->Focus(xaml::FocusState::Pointer));
+            VERIFY_IS_TRUE(headers->GetAt(lastFocusedGroup)->Focus(xaml::FocusState::Pointer));
         });
         TestServices::WindowHelper->WaitForIdle();
-        verifyFocused(headers->GetAt(1), L"the second group's header");
+        verifyFocused(headers->GetAt(lastFocusedGroup), L"the last group's header");
 
         LOG_OUTPUT(L"Focus leaves the list.");
         FocusTestHelper::EnsureFocus(beforeButton, xaml::FocusState::Keyboard);
         verifyFocused(beforeButton, L"the button before the list");
 
-        LOG_OUTPUT(L"Keyboard focus that enters the third group's header from outside is forwarded to the last focused group's header.");
+        LOG_OUTPUT(L"Keyboard focus that enters the second group's header from outside is forwarded to the last focused group's header.");
         RunOnUIThread([&]()
         {
-            VERIFY_IS_TRUE(headers->GetAt(2)->Focus(xaml::FocusState::Keyboard));
+            VERIFY_IS_TRUE(headers->GetAt(enteredGroup)->Focus(xaml::FocusState::Keyboard));
         });
         TestServices::WindowHelper->WaitForIdle();
-        verifyFocused(headers->GetAt(1), L"the second group's header");
+        verifyFocused(headers->GetAt(lastFocusedGroup), L"the last group's header");
     }
 
 } } } } } }
