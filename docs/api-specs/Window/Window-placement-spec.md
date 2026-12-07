@@ -42,9 +42,9 @@ defines a read-only way to get a window's current placement from AppWindow. It d
 an app-callable way to apply placement.
 
 The AppWindow APIs in this spec are in `WindowsAppSDKContract` 2.8. `Window.PlacementId` is
-in `WinUIContract` 12. Until they ship as stable, preview releases mark these APIs
-experimental. Other experimental placement APIs are not part of this spec, and they stay
-experimental. See
+in `WinUIContract` 12. This spec calls this set of APIs **Window-Placement-v1**. Until they
+ship as stable, preview releases mark these APIs experimental. Other experimental placement
+APIs are not part of Window-Placement-v1, and they stay experimental. See
 [Relationship to existing experimental APIs](#relationship-to-existing-experimental-apis).
 
 ### 1.1. Guiding principles
@@ -515,13 +515,12 @@ For possible additions to these APIs, see
 Earlier experimental Windows App SDK releases include a different `AppWindowPlacementDetails`
 shape and other experimental placement members on AppWindow. These APIs fall into two groups:
 
-- **Part of this spec.** These APIs are experimental in preview releases. They become stable
-  in `WindowsAppSDKContract` 2.8 and `WinUIContract` 12, with the shape in
-  [section 5](#5-api-details).
-- **Not part of this spec.** These APIs stay experimental. They do not become stable in
-  `WindowsAppSDKContract` 2.8.
+- **Part of Window-Placement-v1.** These APIs are experimental in preview releases. They
+  become stable when Window-Placement-v1 ships, with the shape in [section 5](#5-api-details).
+- **Not part of Window-Placement-v1.** These APIs stay experimental. They do not become stable
+  when Window-Placement-v1 ships.
 
-**Part of this spec: stable in `WindowsAppSDKContract` 2.8 and `WinUIContract` 12**
+**Part of Window-Placement-v1: becomes stable**
 
 | Experimental API | Stable shape |
 | --- | --- |
@@ -533,7 +532,7 @@ shape and other experimental placement members on AppWindow. These APIs fall int
 
 `AppWindowPlacementState` and `Window.PlacementId` are new in this spec.
 
-**Not part of this spec: stay experimental, not stable in `WindowsAppSDKContract` 2.8**
+**Not part of Window-Placement-v1: stays experimental**
 
 | Experimental API | Notes |
 | --- | --- |
