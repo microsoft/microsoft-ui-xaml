@@ -486,22 +486,14 @@ HRESULT CWindowChrome::RefreshToolbarOffset()
     {
         auto userTitlebar = GetPeer()->GetUserTitleBarNoRef();
 
-        if (userTitlebar)
+        if (userTitlebar && userTitlebar->IsActive())
         {
-            // A title bar that isn't in the live tree yet has no XamlRoot or size, so clear any offset left
-            // by a previous title bar. SizeChanged calls back here after the new one is laid out.
-            if (!userTitlebar->IsActive())
-            {
-                IFC_RETURN(Diagnostics::DiagnosticsInterop::ClearToolbarOffset(xamlRoot.Get()));
-                return S_OK;
-            }
-
             IFC_RETURN(DirectUI::DXamlServices::TryGetPeer(userTitlebar, &peer));
             IFC_RETURN(peer.As(&titlebarPeer));
             // If the titlebar is active, update the toolbar offset to account for it
             IFC_RETURN(Diagnostics::DiagnosticsInterop::UpdateToolbarOffset(titlebarPeer.Get()));
         }
-        else // default case with no titlebar uielement assigned
+        else // default case with no active titlebar uielement assigned
         {
             IFC_RETURN(Diagnostics::DiagnosticsInterop::SetToolbarOffset(xamlRoot.Get(), defaultTitlebarHeight));
         }
