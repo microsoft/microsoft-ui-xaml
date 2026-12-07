@@ -93,6 +93,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return std::abs(expected - actual) < c_tolerance;
         }
 
+        enum class WheelCommand { None, Up, Down };
+
+        // Shared with a PointerWheelChanged handler; only accessed on the UI thread.
+        struct WheelHandlerState
+        {
+            WheelCommand command = WheelCommand::None;
+            int calls = 0;
+            HRESULT hr = S_OK;
+        };
+
         // Loads the markup (after the optional prepare step) as window content and waits for Loaded and idle.
         // Returns null when loading failed; callers return early then.
         xaml::FrameworkElement^ LoadContent(Platform::String^ markup, const std::function<void(xaml::FrameworkElement^)>& prepare = nullptr)
@@ -146,8 +156,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // An ItemsControl whose template is a ScrollViewer around the ItemsPresenter and whose items panel is a
         // VirtualizingStackPanel; items are 40px along the stacking direction and 60px across it (non-square, so width/height
         // mix-ups show). The vertical list is 200x400 (10 items per viewport), the horizontal one 400x200. The items source is
-        // set before the control enters the tree.
-        Scene LoadList(bool horizontal, Platform::Collections::Vector<Platform::Object^>^ items, const wchar_t* hostAttributes = L"")
+        // set before the control enters the tree. The optional attributes are added to the template's ScrollViewer and to the
+        // panel.
+        Scene LoadList(bool horizontal, Platform::Collections::Vector<Platform::Object^>^ items, const wchar_t* hostAttributes = L"",
+            const wchar_t* viewerAttributes = L"", const wchar_t* panelAttributes = L"")
         {
             Scene scene;
             TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
@@ -159,9 +171,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 + (horizontal
                     ? L"HorizontalScrollBarVisibility='Auto' HorizontalScrollMode='Enabled' VerticalScrollBarVisibility='Disabled' VerticalScrollMode='Disabled'"
                     : L"VerticalScrollBarVisibility='Auto'")
-                + L"><ItemsPresenter/></ScrollViewer></ControlTemplate></ItemsControl.Template>"
+                + L" " + viewerAttributes + L"><ItemsPresenter/></ScrollViewer></ControlTemplate></ItemsControl.Template>"
                 L"    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation='"
-                + (horizontal ? L"Horizontal" : L"Vertical") + L"'/></ItemsPanelTemplate></ItemsControl.ItemsPanel>"
+                + (horizontal ? L"Horizontal" : L"Vertical") + L"' " + panelAttributes + L"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>"
                 L"    <ItemsControl.ItemTemplate><DataTemplate><Border "
                 + (horizontal ? L"Width='40' Height='60'" : L"Width='60' Height='40'")
                 + L"><TextBlock Text='{Binding}'/></Border></DataTemplate></ItemsControl.ItemTemplate>"
@@ -518,7 +530,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0.0, m.verticalOffset);
     }
 
-    void VirtualizingStackPanelCoverageIntegrationTests::VerifyCtrlMouseWheelIsPassedToScrollOwner()
+    void VirtualizingStackPanelCoverageIntegrationTests::VerifyCtrlMouseWheelDoesNotScrollPanel()
     {
         TestCleanupWrapper cleanup;
         auto scene = LoadList(false, MakeItems(50));
@@ -548,11 +560,129 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         m = Do(panel, [&]() { VERIFY_SUCCEEDED(CallAndCapture([&]() { panel->MouseWheelUp(); })); });
         VERIFY_IS_TRUE(IsClose(3.0, m.verticalOffset));
         VERIFY_ARE_EQUAL(0.0, m.horizontalOffset);
-        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1.0f, scene.viewer->ZoomFactor); });
 
         releaseCtrl.reset();
         VERIFY_IS_TRUE(IsClose(4.5, Do(panel, [&]() { panel->MouseWheelDown(); }).verticalOffset));
         VERIFY_IS_TRUE(IsClose(3.0, Do(panel, [&]() { panel->MouseWheelUp(); }).verticalOffset));
+    }
+
+    void VirtualizingStackPanelCoverageIntegrationTests::VerifyCtrlMouseWheelIsPassedToScrollOwner()
+    {
+        TestCleanupWrapper cleanup;
+        // The viewer can zoom between 1 and 4 and stops zoom chaining at those limits, so a wheel handed to it with the wrong
+        // zoom direction at a limit is dropped. The transparent panel background makes the whole viewport hit the panel.
+        auto scene = LoadList(false, MakeItems(50), L"",
+            L"ZoomMode='Enabled' MinZoomFactor='1' MaxZoomFactor='4' IsZoomChainingEnabled='True'", L"Background='Transparent'");
+        if (!scene.panel)
+        {
+            return;
+        }
+        auto viewer = scene.viewer;
+
+        // The viewer hands only the pointer-wheel message currently being routed to DirectManipulation, so the panel's wheel
+        // commands are called from a PointerWheelChanged handler on the panel. The handler marks the event handled, so the
+        // viewer never processes the wheel itself.
+        auto state = std::make_shared<WheelHandlerState>();
+        auto viewChangedEvent = std::make_shared<Event>();
+        auto wheelRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerWheelChanged);
+        auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
+        RunOnUIThread([&]()
+        {
+            wheelRegistration.Attach(scene.panel, ref new xaml_input::PointerEventHandler(
+                [state](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+            {
+                auto panel = safe_cast<xaml_controls::VirtualizingStackPanel^>(sender);
+                ++state->calls;
+                if (state->command == WheelCommand::Up)
+                {
+                    state->hr = CallAndCapture([&]() { panel->MouseWheelUp(); });
+                }
+                else if (state->command == WheelCommand::Down)
+                {
+                    state->hr = CallAndCapture([&]() { panel->MouseWheelDown(); });
+                }
+                args->Handled = true;
+            }));
+            viewChangedRegistration.Attach(viewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangedEventArgs^>(
+                [viewChangedEvent](Platform::Object^, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
+            {
+                if (!args->IsIntermediate)
+                {
+                    viewChangedEvent->Set();
+                }
+            }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        float zoomFactor = 0;
+        auto readZoom = [&]()
+        {
+            RunOnUIThread([&]() { zoomFactor = viewer->ZoomFactor; });
+            LOG_OUTPUT(L"ZoomFactor %.4f", zoomFactor);
+            return zoomFactor;
+        };
+        // Injects Ctrl+wheel notches over the list with the given handler command and verifies the handler ran once and the
+        // panel command succeeded.
+        auto wheel = [&](WheelCommand command, int notches)
+        {
+            RunOnUIThread([&]() { state->command = command; state->hr = E_PENDING; });
+            viewChangedEvent->Reset();
+            int callsBefore = 0;
+            RunOnUIThread([&]() { callsBefore = state->calls; });
+            TestServices::InputHelper->ScrollMouseWheel(scene.host, notches);
+            int calls = callsBefore;
+            HRESULT hr = E_PENDING;
+            for (int i = 0; i < 50 && calls == callsBefore; ++i)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { calls = state->calls; hr = state->hr; });
+            }
+            VERIFY_ARE_EQUAL(callsBefore + 1, calls);
+            if (command != WheelCommand::None)
+            {
+                VERIFY_SUCCEEDED(hr);
+            }
+        };
+
+        VERIFY_ARE_EQUAL(1.0f, readZoom());
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+        auto releaseCtrl = wil::scope_exit([]()
+        {
+            try
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Control: the handled Ctrl+wheel that is not handed to the panel does not zoom.");
+        wheel(WheelCommand::None, 1);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_FALSE(viewChangedEvent->HasFired());
+        VERIFY_ARE_EQUAL(1.0f, readZoom());
+
+        LOG_OUTPUT(L"At the minimum zoom, Ctrl+wheel up through MouseWheelUp zooms in.");
+        wheel(WheelCommand::Up, 1);
+        VERIFY_IS_TRUE(viewChangedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_GREATER_THAN(readZoom(), 1.01f);
+
+        viewChangedEvent->Reset();
+        RunOnUIThread([&]() { viewer->ChangeView(nullptr, nullptr, 4.0f, true /* disableAnimation */); });
+        VERIFY_IS_TRUE(viewChangedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_TRUE(IsClose(4.0, readZoom()));
+
+        LOG_OUTPUT(L"At the maximum zoom, Ctrl+wheel down through MouseWheelDown zooms out.");
+        wheel(WheelCommand::Down, -1);
+        VERIFY_IS_TRUE(viewChangedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_LESS_THAN(readZoom(), 3.99f);
     }
 
     void VirtualizingStackPanelCoverageIntegrationTests::VerifyMakeVisibleAndRegularSnapPointQueries()

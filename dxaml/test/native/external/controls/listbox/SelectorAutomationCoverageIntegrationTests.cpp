@@ -315,77 +315,167 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void SelectorAutomationCoverageIntegrationTests::VerifySelectionEventsRaisedForUiaListeners()
     {
         TestCleanupWrapper cleanup;
-        xaml_controls::ListView^ list = nullptr;
-        std::vector<xaml::UIElement^> markers;
-        auto root = LoadContent(ListViewMarkup(L"SelectionEventsList", L"", true /* all containers realized */), [&](xaml::FrameworkElement^ content)
+        using xaml_controls::ListViewSelectionMode;
+        auto range = [](int first, unsigned int length) { return ref new xaml_data::ItemIndexRange(first, length); };
+
+        // Every step runs on its own ListView, so every event names the step it belongs to: step k's list is 's<k>.list', its
+        // items are 's<k>.item<n>' and its end-of-step marker is 's<k>.end'. A late copy of an earlier step's event therefore
+        // can't be mistaken for (or hide) a wrong event of the current step. Each list's starting selection is set before the
+        // UIA listeners exist. Expected events are written without the step prefix.
+        struct Step
         {
-            list = safe_cast<xaml_controls::ListView^>(content->FindName(L"list"));
-            list->ItemsSource = MakeItems(30, L"item");
-            // Selected before the UIA listeners exist, so a spurious event when it is re-selected cannot be mistaken for a
-            // late copy of an earlier step's event.
-            list->SelectedIndex = 0;
-            // One end-of-step marker per step, inside the list's UIA subtree.
-            auto markerPanel = ref new xaml_controls::StackPanel();
-            for (int i = 0; i < 14; ++i)
+            const wchar_t* description;
+            unsigned int itemCount;
+            ListViewSelectionMode mode;
+            std::vector<int> selectedBefore;
+            std::function<void(xaml_controls::ListView^)> change;
+            std::vector<std::wstring> expected;
+        };
+        const auto single = ListViewSelectionMode::Single;
+        const auto multiple = ListViewSelectionMode::Multiple;
+        std::vector<Step> steps = {
+            { L"Single: select item0 again (no change).", 8, single, { 0 }, [](xaml_controls::ListView^ list) { list->SelectedIndex = 0; }, {} },
+            { L"Single: replace item0 with item1.", 8, single, { 0 }, [](xaml_controls::ListView^ list) { list->SelectedIndex = 1; }, { L"Selected:item1", L"Removed:item0" } },
+            { L"Single: replace item1 with item2.", 8, single, { 1 }, [](xaml_controls::ListView^ list) { list->SelectedIndex = 2; }, { L"Selected:item2", L"Removed:item1" } },
+            { L"Single: clear the selection.", 8, single, { 2 }, [](xaml_controls::ListView^ list) { list->SelectedIndex = -1; }, { L"Removed:item2" } },
+            { L"Switch to Multiple with nothing selected.", 8, single, {}, [](xaml_controls::ListView^ list) { list->SelectionMode = ListViewSelectionMode::Multiple; }, {} },
+            { L"Multiple: select item3..item5.", 8, multiple, {}, [&](xaml_controls::ListView^ list) { list->SelectRange(range(3, 3)); }, ItemEvents(L"Added", 3, 3) },
+            { L"Multiple: deselect item4.", 8, multiple, { 3, 4, 5 }, [&](xaml_controls::ListView^ list) { list->DeselectRange(range(4, 1)); }, { L"Removed:item4" } },
+            { L"Multiple: add item6 while two items are selected.", 8, multiple, { 3, 5 }, [&](xaml_controls::ListView^ list) { list->SelectRange(range(6, 1)); }, { L"Added:item6" } },
+            { L"Multiple: deselect item3, then item5 and item6.", 8, multiple, { 3, 5, 6 }, [&](xaml_controls::ListView^ list) { list->DeselectRange(range(3, 1)); list->DeselectRange(range(5, 2)); }, { L"Removed:item3", L"Removed:item5", L"Removed:item6" } },
+            { L"Multiple: select item7 into an empty selection.", 8, multiple, {}, [&](xaml_controls::ListView^ list) { list->SelectRange(range(7, 1)); }, { L"Selected:item7" } },
+            { L"Multiple: deselect item7.", 8, multiple, { 7 }, [&](xaml_controls::ListView^ list) { list->DeselectRange(range(7, 1)); }, { L"Removed:item7" } },
+            { L"Multiple: select 20 items (the bulk limit) at once.", 21, multiple, {}, [&](xaml_controls::ListView^ list) { list->SelectRange(range(0, 20)); }, ItemEvents(L"Added", 0, 20) },
+            { L"Multiple: deselect those 20 items at once.", 21, multiple, {}, [&](xaml_controls::ListView^ list) { list->DeselectRange(range(0, 20)); }, ItemEvents(L"Removed", 0, 20) },
+            { L"Multiple: select 21 items at once.", 21, multiple, {}, [&](xaml_controls::ListView^ list) { list->SelectRange(range(0, 21)); }, { L"Invalidated:list" } },
+        };
+        for (int i = 0; i < 20; ++i)
+        {
+            steps[12].selectedBefore.push_back(i);
+        }
+
+        const auto prefix = [](size_t step) { return L"s" + std::to_wstring(step) + L"."; };
+        // "<event>:<name>" -> "<event>:s<k>.<name>".
+        const auto inStep = [&](const std::wstring& entry, size_t step)
+        {
+            const auto colon = entry.find(L':');
+            return entry.substr(0, colon + 1) + prefix(step) + entry.substr(colon + 1);
+        };
+        // The step named by an event's sender, or -1 for a sender without a step prefix.
+        const auto stepOf = [](const std::wstring& entry) -> int
+        {
+            const auto colon = entry.find(L':');
+            if (colon == std::wstring::npos || entry.compare(colon + 1, 1, L"s") != 0)
             {
+                return -1;
+            }
+            size_t digits = 0;
+            int step = 0;
+            for (size_t i = colon + 2; i < entry.size() && iswdigit(entry[i]); ++i, ++digits)
+            {
+                step = step * 10 + (entry[i] - L'0');
+            }
+            return (digits > 0 && colon + 2 + digits < entry.size() && entry[colon + 2 + digits] == L'.') ? step : -1;
+        };
+        std::vector<std::set<std::wstring>> expectedByStep;
+        for (size_t i = 0; i < steps.size(); ++i)
+        {
+            std::set<std::wstring> expected;
+            for (const auto& entry : steps[i].expected)
+            {
+                expected.insert(inStep(entry, i));
+            }
+            expectedByStep.push_back(std::move(expected));
+        }
+
+        std::wstring markup = std::wstring(L"<StackPanel ") + c_xmlns + L" Orientation='Horizontal' HorizontalAlignment='Left' VerticalAlignment='Top'>";
+        for (size_t i = 0; i < steps.size(); ++i)
+        {
+            markup += L"<ListView x:Name='list" + std::to_wstring(i) + L"' AutomationProperties.Name='" + prefix(i) + L"list' Width='60' Height='300'>"
+                L"<ListView.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ListView.ItemsPanel></ListView>";
+        }
+        markup += L"</StackPanel>";
+
+        std::vector<xaml_controls::ListView^> lists;
+        std::vector<xaml::UIElement^> markers;
+        auto releaseElements = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { markers.clear(); lists.clear(); }); });
+        auto root = LoadContent(markup, [&](xaml::FrameworkElement^ content)
+        {
+            for (size_t i = 0; i < steps.size(); ++i)
+            {
+                auto list = safe_cast<xaml_controls::ListView^>(content->FindName(ref new Platform::String((L"list" + std::to_wstring(i)).c_str())));
+                list->ItemsSource = MakeItems(steps[i].itemCount, (prefix(i) + L"item").c_str());
+                // The end-of-step marker, inside the list's UIA subtree.
                 auto marker = ref new xaml_controls::TextBlock();
                 marker->Text = L"m";
                 marker->FontSize = 4;
-                xaml_automation::AutomationProperties::SetName(marker, ref new Platform::String((L"end" + std::to_wstring(i)).c_str()));
-                markerPanel->Children->Append(marker);
+                xaml_automation::AutomationProperties::SetName(marker, ref new Platform::String((prefix(i) + L"end").c_str()));
+                list->Header = marker;
+                lists.push_back(list);
                 markers.push_back(marker);
             }
-            list->Header = markerPanel;
         });
-        auto releaseMarkers = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { markers.clear(); }); });
-        if (!root || !list)
+        if (!root || lists.size() != steps.size())
         {
             return;
         }
 
-        Automation::AutomationClient::UIAElementInfo uiaInfo;
-        uiaInfo.m_Name = L"SelectionEventsList";
-        uiaInfo.m_AutomationID = L"";
-        uiaInfo.m_ItemStatus = L"";
-        uiaInfo.m_cType = UIA_ListControlTypeId;
-        auto log = std::make_shared<EventLog>();
-
-        struct Step
+        // Starting selections, set while no UIA client listens (no events are raised for them).
+        RunOnUIThread([&]()
         {
-            const wchar_t* description;
-            std::function<void()> change;
-            std::vector<std::wstring> expected;
-        };
-        auto range = [](int first, unsigned int length) { return ref new xaml_data::ItemIndexRange(first, length); };
-        std::vector<Step> steps = {
-            { L"Single: select item0 again (no change).", [&]() { list->SelectedIndex = 0; }, {} },
-            { L"Single: replace item0 with item1.", [&]() { list->SelectedIndex = 1; }, { L"Selected:item1", L"Removed:item0" } },
-            { L"Single: replace item1 with item2.", [&]() { list->SelectedIndex = 2; }, { L"Selected:item2", L"Removed:item1" } },
-            { L"Single: clear the selection.", [&]() { list->SelectedIndex = -1; }, { L"Removed:item2" } },
-            { L"Switch to Multiple with nothing selected.", [&]() { list->SelectionMode = xaml_controls::ListViewSelectionMode::Multiple; }, {} },
-            { L"Multiple: select item3..item5.", [&]() { list->SelectRange(range(3, 3)); }, ItemEvents(L"Added", 3, 3) },
-            { L"Multiple: deselect item4.", [&]() { list->DeselectRange(range(4, 1)); }, { L"Removed:item4" } },
-            { L"Multiple: add item6 while two items are selected.", [&]() { list->SelectRange(range(6, 1)); }, { L"Added:item6" } },
-            { L"Multiple: deselect item3, then item5 and item6.", [&]() { list->DeselectRange(range(3, 1)); list->DeselectRange(range(5, 2)); }, { L"Removed:item3", L"Removed:item5", L"Removed:item6" } },
-            { L"Multiple: select item7 into an empty selection.", [&]() { list->SelectRange(range(7, 1)); }, { L"Selected:item7" } },
-            { L"Multiple: deselect item7.", [&]() { list->DeselectRange(range(7, 1)); }, { L"Removed:item7" } },
-            { L"Multiple: select 20 items (the bulk limit) at once.", [&]() { list->SelectRange(range(0, 20)); }, ItemEvents(L"Added", 0, 20) },
-            { L"Multiple: deselect those 20 items at once.", [&]() { list->DeselectRange(range(0, 20)); }, ItemEvents(L"Removed", 0, 20) },
-            { L"Multiple: select 21 items at once.", [&]() { list->SelectRange(range(0, 21)); }, { L"Invalidated:SelectionEventsList" } },
-        };
+            for (size_t i = 0; i < steps.size(); ++i)
+            {
+                auto list = lists[i];
+                list->SelectionMode = steps[i].mode;
+                for (int index : steps[i].selectedBefore)
+                {
+                    if (steps[i].mode == ListViewSelectionMode::Single)
+                    {
+                        list->SelectedIndex = index;
+                    }
+                    else
+                    {
+                        list->SelectRange(range(index, 1));
+                    }
+                }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        bool prepared = true;
+        RunOnUIThread([&]()
+        {
+            for (size_t i = 0; i < steps.size(); ++i)
+            {
+                std::vector<std::wstring> before;
+                for (int index : steps[i].selectedBefore)
+                {
+                    before.push_back(prefix(i) + L"item" + std::to_wstring(index));
+                }
+                const auto expected = Join(before, true);
+                const auto actual = SelectedTexts(lists[i]);
+                VERIFY_ARE_EQUAL(expected, actual, steps[i].description);
+                prepared = prepared && expected == actual;
+            }
+        });
+        if (!prepared)
+        {
+            return;
+        }
 
+        auto log = std::make_shared<EventLog>();
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
-            auto manager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+            // One subscription on the XAML window covers every list.
+            auto manager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
             wrl::ComPtr<IUIAutomation> automation;
-            wrl::ComPtr<IUIAutomationElement> listElement;
+            wrl::ComPtr<IUIAutomationElement> windowElement;
             manager->GetAutomation(&automation);
-            manager->GetCurrentUIAutomationElement(&listElement);
-            VERIFY_IS_NOT_NULL(listElement.Get());
+            manager->GetCurrentUIAutomationElement(&windowElement);
+            VERIFY_IS_NOT_NULL(windowElement.Get());
             wrl::ComPtr<IUIAutomationCacheRequest> cacheRequest;
             VERIFY_SUCCEEDED(automation->CreateCacheRequest(&cacheRequest));
             VERIFY_SUCCEEDED(cacheRequest->AddProperty(UIA_NamePropertyId));
-            if (!listElement || !cacheRequest)
+            if (!windowElement || !cacheRequest)
             {
                 return;
             }
@@ -396,15 +486,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 for (auto id : registered)
                 {
-                    automation->RemoveAutomationEventHandler(id, listElement.Get(), recorder.Get());
+                    automation->RemoveAutomationEventHandler(id, windowElement.Get(), recorder.Get());
                 }
             });
             for (auto id : c_selectionEvents)
             {
-                VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(id, listElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get()));
+                VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(id, windowElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get()));
                 registered.push_back(id);
             }
-            VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(UIA_AsyncContentLoadedEventId, listElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get()));
+            VERIFY_SUCCEEDED(automation->AddAutomationEventHandler(UIA_AsyncContentLoadedEventId, windowElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get()));
             registered.push_back(UIA_AsyncContentLoadedEventId);
 
             bool listening = false;
@@ -430,19 +520,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 return;
             }
 
-            VERIFY_ARE_EQUAL(steps.size(), markers.size());
-            if (markers.size() != steps.size())
-            {
-                return;
-            }
-
-            // Events already seen in an earlier step and not expected now are late extra copies of that step's events.
-            std::set<std::wstring> seenBefore;
             for (size_t i = 0; i < steps.size(); ++i)
             {
                 const auto& step = steps[i];
-                LOG_OUTPUT(L"%s", step.description);
-                RunOnUIThread(step.change);
+                LOG_OUTPUT(L"Step %u: %s", static_cast<unsigned int>(i), step.description);
+                RunOnUIThread([&]() { step.change(lists[i]); });
                 RunOnUIThread([&]()
                 {
                     auto markerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(markers[i]);
@@ -453,32 +535,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 });
                 std::set<std::wstring> received;
-                const bool ended = TakeStepEvents(log, L"End:end" + std::to_wstring(i), received);
+                const bool ended = TakeStepEvents(log, L"End:" + prefix(i) + L"end", received);
                 VERIFY_IS_TRUE(ended, step.description);
                 if (!ended)
                 {
                     return;
                 }
-                const std::set<std::wstring> expected(step.expected.begin(), step.expected.end());
+                // Events from this step's list must be exactly the expected ones. An event from an earlier step's list is
+                // accepted only as a late copy of one of that step's expected events; anything else is unexpected.
                 std::vector<std::wstring> actual;
+                std::vector<std::wstring> unexpected;
                 for (const auto& entry : received)
                 {
-                    if (expected.count(entry) == 0 && seenBefore.count(entry) != 0)
+                    const int owner = stepOf(entry);
+                    if (owner == static_cast<int>(i))
                     {
-                        LOG_OUTPUT(L"Late copy of an earlier step: %s", entry.c_str());
-                        continue;
+                        actual.push_back(entry);
                     }
-                    actual.push_back(entry);
+                    else if (owner >= 0 && owner < static_cast<int>(i) && expectedByStep[owner].count(entry) != 0)
+                    {
+                        LOG_OUTPUT(L"Late copy of step %d: %s", owner, entry.c_str());
+                    }
+                    else
+                    {
+                        unexpected.push_back(entry);
+                    }
                 }
-                VERIFY_ARE_EQUAL(Join(step.expected, true), Join(actual, false), step.description);
-                seenBefore.insert(received.begin(), received.end());
+                const std::vector<std::wstring> expected(expectedByStep[i].begin(), expectedByStep[i].end());
+                VERIFY_ARE_EQUAL(Join(expected, true), Join(actual, true), step.description);
+                VERIFY_ARE_EQUAL(std::wstring(), Join(unexpected, true), step.description);
             }
         });
 
         RunOnUIThread([&]()
         {
-            VERIFY_ARE_EQUAL(21u, list->SelectedItems->Size);
-            VERIFY_IS_TRUE(list->SelectionMode == xaml_controls::ListViewSelectionMode::Multiple);
+            VERIFY_ARE_EQUAL(21u, lists.back()->SelectedItems->Size);
+            VERIFY_IS_TRUE(lists.back()->SelectionMode == ListViewSelectionMode::Multiple);
+            VERIFY_IS_TRUE(lists[4]->SelectionMode == ListViewSelectionMode::Multiple);
         });
     }
 

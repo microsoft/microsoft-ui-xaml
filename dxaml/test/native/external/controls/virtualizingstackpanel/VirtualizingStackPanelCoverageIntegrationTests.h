@@ -35,8 +35,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"One wheel notch scrolls 15% of the panel size (60px of 400px, 1.5 items) along the stacking direction for both vertical and horizontal wheel commands, the opposite notch returns, and wheel commands across the stacking direction leave the offsets unchanged.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyCtrlMouseWheelDoesNotScrollPanel)
+            TEST_METHOD_PROPERTY(L"Description", L"While Ctrl is held, the panel's MouseWheelDown/MouseWheelUp do not scroll the panel; without Ctrl the same calls scroll.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyCtrlMouseWheelIsPassedToScrollOwner)
-            TEST_METHOD_PROPERTY(L"Description", L"While Ctrl is held, the panel's MouseWheelDown/MouseWheelUp hand the wheel to the scroll owner (zoom) and do not scroll the panel; without Ctrl the same calls scroll.")
+            TEST_METHOD_PROPERTY(L"Description", L"During a real Ctrl+wheel, the panel's MouseWheelUp/MouseWheelDown hand the wheel to the zoom-enabled scroll owner with the matching zoom direction: wheel up zooms in from the minimum zoom, wheel down zooms out from the maximum zoom, and a handled wheel that is not handed over does not zoom.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyMakeVisibleAndRegularSnapPointQueries)
