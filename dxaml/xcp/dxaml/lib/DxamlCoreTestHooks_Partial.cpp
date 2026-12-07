@@ -1593,10 +1593,12 @@ IFACEMETHODIMP_(void) DxamlCoreTestHooks::GetAllXamlRoots(_Outptr_ wfc::IVectorV
         if (!skipDummyVisualTree || visualTree != dummyVisualTree)
         {
             IInspectable* xamlRootII = visualTree->GetOrCreateXamlRootNoRef();
-
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
-            xamlRootCollection->Append(xamlRoot.Get());
+            if (xamlRootII)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
+                xamlRootCollection->Append(xamlRoot.Get());
+            }
         }
     }
 

@@ -166,6 +166,221 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return windowReference;
         }
 
+        private sealed class MeasuringPage : Page
+        {
+            public int MeasureCount { get; private set; }
+
+            protected override global::Windows.Foundation.Size MeasureOverride(global::Windows.Foundation.Size availableSize)
+            {
+                MeasureCount++;
+                return base.MeasureOverride(availableSize);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that closing a Window containing a Page after reading XamlRoot does not resurrect a pegged XamlRoot on the shut-down VisualTree, and reusing a Page across Windows still re-subscribes to LayoutBoundsChangedHelper and cleans up.")]
+        public void VerifyClosedWindowWithPageAfterXamlRootReadDoesNotLeak()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+
+            CreateActivateAndCloseWindowWithContent(
+                () => new Page() { Content = new TextBlock() { Text = "PageLeakRepro" } },
+                objects);
+
+            WaitAndGCWithRetries(objects);
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+
+            // Reuse the same Page across two sequential Windows to ensure Page's
+            // LayoutBoundsChangedHelper cleanup resets its token, subscribes to Window2's
+            // XamlRoot.Changed notifications, and does not leak either Window.
+            var reusedObjects = new Dictionary<string, WeakReference>();
+            MeasuringPage sharedPage = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                sharedPage = new MeasuringPage() { Content = new TextBlock() { Text = "ReusedPage" } };
+            });
+
+            CreateActivateAndCloseWindowWithExistingContent(sharedPage, "Window1", reusedObjects, verifyLayoutBoundsResubscribed: false);
+            CreateActivateAndCloseWindowWithExistingContent(sharedPage, "Window2", reusedObjects, verifyLayoutBoundsResubscribed: true);
+
+            RunOnUIThread.Execute(() =>
+            {
+                reusedObjects["SharedPage"] = new WeakReference(sharedPage);
+                sharedPage = null;
+            });
+
+            WaitAndGCWithRetries(reusedObjects);
+            RunOnUIThread.Execute(() => CheckLeaks(reusedObjects));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that reading UIElement.XamlRoot inside an Unloaded handler during Window close returns null after VisualTree::Shutdown and does not resurrect a leaked XamlRoot.")]
+        public void VerifyClosedWindowWithUnloadedReadingXamlRootDoesNotLeak()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+            bool unloadedFired = false;
+            bool xamlRootWasNullInUnloaded = false;
+
+            CreateActivateAndCloseWindowWithContent(
+                () =>
+                {
+                    var grid = new Grid();
+                    grid.Unloaded += (sender, args) =>
+                    {
+                        unloadedFired = true;
+                        var xamlRootInUnloaded = grid.XamlRoot;
+                        xamlRootWasNullInUnloaded = (xamlRootInUnloaded == null);
+                        if (xamlRootInUnloaded != null)
+                        {
+                            objects["ResurrectedXamlRoot"] = new WeakReference(xamlRootInUnloaded);
+                        }
+                    };
+                    return grid;
+                },
+                objects);
+
+            WaitAndGCWithRetries(objects);
+            Verify.IsTrue(unloadedFired, "Expected Unloaded to fire when closing Window.");
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+            Verify.IsTrue(xamlRootWasNullInUnloaded, "Expected UIElement.XamlRoot to be null in Unloaded after VisualTree::Shutdown.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that closing a Window containing a CommandBar, AppBar, and SplitView after reading XamlRoot does not leak.")]
+        public void VerifyClosedWindowWithAppBarAndSplitViewAfterXamlRootReadDoesNotLeak()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+
+            CreateActivateAndCloseWindowWithContent(
+                () =>
+                {
+                    var panel = new StackPanel();
+                    panel.Children.Add(new CommandBar());
+                    panel.Children.Add(new AppBar());
+                    panel.Children.Add(new SplitView());
+                    return panel;
+                },
+                objects);
+
+            WaitAndGCWithRetries(objects);
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateActivateAndCloseWindowWithContent(
+            Func<UIElement> createContent,
+            Dictionary<string, WeakReference> objects)
+        {
+            Window window = null;
+            UIElement content = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                window = new Window();
+                content = createContent();
+                window.Content = content;
+                window.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var xamlRoot = content.XamlRoot;
+                Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+
+                objects["Window"] = new WeakReference(window);
+                objects["Content"] = new WeakReference(content);
+                objects["XamlRoot"] = new WeakReference(xamlRoot);
+
+                window.Close();
+                window = null;
+                content = null;
+            });
+
+            IdleSynchronizer.Wait();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateActivateAndCloseWindowWithExistingContent(
+            MeasuringPage content,
+            string prefix,
+            Dictionary<string, WeakReference> objects,
+            bool verifyLayoutBoundsResubscribed)
+        {
+            Window window = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                window = new Window();
+                window.Content = content;
+                window.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            if (verifyLayoutBoundsResubscribed)
+            {
+                int measureCountBefore = 0;
+                int xamlRootChangedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var xamlRoot = content.XamlRoot;
+                    Verify.IsNotNull(xamlRoot, "Expected XamlRoot on reused Page in second Window.");
+                    xamlRoot.Changed += (s, e) => xamlRootChangedCount++;
+                    measureCountBefore = content.MeasureCount;
+                    window.AppWindow.Hide();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    window.AppWindow.Show();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsGreaterThan(xamlRootChangedCount, 0, "Expected XamlRoot.Changed to fire when toggling Window visibility.");
+                    Verify.IsGreaterThan(content.MeasureCount, measureCountBefore,
+                        "Expected reused Page to re-subscribe to Window2's LayoutBoundsChangedHelper and invalidate measure on XamlRoot.Changed.");
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var xamlRoot = content.XamlRoot;
+                Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+
+                objects[prefix] = new WeakReference(window);
+                objects[prefix + "_XamlRoot"] = new WeakReference(xamlRoot);
+
+                window.Close();
+                window = null;
+            });
+
+            IdleSynchronizer.Wait();
+        }
+
+        private void WaitAndGCWithRetries(Dictionary<string, WeakReference> objects)
+        {
+            for (int pass = 0; pass < 5; pass++)
+            {
+                WaitAndGC();
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+
+                if (objects.Values.All(r => !r.IsAlive))
+                {
+                    break;
+                }
+            }
+        }
+
         [TestMethod]
         public void VerifyTreeViewHasNoLeak()
         {

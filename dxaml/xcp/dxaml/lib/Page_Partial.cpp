@@ -39,10 +39,7 @@ Page::Page()
 
 Page::~Page()
 {
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
-    {
-        xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-    }
+    RemoveLayoutBoundsChangedCallback();
 
     // Line service's LsTextFormatter may have created lots of memory blocks to format text, and will not release those
     // blocks until we release the cached text formatter. Here an entire Page is being deleted, so presumably all the
@@ -542,10 +539,7 @@ Page::OnUnloaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
-    {
-        xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-    }
+    RemoveLayoutBoundsChangedCallback();
 
     return S_OK;
 }
@@ -861,6 +855,7 @@ Page::UpdateWindowLayoutBoundsChangedEvent(
 
                     ctl::WeakRefPtr weakInstance;
                     IFC_RETURN(ctl::AsWeak(this, &weakInstance));
+                    IFC_RETURN(ctl::AsWeak(layoutBoundsHelper, &m_wrLayoutBoundsHelper));
 
                     layoutBoundsHelper->AddLayoutBoundsChangedCallback(
                         [weakInstance]() mutable
@@ -882,13 +877,24 @@ Page::UpdateWindowLayoutBoundsChangedEvent(
         }
         else if (!isLayoutBoundsApplied && m_tokLayoutBoundsChanged.value)
         {
-            if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
-            {
-                xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-            }
+            RemoveLayoutBoundsChangedCallback();
         }
     }
     return S_OK;
+}
+
+void
+Page::RemoveLayoutBoundsChangedCallback()
+{
+    if (m_tokLayoutBoundsChanged.value)
+    {
+        if (auto layoutBoundsHelper = m_wrLayoutBoundsHelper.AsOrNull<IInspectable>())
+        {
+            layoutBoundsHelper.Cast<LayoutBoundsChangedHelper>()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
+        }
+        m_tokLayoutBoundsChanged.value = 0;
+    }
+    m_wrLayoutBoundsHelper.Reset();
 }
 
 // Returns True when either:

@@ -117,6 +117,8 @@ namespace DirectUI
         UpdateWindowLayoutBoundsChangedEvent(
             _In_ bool isLayoutBoundsApplied);
 
+        void RemoveLayoutBoundsChangedCallback();
+
         // certain devices require the focus rect to be shown on the first focused element
         bool ShouldShowInitialFocusRectangle();
 
@@ -132,6 +134,7 @@ namespace DirectUI
         wrl_wrappers::HString m_descriptor;
 
         EventRegistrationToken m_tokLayoutBoundsChanged{0};
+        ctl::WeakRefPtr m_wrLayoutBoundsHelper;
 
         ctl::ComPtr<wuv::IApplicationViewStatics2> m_spApplicationViewStatics;
         wf::Rect m_mostRecentLayoutBounds;

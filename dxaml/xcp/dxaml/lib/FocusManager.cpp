@@ -172,6 +172,10 @@ FocusManagerFactory::GetFocusedElementImpl(
 ctl::ComPtr<DependencyObject> GetAppVisibleXamlRootContent(_In_ CContentRoot* contentRoot)
 {
     IInspectable* xamlRootInsp = contentRoot->GetOrCreateXamlRootNoRef();
+    if (!xamlRootInsp)
+    {
+        return ctl::ComPtr<DependencyObject> {};
+    }
 
     ctl::ComPtr<XamlRoot> xamlRoot;
     IFCFAILFAST(xamlRootInsp->QueryInterface(IID_PPV_ARGS(&xamlRoot)));

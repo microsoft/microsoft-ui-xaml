@@ -70,10 +70,12 @@ AppBar::AppBar()
 
 AppBar::~AppBar()
 {
-    auto xamlRoot = XamlRoot::GetForElementStatic(this);
-    if (m_xamlRootChangedEventHandler && xamlRoot)
+    if (m_xamlRootChangedEventHandler)
     {
-        VERIFYHR(m_xamlRootChangedEventHandler.DetachEventHandler(xamlRoot.Get()));
+        if (auto xamlRoot = XamlRoot::GetForElementStatic(this, false /* createIfNotExist */))
+        {
+            VERIFYHR(m_xamlRootChangedEventHandler.DetachEventHandler(xamlRoot.Get()));
+        }
     }
 
     if (DXamlCore::GetCurrent() != nullptr)
