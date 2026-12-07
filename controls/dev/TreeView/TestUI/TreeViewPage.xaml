@@ -47,6 +47,7 @@
                     </Button>
                     <Button x:Name="ChangeSelectionAfterFlyout" AutomationProperties.Name="ChangeSelectionAfterFlyout" Content="ChangeSelectionAfterFlyout" HorizontalAlignment="Stretch" Margin="1" Click="ChangeSelectionAfterFlyout_Click"/>
                     <Button x:Name="GetItemCount" AutomationProperties.Name="GetItemCount" Content="GetItemCount" HorizontalAlignment="Stretch" Margin="1" Click="GetItemCount_Click"/>
+                    <Button x:Name="GetRoot0IsExpanded" AutomationProperties.Name="GetRoot0IsExpanded" Content="GetRoot0IsExpanded" HorizontalAlignment="Stretch" Margin="1" Click="GetRoot0IsExpanded_Click"/>
                     <Button x:Name="GetTree2ItemCount" AutomationProperties.Name="GetTree2ItemCount" Content="GetTree2ItemCount" HorizontalAlignment="Stretch" Margin="1" Click="GetTree2ItemCount_Click"/>
                     <Button x:Name="GetItemCommonStates" AutomationProperties.Name="GetItemCommonStates" Content="GetItemCommonStates" HorizontalAlignment="Stretch" Margin="1" Click="GetItemCommonStates_Click" />
                     <Button x:Name="SetupNoReorderNodes" AutomationProperties.Name="SetupNoReorderNodes" Content="SetupNoReorderNodes" HorizontalAlignment="Stretch" Margin="1" Click="SetupNoReorderNodes_Click"/>
@@ -55,6 +56,7 @@
                     <Button x:Name="ModifySecondLevelOfNode" AutomationProperties.Name="ModifySecondLevelOfNode" Content="ModifySecondLevelOfNode" HorizontalAlignment="Stretch" Margin="1" Click="ModifySecondLevelOfNode_Click"/>
                     <Button x:Name="RemoveSecondLevelOfNode" AutomationProperties.Name="RemoveSecondLevelOfNode" Content="RemoveSecondLevelOfNode" HorizontalAlignment="Stretch" Margin="1" Click="RemoveSecondLevelOfNode_Click"/>
                     <Button x:Name="SetRoot1HasUnrealizedChildren" AutomationProperties.Name="SetRoot1HasUnrealizedChildren" Content="SetRoot1HasUnrealizedChildren" HorizontalAlignment="Stretch" Margin="1" Click="SetRoot1HasUnrealizedChildren_Click"/>
+                    <Button x:Name="SetRoot1RetainedContainerState" AutomationProperties.Name="SetRoot1RetainedContainerState" Content="SetRoot1RetainedContainerState" HorizontalAlignment="Stretch" Margin="1" Click="SetRoot1RetainedContainerState_Click"/>
                     <Button x:Name="SetupDragToDropTarget" AutomationProperties.Name="SetupDragToDropTarget" Content="SetupDragToDropTarget" HorizontalAlignment="Stretch" Margin="1" Click="SetupDragToDropTarget_Click"/>
                     <Button x:Name="SetupCustomDragUIOverride" AutomationProperties.Name="SetupCustomDragUIOverride" Content="SetupCustomDragUIOverride" HorizontalAlignment="Stretch" Margin="1"/>
                     <Button x:Name="SetupDragDropHandlersForApiTest" AutomationProperties.Name="SetupDragDropHandlersForApiTest" Content="SetupDragDropHandlersForApiTest" HorizontalAlignment="Stretch" Margin="1" Click="SetupDragDropHandlersForApiTest_Click"/>

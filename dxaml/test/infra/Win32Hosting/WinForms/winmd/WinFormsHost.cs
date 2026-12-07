@@ -133,6 +133,8 @@ namespace Private.Infrastructure.Hosting.WinForms
         {
             GC.Collect(2, GCCollectionMode.Forced, true);
             GC.WaitForPendingFinalizers();
+            GC.Collect(2, GCCollectionMode.Forced, true);
+            GC.WaitForPendingFinalizers();
         }
 
         void IWin32Host.DoEvents()

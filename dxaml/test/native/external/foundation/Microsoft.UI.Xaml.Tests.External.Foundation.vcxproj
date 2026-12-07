@@ -61,6 +61,7 @@
   <ItemGroup>
     <ClInclude Include="graphics\animation\AnimationTestHelper.h" />
     <ClInclude Include="graphics\animation\ColorAnimationTests.h" />
+    <ClInclude Include="graphics\animation\ColorAnimationOvershootIntegrationTests.h" />
     <ClInclude Include="graphics\animation\ConnectedAnimationTests.h" />
     <ClInclude Include="graphics\animation\DoubleAnimationTests.h" />
     <ClInclude Include="graphics\animation\ObjectAnimationTests.h" />
@@ -216,6 +217,7 @@
     <ClCompile Include="graphics\animation\ThemeAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\ThemeTransitionTests.cpp" />
     <ClCompile Include="graphics\animation\ColorAnimationTests.cpp" />
+    <ClCompile Include="graphics\animation\ColorAnimationOvershootIntegrationTests.cpp" />
     <ClCompile Include="graphics\animation\PointAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\StoryboardTests.cpp" />
     <ClCompile Include="graphics\animation\ObjectAnimationTests.cpp" />

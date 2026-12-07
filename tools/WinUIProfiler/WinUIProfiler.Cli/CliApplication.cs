@@ -42,6 +42,10 @@ internal static partial class CliApplication
           WinUIProfiler.Cli cpu <session.sqlite> [--thread <tid>] [--top <count>] [--json]
           WinUIProfiler.Cli composition <session.sqlite> [--view winui|native] [--resource <native-resource-id>]
                                                          [--offset <count>] [--count <count>] [--json]
+          WinUIProfiler.Cli gpu <session.sqlite> [--view ElementTextures|ElementSurfaces|TextureElements]
+                                                 [--element <address>] [--object <id>] [--surface <address>]
+                                                 [--texture <address>] [--texture-object <id>]
+                                                 [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
@@ -78,6 +82,12 @@ internal static partial class CliApplication
           composition  Shows native resource/proxy generations and matching observed releases, or WinUI creation
                      counters with inferred sequence associations (the default winui view). --resource filters by
                      NativeResourceId, not a COM or XAML ID. --count defaults to 1000; 0 reads all.
+          gpu        Links UI elements to the GPU resources they showed: the rows of the session file's view of the
+                     same name. ElementTextures (the default): element, peer, composition node, visual, surface,
+                     texture and allocation. ElementSurfaces: the visuals' surface bindings alone. TextureElements:
+                     one row per texture with the elements that share it. --element and --surface take an address,
+                     --object an object ID from 'objects', --texture an address and --texture-object a texture's
+                     TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
           latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
                      CPU Precise is public; CPA requires the internal module. See latency --help.
 
@@ -156,6 +166,11 @@ internal static partial class CliApplication
         if (args.Length > 0 && args[0] == "composition")
         {
             return Composition(args, output, error, cancellationToken);
+        }
+
+        if (args.Length > 0 && args[0] == "gpu")
+        {
+            return Gpu(args, output, error, cancellationToken);
         }
 
         if (args is ["processes" or "summary" or "dump" or "record" or "launch" or "objects" or "timeline" or "frames" or "interesting", "--help"])

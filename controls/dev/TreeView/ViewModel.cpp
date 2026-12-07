@@ -9,6 +9,7 @@
 #include "VectorChangedEventArgs.h"
 #include "TreeViewList.h"
 #include <HashMap.h>
+#include "TreeViewTrace.h"
 
 // Need to update node selection states on UI before vector changes.
 // Listen on vector change events don't solve the problem because the event already happened when the event handler gets called.
@@ -1483,6 +1484,11 @@ void ViewModel::TreeViewNodePropertyChanged(winrt::TreeViewNode const& sender, w
 void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
 {
     auto targetNode = sender.as<winrt::TreeViewNode>();
+    TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_START,
+        TraceLoggingBool(targetNode.IsExpanded(), "IsExpanded"),
+        TraceLoggingUInt32(targetNode.Children().Size(), "ChildCount"),
+        TraceLoggingUInt32(Size(), "RowCount"));
+
     if (targetNode.IsExpanded())
     {
         if (targetNode.Children().Size() != 0)
@@ -1515,6 +1521,9 @@ void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const&
         //Notify TreeView that a node is being collapsed
         m_nodeCollapsedEventSource(targetNode, nullptr);
     }
+
+    TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_STOP,
+        TraceLoggingUInt32(Size(), "RowCount"));
 }
 
 void ViewModel::TreeViewNodeHasChildrenPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
