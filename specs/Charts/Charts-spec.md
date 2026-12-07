@@ -120,12 +120,13 @@ dimension and y is the value dimension, whatever the series orientation:
 | Date-time  | Yes; use a `DateTimeAxis` to label dates.  | Accepted — dates are numeric — but not usually meaningful. |
 | String     | Yes, as named category values.             | No.                         |
 
-Use dimensions of equal length. The chart otherwise uses the longest bound dimension and treats
-absent entries in shorter numeric dimensions as missing values. `LineSeries` and `BarSeries` do
-not plot a point whose required numeric value is missing. `AreaSeries` plots a missing y/value
-entry as zero, but does not plot a point whose numeric x/category entry is missing. With string
-categories, ordinal category positions can continue beyond the available names, producing
-unlabelled trailing points.
+Use dimensions of equal length. When a category x dimension is bound, y values past the last x value
+are not plotted. Otherwise the chart uses the longest bound dimension and treats absent entries in
+shorter numeric dimensions as missing values. `LineSeries` and `BarSeries` do not plot a point
+whose required numeric value is missing. `AreaSeries` plots a missing y/value entry as zero, except
+when the category x dimension contains a missing or non-finite value, in which case missing y values
+leave gaps. A missing or non-finite x/category entry plots no point and keeps an unlabelled
+category.
 
 ```csharp
 // Live updates: appending to the source redraws the chart.
@@ -1158,7 +1159,8 @@ axis.IntervalType = DateTimeIntervalType.Week;
 ## DateTimeAxis.LabelFormat property
 
 Gets or sets the `DateTimeFormatter` format template used for tick labels. The default is the
-empty string, which formats labels as `"shortdate"`.
+empty string, which formats labels as `"shortdate"`. Invalid format templates also fall back to
+`"shortdate"`.
 
 The value is a `Windows.Globalization.DateTimeFormatting.DateTimeFormatter` format template, so
 `"shortdate"`, `"longdate"`, `"month year"`, `"month day"`, and `"hour minute"` are all valid.
@@ -1368,7 +1370,7 @@ is independent of `Stroke`.
 | `Title`                     | Gets or sets the series title used by the chart legend. Defaults to the empty string.                 |
 | `IsVisible`                 | Gets or sets whether the series is displayed. Defaults to `true`. A hidden series stays in `Chart.Series` and keeps its palette slots. |
 | `Stroke`                    | Gets or sets the brush from which the series outline color is resolved. Defaults to `null`.           |
-| `StrokeThickness`           | Gets or sets the thickness of the series outline. Defaults to `1.0`. See the remarks below.           |
+| `StrokeThickness`           | Gets or sets the thickness of the series outline. Defaults to `2.0`. See the remarks below.           |
 | `StrokeDashStyle`           | Gets or sets the dash pattern used to draw the series outline. Defaults to `StrokeDashStyle.Solid`.    |
 | `ShowDataLabels`            | Gets or sets whether a default label is displayed for each data point without an override. Defaults to `false`. |
 | `ShowDataMarkers`           | Gets or sets whether a default marker is displayed for each data point without an override. Defaults to `false`. |
@@ -1392,8 +1394,8 @@ is independent of `Stroke`.
 properties.
 
 `StrokeThickness` is applied when it is finite, not negative, and within the range of a 32-bit
-float. Otherwise the series' explicit thickness is cleared, the renderer's own thickness is used,
-and a diagnostic is written to the debug output.
+float. Otherwise the series draws at the default thickness of `2.0` and a diagnostic is written to
+the debug output.
 
 ## LineSeries class
 
@@ -2008,7 +2010,7 @@ namespace Microsoft.UI.Xaml.Controls.Charts
         /// Gets or sets the interval used for major ticks.
         DateTimeIntervalType IntervalType;
 
-        /// Gets or sets the DateTimeFormatter format template used for tick labels; empty or null uses "shortdate".
+        /// Gets or sets the DateTimeFormatter format template used for tick labels; empty, null, or invalid uses "shortdate".
         String LabelFormat;
 
         /// Identifies the IntervalType dependency property.
@@ -2042,6 +2044,15 @@ namespace Microsoft.UI.Xaml.Controls.Charts
         static Microsoft.UI.Xaml.DependencyProperty ShowLegendProperty{ get; };
         /// Identifies the LegendTitle dependency property.
         static Microsoft.UI.Xaml.DependencyProperty LegendTitleProperty{ get; };
+    }
+
+    /// Exposes a Chart to Microsoft UI Automation.
+    [contract(WinUIChartingContract, 3)]
+    [webhosthidden]
+    unsealed runtimeclass ChartAutomationPeer : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer
+    {
+        /// Initializes a new instance of the ChartAutomationPeer class.
+        ChartAutomationPeer(Chart owner);
     }
 
     /// Provides the common data, axis, stroke, label, and marker properties for Cartesian series.
@@ -2196,7 +2207,7 @@ back to.
 | `CartesianSeries` | `IsVisible`                     | `true`                                    |
 | `CartesianSeries` | `XValues`, `YValues`            | `null`                                    |
 | `CartesianSeries` | `Stroke`                        | `null` (palette)                          |
-| `CartesianSeries` | `StrokeThickness`               | `1.0`                                     |
+| `CartesianSeries` | `StrokeThickness`               | `2.0`                                     |
 | `CartesianSeries` | `StrokeDashStyle`               | `StrokeDashStyle.Solid`                   |
 | `CartesianSeries` | `ShowDataLabels`                | `false`                                   |
 | `CartesianSeries` | `ShowDataMarkers`               | `false`                                   |
