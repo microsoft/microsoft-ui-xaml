@@ -109,11 +109,6 @@ _winui_product_get_property(
     WINUI_MUX_XAML_OUTPUTS
 )
 _winui_product_get_property(
-    _genxbf_dll
-    ProductGenXbf
-    WINUI_GENXBF_DLL
-)
-_winui_product_get_property(
     _genxbf_dlls
     ProductGenXbf
     WINUI_GENXBF_DLLS
@@ -307,6 +302,7 @@ function(winui_add_product_binplace)
         "MicrosoftUIXamlControls|$<TARGET_PDB_FILE:MicrosoftUIXamlControls>|Symbols/Product/Microsoft.UI.Xaml.Controls.pdb"
         "MicrosoftUIXamlPhone|$<TARGET_PDB_FILE:MicrosoftUIXamlPhone>|Symbols/Product/Microsoft.UI.Xaml.Phone.pdb"
         "MicrosoftUIXamlControlsTabular|$<TARGET_PDB_FILE:MicrosoftUIXamlControlsTabular>|Symbols/Product/Microsoft.UI.Xaml.Controls.Tabular.pdb"
+        "GenXbf|$<TARGET_FILE:GenXbf>|Product/GenericXaml/GenXbf.dll"
         "GenXbf|$<TARGET_PDB_FILE:GenXbf>|Symbols/Product/GenXbf.pdb"
     )
     _winui_product_append_flat(_files Product ${_external_files})
@@ -316,7 +312,6 @@ function(winui_add_product_binplace)
     cmake_path(GET _projection_assembly FILENAME _projection_name)
     list(APPEND _files
         "${_projection_assembly}|Product/${_projection_name}"
-        "${_genxbf_dll}|Product/GenericXaml/GenXbf.dll"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/themes/generic.xaml|Product/GenericXaml/generic.xaml"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/themes/generic.xaml|Test/GenericXaml/generic.xaml"
     )

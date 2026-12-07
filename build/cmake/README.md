@@ -135,7 +135,8 @@ For Visual Studio generators, also pass `-T ClangCL`.
   - Use a separate build tree when changing the toolchain.
 * MSBuild and the GenXbf DLL it loads use the build host's architecture
   - Cross-builds build GenXbf separately for the host
-  - Layouts and NuGet packages retain both host and target GenXbf variants
+  - Build layouts (`GenXBF/<arch>`) and NuGet packages (`tools/<arch>`) retain both variants
+  - `Product/GenericXaml/GenXbf.dll` is the target DLL, matching `Symbols/Product/GenXbf.pdb`
 * Cross-builds host GenXbf is a separate CMake `ExternalProject`
   - Need host GenXbf for `.xaml` -> `.xbf`
   - Uses host compiler/library paths and parent's restored package metadata
