@@ -39,7 +39,7 @@ Window placement: future ideas
   - [4.16. Window.TryGetCascadedPlacementDetails](#416-windowtrygetcascadedplacementdetails)
   - [4.17. Window.SavePlacementDetails](#417-windowsaveplacementdetails)
 - [5. API details](#5-api-details)
-- [6. MVP](#6-mvp)
+- [6. Window-Placement-v1](#6-window-placement-v1)
 - [Appendix](#appendix)
   - [Implementation and compatibility notes](#implementation-and-compatibility-notes)
   - [Unpackaged storage dependency](#unpackaged-storage-dependency)
@@ -1215,13 +1215,13 @@ namespace Microsoft.UI.Xaml
 }
 ```
 
-## 6. MVP
+## 6. Window-Placement-v1
 <!--
 This section will not be moved to public docs.
 -->
 
-WinUI ships a subset of this design first. The
-[Window placement MVP API spec](../api-specs/Window/Window-placement-spec.md) defines that
+WinUI ships a subset of this design first, called Window-Placement-v1. The
+[Window placement API spec](../api-specs/Window/Window-placement-spec.md) defines that
 subset: the APIs, their behavior, how they differ from this proposal, and how the rest of
 this proposal can be added later.
 
