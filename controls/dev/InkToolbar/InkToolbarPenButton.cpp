@@ -226,3 +226,23 @@ winrt::IVector<winrt::Brush> InkToolbarPenButton::GetHighContrastPalette(int hig
     m_highContrastPalette = hcPalette;
     return hcPalette;
 }
+
+void InkToolbarPenButton::RefreshForHighContrast(int highContrastAdjustment)
+{
+    if (IsHighContrast())
+    {
+        auto palette = GetHighContrastPalette(highContrastAdjustment);
+        // Keep the HC selection if it still fits the rebuilt palette; otherwise fall back to the first entry.
+        int index = m_highContrastModeBrushIndex;
+        if (index < 0 || static_cast<uint32_t>(index) >= palette.Size())
+        {
+            index = 0;
+        }
+        SetSelectedBrushByIndex(index);
+    }
+    else
+    {
+        SetSelectedBrushByIndex(m_normalModeBrushIndex >= 0 ? m_normalModeBrushIndex : SelectedBrushIndex());
+    }
+    UpdatePenButtonHelpText();
+}
