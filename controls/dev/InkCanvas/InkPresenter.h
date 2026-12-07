@@ -26,6 +26,7 @@
 #include "InkCommitScheduler.h"
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 // The OS Windows.UI.Input.Inking types and the MUXC types are both folded into winrt::,
@@ -78,23 +79,29 @@ private:
     winrt::Windows::Foundation::Collections::IVectorView<inking::InkStroke> m_strokes{ nullptr };
 };
 
-// Manipulable subset of Windows.UI.Input.Inking.InkStrokeContainer. The OS container is
-// thread-affine (does not QI IAgileObject), so each operation marshals to the ink thread
-// through the owning InkPresenter proxy. InkStroke is agile, so strokes returned by GetStrokes()
-// are safe to hand back to the caller.
+// Mirror of Windows.UI.Input.Inking.InkStrokeContainer. Two modes:
+//  - Attached: fronts the OS container of one or more InkPresenters (more than one when the app assigns the same
+//    container to several presenters). The OS container is thread-affine to the ink thread, so each operation
+//    marshals there through the first owner that is still alive.
+//  - Stand-alone: created by the app (default constructor) or detached from its presenter by
+//    InkPresenter.StrokeContainer = other. Fronts its own OS container, called directly on the calling thread.
+// InkStroke and InkRecognitionResult are agile, so they cross between threads safely.
 class InkStrokeContainer :
     public winrt::implementation::InkStrokeContainerT<InkStrokeContainer>
 {
 public:
+    InkStrokeContainer();
     InkStrokeContainer(muxc::InkPresenter const& owner);
 
     void Clear();
     winrt::Windows::Foundation::Collections::IVectorView<inking::InkStroke> GetStrokes();
     void AddStroke(inking::InkStroke const& stroke);
     void AddStrokes(winrt::Windows::Foundation::Collections::IIterable<inking::InkStroke> const& strokes);
-    winrt::Windows::Foundation::IAsyncAction SaveAsync(winrt::Windows::Storage::Streams::IOutputStream outputStream);
-    winrt::Windows::Foundation::IAsyncAction SaveAsync(winrt::Windows::Storage::Streams::IOutputStream outputStream, inking::InkPersistenceFormat inkPersistenceFormat);
-    winrt::Windows::Foundation::IAsyncAction LoadAsync(winrt::Windows::Storage::Streams::IInputStream inputStream);
+    winrt::Windows::Foundation::IAsyncOperationWithProgress<uint32_t, uint32_t> SaveAsync(winrt::Windows::Storage::Streams::IOutputStream outputStream);
+    winrt::Windows::Foundation::IAsyncOperationWithProgress<uint32_t, uint32_t> SaveAsync(winrt::Windows::Storage::Streams::IOutputStream outputStream, inking::InkPersistenceFormat inkPersistenceFormat);
+    winrt::Windows::Foundation::IAsyncActionWithProgress<uint64_t> LoadAsync(winrt::Windows::Storage::Streams::IInputStream inputStream);
+    winrt::Windows::Foundation::Collections::IVectorView<inking::InkRecognitionResult> GetRecognitionResults();
+    void UpdateRecognitionResults(winrt::Windows::Foundation::Collections::IVectorView<inking::InkRecognitionResult> const& recognitionResults);
     inking::InkStroke GetStrokeById(uint32_t id);
     winrt::Windows::Foundation::Rect DeleteSelected();
     winrt::Windows::Foundation::Rect MoveSelected(winrt::Windows::Foundation::Point const& translation);
@@ -105,8 +112,40 @@ public:
     winrt::Windows::Foundation::Rect PasteFromClipboard(winrt::Windows::Foundation::Point const& position);
     bool CanPasteFromClipboard();
 
+    // Internal (not on the winmd surface); used by InkPresenter's StrokeContainer setter.
+    // The first owning presenter that is still alive, or null (stand-alone, or every owner is gone).
+    muxc::InkPresenter GetOwner() const;
+    // True if no live presenter other than 'presenter' owns this container.
+    bool IsSoleOwner(muxc::InkPresenter const& presenter) const;
+    // The stand-alone OS container (not marshalable: use it on the thread that created it); null when attached.
+    inking::InkStrokeContainer GetStandaloneContainer() const;
+    // Attaches to 'presenter' (drops the stand-alone container) / adds a further sharing presenter.
+    void AddOwner(muxc::InkPresenter const& presenter);
+    // Detaches from 'presenter'. If 'standalone' is non-null the container switches to stand-alone mode on it.
+    void RemoveOwner(muxc::InkPresenter const& presenter, inking::InkStrokeContainer const& standalone);
+
 private:
-    winrt::weak_ref<muxc::InkPresenter> m_owner{ nullptr };
+    struct Target
+    {
+        muxc::InkPresenter owner{ nullptr };
+        inking::InkStrokeContainer standalone{ nullptr };
+    };
+    Target GetTarget() const;
+
+    // Runs 'fn' against the OS container and waits: on the owner's ink thread, or inline for stand-alone.
+    void Invoke(std::function<void(inking::InkStrokeContainer const&)> const& fn, bool pumpMessages);
+    // Fire-and-forget on the ink thread when attached; inline when stand-alone.
+    void Post(std::function<void(inking::InkStrokeContainer const&)> fn);
+
+    winrt::Windows::Foundation::IAsyncOperationWithProgress<uint32_t, uint32_t> SaveCoreAsync(
+        winrt::Windows::Storage::Streams::IOutputStream outputStream,
+        std::optional<inking::InkPersistenceFormat> format);
+    // Clones of the stand-alone container's strokes; RO_E_CLOSED if there is none.
+    winrt::Windows::Foundation::Collections::IVector<inking::InkStroke> CloneStandaloneStrokes() const;
+
+    mutable std::mutex m_lock;
+    std::vector<winrt::weak_ref<muxc::InkPresenter>> m_owners;
+    inking::InkStrokeContainer m_standalone{ nullptr };
 };
 
 // Manipulable subset of Windows.UI.Input.Inking.InkInputProcessingConfiguration. The mode
@@ -143,10 +182,14 @@ public:
     bool IsEraserInputEnabled() const noexcept;
     void IsEraserInputEnabled(bool value);
 
+    bool IsPenHapticFeedbackEnabled() const noexcept;
+    void IsPenHapticFeedbackEnabled(bool value);
+
 private:
     winrt::weak_ref<muxc::InkPresenter> m_owner{ nullptr };
     bool m_isPrimaryBarrelButtonInputEnabled{ true };
     bool m_isEraserInputEnabled{ true };
+    bool m_isPenHapticFeedbackEnabled{ true };
 };
 
 // Mirror of Windows.UI.Input.Inking.InkStrokeInput. Holds the app's handlers; the owning
@@ -341,6 +384,7 @@ public:
     void HighContrastAdjustment(muxc::InkHighContrastAdjustment const& value);
 
     muxc::InkStrokeContainer StrokeContainer();
+    void StrokeContainer(muxc::InkStrokeContainer const& value);
     muxc::InkInputProcessingConfiguration InputProcessingConfiguration();
     muxc::InkInputConfiguration InputConfiguration();
     muxc::InkStrokeInput StrokeInput();
@@ -357,6 +401,10 @@ public:
     // thread. Called once by the owning InkCanvas right after construction (never from the ctor,
     // which cannot safely take a self weak-ref). Idempotent-by-contract: called exactly once.
     void Start();
+
+    // Internal. True once ActivateCustomDrying has succeeded (the app owns dry ink, so the OS
+    // StrokeContainer is unavailable).
+    bool IsCustomDryingActive() const noexcept { return m_customDrySynchronizer != nullptr; }
 
     // Internal. Binds the ink root visual on the ink thread: SetRootVisual(rootVisual, scheduler->Device()) and a
     // commit handler that routes DirectInk's commit requests to the scheduler, so the device DirectInk edits, the
