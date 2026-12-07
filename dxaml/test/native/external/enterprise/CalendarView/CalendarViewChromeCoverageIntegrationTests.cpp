@@ -1232,6 +1232,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             scene.calendarView->CalendarItemCornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(10);
         });
         LoadScene(scene);
+        ParkMouse(scene);
 
         RunOnUIThread([&]()
         {
