@@ -63,6 +63,7 @@ namespace InkTelemetry
         BeginDry = 5,
         EndDry = 6,
         CreateWetStrokeUpdateSource = 7,
+        CommitInk = 8,
     };
 
     // Owned by one InkCanvas and only touched on its UI thread.

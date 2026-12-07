@@ -41,8 +41,6 @@ public:
     InkCommitScheduler(InkCommitScheduler const&) = delete;
     InkCommitScheduler& operator=(InkCommitScheduler const&) = delete;
 
-    HostDevice GetHostDevice() const noexcept { return m_hostDevice; }
-
     IDCompositionDevice2* Device() const noexcept { return m_device.get(); }
 
     void RequestDryCommit() noexcept;
@@ -94,6 +92,7 @@ private:
     void StopFrameObserver() noexcept;
     void OnFrameTimer() noexcept;
     void CommitDirectly() noexcept;
+    void CommitDevice() noexcept;
 
     const HostDevice m_hostDevice;
     const winrt::com_ptr<IDCompositionDevice2> m_device;
@@ -104,6 +103,8 @@ private:
     std::atomic<bool> m_structuralRequested{ false };
     // Set once by Close and never cleared. Phase is Idle from then on.
     std::atomic<bool> m_closed{ false };
+    // Set on the first failed device commit, so a lost device is reported once rather than on every request.
+    std::atomic<bool> m_commitFailureReported{ false };
 
     // UI thread only.
     Phase m_phase{ Phase::Idle };

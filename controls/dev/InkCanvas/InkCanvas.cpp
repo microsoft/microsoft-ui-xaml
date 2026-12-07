@@ -807,9 +807,16 @@ void InkCanvas::DetachFromVisualLink()
 
     // Only a canvas that attached has a child visual to clear. A canvas that was never loaded (e.g. on an unselected
     // tab) is destroyed during app shutdown, where SetElementChildVisual can throw.
+    // Contained here so every caller (TryAttach's fallback chain, the destructor) still resets the members below.
     if (m_systemDCompTarget || m_systemVisualLink || m_systemXamlContainer || m_inkRootVisual)
     {
-        winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+        try
+        {
+            winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+        }
+        catch (winrt::hresult_error const&)
+        {
+        }
     }
 
     auto scheduler = std::move(m_commitScheduler);
