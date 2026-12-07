@@ -6,7 +6,10 @@ using System.Windows.Input;
 
 using MUXControlsTestApp.Utilities;
 
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Common;
 
 using WEX.TestExecution;
@@ -69,6 +72,114 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 bool isChecked = (bool)toggleSplitButton.GetValue(ToggleSplitButton.IsCheckedProperty);
                 Verify.IsTrue(isChecked, "ToggleSplitButton is not checked");
+            });
+        }
+
+        [TestMethod]
+        [Description("Verifies AccentSplitButton theme resources exist and resolve to Brushes in all themes.")]
+        public void VerifyAccentSplitButtonThemeResources()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var resources = new XamlControlsResources();
+                string[] themeKeys = { "Default", "Light", "HighContrast" };
+                string[] brushKeys =
+                {
+                    "AccentSplitButtonBackgroundChecked",
+                    "AccentSplitButtonForegroundDisabled",
+                    "AccentSplitButtonBorderBrushDivider"
+                };
+
+                foreach (string themeKey in themeKeys)
+                {
+                    var themeDictionary = resources.ThemeDictionaries[themeKey] as ResourceDictionary;
+                    Verify.IsNotNull(themeDictionary, $"Theme dictionary '{themeKey}' should exist.");
+
+                    foreach (string brushKey in brushKeys)
+                    {
+                        Verify.IsTrue(themeDictionary.ContainsKey(brushKey),
+                            $"Theme dictionary '{themeKey}' should contain '{brushKey}'.");
+                        Verify.IsTrue(themeDictionary[brushKey] is Brush,
+                            $"Resource '{brushKey}' in '{themeKey}' should resolve to a Brush.");
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("Verifies AccentSplitButtonStyle Disabled, PointerOver, and Checked visual states.")]
+        public void VerifyAccentSplitButtonStyleVisualStates()
+        {
+            ToggleSplitButton toggleSplitButton = null;
+            Grid primaryBackgroundGrid = null;
+            Grid secondaryBackgroundGrid = null;
+            Grid dividerBackgroundGrid = null;
+            Grid primaryButtonBorder = null;
+            Grid secondaryButtonBorder = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                toggleSplitButton = new ToggleSplitButton { Content = "Accent" };
+                var genericResources = new ResourceDictionary
+                {
+                    Source = toggleSplitButton.DefaultStyleResourceUri
+                };
+                var accentStyle = genericResources["AccentSplitButtonStyle"] as Style;
+                Verify.IsNotNull(accentStyle, "AccentSplitButtonStyle should exist in generic resources.");
+
+                toggleSplitButton.Style = accentStyle;
+                Content = toggleSplitButton;
+                Content.UpdateLayout();
+
+                primaryBackgroundGrid = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "PrimaryBackgroundGrid") as Grid;
+                secondaryBackgroundGrid = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "SecondaryBackgroundGrid") as Grid;
+                dividerBackgroundGrid = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "DividerBackgroundGrid") as Grid;
+                primaryButtonBorder = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "PrimaryButtonBorder") as Grid;
+                secondaryButtonBorder = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "SecondaryButtonBorder") as Grid;
+
+                Verify.IsNotNull(primaryBackgroundGrid);
+                Verify.IsNotNull(secondaryBackgroundGrid);
+                Verify.IsNotNull(dividerBackgroundGrid);
+                Verify.IsNotNull(primaryButtonBorder);
+                Verify.IsNotNull(secondaryButtonBorder);
+
+                // Transition to Disabled: must not throw and background grids must be transparent to avoid double-blending.
+                toggleSplitButton.IsEnabled = false;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var primaryDisabledBg = primaryBackgroundGrid.Background as SolidColorBrush;
+                var secondaryDisabledBg = secondaryBackgroundGrid.Background as SolidColorBrush;
+                Verify.IsNotNull(primaryDisabledBg);
+                Verify.IsNotNull(secondaryDisabledBg);
+                Verify.AreEqual(Colors.Transparent, primaryDisabledBg.Color,
+                    "PrimaryBackgroundGrid should be Transparent in Disabled state.");
+                Verify.AreEqual(Colors.Transparent, secondaryDisabledBg.Color,
+                    "SecondaryBackgroundGrid should be Transparent in Disabled state.");
+
+                // Re-enable and verify Checked state and PointerOver border targets.
+                toggleSplitButton.IsEnabled = true;
+                toggleSplitButton.IsChecked = true;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(primaryBackgroundGrid.Background, "PrimaryBackgroundGrid should have a brush in Checked state.");
+                Verify.IsNotNull(secondaryBackgroundGrid.Background, "SecondaryBackgroundGrid should have a brush in Checked state.");
+                Verify.IsNotNull(dividerBackgroundGrid.Background, "DividerBackgroundGrid should have a brush in Checked state.");
+
+                Verify.IsTrue(VisualStateManager.GoToState(toggleSplitButton, "PrimaryPointerOver", false));
+                Verify.IsNotNull(primaryButtonBorder.BorderBrush);
+
+                Verify.IsTrue(VisualStateManager.GoToState(toggleSplitButton, "SecondaryPointerOver", false));
+                Verify.IsNotNull(secondaryButtonBorder.BorderBrush);
             });
         }
     }

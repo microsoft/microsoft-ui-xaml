@@ -294,7 +294,7 @@
                             </VisualState>
                             <VisualState x:Name="Disabled">
                               <VisualState.Setters>
-                                <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource AccentButtonForegroundDisabled}" />
+                                <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource AccentSplitButtonForegroundDisabled}" />
                                 <Setter Target="RootGrid.Background" Value="{ThemeResource AccentButtonBackgroundDisabled}" />
                                 <Setter Target="ContentPresenter.BorderBrush" Value="Transparent" />
                               </VisualState.Setters>
@@ -315,10 +315,10 @@
                   <VisualState.Setters>
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushDisabled}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushDisabled}" />
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundDisabled}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundDisabled}" />
-                    <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundDisabled}" />
-                    <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundDisabled}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="Transparent" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="Transparent" />
+                    <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentSplitButtonForegroundDisabled}" />
+                    <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentSplitButtonForegroundDisabled}" />
                     <Setter Target="RootGrid.Background" Value="Transparent" />
                   </VisualState.Setters>
                 </VisualState>
@@ -345,6 +345,7 @@
                 <VisualState x:Name="PrimaryPointerOver">
                   <VisualState.Setters>
                     <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPointerOver}" />
+                    <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPointerOver}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPointerOver}" />
                     <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackground}" />
                   </VisualState.Setters>
@@ -361,7 +362,7 @@
                   <VisualState.Setters>
                     <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackground}" />
                     <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPointerOver}" />
-                    <Setter Target="SecondaryButton.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPointerOver}" />
+                    <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPointerOver}" />
                     <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPointerOver}" />
                   </VisualState.Setters>
                 </VisualState>
@@ -375,8 +376,8 @@
                 </VisualState>
                 <VisualState x:Name="Checked">
                   <VisualState.Setters>
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForeground}" />
@@ -386,8 +387,8 @@
                 </VisualState>
                 <VisualState x:Name="CheckedFlyoutOpen">
                   <VisualState.Setters>
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPressed}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPressed}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPressed}" />
@@ -397,8 +398,8 @@
                 </VisualState>
                 <VisualState x:Name="CheckedTouchPressed">
                   <VisualState.Setters>
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPressed}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrushPressed}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPressed}" />
@@ -412,7 +413,7 @@
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPointerOver}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPointerOver}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
                     <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForeground}" />
                     <Setter Target="DividerBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBorderBrushDivider}" />
                   </VisualState.Setters>
@@ -423,7 +424,7 @@
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPressed}" />
-                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
                     <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForeground}" />
                     <Setter Target="DividerBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBorderBrushDivider}" />
                   </VisualState.Setters>
@@ -432,7 +433,7 @@
                   <VisualState.Setters>
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForeground}" />
                     <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPointerOver}" />
                     <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPointerOver}" />
@@ -443,7 +444,7 @@
                   <VisualState.Setters>
                     <Setter Target="PrimaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
                     <Setter Target="SecondaryButtonBorder.BorderBrush" Value="{ThemeResource AccentButtonBorderBrush}" />
-                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentFillColorTertiaryBrush}" />
+                    <Setter Target="PrimaryBackgroundGrid.Background" Value="{ThemeResource AccentSplitButtonBackgroundChecked}" />
                     <Setter Target="PrimaryButton.Foreground" Value="{ThemeResource AccentButtonForeground}" />
                     <Setter Target="SecondaryBackgroundGrid.Background" Value="{ThemeResource AccentButtonBackgroundPressed}" />
                     <Setter Target="SecondaryButton.Foreground" Value="{ThemeResource AccentButtonForegroundPressed}" />
