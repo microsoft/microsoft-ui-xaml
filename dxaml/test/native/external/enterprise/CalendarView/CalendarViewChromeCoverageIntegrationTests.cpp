@@ -301,6 +301,17 @@ namespace
         }
     }
 
+    // The injected button release is processed asynchronously; wait (bounded) until it has selected exactly the given
+    // date. The caller still verifies the selection, so a release that selects nothing or another date fails there.
+    void WaitForSingleSelectedDate(xaml_controls::CalendarView^ calendarView, DateTime date)
+    {
+        WaitForUICondition([&]()
+        {
+            auto selectedDates = calendarView->SelectedDates;
+            return selectedDates->Size == 1u && IsSameEnUsGregorianDay(date, selectedDates->GetAt(0));
+        });
+    }
+
     void EnsureForegroundWindow()
     {
         if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
@@ -964,6 +975,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             press.Release();
         }
+        WaitForSingleSelectedDate(scene.calendarView, today);
         RunOnUIThread([&]()
         {
             LOG_OUTPUT(L"Releasing the button selects today; the pointer still hovers it.");
@@ -998,6 +1010,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             press.Release();
         }
+        WaitForSingleSelectedDate(scene.calendarView, outOfScopeDate);
         RunOnUIThread([&]()
         {
             LOG_OUTPUT(L"Releasing the button selects the out-of-scope date instead of today.");
@@ -1386,6 +1399,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             press.Release();
         }
+        WaitForSingleSelectedDate(scene.calendarView, pressDate);
         RunOnUIThread([&]()
         {
             LOG_OUTPUT(L"Releasing selects the pressed date and deselects the previous one.");
