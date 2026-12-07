@@ -11,6 +11,7 @@ Window placement persistence
   - [3.1. Persist window placement automatically](#31-persist-window-placement-automatically)
   - [3.2. Remember placement separately for each document window](#32-remember-placement-separately-for-each-document-window)
   - [3.3. Reopen a window in full screen](#33-reopen-a-window-in-full-screen)
+  - [3.4. Save placement in your own settings](#34-save-placement-in-your-own-settings)
 - [4. API reference](#4-api-reference)
   - [4.1. AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement)
   - [4.2. AppWindowPlacementDetails](#42-appwindowplacementdetails)
@@ -228,15 +229,66 @@ your app reopens the window in full screen, the user can leave full screen and r
 placement, such as maximized or at its normal bounds.
 
 Switch to the FullScreen presenter after `Activate`, not before. If your app sets the
-FullScreen presenter before the first `Activate`, WinUI does not restore placement. In that
-case:
+FullScreen presenter before the first `Activate`, WinUI does not restore placement.
 
-- The window goes full screen on the default display, not on the display in the saved
-  placement.
-- When the user leaves full screen, the window gets a default position and size, not the
-  saved placement.
-- After the user leaves full screen, the next close can replace the saved placement with that
-  default placement.
+### 3.4. Save placement in your own settings
+
+Your app can save placement itself instead of setting `PlacementId`. For example, your app
+might keep each window's placement with its other per-document data.
+
+Call `AppWindow.GetCurrentPlacement` when the window closes, and store the fields you need.
+When the window is full screen, `NormalRect` and `State` still describe the windowed
+placement, not the full screen bounds. So your app stores the placement that the user returns
+to when they leave full screen.
+
+```csharp
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+
+public sealed partial class EditorWindow : Window
+{
+    public EditorWindow()
+    {
+        InitializeComponent();
+
+        Closed += (sender, args) =>
+        {
+            AppWindowPlacementDetails placement = AppWindow.GetCurrentPlacement();
+
+            // AppSettings is your app's own settings store.
+            // NormalRect is the windowed bounds, even if the window is full screen.
+            AppSettings.NormalRect = placement.NormalRect;
+            AppSettings.WasMaximized =
+                placement.State == AppWindowPlacementState.Maximized ||
+                placement.State == AppWindowPlacementState.MinimizedFromMaximized;
+        };
+    }
+}
+```
+
+When your app opens the window again, it applies the stored bounds before it calls
+`Activate`. This example skips bounds that are no longer on any display.
+
+```csharp
+using Microsoft.UI.Windowing;
+using Windows.Graphics;
+
+var window = new EditorWindow();
+
+if (AppSettings.NormalRect is RectInt32 rect &&
+    DisplayArea.GetFromRect(rect, DisplayAreaFallback.None) != null)
+{
+    window.AppWindow.MoveAndResize(rect);
+
+    if (AppSettings.WasMaximized &&
+        window.AppWindow.Presenter is OverlappedPresenter presenter)
+    {
+        presenter.Maximize();
+    }
+}
+
+window.Activate();
+```
 
 ## 4. API reference
 
