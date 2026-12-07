@@ -478,14 +478,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             LOG_OUTPUT(L"A local value overrides the Style.");
             styled->MaxLines = 3;
-            styled->LineHeight = 20;
+            styled->LineHeight = 25;
         });
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
+            VERIFY_ARE_EQUAL(3, styled->MaxLines);
+            VERIFY_ARE_EQUAL(25.0, styled->LineHeight);
             LOG_OUTPUT(L"Height %f", styled->DesiredSize.Height);
-            VerifyAreClose(60, styled->DesiredSize.Height, L"Three lines of 20 px");
+            VerifyAreClose(75, styled->DesiredSize.Height, L"Three lines of 25 px");
             styled = nullptr;
         });
     }
