@@ -191,10 +191,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return false;
             }
 
-            // C#/WinRT projections for the Windows SDK and WinUI (including the ones in the Windows App SDK)
-            if (name.Name.EndsWith(".Projection", StringComparison.Ordinal) ||
-                name.Name.EndsWith(".Interop", StringComparison.Ordinal) ||
-                name.Name == "Microsoft.WinUI" ||
+            // C#/WinRT projections for the Windows SDK and WinUI. Name suffixes like ".Projection" or ".Interop"
+            // aren't enough to tell projections apart, as ordinary app or model assemblies can use them too.
+            if (name.Name == "Microsoft.WinUI" ||
                 name.Name == "Microsoft.Windows.SDK.NET" ||
                 name.Name == "WinRT.Runtime")
             {
