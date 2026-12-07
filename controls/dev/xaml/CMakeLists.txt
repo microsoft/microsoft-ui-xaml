@@ -92,6 +92,7 @@ set(_controls_theme_pages
     "${_controls_root}/RatingControl/RatingControl_themeresources.xaml"
     "${_controls_root}/InfoBadge/InfoBadge_themeresources.xaml"
     "${_controls_root}/NavigationView/NavigationView_themeresources.xaml"
+    "${_controls_root}/NavigationView/NavigationBackButton.xaml"
     "${_controls_root}/NavigationView/NavigationBackButton_themeresources.xaml"
     "${_controls_root}/ColorPicker/ColorPicker_themeresources.xaml"
     "${_controls_root}/CommandBarFlyout/CommandBarFlyout_themeresources.xaml"
@@ -217,6 +218,7 @@ set(_controls_theme_perf2026_pages
     "${_controls_root}/RatingControl/RatingControl_themeresources.xaml"
     "${_controls_root}/InfoBadge/InfoBadge_themeresources.xaml"
     "${_controls_root}/NavigationView/NavigationView_themeresources.xaml"
+    "${_controls_root}/NavigationView/NavigationBackButton.xaml"
     "${_controls_root}/NavigationView/NavigationBackButton_themeresources.xaml"
     "${_controls_root}/ColorPicker/ColorPicker_themeresources.xaml"
     "${_controls_root}/CommandBarFlyout/CommandBarFlyout_themeresources_perf2026.xaml"
@@ -265,6 +267,7 @@ set(_tabular_style_pages
 )
 set(_tabular_theme_pages
     "${_controls_root}/CommonStyles/TabularSurfaces_themeresources.xaml"
+    "${_controls_root}/ResizeGripper/ResizeGripper_themeresources.xaml"
     "${_controls_root}/SortIndicator/SortIndicator_themeresources.xaml"
     "${_controls_root}/TableView/TableView_themeresources.xaml"
 )
