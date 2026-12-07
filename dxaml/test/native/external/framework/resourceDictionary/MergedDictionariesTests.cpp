@@ -147,6 +147,18 @@ namespace Microsoft { namespace UI { namespace Xaml {
     // from a second, independent template rather than from the chain that created the selector.
     void MergedDictionariesTests::ReentrantNestedMergedDictionarySelector()
     {
+        VerifyReentrantSelectorFromIndependentTemplates(L"ms-appx:///ReentrantNestedProviderResources.xaml");
+    }
+
+    // Same as ReentrantNestedMergedDictionarySelector, but the selector and its back-reference live in the
+    // provider's theme dictionary, so the in-progress key must be reported up through the theme dictionary lookup.
+    void MergedDictionariesTests::ReentrantThemeDictionarySelector()
+    {
+        VerifyReentrantSelectorFromIndependentTemplates(L"ms-appx:///ReentrantThemeProviderResources.xaml");
+    }
+
+    void MergedDictionariesTests::VerifyReentrantSelectorFromIndependentTemplates(Platform::String^ providerUri)
+    {
         using namespace ::Tests::Native::External::Framework;
 
         RuntimeEnabledFeatureOverride enforceXbfV2(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
@@ -154,6 +166,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
         UIElement^ originalContent;
         ResourceDictionary^ providerResources;
         StackPanel^ root;
+        Platform::String^ setupError;
 
         RunOnUIThread([&]
         {
@@ -183,27 +196,40 @@ namespace Microsoft { namespace UI { namespace Xaml {
             unrelatedResources->Insert(L"UnrelatedKey", ref new Platform::String(L"Unrelated"));
             Application::Current->Resources->MergedDictionaries->Append(unrelatedResources);
             providerResources = ref new ResourceDictionary();
-            providerResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantNestedProviderResources.xaml");
+            providerResources->Source = ref new ::Windows::Foundation::Uri(providerUri);
             Application::Current->Resources->MergedDictionaries->Append(providerResources);
 
-            // Like the repro's page, both templates are resolved by StaticResource while the page is parsed.
-            root = safe_cast<StackPanel^>(XamlReader::Load(
-                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n"
-                L"    <StackPanel.Resources>\n"
-                L"        <DataTemplate x:Key='FirstTemplate'>\n"
-                L"            <ItemsControl x:Name='FirstItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
-                L"        </DataTemplate>\n"
-                L"        <DataTemplate x:Key='SecondTemplate'>\n"
-                L"            <ItemsControl x:Name='SecondItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
-                L"        </DataTemplate>\n"
-                L"    </StackPanel.Resources>\n"
-                L"    <ContentControl Content='first' ContentTemplate='{StaticResource FirstTemplate}' />\n"
-                L"    <ContentControl Content='second' ContentTemplate='{StaticResource SecondTemplate}' />\n"
-                L"</StackPanel>"));
+            try
+            {
+                // Like the repro's page, both templates are resolved by StaticResource while the page is parsed.
+                root = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n"
+                    L"    <StackPanel.Resources>\n"
+                    L"        <DataTemplate x:Key='FirstTemplate'>\n"
+                    L"            <ItemsControl x:Name='FirstItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
+                    L"        </DataTemplate>\n"
+                    L"        <DataTemplate x:Key='SecondTemplate'>\n"
+                    L"            <ItemsControl x:Name='SecondItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
+                    L"        </DataTemplate>\n"
+                    L"    </StackPanel.Resources>\n"
+                    L"    <ContentControl Content='first' ContentTemplate='{StaticResource FirstTemplate}' />\n"
+                    L"    <ContentControl Content='second' ContentTemplate='{StaticResource SecondTemplate}' />\n"
+                    L"</StackPanel>"));
 
-            TestServices::WindowHelper->WindowContent = root;
-            root->UpdateLayout();
+                TestServices::WindowHelper->WindowContent = root;
+                root->UpdateLayout();
+            }
+            catch (Platform::Exception^ ex)
+            {
+                setupError = ex->Message;
+                // Remove the content so layout doesn't keep failing and block the test cleanup.
+                TestServices::WindowHelper->WindowContent = nullptr;
+            }
         });
+        if (setupError)
+        {
+            VERIFY_FAIL((L"Materializing the templates threw an exception: " + setupError)->Data());
+        }
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]

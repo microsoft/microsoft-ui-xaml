@@ -287,6 +287,7 @@
     <Page Include="customTypes\ReentrantSectionResources.xaml" />
     <Page Include="customTypes\ReentrantNestedProviderResources.xaml" />
     <Page Include="customTypes\ReentrantNestedBackReferenceResources.xaml" />
+    <Page Include="customTypes\ReentrantThemeProviderResources.xaml" />
     <Page Include="customTypes\DuplicateDefaultStyle.xaml" />
   </ItemGroup>
   <Import Project="$(DetoursPath)\build\native\Detours.targets" />

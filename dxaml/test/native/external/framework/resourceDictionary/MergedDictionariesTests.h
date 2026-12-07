@@ -96,7 +96,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector whose nested merged dictionary refers back to it, from two independent templates.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ReentrantThemeDictionarySelector)
+                TEST_METHOD_PROPERTY(L"Description", L"Resolves a selector in a theme dictionary whose merged dictionary refers back to it, from two independent templates.")
+            END_TEST_METHOD()
+
         private:
+            void VerifyReentrantSelectorFromIndependentTemplates(Platform::String^ providerUri);
+
             // Helper method which creates the primary resource dictionary,
             // containing the keys 'KeyAlpha', 'KeyBeta', and 'KeyGamma'
             ResourceDictionary^ CreatePrimaryDictionary();
