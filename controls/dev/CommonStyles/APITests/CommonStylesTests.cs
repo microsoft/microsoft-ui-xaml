@@ -495,6 +495,147 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyDropDownButtonAccentAndSubtleStyles()
+        {
+            foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+            {
+                Log.Comment($"Verifying AccentDropDownButtonStyle and SubtleDropDownButtonStyle in {theme} theme.");
+
+                StackPanel root = null;
+                DropDownButton accentDropDownButton = null;
+                DropDownButton accentDisabledOnLoad = null;
+                DropDownButton subtleDropDownButton = null;
+                DropDownButton subtleDisabledOnLoad = null;
+                TextBlock accentDisabledBrushRef = null;
+                TextBlock subtleDisabledBrushRef = null;
+                TextBlock secondaryNormalBrushRef = null;
+                TextBlock secondaryPointerOverBrushRef = null;
+                TextBlock secondaryPressedBrushRef = null;
+
+                var rootLoadedEvent = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    root = (StackPanel)XamlReader.Load(
+                        @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                      xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                              <DropDownButton x:Name='AccentDropDownButton' Content='Accent' Style='{StaticResource AccentDropDownButtonStyle}' />
+                              <DropDownButton x:Name='AccentDisabledOnLoad' Content='Accent Disabled' IsEnabled='False' Style='{StaticResource AccentDropDownButtonStyle}' />
+                              <DropDownButton x:Name='SubtleDropDownButton' Content='Subtle' Style='{StaticResource SubtleDropDownButtonStyle}' />
+                              <DropDownButton x:Name='SubtleDisabledOnLoad' Content='Subtle Disabled' IsEnabled='False' Style='{StaticResource SubtleDropDownButtonStyle}' />
+                              <TextBlock x:Name='AccentDisabledBrushRef' Foreground='{ThemeResource AccentDropDownButtonForegroundDisabled}' />
+                              <TextBlock x:Name='SubtleDisabledBrushRef' Foreground='{ThemeResource SubtleButtonForegroundDisabled}' />
+                              <TextBlock x:Name='SecondaryNormalBrushRef' Foreground='{ThemeResource DropDownButtonForegroundSecondary}' />
+                              <TextBlock x:Name='SecondaryPointerOverBrushRef' Foreground='{ThemeResource DropDownButtonForegroundSecondaryPointerOver}' />
+                              <TextBlock x:Name='SecondaryPressedBrushRef' Foreground='{ThemeResource DropDownButtonForegroundSecondaryPressed}' />
+                          </StackPanel>");
+
+                    root.RequestedTheme = theme;
+                    root.Loaded += (sender, args) => { rootLoadedEvent.Set(); };
+
+                    accentDropDownButton = (DropDownButton)root.FindName("AccentDropDownButton");
+                    accentDisabledOnLoad = (DropDownButton)root.FindName("AccentDisabledOnLoad");
+                    subtleDropDownButton = (DropDownButton)root.FindName("SubtleDropDownButton");
+                    subtleDisabledOnLoad = (DropDownButton)root.FindName("SubtleDisabledOnLoad");
+                    accentDisabledBrushRef = (TextBlock)root.FindName("AccentDisabledBrushRef");
+                    subtleDisabledBrushRef = (TextBlock)root.FindName("SubtleDisabledBrushRef");
+                    secondaryNormalBrushRef = (TextBlock)root.FindName("SecondaryNormalBrushRef");
+                    secondaryPointerOverBrushRef = (TextBlock)root.FindName("SecondaryPointerOverBrushRef");
+                    secondaryPressedBrushRef = (TextBlock)root.FindName("SecondaryPressedBrushRef");
+
+                    Content = root;
+                    Content.UpdateLayout();
+                });
+
+                Verify.IsTrue(rootLoadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "Timed out waiting for DropDownButton test root to load.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var expectedAccentDisabledColor = ((SolidColorBrush)accentDisabledBrushRef.Foreground).Color;
+                    var expectedSubtleDisabledColor = ((SolidColorBrush)subtleDisabledBrushRef.Foreground).Color;
+                    var expectedSecondaryNormalColor = ((SolidColorBrush)secondaryNormalBrushRef.Foreground).Color;
+
+                    // Verify disabled-on-load AccentDropDownButtonStyle resolves Brush foregrounds (not Color).
+                    var accentDisabledContent = (ContentPresenter)GetVisualChildByName(accentDisabledOnLoad, "ContentPresenter");
+                    var accentDisabledChevron = (AnimatedIcon)GetVisualChildByName(accentDisabledOnLoad, "ChevronIcon");
+                    Verify.IsNotNull(accentDisabledContent);
+                    Verify.IsNotNull(accentDisabledChevron);
+                    Verify.IsNotNull(accentDisabledContent.Foreground as SolidColorBrush);
+                    Verify.IsNotNull(accentDisabledChevron.Foreground as SolidColorBrush);
+                    Verify.AreEqual(expectedAccentDisabledColor, ((SolidColorBrush)accentDisabledContent.Foreground).Color);
+                    Verify.AreEqual(expectedAccentDisabledColor, ((SolidColorBrush)accentDisabledChevron.Foreground).Color);
+
+                    // Verify disabled-on-load SubtleDropDownButtonStyle resolves Brush foregrounds.
+                    var subtleDisabledContent = (ContentPresenter)GetVisualChildByName(subtleDisabledOnLoad, "ContentPresenter");
+                    var subtleDisabledChevron = (AnimatedIcon)GetVisualChildByName(subtleDisabledOnLoad, "ChevronIcon");
+                    Verify.IsNotNull(subtleDisabledContent);
+                    Verify.IsNotNull(subtleDisabledChevron);
+                    Verify.IsNotNull(subtleDisabledContent.Foreground as SolidColorBrush);
+                    Verify.IsNotNull(subtleDisabledChevron.Foreground as SolidColorBrush);
+                    Verify.AreEqual(expectedSubtleDisabledColor, ((SolidColorBrush)subtleDisabledContent.Foreground).Color);
+                    Verify.AreEqual(expectedSubtleDisabledColor, ((SolidColorBrush)subtleDisabledChevron.Foreground).Color);
+
+                    // Verify SubtleDropDownButtonStyle uses secondary foreground for ChevronIcon in Normal state.
+                    var subtleChevron = (AnimatedIcon)GetVisualChildByName(subtleDropDownButton, "ChevronIcon");
+                    Verify.IsNotNull(subtleChevron);
+                    Verify.AreEqual(expectedSecondaryNormalColor, ((SolidColorBrush)subtleChevron.Foreground).Color);
+
+                    // Transition SubtleDropDownButtonStyle to PointerOver.
+                    Verify.IsTrue(VisualStateManager.GoToState(subtleDropDownButton, "PointerOver", false));
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var expectedSecondaryPointerOverColor = ((SolidColorBrush)secondaryPointerOverBrushRef.Foreground).Color;
+                    var subtleChevron = (AnimatedIcon)GetVisualChildByName(subtleDropDownButton, "ChevronIcon");
+                    Verify.AreEqual(expectedSecondaryPointerOverColor, ((SolidColorBrush)subtleChevron.Foreground).Color);
+
+                    // Transition SubtleDropDownButtonStyle to Pressed.
+                    Verify.IsTrue(VisualStateManager.GoToState(subtleDropDownButton, "Pressed", false));
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var expectedSecondaryPressedColor = ((SolidColorBrush)secondaryPressedBrushRef.Foreground).Color;
+                    var subtleChevron = (AnimatedIcon)GetVisualChildByName(subtleDropDownButton, "ChevronIcon");
+                    Verify.AreEqual(expectedSecondaryPressedColor, ((SolidColorBrush)subtleChevron.Foreground).Color);
+
+                    // Dynamically disable both Accent and Subtle DropDownButtons.
+                    accentDropDownButton.IsEnabled = false;
+                    subtleDropDownButton.IsEnabled = false;
+                    Content.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var expectedAccentDisabledColor = ((SolidColorBrush)accentDisabledBrushRef.Foreground).Color;
+                    var expectedSubtleDisabledColor = ((SolidColorBrush)subtleDisabledBrushRef.Foreground).Color;
+
+                    var accentContent = (ContentPresenter)GetVisualChildByName(accentDropDownButton, "ContentPresenter");
+                    var accentChevron = (AnimatedIcon)GetVisualChildByName(accentDropDownButton, "ChevronIcon");
+                    Verify.IsNotNull(accentContent.Foreground as SolidColorBrush);
+                    Verify.IsNotNull(accentChevron.Foreground as SolidColorBrush);
+                    Verify.AreEqual(expectedAccentDisabledColor, ((SolidColorBrush)accentContent.Foreground).Color);
+                    Verify.AreEqual(expectedAccentDisabledColor, ((SolidColorBrush)accentChevron.Foreground).Color);
+
+                    var subtleContent = (ContentPresenter)GetVisualChildByName(subtleDropDownButton, "ContentPresenter");
+                    var subtleChevron = (AnimatedIcon)GetVisualChildByName(subtleDropDownButton, "ChevronIcon");
+                    Verify.IsNotNull(subtleContent.Foreground as SolidColorBrush);
+                    Verify.IsNotNull(subtleChevron.Foreground as SolidColorBrush);
+                    Verify.AreEqual(expectedSubtleDisabledColor, ((SolidColorBrush)subtleContent.Foreground).Color);
+                    Verify.AreEqual(expectedSubtleDisabledColor, ((SolidColorBrush)subtleChevron.Foreground).Color);
+                });
+            }
+        }
+
         private string XamlStringForControl(string controlName)
         {
             return $@"<Grid Width='400' Height='400' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'> 
