@@ -2478,8 +2478,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestProperty("Description", "A CanUserSort=False header that is still actionable (resizable) is keyboard-focusable and Enter on it does not sort; Enter on Age does (positive control).")]
         public void NonSortableHeaderIsFocusableAndEnterDoesNotSort()
         {
-            // TableView.idl:156-158 (CanUserSort gates the click-to-sort UX) + dev-spec:201 (Enter/Space sort) => the
-            // gate covers the key route. Failure means non-sortable headers are unreachable, or Enter ignores CanUserSort.
+            // CanUserSort gates the key route too. Failure means non-sortable headers are unreachable, or Enter ignores CanUserSort.
             using (var setup = new TestSetupHelper(PageName))
             {
                 UIObject rowsHost = GetRowsHost(BasicTable);

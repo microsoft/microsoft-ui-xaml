@@ -42,7 +42,7 @@
         Snippet="CollectionViewShaping"
         StretchExample="True"
         TryIt="Click the CPU header: the view's SortDescriptions change and the arrow follows them. Type web in Filter. Collapse a category, then choose Update CPU and refresh: the view recomputes its groups and the category stays collapsed. Turn on Then group by status, click a Running header under one category and choose Collapse this subgroup: only that one collapses. Then choose Bring item into view."
-        WhatToLookFor="The ItemsSource is CollectionViewSource.View. The rows, their order and the groups all come from that view; TableView reads them. A sort applied to the view by code (Sort by memory) moves the header arrow too. A property edit is not a collection change, so the page calls Refresh() after changing values. Groups are keyed by their value, so expansion state survives every recompute.">
+        WhatToLookFor="The ItemsSource is CollectionViewSource.View. The rows, their order and the groups all come from that view; TableView reads them. Sort by memory adds a rule to the CollectionViewSource, which copies it into the view: it replaces the header sort, and the arrow follows it. Grouping keeps the view, and the header sort with it. A property edit is not a collection change, so the page calls Refresh() after changing values. Groups are keyed by their value, so expansion state survives every recompute.">
 
         <controls:SamplePresenter.Example>
             <!-- snippet -->
@@ -101,8 +101,8 @@
                             AutomationProperties.AutomationId="CvsShapingSortByMemoryButton"
                             Content="Sort by memory"
                             Click="OnSortByMemoryClick"
-                            ToolTipService.ToolTip="Writes a descending MemoryMB SortDescription to the view; the Memory arrow follows."
-                            AutomationProperties.HelpText="Writes a descending MemoryMB SortDescription to the view."
+                            ToolTipService.ToolTip="Adds a descending MemoryMB SortDescription to the CollectionViewSource, which copies it into the view; the Memory arrow follows."
+                            AutomationProperties.HelpText="Adds a descending MemoryMB SortDescription to the CollectionViewSource."
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"/>
                         <Button

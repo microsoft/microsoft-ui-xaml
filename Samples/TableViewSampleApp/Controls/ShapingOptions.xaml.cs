@@ -187,7 +187,6 @@ public sealed partial class ShapingOptions : UserControl
         ShapingApplied?.Invoke(this, new ShapingAppliedEventArgs(mode, key, SelectedKeyLabel, announce, elapsedMilliseconds, AppliedText, message));
     }
 
-    // GroupDescriptions on the CollectionViewSource bucket the rows.
     private static void ApplyShaping(TableView table, CollectionViewSource source, string mode, string groupPath)
     {
         if (mode is "grouped")
@@ -235,8 +234,7 @@ public sealed partial class ShapingOptions : UserControl
         _ => "Flat",
     };
 
-    // Clears the grouping, e.g. before refilling the collection row by row (every Add reshapes a grouped
-    // projection); Apply restores the selected mode afterwards.
+    // Clears the grouping before a row-by-row refill (every Add reshapes a grouped projection); Apply restores it.
     public void Detach()
     {
         if (_source is null || _table is null)

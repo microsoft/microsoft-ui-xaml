@@ -1224,7 +1224,7 @@ _Check_return_ HRESULT ListViewBase::IsNotGroupingAndHostIsLookupPanel(
 
     if (!isGrouping)
     {
-        // As a grouped view, a sorted or filtered view decides the order itself: it cannot be reordered.
+        // Like a grouped view, a sorted or filtered view decides the order itself.
         bool isShaped = false;
         IFC(IsItemsSourceSortedOrFiltered(&isShaped));
         if (isShaped)
@@ -1243,9 +1243,8 @@ Cleanup:
     RRETURN(hr);
 }
 
-// Whether ItemsSource is a collection view that sorts or filters: a shaped VectorCollectionView that does not present
-// its source in order, or (includeAppViews) an app view (ICollectionViewShaping) with SortDescriptions, a CustomSort or
-// a Filter. Views shape only with the experimental shaping API, so other builds never ask.
+// A shaped VectorCollectionView not in source order, or (includeAppViews) an app view with SortDescriptions, a
+// CustomSort or a Filter.
 _Check_return_ HRESULT ListViewBase::IsItemsSourceSortedOrFiltered(_Out_ bool* pIsShaped, bool includeAppViews, _Out_opt_ bool* pIsChanging)
 {
 #ifdef MUX_PRERELEASE
@@ -1315,9 +1314,8 @@ _Check_return_ HRESULT ListViewBase::ComputeIsItemsSourceSortedOrFiltered(_Out_ 
     return S_OK;
 }
 
-// CanReorderItems, unless ItemsSource is a view that sorts or filters (the order is the view's). The visual state of
-// every container asks too: it reads a value cached per ItemsSource and items change, and leaves app views (app code)
-// to the drag itself.
+// A view that sorts or filters owns the order. Container visual states read a cached value that leaves app views to
+// the drag itself.
 _Check_return_ HRESULT ListViewBase::GetCanReorderItemsOverItemsSource(_Out_ BOOLEAN* pCanReorder, bool isForVisualState)
 {
     IFC_RETURN(get_CanReorderItems(pCanReorder));
@@ -1330,7 +1328,7 @@ _Check_return_ HRESULT ListViewBase::GetCanReorderItemsOverItemsSource(_Out_ BOO
             {
                 bool isChanging = false;
                 IFC_RETURN(IsItemsSourceSortedOrFiltered(&m_isReorderBlockedByView, false /* includeAppViews */, &isChanging));
-                // Not kept while the view is changing: it reports source order only once it is up to date.
+                // Not cached mid-change: the view reports source order only once it is up to date.
                 m_isReorderBlockedByViewValid = !isChanging;
             }
             isSortedOrFiltered = m_isReorderBlockedByView;
@@ -1526,7 +1524,7 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
     ctl::ComPtr<wfc::IIterable<IInspectable*>> spItemsSource;
 #ifdef MUX_PRERELEASE
     ctl::ComPtr<VectorCollectionView> spReorderedView;
-    // The tracked items, to find them in the view if a handler makes it stop presenting source order mid-move.
+    // To find the tracked items in the view if a handler reshapes it mid-move.
     ctl::ComPtr<IInspectable> spTrackedItem1;
     ctl::ComPtr<IInspectable> spTrackedItem2;
     // A move that failed; reported once the items moved before it are selected again.
@@ -1561,8 +1559,7 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
     }
 
 #ifdef MUX_PRERELEASE
-    // A collection view's move goes to one collection for both halves, chosen once (see GetReorderTarget); a view that
-    // sorts or filters is not reordered.
+    // Both halves of a move go to one collection, chosen once; a view that sorts or filters is not reordered.
     spReorderedView = ctl::query_interface_cast<VectorCollectionView>(spItemsSource.Get());
     if (spReorderedView)
     {
@@ -1626,8 +1623,7 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
             // data source is array-based. We can't really detect this though,
             // since the data is provided externally.
 #ifdef MUX_PRERELEASE
-            // With the shaping API, a move can also fail half done or reshape the view; the stable build keeps the
-            // original move below unchanged.
+            // With the shaping API a move can fail half done or reshape the view.
             if (insertIndex != realItemIndex)
             {
                 // Whether or not the item we're reordering is selected.
@@ -1639,8 +1635,8 @@ _Check_return_ HRESULT ListViewBase::ReorderItemsTo(
                 // The item we're reordering.
                 ctl::ComPtr<IInspectable> spCurrentItem;
 
-                // Whether a handler made the view stop presenting its source in order during the move: source and
-                // view indices then differ, so items are found in the view, and the rest of the move stops.
+                // A handler stopped the view presenting source order: items are then found in the view by identity,
+                // and the rest of the move stops.
                 bool isViewReshaped = false;
 
                 // The view index of an item at a source index.

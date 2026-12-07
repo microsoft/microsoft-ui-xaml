@@ -94,8 +94,7 @@ CollectionViewManager::CreateNewView(
         IFC(VectorCollectionView::CreateInstance(pVector, ppResult));
         *pIsShapeable = true;
     }
-    // WPF's ViewManager gives other enumerables a view that cannot shape; here a source that is to be
-    // shaped is copied into a vector instead.
+    // A source to be shaped is copied into a vector (WPF gives it a view that cannot shape).
     else if (isShapingRequested)
     {
         IFC(GetVectorFromSource(pSource, &pVector));

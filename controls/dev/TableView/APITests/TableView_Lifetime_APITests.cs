@@ -123,6 +123,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies the views a CollectionViewSource replaces when its Source changes, and their sources, are collected while the CollectionViewSource (with a sort rule and a Filter handler) and the header-sorted TableView bound to it stay alive.")]
+        public void VerifyReplacedCollectionViewSourceViewsAreCollected()
+        {
+            CollectionViewSource cvs = null;
+            TableView tableView = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakeNotifyingPeople() };
+                cvs.SortDescriptions.Add(new Microsoft.UI.Xaml.Data.SortDescription("Role", CollectionViewSortDirection.Ascending));
+                cvs.Filter += (sender, args) => args.Accepted = true;
+                tableView = CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Name column sorts."));
+            SettleAfterLoad();
+
+            for (var replacement = 0; replacement < 5; replacement++)
+            {
+                var name = $"Replacement {replacement}";
+                RunOnUIThread.Execute(() => TrackViewAndReplaceSource(cvs, tracked, name));
+                SettleAfterLoad();
+            }
+
+            AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() => Verify.AreSame(cvs.View, tableView.ItemsSource, "The table shows the current View."));
+            GC.KeepAlive(cvs);
+            GC.KeepAlive(tableView);
+        }
+
+        private static ObservableCollection<NotifyingPerson> MakeNotifyingPeople()
+            => new ObservableCollection<NotifyingPerson>(
+                Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" }));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void TrackViewAndReplaceSource(CollectionViewSource cvs, Dictionary<string, WeakReference> tracked, string name)
+        {
+            tracked[name + " view"] = new WeakReference(cvs.View);
+            tracked[name + " source"] = new WeakReference(cvs.Source);
+            cvs.Source = MakeNotifyingPeople();
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies rebuilding cells on recycled rows releases the old item's PropertyChanged binding subscriptions.")]
         public void VerifyRecycledCellsReleaseDataItemBindingSubscriptions()
         {

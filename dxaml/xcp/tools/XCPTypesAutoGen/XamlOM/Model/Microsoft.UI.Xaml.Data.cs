@@ -681,9 +681,8 @@ namespace Microsoft.UI.Xaml.Data
         }
     }
 
-    // WPF's System.ComponentModel.ListSortDirection, renamed like CollectionViewStringComparison: a
-    // Microsoft.UI.Xaml.Data.CollectionViewSortDirection would be ambiguous in every C# file that also uses System.ComponentModel
-    // (INotifyPropertyChanged).
+    // WPF's ListSortDirection, prefixed like CollectionViewStringComparison to avoid ambiguity with
+    // System.ComponentModel in C#.
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [VelocityFeature("Feature_ExperimentalApi")]
     [DXamlIdlGroup("coretypes2")]
@@ -806,10 +805,8 @@ namespace Microsoft.UI.Xaml.Data
         Windows.Foundation.Boolean CanGroup { get; }
     }
 
-    // What WPF's CollectionViewGroup adds to ICollectionViewGroup for the groups of an ICollectionView: ItemCount and
-    // IsBottomLevel. WPF's Name and Items are ICollectionViewGroup.Group and GroupItems (and, for bindings, the group's
-    // Name and Items custom properties). An interface rather than WPF's abstract class: the groups are created by the
-    // view, and an app's view can implement it.
+    // WPF's CollectionViewGroup members beyond ICollectionViewGroup: ItemCount and IsBottomLevel. An interface
+    // rather than WPF's abstract class, so an app's view can implement it.
     [Implements(typeof(Microsoft.UI.Xaml.Data.ICollectionViewGroup))]
     [DXamlIdlGroup("coretypes2")]
     [HideFromOldCodeGen]
@@ -940,7 +937,7 @@ namespace Microsoft.UI.Xaml.Data
             get;
         }
 
-        // WPF's GroupDescription.CustomSort; compares two group names.
+        // WPF's GroupDescription.CustomSort; compares two groups of the view (ICollectionViewGroup, ICollectionViewGroup2).
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [PropertyKind(PropertyKind.PropertyOnly)]
         public Microsoft.UI.Xaml.Data.CollectionViewComparer CustomSort
@@ -949,9 +946,8 @@ namespace Microsoft.UI.Xaml.Data
             set;
         }
 
-        // WPF's GroupDescription.GroupNameFromItem: the name of the group the item belongs to at this level. culture is the
-        // view's Culture (empty when unset). Public, so any ICollectionView can group by a description; it calls
-        // GroupNameFromItemCore, which a derived class overrides (the AutomationPeer pattern).
+        // WPF's GroupDescription.GroupNameFromItem: the item's group name at this level; culture is the view's Culture
+        // (empty when unset). Calls GroupNameFromItemCore, which a derived class overrides.
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public Windows.Foundation.Object GroupNameFromItem([Optional] Windows.Foundation.Object item, Windows.Foundation.Int32 level, [Optional] Windows.Foundation.String culture)
         {

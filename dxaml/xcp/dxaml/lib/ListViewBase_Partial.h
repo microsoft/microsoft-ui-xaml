@@ -1429,15 +1429,14 @@ namespace DirectUI
                 bool includeAppViews,
                 _Out_opt_ bool* pIsChanging);
 
-            // GetCanReorderItemsOverItemsSource for container visual states; cleared on an ItemsSource or items change.
-            // It leaves app views (ICollectionViewShaping) out, so the hints show "reorderable" over a sorted app view
-            // while the drag refuses, and it is not cached while a VectorCollectionView is in the middle of a change. A
-            // rule change that moves no item raises nothing, so the value can stay stale until the next items change.
+            // Cache for container visual states; cleared on an ItemsSource or items change. Leaves app views out (the
+            // drag itself checks them). A rule change that moves no item raises nothing, so it can be stale until the
+            // next items change.
             bool m_isReorderBlockedByView = false;
             bool m_isReorderBlockedByViewValid = false;
 
-            // IsItemsSourceSortedOrFiltered once per drag over this ListViewBase (DragOver asks at pointer-move rate,
-            // and an app view's getters are app code); set on DragEnter.
+            // Computed once per drag on DragEnter: DragOver runs at pointer-move rate, and an app view's getters are
+            // app code.
             bool m_isItemsSourceShapedDuringDrag = false;
             bool m_isItemsSourceShapedDuringDragValid = false;
 

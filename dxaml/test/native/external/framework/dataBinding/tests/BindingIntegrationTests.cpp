@@ -3727,7 +3727,7 @@ namespace Framework { namespace DataBinding {
             groupedSource->Source = ref new Platform::Collections::Vector<Object^>();
             VERIFY_IS_NULL(dynamic_cast<ICollectionViewShaping^>(groupedSource->View));
 
-            LOG_OUTPUT(L"Shaping started through the view keeps that view, and the view shares the CollectionViewSource's descriptors.");
+            LOG_OUTPUT(L"Shaping started through the view keeps that view. As in WPF, the view has descriptor collections of its own, holding the CollectionViewSource's rules.");
             auto unshapedCounts = std::make_shared<VectorChangeCounts>();
             auto unshapedToken = CountVectorChanges(unshapedView, unshapedCounts);
             VERIFY_IS_TRUE(unshapedView->MoveCurrentToPosition(1)); // d
@@ -3742,16 +3742,18 @@ namespace Framework { namespace DataBinding {
             unshapedView->VectorChanged -= unshapedToken;
             auto shaping = dynamic_cast<ICollectionViewShaping^>(view);
             VERIFY_IS_NOT_NULL(shaping);
-            VERIFY_IS_TRUE(shaping->SortDescriptions == cvs->SortDescriptions);
-            VERIFY_IS_TRUE(shaping->GroupDescriptions == cvs->GroupDescriptions);
+            VERIFY_IS_FALSE(shaping->SortDescriptions == cvs->SortDescriptions);
+            VERIFY_IS_FALSE(shaping->GroupDescriptions == cvs->GroupDescriptions);
+            VERIFY_ARE_EQUAL(0u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, shaping->GroupDescriptions->Size);
             VERIFY_IS_NOT_NULL(shaping->Filter);
             VERIFY_ARE_STRINGS_EQUAL(L"bda", namesOf(view)->Data());
 
-            LOG_OUTPUT(L"Sorting through the view reshapes the same view in place.");
+            LOG_OUTPUT(L"Sorting through the view reshapes the same view in place; the CollectionViewSource's rules are unchanged.");
             shaping->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
             VERIFY_IS_TRUE(cvs->View == view);
             VERIFY_ARE_STRINGS_EQUAL(L"abd", namesOf(view)->Data());
-            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, cvs->SortDescriptions->Size);
 
             shaping->SortDescriptions->Clear();
             shaping->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
@@ -3874,11 +3876,13 @@ namespace Framework { namespace DataBinding {
             VERIFY_IS_TRUE(cvs->View == view);
             VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(view)->Data());
 
-            LOG_OUTPUT(L"Setting a CustomSort clears the SortDescriptions and reshapes once.");
+            LOG_OUTPUT(L"A CustomSort set on the view clears the view's SortDescriptions and reshapes once; the CollectionViewSource keeps its rules.");
             auto counts = std::make_shared<VectorChangeCounts>();
             auto token = CountVectorChanges(view, counts);
             shaping->CustomSort = byValue;
-            VERIFY_ARE_EQUAL(0u, cvs->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_IS_NULL(cvs->CustomSort);
             VERIFY_ARE_EQUAL(1, counts->Total());
             VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
 
@@ -3903,6 +3907,303 @@ namespace Framework { namespace DataBinding {
             VERIFY_ARE_STRINGS_EQUAL(L"bdac", ShapingNamesOf(view)->Data());
 
             view->VectorChanged -= token;
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceCopiesRulesToView()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto groupCountOf = [](ICollectionView^ view)
+            {
+                return view->CollectionGroups ? view->CollectionGroups->Size : 0u;
+            };
+
+            auto byName = ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending);
+            auto cvs = ref new CollectionViewSource();
+            cvs->SortDescriptions->Append(byName);
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+
+            LOG_OUTPUT(L"The view holds a copy of the rules: collections of its own, holding the same descriptions.");
+            VERIFY_IS_FALSE(shaping->SortDescriptions == cvs->SortDescriptions);
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == byName);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"Edits on the view stay on the view.");
+            shaping->SortDescriptions->Clear();
+            shaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_IS_TRUE(cvs->SortDescriptions->GetAt(0) == byName);
+
+            LOG_OUTPUT(L"A new Source gets the CollectionViewSource's rules, not the old view's edits; the old view keeps its own.");
+            cvs->Source = MakeShapingSource();
+            auto newView = cvs->View;
+            auto newShaping = safe_cast<ICollectionViewShaping^>(newView);
+            VERIFY_IS_FALSE(newView == view);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(newView)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"A sort change on the CollectionViewSource replaces the view's sort edits.");
+            newShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Descending));
+            VERIFY_ARE_EQUAL(2u, newShaping->SortDescriptions->Size);
+            cvs->SortDescriptions->Clear();
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            VERIFY_ARE_EQUAL(1u, newShaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(newView)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"Only the kind of rule that changed is copied: a group change keeps a sort set on the view.");
+            newShaping->SortDescriptions->Clear();
+            newShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            auto byValueGroup = ref new PropertyGroupDescription(L"Int32Property");
+            cvs->GroupDescriptions->Append(byValueGroup);
+            VERIFY_ARE_STRINGS_EQUAL(L"Int32Property", newShaping->SortDescriptions->GetAt(0)->PropertyName->Data());
+            VERIFY_ARE_EQUAL(3u, groupCountOf(newView));
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(newView)->Data());
+
+            LOG_OUTPUT(L"A group change on the CollectionViewSource replaces the view's group edits.");
+            newShaping->GroupDescriptions->Clear();
+            newShaping->GroupDescriptions->Append(ref new PropertyGroupDescription(L"StringProperty"));
+            VERIFY_ARE_EQUAL(4u, groupCountOf(newView));
+            VERIFY_ARE_EQUAL(1u, cvs->GroupDescriptions->Size);
+            cvs->GroupDescriptions->Clear();
+            cvs->GroupDescriptions->Append(byValueGroup);
+            VERIFY_ARE_EQUAL(1u, newShaping->GroupDescriptions->Size);
+            VERIFY_IS_TRUE(newShaping->GroupDescriptions->GetAt(0) == byValueGroup);
+            VERIFY_ARE_EQUAL(3u, groupCountOf(newView));
+
+            LOG_OUTPUT(L"A rule changed on the CollectionViewSource by a handler of the copy is copied after it.");
+            bool isHandled = false;
+            auto token = newShaping->SortDescriptions->VectorChanged += ref new ::Windows::Foundation::Collections::VectorChangedEventHandler<SortDescription^>(
+                [cvs, &isHandled](::Windows::Foundation::Collections::IObservableVector<SortDescription^>^, ::Windows::Foundation::Collections::IVectorChangedEventArgs^)
+                {
+                    if (!isHandled)
+                    {
+                        isHandled = true;
+                        cvs->GroupDescriptions->Clear();
+                    }
+                });
+            cvs->SortDescriptions->Clear();
+            newShaping->SortDescriptions->VectorChanged -= token;
+            VERIFY_IS_TRUE(isHandled);
+            VERIFY_ARE_EQUAL(0u, newShaping->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, newShaping->GroupDescriptions->Size);
+            VERIFY_IS_NULL(newView->CollectionGroups);
+            VERIFY_ARE_STRINGS_EQUAL(L"bdac", ShapingNamesOf(newView)->Data());
+
+            LOG_OUTPUT(L"IsSourceGrouped set after an edit on the view does not throw: the CollectionViewSource has no rule.");
+            auto plain = ref new CollectionViewSource();
+            plain->Source = ref new Platform::Collections::Vector<Object^>();
+            safe_cast<ICollectionViewShaping^>(plain->View)->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            plain->IsSourceGrouped = true;
+            VERIFY_IS_NULL(dynamic_cast<ICollectionViewShaping^>(plain->View));
+
+            LOG_OUTPUT(L"A group description held by a retained old view and by the new view regroups both; a view that dropped it does not.");
+            auto shared = ref new PropertyGroupDescription(L"Int32Property");
+            auto sharing = ref new CollectionViewSource();
+            sharing->GroupDescriptions->Append(shared);
+            sharing->Source = MakeShapingSource();
+            auto oldView = sharing->View;
+            sharing->Source = MakeShapingSource();
+            auto currentView = sharing->View;
+            VERIFY_IS_FALSE(oldView == currentView);
+            VERIFY_ARE_EQUAL(3u, groupCountOf(oldView));
+            VERIFY_ARE_EQUAL(3u, groupCountOf(currentView));
+            shared->PropertyName = L"StringProperty";
+            VERIFY_ARE_EQUAL(4u, groupCountOf(oldView));
+            VERIFY_ARE_EQUAL(4u, groupCountOf(currentView));
+            safe_cast<ICollectionViewShaping^>(oldView)->GroupDescriptions->Clear();
+            shared->PropertyName = L"Int32Property";
+            VERIFY_IS_NULL(oldView->CollectionGroups);
+            VERIFY_ARE_EQUAL(3u, groupCountOf(currentView));
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceCustomSortHandover()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto byValue = ref new CollectionViewComparer([](Object^ x, Object^ y)
+            {
+                return safe_cast<InpcDataSource^>(x)->Int32Property - safe_cast<InpcDataSource^>(y)->Int32Property;
+            });
+            auto byNameDescending = ref new CollectionViewComparer([](Object^ x, Object^ y)
+            {
+                return Platform::String::CompareOrdinal(safe_cast<InpcDataSource^>(y)->StringProperty, safe_cast<InpcDataSource^>(x)->StringProperty);
+            });
+
+            auto source = MakeShapingSource(); // b1 d2 a1 c0
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = source;
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+
+            LOG_OUTPUT(L"The CollectionViewSource's CustomSort is copied to the view.");
+            cvs->CustomSort = byValue;
+            VERIFY_IS_TRUE(shaping->CustomSort == byValue);
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"A CustomSort set on the view is the view's: the CollectionViewSource keeps its own.");
+            shaping->CustomSort = byNameDescending;
+            VERIFY_IS_TRUE(cvs->CustomSort == byValue);
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"Clearing the CollectionViewSource's CustomSort leaves one set on the view...");
+            cvs->CustomSort = nullptr;
+            VERIFY_IS_TRUE(shaping->CustomSort == byNameDescending);
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"...and clears the one it copied.");
+            cvs->CustomSort = byValue;
+            VERIFY_IS_TRUE(shaping->CustomSort == byValue);
+            cvs->CustomSort = nullptr;
+            VERIFY_IS_NULL(shaping->CustomSort);
+            VERIFY_ARE_STRINGS_EQUAL(L"bdac", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"Adding a SortDescription to the CollectionViewSource drops its CustomSort and replaces the view's.");
+            cvs->CustomSort = byValue;
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            VERIFY_IS_NULL(cvs->CustomSort);
+            VERIFY_IS_NULL(shaping->CustomSort);
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"As in WPF, emptying the view's SortDescriptions keeps a CustomSort set on the view; adding one drops it.");
+            shaping->CustomSort = byValue;
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            cvs->SortDescriptions->Clear();
+            VERIFY_IS_TRUE(shaping->CustomSort == byValue);
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            VERIFY_IS_NULL(shaping->CustomSort);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+
+            auto counts = std::make_shared<VectorChangeCounts>();
+            auto token = CountVectorChanges(view, counts);
+
+            LOG_OUTPUT(L"Changes under a CollectionViewSource deferral nested in a view deferral reach the view when the inner one closes, and recompute it once when the outer one does.");
+            auto outer = shaping->DeferRefresh();
+            auto inner = cvs->DeferRefresh();
+            cvs->CustomSort = byValue;
+            cvs->GroupDescriptions->Append(ref new PropertyGroupDescription(L"Int32Property"));
+            VERIFY_IS_NULL(shaping->CustomSort);
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, shaping->GroupDescriptions->Size);
+            delete inner;
+            VERIFY_IS_TRUE(shaping->CustomSort == byValue);
+            VERIFY_ARE_EQUAL(0u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(1u, shaping->GroupDescriptions->Size);
+            VERIFY_ARE_EQUAL(0, counts->Total());
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+            delete outer;
+            VERIFY_ARE_EQUAL(1, counts->resets);
+            VERIFY_ARE_EQUAL(1, counts->Total());
+            VERIFY_ARE_EQUAL(3u, view->CollectionGroups->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"A source change, a Refresh and rule changes under a CollectionViewSource deferral recompute once, when it closes.");
+            auto deferral = cvs->DeferRefresh();
+            source->Append(MakeShapingItem(L"e", 0));
+            cvs->Refresh();
+            cvs->CustomSort = nullptr;
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            cvs->GroupDescriptions->Clear();
+            cvs->Culture = L"en-US";
+            VERIFY_ARE_EQUAL(1, counts->Total());
+            delete deferral;
+            VERIFY_ARE_EQUAL(2, counts->resets);
+            VERIFY_ARE_EQUAL(2, counts->Total());
+            VERIFY_IS_NULL(view->CollectionGroups);
+            VERIFY_ARE_STRINGS_EQUAL(L"en-US", shaping->Culture->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"edcba", ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"Setting the CollectionViewSource's CustomSort to the value it has copies nothing: the view keeps its own sort.");
+            cvs->SortDescriptions->Clear();
+            shaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            VERIFY_ARE_STRINGS_EQUAL(L"cebad", ShapingNamesOf(view)->Data());
+            const int beforeUnchanged = counts->Total();
+            cvs->CustomSort = nullptr;
+            cvs->CustomSort = nullptr;
+            VERIFY_ARE_EQUAL(beforeUnchanged, counts->Total());
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"Int32Property", shaping->SortDescriptions->GetAt(0)->PropertyName->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"cebad", ShapingNamesOf(view)->Data());
+
+            view->VectorChanged -= token;
+
+            LOG_OUTPUT(L"A view created under a CollectionViewSource deferral gets the rules at once, so a sort written to it then is kept; it recomputes once, at the close.");
+            auto deferred = cvs->DeferRefresh();
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto deferredView = cvs->View;
+            auto deferredShaping = safe_cast<ICollectionViewShaping^>(deferredView);
+            VERIFY_IS_FALSE(deferredView == view);
+            VERIFY_ARE_STRINGS_EQUAL(L"en-US", deferredShaping->Culture->Data());
+            VERIFY_ARE_EQUAL(0u, deferredShaping->SortDescriptions->Size);
+            deferredShaping->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            auto deferredCounts = std::make_shared<VectorChangeCounts>();
+            auto deferredToken = CountVectorChanges(deferredView, deferredCounts);
+            delete deferred;
+            VERIFY_ARE_EQUAL(1u, deferredShaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"StringProperty", deferredShaping->SortDescriptions->GetAt(0)->PropertyName->Data());
+            VERIFY_ARE_EQUAL(1, deferredCounts->resets);
+            VERIFY_ARE_EQUAL(1, deferredCounts->Total());
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(deferredView)->Data());
+            deferredView->VectorChanged -= deferredToken;
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceNewViewDuringCopy()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto oldView = cvs->View;
+            auto newSource = MakeShapingSource();
+            bool isArmed = false;
+            ICollectionView^ observedView = nullptr;
+            Platform::String^ observedNames = nullptr;
+            unsigned int observedSortCount = 0;
+            cvs->Filter += ref new FilterEventHandler([&](Object^, FilterEventArgs^ e)
+            {
+                e->Accepted = safe_cast<InpcDataSource^>(e->Item)->Int32Property != 0;
+                if (isArmed)
+                {
+                    isArmed = false;
+                    cvs->Source = newSource;
+                    observedView = cvs->View;
+                    auto observedShaping = safe_cast<ICollectionViewShaping^>(observedView);
+                    observedSortCount = observedShaping->SortDescriptions->Size;
+                    observedNames = ShapingNamesOf(observedView);
+
+                    // A consumer's own sort on the new view.
+                    observedShaping->SortDescriptions->Clear();
+                    observedShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Descending));
+                }
+            });
+            VERIFY_ARE_STRINGS_EQUAL(L"bda", ShapingNamesOf(oldView)->Data());
+
+            LOG_OUTPUT(L"A Filter handler that sets Source while a rule is copied into the view: the new view has every rule when it is published.");
+            isArmed = true;
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            VERIFY_IS_NOT_NULL(observedView);
+            VERIFY_IS_FALSE(observedView == oldView);
+            VERIFY_IS_TRUE(cvs->View == observedView);
+            VERIFY_ARE_EQUAL(1u, observedSortCount);
+            VERIFY_ARE_STRINGS_EQUAL(L"abd", observedNames->Data());
+
+            LOG_OUTPUT(L"The copy that was running does not copy the rules into the new view again over the consumer's sort.");
+            auto newShaping = safe_cast<ICollectionViewShaping^>(observedView);
+            VERIFY_ARE_EQUAL(1u, newShaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"Int32Property", newShaping->SortDescriptions->GetAt(0)->PropertyName->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"dba", ShapingNamesOf(observedView)->Data());
         });
     }
 
@@ -4419,6 +4720,12 @@ namespace Framework { namespace DataBinding {
             }
             return result;
         }
+
+        // A group's name (WPF: CollectionViewGroup.Name), as the custom property the group answers.
+        Object^ GroupNameOf(Object^ group)
+        {
+            return safe_cast<ICustomPropertyProvider^>(group)->GetCustomProperty(L"Name")->GetValue(group);
+        }
     }
 
     void BindingIntegrationTests::CollectionViewSourceGroupedIncrementalUpdates()
@@ -4617,10 +4924,10 @@ namespace Framework { namespace DataBinding {
             VERIFY_ARE_STRINGS_EQUAL(L"+0", groupCounts->log.c_str());
             groups->VectorChanged -= groupsToken;
 
-            LOG_OUTPUT(L"A group CustomSort compares group names and replaces the group SortDescriptions.");
+            LOG_OUTPUT(L"A group CustomSort compares groups (as WPF's does), here by name, and replaces the group SortDescriptions.");
             description->CustomSort = ref new CollectionViewComparer([](Object^ x, Object^ y)
             {
-                return safe_cast<int32>(x) - safe_cast<int32>(y);
+                return safe_cast<int32>(GroupNameOf(x)) - safe_cast<int32>(GroupNameOf(y));
             });
             VERIFY_ARE_EQUAL(0u, description->SortDescriptions->Size);
             VERIFY_ARE_STRINGS_EQUAL(L"0:c 1:ba 2:d 3:e", DescribeGroups(groups).c_str());
@@ -4629,6 +4936,213 @@ namespace Framework { namespace DataBinding {
             description->SortDescriptions->Append(ref new SortDescription(L"ItemCount", CollectionViewSortDirection::Descending));
             VERIFY_IS_NULL(description->CustomSort);
             VERIFY_ARE_STRINGS_EQUAL(L"1:ba", DescribeGroups(groups).substr(0, 4).c_str());
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceGroupItemCountOrderIncremental()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            // Adds an item with a new group name and returns the groups, which must be those a Refresh produces.
+            auto addNewGroup = [](std::initializer_list<SortDescription^> groupSorts, int32 newGroup)
+            {
+                auto source = MakeShapingSource(); // b1 d2 a1 c0
+                auto description = ref new PropertyGroupDescription(L"Int32Property");
+                for (auto sort : groupSorts)
+                {
+                    description->SortDescriptions->Append(sort);
+                }
+                auto cvs = ref new CollectionViewSource();
+                cvs->Source = source;
+                cvs->GroupDescriptions->Append(description);
+                auto view = cvs->View;
+                auto groups = view->CollectionGroups;
+
+                auto counts = std::make_shared<VectorChangeCounts>();
+                auto groupCounts = std::make_shared<VectorChangeCounts>();
+                auto token = CountVectorChanges(view, counts);
+                auto groupsToken = CountVectorChanges(groups, groupCounts);
+                source->Append(MakeShapingItem(L"e", newGroup));
+                view->VectorChanged -= token;
+                groups->VectorChanged -= groupsToken;
+                const std::wstring incremental = DescribeGroups(groups);
+
+                LOG_OUTPUT(L"The new group is placed with its item counted: one insertion and no Reset.");
+                VERIFY_ARE_EQUAL(0, counts->resets);
+                VERIFY_ARE_EQUAL(0, groupCounts->resets);
+                VERIFY_ARE_EQUAL(1, groupCounts->inserted);
+
+                LOG_OUTPUT(L"A Refresh gives the same group order, ties included.");
+                cvs->Refresh();
+                VERIFY_ARE_STRINGS_EQUAL(DescribeGroups(view->CollectionGroups).c_str(), incremental.c_str());
+                return incremental;
+            };
+
+            LOG_OUTPUT(L"ItemCount ascending, where the new group ties two others.");
+            addNewGroup({ ref new SortDescription(L"ItemCount", CollectionViewSortDirection::Ascending) }, 3);
+
+            LOG_OUTPUT(L"ItemCount descending then Name ascending: placed while empty, the new group would go last and need a Reset.");
+            VERIFY_ARE_STRINGS_EQUAL(L"1:ba -1:e 0:c 2:d", addNewGroup({
+                ref new SortDescription(L"ItemCount", CollectionViewSortDirection::Descending),
+                ref new SortDescription(L"Name", CollectionViewSortDirection::Ascending) }, -1).c_str());
+        });
+    }
+
+    namespace
+    {
+        // What a group CustomSort was given: "[x,y]" a call, each group as Name(ItemCount).
+        struct GroupComparisons
+        {
+            std::wstring log;
+            bool areGroups = true;
+            bool areCountsConsistent = true;
+            bool sawBottomLevel = false;
+            bool sawUpperLevel = false;
+        };
+
+        // Orders groups by ItemCount, larger first, then by name, larger first.
+        CollectionViewComparer^ MakeCountingGroupComparer(std::shared_ptr<GroupComparisons> comparisons)
+        {
+            return ref new CollectionViewComparer([comparisons](Object^ x, Object^ y)
+            {
+                auto left = dynamic_cast<ICollectionViewGroup2^>(x);
+                auto right = dynamic_cast<ICollectionViewGroup2^>(y);
+                if (!left || !right)
+                {
+                    comparisons->areGroups = false;
+                    return 0;
+                }
+
+                auto describe = [&comparisons](ICollectionViewGroup2^ group, std::wstring* pName)
+                {
+                    auto count = safe_cast<int32>(safe_cast<ICustomPropertyProvider^>(group)->GetCustomProperty(L"ItemCount")->GetValue(group));
+                    comparisons->areCountsConsistent = comparisons->areCountsConsistent && (count == group->ItemCount);
+                    comparisons->sawBottomLevel = comparisons->sawBottomLevel || group->IsBottomLevel;
+                    comparisons->sawUpperLevel = comparisons->sawUpperLevel || !group->IsBottomLevel;
+                    *pName = GroupNameOf(group)->ToString()->Data();
+                    return *pName + L"(" + std::to_wstring(group->ItemCount) + L")";
+                };
+                std::wstring leftName;
+                std::wstring rightName;
+                comparisons->log += L"[" + describe(left, &leftName) + L"," + describe(right, &rightName) + L"]";
+
+                const int result = right->ItemCount - left->ItemCount;
+                return (result != 0) ? result : rightName.compare(leftName);
+            });
+        }
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceGroupCustomSortGetsGroups()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            {
+                auto comparisons = std::make_shared<GroupComparisons>();
+                auto description = ref new PropertyGroupDescription(L"Int32Property");
+                description->CustomSort = MakeCountingGroupComparer(comparisons);
+                auto source = MakeShapingSource(); // b1 d2 a1 c0
+                auto cvs = ref new CollectionViewSource();
+                cvs->Source = source;
+                cvs->GroupDescriptions->Append(description);
+                auto view = cvs->View;
+                auto groups = view->CollectionGroups;
+
+                LOG_OUTPUT(L"Loading compares a new group, with ItemCount 0, with the groups before it, with their current ItemCount.");
+                comparisons->log.clear();
+                cvs->Refresh();
+                VERIFY_ARE_STRINGS_EQUAL(L"[2(0),1(1)][0(0),1(2)][0(0),2(1)]", comparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:ba 2:d 0:c", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"An added item's new group is also compared with ItemCount 0 (with 1 it would tie group 2 and go before it).");
+                comparisons->log.clear();
+                source->Append(MakeShapingItem(L"e", 3));
+                VERIFY_ARE_STRINGS_EQUAL(L"[3(0),1(2)][3(0),2(1)][3(0),0(1)]", comparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:ba 2:d 0:c 3:e", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"As in WPF, a group is placed once: items that make it the largest do not move it.");
+                comparisons->log.clear();
+                source->Append(MakeShapingItem(L"f", 3));
+                source->Append(MakeShapingItem(L"g", 3));
+                VERIFY_ARE_STRINGS_EQUAL(L"", comparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:ba 2:d 0:c 3:efg", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"A recompute places the groups again as they are created.");
+                comparisons->log.clear();
+                cvs->Refresh();
+                VERIFY_ARE_STRINGS_EQUAL(L"[2(0),1(1)][0(0),1(2)][0(0),2(1)][3(0),1(2)][3(0),2(1)][3(0),0(1)]", comparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:ba 2:d 0:c 3:efg", DescribeGroups(view->CollectionGroups).c_str());
+
+                LOG_OUTPUT(L"The comparer gets the groups: each answers ICollectionViewGroup2, whose ItemCount is the ItemCount custom property.");
+                VERIFY_IS_TRUE(comparisons->areGroups);
+                VERIFY_IS_TRUE(comparisons->areCountsConsistent);
+                VERIFY_IS_TRUE(comparisons->sawBottomLevel);
+                VERIFY_IS_FALSE(comparisons->sawUpperLevel);
+            }
+
+            {
+                auto makeItem = [](Platform::String^ name, int32 group, int16 subgroup)
+                {
+                    auto item = MakeShapingItem(name, group);
+                    item->Int16Property = subgroup;
+                    return item;
+                };
+
+                auto topComparisons = std::make_shared<GroupComparisons>();
+                auto bottomComparisons = std::make_shared<GroupComparisons>();
+                auto top = ref new PropertyGroupDescription(L"Int32Property");
+                top->CustomSort = MakeCountingGroupComparer(topComparisons);
+                auto bottom = ref new PropertyGroupDescription(L"Int16Property");
+                bottom->CustomSort = MakeCountingGroupComparer(bottomComparisons);
+                auto source = ref new Platform::Collections::Vector<Object^>();
+                source->Append(makeItem(L"a", 1, 0));
+                source->Append(makeItem(L"b", 1, 1));
+                source->Append(makeItem(L"d", 1, 1));
+                auto cvs = ref new CollectionViewSource();
+                cvs->Source = source;
+                cvs->GroupDescriptions->Append(top);
+                cvs->GroupDescriptions->Append(bottom);
+                auto view = cvs->View;
+                auto groups = view->CollectionGroups;
+                auto clearLogs = [&]()
+                {
+                    topComparisons->log.clear();
+                    bottomComparisons->log.clear();
+                };
+
+                LOG_OUTPUT(L"With two GroupDescriptions, loading compares a new subgroup with ItemCount 0 (with 1 it would go first).");
+                clearLogs();
+                cvs->Refresh();
+                VERIFY_ARE_STRINGS_EQUAL(L"", topComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"[1(0),0(1)]", bottomComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:{0:a 1:bd}", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"An added item's new top-level group is compared with ItemCount 0 and placed before its subgroup is built.");
+                clearLogs();
+                source->Append(makeItem(L"e", 2, 5));
+                VERIFY_ARE_STRINGS_EQUAL(L"[2(0),1(3)]", topComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"", bottomComparisons->log.c_str());
+                clearLogs();
+                source->Append(makeItem(L"f", 3, 0));
+                VERIFY_ARE_STRINGS_EQUAL(L"[3(0),1(3)][3(0),2(1)]", topComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:{0:a 1:bd} 2:{5:e} 3:{0:f}", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"An added item's new subgroup under an existing group is compared with ItemCount 0.");
+                clearLogs();
+                source->Append(makeItem(L"g", 1, 2));
+                VERIFY_ARE_STRINGS_EQUAL(L"", topComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"[2(0),0(1)][2(0),1(2)]", bottomComparisons->log.c_str());
+                VERIFY_ARE_STRINGS_EQUAL(L"1:{0:a 1:bd 2:g} 2:{5:e} 3:{0:f}", DescribeGroups(groups).c_str());
+
+                LOG_OUTPUT(L"IsBottomLevel is false for the upper level's groups and true for the bottom level's.");
+                VERIFY_IS_TRUE(topComparisons->areGroups && bottomComparisons->areGroups);
+                VERIFY_IS_TRUE(topComparisons->areCountsConsistent && bottomComparisons->areCountsConsistent);
+                VERIFY_IS_TRUE(topComparisons->sawUpperLevel);
+                VERIFY_IS_FALSE(topComparisons->sawBottomLevel);
+                VERIFY_IS_TRUE(bottomComparisons->sawBottomLevel);
+                VERIFY_IS_FALSE(bottomComparisons->sawUpperLevel);
+            }
         });
     }
 
@@ -5280,7 +5794,7 @@ namespace Framework { namespace DataBinding {
 
             LOG_OUTPUT(L"Explicit LiveSortingProperties replace the SortDescriptions' properties.");
             cvs->LiveSortingProperties->Append(L"Name");
-            LiveItem(source, L"d")->Value = 10; // Value is no longer observed
+            LiveItem(source, L"d")->Value = 10; // Value is not observed
         });
         TestServices::WindowHelper->WaitForIdle();
 
@@ -5570,6 +6084,78 @@ namespace Framework { namespace DataBinding {
             delete deferral;
             VERIFY_ARE_STRINGS_EQUAL(L"dacb", LiveNamesOf(view)->Data());
             VERIFY_ARE_STRINGS_EQUAL(L"R", counts->log.c_str());
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceLiveWithRuleChangeRecomputesOnce()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto calls = std::make_shared<int>(0);
+            auto makeByValue = [calls]()
+            {
+                return ref new CollectionViewComparer([calls](Object^ x, Object^ y)
+                {
+                    ++*calls;
+                    return safe_cast<LiveShapingTestItem^>(x)->Value - safe_cast<LiveShapingTestItem^>(y)->Value;
+                });
+            };
+
+            auto source = MakeLiveShapingSource();
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = source;
+            cvs->CustomSort = makeByValue();
+            cvs->GroupDescriptions->Append(ref new PropertyGroupDescription(L"Group"));
+            auto view = cvs->View;
+            auto counts = std::make_shared<VectorChangeCounts>();
+            CountVectorChanges(view, counts);
+
+            LOG_OUTPUT(L"One recompute of the grouped view compares this many times.");
+            *calls = 0;
+            cvs->Refresh();
+            const int onePass = *calls;
+            VERIFY_IS_GREATER_THAN(onePass, 0);
+            VERIFY_ARE_STRINGS_EQUAL(L"R", counts->log.c_str());
+            counts->log.clear();
+
+            LOG_OUTPUT(L"A group change and live grouping turned on under one DeferRefresh recompute once.");
+            *calls = 0;
+            auto deferral = cvs->DeferRefresh();
+            cvs->GroupDescriptions->Clear();
+            cvs->GroupDescriptions->Append(ref new PropertyGroupDescription(L"Group"));
+            cvs->IsLiveGroupingRequested = true;
+            delete deferral;
+            VERIFY_IS_TRUE(safe_cast<ICollectionViewLiveShaping^>(view)->IsLiveGrouping->Value);
+            VERIFY_ARE_STRINGS_EQUAL(L"R", counts->log.c_str());
+            VERIFY_ARE_EQUAL(onePass, *calls);
+            counts->log.clear();
+
+            LOG_OUTPUT(L"So do a sort change and live sorting turned on.");
+            *calls = 0;
+            deferral = cvs->DeferRefresh();
+            cvs->CustomSort = makeByValue();
+            cvs->LiveSortingProperties->Append(L"Value");
+            cvs->IsLiveSortingRequested = true;
+            delete deferral;
+            VERIFY_IS_TRUE(safe_cast<ICollectionViewLiveShaping^>(view)->IsLiveSorting->Value);
+            VERIFY_ARE_STRINGS_EQUAL(L"R", counts->log.c_str());
+            VERIFY_ARE_EQUAL(onePass, *calls);
+
+            LOG_OUTPUT(L"A new view gets the rules and live shaping with one recompute.");
+            auto liveCvs = ref new CollectionViewSource();
+            liveCvs->CustomSort = makeByValue();
+            liveCvs->GroupDescriptions->Append(ref new PropertyGroupDescription(L"Group"));
+            liveCvs->LiveSortingProperties->Append(L"Value");
+            liveCvs->IsLiveSortingRequested = true;
+            *calls = 0;
+            liveCvs->Source = MakeLiveShapingSource();
+            auto liveView = liveCvs->View;
+            const int creationCalls = *calls;
+            VERIFY_IS_TRUE(safe_cast<ICollectionViewLiveShaping^>(liveView)->IsLiveSorting->Value);
+            *calls = 0;
+            liveCvs->Refresh();
+            VERIFY_ARE_EQUAL(*calls, creationCalls);
         });
     }
 

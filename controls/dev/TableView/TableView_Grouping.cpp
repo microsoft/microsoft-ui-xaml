@@ -212,7 +212,7 @@ int32_t TableView::GetDataRowSizeOfSetInternal() const
 
 int32_t TableView::GetGroupedRowAutomationLevelInternal(int32_t rowIndex) const
 {
-    // Single-level groups report no Level (owner decision, dev-spec Accessibility); nested groups need it to tell depths apart.
+    // Single-level groups report no Level; nested groups need it to tell depths apart.
     TableViewRowInfo rowInfo{};
     if (!m_rowFlattener || !m_rowFlattener->HasSubgroups() || !TryGetRowInfo(rowIndex, rowInfo))
     {
@@ -547,10 +547,8 @@ void TableView::ApplyGroupExpansionByIdentity(
     }
     if (targetResolves)
     {
-        // While actions are tracked, every request is, so a failure writes TableView_Error. A request that changes one
-        // group also runs a TiP test; a request that changes nothing runs none: each arrow on a group header is
-        // requested by the header and again by TryHandleGroupHeaderExpandCollapseKey. The lookup runs only while
-        // actions are tracked.
+        // Only a request that changes a group runs a TiP test: each arrow on a header is requested twice (by the
+        // header and by TryHandleGroupHeaderExpandCollapseKey).
         auto const withTest = TracksTipActions() && provider->WouldChangeExpansion(identity, desired);
         ActionTip tip{ *this, TableViewTip::Operation::GroupExpansion, TableViewTip::Stage::Expansion, true, withTest };
         try
@@ -1087,10 +1085,9 @@ void TableView::RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::II
     RaiseGroupExpanding(groupKey, group);
 }
 
-// A handler's exception propagates to the caller, as Sorting's and Sorted's do. A request posted to the DispatcherQueue
-// (from layout or UI Automation) has no caller: the exception leaves the dispatcher callback and ends the app, as any
-// DispatcherQueue callback's does (it does not reach Application.UnhandledException). GroupExpanding is raised before the change, so a throwing handler stops
-// the expansion; the callers' scope guards restore focus and end the deferral.
+// A handler's exception propagates to the caller, as Sorting's does; from a posted request it ends the app (it does
+// not reach Application.UnhandledException). A throwing GroupExpanding handler stops the expansion; the callers' scope
+// guards restore focus and end the deferral.
 void TableView::RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group)
 {
     if (!m_groupExpandingEventSource)

@@ -9,8 +9,7 @@ namespace DirectUI
 {
     class VectorCollectionView;
 
-    // WPF's GroupDescription. The view calls GroupNameFromItemCore and NamesMatchCore through the overrides interface, so an
-    // app's derived class decides the groups; PropertyGroupDescription answers them natively.
+    // The view calls the *Core overridables, so an app's derived class decides the groups.
     PARTIAL_CLASS(GroupDescription)
     {
     public:
@@ -21,13 +20,12 @@ namespace DirectUI
         _Check_return_ HRESULT get_CustomSortImpl(_Outptr_result_maybenull_ xaml_data::ICollectionViewComparer** ppValue);
         _Check_return_ HRESULT put_CustomSortImpl(_In_opt_ xaml_data::ICollectionViewComparer* pValue);
 
-        // Public, as in WPF: they call the overridables, so any view can group by a description.
+        // Public so any view can group by a description through the overridables.
         _Check_return_ HRESULT GroupNameFromItemImpl(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_result_maybenull_ IInspectable** ppResult);
         _Check_return_ HRESULT NamesMatchImpl(_In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ BOOLEAN* pResult);
         _Check_return_ HRESULT OnPropertyChangedImpl(_In_opt_ xaml_data::IPropertyChangedEventArgs* pArgs);
 
-        // WPF: GroupNameFromItem is abstract; a GroupDescription that does not override it puts every item in one
-        // group named null.
+        // Not overridden: every item goes in one group named null.
         virtual _Check_return_ HRESULT GroupNameFromItemCoreImpl(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_result_maybenull_ IInspectable** ppResult);
 
         // WPF: Object.Equals(groupName, itemName).
@@ -43,7 +41,7 @@ namespace DirectUI
             return m_tpGroupNames.Get();
         }
 
-        // A view grouping by this description regroups when it changes (WPF: GroupDescription.PropertyChanged).
+        // A view grouping by this description regroups when it changes.
         _Check_return_ HRESULT AddOwner(_In_ VectorCollectionView* pView);
         _Check_return_ HRESULT OnSortDescriptionsChanged();
         _Check_return_ HRESULT NotifyOwners();

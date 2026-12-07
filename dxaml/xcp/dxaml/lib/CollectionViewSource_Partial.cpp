@@ -177,8 +177,7 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     BOOLEAN valid = false;
     bool isShapingRequested = false;
     bool isShapeable = false;
-    // App code this runs (a Filter handler, a CurrentChanging handler) may set Source, ItemsPath or IsSourceGrouped,
-    // whose own EnsureView publishes the newer view; this one is then superseded and publishes nothing.
+    // App code run here (a Filter or CurrentChanging handler) may re-enter EnsureView; the newest call publishes.
     const UINT generation = ++m_viewGeneration;
     auto isSuperseded = [&]() { return generation != m_viewGeneration; };
 
@@ -203,7 +202,6 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
         IFCEXPECT(pView);
 
 #ifdef MUX_PRERELEASE
-        // Shaping (an experimental API) changes nothing for a CollectionViewSource in a release build.
         if (isShapeable)
         {
             auto pShapingView = static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView));

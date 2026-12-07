@@ -53,18 +53,17 @@ namespace DirectUI
         _Check_return_ HRESULT get_CultureImpl(_Out_ HSTRING* pValue);
         _Check_return_ HRESULT put_CultureImpl(_In_opt_ HSTRING value);
 
-        // WPF: CollectionViewSource.Live*Properties, applied to View's ICollectionViewLiveShaping with IsLive*Requested.
+        // Applied to View's ICollectionViewLiveShaping with IsLive*Requested.
         _Check_return_ HRESULT get_LiveSortingPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
         _Check_return_ HRESULT get_LiveFilteringPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
         _Check_return_ HRESULT get_LiveGroupingPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
 
-        // The Filter event (WPF: CollectionViewSource.Filter). While it has handlers, the view filters through them
-        // instead of its Filter delegate.
+        // While the Filter event has handlers, the view filters through them instead of its Filter delegate.
         _Check_return_ HRESULT AddFilterEventHandler(_In_ xaml_data::IFilterEventHandler* pHandler, _Out_ EventRegistrationToken* pToken);
         _Check_return_ HRESULT RemoveFilterEventHandler(EventRegistrationToken token);
         bool HasFilterEventHandlers() const;
 
-        // The handlers a shaping view filters through while there are any, else null. The view holds them, not this.
+        // Null when there are no handlers. The view holds them, not this.
         IFilterEventSource* GetFilterEventsIfHandled() const;
         static _Check_return_ HRESULT RaiseFilterEvent(_In_ IFilterEventSource* pEvents, _In_opt_ IInspectable* pSender, _In_opt_ IInspectable* pItem, _Out_ bool* pIsAccepted);
         static void WalkFilterEvents(_In_ IFilterEventSource* pEvents, EReferenceTrackerWalkType walkType);
@@ -91,6 +90,10 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureShapingDescriptions();
         _Check_return_ HRESULT ApplyPropertiesToView(_In_ VectorCollectionView* pView);
         _Check_return_ HRESULT DetachShapingView();
+        _Check_return_ HRESULT OnRulesChanged(UINT rules);
+        _Check_return_ HRESULT ForwardRulesToView(UINT rules);
+        _Check_return_ HRESULT FlushPendingRules(bool isNewView = false);
+        _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, UINT rules, _Out_ UINT* pCopiedRules);
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
         _Check_return_ HRESULT OnCultureChanged(_In_ const PropertyChangedParams& args);
@@ -104,29 +107,40 @@ namespace DirectUI
 
         CVSViewChangedEventSource *m_pCVSViewChangedEventSource;
 
-        // The rules live here only while there is no shaping view; the view owns them while it is View.
-        // The descriptor collections are shared with the view. A view's Filter delegate stays with the view, as in
-        // WPF (the CollectionViewSource filters through its Filter event).
+        // Kinds of rule copied into View (CopyRulesToView).
+        static constexpr UINT c_sortRules = 0x1; // SortDescriptions and CustomSort
+        static constexpr UINT c_groupRules = 0x2;
+        static constexpr UINT c_filterRules = 0x4; // the Filter event
+        static constexpr UINT c_cultureRules = 0x8;
+        static constexpr UINT c_liveRules = 0x10;
+        static constexpr UINT c_allRules = c_sortRules | c_groupRules | c_filterRules | c_cultureRules | c_liveRules;
+
+        // Copied into each shaping view this creates, and into View when they change. A view keeps its own Filter
+        // delegate.
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<xaml_data::GroupDescription*>> m_tpGroupDescriptions;
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;
+        // So clearing CustomSort here clears only the one this copied into View.
+        TrackerPtr<xaml_data::ICollectionViewComparer> m_tpForwardedCustomSort;
         bool m_isApplyingCustomSort = false;
         bool m_isRestoringCulture = false;
+        // Changed while deferred or while a copy runs, or not reached by a failed copy.
+        UINT m_pendingRules = 0;
+        bool m_isApplyingToView = false;
 
         ctl::ComPtr<FilterEventSource> m_spFilterEventSource;
 
-        // View, when it is a VectorCollectionView that shapes (WPF: the view of the ViewRecord).
+        // View, when it is a VectorCollectionView that shapes.
         TrackerPtr<xaml_data::ICollectionView> m_tpShapingView;
-        // Counts EnsureView calls, so one that app code it ran superseded publishes nothing.
+        // So an EnsureView superseded by a re-entrant one publishes nothing.
         UINT m_viewGeneration = 0;
 
-        // Open DeferRefresh deferrals taken through this source. While any is open, the shaping view holds
-        // one deferral of its own (m_spViewDeferral).
+        // While any deferral is open, the shaping view holds one of its own (m_spViewDeferral).
         UINT m_deferRefreshLevel = 0;
         bool m_isRefreshPending = false;
         Microsoft::WRL::ComPtr<wf::IClosable> m_spViewDeferral;
 
-        // Unlike the other rules these stay here and are copied to each view, as WPF's are.
+        // Copied to each view.
         ctl::ComPtr<wfc::IObservableVector<HSTRING>> m_spLiveSortingProperties;
         ctl::ComPtr<wfc::IObservableVector<HSTRING>> m_spLiveFilteringProperties;
         ctl::ComPtr<wfc::IObservableVector<HSTRING>> m_spLiveGroupingProperties;

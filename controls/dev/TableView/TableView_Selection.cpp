@@ -1409,8 +1409,19 @@ bool TableView::TryBringPendingItemIntoView()
     }
 
     // As ItemsView: realize, lay out so the element has its real position and size, then re-validate,
-    // because the layout runs app code that can change the rows or recycle the element.
-    auto element = repeater.GetOrCreateElement(index).try_as<winrt::FrameworkElement>();
+    // because the layout runs app code that can change the rows or recycle the element. An element made here is the
+    // repeater's anchor: an early return releases it, and the StartBringIntoView below does on success.
+    MadeRowsAnchor madeAnchor{ *this };
+    auto realizeElement = [&]()
+    {
+        auto realized = repeater.TryGetElement(index);
+        if (!realized)
+        {
+            realized = madeAnchor.GetOrCreate(repeater, index);
+        }
+        return realized.try_as<winrt::FrameworkElement>();
+    };
+    auto element = realizeElement();
     if (!element)
     {
         return true;
@@ -1428,7 +1439,7 @@ bool TableView::TryBringPendingItemIntoView()
     if (repeater.GetElementIndex(element) != index)
     {
         // Recycled during that layout: lay the replacement out too, and check again.
-        element = repeater.GetOrCreateElement(index).try_as<winrt::FrameworkElement>();
+        element = realizeElement();
         if (!element)
         {
             return true;
@@ -1479,6 +1490,8 @@ bool TableView::TryBringPendingItemIntoView()
     m_bringIntoViewIssueOffset = scroller ? scroller.VerticalOffset() : 0.0;
     m_bringIntoViewWaitsLeft = s_bringIntoViewWaits;
     element.StartBringIntoView(bring);
+    // That request released the anchor; a throw above leaves the release to madeAnchor.
+    madeAnchor.Disown();
     m_bringIntoViewIssued = true;
     return false;
 }

@@ -1852,7 +1852,7 @@ winrt::DependencyObject TableView::GetFocusedBodyElement() const
     return IsElementInBody(focused) ? focused : nullptr;
 }
 
-// In a row ItemsRepeater no longer has realized at an index (it is being recycled or was cleared).
+// In a row ItemsRepeater has not realized at an index (it is being recycled or was cleared).
 bool TableView::IsInRecycledRow(const winrt::DependencyObject& element) const
 {
     auto const repeater = m_rowsRepeater.get();

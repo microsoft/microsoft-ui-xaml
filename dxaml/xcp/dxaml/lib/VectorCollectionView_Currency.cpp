@@ -2,21 +2,14 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 //  Abstract:
-//      CVS shaping engine: currency of a shaped view (WPF: ListCollectionView.RefreshOverride,
-//      AdjustCurrencyForMove / ForReplace, MoveCurrencyOffDeletedElement). See VectorCollectionView_Shaping.cpp.
-//
-//      An unshaped view keeps CollectionView's currency contract unchanged. A shaped view differs only for the
-//      changes it makes itself:
-//      - A recompute (a rule change, Refresh, a source Reset, grouping on or off) raises a non-cancelable
-//        CurrentChanging first, places the currency before the Reset is raised (before the first item and after the
-//        last stay there, else the current item is followed, else the first item), and raises CurrentChanged once.
-//      - A live restore moves an item with ItemRemoved + ItemInserted (WinRT has no Move): when the current item only
-//        moved, currency moves with it and only CurrentPosition changes, as WPF's Move. An item that left the view
-//        moves currency to the item now at its place (or the last), as a removal does.
-//      - A source Replace that keeps the current item's place moves currency to the new item (WPF), not to the first
-//        item (CollectionView looks the replaced item up).
-//      - A currency handler (CurrentChanging, CurrentChanged, PropertyChanged) that fails while the view makes such a
-//        change does not stop it, as for its VectorChanged handlers: the change completes, then the failure is returned.
+//      Currency of a shaped VectorCollectionView. An unshaped view keeps CollectionView's currency contract; a shaped
+//      view differs only for the changes it makes itself:
+//      - A recompute raises a non-cancelable CurrentChanging first, places the currency before the Reset (before
+//        first and after last stay, else the current item is followed, else the first item), then CurrentChanged.
+//      - A live restore (ItemRemoved + ItemInserted; WinRT has no Move) keeps currency on an item that only moved;
+//        an item that left the view moves currency to the item now at its place (or the last).
+//      - A source Replace at the current item's place moves currency to the new item.
+//      - A currency handler that fails does not stop the change; the failure is returned once it completes.
 
 #include "precomp.h"
 #include "VectorCollectionView_ShapingInternal.h"
@@ -48,8 +41,8 @@ _Check_return_ HRESULT VectorCollectionView::BeginRefreshCurrency(_Inout_ Curren
     IFC_RETURN(get_IsCurrentAfterLastImpl(&pScope->wasAfterLast));
     EnterCurrencyScope(pScope);
 
-    // WPF raises it before recomputing, so a handler sees the old currency ("save dirty information"). A recompute
-    // that may raise nothing (an unchanged output) raises it with its Reset instead.
+    // Raised before recomputing so a handler sees the old currency (as in WPF). A recompute that may raise nothing
+    // raises it with its Reset instead.
     if (isChangingRaisedFirst)
     {
         pScope->isChangingRaised = true;
@@ -59,7 +52,7 @@ _Check_return_ HRESULT VectorCollectionView::BeginRefreshCurrency(_Inout_ Curren
     return S_OK;
 }
 
-// WPF: ListCollectionView.RefreshOverride. Silent: the Reset that follows announces it, CurrentChanged after it.
+// Silent: the Reset that follows announces it, CurrentChanged after it.
 _Check_return_ HRESULT VectorCollectionView::PlaceCurrencyAfterRefresh(_Inout_ CurrencyScope* pScope)
 {
     ctl::ComPtr<IInspectable> spItem;
@@ -141,18 +134,15 @@ _Check_return_ HRESULT VectorCollectionView::EndRefreshCurrency(_Inout_ Currency
     IFC_RETURN(get_IsCurrentBeforeFirstImpl(&isBeforeFirst));
     if (isBeforeFirst && pScope->placedPosition >= 0)
     {
-        // A handler of the Reset moved it before the first item: a synchronized Selector clears a selection a Reset
-        // moved, which moves the currency off the item. Placed again, so the Selector selects the followed item again.
-        // A handler that moved it to an item (MoveCurrentTo) is respected, as in WPF.
+        // A Reset handler moved it before the first item (a synchronized Selector clearing its selection): placed
+        // again so the Selector reselects the item. A handler's MoveCurrentTo an item is respected.
         IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
         IFC_RETURN(SetCurrentIndexAt(pScope->placedPosition, nullptr));
         return S_OK;
     }
 
-    // In CollectionView's order: the properties, then CurrentChanged. A Reset handler's own move (MoveCurrentTo, which
-    // is respected) raised its CurrentChanging and CurrentChanged inside this scope, so the scope's CurrentChanging is
-    // answered by two CurrentChanged: the handler's and this one, with the properties diffed against the scope's start.
-    // That is intended (a listener sees the final currency last); do not drop this one when the handler raised its own.
+    // A Reset handler's own MoveCurrentTo already raised CurrentChanged; this one is still raised (diffed against the
+    // scope's start) so a listener sees the final currency last.
     IFC_RETURN(get_IsCurrentAfterLastImpl(&isAfterLast));
     if (nowPosition != pScope->position)
     {
@@ -185,9 +175,8 @@ _Check_return_ HRESULT VectorCollectionView::BeginLiveCurrency(_Inout_ CurrencyS
     return S_OK;
 }
 
-// After a live restore the currency is on the item it was on, wherever the item moved. A handler that moved it
-// meanwhile (a synchronized Selector clears the selection of a removed item) is overruled, as before. An item that
-// left the view moves currency to the item now at its place, or the last (WPF: MoveCurrencyOffDeletedElement).
+// Currency stays on its item wherever it moved, overruling a handler that moved it meanwhile (a synchronized Selector
+// clearing a removed item). An item that left the view moves currency to the item now at its place, or the last.
 _Check_return_ HRESULT VectorCollectionView::EndLiveCurrency(_Inout_ CurrencyScope* pScope)
 {
     ctl::ComPtr<IInspectable> spNowItem;
@@ -303,8 +292,7 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
                     IFC_RETURN(GetAt(index, spInserted.ReleaseAndGetAddressOf()));
                     if (spInserted.Get() == pScope->spItem.Get())
                     {
-                        // The current item only moved (WPF: AdjustCurrencyForMove): currency moves with it, and
-                        // only CurrentPosition changes.
+                        // The current item only moved: currency moves with it; only CurrentPosition changes.
                         UINT size = 0;
                         IFC_RETURN(get_Size(&size));
                         SetCurrentNoRaise(spInserted.Get(), changeIndex, size);
@@ -341,7 +329,7 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
         IFC_RETURN(get_CurrentPositionImpl(&nowPosition));
         if (isRaised)
         {
-            // WPF: AdjustCurrencyForReplace, then MoveCurrencyOffDeletedElement: the replacement becomes current.
+            // The replacement becomes current.
             IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
             IFC_RETURN(SetCurrentIndexAt(changeIndex, nullptr));
             *pIsHandled = true;

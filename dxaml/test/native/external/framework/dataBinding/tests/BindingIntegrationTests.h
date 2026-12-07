@@ -298,7 +298,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewShapingInterface)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify a shaped CollectionViewSource view implements ICollectionViewShaping, shares the source's descriptors and reshapes in place")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a shaped CollectionViewSource view implements ICollectionViewShaping, has descriptor collections of its own and reshapes in place")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceDeferRefresh)
@@ -307,6 +307,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(CollectionViewSourceCustomSort)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.CustomSort orders the view, replaces and is replaced by SortDescriptions as in WPF, and a throwing comparer leaves the rows")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopiesRulesToView)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource copies its rules into its view, as WPF does: view edits stay on the view, a new Source gets the CollectionViewSource's rules, a CollectionViewSource change replaces only the changed kind of rule, and a shared group description regroups every view holding it")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCustomSortHandover)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.CustomSort is copied to the view, clearing it clears only a copied comparer, and rule changes under nested deferrals recompute the view once")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceNewViewDuringCopy)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view created while rules are copied into the old one (a Filter handler sets Source) is published with every rule, and the running copy leaves a consumer's sort on it")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceGroupConverter)
@@ -343,6 +355,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(CollectionViewSourceGroupSort)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify PropertyGroupDescription.SortDescriptions and CustomSort order the groups at their level, as WPF GroupDescription does")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupItemCountOrderIncremental)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify an added item's new group under an ItemCount group order is placed as a Refresh places it, ties included, with no Reset")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupCustomSortGetsGroups)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a group CustomSort compares the groups (ICollectionViewGroup2), as WPF's compares CollectionViewGroups: a new group with ItemCount 0 on load and on an added item, placed once, at every level")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceCultureAndStringComparison)
@@ -391,6 +411,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(CollectionViewLiveShapingDeferRefresh)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify live changes made under DeferRefresh are restored incrementally when it closes, or by the one recompute a pending rule change causes")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveWithRuleChangeRecomputesOnce)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a grouped view recomputes once, with one Reset, when a CollectionViewSource changes a rule and turns live shaping on together, and when a new view gets rules and live shaping")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyBoolToVisibilityConverter)

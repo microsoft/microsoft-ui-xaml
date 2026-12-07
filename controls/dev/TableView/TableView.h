@@ -98,6 +98,24 @@ namespace TableViewDetails
         }
         catch (...) { return true; }
     }
+
+    // cppwinrt's == compares raw ABI pointers, which can differ for the same object across a QI,
+    // so fall back to canonical IUnknown identity.
+    inline bool IsSameObject(winrt::IInspectable const& left, winrt::IInspectable const& right)
+    {
+        if (left == right)
+        {
+            return true;
+        }
+
+        if (!left || !right)
+        {
+            return false;
+        }
+
+        return left.as<winrt::Windows::Foundation::IUnknown>() ==
+               right.as<winrt::Windows::Foundation::IUnknown>();
+    }
 }
 
 struct ColumnResizeBounds
@@ -394,6 +412,8 @@ public:
     //  - Re-shape focus holds it in m_reshapeFocusAnchor so the target stays realized until focus lands,
     //    then releases it in TryLandReshapeFocus or CancelReshapeFocusRestore.
     //  - The row and cell peers' Realize releases it on failure; on success its own StartBringIntoView does.
+    //  - StartBringItemIntoView's TryBringPendingItemIntoView looks the row up first, and releases one it made on
+    //    each early return through MadeRowsAnchor; on success its own StartBringIntoView does.
     void ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor);
 
     // Creates rows with GetOrCreateElement and releases the anchor that made, if any, when it goes out of scope.
@@ -429,6 +449,9 @@ public:
 
         // True once GetOrCreate has made an element, whose container recycles after the release.
         explicit operator bool() const noexcept { return static_cast<bool>(m_anchor); }
+
+        // The caller's own StartBringIntoView of the element released the anchor.
+        void Disown() noexcept { m_anchor = nullptr; }
 
     private:
         TableView& m_table;
@@ -616,7 +639,6 @@ public:
     void ToggleGroupExpansion(winrt::UIElement const& container);
     void SetGroupExpansion(winrt::UIElement const& container, bool expand);
 
-    // Public bulk expansion commands (from TableView IDL).
     void ExpandAllGroups();
     void CollapseAllGroups();
     void ExpandGroup(winrt::IInspectable const& groupKey);
@@ -1012,16 +1034,26 @@ private:
     void ClearGroupHeaderElement(winrt::TableViewGroupHeader const& header);
     void UpdateGroupHeaderWidth(winrt::TableViewGroupHeader const& header);
 
+    // A header sort this table wrote: a new view of the same SourceCollection gets it back, new data drops it.
+    // WPF drops it on any ItemsSource change; kept deliberately so a rebuilt view keeps the user's order.
+    // Dormant while there is no view, or the view is an unsortable IsSourceGrouped view of the same data.
+    struct TableSortIntent
+    {
+        winrt::weak_ref<winrt::TableViewColumn> Column;
+        winrt::SortDirection Direction{ winrt::SortDirection::None };
+        winrt::weak_ref<winrt::IInspectable> SourceCollection;
+        bool Dormant{ false };
+    };
+
     // Split responsibilities driven off the ItemsSource DP:
-    //   AdoptItemsSource   - source lifetime. Runs only when ItemsSource actually changes: route the
-    //                        source through a view (an ICollectionView is used as is; any other
-    //                        collection is wrapped in an internal CollectionViewSource, as WPF wraps
-    //                        every ItemsSource in a view) and build the row projection over it.
+    //   AdoptItemsSource   - source lifetime. Runs only when ItemsSource actually changes: routes the
+    //                        source through a view and builds the row projection over it.
     //   RefreshRowsPipeline- pushes the projection's rows into the repeater (identity-guarded),
     //                        re-reads its row-metadata provider, and re-resolves empty-state +
     //                        selection. Runs on every re-entry (template applied, repeater
     //                        reloaded, projection rebuilt) with no lifetime work.
-    void AdoptItemsSource();
+    // sortIntent: the table's header sort on the view being replaced (TakeTableSortIntent).
+    void AdoptItemsSource(std::optional<TableSortIntent> sortIntent = std::nullopt);
     void RefreshRowsPipeline();
     // Re-reads the projection's rows and row metadata without touching the repeater.
     void RefreshCachedProjection();
@@ -1077,10 +1109,9 @@ private:
     // Reassigned only by AdoptItemsSource.
     std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
 
-    // The view's shaping, when it has any. A header sort writes the column's sort to it (SortDescriptions,
-    // or CustomSort for a CustomSortComparer column). Null for a view that cannot be sorted this way (an
-    // app's own ICollectionView, an IsSourceGrouped view): a header click then raises Sorting only, and the
-    // app sorts, as WPF's DataGrid sorts only a view that CanSort.
+    // The view's shaping, when it has any; a header sort writes to it (SortDescriptions, or CustomSort for a
+    // CustomSortComparer column). Null for a view that cannot be sorted this way (an app's own ICollectionView,
+    // an IsSourceGrouped view): a header click then raises Sorting only, and the app sorts.
     tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewShaping> m_collectionViewShaping{ this };
     winrt::Windows::Foundation::Collections::IObservableVector<winrt::Microsoft::UI::Xaml::Data::SortDescription>::VectorChanged_revoker m_collectionViewSortChangedRevoker{};
     bool m_updatingCollectionViewSort{ false };
@@ -1192,7 +1223,9 @@ private:
     // explicitClear: the app or user asked to clear, so a clear also removes the app's sort. Any other
     // clear (a column leaving, CanUserSortColumns turning off) removes only a sort this table wrote.
     bool CanSortThroughCollectionView(const winrt::TableViewColumn& column, winrt::SortDirection direction) const;
-    bool SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear);
+    // restoring: re-applying a sort to a newly adopted view, before its rows are pushed; skips the row refresh.
+    bool SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear,
+        bool restoring = false);
     // resort: a key reconcile offering the column's current key; re-sorts even in the same direction,
     // and a cancel declines that key.
     bool SortByColumnInternal(const winrt::TableViewColumn& column, winrt::SortDirection direction, bool measureTip,
@@ -1243,6 +1276,15 @@ private:
         uint32_t Generation{ 0 };
     };
     std::optional<InstalledSortKey> m_installedSortKey;
+    std::optional<TableSortIntent> m_tableSortIntent;
+    void RememberTableSortIntent(const winrt::TableViewColumn& column, winrt::SortDirection direction);
+    // The intent, if the current view still sorts with what this table wrote. Called before the sort state is reset
+    // for a new ItemsSource.
+    std::optional<TableSortIntent> TakeTableSortIntent();
+    // Writes the intent to the newly adopted view and lights its column, raising no Sorting or Sorted.
+    void RestoreTableSortIntent(const TableSortIntent& intent);
+    // On the rows' Reset: drops the comparer column's sort, and its intent, once the view sorts with another CustomSort.
+    void ForgetReplacedTableComparerSort();
     std::vector<DeclinedSortKey> m_declinedSortKeys;
     uint32_t m_sortTransitionDepth{ 0 };
     bool m_sortKeysDirty{ false };
@@ -1283,9 +1325,7 @@ private:
     // The leaving column's direction was one the app only displayed.
     bool m_sortedColumnPendingRemovalAppLit{ false };
 
-    // v1 is single-column sort, so this holds at most one entry. It stays a vector because the
-    // clear/purge walks are written against the collection and multi-column sort is the expected
-    // next step. Weak refs: a column removed from Columns must not be kept alive by sort state.
+    // At most one entry (single-column sort). Weak refs: sort state must not keep a removed column alive.
     std::vector<tracker_ref<winrt::TableViewColumn>> m_sortedColumns;
     // The lit column's direction was written by the app through SortDirection and has not ordered the rows.
     bool m_sortDisplaySetByApp{ false };

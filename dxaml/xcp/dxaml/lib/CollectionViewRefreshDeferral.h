@@ -5,8 +5,7 @@
 
 namespace DirectUI
 {
-    // Returned by DeferRefresh on a shaping view or a CollectionViewSource. Holds its owner (as WPF's
-    // deferral holds its view) so a pending refresh still runs; Close is idempotent.
+    // Holds its owner so a pending refresh still runs; Close is idempotent.
     template <typename TOwner>
     class CollectionViewRefreshDeferral final :
         public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::WinRt>, wf::IClosable>

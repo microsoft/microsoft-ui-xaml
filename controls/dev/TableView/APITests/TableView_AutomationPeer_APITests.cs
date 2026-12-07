@@ -5789,9 +5789,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                // ExpandCollapse is unconditional (a non-expandable group reports LeafNode rather than
-                // dropping the pattern). Every group GroupBy produces has members, so the pattern is
-                // checked across the real expand/collapse states.
+                // ExpandCollapse is always present; a non-expandable group reports LeafNode.
                 var peer = GetGroupHeaderPeer(tableView, 0);
                 Verify.IsNotNull(peer.GetPattern(PatternInterface.ExpandCollapse) as IExpandCollapseProvider,
                     "An expanded group header must advertise ExpandCollapse.");

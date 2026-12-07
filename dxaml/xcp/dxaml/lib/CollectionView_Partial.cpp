@@ -539,8 +539,7 @@ CollectionView::ProcessCollectionChange(_In_ wfc::IVectorChangedEventArgs *pArgs
 
 #ifdef MUX_PRERELEASE
     {
-        // Only a shaped VectorCollectionView handles the change (VectorCollectionView_Currency.cpp); the base, and an
-        // unshaped view, return isHandled = false, so other views keep the code below.
+        // Only a shaped VectorCollectionView places its currency itself; other views keep the code below.
         bool isHandled = false;
         IFC(AdjustCurrencyForChange(pArgs, false /* isRaised */, &isHandled));
         if (isHandled)

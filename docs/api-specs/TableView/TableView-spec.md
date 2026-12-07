@@ -616,12 +616,18 @@ The view stays in charge of its shape: TableView renders the rows and groups the
 
 | Member | Description |
 |---|---|
-| `SortDescriptions` | Ordered `SortDescription(propertyName, direction)` levels. A column-header click writes the column's `SortMemberPath` here as the single level, and the column arrow follows the primary level, including one set by code. |
+| `SortDescriptions` | Ordered `SortDescription(propertyName, direction)` levels. A column-header click writes the column's `SortMemberPath` to the **view's** `SortDescriptions` as the single level, and the column arrow follows the view's primary level, including one set by code. The header sort stays on the view: `CollectionViewSource.SortDescriptions` holds only the app's rules. |
 | `Filter` | A `CollectionViewFilter` predicate; `null` shows every row. |
 | `GroupDescriptions` | `PropertyGroupDescription(propertyName)` levels. |
 | `Refresh()` | Re-runs the filter, sort and grouping. A property edit is not a collection change, so call it after changing a sorted, filtered or grouped value, unless live shaping is on (`IsLiveSortingRequested`, `IsLiveFilteringRequested`, `IsLiveGroupingRequested`). |
 
 A column with a `CustomSortComparer` sorts the view through its `CustomSort` instead. A plain collection (not a view) is shown through a `CollectionViewSource` view the table creates over it, as WPF shows every `ItemsSource` through a view, so a header click sorts it the same way and the collection itself is never reordered. For any other `ICollectionView` (one that does not implement `ICollectionViewShaping`, such as an app's own view or an `IsSourceGrouped` view), a column-header sort raises `Sorting` and then leaves the rows alone, without lighting an arrow or raising `Sorted`; sort the view's source in the handler and set `TableViewColumn.SortDirection` to show the arrow. Header sorting depends on the experimental `CollectionViewSource` shaping API (`Feature_ExperimentalApi`). Current-item synchronization (`ICollectionView.CurrentItem`) is not supported.
+
+When `ItemsSource` changes, a header sort follows the data:
+
+- A new view of the **same data** (the same `SourceCollection`, for example after `IsSourceGrouped` is turned off again, a binding to a `CollectionViewSource` that rebuilt its view, or `ItemsSource` set to null and back to the same list) gets the header sort back, without `Sorting` or `Sorted`, when the new view has no sort of its own and the column is still in `Columns` with a sort key. While there is no `ItemsSource`, or the view is an `IsSourceGrouped` view of the same data (which cannot be sorted), the sort is kept for the next view with no arrow lit; any other view that cannot be sorted clears it, so a later return to the first data does not bring it back. This is a deliberate difference from WPF's `DataGrid`, which clears its sort on any `ItemsSource` change: a view rebuilt under the user, with the same rows, keeps the order the user chose instead of silently losing it.
+- **New data** (a different `SourceCollection`) clears the sort, as WPF's `DataGrid` does.
+- A sort rule added to the `CollectionViewSource` is copied into its view and replaces the header sort; the arrow follows that rule. A group or filter change on the `CollectionViewSource` keeps the header sort.
 
 > `TableViewSource`, the table-specific shaping source of earlier previews, has been removed; `CollectionViewSource` replaces it.
 
@@ -1008,6 +1014,8 @@ A sorted column removed from `Columns` and re-inserted (or set into `Columns` in
 A deferred re-sort runs from a `DispatcherQueue` callback, so an exception thrown by a `Sorting` or `Sorted` handler there has no caller to reach: it leaves the callback and ends the app, as an exception from any `DispatcherQueue` callback does (it is not raised as `Application.UnhandledException`). A deferred change is skipped if the column has since moved to another TableView or is no longer sorted.
 
 A cancelled sort whose `Sorting` handler removed the column's key leaves the column sorted, with no key; clear it with `SortByColumn(column, None)`.
+
+A header sort re-applied to a new view of the same data (see [Using a CollectionViewSource](#using-a-collectionviewsource)) is written with the column's key at that time and is TableView's again, so a later key change re-sorts it as above. A new `SourceCollection` clears it.
 
 `DisplayMemberBinding` is compared by instance: setting it to the `Binding` it already holds is ignored, so editing that `Binding`'s `Path` in place neither refreshes the cells nor re-sorts. Assign a new `Binding` instead.
 

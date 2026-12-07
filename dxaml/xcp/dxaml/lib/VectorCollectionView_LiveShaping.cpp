@@ -10,8 +10,6 @@
 
 using namespace DirectUI;
 
-// ---- Live shaping (WPF: ICollectionViewLiveShaping on ListCollectionView, MS.Internal.Data.LiveShapingList) ----
-
 namespace
 {
     enum LiveShapingFlag : UINT
@@ -25,8 +23,7 @@ namespace
     {
         wrl_wrappers::HString path;
         UINT flags = 0;
-        // A plain property name (no '.', indexer or attached property): on an INotifyPropertyChanged item it is
-        // followed by the item's one PropertyChanged handler (LivePropertyObserver::ConnectToPropertyChanged).
+        // No '.', indexer or attached property: followed through the item's single PropertyChanged handler.
         bool isPropertyName = false;
     };
 
@@ -99,9 +96,8 @@ namespace
     }
 }
 
-// Follows one live property of one source item, through the binding engine's property path listener, so a
-// Microsoft.UI.Xaml.Data.INotifyPropertyChanged item, an ICustomPropertyProvider item and a DependencyObject
-// all work, as for {Binding} (WPF: a LiveShapingItem binds to each live property).
+// Follows one live property of one source item through a PropertyPathListener, so INotifyPropertyChanged,
+// ICustomPropertyProvider and DependencyObject items all work, as for {Binding}.
 class VectorCollectionView::LivePropertyObserver final : public IPropertyPathListenerHost
 {
 public:
@@ -148,10 +144,8 @@ public:
         m_pView = nullptr;
     }
 
-    // Follows every plain property name among the paths on an INotifyPropertyChanged item with one handler, as the
-    // listener's step would follow each of them (INPCListenerBase: the names compare ordinally, a null or empty name
-    // is every property). One handler and one tracked reference per item, instead of a listener with its steps,
-    // property access and handler per item and path (P-4 in the design note).
+    // Follows every plain property name among the paths with one handler per item. Names compare ordinally and a
+    // null or empty name means every property, as in INPCListenerBase.
     _Check_return_ HRESULT ConnectToPropertyChanged(_In_ const std::vector<LivePath>* pPaths, _In_ IInspectable* pSource, _In_ xaml_data::INotifyPropertyChanged* pNotifier)
     {
         m_pPaths = pPaths;
@@ -164,7 +158,7 @@ public:
         return S_OK;
     }
 
-    // The listener holds the item (an app object), so the view walks it (VectorCollectionView::OnReferenceTrackerWalk).
+    // The listener holds the item (an app object), so the view walks it.
     void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType)
     {
         m_listener.ReferenceTrackerWalk(walkType);
@@ -193,8 +187,7 @@ public:
         return S_OK;
     }
 
-    // As for {Binding}, PropertyChanged must be raised on the view's thread; off it the change is an error,
-    // not a change the view silently misses.
+    // As for {Binding}, PropertyChanged off the view's thread is an error, not a silently missed change.
     _Check_return_ HRESULT SourceChanged() override
     {
         IFC_RETURN(ReportChange(m_flags));
@@ -253,20 +246,20 @@ private:
     UINT m_changedFlags = 0;
     // At most one; a TrackerPtrVector so the view can walk it.
     TrackerPtrVector<PropertyPathListener> m_listener;
-    // ConnectToPropertyChanged: the item (at most one, walked as the listener is) and its PropertyChanged handler.
+    // ConnectToPropertyChanged: the item (at most one) and its handler.
     TrackerPtrVector<IInspectable> m_source;
     ctl::EventPtr<PropertyChangedEventCallback> m_epPropertyChanged;
     const std::vector<LivePath>* m_pPaths = nullptr;
 };
 
-// One per source item, in source order (WPF: LiveShapingItem). Dirty flags mark a live property that changed.
+// One per source item, in source order (WPF: LiveShapingItem).
 struct VectorCollectionView::LiveShapingItem
 {
     std::vector<std::unique_ptr<LivePropertyObserver>> observers;
     UINT dirtyFlags = 0;
     // m_liveChangeSerial when dirtyFlags last changed.
     UINT64 dirtySerial = 0;
-    // The source item's identity, kept alive by the observers' listeners (none: the item is not compared).
+    // Kept alive by the observers; without observers the item is not compared.
     IUnknown* pIdentity = nullptr;
 };
 
@@ -291,9 +284,8 @@ bool VectorCollectionView::HasSortDirtyLiveItems() const
     return m_spLiveShaping && m_isLiveSorting && m_spLiveShaping->sortDirtyCount > 0;
 }
 
-// Whether the item at sourceIndex (after a source change at index the live items do not follow yet) has a
-// sort key that changed since it was placed. Such an item is out of place, so a binary search skips it
-// (WPF: LiveShapingBlock.FindPosition ignores IsSortDirty items).
+// Whether the item at sourceIndex (indexed after a source change the live items do not follow yet) has changed
+// sort keys; such an item is out of place, so binary searches skip it (WPF: LiveShapingBlock.FindPosition).
 bool VectorCollectionView::IsSortDirtyAfterSourceChange(wfc::CollectionChange change, UINT index, UINT sourceIndex) const
 {
     if (!HasSortDirtyLiveItems())
@@ -391,7 +383,7 @@ IFACEMETHODIMP VectorCollectionView::put_IsLiveGrouping(_In_opt_ wf::IReference<
     return S_OK;
 }
 
-// As in WPF's ListCollectionView, null is rejected: this view always knows whether it is live.
+// Null is rejected, as in WPF's ListCollectionView.
 _Check_return_ HRESULT VectorCollectionView::SetIsLive(_In_ bool* pIsLive, _In_opt_ wf::IReference<bool>* pValue)
 {
     boolean value = false;
@@ -409,8 +401,8 @@ _Check_return_ HRESULT VectorCollectionView::SetIsLive(_In_ bool* pIsLive, _In_o
     return S_OK;
 }
 
-// WPF (ListCollectionView.IsLiveSorting and the others): the view catches up on changes it did not follow
-// (RebuildLocalArray), then raises PropertyChanged. Here the catch-up raises a Reset only if the order changed.
+// Catches up on changes the view did not follow, then raises PropertyChanged. The catch-up raises a Reset only if
+// the order changed.
 _Check_return_ HRESULT VectorCollectionView::OnIsLiveChanged(UINT turnedOn, UINT turnedOff)
 {
     const UINT changed = turnedOn | turnedOff;
@@ -571,8 +563,7 @@ _Check_return_ HRESULT VectorCollectionView::ApplyLiveShaping(
     return S_OK;
 }
 
-// A live feature or a property list changed (WPF: RebuildLocalArray): what is observed changes, and the view
-// catches up on the changes it did not follow while they were not observed.
+// A live feature or property list changed: re-observe, and catch up on changes that were not observed.
 _Check_return_ HRESULT VectorCollectionView::OnLiveShapingChanged()
 {
     if (m_shapeBusyDepth > 0)
@@ -696,8 +687,8 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
         return S_OK;
     };
 
-    // The same paths over the same items: the observers stay, and the refresh this follows placed every item, except
-    // those whose live properties app code it ran (a Filter) changed after it read them: they stay dirty.
+    // Same paths over the same items: keep the observers. The refresh placed every item except those app code (a
+    // Filter) changed after the refresh read them; they stay dirty.
     bool isReused = false;
     IFC_RETURN(canReuse(&isReused));
     if (isReused)
@@ -765,9 +756,8 @@ _Check_return_ HRESULT VectorCollectionView::CreateLiveShapingItem(_In_ const Li
         spItem->pIdentity = spIdentity.Get();
     }
 
-    // The listener would follow these items' plain property names through their PropertyChanged too; a
-    // DependencyObject (property changes), a map (MapChanged) and a collection view (its current item) are followed
-    // by a listener per path.
+    // Plain names on an INotifyPropertyChanged item share one handler. DependencyObjects, maps and collection views
+    // notify differently, so they get a listener per path.
     ctl::ComPtr<xaml_data::INotifyPropertyChanged> spNotifier;
     if (spSourceItem
         && !ctl::is<xaml::IDependencyObject>(spSourceItem.Get())
@@ -818,8 +808,7 @@ void VectorCollectionView::DisconnectLiveShapingItems(_In_ LiveShapingState& sta
     }
 }
 
-// The reference tracker walk reads the sort state, the group tree, the Filter events and the live property lists, so a destroyed
-// view lets go of them under the lock the walk runs under, before its members are destroyed.
+// The reference tracker walk reads these, so a destroyed view detaches them under the walk's lock.
 void VectorCollectionView::ReleaseShapingState()
 {
     std::shared_ptr<ShapingSortState> spSortState;
@@ -920,8 +909,8 @@ _Check_return_ HRESULT VectorCollectionView::UpdateLiveShapingItems(wfc::Collect
     return S_OK;
 }
 
-// A live property of an item changed (WPF: LiveShapingList.OnItemPropertyChanged). As in WPF, the item is
-// marked and the view is restored once, at the next dispatcher turn, for every item that changed meanwhile.
+// WPF: LiveShapingList.OnItemPropertyChanged. Marks the item; one restore at the next dispatcher turn handles
+// every item marked meanwhile.
 _Check_return_ HRESULT VectorCollectionView::OnLivePropertyChanged(_In_ LivePropertyObserver* pObserver)
 {
     auto spState = m_spLiveShaping;
@@ -954,24 +943,19 @@ _Check_return_ HRESULT VectorCollectionView::OnLivePropertyChanged(_In_ LiveProp
 
 namespace
 {
-    // Estimated costs of a live restore (amd64fre, CollectionViewPerfBenchmarks; see the design note). An insert or
-    // remove scans and shifts the view's integer arrays (source indices, key slots, the presented list's order) and
-    // plans and raises the change in ~30 us. 14 ns a row was measured while the presented list moved a TrackerPtr a
-    // row; stable TrackerPtr slots should cost less, but the measured value is kept until BenchIncrementalChanges /
-    // BenchLiveSortingTick on amd64fre measure it again.
-    // A flat re-sort on the cached keys announced as a Reset costs ~1.4 us a row, and a grouped recompute ~13 us a
-    // row. Moves keep the realized rows, focus, scroll position and UIA tree, so they are preferred until they cost
-    // twice a Reset, or while they fit a budget of a few frames.
-    constexpr DOUBLE c_nsPerShiftedRow = 14;
+    // Measured live restore costs (amd64fre; see the design note's Performance section). Consumers follow a move item
+    // by item but rebuild on a Reset, so moves are preferred until they cost twice a Reset, or while they fit a budget
+    // of a few frames.
+    constexpr DOUBLE c_nsPerShiftedItem = 14;
     constexpr DOUBLE c_nsPerChange = 30000;
-    constexpr DOUBLE c_nsPerResortedRow = 1400;
-    constexpr DOUBLE c_nsPerRecomputedRow = 13000;
+    constexpr DOUBLE c_nsPerResortedItem = 1400;
+    constexpr DOUBLE c_nsPerRecomputedItem = 13000;
     constexpr DOUBLE c_changeBudgetNs = 50000000;
 
-    // changeCount single changes (a move is two), each shifting rowsShifted rows, against a Reset that costs resetNs.
-    bool AreChangesPreferred(UINT64 changeCount, UINT rowsShifted, DOUBLE resetNs)
+    // changeCount single changes (a move is two), each shifting itemsShifted items, against a Reset that costs resetNs.
+    bool AreChangesPreferred(UINT64 changeCount, UINT itemsShifted, DOUBLE resetNs)
     {
-        const DOUBLE changesNs = static_cast<DOUBLE>(changeCount) * (rowsShifted * c_nsPerShiftedRow + c_nsPerChange);
+        const DOUBLE changesNs = static_cast<DOUBLE>(changeCount) * (itemsShifted * c_nsPerShiftedItem + c_nsPerChange);
         return changesNs <= std::max(2 * resetNs, c_changeBudgetNs);
     }
 
@@ -1030,16 +1014,10 @@ _Check_return_ HRESULT VectorCollectionView::OnLiveShapingRestoreCallback()
     return S_OK;
 }
 
-// WPF: ListCollectionView.RestoreLiveShaping. Each changed item is moved to where it now belongs, filtered in
-// or out, or moved to its new group, with an ItemRemoved and an ItemInserted (WinRT vectors have no Move); an
-// item still in order raises nothing. Like WPF's FindPosition, placing one item ignores the changed items not
-// yet placed, whose positions are stale. The app code an item needs runs before its changes are raised, so a
-// failure leaves no removal without its insertion, and the view then recomputes.
-//
-// When moving each changed item would cost more than a Reset, a flat view is re-sorted once on the cached keys and
-// raises the fewest moves that reach the new order (the items outside its longest run still in order), or one Reset
-// if those still cost more; a grouped view is recomputed. WPF re-sorts the whole list with a Reset once 80% of it
-// changed.
+// WPF: ListCollectionView.RestoreLiveShaping. Each changed item is moved (ItemRemoved + ItemInserted), filtered in
+// or out, or regrouped; placing one ignores changed items not yet placed. Its app code runs before its changes are
+// raised, so a failure never leaves a removal without its insertion. When moves would cost more than a Reset, a flat
+// view is re-sorted once and raises the fewest moves (or a Reset); a grouped view is recomputed.
 _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
 {
     auto spState = m_spLiveShaping;
@@ -1071,10 +1049,8 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         return S_OK;
     }
 
-    // As in WPF (IsLiveShapingDirty stays set until RestoreLiveShaping ends), a live change made while the view
-    // restores (by a CustomSort or Filter that writes a live property, or a handler of a change the restore raises)
-    // marks its item but queues no restore; the next live change does. Otherwise a comparer that writes the keys it
-    // sorts would restore the view at every dispatcher turn for as long as the view lives.
+    // A live change made during the restore (by a CustomSort, Filter or handler) marks its item but queues no
+    // restore, or a comparer that writes its own keys would restore at every dispatcher turn (as in WPF).
     const bool wasRestoreQueued = spState->isRestoreQueued;
     spState->isRestoreQueued = true;
     auto restoreQueued = wil::scope_exit([&spState, wasRestoreQueued]() noexcept { spState->isRestoreQueued = wasRestoreQueued; });
@@ -1095,7 +1071,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         // A move shifts the leaves of its top-level group.
         UINT topLevelGroupCount = 0;
         IFC_RETURN(m_tpInternalList->get_Size(&topLevelGroupCount));
-        if (!AreChangesPreferred(2ull * dirtyCount, itemCount / std::max(topLevelGroupCount, 1u), itemCount * c_nsPerRecomputedRow))
+        if (!AreChangesPreferred(2ull * dirtyCount, itemCount / std::max(topLevelGroupCount, 1u), itemCount * c_nsPerRecomputedItem))
         {
             IFC_RETURN(RefreshOrDefer());
             return S_OK;
@@ -1103,18 +1079,17 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
     }
     else
     {
-        isResorted = !AreChangesPreferred(2ull * dirtyCount, presentedCount, presentedCount * c_nsPerResortedRow);
+        isResorted = !AreChangesPreferred(2ull * dirtyCount, presentedCount, presentedCount * c_nsPerResortedItem);
     }
 
-    // Currency follows the current item through its moves (VectorCollectionView_Currency.cpp).
+    // Currency follows the current item through its moves.
     CurrencyScope currency;
     IFC_RETURN(BeginLiveCurrency(&currency));
     IFC_RETURN(GetFilterEvents(&filterEvents));
 
     const bool hasFilter = !!filterEvents.spEvents || !!m_tpFilter;
 
-    // A flat view where many items changed: the changed items' keys (and filter) are read again, the others' are
-    // cached, the output is re-sorted once, and the fewest moves that reach it are raised, or a Reset.
+    // Re-evaluates only the changed items, re-sorts once on the cached keys, then raises the fewest moves or a Reset.
     auto resortFlat = [&]() -> HRESULT
     {
         struct Entry
@@ -1122,7 +1097,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             ctl::ComPtr<IInspectable> item;
             UINT sourceIndex = 0;
             UINT slot = 0;
-            // UINT_MAX: the filter accepts the item now.
+            // UINT_MAX: the item joins the view.
             UINT oldPosition = UINT_MAX;
         };
 
@@ -1170,7 +1145,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     entries.push_back(std::move(entry));
                 }
 
-                // Items the filter rejected before and may accept now.
+                // Hidden items the filter may accept.
                 for (UINT sourceIndex = 0; isFiltering && sourceIndex < itemCount; ++sourceIndex)
                 {
                     if (isInView[sourceIndex] || !(spState->items[sourceIndex]->dirtyFlags & LiveShapingFlag_Filtering))
@@ -1210,8 +1185,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     }
                     return SUCCEEDED(hrCompare) && result;
                 };
-                // A CustomSort runs app code, so its order may be inconsistent: it takes the bounds-safe sort. The
-                // SortDescriptions compare cached keys with a total order, so they keep std::stable_sort.
+                // A CustomSort may be inconsistent, so it takes the bounds-safe sort; cached keys have a total order.
                 const bool isAppOrder = sort.comparer.HasCustomSort();
 
                 if (isSorting)
@@ -1227,11 +1201,9 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                 }
                 else
                 {
-                    // Without live sorting the items stay in order, and each item the filter now accepts is placed
-                    // among them by a binary search, as a small tick places it. The kept items need not be in order
-                    // under the comparer's current values (a CustomSort sees their edits), so a position is only where
-                    // the search lands; joiners that land together are ordered by the comparer. One merge builds the
-                    // output.
+                    // Without live sorting, kept items stay put and each joiner goes where a binary search among
+                    // them lands (they need not be sorted under current values); joiners landing together are
+                    // ordered by the comparer.
                     auto joining = std::find_if(entries.begin(), entries.end(), [](const Entry& entry) { return entry.oldPosition == UINT_MAX; });
                     const size_t keptCount = static_cast<size_t>(joining - entries.begin());
                     std::vector<std::pair<size_t, size_t>> joinerSlots;
@@ -1324,7 +1296,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
 
         auto positionOf = [this](UINT sourceIndex) { return static_cast<UINT>(std::find(m_sourceIndices.begin(), m_sourceIndices.end(), sourceIndex) - m_sourceIndices.begin()); };
 
-        if (AreChangesPreferred(changeCount, presentedCount, presentedCount * c_nsPerResortedRow))
+        if (AreChangesPreferred(changeCount, presentedCount, presentedCount * c_nsPerResortedItem))
         {
             BusyScope busy(m_shapeBusyDepth);
             for (const UINT sourceIndex : leavingSourceIndices)
@@ -1482,8 +1454,8 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         return S_OK;
     };
 
-    // A grouped view (WPF: CollectionViewGroupRoot.RestoreGrouping and MoveItemWithinGroups). An item that changes
-    // group is planned for the tree its removal leaves, before the removal is raised.
+    // A grouped view (WPF: RestoreGrouping, MoveItemWithinGroups). An item that changes group is planned for the tree
+    // its removal leaves, before the removal is raised.
     auto restoreGrouped = [&](UINT sourceIndex, UINT flags, _In_opt_ IInspectable* pItem) -> HRESULT
     {
         auto pRoot = static_cast<CollectionViewGroupRoot*>(static_cast<CollectionViewGroupInternal*>(m_spGroupRoot.Get()));

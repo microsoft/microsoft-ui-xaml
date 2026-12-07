@@ -7,8 +7,7 @@
 
 namespace DirectUI
 {
-    // WPF's SortDescription is a struct that a SortDescriptionCollection seals; this one is sealed by the first
-    // SortDescriptions collection that holds it, and a change after that throws.
+    // Sealed by the first SortDescriptions collection that holds it; a change after that throws.
     PARTIAL_CLASS(SortDescription)
     {
     protected:

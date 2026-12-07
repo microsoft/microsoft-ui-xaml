@@ -93,8 +93,8 @@ public sealed partial class KeyboardNavPage : SamplePageBase
         RefreshReadouts();
     }
 
-    // In-cell editors write the model; re-bucket when the grouped-on value changed, because
-    // Grouping does not follow PropertyChanged; the view regroups on Refresh().
+    // In-cell editors write the model. Grouping does not follow PropertyChanged, so refresh when the
+    // grouped-on value changed.
     private void OnPersonChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not Person person)

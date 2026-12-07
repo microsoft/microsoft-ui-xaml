@@ -9,9 +9,8 @@
 
 namespace DirectUI
 {
-    // The property paths of ICollectionViewLiveShaping.Live*Properties and CollectionViewSource.Live*Properties
-    // (WPF: ObservableCollection<string>). The owner hears every change through the callback. IUntypedVector is how
-    // markup fills it (<x:String> items).
+    // The Live*Properties paths. The owner hears every change through the callback; markup fills it through
+    // IUntypedVector.
     class LiveShapingPropertyCollection final :
         public wrl::RuntimeClass<
             wrl::RuntimeClassFlags<wrl::RuntimeClassType::WinRt>,
@@ -133,14 +132,12 @@ namespace DirectUI
             m_changed = std::move(callback);
         }
 
-        // The VectorChanged handlers are app objects held through tracked references: the owner (a CollectionViewSource
-        // or a view) walks them, so a handler that reaches the owner forms no cycle the GC cannot see.
+        // The owner walks the handlers, so a handler that reaches the owner forms no cycle the GC cannot see.
         void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType)
         {
             m_handlers.ReferenceTrackerWalk(walkType);
         }
 
-        // The paths, without raising anything (WPF's ApplyPropertiesToView copies them the same way).
         const Strings& Paths() const
         {
             return *m_strings;
@@ -317,8 +314,7 @@ namespace DirectUI
         }
 
     private:
-        // The handlers are tracked references and the owner (a DependencyObject) hears every change, so both are bound
-        // to the thread the list was created on.
+        // Tracked handlers and the owner (a DependencyObject) bind the list to the thread that created it.
         HRESULT CheckThread() const
         {
             return ::GetCurrentThreadId() == m_threadId ? S_OK : RPC_E_WRONG_THREAD;

@@ -2520,7 +2520,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a SortDescription the app appends after a header sort sorts below it, so the header sort stays primary and lit.")]
+        [TestProperty("Description", "Verifies a SortDescription the app appends to the view after a header sort sorts below it, so the header sort stays primary and lit.")]
         public void VerifyThenSortAfterHeaderSortKeepsHeaderPrimary()
         {
             TableView tableView = null;
@@ -2539,7 +2539,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => source.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Descending)));
+            // On the view: a change to the CollectionViewSource's SortDescriptions replaces the view's sort, as in WPF.
+            RunOnUIThread.Execute(() => ((ICollectionViewShaping)source.View).SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Descending)));
 
             SettleLayout(tableView);
 
@@ -2771,8 +2772,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tableView = CreateTableViewShell(MakeShapedPeople(), 600, 700);
 
-                // The IDL calls this shape out explicitly: one column formats a value, another ranks
-                // the same one. Both name the same path.
+                // One column formats a value and another ranks it, over the same path.
                 tableView.Columns.Add(new TableViewTemplateColumn
                 {
                     Header = "Name",
@@ -2843,8 +2843,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         $"No remaining column may claim the sort that left with column '{removed.Header}'.");
                 }
 
-                // Whether the rows revert to source order or keep the departed column's ordering is
-                // not specified anywhere. Logged for the spec question, not asserted.
+                // The row order after the sorted column leaves is unspecified: logged, not asserted.
                 Log.Comment($"Row order after removing the sorted column: [{string.Join(", ", RowValues(tableView, person => person.Name))}].");
 
                 // The real risk is a dangling reference to the removed column on the next sort.

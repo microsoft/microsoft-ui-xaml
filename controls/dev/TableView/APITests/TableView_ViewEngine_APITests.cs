@@ -59,8 +59,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Views and groups the GC finds unreachable are released on the UI thread; drained here, not inside the next
-        // test's setup. A drain longer than IdleSynchronizer's 10 s wait is waited out for up to a minute, and one
-        // longer than 2 s is logged as a warning (BenchTeardown in CollectionViewPerfBenchmarks times the drain).
+        // test's setup.
         private static void CollectGarbageAndWaitForIdle([CallerMemberName] string caller = null)
         {
             var stopwatch = global::System.Diagnostics.Stopwatch.StartNew();
@@ -1305,36 +1304,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a shaped view whose filter rejects every loaded item stops reporting HasMoreItems after a few loads instead of draining the source, and reports it again once the view grows.")]
-        public void VerifyFilteredIncrementalLoadingStops()
+        [TestProperty("Description", "Verifies a shaped view forwards the source's HasMoreItems unchanged while its filter rejects every loaded item: the consumer that loads decides when to stop.")]
+        public void VerifyFilteredIncrementalLoadingFollowsSourceHasMoreItems()
         {
             RunOnUIThread.Execute(() =>
             {
                 var rows = new IncrementalEngineRows(MakeEngineRows());
                 var cvs = new CollectionViewSource { Source = rows };
                 var view = cvs.View;
-                var shaping = (ICollectionViewShaping)view;
-                shaping.Filter = item => ((EngineRow)item).Score < 100;
+                ((ICollectionViewShaping)view).Filter = item => ((EngineRow)item).Score < 100;
                 var visible = view.Count;
 
-                var loads = 0;
-                while (view.HasMoreItems && loads < 50)
+                for (var loads = 0; loads < 15; loads++)
                 {
                     view.LoadMoreItemsAsync(5);
-                    loads++;
                 }
 
-                Log.Comment($"Loads until HasMoreItems turned false: {loads}");
-                Verify.IsLessThanOrEqual(loads, 11, "The loads stop.");
+                Verify.AreEqual(15, rows.LoadCount, "Each load reached the source.");
                 Verify.AreEqual(visible, view.Count, "Precondition: the filter rejected every loaded item.");
-                Verify.IsTrue(rows.HasMoreItems, "The source still has more.");
+                Verify.IsTrue(rows.HasMoreItems);
+                Verify.IsTrue(view.HasMoreItems, "The view reports the source's HasMoreItems.");
 
-                shaping.Filter = item => ((EngineRow)item).Score < 99;
-                Verify.IsTrue(view.HasMoreItems, "A new rule recomputes the view and loading starts over.");
-
-                shaping.Filter = null;
-                Verify.IsGreaterThan(view.Count, visible);
-                Verify.IsTrue(view.HasMoreItems, "Once the view grows, HasMoreItems follows the source again.");
+                rows.CanLoad = false;
+                Verify.IsFalse(view.HasMoreItems, "The view follows the source when it has no more.");
             });
             CollectGarbageAndWaitForIdle();
         }
@@ -1361,59 +1353,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a filter that rejects the loaded items stops incremental loading through a shaped view also when the source reports each load as one Reset (an AddRange-style collection).")]
-        public void VerifyFilteredResetStyleIncrementalLoadingStops()
+        [TestProperty("Description", "Verifies a filtered view over a source that reports each load as one Reset (an AddRange-style collection) stays correct and forwards the source's HasMoreItems, also after the source is cleared for a new query.")]
+        public void VerifyFilteredResetStyleIncrementalLoadingFollowsSource()
         {
             RunOnUIThread.Execute(() =>
             {
                 var rows = new ResetIncrementalEngineRows(MakeEngineRows());
                 var cvs = new CollectionViewSource { Source = rows };
                 var view = cvs.View;
-                ((ICollectionViewShaping)view).Filter = item => ((EngineRow)item).Score < 100;
+                Func<object, bool> filter = item => ((EngineRow)item).Score < 100;
+                ((ICollectionViewShaping)view).Filter = item => filter(item);
                 var visible = view.Count;
 
-                var loads = 0;
-                while (view.HasMoreItems && loads < 50)
+                for (var loads = 0; loads < 15; loads++)
                 {
                     view.LoadMoreItemsAsync(5);
-                    loads++;
                 }
 
-                Log.Comment($"Loads until HasMoreItems turned false: {loads}");
-                Verify.IsLessThanOrEqual(loads, 11, "The loads stop.");
-                Verify.AreEqual(visible, view.Count);
-
-                ((ICollectionViewShaping)view).Refresh();
-                Verify.IsTrue(view.HasMoreItems, "An app Refresh starts loading over.");
-            });
-            CollectGarbageAndWaitForIdle();
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a filtered view that stopped incremental loading with no item visible loads again once its source is cleared for a new query.")]
-        public void VerifyIncrementalLoadingStartsOverAfterSourceClear()
-        {
-            RunOnUIThread.Execute(() =>
-            {
-                var rows = new ResetIncrementalEngineRows(MakeEngineRows());
-                var cvs = new CollectionViewSource { Source = rows };
-                var view = cvs.View;
-                ((ICollectionViewShaping)view).Filter = item => ((EngineRow)item).Score < 0;
-                Verify.AreEqual(0, view.Count, "Precondition: the filter shows nothing.");
-
-                var loads = 0;
-                while (view.HasMoreItems && loads < 50)
-                {
-                    view.LoadMoreItemsAsync(5);
-                    loads++;
-                }
-                Verify.IsLessThanOrEqual(loads, 11, "Precondition: the loads stop.");
+                var fresh = new CollectionViewSource { Source = rows.ToList() }.View;
+                ((ICollectionViewShaping)fresh).Filter = item => filter(item);
+                Verify.AreEqual(visible, view.Count, "Precondition: the filter rejected every loaded item.");
+                Verify.AreEqual(EngineNames(fresh), EngineNames(view), "The view equals a fresh view after the loads.");
+                Verify.IsTrue(view.HasMoreItems, "The view reports the source's HasMoreItems.");
 
                 rows.Clear();
                 Verify.AreEqual(0, view.Count);
-                Verify.IsTrue(view.HasMoreItems, "A cleared source loads again.");
-                view.LoadMoreItemsAsync(5);
-                Verify.IsTrue(view.HasMoreItems, "Loading starts over: one fruitless load does not stop it.");
+                Verify.IsTrue(view.HasMoreItems, "A cleared source still has more.");
+                rows.CanLoad = false;
+                Verify.IsFalse(view.HasMoreItems, "The view follows the source when it has no more.");
             });
             CollectGarbageAndWaitForIdle();
         }
@@ -1447,7 +1414,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a sparse filter (one match every few loads) keeps loading through a shaped view: only loads in a row that bring the view nothing stop it.")]
+        [TestProperty("Description", "Verifies a sparse filter (one match every few loads) keeps loading through a shaped view.")]
         public void VerifySparseFilteredIncrementalLoadingContinues()
         {
             RunOnUIThread.Execute(() =>
@@ -1465,6 +1432,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     view.LoadMoreItemsAsync(5);
                 }
                 Verify.IsGreaterThan(view.Count, visible, "The sparse matches were loaded.");
+            });
+            CollectGarbageAndWaitForIdle();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a filter whose first match is many pages away (after more than ten empty pages) is reached by loading through a shaped view.")]
+        public void VerifySparseFilteredIncrementalLoadingReachesLateMatch()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new IncrementalEngineRows(MakeEngineRows());
+                var cvs = new CollectionViewSource { Source = rows };
+                var view = cvs.View;
+                // Loaded rows get Ids from 1000, five a page: the first match is on page 16.
+                ((ICollectionViewShaping)view).Filter = item => ((EngineRow)item).Score < 100 || ((EngineRow)item).Id >= 1000 + 5 * 15;
+                var visible = view.Count;
+
+                var loads = 0;
+                while (view.Count == visible && view.HasMoreItems && loads < 50)
+                {
+                    view.LoadMoreItemsAsync(5);
+                    loads++;
+                }
+
+                Verify.AreEqual(16, loads, "Loading continued until the first match.");
+                Verify.AreEqual(visible + 5, view.Count, "The matching page was loaded.");
             });
             CollectGarbageAndWaitForIdle();
         }
@@ -1639,7 +1632,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var thrown = ThrownTypeName(() => ((ICollectionViewShaping)sorted.View).CustomSort = comparer);
                         Log.Comment($"{context}: setting the CustomSort: {thrown}; reported: {unhandled.Messages.Count}");
                         VerifyHoldsEachRowOnce(sorted.View, rows, true, $"{context}, recompute");
-                        // Not an error (WPF's Array.Sort keeps such an order too, unless introsort runs past the range).
+                        // Not an error, as in WPF.
                         Verify.AreEqual("no exception", thrown, $"{context}: the view keeps the order an inconsistent comparer gives.");
 
                         grouped = new CollectionViewSource { Source = rows };
@@ -2294,6 +2287,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a rule on a CollectionViewSource over an ICollectionViewFactory throws even when the factory's view can shape itself. WPF would apply it per CanSort/CanFilter; this pins the documented WinUI deviation until the CollectionViewSource drives such views through ICollectionViewShaping.")]
+        public void VerifyRuleOnCollectionViewFactorySourceThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                var cvs = new CollectionViewSource { Source = factory };
+
+                Verify.AreSame(factory.View, cvs.View, "The View is the one the factory created.");
+                Verify.IsTrue(factory.View.CanSort && factory.View.CanFilter, "The factory's view could sort and filter itself.");
+
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending))),
+                    "A sort on the CollectionViewSource throws for a factory's view.");
+                cvs.SortDescriptions.Clear();
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Filter += (sender, args) => { }),
+                    "A filter on the CollectionViewSource throws for a factory's view.");
+                Verify.AreEqual(0, factory.View.SortDescriptions.Count, "Nothing reached the factory's view.");
+                Verify.IsNull(factory.View.Filter, "Nor its Filter.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a live property change raised off the UI thread is an error, as it is for {Binding}, not a change the view silently misses.")]
         public void VerifyOffThreadLiveChangeThrows()
         {
@@ -2911,7 +2926,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         public int CompareScores(object left, object right) => ((EngineRow)left).Score.CompareTo(((EngineRow)right).Score);
 
-        public int CompareNames(object left, object right) => string.CompareOrdinal((string)left, (string)right);
+        // A group CustomSort compares two groups (as in WPF); a group's Name is a custom property.
+        public int CompareNames(object left, object right) => string.CompareOrdinal(GroupName(left), GroupName(right));
+
+        private static string GroupName(object group) => (string)((ICustomPropertyProvider)group).GetCustomProperty("Name").GetValue(group);
     }
 
     internal sealed class OwnerConverter : IValueConverter
@@ -3018,7 +3036,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
         }
 
-        public bool HasMoreItems => true;
+        public bool CanLoad { get; set; } = true;
+
+        public bool HasMoreItems => CanLoad;
 
         public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count)
         {
@@ -3056,5 +3076,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             return AsyncInfo.Run(_ => Task.FromResult(new LoadMoreItemsResult { Count = count }));
         }
+    }
+
+    // A source that creates its own view: an app view that sorts and filters itself (AppShapingView). Enumerable, as a
+    // CollectionViewSource Source must be, through that view's items.
+    internal sealed partial class AppShapingViewFactory : ICollectionViewFactory, IEnumerable<object>
+    {
+        public AppShapingViewFactory(IEnumerable<object> items)
+        {
+            View = new AppShapingView(items);
+        }
+
+        public AppShapingView View { get; }
+
+        public ICollectionView CreateView() => View;
+
+        public IEnumerator<object> GetEnumerator() => View.GetEnumerator();
+
+        global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

@@ -24,7 +24,6 @@ public static class FileSystemBrowser
     public static string InitialDirectory =>
         Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
 
-    /// <summary>Reads a folder.</summary>
     public static DirectoryListing Read(string directoryPath)
     {
         string fullPath;

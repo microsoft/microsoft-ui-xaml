@@ -474,9 +474,8 @@ namespace DirectUI
         virtual _Check_return_ HRESULT OnItemsSourceChanged(
             _In_ IInspectable* pNewValue);
 
-        // A shaping view (ICollectionViewShaping) that starts or stops grouping keeps its identity and raises
-        // PropertyChanged("CollectionGroups"); the items are then re-generated with or without groups, as for
-        // a new ItemsSource (WPF: ItemsControl.IsGrouping follows the view's groups).
+        // A shaping view that starts or stops grouping keeps its identity and raises PropertyChanged("CollectionGroups");
+        // the items are then regenerated as for a new ItemsSource.
         _Check_return_ HRESULT AttachCollectionViewGroupingHandler(_In_opt_ IInspectable* pSource);
         void DetachCollectionViewGroupingHandler();
         _Check_return_ HRESULT OnCollectionViewPropertyChanged(_In_ xaml_data::IPropertyChangedEventArgs* pArgs);

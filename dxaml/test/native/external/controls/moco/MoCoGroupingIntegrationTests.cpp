@@ -2259,7 +2259,7 @@ void MoCoGroupingIntegrationTests::AddToEmptyGroupAtBegining()
             });
         }
 #else
-        // The stable build keeps the original move, which does not put back an item whose InsertAt failed.
+        // The stable build does not put back an item whose InsertAt failed.
         WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"The failed-move handling is prerelease only.");
 #endif
     }
@@ -2529,7 +2529,7 @@ void MoCoGroupingIntegrationTests::AddToEmptyGroupAtBegining()
             VERIFY_ARE_EQUAL(0, wcscmp(L"blueberry", safe_cast<Platform::String^>(source->GetAt(4))->Data()));
         });
 #else
-        // The stable build has no shaping API; its reorder is main's.
+        // The stable build has no shaping API.
         WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Reorder over a sorted view is refused in prerelease builds only.");
 #endif
     }

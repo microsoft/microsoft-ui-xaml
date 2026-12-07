@@ -13,7 +13,7 @@ namespace TableViewTip
     {
         Setup = 0, ReplaceSource = 1, Sort = 2, HeaderRefresh = 3,
         Filter = 5, GroupConfiguration = 6, GroupExpansion = 7, Selection = 8,
-        // 12 was HierarchyExpansion; do not reuse it.
+        // 12 (HierarchyExpansion) is retired; do not reuse it.
         ColumnReorder = 13,
         // One past the last operation: add operations above it. TableViewTelemetry.cpp checks every value below it.
         Max

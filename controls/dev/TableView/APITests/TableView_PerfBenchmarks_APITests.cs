@@ -205,7 +205,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         }
                         ICollectionView view = null;
                         var name = grouped ? "LiveGrouped100" : "LiveFlat";
-                        // The first sort and one observer per row (P-4).
+                        // The first sort and one observer per row.
                         Report($"{name}.Create", n, Time(() => view = cvs.View));
                         var shaping = (ICollectionViewShaping)view;
                         Verify.AreEqual(n, view.Count);

@@ -583,10 +583,9 @@ namespace ShapingHelpers
             return cache;
         }
 
-        // Per-thread hint from a box's IPropertyValue vtable to the getter it answered, so a run of keys of one enum
-        // type reads without a class name or a lock. A stale or shared vtable only costs a read that fails (then the
-        // class-name path runs) or one that converts to the same value, so the hint never changes a result. Enum
-        // getters only: "not an enum" always takes the class-name path.
+        // Per-thread hint from a box's IPropertyValue vtable to the getter it answered, skipping the class name and lock.
+        // A stale or shared vtable only costs a failed read (then the class-name path runs) or one with the same value,
+        // so the hint never changes a result. Enum getters only.
         struct EnumGetterHint
         {
             void const* VTable{ nullptr };
@@ -756,10 +755,8 @@ namespace ShapingHelpers
             }
         }
 
-        // Always the box's own class name, never inferred from the vtable hint: a boxing vtable can be shared by
-        // several enum types (CsWinRT, XAML), so only the getter, whose result is a value either way, is hinted.
-        // Caching the name per vtable (even confirmed once per pass) would merge equal values of two such types into
-        // one group identity, so identity keys pay one GetRuntimeClassName per enum key by design.
+        // Always the box's own class name, never inferred from the vtable hint: several enum types (CsWinRT, XAML) can
+        // share a boxing vtable, and caching the name per vtable would merge their equal values into one group identity.
         if (includeTypeName)
         {
             try

@@ -2,9 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 //  Abstract:
-//      Experimental WPF-style shaping (sort, filter, group): the engine of the VectorCollectionView a
-//      CollectionViewSource creates over a vector (WPF: ListCollectionView). See
-//      docs\design-notes\CollectionViewSourceShaping.md.
+//      Experimental shaping (sort, filter, group): the engine of the VectorCollectionView a CollectionViewSource
+//      creates over a vector. See docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
 #include "VectorCollectionView_ShapingInternal.h"
@@ -12,8 +11,8 @@
 
 using namespace DirectUI;
 
-// A local diagnostic event, not telemetry: no Microsoft telemetry keyword or privacy tag, so it is not uploaded and
-// needs no data review; a trace that enables the provider (WPR, xperf) records it. Payload: HRESULTs only.
+// A local diagnostic event, not telemetry: no telemetry keyword or privacy tag, so it is never uploaded.
+// Payload: HRESULTs only.
 void ShapingEngine::TraceContainedFailure(HRESULT hr, HRESULT capturedHr, bool hasErrorInfo)
 {
     TraceLoggingWrite(
@@ -47,10 +46,18 @@ HRESULT VectorCollectionView::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 
 _Check_return_ HRESULT VectorCollectionView::EnableShaping(_In_ CollectionViewSource* pHost)
 {
+    if (!m_tpSortDescriptions)
+    {
+        ctl::ComPtr<wfc::IVector<xaml_data::SortDescription*>> spSortDescriptions;
+        ctl::ComPtr<wfc::IVector<xaml_data::GroupDescription*>> spGroupDescriptions;
+        IFC_RETURN(CreateShapingDescriptions(spSortDescriptions.ReleaseAndGetAddressOf(), spGroupDescriptions.ReleaseAndGetAddressOf()));
+        SetPtrValue(m_tpSortDescriptions, spSortDescriptions.Get());
+        SetPtrValue(m_tpGroupDescriptions, spGroupDescriptions.Get());
+    }
+
     m_isShapingEnabled = true;
     SetPtrValue(m_tpSourceList, m_tpSource.Get());
     IFC_RETURN(ctl::AsWeak(pHost, &m_hostRef));
-    SetFilterEvents(pHost->GetFilterEventsIfHandled());
     return S_OK;
 }
 
@@ -62,22 +69,6 @@ void VectorCollectionView::SetFilterEvents(_In_opt_ IFilterEventSource* pEvents)
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         m_spFilterEvents.Swap(spPrevious);
     }
-}
-
-_Check_return_ HRESULT VectorCollectionView::ApplyShapingRules(
-    _In_ wfc::IVector<xaml_data::SortDescription*>* pSortDescriptions,
-    _In_ wfc::IVector<xaml_data::GroupDescription*>* pGroupDescriptions,
-    _In_opt_ xaml_data::ICollectionViewFilter* pFilter,
-    _In_opt_ xaml_data::ICollectionViewComparer* pCustomSort,
-    _In_opt_ HSTRING culture)
-{
-    SetPtrValue(m_tpSortDescriptions, pSortDescriptions);
-    SetPtrValue(m_tpGroupDescriptions, pGroupDescriptions);
-    SetPtrValue(m_tpFilter, pFilter);
-    SetPtrValue(m_tpCustomSort, pCustomSort);
-    IFC_RETURN(m_culture.Set(culture));
-    IFC_RETURN(OnShapingRulesChanged());
-    return S_OK;
 }
 
 void VectorCollectionView::SetSourceCollection(_In_opt_ IInspectable* pSource)
@@ -109,53 +100,6 @@ _Check_return_ HRESULT VectorCollectionView::OnGroupDescriptionChanged(_In_ Grou
         IFC_RETURN(OnShapingRulesChanged());
     }
 
-    return S_OK;
-}
-
-// The descriptions are copied into collections of the view's own; the host keeps the ones it shared. The
-// copy changes no rule, so it recomputes nothing. As in WPF, whose view keeps the Filter delegate that raises the
-// CollectionViewSource's Filter event, the view keeps filtering through that event.
-_Check_return_ HRESULT VectorCollectionView::DetachFromHost()
-{
-    ctl::ComPtr<wfc::IVector<xaml_data::SortDescription*>> spSortDescriptions;
-    ctl::ComPtr<wfc::IVector<xaml_data::GroupDescription*>> spGroupDescriptions;
-    const bool wasRefreshPending = m_isRefreshPending;
-    HRESULT hr = S_OK;
-
-    if (!m_tpSortDescriptions || !m_tpGroupDescriptions)
-    {
-        return S_OK;
-    }
-
-    IFC_RETURN(CreateShapingDescriptions(spSortDescriptions.ReleaseAndGetAddressOf(), spGroupDescriptions.ReleaseAndGetAddressOf()));
-
-    ++m_deferRefreshLevel;
-    hr = [&]() -> HRESULT
-    {
-        UINT count = 0;
-        IFC_RETURN(m_tpSortDescriptions->get_Size(&count));
-        for (UINT i = 0; i < count; ++i)
-        {
-            ctl::ComPtr<xaml_data::ISortDescription> spDescription;
-            IFC_RETURN(m_tpSortDescriptions->GetAt(i, spDescription.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spSortDescriptions->Append(spDescription.Get()));
-        }
-
-        IFC_RETURN(m_tpGroupDescriptions->get_Size(&count));
-        for (UINT i = 0; i < count; ++i)
-        {
-            ctl::ComPtr<xaml_data::IGroupDescription> spDescription;
-            IFC_RETURN(m_tpGroupDescriptions->GetAt(i, spDescription.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spGroupDescriptions->Append(spDescription.Get()));
-        }
-        return S_OK;
-    }();
-    --m_deferRefreshLevel;
-    m_isRefreshPending = wasRefreshPending;
-    IFC_RETURN(hr);
-
-    SetPtrValue(m_tpSortDescriptions, spSortDescriptions.Get());
-    SetPtrValue(m_tpGroupDescriptions, spGroupDescriptions.Get());
     return S_OK;
 }
 
@@ -201,7 +145,7 @@ IFACEMETHODIMP VectorCollectionView::get_CustomSort(_Outptr_result_maybenull_ xa
     return S_OK;
 }
 
-// As in WPF, a CustomSort replaces the SortDescriptions, and adding a SortDescription drops the CustomSort.
+// A CustomSort replaces the SortDescriptions, and adding a SortDescription drops the CustomSort (as in WPF).
 IFACEMETHODIMP VectorCollectionView::put_CustomSort(_In_opt_ xaml_data::ICollectionViewComparer* pValue)
 {
     UINT sortCount = 0;
@@ -251,7 +195,6 @@ IFACEMETHODIMP VectorCollectionView::put_Culture(_In_opt_ HSTRING value)
     return S_OK;
 }
 
-// WPF: ListCollectionView.CanSort / CanFilter / CanGroup, all true.
 IFACEMETHODIMP VectorCollectionView::get_CanSort(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
@@ -276,7 +219,6 @@ IFACEMETHODIMP VectorCollectionView::get_CanGroup(_Out_ BOOLEAN* pValue)
 IFACEMETHODIMP VectorCollectionView::Refresh()
 {
     IFC_RETURN(CheckThread());
-    ResetIncrementalLoadState();
     m_isSourceRereadRequested = true;
     IFC_RETURN(RefreshOrDefer());
     return S_OK;
@@ -306,7 +248,7 @@ _Check_return_ HRESULT VectorCollectionView::EndDeferRefresh()
 
     if (!m_isRefreshPending)
     {
-        // Live changes made while deferred are restored now, incrementally.
+        // Live changes made while deferred are restored incrementally.
         IFC_RETURN(RestoreLiveShaping());
         return S_OK;
     }
@@ -370,7 +312,6 @@ _Check_return_ HRESULT VectorCollectionView::HasShapingRules(_Out_ bool* pHasRul
     return S_OK;
 }
 
-// A rule changed (WPF: RefreshOrDefer after a SortDescriptions, GroupDescriptions or Filter change).
 _Check_return_ HRESULT VectorCollectionView::OnShapingRulesChanged()
 {
     if (!m_isShapingEnabled)
@@ -378,8 +319,6 @@ _Check_return_ HRESULT VectorCollectionView::OnShapingRulesChanged()
         return S_OK;
     }
 
-    // Only a rule change starts incremental loading over, not a source change RunPendingRecompute replays.
-    ResetIncrementalLoadState();
     IFC_RETURN(ApplyShapingRules());
     return S_OK;
 }
@@ -428,7 +367,7 @@ _Check_return_ HRESULT VectorCollectionView::ApplyShapingRules()
 
 _Check_return_ HRESULT VectorCollectionView::RunPendingRecompute()
 {
-    // A handler that changes the view on every change of it would never finish (in WPF it overflows the stack).
+    // Bounds a handler that changes the view on every change of it.
     constexpr UINT c_maxPendingRecomputes = 8;
 
     if (!m_isRecomputePending || m_shapeBusyDepth > 0 || m_isRunningPendingRecompute)
@@ -453,9 +392,8 @@ _Check_return_ HRESULT VectorCollectionView::RunPendingRecompute()
     return S_OK;
 }
 
-// Computes the output into the view's flat or group list and presents it, announced as one Reset; currency
-// follows the item. As in WPF, starting or stopping grouping keeps the view and its CollectionGroups object:
-// CollectionGroups turns non-null or null, PropertyChanged("CollectionGroups") is raised, then the Reset.
+// Announced as one Reset; currency follows the item. Starting or stopping grouping keeps the view and its
+// CollectionGroups object: PropertyChanged("CollectionGroups") is raised, then the Reset.
 _Check_return_ HRESULT VectorCollectionView::StartShaping(bool isGrouping)
 {
     ctl::ComPtr<wfc::IVector<IInspectable*>> spPreviousOutput = m_tpInternalList.Get();
@@ -495,8 +433,8 @@ _Check_return_ HRESULT VectorCollectionView::StartShaping(bool isGrouping)
                     auto pegThis = ctl::try_make_autopeg(this);
                     if (pegThis)
                     {
-                        // The source's other listeners must still hear the change, so app code that failed in the
-                        // view is reported rather than returned to the source; the view stays consistent.
+                        // App code that failed in the view is reported, not returned, so the source's other
+                        // listeners still hear the change.
                         ContainedFailureReport report;
                         const HRESULT hr = ProcessCollectionChanged(pArgs);
                         if (IsUncontainedFailure(hr))
@@ -541,7 +479,7 @@ _Check_return_ HRESULT VectorCollectionView::StartShaping(bool isGrouping)
             IFC_RETURN(RetargetSource(m_tpFlatList.Get(), wasGrouping));
         }
 
-        // The output no longer presented lets go of its items.
+        // The previous output lets go of its items.
         if (spPreviousOutput && spPreviousOutput.Get() != m_tpInternalList.Get())
         {
             IFC_RETURN(static_cast<InternalList*>(spPreviousOutput.Get())->ReplaceAll({}));
@@ -566,8 +504,8 @@ _Check_return_ HRESULT VectorCollectionView::get_CollectionGroupsImpl(_Out_ wfc:
     return S_OK;
 }
 
-// Full recompute (WPF: ListCollectionView.RefreshOverride): filter, then stable multi-key sort, then group by
-// first appearance. isSkippedWhenUnchanged: a flat output equal to the current one raises nothing.
+// Full recompute: filter, then stable multi-key sort, then group by first appearance. isSkippedWhenUnchanged: a flat
+// output equal to the current one raises nothing.
 _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenUnchanged)
 {
     struct Entry
@@ -588,7 +526,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     std::vector<ctl::ComPtr<IInspectable>> outputItems;
     std::vector<UINT> outputSourceIndices;
     const UINT sourceChangeCount = m_sourceListChangeCount;
-    // Refresh() is how an app resyncs after changing its items without a notification: read every item again.
+    // Refresh() resyncs after unnotified item changes: read every item again.
     const bool isSourceReread = std::exchange(m_isSourceRereadRequested, false);
     const UINT64 liveChangeSerial = m_liveChangeSerial;
     UINT size = 0;
@@ -606,9 +544,8 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     IFC_RETURN(GetFilterEvents(&filterEvents));
     entries.reserve(size);
 
-    // An item the flat output stores (presents, or parked when a filter hid it) is read from there, not from the source:
-    // a source that is app code (a .NET collection) marshals each item it returns. Only a source that reports its
-    // changes: another one is read again (Refresh). The output does not change while this runs (m_shapeBusyDepth).
+    // Items the flat output stores (presented or parked) are read from there: an app-code source marshals each item.
+    // Only for a source that reports its changes.
     std::vector<UINT> storedSlots;
     auto pPresented = static_cast<InternalList*>(m_tpInternalList.Get());
     const bool isFlat = pPresented && !m_isGrouping && !m_spGroupRoot;
@@ -638,7 +575,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
             }
         }
     }
-    // The items a filter hides stay stored (parked), so clearing or changing the filter reads them from there.
+    // Items a filter hides stay stored (parked), so clearing or changing the filter reads them from there.
     std::vector<UINT> parkedSlots;
     std::vector<UINT> parkedList;
     if (!storedSlots.empty())
@@ -685,10 +622,8 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
 
     if (!spSort->comparer.IsEmpty())
     {
-        // A CustomSort that fails ends the sort and the recompute; the previous output stays. One that is inconsistent
-        // gives some order of the items (SafeStableSort). The SortDescriptions compare cached keys with a total order
-        // (CompareSortKeys, then the unique source index), so they keep std::stable_sort; app code can make the order
-        // inconsistent only through a CustomSort, which takes the bounds-safe sort.
+        // A failing CustomSort ends the recompute and keeps the previous output. Only a CustomSort can be
+        // inconsistent (SortDescriptions compare cached keys with a total order), so only it takes the bounds-safe sort.
         const auto& sort = *spSort;
         if (sort.comparer.HasCustomSort())
         {
@@ -711,7 +646,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         }
     }
 
-    // A flat output keeps the items it already stores where they are (PresentedListStorage::ReplaceOrder).
+    // A flat output keeps the items it already stores where they are.
     std::vector<UINT> keptSlots;
     bool hasKept = false;
     if (!spRoot)
@@ -762,8 +697,8 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         isUnchanged = spPresented.Get() == outputItems[i].Get();
     }
 
-    // Recorded before ReplaceAll raises, so a handler that changes the source sees consistent state. The tracker walk
-    // reads the sort state and the group root under the lock; the previous ones are released outside it.
+    // Recorded before ReplaceAll raises, so a handler sees consistent state. The tracker walk reads these under the
+    // lock; the previous ones are released outside it.
     m_sourceIndices = std::move(outputSourceIndices);
     ctl::ComPtr<xaml_data::ICollectionViewGroup> spPreviousRoot = spRoot ? static_cast<xaml_data::ICollectionViewGroup*>(spRoot.Get()) : nullptr;
     {
@@ -798,8 +733,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     return S_OK;
 }
 
-// The CollectionViewSource whose Filter event handlers filter the view, if any. As in WPF, its event replaces
-// the Filter delegate while it has handlers.
+// While the CollectionViewSource has Filter event handlers, they replace the Filter delegate.
 _Check_return_ HRESULT VectorCollectionView::GetFilterEvents(_Out_ ShapingFilterEvents* pEvents)
 {
     pEvents->spEvents = m_spFilterEvents;
@@ -813,7 +747,6 @@ _Check_return_ HRESULT VectorCollectionView::GetFilterEvents(_Out_ ShapingFilter
     return S_OK;
 }
 
-// Whether the view shows the item (WPF: CollectionView.PassesFilter).
 _Check_return_ HRESULT VectorCollectionView::PassesFilter(_In_opt_ IInspectable* pItem, const ShapingFilterEvents& events, _Out_ bool* pIsAccepted)
 {
     *pIsAccepted = true;
@@ -852,13 +785,10 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOrDefer(bool isSkippedWhenUn
         return S_OK;
     }
 
-    // A recompute that app code fails keeps the previous output, which no longer follows the source or the rules:
-    // the next change recomputes.
+    // A failed recompute keeps the previous output, out of sync with the source and rules: the next change recomputes.
     RaiseFailureScope raiseFailure;
     m_isRecomputePending = false;
 
-    // WPF (ListCollectionView.RefreshOverride): currency stays before the first or after the last item, else
-    // follows the item, else goes to the first (VectorCollectionView_Currency.cpp).
     CurrencyScope currency;
     IFC_RETURN(BeginRefreshCurrency(&currency, !isSkippedWhenUnchanged));
     {

@@ -21,6 +21,7 @@ private void OnFilterChanged(object sender, TextChangedEventArgs e)
 
 private void OnGroupToggled(object sender, RoutedEventArgs e)
 {
+    // Grouping keeps the CollectionViewSource's View, so the table keeps its rows and its header sort.
     if (GroupToggle.IsOn)
     {
         Shaped.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.Category)));
@@ -29,9 +30,6 @@ private void OnGroupToggled(object sender, RoutedEventArgs e)
     {
         Shaped.GroupDescriptions.Clear();
     }
-
-    // Switching between flat and grouped output gives the CollectionViewSource a new View.
-    ProcessTable.ItemsSource = Shaped.View;
 }
 
 private void OnSortByMemoryClick(object sender, RoutedEventArgs e)
@@ -62,8 +60,6 @@ private void OnNestedToggled(object sender, RoutedEventArgs e)
     {
         Shaped.GroupDescriptions.Remove(status);
     }
-
-    ProcessTable.ItemsSource = Shaped.View;
 }
 
 // TableViewGroupInfo.Group is the view's group object: it names this group even when another subgroup has its key.

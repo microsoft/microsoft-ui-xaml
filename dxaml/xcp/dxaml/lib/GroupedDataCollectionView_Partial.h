@@ -49,8 +49,7 @@ namespace DirectUI
             _In_ xaml::IPropertyPath *pItemsPath,
             _Outptr_ ICollectionView **instance);
 
-        // A source Reset rebuilds CollectionGroups as one Reset, raised once the groups are complete
-        // (the grouped output of a shaping VectorCollectionView).
+        // A source Reset rebuilds CollectionGroups as one Reset, raised once the groups are complete.
         void SetRaisesSingleGroupsReset() { m_raisesSingleGroupsReset = true; }
 
     public:

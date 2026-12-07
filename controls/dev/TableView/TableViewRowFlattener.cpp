@@ -312,7 +312,7 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
         if (groups)
         {
             m_viewGroups = groups;
-            // Before the read, whose app getters can change the groups.
+            // Subscribe first: the app getters the read calls can change the groups.
             m_viewGroupsChangedToken = groups.VectorChanged(
                 [weakThis](winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const&,
                     winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& args)

@@ -18,14 +18,10 @@
 #include "TableViewRowInfo.h"
 #include "RowExpansionModel.h"
 
-// Turns the ICollectionView TableView displays into the flat row list its single ItemsRepeater
-// realizes, the role WPF's ItemContainerGenerator plays for an ItemsControl. It never sorts, filters or
-// groups: the view does (TableView wraps a plain collection in an internal CollectionViewSource). It
-// only lays the view out as rows:
-//   - flat: the view itself, so the view's fine-grained changes reach the repeater unchanged;
-//   - grouped: a header row (GroupedEntry) plus the data rows of each of the view's CollectionGroups.
+// Lays the ICollectionView TableView displays out as the flat row list its ItemsRepeater realizes (WPF:
+// ItemContainerGenerator). Never sorts, filters or groups: the view does. Rows are flat (the view itself)
+// or grouped (a GroupedEntry header plus the data rows of each of the view's CollectionGroups).
 // Group expansion state is this control's, never the view's: one view can feed several controls.
-//
 // UI-thread affine. Owned by one TableView.
 class TableViewRowFlattener : public std::enable_shared_from_this<TableViewRowFlattener>
 {

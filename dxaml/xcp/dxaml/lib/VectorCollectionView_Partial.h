@@ -16,15 +16,14 @@ namespace DirectUI
     struct ShapingSortState;
     struct IFilterEventSource;
 
-    // The Filter event handlers a view filters through, and their sender (the CollectionViewSource, while it lives).
+    // Their sender is the CollectionViewSource, while it lives.
     struct ShapingFilterEvents
     {
         ctl::ComPtr<IFilterEventSource> spEvents;
         ctl::ComPtr<IInspectable> spSender;
     };
 
-    // PropertyGroupDescription.NamesMatch and GroupNameFromItem, as the view evaluates them
-    // (VectorCollectionView_Shaping.cpp).
+    // PropertyGroupDescription.NamesMatch and GroupNameFromItem, as the view evaluates them.
     _Check_return_ HRESULT ShapingNamesMatch(xaml_data::CollectionViewStringComparison comparison, _In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ bool* pMatch);
     _Check_return_ HRESULT ShapingGroupNameFromProperty(
         _In_opt_ HSTRING propertyName,
@@ -34,9 +33,8 @@ namespace DirectUI
         _In_opt_ HSTRING culture,
         _Outptr_result_maybenull_ IInspectable** ppName);
 
-    // Plays WPF's ListCollectionView: a view a CollectionViewSource creates over a vector owns the shaping
-    // engine (VectorCollectionView_Shaping.cpp) and answers ICollectionViewShaping. A dedicated class would be a
-    // new DependencyObject type (KnownTypeIndex, metadata tables), so the existing view class carries it.
+    // A view a CollectionViewSource creates over a vector owns the shaping engine (WPF: ListCollectionView). It lives
+    // here because a dedicated class would be a new DependencyObject type.
     PARTIAL_CLASS(VectorCollectionView),
         public xaml_data::ICollectionViewShaping,
         public xaml_data::ICollectionViewLiveShaping
@@ -66,7 +64,7 @@ namespace DirectUI
         IFACEMETHOD(get_CanFilter)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CanGroup)(_Out_ BOOLEAN* pValue) override;
 
-        // ICollectionViewLiveShaping (WPF: ListCollectionView live shaping)
+        // ICollectionViewLiveShaping
         IFACEMETHOD(get_CanChangeLiveSorting)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CanChangeLiveFiltering)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CanChangeLiveGrouping)(_Out_ BOOLEAN* pValue) override;
@@ -80,8 +78,7 @@ namespace DirectUI
         IFACEMETHOD(get_LiveFilteringProperties)(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue) override;
         IFACEMETHOD(get_LiveGroupingProperties)(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue) override;
 
-        // WPF: the live shaping part of CollectionViewSource.ApplyPropertiesToView. A property list is copied
-        // only when its feature is requested.
+        // A property list is copied only when its feature is requested.
         _Check_return_ HRESULT ApplyLiveShaping(
             bool isLiveSorting,
             bool isLiveFiltering,
@@ -92,27 +89,26 @@ namespace DirectUI
 
         _Check_return_ HRESULT get_CollectionGroupsImpl(_Out_ wfc::IObservableVector<IInspectable *> **value) override;
 
-        // Shaping engine (VectorCollectionView_Shaping.cpp). EnableShaping makes the view answer
-        // ICollectionViewShaping; pHost is the CollectionViewSource that publishes it as View.
+        // Gives the view descriptor collections of its own; pHost publishes it as View and copies its rules into it.
         _Check_return_ HRESULT EnableShaping(_In_ CollectionViewSource* pHost);
 
-        // The view presents its own output list (it was shaped; WPF: UsesLocalArray).
+        // The view presents its own output list.
         bool IsShaped() const
         {
             return !!m_tpInternalList;
         }
 
-        // A shaped view with no rule left (no sort, filter or grouping) presents its source in order and is up to
-        // date: index-based writes go to the source, so it can be reordered. Otherwise a shaped view's writes fail.
+        // No sort, filter or grouping, and up to date: index-based writes go to the source, so it can be reordered.
+        // Otherwise a shaped view's writes fail.
         bool PresentsSourceOrder();
 
-        // The view is applying a change, deferred, or has a recompute pending: PresentsSourceOrder is false meanwhile.
+        // PresentsSourceOrder is false while this is true.
         bool IsChanging() const
         {
             return m_deferRefreshLevel > 0 || m_shapeBusyDepth > 0 || m_isRefreshPending || m_isRecomputePending;
         }
-        // The collection a reorder (RemoveAt then InsertAt) writes to, chosen once for the whole move so both halves
-        // reach the same collection whatever the view does in between; null when the view sorts, filters or groups.
+        // Chosen once per move so RemoveAt and InsertAt reach the same collection; null when the view sorts, filters or
+        // groups.
         wfc::IVector<IInspectable*>* GetReorderTarget()
         {
             return !IsShaped() ? m_tpSource.Get() : (PresentsSourceOrder() ? m_tpSourceList.Get() : nullptr);
@@ -126,34 +122,20 @@ namespace DirectUI
 
     public:
 
-        // WPF: ICollectionView.SourceCollection.
         void SetSourceCollection(_In_opt_ IInspectable* pSource);
 
         // A Culture is a BCP-47 language tag; empty means the user's locale.
         static _Check_return_ HRESULT ValidateCulture(_In_opt_ HSTRING value);
 
-        // WPF: CollectionViewSource.ApplyPropertiesToView. The collections are shared with the host.
-        _Check_return_ HRESULT ApplyShapingRules(
-            _In_ wfc::IVector<xaml_data::SortDescription*>* pSortDescriptions,
-            _In_ wfc::IVector<xaml_data::GroupDescription*>* pGroupDescriptions,
-            _In_opt_ xaml_data::ICollectionViewFilter* pFilter,
-            _In_opt_ xaml_data::ICollectionViewComparer* pCustomSort,
-            _In_opt_ HSTRING culture);
-
-        // The host replaced this view. As in WPF, where each view keeps the rules copied into it, the view
-        // keeps following its source with its own copy of the rules; nothing it is told reaches the host.
-        _Check_return_ HRESULT DetachFromHost();
-
-        // While the host has Filter event handlers the view holds them (as WPF's view holds the wrapped filter) and
-        // the host only weakly, so the two form no cycle; the host is the sender while it lives.
+        // The view holds the host's handlers and the host only weakly, so the two form no cycle. A replaced view keeps
+        // them.
         void SetFilterEvents(_In_opt_ IFilterEventSource* pEvents);
 
         _Check_return_ HRESULT OnSortDescriptionsChanged();
         _Check_return_ HRESULT OnShapingRulesChanged();
         _Check_return_ HRESULT EndDeferRefresh();
 
-        // A group description changed (its SortDescriptions, CustomSort, GroupNames or, for a PropertyGroupDescription,
-        // a property).
+        // Its SortDescriptions, CustomSort, GroupNames or a PropertyGroupDescription property changed.
         _Check_return_ HRESULT OnGroupDescriptionChanged(_In_ GroupDescription* pDescription);
 
         // IVector<IInspectable *>
@@ -193,8 +175,7 @@ namespace DirectUI
             _In_ wfc::IVector<IInspectable *> *pSource,
             _Outptr_ xaml_data::ICollectionView  **instance);
 
-        // Points the view at another vector and announces the swap as a Reset, after PropertyChanged for
-        // CollectionGroups when the swap starts or stops grouping.
+        // Announced as a Reset, after PropertyChanged("CollectionGroups") when grouping starts or stops.
         _Check_return_ HRESULT RetargetSource(_In_ wfc::IVector<IInspectable *> *pSource, bool isGroupingChanged = false);
 
     protected:
@@ -214,8 +195,7 @@ namespace DirectUI
         _Check_return_ HRESULT RefreshOverride(bool isSkippedWhenUnchanged = false);
         _Check_return_ HRESULT RefreshOrDefer(bool isSkippedWhenUnchanged = false);
         void ReleaseParkedItems();
-        // A rule change, Refresh or source change made while app code ran or while the view raised its
-        // changes was recorded in m_isRecomputePending; this runs it once that work has unwound.
+        // Runs a recompute deferred while app code ran or the view raised its changes.
         _Check_return_ HRESULT RunPendingRecompute();
         _Check_return_ HRESULT ProcessCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs);
         _Check_return_ HRESULT ProcessCollectionChangedWithAdjustedIndex(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
@@ -228,10 +208,8 @@ namespace DirectUI
             _Outptr_ wfc::IVector<xaml_data::GroupDescription*>** ppGroupDescriptions);
         void DetachSourceList();
         void ReleaseShapingState();
-        bool IsFilterStarvingLoads();
-        void ResetIncrementalLoadState();
 
-        // Live shaping (VectorCollectionView_Shaping.cpp; WPF: LiveShapingList / LiveShapingItem).
+        // Live shaping.
         struct LiveShapingState;
         struct LiveShapingItem;
         class LivePropertyObserver;
@@ -258,9 +236,8 @@ namespace DirectUI
         _Check_return_ HRESULT AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Out_ bool* pIsHandled) override;
 
     private:
-        // Currency (VectorCollectionView_Currency.cpp). A recompute raises its changes between BeginRefreshCurrency and
-        // EndRefreshCurrency, a live restore between BeginLiveCurrency and EndLiveCurrency; the scope leaves the view
-        // when it is destroyed.
+        // A recompute raises its changes between BeginRefreshCurrency and EndRefreshCurrency, a live restore between
+        // BeginLiveCurrency and EndLiveCurrency.
         struct CurrencyScope
         {
             CurrencyScope() = default;
@@ -283,8 +260,8 @@ namespace DirectUI
             INT placedPosition = -1;
             bool isPlacedAfterLast = false;
             ctl::ComPtr<IInspectable> spPlacedItem;
-            // Live restore: the current item was removed, at detachedPosition, and may be inserted back; when it
-            // was, at another position, CurrentPosition is raised after that insertion.
+            // Live restore: the current item was removed at detachedPosition and may be inserted back; if elsewhere,
+            // CurrentPosition is raised after that insertion.
             bool isDetached = false;
             INT detachedPosition = -1;
             bool isMoveRaisePending = false;
@@ -304,8 +281,7 @@ namespace DirectUI
 
     private:
 
-        // What the view presents: the source itself, or once shaping starts the InternalList (flat) or
-        // a GroupedDataCollectionView over it (grouped).
+        // The source itself, or once shaping starts the InternalList (flat) or a GroupedDataCollectionView over it.
         TrackerPtr<wfc::IVector<IInspectable *>> m_tpSource;
         TrackerPtr<xaml_data::ISupportIncrementalLoading> m_tpSupportIncrementalLoading;
         ctl::EventPtr<VectorChangedEventCallback> m_epVectorChangedHandler;
@@ -313,13 +289,6 @@ namespace DirectUI
         bool m_isShapingEnabled = false;
         ctl::WeakRefPtr m_hostRef;
         ctl::ComPtr<IFilterEventSource> m_spFilterEvents;
-
-        // Incremental loading through a shaped view (IsFilterStarvingLoads).
-        // A load is fruitless when the source grew and the view did not (the filter rejected all it brought).
-        static constexpr UINT c_maxFruitlessLoads = 10;
-        UINT m_sizeAtLastLoad = UINT_MAX;
-        UINT m_sourceSizeAtLastLoad = UINT_MAX;
-        UINT m_fruitlessLoadCount = 0;
 
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<xaml_data::GroupDescription*>> m_tpGroupDescriptions;
@@ -334,27 +303,24 @@ namespace DirectUI
         TrackerPtr<wfc::IObservableVector<IInspectable *>> m_tpSourceListObservable;
         ctl::EventPtr<VectorChangedEventCallback> m_epSourceListChangedHandler;
         TrackerPtr<wfc::IVector<IInspectable *>> m_tpInternalList;
-        // The output lists the view presents (m_tpInternalList is one of them) and the grouped presentation over
-        // the group list. Created once each, so the view's CollectionGroups is one object for its lifetime.
+        // Created once each, so CollectionGroups is one object for the view's lifetime.
         TrackerPtr<wfc::IVector<IInspectable *>> m_tpFlatList;
         TrackerPtr<wfc::IVector<IInspectable *>> m_tpGroupList;
         TrackerPtr<xaml_data::ICollectionView> m_tpGroupedPresentation;
-        // Grouped output: the group tree (WPF: CollectionViewGroupRoot); its top-level groups are the InternalList.
+        // Its top-level groups are the InternalList.
         ctl::ComPtr<xaml_data::ICollectionViewGroup> m_spGroupRoot;
         bool m_isGrouping = false;
 
-        // Nonzero while the engine runs app code (filters, property getters, converters, comparers) or raises
-        // its changes. A rule change, Refresh or source change made meanwhile sets m_isRecomputePending and
-        // runs, once, after the work unwinds (WPF: a refresh the view needs is done, not dropped).
+        // Nonzero while the engine runs app code or raises its changes. A recompute requested meanwhile sets
+        // m_isRecomputePending and runs once the work unwinds, rather than being dropped.
         UINT m_shapeBusyDepth = 0;
         bool m_isRecomputePending = false;
         bool m_isRunningPendingRecompute = false;
 
-        // The source index of each output item (flat output; grouped output keeps them per group), so a
-        // source Add, Remove or Replace updates the view incrementally. Invalid after a change that was not applied.
+        // Per output item (flat output), for incremental updates. Invalid after a change that was not applied.
         std::vector<UINT> m_sourceIndices;
-        // Per source index, the flat output's slot that keeps an item a filter hides (RefreshOverride), while
-        // m_parkedChangeCount is m_sourceListChangeCount and m_parkedVersion is the output's ParkedVersion.
+        // Per source index, the slot keeping an item a filter hides; valid while m_parkedChangeCount and
+        // m_parkedVersion match.
         std::vector<UINT> m_parkedSlots;
         UINT m_parkedChangeCount = 0;
         UINT m_parkedVersion = 0;
@@ -366,16 +332,14 @@ namespace DirectUI
         UINT m_sourceListSize = 0;
         UINT m_sourceListChangeCount = 0;
 
-        // Open DeferRefresh deferrals; a change made while any is open recomputes once, when the last closes.
+        // A change made while any is open recomputes once, when the last closes.
         UINT m_deferRefreshLevel = 0;
         bool m_isRefreshPending = false;
 
-        // Currency of a shaped view (VectorCollectionView_Currency.cpp; WPF: ListCollectionView). While a recompute
-        // or a live restore runs, it places the currency for the changes it raises instead of CollectionView.
+        // While a recompute or live restore runs, it places the currency instead of CollectionView.
         CurrencyScope* m_pCurrencyScope = nullptr;
 
-        // ICollectionViewLiveShaping. The state (observers per source item, dirty items) is created while any
-        // live feature is on.
+        // The state (observers per source item, dirty items) exists while any live feature is on.
         bool m_isLiveSorting = false;
         bool m_isLiveFiltering = false;
         bool m_isLiveGrouping = false;

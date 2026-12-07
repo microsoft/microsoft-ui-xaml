@@ -382,6 +382,91 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a StartBringItemIntoView request replaced by app code while the far row it realized is laid out releases that row as the repeater's anchor: the viewport keeps its rows and the realized rows follow a later scroll.")]
+        public void VerifyBringIntoViewReplacedDuringLayoutReleasesAnchor()
+        {
+            VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(
+                tableView => tableView.StartBringItemIntoView(0, new BringIntoViewOptions { AnimationDesired = false }));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a StartBringItemIntoView request cancelled by an ItemsSource swap while the far row it realized is laid out releases that row as the repeater's anchor: the viewport keeps its rows and the realized rows follow a later scroll.")]
+        public void VerifyBringIntoViewCancelledDuringLayoutReleasesAnchor()
+        {
+            VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(tableView => tableView.ItemsSource = MakeManyItems(500));
+        }
+
+        // interrupt runs from LayoutUpdated, which the attempt's UpdateLayout of the far row it realized raises.
+        private void VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(Action<TableView> interrupt)
+        {
+            const int target = 400;
+            TableView tableView = null;
+            bool interrupted = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the target row starts unrealized.");
+                EventHandler<object> onLayoutUpdated = null;
+                onLayoutUpdated = (sender, args) =>
+                {
+                    if (!interrupted && repeater.TryGetElement(target) != null)
+                    {
+                        interrupted = true;
+                        tableView.LayoutUpdated -= onLayoutUpdated;
+                        interrupt(tableView);
+                    }
+                };
+                tableView.LayoutUpdated += onLayoutUpdated;
+                tableView.StartBringItemIntoView(target, new BringIntoViewOptions { AnimationDesired = false });
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(interrupted, "Precondition: the request was interrupted while its row was laid out.");
+                Verify.IsTrue(GetBodyScroller(tableView).VerticalOffset < 0.5, "The interrupted request must not scroll.");
+                Verify.IsNotNull(GetRowsRepeater(tableView).TryGetElement(0), "The top rows must be realized.");
+            });
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 2000.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var scroller = GetBodyScroller(tableView);
+                var visible = GetRealizedRows(tableView).Where(row =>
+                {
+                    if (repeater.GetElementIndex(row) < 0)
+                    {
+                        return false;
+                    }
+                    var top = RowTop(row, scroller);
+                    return top + row.ActualHeight > 0.5 && top < scroller.ViewportHeight - 0.5;
+                }).ToList();
+                Verify.IsGreaterThan(visible.Count, 0, "The realized rows must follow the scroll; a stuck anchor leaves the viewport blank.");
+            });
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 0.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "The row the interrupted request realized must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized; a stuck anchor leaves the viewport blank.");
+            });
+        }
+
         private static double RowTop(FrameworkElement row, ScrollViewer scroller)
             => row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
 

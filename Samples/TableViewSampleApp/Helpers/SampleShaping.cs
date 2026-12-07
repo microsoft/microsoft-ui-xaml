@@ -204,7 +204,7 @@ public static class SampleShaping
         : column.DisplayMemberBinding is { Source: null, RelativeSource: null, ElementName: null or "", Path.Path: { Length: > 0 } bindingPath } ? bindingPath
         : null;
 
-    // Approximates the table's row order for the readouts only: TableView v1 does not expose its
+    // Approximates the table's row order for the readouts only: TableView does not expose its
     // projection. The active sort orders the rows, and each group sits where its first sorted row falls.
     public static IEnumerable<T> InViewOrder<T>(
         TableView? table,

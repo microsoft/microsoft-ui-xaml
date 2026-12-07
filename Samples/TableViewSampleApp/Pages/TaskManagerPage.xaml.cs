@@ -182,7 +182,6 @@ public sealed partial class TaskManagerPage : SamplePageBase
 
     private void OnProcessTableSorted(TableView sender, TableViewSortedEventArgs args)
     {
-        // Report only real changes.
         if (_reportedSort == (args.Column, args.Direction))
         {
             return;

@@ -11,8 +11,8 @@
 
 namespace TableViewTip
 {
-    // 17 was internal_failure under 64477764 and 64477774; 21 and 22 were the editing reasons; 25 was
-    // hierarchy_expansion_failed. Do not reuse them.
+    // Retired, do not reuse: 17 (internal_failure under 64477764 and 64477774), 21 and 22 (editing),
+    // 25 (hierarchy_expansion_failed).
     enum class TableViewTipReason : unsigned short
     {
         scenario_completed = 1, scenario_not_completed = 2,
@@ -21,8 +21,8 @@ namespace TableViewTip
         filter_failed = 23, group_expansion_failed = 24
     };
 
-    // The operation tests' measure IDs. 64745034 and 64745035 were the editing tests and 64745038 the hierarchy
-    // expansion test; do not reuse them.
+    // The operation tests' measure IDs. Retired, do not reuse: 64745034 and 64745035 (editing), 64745038
+    // (hierarchy expansion).
     namespace OperationMeasure
     {
         constexpr unsigned int Sort = 64745033;

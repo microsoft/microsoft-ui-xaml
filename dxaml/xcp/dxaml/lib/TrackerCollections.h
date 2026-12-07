@@ -233,8 +233,7 @@ namespace DirectUI
         TrackerPtr<wfc::IVector<T>> m_tpCollectionRef;
     };
 
-    // A TrackerCollection's storage: a TrackerPtrVector, or a type with the same members (StableTrackerPtrVector in
-    // VectorCollectionView_ShapingInternal.h).
+    // A TrackerPtrVector, or a type with the same members (StableTrackerPtrVector).
     template <typename T>
     using DefaultTrackerCollectionStorage = TrackerPtrVector<typename std::remove_pointer<typename wf::Internal::GetAbiType<typename wfc::IVector<T>::T_complex>::type>::type>;
 

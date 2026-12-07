@@ -85,8 +85,7 @@ namespace DirectUI::ShapingEngine
     void TraceContainedFailure(HRESULT hr, HRESULT capturedHr, bool hasErrorInfo);
 
 #if DBG
-    // chk only (SafeStableSort): a CustomSort contradicted the order the sort produced. Not a failure: the view keeps
-    // that order, so this is only traced (the event above, with E_INVALIDARG) and written to the debugger.
+    // chk only (SafeStableSort): a CustomSort contradicted the sorted order. The order is kept, so this is only traced.
     inline void TraceInconsistentOrder()
     {
         TraceContainedFailure(E_INVALIDARG, S_OK, false);
@@ -139,10 +138,9 @@ namespace DirectUI::ShapingEngine
             }
         }
 
-        // Application.UnhandledException sees the failure, as for app code a dispatcher callback runs. Only a failure
-        // that carries error info (an exception app code threw) is reported; a framework listener's bare HRESULT is
-        // not turned into an app crash. The report runs synchronously inside the source's change notification, so an
-        // UnhandledException handler that changes the same source re-enters it (an ObservableCollection throws then).
+        // Application.UnhandledException sees the failure, as for a dispatcher callback. Only a failure carrying error info
+        // (an app exception) is reported, not a framework listener's bare HRESULT. The report runs synchronously inside the
+        // source's change notification, so a handler that changes the same source re-enters it.
         void Report(HRESULT hr)
         {
             if (hr != m_hr || !m_spErrorInfo)
@@ -232,11 +230,9 @@ namespace DirectUI::ShapingEngine
         UINT& m_depth;
     };
 
-    // The storage of the presented lists (a TrackerCollection storage, see TrackerPtrVector). A TrackerPtrVector moves
-    // every later TrackerPtr on an insert or a remove, and each move takes the reference lock (about 14 ns a row, so
-    // 1.4 ms a change at 100k rows). Here an item keeps the slot it was put in until it leaves, and the order is a
-    // vector of slot numbers: an insert or a remove moves 4-byte integers and no TrackerPtr. The reference tracker
-    // walk walks the slots; a free slot is empty.
+    // Presented-list storage: an item keeps its TrackerPtr slot until it leaves, and the order is a vector of slot
+    // numbers, so an insert or remove moves integers, not TrackerPtrs (each move takes the reference lock).
+    // The reference tracker walk walks the slots; a free slot is empty.
     template <typename T>
     class StableTrackerPtrVector
     {
@@ -331,9 +327,8 @@ namespace DirectUI::ShapingEngine
             m_order.push_back(slot);
         }
 
-        // The item leaves the order and its slot is freed before the item is released, as TrackerPtrVector::RemoveAt
-        // releases it after the erase: the release may run code that reads or changes this list (even Clear it), and
-        // the list is consistent by then. The release is the last thing this does.
+        // The item leaves the order and its slot is freed before the item is released: the release may run code that
+        // reads or changes this list (even Clear it). The release is the last thing this does.
         _Check_return_ HRESULT RemoveAt(_In_ UINT index)
         {
             UINT slot = 0;
@@ -346,8 +341,7 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // As in RemoveAt, every item is released last, once the list is empty: TrackerPtrVector::Clear releases while it
-        // walks its own storage, and a release that re-enters (InsertAt, Append) would grow that storage under it.
+        // As in RemoveAt, every item is released last, once the list is empty: a release may re-enter and grow the storage.
         void Clear()
         {
             std::vector<ctl::ComPtr<T>> releasedLast;
@@ -387,11 +381,10 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // Replaces the order without writing a TrackerPtr for an item that is already stored: slots[i] is the slot that
-        // holds items[i] (in the order or parked), or c_noSlot for an item that needs one. parked are the slots that
-        // stay held outside the order (items the owner may present again without reading them). Every other slot of
-        // the old order or parked set is freed; as in Clear, those items are released last. False (nothing changed)
-        // if a slot is named twice or is not in use, or if most slots would stay free.
+        // Replaces the order without rewriting a stored item's TrackerPtr: slots[i] holds items[i] (in the order or
+        // parked), or is c_noSlot for an item that needs one. parked slots stay held outside the order. Every other slot is
+        // freed, its item released last as in Clear. False (nothing changed) if a slot is named twice or is not in use, or
+        // if most slots would stay free.
         bool ReplaceOrder(_In_ const std::vector<ctl::ComPtr<T>>& items, _In_ const std::vector<UINT>& slots, _In_ std::vector<UINT>&& parked)
         {
             if (m_slots.Size() > 64 && (items.size() + parked.size()) * 4 < m_slots.Size())
@@ -634,12 +627,10 @@ namespace DirectUI::ShapingEngine
         }
     };
 
-    // A sort key decoded once from a property value (WPF: SortFieldComparer's cached values), so a compare
-    // queries no interface and copies no string. Strings compare in the view's culture (WPF: CollectionView.Culture),
-    // else the user's; integral values compare exactly (a double holds only 53 bits). WPF's Comparer.Default throws
-    // on values of different types; here the order stays total: null first, then by kind (Boolean, Number,
-    // DateTime, TimeSpan, String, then values that cannot be ordered, which compare equal and so keep their source
-    // order). NaN sorts before every other number, as Double.CompareTo does.
+    // A sort key decoded once from a property value, so a compare queries no interface and copies no string. Strings
+    // compare in the view's culture, else the user's; integers compare exactly. Unlike WPF's Comparer.Default, mixed types
+    // stay totally ordered: null, then Boolean, Number, DateTime, TimeSpan, String, then unorderable values (equal, so
+    // they keep source order). NaN sorts before every other number, as Double.CompareTo does.
     struct SortKey
     {
         enum class Kind : UINT8 { Null, Unordered, String, Number, Boolean, DateTime, TimeSpan };
@@ -676,12 +667,9 @@ namespace DirectUI::ShapingEngine
         }
     };
 
-    // A computed group (WPF: MS.Internal.Data.CollectionViewGroupInternal). As a vector it holds the group's
-    // leaves (the items of all its subgroups, in order), so a top-level group is the GroupItems of its
-    // ICollectionViewGroup. As an ICollectionViewGroup itself, Group is the group and GroupItems is WPF's
-    // CollectionViewGroup.Items: the subgroups, or the items at the bottom level. Bindings see Key (the
-    // IGrouping<K,T> idiom), Name, Items, ItemCount and IsBottomLevel; as in WPF, a change to ItemCount raises
-    // PropertyChanged.
+    // A computed group (WPF: CollectionViewGroupInternal). As a vector it holds the group's leaves, so a top-level
+    // group is the GroupItems of its ICollectionViewGroup. As an ICollectionViewGroup, GroupItems is WPF's Items: the
+    // subgroups, or the bottom-level items. As in WPF, a change to ItemCount raises PropertyChanged.
     class __declspec(novtable) CollectionViewGroupInternal :
         public InternalList,
         public xaml_data::ICustomPropertyProvider,
@@ -691,9 +679,7 @@ namespace DirectUI::ShapingEngine
     {
     protected:
         // Not BEGIN_INTERFACE_MAP: ICollectionViewGroup2 is reported when Feature_ExperimentalApi is enabled, as
-        // CollectionViewGroup reports it. In C++ that is a compile-time true in every build (FeatureFlags.h), so stable
-        // answers it too, as generated experimental interfaces do; only the stable WinMD omits it. Read once, so
-        // QueryInterfaceImpl and GetIids agree for the group's lifetime.
+        // CollectionViewGroup does. Read once, so QueryInterfaceImpl and GetIids agree for the group's lifetime.
         INT GetImplementedIIDsCount() override
         {
             return (m_isGroup2Exposed ? 4 : 3) + InternalList::GetImplementedIIDsCount();
@@ -1021,8 +1007,7 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // ICollectionViewGroup2 (WPF: CollectionViewGroup.ItemCount and IsBottomLevel; its Name and Items are
-        // ICollectionViewGroup.Group and GroupItems)
+        // ICollectionViewGroup2 (WPF: CollectionViewGroup.ItemCount and IsBottomLevel)
         IFACEMETHODIMP get_ItemCount(_Out_ INT32* pValue) override
         {
             ARG_VALIDRETURNPOINTER(pValue);
@@ -1478,9 +1463,8 @@ namespace DirectUI::ShapingEngine
         }
     }
 
-    // Orders items by the SortDescriptions, or by the CustomSort when set (WPF: MS.Internal.Data.SortFieldComparer).
-    // Ties fall back to the source index, so the full sort is stable and the incremental placement
-    // matches it.
+    // Orders items by the SortDescriptions, or by the CustomSort when set (WPF: SortFieldComparer). Ties fall back to
+    // the source index, so the full sort is stable and incremental placement matches it.
     class SortFieldComparer
     {
     public:
@@ -1597,16 +1581,10 @@ namespace DirectUI::ShapingEngine
         std::wstring m_localeName;
     };
 
-    // A stable merge sort for orders that call app code (a CustomSort, a group's CustomSort). std::stable_sort assumes
-    // a strict weak ordering and can step outside the range when the comparer is inconsistent (random results, items
-    // that change while it runs); this sort reads and writes only inside [0, size) whatever the comparer returns, so
-    // such a comparer gives some permutation of the items, never a corrupted range. isBefore(left, right, &result)
-    // can fail: the first failure ends the sort, and the items are unchanged. An inconsistent comparer is not a
-    // failure: its permutation is kept, as WPF's Array.Sort keeps one (it throws only when introsort happens to run
-    // past the range, which cannot happen here). A comparer that never returns 0 (a > b ? 1 : -1) is the common case:
-    // equal items are then "before" each other both ways, a tie. Already-ordered runs are joined with one comparison,
-    // so a sorted input costs about 2n comparisons and no comparison is made after the merge (in chk under a debugger, a
-    // final pass traces an order the comparer contradicts outright; see TraceInconsistentOrder).
+    // A stable merge sort for comparers that run app code. std::stable_sort can step outside the range when the
+    // comparer is inconsistent; this sort stays inside [0, size), so such a comparer yields some permutation, which is
+    // kept (as WPF's Array.Sort keeps one). isBefore can fail: the first failure ends the sort and leaves the items
+    // unchanged. Already-ordered runs join with one comparison, so a sorted input costs about 2n comparisons.
     template <typename T, typename IsBefore>
     _Check_return_ HRESULT SafeStableSort(_Inout_ std::vector<T>& items, IsBefore&& isBefore)
     {
@@ -1663,11 +1641,9 @@ namespace DirectUI::ShapingEngine
         }
 
 #if DBG
-        // Diagnostics only (chk, and only under a debugger, where the trace is read): a neighbour the comparer puts
-        // strictly before the one the merge placed first, and not also after it (a tie). Gated on the debugger so a chk
-        // run calls the app's comparer exactly as fre does (the same call count and side effects, and no comparer
-        // failure a caller counts). Its failures are ignored, and the error info they left is cleared so a later
-        // ContainedFailureReport on this thread cannot capture it; the sort already succeeded.
+        // chk under a debugger only, so chk calls the app's comparer exactly as fre does: traces a neighbour the comparer
+        // puts strictly before the one the merge placed first. Its failures are ignored and their error info is cleared, so
+        // a later ContainedFailureReport cannot capture it.
         for (size_t i = 1; ::IsDebuggerPresent() && i < count; ++i)
         {
             bool isLaterFirst = false;
@@ -2283,8 +2259,7 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // Some item is in more than one group. It has no single leaf group, so the incremental paths recompute instead
-        // (WPF tracks each item's groups).
+        // Some item is in more than one group, so it has no single leaf group and the incremental paths recompute.
         bool HasMultiGroupItems() const
         {
             return m_hasMultiGroupItems;
@@ -2321,9 +2296,9 @@ namespace DirectUI::ShapingEngine
             return m_levels[level].hasGroupOrder;
         }
 
-        // Negative, zero or positive as group x sorts before, with or after group y (WPF: the group comparer
-        // CollectionViewGroupInternal.FindIndex uses). CustomSort compares the group names; SortDescriptions compare
-        // the keys each group read when it was created.
+        // Negative, zero or positive as group x sorts before, with or after group y. A CustomSort compares the groups
+        // themselves, as WPF passes its CollectionViewGroups; SortDescriptions compare the keys each group read when it was
+        // created, or else its current ItemCount.
         _Check_return_ HRESULT CompareGroups(UINT level, _In_ CollectionViewGroupInternal* pLeft, _In_ CollectionViewGroupInternal* pRight, _Out_ int* pResult) const
         {
             const auto& groupLevel = m_levels[level];
@@ -2332,7 +2307,7 @@ namespace DirectUI::ShapingEngine
             if (groupLevel.pGroupCustomSort)
             {
                 INT32 result = 0;
-                IFC_RETURN(groupLevel.pGroupCustomSort->Invoke(pLeft->GetKeyNoRef(), pRight->GetKeyNoRef(), &result));
+                IFC_RETURN(groupLevel.pGroupCustomSort->Invoke(ctl::as_iinspectable(pLeft), ctl::as_iinspectable(pRight), &result));
                 *pResult = (result > 0) - (result < 0);
                 return S_OK;
             }
@@ -2351,10 +2326,10 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // With a group order, the index of the first sibling that sorts after the new group; ties go after. The
-        // siblings are in that order unless they are compared by what changes (ItemCount), so this is a binary
-        // search, else a scan (WPF: CollectionViewGroupInternal.FindIndex). pRemoved is a subgroup a pending removal
-        // takes away: it is passed over, and the position is the one once it is gone.
+        // With a group order, the index of the first sibling that sorts after the new group; ties go after (WPF: FindIndex).
+        // A binary search only on keys cached at creation (a total order); a group CustomSort is app code and sees changing
+        // counts, so it is scanned. Explicit groups stay first. pRemoved, a subgroup a pending removal takes away, is passed
+        // over.
         _Check_return_ HRESULT FindOrderedSubgroupPosition(
             _In_ CollectionViewGroupInternal* pParent,
             UINT level,
@@ -2376,7 +2351,7 @@ namespace DirectUI::ShapingEngine
             const UINT count = static_cast<UINT>(allSubgroups.size()) - ((removedIndex != UINT_MAX) ? 1 : 0);
             auto subgroupAt = [&allSubgroups, removedIndex](UINT i) { return allSubgroups[(i >= removedIndex) ? i + 1 : i].Get(); };
 
-            if (!groupLevel.pGroupCustomSort && !groupLevel.areGroupSortKeysFixed)
+            if (groupLevel.pGroupCustomSort || !groupLevel.areGroupSortKeysFixed)
             {
                 UINT position = pParent->ExplicitSubgroupCount();
                 for (; position < count; ++position)
@@ -2602,12 +2577,17 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // A level ordered by what its groups' items change (ItemCount): its groups are ordered once their items are
-        // known, and a change that leaves them out of order is applied by a recompute.
+        // A level ordered by ItemCount: its groups are ordered once their items are known, and a change that leaves them
+        // out of order is applied by a recompute. A group CustomSort places a group only when it is created, as in WPF.
         bool IsGroupOrderVariable(UINT level) const
         {
             const auto& groupLevel = m_levels[level];
             return groupLevel.hasGroupOrder && !groupLevel.pGroupCustomSort && !groupLevel.areGroupSortKeysFixed;
+        }
+
+        bool HasGroupCustomSort(UINT level) const
+        {
+            return m_levels[level].pGroupCustomSort != nullptr;
         }
 
         bool HasVariableGroupOrder() const
@@ -2879,11 +2859,9 @@ namespace DirectUI::ShapingEngine
         return S_OK;
     }
 
-    // Where an item belongs in a sorted list of size items, without the item's own slot (excludedPosition, or
-    // UINT_MAX). Items isSkipped marks are not compared (WPF: LiveShapingBlock.FindPosition ignores IsSortDirty
-    // items, whose place is stale). The item is in order anywhere in [*pFirst, *pLast]; *pPosition is the upper
-    // bound, the place a full recompute gives it when nothing is skipped. compareAt(position, &result) compares
-    // the item with the one at an actual position.
+    // Where an item belongs in a sorted list of size items, ignoring its own slot (excludedPosition, or UINT_MAX) and
+    // items isSkipped marks (WPF: LiveShapingBlock.FindPosition). The item is in order anywhere in [*pFirst, *pLast];
+    // *pPosition is the upper bound, where a full recompute puts it when nothing is skipped.
     template <typename TCompareAt, typename TSourceIndexAt, typename TIsSkipped>
     _Check_return_ HRESULT FindSortedRange(
         UINT size,
@@ -3092,10 +3070,9 @@ namespace DirectUI::ShapingEngine
         return S_OK;
     }
 
-    // Where an item joins the group tree, given its group names (one per level). With an exclusion, the plan is for
-    // the tree once the excluded item has been removed, so the removal and the insertion can both be applied without
-    // running app code between them. Runs app code (converters, comparers, NamesMatch) and changes nothing that is
-    // presented.
+    // Where an item joins the group tree, given its group names (one per level). With an exclusion, the plan is for the
+    // tree after the excluded item's removal, so removal and insertion apply with no app code between them. Runs app code
+    // and changes nothing presented.
     template <typename TIsSkipped>
     _Check_return_ HRESULT PlanGroupedInsertion(
         _In_ CollectionViewGroupRoot* pRoot,
@@ -3122,35 +3099,40 @@ namespace DirectUI::ShapingEngine
                 continue;
             }
 
-            // The item starts a branch: build it, holding the item, before it is presented. Its key slot is
-            // assigned when the branch is applied. Below the first new group the item may join one of the explicit
-            // subgroups the new groups start with.
+            // The item starts a branch, built holding the item before it is presented; its key slot is assigned when the
+            // branch is applied. A group CustomSort places the new group while it is empty, as in WPF, so the app's comparer
+            // sees ItemCount 0; any other order places the built group, matching what a Refresh produces.
+            const bool isPlacedEmpty = pRoot->HasGroupCustomSort(level);
+            pInsertion->pGroup = pGroup;
+            IFC_RETURN(pRoot->CreateGroup(names[level].Get(), pGroup, level, pInsertion->spNewGroup.ReleaseAndGetAddressOf()));
+            if (isPlacedEmpty)
+            {
+                IFC_RETURN(FindSubgroupPosition(pRoot, pGroup, level, pInsertion->spNewGroup.Get(), sort, pItem, keys, sourceIndex, exclusion, &pInsertion->position));
+            }
+
             CollectionViewGroupInternal* pParent = pGroup;
             for (UINT newLevel = level; newLevel < pRoot->LevelCount(); ++newLevel)
             {
                 ctl::ComPtr<CollectionViewGroupInternal> spNewGroup;
-                CollectionViewGroupInternal* pExplicit = nullptr;
-                if (newLevel != level)
+                if (newLevel == level)
                 {
-                    IFC_RETURN(pRoot->FindSubgroup(pParent, newLevel, names[newLevel].Get(), &pExplicit));
-                }
-                if (pExplicit)
-                {
-                    spNewGroup = pExplicit;
+                    spNewGroup = pInsertion->spNewGroup;
                 }
                 else
                 {
-                    IFC_RETURN(pRoot->CreateGroup(names[newLevel].Get(), pParent, newLevel, spNewGroup.ReleaseAndGetAddressOf()));
+                    CollectionViewGroupInternal* pExplicit = nullptr;
+                    IFC_RETURN(pRoot->FindSubgroup(pParent, newLevel, names[newLevel].Get(), &pExplicit));
+                    if (pExplicit)
+                    {
+                        spNewGroup = pExplicit;
+                    }
+                    else
+                    {
+                        IFC_RETURN(pRoot->CreateGroup(names[newLevel].Get(), pParent, newLevel, spNewGroup.ReleaseAndGetAddressOf()));
+                        IFC_RETURN(pParent->InsertSubgroup(pParent->ExplicitSubgroupCount(), spNewGroup.Get(), false /* isRaised */));
+                    }
                 }
                 IFC_RETURN(spNewGroup->InsertLeaf(0, pItem, false /* isRaised */));
-                if (newLevel == level)
-                {
-                    pInsertion->spNewGroup = spNewGroup;
-                }
-                else if (!pExplicit)
-                {
-                    IFC_RETURN(pParent->InsertSubgroup(pParent->ExplicitSubgroupCount(), spNewGroup.Get(), false /* isRaised */));
-                }
                 if (newLevel + 1 == pRoot->LevelCount())
                 {
                     spNewGroup->SourceIndices().push_back(sourceIndex);
@@ -3159,8 +3141,10 @@ namespace DirectUI::ShapingEngine
                 pParent = spNewGroup.Get();
             }
 
-            pInsertion->pGroup = pGroup;
-            IFC_RETURN(FindSubgroupPosition(pRoot, pGroup, level, pInsertion->spNewGroup.Get(), sort, pItem, keys, sourceIndex, exclusion, &pInsertion->position));
+            if (!isPlacedEmpty)
+            {
+                IFC_RETURN(FindSubgroupPosition(pRoot, pGroup, level, pInsertion->spNewGroup.Get(), sort, pItem, keys, sourceIndex, exclusion, &pInsertion->position));
+            }
             return S_OK;
         }
 

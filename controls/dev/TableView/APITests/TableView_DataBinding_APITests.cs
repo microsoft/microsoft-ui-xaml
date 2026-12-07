@@ -1140,7 +1140,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(1, shaping.SortDescriptions.Count, "The header click wrote one SortDescription.");
                 Verify.AreEqual("Name", shaping.SortDescriptions[0].PropertyName);
                 Verify.AreEqual(CollectionViewSortDirection.Ascending, shaping.SortDescriptions[0].Direction);
-                Verify.AreEqual(1, cvs.SortDescriptions.Count, "The view and its CollectionViewSource share the descriptors.");
+                Verify.AreEqual(0, cvs.SortDescriptions.Count, "The header sort is the view's, not the CollectionViewSource's.");
                 Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The arrow follows the view's sort.");
                 VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Ines", "Mei", "Owen", "Rafa" }, "after the header click");
                 Verify.AreEqual(1, sorting);
@@ -1396,10 +1396,549 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(1, cvs.SortDescriptions.Count, "The header click wrote a SortDescription.");
+                Verify.AreEqual(1, ((ICollectionViewShaping)view).SortDescriptions.Count, "The header click wrote a SortDescription.");
+                Verify.AreEqual(0, cvs.SortDescriptions.Count, "The header sort is the view's, not the CollectionViewSource's.");
                 Verify.IsTrue(ReferenceEquals(view, cvs.View) || view.Equals(cvs.View), "Starting to sort keeps the same View.");
                 Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
                 VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Ines", "Mei", "Owen", "Rafa" }, "after the header click");
+            });
+        }
+
+        // A table over the groups of MakePersonGroups as flat rows, its ItemsSource bound to the CollectionViewSource
+        // (so the binding follows each new View), with one Key column.
+        private static TableView CreateGroupKeyTable(CollectionViewSource cvs)
+        {
+            var tableView = CreateTableView(cvs.View, headers: new[] { "Key" }, width: 500, height: 700);
+            tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+            return tableView;
+        }
+
+        private static List<string> RowKeys(TableView tableView)
+            => GetProjectedItems(tableView).Select(item => (item as PersonGroup)?.Key ?? "<not a PersonGroup>").ToList();
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort survives the view rebuilds IsSourceGrouped causes: the grouped view does not throw and shows no arrow, and the next flat view of the same data is sorted again, as the table's sort, without Sorting or Sorted.")]
+        public void VerifyHeaderSortSurvivesIsSourceGroupedRebuild()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            int sorting = 0;
+            int sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Key column sorts.");
+                tableView.Sorting += (sender, args) => sorting++;
+                tableView.Sorted += (sender, args) => sorted++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Research", "Studio" }, RowKeys(tableView), "sorted by the header");
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.IsSourceGrouped = true),
+                    "The header sort is the view's, so IsSourceGrouped finds no rule on the CollectionViewSource.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the grouped View.");
+                Verify.IsFalse(cvs.View is ICollectionViewShaping, "Precondition: an IsSourceGrouped view cannot be sorted.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "No arrow over a view the sort is not on.");
+                cvs.IsSourceGrouped = false;
+
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new flat View.");
+                Verify.AreEqual(1, shaping.SortDescriptions.Count, "The header sort is written to the new view of the same data.");
+                Verify.AreEqual("Key", shaping.SortDescriptions[0].PropertyName);
+                Verify.AreEqual(CollectionViewSortDirection.Ascending, shaping.SortDescriptions[0].Direction);
+                Verify.AreEqual(0, cvs.SortDescriptions.Count, "The CollectionViewSource keeps only the app's rules.");
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The arrow is back at once.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Research", "Studio" }, RowKeys(tableView), "sorted again");
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The arrow stays after the dispatcher turn.");
+                Verify.AreEqual(0, sorting, "Re-applying the sort raises no Sorting.");
+                Verify.AreEqual(0, sorted, "Re-applying the sort raises no Sorted.");
+
+                // The re-applied sort is the table's, so it toggles like any header sort.
+                Verify.IsTrue(tableView.ToggleSortDirection(tableView.Columns[0]));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(CollectionViewSortDirection.Descending, ((ICollectionViewShaping)cvs.View).SortDescriptions[0].Direction);
+                VerifySequence(new List<string> { "Studio", "Research", "Platform" }, RowKeys(tableView), "toggled");
+                Verify.AreEqual(1, sorting);
+                Verify.AreEqual(1, sorted);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort is cleared, silently, when the CollectionViewSource's View is rebuilt over a different SourceCollection, as WPF's DataGrid clears its sort for new data.")]
+        public void VerifyHeaderSortClearedForNewSourceCollection()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            int sorting = 0;
+            int sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = new ObservableCollection<ShapedPerson>(MakeShapedPeople()) };
+                tableView = CreateBindingTable(cvs.View);
+                tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => TableViewSortingTestHelpers.InvokeHeader(tableView, 0));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "Precondition: the header sorted.");
+                tableView.Sorting += (sender, args) => sorting++;
+                tableView.Sorted += (sender, args) => sorted++;
+                cvs.Source = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new View.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "New data does not get the header sort.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Mei", "Rafa", "Ines", "Owen" }, "the new data in its own order");
+                Verify.AreEqual(0, sorting);
+                Verify.AreEqual(0, sorted);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a sort rule added to the CollectionViewSource replaces the header sort on its view and the arrow follows the rule, and a later rebuild of the view does not bring the header sort back.")]
+        public void VerifyCollectionViewSourceSortChangeReplacesHeaderSort()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending)));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => cvs.SortDescriptions.Add(new SortDescription("Key", CollectionViewSortDirection.Descending)));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.AreEqual(1, shaping.SortDescriptions.Count, "The rule replaces the header sort.");
+                Verify.AreEqual(CollectionViewSortDirection.Descending, shaping.SortDescriptions[0].Direction);
+                Verify.AreEqual(SortDirection.Descending, tableView.Columns[0].SortDirection, "The arrow follows the rule.");
+                VerifySequence(new List<string> { "Studio", "Research", "Platform" }, RowKeys(tableView), "sorted by the rule");
+
+                cvs.SortDescriptions.Clear();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count);
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                cvs.IsSourceGrouped = true;
+                cvs.IsSourceGrouped = false;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "The replaced header sort is not re-applied.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                VerifySequence(new List<string> { "Studio", "Platform", "Research" }, RowKeys(tableView), "source order");
+
+                // A comparer column sorts through the view's CustomSort, so a CollectionViewSource CustomSort replaces
+                // it with no SortDescriptions change.
+                tableView.Columns[0].CustomSortComparer = new GroupSizeComparer();
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.IsNotNull(shaping.CustomSort, "Precondition: the comparer column sorts through the view's CustomSort.");
+                Verify.AreEqual(0, shaping.SortDescriptions.Count);
+                VerifySequence(new List<string> { "Platform", "Studio", "Research" }, RowKeys(tableView), "largest group first");
+                cvs.CustomSort = (left, right) => string.CompareOrdinal(((PersonGroup)left).Key, ((PersonGroup)right).Key);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Research", "Studio" }, RowKeys(tableView), "sorted by the CollectionViewSource's comparer");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "The arrow follows: the CollectionViewSource's comparer is no column's.");
+                cvs.CustomSort = null;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(((ICollectionViewShaping)cvs.View).CustomSort, "Clearing the CollectionViewSource's comparer clears the one it copied.");
+                cvs.IsSourceGrouped = true;
+                cvs.IsSourceGrouped = false;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(((ICollectionViewShaping)cvs.View).CustomSort, "The replaced comparer sort is not re-applied.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                VerifySequence(new List<string> { "Studio", "Platform", "Research" }, RowKeys(tableView), "source order again");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort survives IsSourceGrouped turned off under a CollectionViewSource DeferRefresh: the new view gets the CollectionViewSource's rules at once, so the closing deferral does not clear the sort re-applied to it.")]
+        public void VerifyHeaderSortSurvivesIsSourceGroupedRebuildUnderDeferral()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending)));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => cvs.IsSourceGrouped = true);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                using (cvs.DeferRefresh())
+                {
+                    cvs.IsSourceGrouped = false;
+                    Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new flat View.");
+                    Verify.AreEqual(1, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "The header sort is written to the new view.");
+                }
+
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.AreEqual(1, shaping.SortDescriptions.Count, "Closing the deferral keeps the header sort.");
+                Verify.AreEqual("Key", shaping.SortDescriptions[0].PropertyName);
+                Verify.AreEqual(CollectionViewSortDirection.Ascending, shaping.SortDescriptions[0].Direction);
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Research", "Studio" }, RowKeys(tableView), "sorted again");
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The arrow stays after the dispatcher turn.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort whose column was removed is not re-applied to a rebuilt view of the same data, whether the column left while the sort was dormant (over an IsSourceGrouped view) or while it was on the view.")]
+        public void VerifyHeaderSortOfRemovedColumnNotRestored()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            TableViewColumn keyColumn = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                keyColumn = tableView.Columns[0];
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(keyColumn, SortDirection.Ascending));
+                cvs.IsSourceGrouped = true;
+                tableView.Columns.Remove(keyColumn);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => cvs.IsSourceGrouped = false);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "A dormant sort whose column left is not re-applied.");
+                Verify.AreEqual(SortDirection.None, keyColumn.SortDirection);
+                VerifySequence(new List<string> { "Studio", "Platform", "Research" }, RowKeys(tableView), "source order");
+
+                tableView.Columns.Add(keyColumn);
+                Verify.IsTrue(tableView.SortByColumn(keyColumn, SortDirection.Descending));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Columns.Remove(keyColumn);
+                cvs.IsSourceGrouped = true;
+                cvs.IsSourceGrouped = false;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "A sort whose column left is not re-applied.");
+                Verify.AreEqual(SortDirection.None, keyColumn.SortDirection);
+                VerifySequence(new List<string> { "Studio", "Platform", "Research" }, RowKeys(tableView), "source order");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies SortByColumn(column, None) drops that column's dormant header sort over an IsSourceGrouped view, so the next flat view of the same data is not sorted again.")]
+        public void VerifySortToNoneDropsDormantHeaderSort()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending));
+                cvs.IsSourceGrouped = true;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "Precondition: no arrow over the grouped view.");
+                Verify.IsFalse(tableView.SortByColumn(tableView.Columns[0], SortDirection.None), "Nothing is lit, so nothing is cleared now.");
+                cvs.IsSourceGrouped = false;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "The cleared dormant sort is not re-applied.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                VerifySequence(new List<string> { "Studio", "Platform", "Research" }, RowKeys(tableView), "source order");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort on a plain collection survives ItemsSource set to null and back to the same collection, without Sorting or Sorted.")]
+        public void VerifyHeaderSortSurvivesItemsSourceNullAndBack()
+        {
+            TableView tableView = null;
+            ObservableCollection<ShapedPerson> items = null;
+            int sorting = 0;
+            int sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                tableView = CreateBindingTable(items);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending));
+                tableView.Sorting += (sender, args) => sorting++;
+                tableView.Sorted += (sender, args) => sorted++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.ItemsSource = null);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "No arrow without rows.");
+                tableView.ItemsSource = items;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.Descending, tableView.Columns[0].SortDirection, "The header sort is back.");
+                VerifyProjection(tableView, new List<string> { "Rafa", "Owen", "Mei", "Ines", "Diego", "Asha" }, "sorted again");
+                Verify.AreEqual(0, sorting);
+                Verify.AreEqual(0, sorted);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header sort is not kept across a view of other data that cannot be sorted (an IsSourceGrouped view): returning to the first collection shows it unsorted.")]
+        public void VerifyHeaderSortNotRestoredAfterOtherUnsortableView()
+        {
+            TableView tableView = null;
+            ObservableCollection<ShapedPerson> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                tableView = CreateBindingTable(items);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending)));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var other = new CollectionViewSource { Source = MakePersonGroups(), IsSourceGrouped = true };
+                Verify.IsFalse(other.View is ICollectionViewShaping, "Precondition: the other view cannot be sorted.");
+                tableView.ItemsSource = other.View;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.ItemsSource = items);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "The header sort went with the other data.");
+                VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Mei", "Rafa", "Ines", "Owen" }, "source order");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies grouping and ungrouping through the CollectionViewSource keeps a header sort on its view: the rows stay sorted within the groups, the arrow stays, and no Sorting or Sorted is raised.")]
+        public void VerifyCollectionViewSourceGroupChangeKeepsHeaderSort()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            ICollectionView view = null;
+            int sorting = 0;
+            int sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = new ObservableCollection<ShapedPerson>(MakeShapedPeople()) };
+                view = cvs.View;
+                tableView = CreateBindingTable(view);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending));
+                tableView.Sorting += (sender, args) => sorting++;
+                tableView.Sorted += (sender, args) => sorted++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => cvs.GroupDescriptions.Add(new PropertyGroupDescription("DepartmentName")));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(view, tableView.ItemsSource, "Grouping keeps the View.");
+                Verify.AreEqual(1, ((ICollectionViewShaping)view).SortDescriptions.Count, "A group rule does not touch the view's sort.");
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
+                VerifyProjection(tableView,
+                    new List<string> { "#Studio(2)", "Asha", "Ines", "#Platform(3)", "Diego", "Owen", "Rafa", "#Research(1)", "Mei" },
+                    "grouped, sorted by Name within the groups");
+                cvs.GroupDescriptions.Clear();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
+                VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Ines", "Mei", "Owen", "Rafa" }, "flat again, still sorted");
+                Verify.AreEqual(0, sorting);
+                Verify.AreEqual(0, sorted);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CustomSortComparer header sort is re-applied silently to a rebuilt view of the same data: the view's CustomSort sorts the rows, the comparer column stays lit across the dispatcher turn, and no Sorting or Sorted is raised.")]
+        public void VerifyCustomComparerHeaderSortRestoredSilently()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            int sorting = 0;
+            int sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyTable(cvs);
+                tableView.Columns[0].CustomSortComparer = new GroupSizeComparer();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending));
+                tableView.Sorting += (sender, args) => sorting++;
+                tableView.Sorted += (sender, args) => sorted++;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Studio", "Research" }, RowKeys(tableView), "largest group first");
+                cvs.IsSourceGrouped = true;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "No arrow over the grouped view.");
+                cvs.IsSourceGrouped = false;
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.IsNotNull(shaping.CustomSort, "The comparer sorts the new view again.");
+                Verify.AreEqual(0, shaping.SortDescriptions.Count);
+                Verify.AreEqual(SortDirection.Descending, tableView.Columns[0].SortDirection, "The comparer column is lit at once.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new List<string> { "Platform", "Studio", "Research" }, RowKeys(tableView), "sorted again by the comparer");
+                Verify.AreEqual(SortDirection.Descending, tableView.Columns[0].SortDirection, "The comparer column stays lit after the dispatcher turn.");
+                Verify.AreEqual(0, sorting);
+                Verify.AreEqual(0, sorted);
+
+                Verify.IsTrue(tableView.ClearSort(), "The re-applied sort is the table's, so ClearSort clears it.");
+                Verify.IsNull(((ICollectionViewShaping)cvs.View).CustomSort);
             });
         }
 
@@ -1684,7 +2223,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(3, GroupHeaderCount(tableView), "Precondition: one header per department.");
-                // TableView subscribed to PropertyChanged when it loaded; from now on every read changes the groups again.
+                // TableView subscribed to PropertyChanged when it loaded; every later read changes the groups again.
                 view.OnCollectionGroupsRead = () =>
                 {
                     reads++;
@@ -2189,6 +2728,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public string Key { get; }
 
         public override string ToString() => Key;
+    }
+
+    // Orders PersonGroup rows by their number of people.
+    internal sealed class GroupSizeComparer : ITableViewSortComparer
+    {
+        public int Compare(object left, object right) => ((left as PersonGroup)?.Count ?? 0).CompareTo((right as PersonGroup)?.Count ?? 0);
     }
 
     internal static class TableViewBindingTestHelpers

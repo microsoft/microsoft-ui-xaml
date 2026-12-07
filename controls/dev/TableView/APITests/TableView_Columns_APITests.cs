@@ -3470,11 +3470,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const uint QsInput = 0x1C07;
         private const int VkLeftButton = 0x01;
 
-        // SendInput returns once the raw input thread has the input; it reaches the UI thread's queue later, and work
-        // RunOnUIThread and IdleSynchronizer post is dispatched ahead of queued input. So IdleSynchronizer alone can
-        // report idle while a button release still waits in the queue (a drop then commits after the test checked it).
-        // Waits until the raw input thread has processed the input and the UI thread has dispatched all queued input,
-        // then for the work that input started.
+        // Work posted by RunOnUIThread and IdleSynchronizer is dispatched ahead of queued input, so IdleSynchronizer
+        // alone can report idle while a button release is still queued. Waits for the input queue to drain first.
         private static void WaitForInputDispatched(Func<bool> processed = null)
         {
             WaitFor(() => processed == null || processed(), "the raw input thread to process the injected input");

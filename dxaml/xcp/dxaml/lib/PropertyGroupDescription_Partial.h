@@ -7,8 +7,7 @@
 
 namespace DirectUI
 {
-    // WPF's PropertyGroupDescription. The view reads PropertyName, Converter and StringComparison directly instead of
-    // calling the overridables; a change to any of them regroups the views that use it.
+    // The view reads PropertyName, Converter and StringComparison directly instead of calling the overridables.
     PARTIAL_CLASS(PropertyGroupDescription)
     {
     protected:

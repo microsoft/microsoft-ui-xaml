@@ -10,7 +10,7 @@
 
 using namespace DirectUI;
 
-// A source change (WPF: ListCollectionView.ProcessCollectionChanged).
+// WPF: ListCollectionView.ProcessCollectionChanged.
 _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs)
 {
     wfc::CollectionChange change = wfc::CollectionChange_Reset;
@@ -54,8 +54,8 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
         IFC_RETURN(pArgs->get_Index(&index));
     }
 
-    // App code that fails while the change is planned leaves the output as it was (nothing is raised before the
-    // plan is complete); a recompute then applies the change, or, if it fails too, the next change does.
+    // Failing app code during planning leaves the output untouched (nothing is raised until the plan is complete);
+    // a recompute, or else the next change, applies it.
     RaiseFailureScope raiseFailure;
     HRESULT hr = S_OK;
     if (m_areSourceIndicesValid && change != wfc::CollectionChange_Reset)
@@ -69,10 +69,9 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
         }
     }
 
-    // A failed recompute marks the view itself; one that only raised a failing handler leaves it consistent.
     if (!isApplied)
     {
-        // The output no longer matches the source indices (a Reset replaced the items): the recompute reads the source.
+        // The source indices are stale (e.g. after a Reset); the recompute reads the source.
         m_areSourceIndicesValid = false;
     }
     const HRESULT hrUpdate = isApplied ? UpdateLiveShapingItems(change, index) : RefreshOrDefer();
@@ -89,9 +88,8 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
     return hr;
 }
 
-// Applies one Add, Remove or Replace from the source to a flat shaped view as the matching vector
-// change, at the position a full recompute would give the item. Leaves *pIsApplied false when a
-// full recompute is needed instead.
+// Applies one source Add, Remove or Replace to a flat shaped view at the position a full recompute would give.
+// Leaves *pIsApplied false when a full recompute is needed instead.
 _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjustedIndex(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied)
 {
     auto pOutput = static_cast<InternalList*>(m_tpInternalList.Get());
@@ -105,7 +103,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
 
     *pIsApplied = false;
 
-    // The source is app code too (a getter may call Refresh), so its reads are inside a BusyScope like the others.
+    // The source is app code too (a getter may call Refresh).
     {
         BusyScope busy(m_shapeBusyDepth);
         IFC_RETURN(m_tpSourceList->get_Size(&sourceSize));
@@ -249,9 +247,8 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
     return S_OK;
 }
 
-// A source change on a grouped view (WPF: ListCollectionView.AddItemToGroups / RemoveItemFromGroups): the item
-// joins or leaves its bottom-level group at its sorted position, a group it starts is inserted among its siblings,
-// and a group it empties is removed. Each vector of the group tree raises its own change.
+// Grouped source change (WPF: AddItemToGroups / RemoveItemFromGroups). Groups the item starts or empties are
+// inserted or removed; each vector of the group tree raises its own change.
 _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied)
 {
     auto pRoot = static_cast<CollectionViewGroupRoot*>(static_cast<CollectionViewGroupInternal*>(m_spGroupRoot.Get()));
@@ -277,8 +274,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
         pRoot->ShiftSourceIndices(index, 1);
     }
 
-    // App code (Filter, property getters, converters, comparers, NamesMatch) runs only here, before anything is
-    // raised; the insertion is planned for the tree as the removal leaves it.
+    // App code runs only here, before anything is raised; the insertion is planned for the tree after the removal.
     bool isInPlace = false;
     bool isInMultipleGroups = false;
     if (change != wfc::CollectionChange_ItemRemoved)
@@ -362,8 +358,8 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
     }
     IFC_RETURN(hr);
 
-    // A handler changed the source while the change was raised: recompute fully. So does a change that left groups
-    // ordered by their items (ItemCount) out of order.
+    // A handler changed the source while the change was raised, or groups ordered by ItemCount are out of order:
+    // recompute fully.
     *pIsApplied = (sourceChangeCount == m_sourceListChangeCount);
     IFC_RETURN(CheckGroupOrderAfterChange(pIsApplied));
     return S_OK;

@@ -59,22 +59,42 @@ namespace
 
     GlobalDependencyProperty s_gridLineResourceProperty{ nullptr };
 
-    // cppwinrt's == compares raw ABI pointers, which can differ for the same object across a QI,
-    // so fall back to canonical IUnknown identity.
-    bool IsSameObject(winrt::IInspectable const& left, winrt::IInspectable const& right)
-    {
-        if (left == right)
-        {
-            return true;
-        }
+    using TableViewDetails::IsSameObject;
 
-        if (!left || !right)
+    // Whether view is an IsSourceGrouped view over source: one group per item of source, in order, whose Group is that
+    // item. Nothing else identifies the data a view that cannot be sorted shows; an empty source proves nothing.
+    bool IsGroupedViewOf(winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view, winrt::IInspectable const& source)
+    {
+        if (!view || !source)
         {
             return false;
         }
-
-        return left.as<winrt::Windows::Foundation::IUnknown>() ==
-               right.as<winrt::Windows::Foundation::IUnknown>();
+        try
+        {
+            auto const groups = view.CollectionGroups();
+            if (!groups)
+            {
+                return false;
+            }
+            auto const items = ShapingHelpers::EnumerateInspectableItems(source);
+            if (items.empty() || items.size() != groups.Size())
+            {
+                return false;
+            }
+            for (uint32_t i = 0; i < groups.Size(); ++i)
+            {
+                auto const group = groups.GetAt(i).try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>();
+                if (!group || !IsSameObject(group.Group(), items[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
     }
 
     winrt::ScrollViewer FindScrollViewerAncestor(winrt::DependencyObject const& start, winrt::DependencyObject const& boundary)
@@ -1536,15 +1556,15 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
         ResetColumnDesiredWidths();
         ExpireLockedColumnHolds();
 
-        // A different collection gets a fresh view and row projection: AdoptItemsSource builds them, and
-        // RefreshRowsPipeline then pushes the new rows into the repeater. This is the only path that
-        // replaces the projection - every other re-entry keeps it and only refreshes the pipeline.
+        // The only path that replaces the view and row projection; every other re-entry only refreshes the pipeline.
 
         // PART_RowsRepeater is driven from the flat ItemsSource DP. The sort belonged to the discarded
         // projection, so the reported sort state and the chevron go with it - otherwise they describe
-        // an order the new rows are not in.
+        // an order the new rows are not in. A header sort is kept aside first: a new view of the same
+        // data gets it back.
+        auto sortIntent = TakeTableSortIntent();
         ResetSortStateForNewItemsSource();
-        AdoptItemsSource();
+        AdoptItemsSource(std::move(sortIntent));
         RefreshRowsPipeline();
     }
     catch (...)
@@ -2113,16 +2133,14 @@ void TableView::RefreshRealizedRowsAfterGroupExpansion()
     InvalidateMeasure();
 }
 
-void TableView::AdoptItemsSource()
+void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
 {
     namespace data = winrt::Microsoft::UI::Xaml::Data;
     const uint64_t adoption = ++m_itemsSourceAdoption;
     auto const itemsSource = ItemsSource();
 
-    // Every source is shown through a view, as WPF's ItemsControl shows every ItemsSource through one:
-    // an ICollectionView is used as it is, and any other collection is wrapped in a CollectionViewSource
-    // of this table's own. Sorting, filtering and grouping are the view's; the row projection only
-    // presents its items as rows.
+    // Every source is shown through a view (as in WPF): an ICollectionView as is, anything else wrapped in an
+    // internal CollectionViewSource. The view sorts, filters and groups; the projection only presents rows.
     data::ICollectionView view{ nullptr };
     data::CollectionViewSource internalViewSource{ nullptr };
     uint32_t sourceKinds = 0u;
@@ -2181,6 +2199,12 @@ void TableView::AdoptItemsSource()
 
     if (!flattener)
     {
+        if (sortIntent)
+        {
+            // No view: the next view of the same data may take the sort back.
+            sortIntent->Dormant = true;
+            m_tableSortIntent = std::move(sortIntent);
+        }
         return;
     }
 
@@ -2209,16 +2233,31 @@ void TableView::AdoptItemsSource()
             {
                 if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())
                 {
+                    // A CollectionViewSource's sort rule or the app's own sort replaces the header sort, and the arrow
+                    // follows it. A forwarded rule clears and then appends: each step is not the table's.
                     strongThis->m_collectionViewSortByTable = false;
+                    strongThis->m_tableSortIntent.reset();
                     strongThis->QueueReconcileSortStateWithSource();
                 }
             });
+
+        if (sortIntent)
+        {
+            RestoreTableSortIntent(*sortIntent);
+        }
 
         // Lights the arrow for a sort the view already has; Loaded does it for a table not loaded yet.
         if (IsLoaded())
         {
             QueueReconcileSortStateWithSource();
         }
+    }
+    else if (sortIntent && IsGroupedViewOf(view, sortIntent->SourceCollection.get()))
+    {
+        // The arrow is already off (ResetSortStateForNewItemsSource); the next shaping view may take the sort back.
+        // Any other view that cannot be sorted is not known to show the same data, so the sort goes with it.
+        sortIntent->Dormant = true;
+        m_tableSortIntent = std::move(sortIntent);
     }
 }
 void TableView::RefreshRowsPipeline()
@@ -2271,13 +2310,8 @@ void TableView::RefreshCachedProjection()
         m_rowsItemsSourceView.set(nullptr);
     }
 
-    // Bump only when the provider that produced previously handed-out row identities has actually
-    // been replaced, so a request captured against the old one can tell it is stale. Identities are
-    // value-based strings, so without the bump the same string could name an unrelated group in a
-    // new projection. Bumping unconditionally is equally wrong in the other direction: this method
-    // also runs on re-entries that keep the very same projection (OnApplyTemplate, a Loaded repump
-    // after an unload drain, an applied sort), and a bump there silently discards a queued group
-    // toggle that is still perfectly valid.
+    // Bump only when the provider was replaced: identities are value-based, so a new projection can reuse one
+    // for another group, but a re-entry that keeps the projection must not drop a still-valid queued toggle.
     if (m_tableViewSourceRowMetadata != previousRowMetadata)
     {
         ++m_rowMetadataGeneration;
@@ -2289,6 +2323,7 @@ void TableView::RefreshCachedProjection()
 void TableView::OnFlattenedRowsChanged()
 {
     SupersedeTipOperation();
+    ForgetReplacedTableComparerSort();
     // An index names a row of the old rows; an item request finds its item again.
     if (!m_pendingBringIntoViewByItem)
     {
@@ -2301,8 +2336,7 @@ void TableView::OnFlattenedRowsChanged()
     // Capture first: RefreshRowsPipeline tears down realized rows synchronously.
     CaptureBodyFocusForReshape();
 
-    // The projection was rebuilt after we bound, so the cached view and row metadata may describe the
-    // previous projection. Re-read them and re-drive the rows.
+    // The projection was rebuilt: re-read the cached view and row metadata, and re-drive the rows.
     RefreshRowsPipeline();
     QueueGroupExpansionRowRefresh();
 }
@@ -2358,11 +2392,17 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
     }
 }
 
-void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
+void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& args)
 {
     if (IsReleased())
     {
         return;
+    }
+
+    if (auto const changeArgs = args.try_as<winrt::NotifyCollectionChangedEventArgs>();
+        changeArgs && changeArgs.Action() == winrt::NotifyCollectionChangedAction::Reset)
+    {
+        ForgetReplacedTableComparerSort();
     }
 
     SupersedeTipOperation();
@@ -3854,8 +3894,8 @@ void TableView::OnColumnHeaderStylePropertyChanged(const winrt::DependencyProper
 
 void TableView::OnCanUserSortColumnsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
 {
-    // The chevron and the click handler are stamped at header-build time. Like WPF's
-    // DataGrid.CanUserSortColumns this gates user input only, so an applied sort is left in place.
+    // The chevron and the click handler are stamped at header-build time. Gates user input only (as in
+    // WPF), so an applied sort is left in place.
     QueueRebuildHeaders();
 }
 

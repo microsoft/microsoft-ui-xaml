@@ -3,16 +3,10 @@
 
 #pragma once
 
-// A group header row. A data row IS the app item, so "is a GroupedEntry" and "is a group header"
-// are the same statement.
-//
-// The row axis must stay self-identifying: ElementFactoryGetArgs carries only Data and Parent, no
-// index, so the element factory picks TableViewGroupHeader vs TableViewRow from the row value alone.
-// That is why a header cannot simply be the view's group object.
-//
-// GroupItemCount / IsExpanded duplicate what TableViewRowInfo reports for the same index, on purpose:
-// during a reshape a realized header can briefly resolve to an index whose metadata says Data, and
-// PrepareGroupHeaderElement falls back to these so the header does not render a dead chevron.
+// A group header row; a data row is the app item itself. ElementFactoryGetArgs carries no index, so
+// the factory must tell a header from the row value alone: a header cannot be the view's group object.
+// GroupItemCount/IsExpanded duplicate the row metadata on purpose: mid-reshape a realized header can
+// resolve to a Data index, and PrepareGroupHeaderElement falls back to these.
 
 // Without a real IID, try_as<GroupedEntry>() is not a type test: the default interface of a
 // winrt::implements<..., IInspectable> type is IInspectable, which QIs on EVERY WinRT object. Probe

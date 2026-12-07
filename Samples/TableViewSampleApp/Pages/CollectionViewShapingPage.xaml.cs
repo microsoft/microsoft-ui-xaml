@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml.Media;
 using TableViewSampleApp.Data;
 using TableViewSampleApp.Helpers;
 using TableViewSampleApp.Models;
+using Windows.Foundation.Collections;
 
 namespace TableViewSampleApp.Pages;
 
@@ -27,6 +28,7 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
     private readonly Random _rng = new(7);
     private readonly List<string> _groupEvents = new();
     private TableViewGroupInfo? _pickedGroup;
+    private ICollectionViewShaping? _sortedView;
 
     public CollectionViewShapingPage()
     {
@@ -84,6 +86,7 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
             return; // snippet:skip
         } // snippet:skip
 
+        // Grouping keeps the CollectionViewSource's View, so the table keeps its rows and its header sort.
         if (GroupToggle.IsOn)
         {
             Shaped.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.Category)));
@@ -94,8 +97,6 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
             NestedToggle.IsOn = false; // snippet:skip
         }
 
-        // Switching between flat and grouped output gives the CollectionViewSource a new View.
-        ProcessTable.ItemsSource = Shaped.View;
         ForgetPickedGroup(); // snippet:skip
         SetLastAction(GroupToggle.IsOn ? "Grouped by Category" : "Grouping cleared");
     }
@@ -147,7 +148,6 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
             Shaped.GroupDescriptions.Remove(status);
         }
 
-        ProcessTable.ItemsSource = Shaped.View;
         ForgetPickedGroup(); // snippet:skip
         SetLastAction(NestedToggle.IsOn ? "Grouped by Category, then by status" : "Grouped by Category");
     }
@@ -278,10 +278,36 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
 
         Status.Rows = ShownSummary();
         Status.ShapingText = Shaped.GroupDescriptions.Count > 0 ? "Grouped by Category" : "Flat";
-        SortStateText.Text = Shaped.SortDescriptions.Count == 0
+        // The header sort is the view's: the CollectionViewSource copies its own rules into the view.
+        TrackViewSort();
+        var sorts = _sortedView?.SortDescriptions;
+        SortStateText.Text = sorts is null || sorts.Count == 0
             ? "(none)"
-            : string.Join(", ", Shaped.SortDescriptions.Select(d => string.Format(CultureInfo.CurrentCulture, "{0} {1}", d.PropertyName, d.Direction)));
+            : string.Join(", ", sorts.Select(d => string.Format(CultureInfo.CurrentCulture, "{0} {1}", d.PropertyName, d.Direction)));
     }
+
+    // Follows the SortDescriptions of whichever View the CollectionViewSource has now.
+    private void TrackViewSort()
+    {
+        var view = Shaped.View as ICollectionViewShaping;
+        if (ReferenceEquals(view, _sortedView))
+        {
+            return;
+        }
+
+        if (_sortedView is not null)
+        {
+            _sortedView.SortDescriptions.VectorChanged -= OnViewSortChanged;
+        }
+
+        _sortedView = view;
+        if (view is not null)
+        {
+            view.SortDescriptions.VectorChanged += OnViewSortChanged;
+        }
+    }
+
+    private void OnViewSortChanged(IObservableVector<SortDescription> sender, IVectorChangedEventArgs e) => RefreshReadouts();
 
     private string ShownSummary() =>
         string.Format(CultureInfo.CurrentCulture, "showing {0:N0} of {1:N0} processes", Shaped.View.Count, Processes.Count);

@@ -9,8 +9,7 @@ namespace DirectUI
 {
     class GroupedDataCollectionView;
 
-    // WPF's CollectionViewGroup for a group of an IsSourceGrouped view: the app's group object is Group, its items are
-    // GroupItems, and the group is always a bottom-level group.
+    // A group of an IsSourceGrouped view; always a bottom-level group.
     PARTIAL_CLASS(CollectionViewGroup),
         public xaml_data::ICollectionViewGroup2
     {
@@ -26,10 +25,8 @@ namespace DirectUI
     protected:
         HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
 
-        // GetIids reports ICollectionViewGroup2 when QueryInterfaceImpl answers it; both read m_isGroup2Exposed, so GetIids
-        // sizes and fills its array from one answer. Feature_ExperimentalApi::IsEnabled() is a compile-time true in C++
-        // in every build (FeatureFlags.h), so this answers in stable too, as generated experimental interfaces do: only
-        // the IDL feature hides the interface from the stable WinMD.
+        // Both read m_isGroup2Exposed so GetIids agrees with QueryInterfaceImpl. Feature_ExperimentalApi is true in C++
+        // in every build; only the IDL feature hides the interface from the stable WinMD.
         INT GetImplementedIIDsCount() override;
         void CopyIIDsToArray(INT first, IID* pResult) override;
 
@@ -74,7 +71,6 @@ namespace DirectUI
 
         ctl::EventPtr<VectorChangedEventCallback> m_epVectorChangedHandler;
 
-        // Feature_ExperimentalApi, read once at construction (QueryInterfaceImpl, GetIids).
         const bool m_isGroup2Exposed;
     };
 }

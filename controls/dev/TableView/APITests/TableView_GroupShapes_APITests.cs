@@ -214,7 +214,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(4, GetProjectedItems(tableView).OfType<ShapedPerson>().Count(person => person.DepartmentName == "Platform"), "The Engineer subgroup expanded again.");
-                // Designer is now a subgroup of Studio and of Platform.
+                // Designer is a subgroup of both Studio and Platform.
                 tableView.CollapseGroup("Designer");
             });
 

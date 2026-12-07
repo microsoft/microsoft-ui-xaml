@@ -195,8 +195,7 @@ public sealed partial class ToolTipsPage : SamplePageBase
         var from = person.Department;
         person.Department = SampleShaping.Next(PersonData.Departments, from);
 
-        // Grouping reads the value when the view refreshes, so the control cannot re-bucket the row
-        // on PropertyChanged; refresh the view when the grouped-on value changed.
+        // Grouping does not follow PropertyChanged: refresh so the row moves to its new group.
         ReapplyIfGroupedOn(nameof(Person.Department));
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Moved {0} from {1} to {2}", person.FullName, from, person.Department));
     }

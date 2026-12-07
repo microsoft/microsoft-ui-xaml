@@ -127,8 +127,7 @@ public sealed partial class HeadersVisibilityPage : SamplePageBase
 
         ticket.Priority = to;
 
-        // Grouping reads the value when the view refreshes, so the control cannot re-bucket the row
-        // on PropertyChanged; refresh the view when the grouped-on value changed.
+        // Grouping does not follow PropertyChanged: refresh so the row moves to its new group.
         ReapplyIfGroupedOn(nameof(SupportTicket.Priority));
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Escalated {0} from {1} to {2}", ticket.TicketId, from, to));
     }

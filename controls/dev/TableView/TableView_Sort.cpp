@@ -3,13 +3,10 @@
 //
 // Single-column sort for TableView.
 //
-// Every ItemsSource is shown through a view (TableView wraps a plain collection in an internal
-// CollectionViewSource), and the view sorts, as WPF's DataGrid sorts its Items view. A header click
-// writes the column's sort to the view's ICollectionViewShaping: a SortMemberPath becomes its only
-// SortDescription, a CustomSortComparer its CustomSort. Sorting is raised first as a cancellable
-// pre-event; an app that would rather order its own collection cancels it and owns both the rows
-// and the column's sort state from there. A view without ICollectionViewShaping (an app's own
-// ICollectionView) is not sorted by TableView: the header click raises Sorting, and the app sorts.
+// The view sorts: a header click writes the column's sort to the view's ICollectionViewShaping (a
+// SortMemberPath as its only SortDescription, a CustomSortComparer as its CustomSort). Sorting is raised
+// first and is cancellable; an app that cancels owns the rows and the column's sort state. A view without
+// ICollectionViewShaping is not sorted by TableView: the header click raises Sorting, and the app sorts.
 
 #include "pch.h"
 #include "common.h"
@@ -181,8 +178,7 @@ bool TableView::RunSortTransition(F&& transition)
 // sort whose handler changed the key. A handler that changes the key on every Sorted keeps
 // re-sorting once per turn; that is an app error. Both passes run app Sorting/Sorted handlers that
 // can throw: the synchronous pass throws to the caller, and the posted one out of the DispatcherQueue
-// callback, which ends the app as any DispatcherQueue callback's exception does (it does not reach
-// Application.UnhandledException; the spec's Sorting/Sorted section).
+// callback, which ends the app (it does not reach Application.UnhandledException).
 void TableView::ScheduleSortKeyReconcile(bool allowSynchronous)
 {
     if (!m_sortKeysDirty || m_sortTransitionDepth || m_reconcilingSortKeys || m_sortKeyReconcileQueued)
@@ -450,6 +446,12 @@ bool TableView::SortByColumnInternal(
 
         if (direction == winrt::SortDirection::None && m_sortedColumns.empty())
         {
+            // Nothing is lit over a view that cannot be sorted, but a later view must not bring this column's sort back.
+            if (m_tableSortIntent && m_tableSortIntent->Dormant &&
+                TableViewDetails::IsSameObject(m_tableSortIntent->Column.get(), column))
+            {
+                m_tableSortIntent.reset();
+            }
             return false;
         }
 
@@ -579,6 +581,11 @@ bool TableView::ClearSortInternal(bool measureTip, bool explicitClear)
 bool TableView::ClearSortCore(bool measureTip, bool explicitClear)
 {
     CancelPendingSortRestore();
+    if (explicitClear && m_tableSortIntent && m_tableSortIntent->Dormant)
+    {
+        // Nothing is lit over a view that cannot be sorted, but a later view must not bring the sort back either.
+        m_tableSortIntent.reset();
+    }
     if (!IsSortClearStillValid())
     {
         return false;
@@ -618,10 +625,8 @@ bool TableView::ClearSortCore(bool measureTip, bool explicitClear)
 
 void TableView::ResetSortStateForNewItemsSource()
 {
-    // A new data set invalidates the sort, and the projection the sort was applied to is discarded
-    // with it. Left alone, the control keeps each column reporting a SortDirection and drawing the
-    // chevron for an order the new rows are not actually in. WPF DataGrid does exactly this in
-    // ClearSortDescriptionsOnItemsSourceChange, down to clearing each column's SortDirection.
+    // A new data set invalidates the sort: otherwise each column keeps reporting a SortDirection and
+    // drawing the chevron for an order the new rows are not in. WPF: ClearSortDescriptionsOnItemsSourceChange.
     //
     // Silent, unlike ClearSort: there is no reshape to perform because the source is being rebuilt
     // from scratch, and the data set is already gone by the time a handler could react, so this is
@@ -739,7 +744,7 @@ void TableView::EndSortStateUpdate() noexcept
     }
 }
 
-// v1 is single-column sort, so applying a direction always clears every other column first.
+// Sorting is single-column, so applying a direction clears every other column first.
 void TableView::ApplySingleColumnSortState(const winrt::TableViewColumn& column, winrt::SortDirection direction)
 {
     CancelPendingSortRestore();
@@ -814,7 +819,8 @@ bool TableView::CanSortThroughCollectionView(const winrt::TableViewColumn& colum
     return m_collectionViewShaping && m_collectionViewShaping.get().CanSort() && (direction == winrt::SortDirection::None || CanSortColumn(column));
 }
 
-bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear)
+bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear,
+    bool restoring)
 {
     if (!m_collectionViewShaping || !m_collectionViewShaping.get().CanSort())
     {
@@ -877,10 +883,9 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
         }
     }
 
-    // Last writer wins, as with the control's own sort: the column's sort becomes the view's only sort.
-    // The view reshapes in place, once for the whole change, and raises Reset, which the projection
-    // over it follows. App code run by it (a comparer, a Filter, a handler of the view's changes) can replace
-    // ItemsSource: only the view this started on is written and rolled back, and a replaced one is not published.
+    // The column's sort becomes the view's only sort; the view reshapes once and raises Reset. App code it runs
+    // (a comparer, a Filter, a change handler) can replace ItemsSource: only the view this started on is written
+    // and rolled back, and a replaced one is not published.
     if (adoption != m_itemsSourceAdoption)
     {
         return false;
@@ -927,11 +932,8 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
     }
     catch (...)
     {
-        // Only a comparer that threw is contained (the view's sort ended and left its rows), so a header tap never
-        // throws out of the input handler. Any other failure of the view (DeferRefresh, the CustomSort setter, Close
-        // re-running a Filter or a group converter) propagates whatever its HRESULT: an inconsistent comparer is not a
-        // failure of the platform view (it keeps the order its sort produced), so no E_INVALIDARG is read as the
-        // comparer's.
+        // Only a comparer that threw is contained, so a header tap never throws out of the input handler. Any
+        // other failure of the view (DeferRefresh, the CustomSort setter, a Filter or group converter) propagates.
         if (!faults->count)
         {
             throw;
@@ -969,20 +971,133 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
     m_collectionViewSortByTable = static_cast<bool>(customSort) || static_cast<bool>(description);
     if (m_collectionViewSortByTable)
     {
-        // The key the view now sorts with: a later change to the column's key is reconciled against it.
+        // The key the view sorts with: a later change to the column's key is reconciled against it.
         m_installedSortKey = InstalledSortKey{ winrt::make_weak(trigger),
             description ? description.PropertyName() : winrt::hstring{}, installedComparer,
             winrt::get_self<TableViewColumn>(trigger)->SortKeyGenerationInternal() };
+        RememberTableSortIntent(trigger, direction);
     }
     else
     {
         m_installedSortKey.reset();
+        m_tableSortIntent.reset();
+    }
+    if (restoring)
+    {
+        return true;
     }
     RefreshRowsPipeline();
     UpdateEmptyState();
     OnRowsReorderedBySort();
     return true;
 }
+
+void TableView::RememberTableSortIntent(const winrt::TableViewColumn& column, winrt::SortDirection direction)
+{
+    m_tableSortIntent.reset();
+    // A SourceCollection that cannot be weakly referenced only turns the restore off; it never fails the sort.
+    try
+    {
+        if (auto const source = m_collectionViewShaping.get().SourceCollection())
+        {
+            m_tableSortIntent = TableSortIntent{ winrt::make_weak(column), direction, winrt::make_weak(source) };
+        }
+    }
+    catch (...)
+    {
+        m_tableSortIntent.reset();
+    }
+}
+
+void TableView::ForgetReplacedTableComparerSort()
+{
+    // Another CustomSort written to the view (a CollectionViewSource copying its own) raises no SortDescriptions change
+    // when the view had none, only the rows' Reset: then the comparer column's sort is not the table's.
+    if (!m_collectionViewCustomSort || !m_collectionViewShaping || m_updatingCollectionViewSort)
+    {
+        return;
+    }
+    try
+    {
+        if (m_collectionViewShaping.get().CustomSort() == m_collectionViewCustomSort)
+        {
+            return;
+        }
+    }
+    catch (...)
+    {
+        // Unknown, so the comparer column's sort is kept, as IsInstalledSortKeyFor keeps it.
+        TVDiag::LogRetailF(L"[TableView] Reading the view's CustomSort failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
+        return;
+    }
+
+    m_collectionViewCustomSort = nullptr;
+    m_collectionViewSortByTable = false;
+    m_tableSortIntent.reset();
+    QueueReconcileSortStateWithSource();
+}
+
+std::optional<TableView::TableSortIntent> TableView::TakeTableSortIntent()
+{
+    auto intent = std::exchange(m_tableSortIntent, std::nullopt);
+    if (!intent)
+    {
+        return intent;
+    }
+    if (intent->Dormant)
+    {
+        // A column the app lit over the view that could not be sorted is the app's sort.
+        return m_sortDisplaySetByApp ? std::nullopt : intent;
+    }
+
+    // The view must still sort with what this table wrote: the app may have replaced its CustomSort, which raises no
+    // notification, or lit a column itself.
+    auto const column = intent->Column.get();
+    if (!column || column.SortDirection() != intent->Direction || !IsInstalledSortKeyFor(column))
+    {
+        return std::nullopt;
+    }
+    return intent;
+}
+
+void TableView::RestoreTableSortIntent(const TableSortIntent& intent)
+{
+    auto const column = intent.Column.get();
+    auto const shaping = m_collectionViewShaping.get();
+    const auto adoption = m_itemsSourceAdoption;
+    try
+    {
+        // Only onto a view of the same data that has no sort of its own: a CollectionViewSource's sort rule wins.
+        uint32_t index = 0;
+        auto const columns = Columns();
+        auto const source = intent.SourceCollection.get();
+        if (!column || !shaping || !columns || !columns.IndexOf(column, index) || !CanSortColumn(column) || !source ||
+            !shaping.CanSort() || shaping.SortDescriptions().Size() > 0 || shaping.CustomSort() ||
+            !TableViewDetails::IsSameObject(source, shaping.SourceCollection()))
+        {
+            return;
+        }
+        if (!SyncCollectionViewSort(column, intent.Direction, false, true /* restoring */))
+        {
+            m_sortAbortedByComparerFault.reset();
+            return;
+        }
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] Re-applying the header sort to the new view failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
+        return;
+    }
+
+    if (adoption == m_itemsSourceAdoption)
+    {
+        // Lights the arrow directly: the reconcile raises Sorted, and does not light a CustomSort column.
+        ApplySingleColumnSortState(column, intent.Direction);
+    }
+}
+
 // Lights the column whose sort path is the view's primary SortDescription, for a sort the app (or
 // another consumer of the view) applied. Raises Sorted when the lit column or direction changes.
 void TableView::ReconcileSortStateWithSource()
@@ -1198,7 +1313,7 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
         }
         if (adoption != m_itemsSourceAdoption)
         {
-            // The arrow, selection and Sorted now belong to the replacement source.
+            // The arrow, selection and Sorted belong to the replacement source.
             completed = true;
             return false;
         }
