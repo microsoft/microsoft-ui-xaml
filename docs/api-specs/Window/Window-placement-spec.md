@@ -62,6 +62,11 @@ These principles explain the API shape:
 - **Preserve existing behavior when apps do not opt in.** When your app does not set
   `PlacementId`, WinUI does not save or restore the window's placement, and existing WinUI and
   AppWindow APIs keep their behavior.
+- **WinUI Window and AppWindow work together.** AppWindow wraps the HWND, and WinUI's `Window`
+  builds on AppWindow. When the AppWindow is using a `FullScreenPresenter` or
+  `CompactOverlayPresenter`, only AppWindow knows the placement that the window returns to when
+  it switches back to `OverlappedPresenter`. `AppWindow.GetCurrentPlacement` lets WinUI, and
+  other frameworks, read that placement.
 
 ## 2. Conceptual pages
 <!--
@@ -322,10 +327,15 @@ The window can be hidden, including before you first show it or after you hide i
 - If the window has never used `OverlappedPresenter`, `GetCurrentPlacement` returns the
   window's placement from before AppWindow first applied the FullScreen or CompactOverlay
   presenter.
+- If the AppWindow is using a `FullScreenPresenter` or `CompactOverlayPresenter`, AppWindow
+  fits the returned windowed placement to the display the window is on. If the windowed
+  placement was on a different display, AppWindow moves it to the window's display, and can
+  resize it to fit.
 
 **Errors**
 
-If AppWindow cannot obtain usable placement data, this method throws an exception.
+If AppWindow cannot obtain usable placement data, for example because the window has been
+destroyed, this method throws an exception.
 
 ### 4.2. AppWindowPlacementDetails
 
@@ -344,7 +354,7 @@ runtimeclass AppWindowPlacementDetails
 
 | Property | Meaning |
 | --- | --- |
-| `NormalRect` | The window's position and size, including the title bar and borders, for when it is not maximized, minimized, or snapped. Under FullScreen or CompactOverlay, these are the underlying windowed bounds. |
+| `NormalRect` | The window's position and size, including the title bar and borders, for when it is not maximized, minimized, or snapped. Under FullScreen or CompactOverlay, these are the underlying windowed bounds, fitted to the display the window is on. |
 | `WorkArea` | The display's usable bounds, excluding reserved areas such as the taskbar. |
 | `Dpi` | The display's dots per inch (DPI). At least 96. |
 | `State` | Whether the window is normal, maximized, minimized, or snapped. When the window is minimized, also the state it restores to. See [AppWindowPlacementState](#43-appwindowplacementstate). |
@@ -355,9 +365,9 @@ runtimeclass AppWindowPlacementDetails
 - You can read the object on any thread.
 - Rectangles use physical pixels in screen coordinates that span all displays.
   Negative screen coordinates are valid.
-- `WorkArea` and `Dpi` describe the display of the placement in `NormalRect`. Under
-  FullScreen or CompactOverlay, that is the display of the underlying windowed placement,
-  which might not be the display that the window covers now.
+- `WorkArea` and `Dpi` describe the display that `NormalRect` is on. If the AppWindow is
+  using a `FullScreenPresenter` or `CompactOverlayPresenter`, that's the display the window
+  is on.
 
 ### 4.3. AppWindowPlacementState
 
@@ -424,8 +434,9 @@ saves them only if it restored the window's placement, or if the window used
 `OverlappedPresenter` at any point after your app first called `Window.Activate()`.
 Otherwise, WinUI keeps the previous saved placement.
 
-WinUI does not guarantee that a save succeeds. If a save fails, WinUI keeps the previous
-saved placement.
+WinUI does not guarantee that a save succeeds. If WinUI can't read the window's placement
+(for example, if `AppWindow.GetCurrentPlacement` throws) or can't write it, WinUI keeps the
+previous saved placement.
 
 <a id="storage"></a>
 
