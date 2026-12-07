@@ -1493,7 +1493,14 @@ this.Write(@" args)
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                switch(phase)
+");
+
+                 if (NeedsUnionUnwrapping(bindUniverse)) 
+                 { 
+this.Write("                item = UnwrapUnion(item);\r\n");
+
+                 } 
+this.Write(@"                switch(phase)
                 {
                     case 0:
                         nextPhase = ");
@@ -1768,6 +1775,24 @@ this.Write("                    default:\r\n                    {\r\n           
         "      }\r\n                }\r\n            }\r\n");
 
          }
+         if (NeedsUnionUnwrapping(bindUniverse)) 
+         { 
+this.Write("\r\n            // Unwraps C# union values (which are boxed IUnion instances) when the " +
+        "item isn\'t already of the\r\n            // template\'s data type, so that eg. a unio" +
+        "n of Dog and Cat can bind to a template for either type.\r\n            private st" +
+        "atic global::System.Object UnwrapUnion(global::System.Object value)\r\n           " +
+        " {\r\n                if (!(value is ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.DataRootType));
+
+this.Write(") && value is ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IUnion)));
+
+this.Write(" union)\r\n                {\r\n                    return union.Value;\r\n    " +
+        "            }\r\n                return value;\r\n            }\r\n");
+
+         } 
 this.Write("\r\n            public bool SetDataRoot(global::System.Object newDataRoot)\r\n       " +
         "     {\r\n");
 
@@ -1776,6 +1801,11 @@ this.Write("\r\n            public bool SetDataRoot(global::System.Object newDat
 this.Write("                this.bindingsTracking.ReleaseAllListeners();\r\n");
 
              }
+             if (NeedsUnionUnwrapping(bindUniverse)) 
+             { 
+this.Write("                newDataRoot = UnwrapUnion(newDataRoot);\r\n");
+
+             } 
 this.Write("                if (newDataRoot != null)\r\n                {\r\n                    " +
         "this.dataRoot = ");
 

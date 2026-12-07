@@ -812,6 +812,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
+<#+                 if (NeedsUnionUnwrapping(bindUniverse)) #>
+<#+                 { #>
+                item = UnwrapUnion(item);
+<#+                 } #>
                 switch(phase)
                 {
                     case 0:
@@ -991,6 +995,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
             }
 <#+         }#>
+<#+         if (NeedsUnionUnwrapping(bindUniverse)) #>
+<#+         { #>
+
+            // Unwraps C# union values (which are boxed IUnion instances) when the item isn't already of the
+            // template's data type, so that eg. a union of Dog and Cat can bind to a template for either type.
+            private static global::System.Object UnwrapUnion(global::System.Object value)
+            {
+                if (!(value is <#=bindUniverse.DataRootType#>) && value is <#=Globalize(KnownTypes.IUnion)#> union)
+                {
+                    return union.Value;
+                }
+                return value;
+            }
+<#+         } #>
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
@@ -998,6 +1016,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
 <#+             }#>
+<#+             if (NeedsUnionUnwrapping(bindUniverse)) #>
+<#+             { #>
+                newDataRoot = UnwrapUnion(newDataRoot);
+<#+             } #>
                 if (newDataRoot != null)
                 {
                     this.dataRoot = <#=ObjectCast(bindUniverse.DataRootType, "newDataRoot")#>;

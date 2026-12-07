@@ -1,0 +1,262 @@
+﻿// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Xaml;
+
+namespace Microsoft.UI.Xaml.Markup.Compiler
+{
+    using Lmr;
+    using Utilities;
+
+    /// <summary>
+    /// Tracks the support for C# union types (that is, types implementing <c>System.Runtime.CompilerServices.IUnion</c>)
+    /// of a project. Unions reach WinUI as a boxed wrapper around the actual case value, so templates that bind to
+    /// one of the case types need to unwrap it first. This type decides whether the generated code needs to do that.
+    /// </summary>
+    internal sealed class UnionTypeSupport
+    {
+        private readonly Lazy<IReadOnlyCollection<Type>> caseTypes;
+
+        /// <param name="isSupported">Whether the project can use <c>IUnion</c> from the generated code.</param>
+        /// <param name="caseTypesResolver">
+        /// Produces the case types of all the unions the project can see, or returns <see langword="null"/> if
+        /// they can't be determined. It is only invoked if some template needs to know. If the resolver itself is
+        /// <see langword="null"/>, the case types are unknown.
+        /// </param>
+        public UnionTypeSupport(bool isSupported, Func<IReadOnlyCollection<Type>> caseTypesResolver)
+        {
+            this.IsSupported = isSupported;
+            this.caseTypes = new Lazy<IReadOnlyCollection<Type>>(caseTypesResolver ?? (() => null));
+        }
+
+        /// <summary>Gets the instance to use for projects that don't support union types.</summary>
+        public static UnionTypeSupport Unsupported { get; } = new UnionTypeSupport(false, null);
+
+        /// <summary>Gets whether the project can use <c>IUnion</c> from the generated code.</summary>
+        public bool IsSupported { get; }
+
+        /// <summary>
+        /// Creates the union support for a project. A new instance is needed for every compilation, as it keeps
+        /// track of types that are only valid for as long as the type universe they come from.
+        /// </summary>
+        /// <param name="loadedAssemblies">The assemblies to look for <c>IUnion</c> in.</param>
+        /// <param name="localAssembly">The assembly being compiled, whose types are accessible to the generated code.</param>
+        /// <param name="getSystemRuntimeAssembly">Loads <c>System.Runtime</c>, which isn't loaded eagerly (and where <c>IUnion</c> is defined).</param>
+        /// <param name="assembliesToScan">The assemblies that can define unions the project might be handed.</param>
+        /// <param name="isLibrary">Whether the project is a library, which can be consumed by projects defining more unions.</param>
+        public static UnionTypeSupport Create(
+            IEnumerable<Assembly> loadedAssemblies,
+            Assembly localAssembly,
+            Func<Assembly> getSystemRuntimeAssembly,
+            IEnumerable<Assembly> assembliesToScan,
+            bool isLibrary)
+        {
+            if (!IsUnionInterfaceAvailable(loadedAssemblies, localAssembly, getSystemRuntimeAssembly))
+            {
+                return Unsupported;
+            }
+
+            // The unions that consumers of a library might define can't be seen from here.
+            return new UnionTypeSupport(true, isLibrary ? null : new Func<IReadOnlyCollection<Type>>(() => GetCaseTypes(assembliesToScan)));
+        }
+
+        /// <summary>
+        /// Whether a template with the given x:DataType could be handed a union wrapping an instance of it. The source of
+        /// a template's items can't be tracked statically (templates are looked up by key, shared across pages, picked
+        /// by selectors, and their source can be replaced from code), so this can only be narrowed down using the unions
+        /// visible to the project. Templates that can't possibly be handed one then don't pay for the unwrapping.
+        /// </summary>
+        public bool CanBeUnionCase(XamlType dataType)
+        {
+            if (!IsSupported)
+            {
+                return false;
+            }
+
+            Type type = dataType.UnderlyingType;
+
+            // Any value is already an object, so there is never anything to unwrap.
+            if (type == null || type.FullName == "System.Object")
+            {
+                return false;
+            }
+
+            IReadOnlyCollection<Type> unionCaseTypes = caseTypes.Value;
+
+            // If the case types are unknown, assume the worst.
+            if (unionCaseTypes == null)
+            {
+                return true;
+            }
+
+            foreach (Type caseType in unionCaseTypes)
+            {
+                if (!AreProvablyDisjoint(caseType, type))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Generated code can only reference IUnion if it is accessible, so ignore internal polyfills defined in
+        // unrelated references. IUnion lives in System.Runtime, which might not have been loaded yet, as it can
+        // be a system extra reference (which are only loaded on demand).
+        private static bool IsUnionInterfaceAvailable(
+            IEnumerable<Assembly> loadedAssemblies,
+            Assembly localAssembly,
+            Func<Assembly> getSystemRuntimeAssembly)
+        {
+            bool IsAccessibleUnionInterface(Assembly assembly)
+            {
+                Type type = assembly.GetTypeLmr(KnownTypes.IUnion);
+
+                return type != null && type.IsInterface && (type.IsPublic || assembly == localAssembly);
+            }
+
+            foreach (Assembly assembly in loadedAssemblies)
+            {
+                if (IsAccessibleUnionInterface(assembly))
+                {
+                    return true;
+                }
+            }
+
+            Assembly systemRuntime = getSystemRuntimeAssembly();
+
+            return systemRuntime != null && IsAccessibleUnionInterface(systemRuntime);
+        }
+
+        // Gets the case types of all union types (ie. types implementing IUnion) defined by the given assemblies.
+        // Returns null if they can't be determined.
+        private static IReadOnlyCollection<Type> GetCaseTypes(IEnumerable<Assembly> assemblies)
+        {
+            var caseTypes = new HashSet<Type>();
+
+            try
+            {
+                foreach (Assembly assembly in assemblies)
+                {
+                    // Resolving the interfaces of a type is expensive, so skip assemblies that can't define unions
+                    if (!CanDefineUnions(assembly))
+                    {
+                        continue;
+                    }
+
+                    foreach (Type type in assembly.GetTypesLmr())
+                    {
+                        // Unions are classes or structs, so rule out everything else with cheap checks before
+                        // looking at the interfaces of each type, which can need to resolve type references.
+                        if (type.IsInterface || (type.IsAbstract && type.IsSealed) || type.IsEnum || type.GetInterfaceLmr(KnownTypes.IUnion) == null)
+                        {
+                            continue;
+                        }
+
+                        // The case types of a union are the parameter types of its single parameter constructors.
+                        foreach (ConstructorInfo constructor in type.GetConstructorsLmr())
+                        {
+                            ParameterInfo[] parameters = constructor.GetParameters();
+
+                            if (parameters.Length == 1)
+                            {
+                                caseTypes.Add(parameters[0].ParameterType);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Metadata that can't be read means we can't rule out any union, which is always safe.
+                return null;
+            }
+
+            return caseTypes;
+        }
+
+        // Whether an assembly could define union types. Projects reference hundreds of assemblies, nearly all of
+        // them from the BCL or WinRT projections, which never define any. Anything not recognized is scanned.
+        private static bool CanDefineUnions(Assembly assembly)
+        {
+            AssemblyName name = assembly.GetName();
+
+            // Metadata for WinRT types (.winmd files) can't define C# unions
+            if (name.ContentType == AssemblyContentType.WindowsRuntime)
+            {
+                return false;
+            }
+
+            // C#/WinRT projections for the Windows SDK and WinUI (including the ones in the Windows App SDK)
+            if (name.Name.EndsWith(".Projection", StringComparison.Ordinal) ||
+                name.Name.EndsWith(".Interop", StringComparison.Ordinal) ||
+                name.Name == "Microsoft.WinUI" ||
+                name.Name == "Microsoft.Windows.SDK.NET" ||
+                name.Name == "WinRT.Runtime")
+            {
+                return false;
+            }
+
+            // Assemblies from the BCL, which are signed with one of the well-known .NET keys
+            if (name.Name == "mscorlib" ||
+                name.Name == "netstandard" ||
+                name.Name == "WindowsBase" ||
+                name.Name.StartsWith("System.", StringComparison.Ordinal) ||
+                name.Name.StartsWith("Microsoft.CSharp", StringComparison.Ordinal) ||
+                name.Name.StartsWith("Microsoft.VisualBasic", StringComparison.Ordinal))
+            {
+                byte[] publicKeyToken = name.GetPublicKeyToken();
+
+                // An assembly without a key token can't be one of the BCL ones, so it is scanned
+                if (publicKeyToken != null &&
+                    (publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.MSCorLib) ||
+                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemRuntime) ||
+                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemMemory) ||
+                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemPrivateCoreLib)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Whether no object can be an instance of both given types. This is deliberately conservative: a union
+        // case type can be a base of the data type (union(IAnimal, int) with Dog), or the other way around
+        // (union(Dog, Cat) with IAnimal), and unrelated interfaces or unsealed classes can still meet in a
+        // subclass, so only pairs that can't ever overlap are ruled out.
+        private static bool AreProvablyDisjoint(Type first, Type second)
+        {
+            // Generic case types (eg. OneOrMore<T>) can't be matched statically, and variance isn't modeled here.
+            if (first.ContainsGenericParameters || second.ContainsGenericParameters || first.IsGenericType || second.IsGenericType)
+            {
+                return false;
+            }
+
+            if (first.IsAssignableFrom(second) || second.IsAssignableFrom(first))
+            {
+                return false;
+            }
+
+            if (first.IsInterface && second.IsInterface)
+            {
+                return false;
+            }
+
+            // An interface the other type doesn't implement can only be shared by subclasses of the other type.
+            if (first.IsInterface || second.IsInterface)
+            {
+                Type other = first.IsInterface ? second : first;
+
+                return other.IsSealed || other.IsValueType;
+            }
+
+            // Two unrelated classes or structs can't share instances, as neither derives from the other.
+            return true;
+        }
+    }
+}

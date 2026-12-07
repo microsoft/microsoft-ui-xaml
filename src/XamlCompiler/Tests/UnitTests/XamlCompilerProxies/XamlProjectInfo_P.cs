@@ -23,6 +23,8 @@ namespace Win8Xaml.CompilerProxies
         static PropertyInfo _targetPlatformMinVersion;
         static PropertyInfo _codeGenFlagsProperty;
         static PropertyInfo _usingCSWinRTProperty;
+        static PropertyInfo _unionTypesProperty;
+        static ProxyHelper _unionTypeSupportType;
 
         object _instance;
 
@@ -39,6 +41,8 @@ namespace Win8Xaml.CompilerProxies
             _targetPlatformMinVersion = _xamlProjectInfoType.GetProperty("TargetPlatformMinVersion");
             _codeGenFlagsProperty = _xamlProjectInfoType.GetProperty("CodeGenFlags");
             _usingCSWinRTProperty = _xamlProjectInfoType.GetProperty("UsingCSWinRT");
+            _unionTypesProperty = _xamlProjectInfoType.GetProperty("UnionTypes");
+            _unionTypeSupportType = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.UnionTypeSupport");
         }
 
         public XamlProjectInfo()
@@ -108,6 +112,14 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_usingCSWinRTProperty.GetValue(_instance, null); }
             set { _usingCSWinRTProperty.SetValue(_instance, value); }
+        }
+
+        // Enables unwrapping of union items for templates related to the given union case types, which are unknown if null.
+        public void SetUnionTypeSupport(bool isSupported, Type[] caseTypes)
+        {
+            Func<IReadOnlyCollection<Type>> resolver = caseTypes == null ? null : new Func<IReadOnlyCollection<Type>>(() => caseTypes);
+
+            _unionTypesProperty.SetValue(_instance, _unionTypeSupportType.CreateInstance(new object[] { isSupported, resolver }));
         }
 
         public Dictionary<String, String> ClassToHeaderFileMap

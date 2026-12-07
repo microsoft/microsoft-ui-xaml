@@ -415,6 +415,106 @@ namespace UnitTests
             Assert.IsFalse(pairs[0].Contents.Contains("target == null ? null :"));
         }
 
+        private string GenerateUnionBindings(bool supportsUnionTypes, string xaml, Type[] unionCaseTypes = null)
+        {
+            string page = $@"
+<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'
+    x:Class='LibManagedDll.BindPathParserClass'>
+    {xaml}
+</Page>";
+
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "CSharpUnionItems");
+            context.ProjectInfo.UsingCSWinRT = true;
+            context.ProjectInfo.SetUnionTypeSupport(supportsUnionTypes, unionCaseTypes);
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { page }, schema, CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(1, pairs.Count);
+            return pairs[0].Contents;
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpDataTemplateUnwrapsUnionItems()
+        {
+            string code = GenerateUnionBindings(true, @"
+    <ContentControl>
+        <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType='dll:BindPathParserClass'>
+                <TextBlock Text='{x:Bind StringProperty}'/>
+            </DataTemplate>
+        </ContentControl.ContentTemplate>
+    </ContentControl>");
+
+            // The helper checks the declared data type first, so values that already match are never unwrapped.
+            StringAssert.Contains(code,
+                "!(value is global::LibManagedDll.BindPathParserClass) && " +
+                "value is global::System.Runtime.CompilerServices.IUnion union)");
+
+            // Both entry points that cast the item to the data type must unwrap it first.
+            StringAssert.Contains(code, "newDataRoot = UnwrapUnion(newDataRoot);");
+            StringAssert.Contains(code, "item = UnwrapUnion(item);");
+            Assert.AreEqual(1, CountOccurrences(code, "private static global::System.Object UnwrapUnion("));
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingRequiresIUnion()
+        {
+            string code = GenerateUnionBindings(false, @"
+    <ContentControl>
+        <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType='dll:BindPathParserClass'>
+                <TextBlock Text='{x:Bind StringProperty}'/>
+            </DataTemplate>
+        </ContentControl.ContentTemplate>
+    </ContentControl>");
+
+            Assert.IsFalse(code.Contains("UnwrapUnion"), code);
+            Assert.IsFalse(code.Contains("IUnion"), code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingSkipsTemplatesWithoutMatchingUnions()
+        {
+            // No union has a case type related to the data type, so no template can be handed a union.
+            string code = GenerateUnionBindings(true, @"
+    <ContentControl>
+        <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType='dll:BindPathParserClass'>
+                <TextBlock Text='{x:Bind StringProperty}'/>
+            </DataTemplate>
+        </ContentControl.ContentTemplate>
+    </ContentControl>", new Type[0]);
+
+            Assert.IsFalse(code.Contains("UnwrapUnion"), code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingIsEmittedWhenUnionsAreUnknown()
+        {
+            // If the unions the project could be handed aren't known (eg. for libraries), none can be ruled out.
+            string code = GenerateUnionBindings(true, @"
+    <ContentControl>
+        <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType='dll:BindPathParserClass'>
+                <TextBlock Text='{x:Bind StringProperty}'/>
+            </DataTemplate>
+        </ContentControl.ContentTemplate>
+    </ContentControl>");
+
+            StringAssert.Contains(code, "newDataRoot = UnwrapUnion(newDataRoot);");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingSkipsPageRoots()
+        {
+            string code = GenerateUnionBindings(true, "<TextBlock Text='{x:Bind StringProperty}'/>");
+
+            Assert.IsFalse(code.Contains("UnwrapUnion"), code);
+        }
+
         private void AssertCppWinRTNamedStrings(string content, string projectName)
         {
             // Check field declarations in pass 1 and connection callbacks in pass 2.
