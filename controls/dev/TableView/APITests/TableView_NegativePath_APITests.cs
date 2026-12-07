@@ -60,16 +60,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var originalResources = Application.Current.Resources;
                 var resources = new ResourceDictionary();
                 resources.MergedDictionaries.Add(new XamlControlsResources());
-                resources["TabularSurfaceRowBackgroundBrush"] = new SolidColorBrush(Microsoft.UI.Colors.White);
-                resources["TabularSurfaceRowForegroundBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Black);
-                resources["TabularSurfaceGridLineBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Gray);
-                resources["TabularSurfaceOuterBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Gray);
+                resources["TableViewRowBackgroundBrush"] = new SolidColorBrush(Microsoft.UI.Colors.White);
+                resources["TableViewRowForegroundBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Black);
+                resources["TableViewGridLineBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Gray);
+                resources["TableViewOuterBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Gray);
 
                 try
                 {
                     Application.Current.Resources = resources;
                     var tableView = new TableView { Width = 400, Height = 200 };
-                    tableView.Columns.Add(new TableViewTextColumn { Header = "Name" });
+                    tableView.Columns.Add(new TableViewTemplateColumn { Header = "Name" });
                     host.Children.Add(tableView);
                     Verify.IsNotNull(tableView.Template, "The regression must exercise the stock deferred template.");
 
@@ -85,7 +85,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Verify.IsNotNull(error, "The missing header brush must fail during stock template realization.");
                     Verify.AreEqual(unchecked((int)0x802B000A), error.HResult, "Stock template resource misses retain the parse HRESULT.");
-                    Verify.IsTrue(error.Message.Contains("TabularSurfaceHeaderBackgroundBrush"), "The missing header brush confirms the stock deferred-template path was exercised.");
+                    Verify.IsTrue(error.Message.Contains("TableViewHeaderBackgroundBrush"), "The missing header brush confirms the stock deferred-template path was exercised.");
                     Verify.IsTrue(error.Message.Contains("Cannot find a Resource with the Name/Key "), "The exception retains the generic resource-error prefix.");
                     Verify.IsTrue(error.Message.Contains("[Line: "), "The parse diagnostic retains its location.");
                     Verify.IsFalse(error.Message.Contains("TabularControlsResources"), "Setup guidance is separate debug output, not part of the exception.");
@@ -119,8 +119,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tableView = CreateTableViewShell(MakeManyItems(4), 500, 260);
 
-                first = MakeTextColumn("Name");
-                second = MakeTextColumn("Role");
+                first = MakeTextTemplateColumn("Name");
+                second = MakeTextTemplateColumn("Role");
 
                 tableView.Columns.Add(first);
 
@@ -299,9 +299,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerticalAlignment = VerticalAlignment.Stretch,
                 };
 
-                pixelColumn = MakeTextColumn("Pixel", "Name", new GridLength(120.0, GridUnitType.Pixel));
-                autoColumn = MakeTextColumn("Auto", "Role", GridLength.Auto);
-                starColumn = MakeTextColumn("Star", "Name", new GridLength(1.0, GridUnitType.Star));
+                pixelColumn = MakeTextTemplateColumn("Pixel", "Name", new GridLength(120.0, GridUnitType.Pixel));
+                autoColumn = MakeTextTemplateColumn("Auto", "Role", GridLength.Auto);
+                starColumn = MakeTextTemplateColumn("Star", "Name", new GridLength(1.0, GridUnitType.Star));
 
                 tableView.Columns.Add(pixelColumn);
                 tableView.Columns.Add(autoColumn);
@@ -439,7 +439,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 items = new ObservableCollection<Person>(MakeManyItems(8));
                 tableView = CreateSelectionTable(items);
 
-                tableView.Columns.Add(MakeTextColumn("Role"));
+                tableView.Columns.Add(MakeTextTemplateColumn("Role"));
 
                 tableView.SelectionChanged += (s, e) =>
                 {

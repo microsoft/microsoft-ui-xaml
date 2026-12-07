@@ -2,12 +2,17 @@
 # Licensed under the MIT License.
 parameters:
   MUXFinalRelease: false
+  # Variable group supplying WinUILKGDependenciesFeedUri for the authenticated
+  # WinUI.Dependencies feed (which proxies nuget.org upstream).
+  internalFeedVariableGroup: 'WinUI-InternalFeed'
 
 stages:
 - stage: RunStaticTests
   displayName: Run Static Tests Stage
   dependsOn: Build
   condition: not(failed())
+  variables:
+  - group: ${{ parameters.internalFeedVariableGroup }}
   jobs:
   - template: WinUI-RunStaticTests-Job.yml
     parameters:

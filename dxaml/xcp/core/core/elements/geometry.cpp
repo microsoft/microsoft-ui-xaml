@@ -2509,6 +2509,10 @@ CGeometry::GetPrintGeometry(
                 &pTransformedGeometry
                 ));
         }
+        else
+        {
+            SetInterface(pTransformedGeometry, pGeometry);
+        }
     }
     else
     {

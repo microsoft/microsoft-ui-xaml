@@ -76,8 +76,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     {
                         return;
                     }
-                    activated++;
-                    VerifyInspectable(instance, type.FullName, Catalog.GetDefaultInterface(type), result, type.FullName, verifyIidsQueryable: false);
+                    try
+                    {
+                        activated++;
+                        VerifyInspectable(instance, type.FullName, Catalog.GetDefaultInterface(type), result, type.FullName, verifyIidsQueryable: false);
+                    }
+                    finally
+                    {
+                        (instance as IDisposable)?.Dispose();
+                    }
                 });
             }
 
@@ -238,6 +245,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     finally
                     {
                         InspectableAbiHelper.Release(inspectable);
+                        (instance as IDisposable)?.Dispose();
                         GC.KeepAlive(instance);
                     }
                 });
@@ -455,8 +463,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                                 continue;
                             }
                             writes++;
-                            object afterSet = property.GetValue(target.Instance);
-                            result.Check(AreSameValue(afterSet, value), $"{key}: setting the current value {Describe(value)} changed it to {Describe(afterSet)}");
+                            if (TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterSet))
+                            {
+                                result.Check(AreSameValue(afterSet, value), $"{key}: setting the current value {Describe(value)} changed it to {Describe(afterSet)}");
+                            }
 
                             ApiSurfaceAllowList.KnownPropertyStoreSplits.TryGetValue(key, out KnownPropertyStoreSplit sampleSplit);
                             object sample = dp != null ? DistinctSample(property.PropertyType, value, includeNumericAndString: false) : null;
@@ -468,30 +478,34 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                             if (sample != null && result.Invoke(key, SweepOperation.SetSample, () => property.SetValue(target.Instance, sample)))
                             {
                                 samples++;
-                                object afterSample = property.GetValue(target.Instance);
-                                object storedSample = ((DependencyObject)target.Instance).GetValue(dp);
-                                if (ApiSurfaceAllowList.KnownSampleOutcomes.TryGetValue(key, out KnownSampleOutcome outcome))
+                                bool readSample = TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterSample);
+                                bool readStoredSample = TryReadAfterWrite(result, key, SweepOperation.GetValueAfterWrite, () => ((DependencyObject)target.Instance).GetValue(dp), out object storedSample);
+                                // A failed read-back is already recorded; skip the value checks but still restore below.
+                                if (readSample && readStoredSample)
                                 {
-                                    // Asserts both the getter and GetValue against the recorded outcome.
-                                    VerifyKnownSampleOutcome(key, property.PropertyType, outcome, sample, afterSample, storedSample, result);
+                                    if (ApiSurfaceAllowList.KnownSampleOutcomes.TryGetValue(key, out KnownSampleOutcome outcome))
+                                    {
+                                        // Asserts both the getter and GetValue against the recorded outcome.
+                                        VerifyKnownSampleOutcome(key, property.PropertyType, outcome, sample, afterSample, storedSample, result);
+                                    }
+                                    else if (sampleSplit != null)
+                                    {
+                                        result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
+                                        // The setter writes only the private field, so the DependencyProperty store keeps its prior value.
+                                        result.Check(AreSameValue(storedSample, storedBefore),
+                                            AreSameValue(storedSample, sample)
+                                                ? $"{key} [{sampleSplit.ConcernId}]: known defect no longer reproduces (the setter now updates GetValue) - remove the KnownPropertyStoreSplits entry"
+                                                : $"{key} [{sampleSplit.ConcernId}]: known defect expected GetValue to keep {Describe(storedBefore)} after setting {Describe(sample)}, read {Describe(storedSample)}");
+                                    }
+                                    else
+                                    {
+                                        result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
+                                        result.Check(AreSameValue(storedSample, sample), $"{key}: set {Describe(sample)} but GetValue read {Describe(storedSample)}");
+                                    }
                                 }
-                                else if (sampleSplit != null)
+                                if (result.Invoke(key, SweepOperation.Restore, () => property.SetValue(target.Instance, value))
+                                    && TryReadAfterWrite(result, key, SweepOperation.GetAfterWrite, () => property.GetValue(target.Instance), out object afterRestore))
                                 {
-                                    result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
-                                    // The setter writes only the private field, so the DependencyProperty store keeps its prior value.
-                                    result.Check(AreSameValue(storedSample, storedBefore),
-                                        AreSameValue(storedSample, sample)
-                                            ? $"{key} [{sampleSplit.ConcernId}]: known defect no longer reproduces (the setter now updates GetValue) - remove the KnownPropertyStoreSplits entry"
-                                            : $"{key} [{sampleSplit.ConcernId}]: known defect expected GetValue to keep {Describe(storedBefore)} after setting {Describe(sample)}, read {Describe(storedSample)}");
-                                }
-                                else
-                                {
-                                    result.Check(AreSameValue(afterSample, sample), $"{key}: set {Describe(sample)} but read {Describe(afterSample)}");
-                                    result.Check(AreSameValue(storedSample, sample), $"{key}: set {Describe(sample)} but GetValue read {Describe(storedSample)}");
-                                }
-                                if (result.Invoke(key, SweepOperation.Restore, () => property.SetValue(target.Instance, value)))
-                                {
-                                    object afterRestore = property.GetValue(target.Instance);
                                     result.Check(AreSameValue(afterRestore, value), $"{key}: restoring {Describe(value)} read {Describe(afterRestore)}");
                                 }
                             }
@@ -608,49 +622,46 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             var result = new SweepResult(SweepCategory.EnumTextConversion);
             int attributeValues = 0, objectElementValues = 0, enumTypes = 0;
 
-            using (var pool = new InstancePool(result))
+            // Static DependencyProperty identifiers are thread-affine, so discover hosts on the UI thread.
+            IEnumerable<EnumHost> hosts = null;
+            UIExecutor.Execute(() => hosts = GetEnumHosts(result));
+            foreach (EnumHost host in hosts)
             {
-                // Static DependencyProperty identifiers are thread-affine, so discover hosts on the UI thread.
-                IEnumerable<EnumHost> hosts = null;
-                UIExecutor.Execute(() => hosts = GetEnumHosts(pool));
-                foreach (EnumHost host in hosts)
+                enumTypes++;
+                UIExecutor.Execute(() =>
                 {
-                    enumTypes++;
-                    UIExecutor.Execute(() =>
+                    Type enumType = host.Property.PropertyType;
+                    foreach (string name in Enum.GetNames(enumType))
                     {
-                        Type enumType = host.Property.PropertyType;
-                        foreach (string name in Enum.GetNames(enumType))
+                        attributeValues++;
+                        VerifyEnumAttribute(host, name, Enum.Parse(enumType, name), result);
+                    }
+
+                    if (enumType.IsDefined(typeof(FlagsAttribute), false))
+                    {
+                        ulong[] singleBits = Enum.GetValues(enumType).Cast<object>().Select(v => Convert.ToUInt64(v))
+                            .Where(v => v != 0 && (v & (v - 1)) == 0).Distinct().Take(2).ToArray();
+                        if (singleBits.Length == 2)
                         {
-                            attributeValues++;
-                            VerifyEnumAttribute(host, name, Enum.Parse(enumType, name), result);
+                            string text = $"{Enum.ToObject(enumType, singleBits[0])},{Enum.ToObject(enumType, singleBits[1])}";
+                            VerifyEnumAttribute(host, text, Enum.ToObject(enumType, singleBits[0] | singleBits[1]), result);
                         }
+                    }
 
-                        if (enumType.IsDefined(typeof(FlagsAttribute), false))
-                        {
-                            ulong[] singleBits = Enum.GetValues(enumType).Cast<object>().Select(v => Convert.ToUInt64(v))
-                                .Where(v => v != 0 && (v & (v - 1)) == 0).Distinct().Take(2).ToArray();
-                            if (singleBits.Length == 2)
-                            {
-                                string text = $"{Enum.ToObject(enumType, singleBits[0])},{Enum.ToObject(enumType, singleBits[1])}";
-                                VerifyEnumAttribute(host, text, Enum.ToObject(enumType, singleBits[0] | singleBits[1]), result);
-                            }
-                        }
+                    Exception invalid = CatchException(() => XamlReader.Load(EnumAttributeXaml(host, "NotAGeneratedEnumValue")));
+                    result.Check(invalid != null && invalid.HResult == InspectableAbiHelper.E_XAMLPARSEFAILED,
+                        $"{host.Key}=\"NotAGeneratedEnumValue\": expected E_XAMLPARSEFAILED, got {DescribeException(invalid)}");
 
-                        Exception invalid = CatchException(() => XamlReader.Load(EnumAttributeXaml(host, "NotAGeneratedEnumValue")));
-                        result.Check(invalid != null && invalid.HResult == InspectableAbiHelper.E_XAMLPARSEFAILED,
-                            $"{host.Key}=\"NotAGeneratedEnumValue\": expected E_XAMLPARSEFAILED, got {DescribeException(invalid)}");
+                    if (enumType.Namespace.StartsWith("Microsoft.UI.Xaml", StringComparison.Ordinal))
+                    {
+                        objectElementValues += VerifyEnumObjectElements(enumType, result);
+                    }
+                });
+            }
 
-                        if (enumType.Namespace.StartsWith("Microsoft.UI.Xaml", StringComparison.Ordinal))
-                        {
-                            objectElementValues += VerifyEnumObjectElements(enumType, result);
-                        }
-                    });
-                }
-
-                foreach (string splitKey in ApiSurfaceAllowList.KnownPropertyStoreSplits.Keys.Where(k => !hosts.Any(h => h.Key == k)))
-                {
-                    result.Fail($"{splitKey}: KnownPropertyStoreSplits entry was not exercised (property is no longer an enum host) - update or remove the entry");
-                }
+            foreach (string splitKey in ApiSurfaceAllowList.KnownPropertyStoreSplits.Keys.Where(k => !hosts.Any(h => h.Key == k)))
+            {
+                result.Fail($"{splitKey}: KnownPropertyStoreSplits entry was not exercised (property is no longer an enum host) - update or remove the entry");
             }
 
             Log.Comment($"Enum types={enumTypes}, attribute values={attributeValues}, object-element values={objectElementValues}.");
@@ -985,24 +996,40 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             {
                 return;
             }
-            object afterSet = get();
-            result.Check(AreSameValue(afterSet, original), $"{attached.Key}: setting the current value {Describe(original)} changed it to {Describe(afterSet)}");
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterSet))
+            {
+                result.Check(AreSameValue(afterSet, original), $"{attached.Key}: setting the current value {Describe(original)} changed it to {Describe(afterSet)}");
+            }
 
             object sample = DistinctSample(attached.ValueType, original, includeNumericAndString: true);
             if (sample == null || !result.Invoke(attached.Key, SweepOperation.SetSample, () => attached.Setter.Invoke(null, new object[] { target, sample })))
             {
                 return;
             }
-            object afterSample = get();
-            object storedSample = target.GetValue(attached.Property);
-            result.Check(AreSameValue(afterSample, sample), $"{attached.Key}: Set {Describe(sample)} but Get returned {Describe(afterSample)}");
-            result.Check(AreSameValue(storedSample, sample), $"{attached.Key}: Set {Describe(sample)} but GetValue returned {Describe(storedSample)}");
-
-            if (result.Invoke(attached.Key, SweepOperation.ClearValue, () => target.ClearValue(attached.Property)))
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterSample))
             {
-                object afterClear = get();
+                result.Check(AreSameValue(afterSample, sample), $"{attached.Key}: Set {Describe(sample)} but Get returned {Describe(afterSample)}");
+            }
+            if (TryReadAfterWrite(result, attached.Key, SweepOperation.GetValueAfterWrite, () => target.GetValue(attached.Property), out object storedSample))
+            {
+                result.Check(AreSameValue(storedSample, sample), $"{attached.Key}: Set {Describe(sample)} but GetValue returned {Describe(storedSample)}");
+            }
+
+            if (result.Invoke(attached.Key, SweepOperation.ClearValue, () => target.ClearValue(attached.Property))
+                && TryReadAfterWrite(result, attached.Key, SweepOperation.GetAfterWrite, get, out object afterClear))
+            {
                 result.Check(AreSameValue(afterClear, original), $"{attached.Key}: ClearValue read {Describe(afterClear)}, expected the original {Describe(original)}");
             }
+        }
+
+        // Reads a value after a write through SweepResult.Invoke, so a read that throws is recorded as a failure of this
+        // member instead of aborting the whole sweep. Returns false (and records the failure) when the read throws.
+        private static bool TryReadAfterWrite(SweepResult result, string key, string operation, Func<object> read, out object value)
+        {
+            object readValue = null;
+            bool succeeded = result.Invoke(key, operation, () => readValue = read());
+            value = readValue;
+            return succeeded;
         }
         // Returns a value of 'type' different from 'current', or null when the type has no safe distinct sample.
         private static object DistinctSample(Type type, object current, bool includeNumericAndString)
@@ -1266,27 +1293,39 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         #region Enum and parser helpers
 
-        private static IEnumerable<EnumHost> GetEnumHosts(InstancePool pool)
+        private static IEnumerable<EnumHost> GetEnumHosts(SweepResult result)
         {
+            var visited = new HashSet<Type>();
             var hosts = new Dictionary<Type, EnumHost>();
-            foreach (SweepTarget target in pool.SweepTargets)
+            foreach (Type elementType in Catalog.ActivatableClasses.OrderBy(Catalog.Depth).ThenBy(t => t.FullName, StringComparer.Ordinal))
             {
-                Type elementType = target.Instance.GetType();
-                if (!Catalog.IsXamlElementNameUnique(elementType))
+                if (ApiSurfaceAllowList.InstanceSweepExclusions.TryGetValue(elementType.FullName, out string reason))
                 {
+                    result.Exclude(elementType.FullName, reason);
                     continue;
                 }
-                foreach (PropertyInfo property in Catalog.GetInstanceProperties(target.DeclaringType))
+                for (Type declaringType = elementType; declaringType != null && Catalog.IsProjectedClass(declaringType); declaringType = declaringType.BaseType)
                 {
-                    Type enumType = property.PropertyType;
-                    string key = $"{target.DeclaringType.FullName}.{property.Name}";
-                    if (!enumType.IsEnum || hosts.ContainsKey(enumType) || property.SetMethod == null || !property.SetMethod.IsPublic ||
-                        Catalog.FindDependencyProperty(target.DeclaringType, property.Name) == null ||
-                        ApiSurfaceAllowList.PropertyWriteExclusions.ContainsKey(key) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Get) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Set))
+                    if (!visited.Add(declaringType))
                     {
                         continue;
                     }
-                    hosts.Add(enumType, new EnumHost(elementType, property, key));
+                    if (!Catalog.IsXamlElementNameUnique(elementType))
+                    {
+                        continue;
+                    }
+                    foreach (PropertyInfo property in Catalog.GetInstanceProperties(declaringType))
+                    {
+                        Type enumType = property.PropertyType;
+                        string key = $"{declaringType.FullName}.{property.Name}";
+                        if (!enumType.IsEnum || hosts.ContainsKey(enumType) || property.SetMethod == null || !property.SetMethod.IsPublic ||
+                            Catalog.FindDependencyProperty(declaringType, property.Name) == null ||
+                            ApiSurfaceAllowList.PropertyWriteExclusions.ContainsKey(key) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Get) || ApiSurfaceAllowList.HasExpectedFailure(key, SweepOperation.Set))
+                        {
+                            continue;
+                        }
+                        hosts.Add(enumType, new EnumHost(elementType, property, key));
+                    }
                 }
             }
             return hosts.Values.OrderBy(h => h.Property.PropertyType.FullName, StringComparer.Ordinal).ToList();
@@ -1756,11 +1795,11 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         private sealed class InstancePool : IDisposable
         {
             private readonly List<object> _instances = new List<object>();
+            private readonly List<SweepTarget> _targets = new List<SweepTarget>();
 
             public InstancePool(SweepResult result)
             {
                 var visited = new HashSet<Type>();
-                var targets = new List<SweepTarget>();
                 foreach (Type type in Catalog.ActivatableClasses.OrderBy(Catalog.Depth).ThenBy(t => t.FullName, StringComparer.Ordinal))
                 {
                     if (ApiSurfaceAllowList.InstanceSweepExclusions.TryGetValue(type.FullName, out string reason))
@@ -1780,15 +1819,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                         {
                             if (visited.Add(current))
                             {
-                                targets.Add(new SweepTarget(current, instance));
+                                _targets.Add(new SweepTarget(current, instance));
                             }
                         }
                     });
                 }
-                SweepTargets = targets;
             }
 
-            public IReadOnlyList<SweepTarget> SweepTargets { get; }
+            public IReadOnlyList<SweepTarget> SweepTargets => _targets;
 
             public object GetInstanceAssignableTo(Type type)
             {
@@ -1797,7 +1835,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
             public void Dispose()
             {
-                UIExecutor.Execute(() => _instances.Clear());
+                UIExecutor.Execute(() =>
+                {
+                    foreach (object instance in _instances)
+                    {
+                        (instance as IDisposable)?.Dispose();
+                    }
+                    _targets.Clear();
+                    _instances.Clear();
+                });
             }
         }
 

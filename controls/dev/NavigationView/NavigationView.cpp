@@ -2245,6 +2245,7 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
         return;
     }
 
+    const auto generation = m_selectionChangeGeneration;
     winrt::UIElement prevIndicator = m_activeIndicator.get();
     winrt::UIElement nextIndicator = FindSelectionIndicator(nextItem);
 
@@ -2266,6 +2267,10 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
         {
             // If the last animation is still playing, force it to complete.
             OnAnimationComplete(nullptr, nullptr);
+            if (generation != m_selectionChangeGeneration)
+            {
+                return;
+            }
         }
     }
 
@@ -2348,15 +2353,22 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
                 {
                     strongThis->OnAnimationComplete(sender, args);
                 });
+
+            m_activeIndicator.set(nextIndicator);
         }
         else if (prevIndicator != nextIndicator)
         {
             // if all else fails, or if animations are turned off, attempt to correctly set the positions and opacities of the indicators.
+            // Update m_activeIndicator before mutating prevIndicator.Opacity so a reentrant selection change
+            // observes the cleared indicator and its own m_activeIndicator is not overwritten on unwind.
+            m_activeIndicator.set(nextIndicator);
             ResetElementAnimationProperties(prevIndicator, 0.0f, false /* forAnimation */);
+            if (generation != m_selectionChangeGeneration)
+            {
+                return;
+            }
             ResetElementAnimationProperties(nextIndicator, 1.0f, false /* forAnimation */);
         }
-
-        m_activeIndicator.set(nextIndicator);
     }
 }
 
@@ -2581,6 +2593,7 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
     const auto pendingPreviousItem = std::exchange(m_itemPendingUnselection, std::nullopt);
     const auto generation = ++m_selectionChangeGeneration;
     const bool isSettingsItem = IsSettingsItem(nextItem);
+    NavigationViewTip::SelectionRun tipRun{ *this, PaneDisplayMode(), IsTopNavigationView(), isSettingsItem };
 
     // Other transition other than default only apply to topnav
     // when clicking overflow on topnav, transition is from bottom
@@ -2743,7 +2756,23 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
     }
     else
     {
-        // Otherwise, we'll wait until a container gets realized for this item and raise it then.
+        if (!nextItem)
+        {
+            // Clearing selection has no container to wait for; reset the active indicator immediately
+            // so a subsequent selection change cannot animate from a stale indicator.
+            m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
+            m_selectedItemLayoutUpdatedRevoker.revoke();
+            AnimateSelectionChanged(nullptr);
+            if (selectionOwnershipLost())
+            {
+                return;
+            }
+        }
+
+        // For an unrealized item, wait until a container gets realized and fall back at Low priority.
+        // Clearing selection has no container to realize, so dispatch SelectionChanged at Normal priority
+        // so it is not starved behind Normal-priority work while still avoiding synchronous re-entrancy
+        // during collection or items-source updates.
         m_isSelectionChangedPending = true;
         m_pendingSelectionChangedItem = nextItem;
         m_pendingSelectionChangedDirection = recommendedDirection;
@@ -2752,15 +2781,101 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         // in some scenarios the outer object gets an extra Release() in this process.
         auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
         DispatcherQueue().TryEnqueue(
-            winrt::DispatcherQueuePriority::Low,
-            winrt::DispatcherQueueHandler([weakThis]()
+            nextItem ? winrt::DispatcherQueuePriority::Low : winrt::DispatcherQueuePriority::Normal,
+            winrt::DispatcherQueueHandler([weakThis, generation]()
             {
-                if(auto strongThis = weakThis.get())
+                if (auto strongThis = weakThis.get())
                 {
                     NavigationView* rawThis = winrt::get_self<NavigationView>(strongThis);
-                    rawThis->CompletePendingSelectionChange();
+                    if (rawThis->m_selectionChangeGeneration == generation)
+                    {
+                        rawThis->CompletePendingSelectionChange();
+                    }
                 }
             }));
+    }
+
+    if (tipRun.IsActive())
+    {
+        if (generation != m_selectionChangeGeneration)
+        {
+            tipRun.Ignore(NavigationViewTip::SelectionTipReason::superseded);
+        }
+        else if (!m_appliedTemplate)
+        {
+            tipRun.Ignore(NavigationViewTip::SelectionTipReason::not_ready);
+        }
+        else
+        {
+            const auto result = CheckSelectionForTip(prevItem, nextItem);
+            // The check looks up containers through the app's items source (e.g. IndexOf), which can select another item.
+            if (generation != m_selectionChangeGeneration)
+            {
+                tipRun.Ignore(NavigationViewTip::SelectionTipReason::superseded);
+            }
+            else
+            {
+                tipRun.Complete(result);
+            }
+        }
+    }
+}
+
+// Read-only checks for NavigationViewSelectionTest. Containers that are unrealized or no longer in this NavigationView's menus
+// (e.g. removed by an app handler) are skipped: there is nothing on screen for this control to disagree with.
+NavigationViewTip::SelectionTipReason NavigationView::CheckSelectionForTip(const winrt::IInspectable& prevItem, const winrt::IInspectable& nextItem)
+{
+    using Reason = NavigationViewTip::SelectionTipReason;
+    try
+    {
+        if (SelectedItem() != nextItem)
+        {
+            return Reason::selected_item_mismatch;
+        }
+
+        auto const ownedContainerFromData = [this](const winrt::IInspectable& item) -> winrt::NavigationViewItem
+        {
+            if (auto const container = NavigationViewItemOrSettingsContentFromData(item))
+            {
+                // A container with no visual parent is not on screen (for example, a child of a collapsed
+                // parent, or a hidden Settings item), so it is not judged. ChangeSelection treats it the same
+                // way (isUnrealizedDescendant). Settings gets the same owner and menu checks as any other item,
+                // because an app can move a hidden Settings item into another NavigationView.
+                if (!winrt::VisualTreeHelper::GetParent(container))
+                {
+                    return nullptr;
+                }
+                auto const containerImpl = winrt::get_self<NavigationViewItem>(container);
+                auto const owner = containerImpl->GetNavigationView();
+                if (owner && winrt::get_self<NavigationView>(owner) == this && containerImpl->IsInNavigationViewMenu())
+                {
+                    return container;
+                }
+            }
+            return nullptr;
+        };
+
+        auto const nextContainer = ownedContainerFromData(nextItem);
+        if (nextContainer && !nextContainer.IsSelected())
+        {
+            return Reason::selected_container_not_selected;
+        }
+
+        if (prevItem && prevItem != nextItem)
+        {
+            if (auto const prevContainer = ownedContainerFromData(prevItem))
+            {
+                if (prevContainer != nextContainer && prevContainer.IsSelected())
+                {
+                    return Reason::previous_container_still_selected;
+                }
+            }
+        }
+        return Reason::scenario_completed;
+    }
+    catch (...)
+    {
+        return Reason::unwound_by_exception;
     }
 }
 
@@ -3377,8 +3492,9 @@ void NavigationView::KeyboardFocusLastItemFromItem(const winrt::NavigationViewIt
 
 void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, const winrt::GettingFocusEventArgs& args)
 {
-    // If focus change was invoked by Tab key and there is a selected item in the ItemsRepeater that is getting focus, put focus on that selected item.
-    if (m_TabKeyPrecedesFocusChange && args.InputDevice() == winrt::FocusInputDeviceKind::Keyboard && m_selectionModel.SelectedIndex())
+    // Tab or Shift+Tab: focus entering a root repeater from outside goes to the selected item if it is in that repeater,
+    // and focus moving within the same root repeater leaves it, whether or not an item is selected.
+    if (m_TabKeyPrecedesFocusChange && args.InputDevice() == winrt::FocusInputDeviceKind::Keyboard)
     {
         if (auto const oldFocusedElement = args.OldFocusedElement())
         {
@@ -3405,8 +3521,12 @@ void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, c
                     return isFocusOutsideCurrentRootRepeater;
                 }();
 
-                auto const rootRepeaterForSelectedItem = [this]()
+                auto const rootRepeaterForSelectedItem = [this]() -> winrt::ItemsRepeater
                 {
+                    if (!m_selectionModel.SelectedIndex())
+                    {
+                        return nullptr;
+                    }
                     if (IsTopNavigationView())
                     {
                         return m_selectionModel.SelectedIndex().GetAt(0) == c_mainMenuBlockIndex ? m_topNavRepeater.get() : m_topNavFooterMenuRepeater.get();
@@ -3463,6 +3583,14 @@ void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, c
                         for (const auto& nvib : containersWithTabFocusOff)
                         {
                             nvib.IsTabStop(true);
+                        }
+
+                        // FindNextElement returns null when nothing outside the root repeater can take focus, and
+                        // TrySetNewFocusedElement rejects null. Redirect to the root repeater instead: it isn't focusable,
+                        // so focus goes to its first item (Tab) or last item (Shift+Tab) and the menu stays one tab stop.
+                        if (!nextElement)
+                        {
+                            nextElement = newRootItemsRepeater;
                         }
 
                         if (args.TrySetNewFocusedElement(nextElement))

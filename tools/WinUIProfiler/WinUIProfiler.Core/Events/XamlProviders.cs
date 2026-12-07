@@ -24,6 +24,8 @@ public enum XamlProvider
     Marker,
     // Devices, buffers and textures (Microsoft-Windows-Direct3D11).
     Direct3D11,
+    // Native composition resource creation and release (Microsoft-Windows-DirectComposition).
+    DirectComposition,
     // Image mappings and hard page faults for the target process.
     KernelProcess,
     KernelImage,
@@ -38,6 +40,7 @@ public static class XamlProviders
     public static readonly Guid MicrosoftUIXaml = new("2dc72f6e-e4d1-5f58-3245-09a4243799dd");
     public static readonly Guid MicrosoftUIXamlControls = new("21e0ae07-56a7-55b5-12f9-011e6bc08cca");
     public static readonly Guid Direct3D11 = new("db6f6ddb-ac77-4e88-8253-819df9bbf140");
+    public static readonly Guid DirectComposition = new("c44219d0-f344-11df-a5e2-b307dfd72085");
     public static readonly Guid DxgKrnl = new("802ec45a-1e99-4b83-9920-87c98277ba9d");
     public static readonly Guid Win32k = new("8c416c79-d49b-4f01-a467-e56d3aa8234c");
     internal static readonly Guid KernelProcess = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
@@ -61,8 +64,8 @@ public static class XamlProviders
     // Whether the profiler reads the provider's events anyway. Not Kernel-Process: the profiler reads only its image
     // events, so a marker configuration can still list it for its other events.
     public static bool IsBuiltIn(Guid providerId) =>
-        providerId == Direct3D11 || providerId == DxgKrnl || providerId == Win32k ||
-        XamlProviderIds.ContainsKey(providerId);
+        providerId == Direct3D11 || providerId == DirectComposition || providerId == DxgKrnl ||
+        providerId == Win32k || XamlProviderIds.ContainsKey(providerId);
 
     // The providers the DLLs tab reads. Milestones cannot name them as built-in providers.
     public static bool IsDllProvider(XamlProvider provider) =>
@@ -77,6 +80,7 @@ public static class XamlProviders
         XamlProvider.MicrosoftUIXaml => MicrosoftUIXaml,
         XamlProvider.MicrosoftUIXamlControls => MicrosoftUIXamlControls,
         XamlProvider.Direct3D11 => Direct3D11,
+        XamlProvider.DirectComposition => DirectComposition,
         XamlProvider.DxgKrnl => DxgKrnl,
         XamlProvider.Win32k => Win32k,
         XamlProvider.KernelProcess => KernelProcess,
@@ -93,6 +97,7 @@ public static class XamlProviders
         XamlProvider.MicrosoftUIXaml => "Microsoft.UI.Xaml",
         XamlProvider.MicrosoftUIXamlControls => "Microsoft.UI.Xaml.Controls",
         XamlProvider.Direct3D11 => "Microsoft-Windows-Direct3D11",
+        XamlProvider.DirectComposition => "Microsoft-Windows-DirectComposition",
         XamlProvider.DxgKrnl => "Microsoft-Windows-DxgKrnl",
         XamlProvider.Win32k => "Microsoft-Windows-Win32k",
         XamlProvider.KernelProcess => "Microsoft-Windows-Kernel-Process",
