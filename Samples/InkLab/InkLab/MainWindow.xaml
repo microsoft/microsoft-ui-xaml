@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="InkLab.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- InkLabCpp\MainWindow.xaml is the same file with a different x:Class; keep the two in sync. -->
+    <Grid x:Name="RootGrid" Padding="12" RowSpacing="8" Loaded="OnRootLoaded">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="160" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: compositor switch, scale, API gating, self-test. -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="CompositorText" TextWrapping="Wrap" AutomationProperties.AutomationId="CompositorText" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBlock x:Name="ScaleText" />
+                    <TextBlock x:Name="ApiText" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="RelaunchButton" Content="Relaunch" Click="OnRelaunch" AutomationProperties.AutomationId="RelaunchButton" />
+                <Button x:Name="SelfTestButton" Content="Run self-test" Click="OnRunSelfTest" AutomationProperties.AutomationId="SelfTestButton" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Pivot x:Name="ScenarioPivot">
+                <!-- 1. DPI and coordinates -->
+                <PivotItem Header="1. DPI">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock TextWrapping="Wrap">
+                            Expected: the reference diagonal (added in DIPs) stops just short of both corners, hand-drawn ink lands under the pen,
+                            and the log reports "ink input is in DIPs" for every stroke at every display scale. Drag the window to a monitor with
+                            another scale: the readout and ink scale must follow without re-creating the canvas.
+                        </TextBlock>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="DpiToolbar" />
+                            <Button Content="Add reference diagonal" Click="OnAddReferenceStroke" />
+                            <Button Content="Clear" Click="OnClearDpi" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="DpiCanvas" />
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 2. Custom drying -->
+                <PivotItem Header="2. Custom drying">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock TextWrapping="Wrap">
+                            ActivateCustomDrying + InkSynchronizer.BeginDry/EndDry: the app renders dry ink as XAML Polylines on a green-tinted layer.
+                            Expected: no blink between pen-up and the app-rendered stroke, even with the EndDry delay. Picking the toolbar eraser
+                            switches the presenter to Mode=None (as in UWP) and the app erases through UnprocessedInput.
+                        </TextBlock>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="DryToolbar" />
+                            <ToggleSwitch x:Name="DelayEndDry" OnContent="Delay EndDry 100 ms" OffContent="EndDry immediately" />
+                            <Button Content="Clear app ink" Click="OnClearDry" AutomationProperties.AutomationId="ClearDryButton" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <Grid>
+                                <Canvas x:Name="DryLayer" Background="#0F00A000" />
+                                <InkCanvas x:Name="DryCanvas" AutomationProperties.Name="Custom drying surface" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 3. Save / Load -->
+                <PivotItem Header="3. Save / Load">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock TextWrapping="Wrap">
+                            Draw, Save, draw more, Load. Expected: after Load the count equals the saved count (Load replaces, it does not append).
+                            "Save every 250 ms" keeps saving while you draw. The file buttons use FileSavePicker/FileOpenPicker (ISF or GIF with embedded ISF).
+                        </TextBlock>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="SaveToolbar" />
+                            <Button Content="Add stroke" Click="OnAddSaveStroke" />
+                            <Button Content="Save (ISF)" Click="OnSave" />
+                            <Button Content="Save (GIF)" Click="OnSaveGif" />
+                            <Button Content="Load" Click="OnLoad" />
+                            <ToggleSwitch x:Name="SaveLoop" OnContent="Save every 250 ms" OffContent="Save while inking" Toggled="OnSaveLoopToggled" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Save to file (ISF)..." Click="OnSaveFile" />
+                            <Button Content="Save to file (GIF)..." Click="OnSaveFileGif" />
+                            <Button Content="Open file..." Click="OnOpenFile" />
+                            <Button Content="Clear" Click="OnClearSave" />
+                            <TextBlock x:Name="LastFileText" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Grid.Row="3" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="SaveCanvas" />
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 4. Lifetime -->
+                <PivotItem Header="4. Lifetime">
+                    <Grid RowSpacing="8" ColumnSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.ColumnSpan="2" TextWrapping="Wrap">
+                            Expected: re-parenting, Unloaded/reloaded and Collapsed/Visible keep the strokes and input; a canvas moved to a second
+                            window (new XamlRoot/HWND) works there; the add/remove stress loop neither crashes nor leaks; a presenter held after its
+                            canvas is gone throws RO_E_CLOSED (0x80000013). Toggle Windows high contrast while ink is visible: dry ink must re-colour.
+                        </TextBlock>
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Create canvas" Click="OnCreateCanvas" />
+                            <Button Content="Move left/right" Click="OnMoveCanvas" />
+                            <Button Content="Unload + reload" Click="OnReloadCanvas" />
+                            <Button Content="Collapse / show" Click="OnCollapseCanvas" />
+                            <Button Content="Move to 2nd window" Click="OnMoveToSecondWindow" />
+                            <Button Content="New window with ink" Click="OnNewInkWindow" />
+                            <Button Content="Remove canvas" Click="OnRemoveCanvas" />
+                            <Button Content="Stress add/remove x50" Click="OnStress" />
+                            <Button Content="Use presenter after canvas died" Click="OnUseOrphanPresenter" />
+                        </StackPanel>
+                        <Border x:Name="HostLeft" Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}" />
+                        <Border x:Name="HostRight" Grid.Row="2" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}" />
+                    </Grid>
+                </PivotItem>
+
+                <!-- 5. InkToolbar -->
+                <PivotItem Header="5. Toolbar">
+                    <Grid RowSpacing="8" ColumnSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                            <ComboBox x:Name="InitialControlsBox" Header="InitialControls (rebuilds)" SelectedIndex="0" SelectionChanged="OnInitialControlsChanged">
+                                <x:String>All</x:String>
+                                <x:String>None</x:String>
+                                <x:String>PensOnly</x:String>
+                                <x:String>AllExceptPens</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="FlyoutPlacementBox" Header="ButtonFlyoutPlacement" SelectedIndex="0" SelectionChanged="OnFlyoutPlacementChanged">
+                                <x:String>Auto</x:String>
+                                <x:String>Top</x:String>
+                                <x:String>Bottom</x:String>
+                                <x:String>Left</x:String>
+                                <x:String>Right</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="TargetBox" Header="Target" SelectedIndex="0" SelectionChanged="OnToolbarTargetChanged">
+                                <x:String>TargetInkCanvas = A</x:String>
+                                <x:String>TargetInkCanvas = B</x:String>
+                                <x:String>TargetInkPresenter = A</x:String>
+                                <x:String>TargetInkPresenter = B</x:String>
+                                <x:String>(none)</x:String>
+                            </ComboBox>
+                            <ToggleSwitch x:Name="VerticalToolbar" Header="Orientation" OnContent="Vertical" OffContent="Horizontal" Toggled="OnOrientationToggled" />
+                            <CheckBox x:Name="ClearAllVisible" Content="Eraser IsClearAllVisible" IsChecked="True" Click="OnClearAllVisibleChanged" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Add custom pen" Click="OnAddCustomPen" />
+                            <Button Content="Add custom tool" Click="OnAddCustomTool" />
+                            <Button Content="Add custom toggle" Click="OnAddCustomToggle" />
+                            <Button Content="Add ruler toggle" Click="OnAddRulerToggle" />
+                            <Button Content="Ruler (stencil)" Click="OnToggleStencilRuler" />
+                            <Button Content="Protractor (stencil)" Click="OnToggleStencilProtractor" />
+                            <Button Content="IsRulerButtonChecked" Click="OnToggleRulerButton" />
+                            <Button Content="Select pencil" Click="OnSelectPencil" />
+                            <Button Content="Dump toolbar" Click="OnDumpToolbar" />
+                        </StackPanel>
+                        <StackPanel x:Name="ToolbarHost" Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" MinHeight="48" />
+                        <Border Grid.Row="3" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <Grid>
+                                <InkCanvas x:Name="ToolCanvasA" AutomationProperties.Name="Toolbar canvas A" />
+                                <TextBlock Text="A" Opacity="0.4" Margin="6" IsHitTestVisible="False" />
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <Grid>
+                                <InkCanvas x:Name="ToolCanvasB" AutomationProperties.Name="Toolbar canvas B" />
+                                <TextBlock Text="B" Opacity="0.4" Margin="6" IsHitTestVisible="False" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 6. Input -->
+                <PivotItem Header="6. Input">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="InputToolbar" />
+                            <CheckBox x:Name="PenInput" Content="Pen" IsChecked="True" Click="OnInputDevicesChanged" MinWidth="0" />
+                            <CheckBox x:Name="MouseInput" Content="Mouse" IsChecked="True" Click="OnInputDevicesChanged" MinWidth="0" />
+                            <CheckBox x:Name="TouchInput" Content="Touch" IsChecked="True" Click="OnInputDevicesChanged" MinWidth="0" />
+                            <CheckBox x:Name="InputEnabled" Content="IsInputEnabled" IsChecked="True" Click="OnInputEnabledChanged" MinWidth="0" />
+                            <CheckBox x:Name="BarrelButton" Content="Barrel button input" Click="OnInputConfigChanged" MinWidth="0" />
+                            <CheckBox x:Name="EraserTip" Content="Eraser tip input" IsChecked="True" Click="OnInputConfigChanged" MinWidth="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <ComboBox x:Name="ModeBox" Header="InputProcessingConfiguration.Mode" SelectedIndex="1" SelectionChanged="OnModeChanged">
+                                <x:String>None</x:String>
+                                <x:String>Inking</x:String>
+                                <x:String>Erasing</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="RightDragBox" Header="RightDragAction" SelectedIndex="0" SelectionChanged="OnRightDragChanged">
+                                <x:String>LeaveUnprocessed</x:String>
+                                <x:String>AllowProcessing</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="HcBox" Header="HighContrastAdjustment" SelectedIndex="0" SelectionChanged="OnHighContrastChanged">
+                                <x:String>UseSystemColorsWhenNecessary</x:String>
+                                <x:String>UseSystemColors</x:String>
+                                <x:String>UseOriginalColors</x:String>
+                            </ComboBox>
+                            <CheckBox x:Name="LogInputEvents" Content="Log StrokeInput / UnprocessedInput" IsChecked="True" VerticalAlignment="Bottom" />
+                            <CheckBox x:Name="FlattenWet" Content="CoreWetStrokeUpdateSource: flatten wet strokes" Click="OnFlattenWetChanged" VerticalAlignment="Bottom" />
+                            <Button Content="SetPredefinedConfiguration" Click="OnSetPredefinedConfiguration" VerticalAlignment="Bottom" />
+                            <Button Content="Clear" Click="OnClearInput" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="InputCanvas" AutomationProperties.Name="Input surface" />
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 7. Drawing attributes -->
+                <PivotItem Header="7. Attributes">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox x:Name="AttrKindBox" Header="Kind" SelectedIndex="0">
+                                <x:String>Pen</x:String>
+                                <x:String>Pencil</x:String>
+                                <x:String>Highlighter</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="AttrColorBox" Header="Color" SelectedIndex="0">
+                                <x:String>Black</x:String>
+                                <x:String>Red</x:String>
+                                <x:String>Blue</x:String>
+                                <x:String>Yellow</x:String>
+                            </ComboBox>
+                            <Slider x:Name="AttrSize" Header="Size" Minimum="1" Maximum="40" Value="4" Width="160" />
+                            <ComboBox x:Name="AttrTipBox" Header="PenTip" SelectedIndex="0">
+                                <x:String>Circle</x:String>
+                                <x:String>Rectangle</x:String>
+                            </ComboBox>
+                            <Slider x:Name="AttrOpacity" Header="Pencil opacity" Minimum="0.1" Maximum="1" StepFrequency="0.1" Value="1" Width="120" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <CheckBox x:Name="AttrFitToCurve" Content="FitToCurve" IsChecked="True" MinWidth="0" />
+                            <CheckBox x:Name="AttrIgnorePressure" Content="IgnorePressure" MinWidth="0" />
+                            <CheckBox x:Name="AttrIgnoreTilt" Content="IgnoreTilt" MinWidth="0" />
+                            <Button Content="UpdateDefaultDrawingAttributes" Click="OnApplyAttributes" />
+                            <Button Content="CopyDefaultDrawingAttributes" Click="OnReadAttributes" />
+                            <Button Content="Clear" Click="OnClearAttr" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="AttrCanvas" AutomationProperties.Name="Drawing attributes surface" />
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 8. Selection, clipboard, stress -->
+                <PivotItem Header="8. Selection">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="SelToolbar" />
+                            <ToggleButton x:Name="LassoToggle" Content="Lasso" Click="OnLassoToggle" />
+                            <Button Content="Select all" Click="OnSelectAll" />
+                            <Button Content="SelectWithLine" Click="OnSelectWithLine" />
+                            <Button Content="MoveSelected" Click="OnMoveSelected" />
+                            <Button Content="DeleteSelected" Click="OnDeleteSelected" />
+                            <Button Content="Copy" Click="OnCopy" />
+                            <Button Content="Paste" Click="OnPaste" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Add 1 stroke" Click="OnAddOne" />
+                            <Button Content="Stress: add 500" Click="OnStress500" />
+                            <Button Content="GetStrokeById" Click="OnGetById" />
+                            <Button Content="Clear" Click="OnClearSel" />
+                            <ComboBox x:Name="SizeBox" SelectedIndex="1" SelectionChanged="OnCanvasSizeChanged">
+                                <x:String>Fit to window</x:String>
+                                <x:String>1600 x 1200</x:String>
+                                <x:String>4000 x 3000</x:String>
+                            </ComboBox>
+                            <TextBlock x:Name="SelStatus" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <ScrollViewer x:Name="SelScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+                                          ZoomMode="Enabled" MinZoomFactor="0.25" MaxZoomFactor="4">
+                                <Grid x:Name="SelHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <InkCanvas x:Name="SelCanvas" Width="1600" Height="1200" AutomationProperties.Name="Selection surface" />
+                                    <Rectangle x:Name="SelectionBox" HorizontalAlignment="Left" VerticalAlignment="Top" Stroke="DodgerBlue"
+                                               StrokeThickness="2" StrokeDashArray="4,3" Fill="#201E90FF" IsHitTestVisible="False" Visibility="Collapsed" />
+                                    <Polyline x:Name="LassoPath" Stroke="DodgerBlue" StrokeThickness="1.5" StrokeDashArray="3,2" IsHitTestVisible="False" Visibility="Collapsed" />
+                                    <Grid x:Name="LassoLayer" Background="Transparent" Visibility="Collapsed"
+                                          PointerPressed="OnLassoPressed" PointerMoved="OnLassoMoved" PointerReleased="OnLassoReleased" PointerCaptureLost="OnLassoReleased" />
+                                </Grid>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 9. Two surfaces, scroll/zoom, overlaid toolbar -->
+                <PivotItem Header="9. Two surfaces">
+                    <Grid RowSpacing="8" ColumnSpacing="12" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                            <CheckBox x:Name="OverlayToolbar" Content="Show toolbar overlaid on surface B" IsChecked="True" Click="OnOverlayChanged"
+                                      AutomationProperties.AutomationId="OverlayToolbar" />
+                            <CheckBox x:Name="CustomDryB" Content="Custom drying on surface B (one-way)" Click="OnCustomDryBChanged"
+                                      AutomationProperties.AutomationId="CustomDryB" />
+                            <Button Content="Clear both" Click="OnClearSurfaces" />
+                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.7"
+                                       Text="1600x1200 canvases in ScrollViewers (Ctrl+wheel zooms 0.5x-3x). Known airspace issue: the ink surface composes above XAML, so the overlaid toolbar may not be clickable." />
+                        </StackPanel>
+                        <InkToolbar x:Name="SurfaceToolbarA" Grid.Row="1" HorizontalAlignment="Left"
+                                    AutomationProperties.Name="Ink toolbar for surface A" AutomationProperties.AutomationId="SurfaceToolbarA" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Surface B: toolbar overlaid (CornerRadius 12)" VerticalAlignment="Bottom" />
+                        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <ScrollViewer x:Name="ScrollA" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto" ZoomMode="Enabled" MinZoomFactor="0.5" MaxZoomFactor="3"
+                                          AutomationProperties.Name="Scroll area for surface A" AutomationProperties.AutomationId="ScrollA">
+                                <InkCanvas x:Name="SurfaceA" Width="1600" Height="1200"
+                                           AutomationProperties.Name="Drawing surface A" AutomationProperties.AutomationId="SurfaceA" />
+                            </ScrollViewer>
+                        </Border>
+                        <Grid Grid.Row="2" Grid.Column="1">
+                            <Border BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                                <ScrollViewer x:Name="ScrollB" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                                              VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto" ZoomMode="Enabled" MinZoomFactor="0.5" MaxZoomFactor="3"
+                                              AutomationProperties.Name="Scroll area for surface B" AutomationProperties.AutomationId="ScrollB">
+                                    <Grid>
+                                        <Canvas x:Name="DryLayerB" IsHitTestVisible="False" />
+                                        <InkCanvas x:Name="SurfaceB" Width="1600" Height="1200"
+                                                   AutomationProperties.Name="Drawing surface B" AutomationProperties.AutomationId="SurfaceB" />
+                                    </Grid>
+                                </ScrollViewer>
+                            </Border>
+                            <InkToolbar x:Name="SurfaceToolbarB" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" CornerRadius="12"
+                                        Background="LightYellow" BorderBrush="DarkRed" BorderThickness="2"
+                                        AutomationProperties.Name="Ink toolbar for surface B" AutomationProperties.AutomationId="SurfaceToolbarB" />
+                        </Grid>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 10. Accessibility -->
+                <PivotItem Header="10. Accessibility">
+                    <Grid RowSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock TextWrapping="Wrap">
+                            Reports the UI Automation peer of every ink element in the app (type, name, bounding rectangle, offscreen, focusable,
+                            patterns) and writes a11y-report.txt next to the exe. Run it with tab 9 visited so its elements are live. Use Narrator /
+                            Accessibility Insights to tab through the toolbar: every button needs a name, and the status line is a polite live region.
+                        </TextBlock>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="RunReportButton" Content="Run accessibility report" Click="OnRunA11yReport" AutomationProperties.AutomationId="RunReport" />
+                            <TextBlock x:Name="A11yStatus" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="A11yStatus" />
+                        </StackPanel>
+                        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" BorderBrush="Gray" BorderThickness="1">
+                            <TextBlock x:Name="ReportText" FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True" />
+                        </ScrollViewer>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 11. UWP API parity (gated: INK_CONTAINER_PARITY / INK_STENCIL_PARITY) -->
+                <PivotItem Header="11. API parity">
+                    <Grid RowSpacing="8" ColumnSpacing="8" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                            <InkToolbar x:Name="ParityToolbar">
+                                <InkToolbarRulerButton x:Name="ParityRulerToggle" />
+                            </InkToolbar>
+                            <Button Content="Run all parity checks" Click="OnRunAllParity" />
+                        </StackPanel>
+                        <VariableSizedWrapGrid Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" ItemWidth="190" ItemHeight="36">
+                            <Button Content="P1 Save progress" Click="OnParitySaveProgress" />
+                            <Button Content="P2 Load progress" Click="OnParityLoadProgress" />
+                            <Button Content="P3 New container" Click="OnParityStandalone" />
+                            <Button Content="P4 Recognition results" Click="OnParityRecognition" />
+                            <Button Content="P5 Assign container" Click="OnParityAssign" />
+                            <Button Content="P6 Share container" Click="OnParityShare" />
+                            <Button Content="P7 Pen haptics" Click="OnParityHaptics" />
+                            <Button Content="P8 New ruler" Click="OnParityRuler" />
+                            <Button Content="P9 New protractor" Click="OnParityProtractor" />
+                            <Button Content="P10 Stencil button types" Click="OnParityStencilTypes" />
+                            <Button Content="P11 Ruler button event" Click="OnParityRulerButton" />
+                            <Button Content="P12 New stencil args" Click="OnParityStencilArgs" />
+                            <Button Content="P13 Retarget syncs stencil" Click="OnParityRetarget" />
+                            <Button Content="P14 High contrast" Click="OnParityHighContrast" />
+                        </VariableSizedWrapGrid>
+                        <TextBlock Grid.Row="2" Text="Canvas A (toolbar target)" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Canvas B" />
+                        <Border Grid.Row="3" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="ParityCanvasA" />
+                        </Border>
+                        <Border Grid.Row="3" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Background="{ThemeResource InkCanvasBackgroundBrush}">
+                            <InkCanvas x:Name="ParityCanvasB" />
+                        </Border>
+                    </Grid>
+                </PivotItem>
+            </Pivot>
+
+            <!-- The self-test builds its own canvases and toolbars here, on top of the scenarios. -->
+            <Grid x:Name="SelfTestHost" Visibility="Collapsed" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" ColumnSpacing="8" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="SelfTestToolbarHost" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" MinHeight="48" />
+                <Border x:Name="SelfTestHostA" Grid.Row="1" BorderBrush="Gray" BorderThickness="1" Background="White" />
+                <Border x:Name="SelfTestHostB" Grid.Row="1" Grid.Column="1" BorderBrush="Gray" BorderThickness="1" Background="White" />
+            </Grid>
+        </Grid>
+
+        <ListView x:Name="LogList" Grid.Row="2" BorderBrush="Gray" BorderThickness="1" SelectionMode="None" AutomationProperties.AutomationId="LogList" />
+    </Grid>
+</Window>
