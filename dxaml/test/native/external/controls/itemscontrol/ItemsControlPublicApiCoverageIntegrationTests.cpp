@@ -717,4 +717,214 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ItemsControlPublicApiCoverageIntegrationTests::TabWithinListViewTemplateWithoutItemsPresenter()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureFocusedWindow();
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::ListView^ listView = nullptr;
+        xaml_controls::Button^ firstButton = nullptr;
+        xaml_controls::Button^ secondButton = nullptr;
+        xaml_controls::Button^ afterButton = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // The template replaces the ItemsPresenter by two buttons; the ListView keeps its default TabNavigation (Once).
+            root = LoadXaml<xaml_controls::StackPanel>(
+                L"<StackPanel " XAML_NAMESPACES L" Width='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <ListView x:Name='listView'>"
+                L"    <ListView.Template>"
+                L"      <ControlTemplate TargetType='ListView'>"
+                L"        <StackPanel>"
+                L"          <Button x:Name='firstButton' Content='first' Tag='first'/>"
+                L"          <Button x:Name='secondButton' Content='second' Tag='second'/>"
+                L"        </StackPanel>"
+                L"      </ControlTemplate>"
+                L"    </ListView.Template>"
+                L"  </ListView>"
+                L"  <Button x:Name='afterButton' Content='after' Tag='after'/>"
+                L"</StackPanel>");
+            listView = safe_cast<xaml_controls::ListView^>(root->FindName(L"listView"));
+            afterButton = safe_cast<xaml_controls::Button^>(root->FindName(L"afterButton"));
+            listView->ItemsSource = MakeStrings(L"item", 3);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        if (listView == nullptr || afterButton == nullptr)
+        {
+            return;
+        }
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Precondition: the template has no items host.");
+            VERIFY_IS_NULL(listView->ItemsPanelRoot);
+            firstButton = dynamic_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(listView, L"firstButton"));
+            secondButton = dynamic_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(listView, L"secondButton"));
+            VERIFY_IS_NOT_NULL(firstButton);
+            VERIFY_IS_NOT_NULL(secondButton);
+        });
+        if (firstButton == nullptr || secondButton == nullptr)
+        {
+            return;
+        }
+
+        auto getFocusedButton = [&]()
+        {
+            xaml_controls::Button^ focused = nullptr;
+            RunOnUIThread([&]()
+            {
+                focused = dynamic_cast<xaml_controls::Button^>(xaml_input::FocusManager::GetFocusedElement(root->XamlRoot));
+            });
+            return focused;
+        };
+
+        FocusTestHelper::EnsureFocus(firstButton, xaml::FocusState::Keyboard);
+
+        LOG_OUTPUT(L"With TabNavigation Once the list is a single tab stop: Tab from inside the template leaves the list.");
+        TestServices::KeyboardHelper->Tab();
+        TestServices::WindowHelper->WaitForIdle();
+        auto focused = getFocusedButton();
+        VERIFY_IS_NOT_NULL(focused);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(afterButton, focused));
+        });
+
+        LOG_OUTPUT(L"Shift+Tab from the following button enters the list on one of the template's buttons.");
+        TestServices::KeyboardHelper->ShiftTab();
+        TestServices::WindowHelper->WaitForIdle();
+        focused = getFocusedButton();
+        VERIFY_IS_NOT_NULL(focused);
+        if (focused != nullptr)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Focused button after Shift+Tab: %s", focused->Content != nullptr ? focused->Content->ToString()->Data() : L"(null)");
+                VERIFY_IS_TRUE(ControlHelper::AreSameObject(firstButton, focused) || ControlHelper::AreSameObject(secondButton, focused));
+                VERIFY_IS_TRUE(TreeHelper::IsAncestorOf(listView, focused));
+            });
+        }
+    }
+
+    void ItemsControlPublicApiCoverageIntegrationTests::LegacyGroupHeaderFocusFromOutsideReturnsToLastFocusedGroup()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureFocusedWindow();
+
+        const int groupCount = 3;
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::ListView^ listView = nullptr;
+        xaml_controls::Button^ beforeButton = nullptr;
+        auto headers = ref new Platform::Collections::Vector<xaml_controls::ContentControl^>();
+
+        RunOnUIThread([&]()
+        {
+            // StackPanel items panel = GroupItem containers; the GroupItem template makes its HeaderContent part focusable.
+            root = LoadXaml<xaml_controls::StackPanel>(
+                L"<StackPanel " XAML_NAMESPACES L" Width='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='beforeButton' Content='before'/>"
+                L"  <ListView x:Name='listView' Width='200'>"
+                L"    <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>"
+                L"    <ListView.GroupStyle>"
+                L"      <GroupStyle>"
+                L"        <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='header'/></DataTemplate></GroupStyle.HeaderTemplate>"
+                L"        <GroupStyle.ContainerStyle>"
+                L"          <Style TargetType='GroupItem'>"
+                L"            <Setter Property='Template'>"
+                L"              <Setter.Value>"
+                L"                <ControlTemplate TargetType='GroupItem'>"
+                L"                  <StackPanel>"
+                L"                    <ContentControl x:Name='HeaderContent' IsTabStop='True' Content='{TemplateBinding Content}' ContentTemplate='{TemplateBinding ContentTemplate}'/>"
+                L"                    <ItemsControl x:Name='ItemsControl' ItemsSource='{Binding GroupItems}' IsTabStop='False'/>"
+                L"                  </StackPanel>"
+                L"                </ControlTemplate>"
+                L"              </Setter.Value>"
+                L"            </Setter>"
+                L"          </Style>"
+                L"        </GroupStyle.ContainerStyle>"
+                L"      </GroupStyle>"
+                L"    </ListView.GroupStyle>"
+                L"  </ListView>"
+                L"</StackPanel>");
+            beforeButton = safe_cast<xaml_controls::Button^>(root->FindName(L"beforeButton"));
+            listView = safe_cast<xaml_controls::ListView^>(root->FindName(L"listView"));
+            auto source = ref new xaml_data::CollectionViewSource();
+            source->IsSourceGrouped = true;
+            source->Source = MakeGroups(groupCount, 2);
+            listView->ItemsSource = source->View;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        if (listView == nullptr || beforeButton == nullptr)
+        {
+            return;
+        }
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::StackPanel^>(listView->ItemsPanelRoot));
+            auto groupItems = ref new Platform::Collections::Vector<xaml_controls::GroupItem^>();
+            TreeHelper::GetVisualChildrenByType<xaml_controls::GroupItem>(listView, groupItems);
+            VERIFY_ARE_EQUAL(static_cast<unsigned int>(groupCount), groupItems->Size);
+            if (groupItems->Size != static_cast<unsigned int>(groupCount))
+            {
+                return;
+            }
+            for (int group = 0; group < groupCount; group++)
+            {
+                auto groupItem = groupItems->GetAt(group);
+                auto header = dynamic_cast<xaml_controls::ContentControl^>(TreeHelper::GetVisualChildByName(groupItem, L"HeaderContent"));
+                auto groupItemsControl = dynamic_cast<xaml_controls::ItemsControl^>(TreeHelper::GetVisualChildByName(groupItem, L"ItemsControl"));
+                VERIFY_IS_NOT_NULL(header);
+                VERIFY_IS_NOT_NULL(groupItemsControl);
+                if (header == nullptr || groupItemsControl == nullptr)
+                {
+                    return;
+                }
+                LOG_OUTPUT(L"GroupItem %d shows the items of group %d.", group, group);
+                VERIFY_ARE_EQUAL(2u, groupItemsControl->Items->Size);
+                if (groupItemsControl->Items->Size > 0)
+                {
+                    VerifyStringValue((L"g" + std::to_wstring(group) + L"-0").c_str(), groupItemsControl->Items->GetAt(0));
+                }
+                headers->Append(header);
+            }
+        });
+        if (headers->Size != static_cast<unsigned int>(groupCount))
+        {
+            return;
+        }
+
+        auto verifyFocused = [&](Platform::Object^ expected, const wchar_t* description)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Expecting focus on %s.", description);
+                VERIFY_IS_TRUE(ControlHelper::AreSameObject(expected, xaml_input::FocusManager::GetFocusedElement(root->XamlRoot)));
+            });
+        };
+
+        LOG_OUTPUT(L"A pointer focus on the second group's header makes it the last focused group.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(headers->GetAt(1)->Focus(xaml::FocusState::Pointer));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyFocused(headers->GetAt(1), L"the second group's header");
+
+        LOG_OUTPUT(L"Focus leaves the list.");
+        FocusTestHelper::EnsureFocus(beforeButton, xaml::FocusState::Keyboard);
+        verifyFocused(beforeButton, L"the button before the list");
+
+        LOG_OUTPUT(L"Keyboard focus that enters the third group's header from outside is forwarded to the last focused group's header.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(headers->GetAt(2)->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        verifyFocused(headers->GetAt(1), L"the second group's header");
+    }
+
 } } } } } }

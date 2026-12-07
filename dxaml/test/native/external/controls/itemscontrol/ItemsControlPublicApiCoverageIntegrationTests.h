@@ -42,6 +42,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ItemsEventsDropDisconnectedHandlers)
             TEST_METHOD_PROPERTY(L"Description", L"ContainerContentChanging and SelectionChanged handlers that report a disconnected delegate are removed after their first invocation while the remaining handlers keep receiving events.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TabWithinListViewTemplateWithoutItemsPresenter)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView whose control template has no ItemsPresenter (so no items host, header or footer) stays a single tab stop with its default TabNavigation: Tab from a template element leaves the list and Shift+Tab from the next element re-enters it on a template element.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LegacyGroupHeaderFocusFromOutsideReturnsToLastFocusedGroup)
+            TEST_METHOD_PROPERTY(L"Description", L"In a grouped ListView with a StackPanel items panel and focusable group headers, keyboard focus that enters a group header from outside the list is forwarded to the header of the last focused group.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
