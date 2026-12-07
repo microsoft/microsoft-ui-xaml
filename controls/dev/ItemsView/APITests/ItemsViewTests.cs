@@ -2073,6 +2073,86 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that selecting a newly inserted item from a CollectionChanged handler registered after ItemsSource is set but before templating clears IsSelected on the shifted old container.")]
+        public void VerifySelectionInCollectionChangedBeforeTemplatingClearsOldContainerAfterShift()
+        {
+            ItemsView itemsView = null;
+            ObservableCollection<string> itemsSource = null;
+            ItemContainer oldContainer = null;
+            bool selectNewItemOnInsert = false;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<string> { "A", "B" };
+
+                // Set ItemsSource before templating so SelectionModel subscribes first.
+                itemsView = new ItemsView()
+                {
+                    SelectionMode = ItemsViewSelectionMode.Single,
+                    ItemsSource = itemsSource
+                };
+
+                // Register app CollectionChanged handler after ItemsSource is set, before templating,
+                // so it runs after SelectionModel and before ItemsRepeater/ItemsView.OnSourceListChanged.
+                itemsSource.CollectionChanged += (sender, args) =>
+                {
+                    if (selectNewItemOnInsert)
+                    {
+                        selectNewItemOnInsert = false;
+                        itemsView.Select(0);
+                    }
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(0);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                ItemsRepeater itemsRepeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                oldContainer = itemsRepeater.TryGetElement(0) as ItemContainer;
+                Verify.IsNotNull(oldContainer, "Expected realized ItemContainer at index 0 before insert.");
+                Verify.IsTrue(oldContainer.IsSelected, "Expected index 0 container to be selected before insert.");
+
+                selectNewItemOnInsert = true;
+                itemsSource.Insert(0, "New");
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("New", itemsView.SelectedItem);
+                Verify.AreEqual(1, itemsView.SelectedItems.Count);
+
+                ItemsRepeater itemsRepeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                var newContainer = itemsRepeater.TryGetElement(0) as ItemContainer;
+                var shiftedOldContainer = itemsRepeater.TryGetElement(1) as ItemContainer;
+                Verify.IsNotNull(newContainer, "Expected realized ItemContainer for newly inserted item at index 0.");
+                Verify.IsNotNull(shiftedOldContainer, "Expected realized ItemContainer for shifted old item at index 1.");
+                Verify.IsTrue(newContainer.IsSelected, "Expected newly inserted index 0 container to be selected.");
+                Verify.IsFalse(shiftedOldContainer.IsSelected, "Expected shifted old container at index 1 to be deselected.");
+                Verify.IsFalse(oldContainer.IsSelected, "Expected original container reference to be deselected after index shift.");
+
+                Content = null;
+                itemsView = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies that GC finalization of LinedFlowLayout (fast path and regular timer path), UniformGridLayout, and C#-derived VirtualizingLayout instances marshals cleanup to the UI thread without leaking TrackerPtrs or outer CCWs.")]
         public void VerifyLayoutFinalizationMarshalsCleanupToUIThread()
         {

@@ -1475,6 +1475,8 @@ void ItemsView::ApplyDelayedSelectionModelSelectionChange()
     {
         ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangePending reset. ApplySelectionModelSelectionChange invoked.");
 
+        m_applySelectionChangePending = false;
+
         // Finally apply the SelectionModel's changes notified in ItemsView::OnSelectionModelSelectionChanged
         // now that both m_itemsRepeater's Children & m_itemsRepeater's ItemsSourceView are up-to-date.
         ApplySelectionModelSelectionChange();
@@ -1485,7 +1487,14 @@ void ItemsView::ApplySelectionModelSelectionChange()
 {
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    m_applySelectionChangePending = false;
+    // Only clear a pending deferred update when ItemsRepeater has already processed the collection
+    // change (or no repeater is templated yet). When SelectionModel subscribed before ItemsRepeater,
+    // an app's CollectionChanged handler can call Select() before ItemsRepeater shifts element
+    // indices, so the post-repeater OnSourceListChanged update must still run.
+    if (!m_isSelectionModelListeningBeforeItemsRepeater || !m_itemsRepeater.get())
+    {
+        m_applySelectionChangePending = false;
+    }
 
     // Update ItemsView properties
     SelectedItem(m_selectionModel.SelectedItem());
