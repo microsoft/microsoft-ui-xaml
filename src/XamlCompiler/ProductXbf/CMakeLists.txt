@@ -174,6 +174,8 @@ set(_tabular_page_names
     generic.xaml
     themeresources.xaml
     compact_themeresources.xaml
+    generic_perf2026.xaml
+    themeresources_perf2026.xaml
 )
 set(_tabular_pages)
 foreach(_name IN LISTS _tabular_page_names)
@@ -422,6 +424,8 @@ winui_add_xbf_context(ProductXbf-tabular
         Themes/generic.xbf
         Themes/themeresources.xbf
         Themes/compact_themeresources.xbf
+        Themes/generic_perf2026.xbf
+        Themes/themeresources_perf2026.xbf
     DEPENDS ${_task_inputs}
     TARGET_DEPENDS
         ProductGenXbf

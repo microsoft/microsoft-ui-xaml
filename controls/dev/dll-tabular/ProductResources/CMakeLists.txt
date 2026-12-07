@@ -25,7 +25,9 @@ set(_xbf_root "${WINUI_BUILD_ROOT}/product/xbf/tabular/generated")
 set(_embed_files
     "${_xbf_root}/Themes/compact_themeresources.xbf|Themes/compact_themeresources.xbf"
     "${_xbf_root}/Themes/generic.xbf|Themes/generic.xbf"
+    "${_xbf_root}/Themes/generic_perf2026.xbf|Themes/generic_perf2026.xbf"
     "${_xbf_root}/Themes/themeresources.xbf|Themes/themeresources.xbf"
+    "${_xbf_root}/Themes/themeresources_perf2026.xbf|Themes/themeresources_perf2026.xbf"
 )
 foreach(_entry IN LISTS _embed_files)
     string(REGEX REPLACE "\\|.*$" "" _source "${_entry}")
