@@ -10,6 +10,7 @@
 #include "InkToolbarRulerButton.properties.h"
 
 #include "InkToolbarToggleButton.h"
+#include "ResourceAccessor.h"
 
 // Dedicated ruler toggle button (WUXC parity: Windows.UI.Xaml.Controls.InkToolbarRulerButton).
 // Structurally an InkToolbarToggleButton whose ToggleKind is Ruler, so GetToggleButton(Ruler)
@@ -30,4 +31,17 @@ public:
     // Disambiguate from InkToolbarToggleButton. Ruler (UWP parity) is set by InkToolbar when the ruler is shown.
     using InkToolbarRulerButtonProperties::EnsureProperties;
     using InkToolbarRulerButtonProperties::ClearProperties;
+
+    // UWP InkToolbarRulerButton::GetLocalizedToggleName: tooltip and automation name for the toggle.
+    winrt::hstring GetLocalizedToggleName() override
+    {
+        try
+        {
+            return ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarStencilRulerName);
+        }
+        catch (winrt::hresult_error const&)
+        {
+            return {};
+        }
+    }
 };

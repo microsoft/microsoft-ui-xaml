@@ -1048,6 +1048,17 @@ void InkToolbar::UpdateInkDrawingAttributes(winrt::InkToolbarToolButton const& t
 
     auto toolKind = toolButton.ToolKind();
 
+    // UWP UpdateInkDrawingAttributes: a custom pen button supplies its attributes through its CustomPen
+    // (InkToolbarCustomPen.CreateInkDrawingAttributesCore), so app-defined tips, sizes and transforms apply.
+    if (toolKind == winrt::InkToolbarTool::CustomPen)
+    {
+        if (auto custom = winrt::get_self<InkToolbarPenButton>(penButton)->CreateInkDrawingAttributes())
+        {
+            InkDrawingAttributes(custom);
+            return;
+        }
+    }
+
     // Build the base attributes per tool kind so Pencil produces pencil-kind ink and Highlighter
     // produces highlighter ink (copying default attributes would only carry color/width).
     winrt::InkDrawingAttributes attrs{ nullptr };

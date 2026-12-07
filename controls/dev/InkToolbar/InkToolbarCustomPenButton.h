@@ -34,7 +34,7 @@ public:
     {
         if (auto customPen = CustomPen())
         {
-            auto self = this->try_as<winrt::InkToolbarPenButton>();
+            auto self = get_strong().as<winrt::InkToolbarPenButton>();
             float w = InkToolbarPenButton::DetermineStrokeWidth(self);
             return customPen.CreateInkDrawingAttributes(SelectedBrush(), w);
         }
