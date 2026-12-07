@@ -335,6 +335,11 @@ namespace DirectUI
 
         private:
 
+            // For a keyboard-originated context request (Shift+F10, Menu key), scrolls this container
+            // into view so the ContextFlyout isn't placed relative to off-screen bounds.
+            _Check_return_ HRESULT ScrollIntoViewForKeyboardContextRequest(
+                _In_ xaml_input::IContextRequestedEventArgs* pArgs);
+
             // Called when the ListViewBaseItem has been constructed and added to
             // the visual tree.
             _Check_return_ HRESULT OnLoaded(

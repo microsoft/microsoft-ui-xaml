@@ -1249,9 +1249,121 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ListViewBaseItem::ScrollIntoViewForKeyboardContextRequest(
+    _In_ xaml_input::IContextRequestedEventArgs* pArgs)
+{
+    BOOLEAN handled = FALSE;
+    IFC_RETURN(pArgs->get_Handled(&handled));
+    if (handled)
+    {
+        return S_OK;
+    }
+
+    // Keyboard requests carry no pointer position, so the flyout is placed from this container's bounds.
+    // Pointer and touch requests are positioned at the pointer and must not scroll.
+    wf::Point position = {};
+    BOOLEAN hasPosition = FALSE;
+    IFC_RETURN(pArgs->TryGetPosition(nullptr, &position, &hasPosition));
+    if (hasPosition)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ListViewBase> spListView = GetParentListView();
+    if (!spListView)
+    {
+        return S_OK;
+    }
+
+    // Don't scroll if there is no flyout to show.
+    ctl::ComPtr<IFlyoutBase> spFlyout;
+    IFC_RETURN(get_ContextFlyout(spFlyout.ReleaseAndGetAddressOf()));
+    if (!spFlyout)
+    {
+        IFC_RETURN(spListView->get_ContextFlyout(spFlyout.ReleaseAndGetAddressOf()));
+    }
+    if (!spFlyout)
+    {
+        return S_OK;
+    }
+
+    BOOLEAN canScroll = FALSE;
+    IFC_RETURN(spListView->CanScrollIntoView(canScroll));
+    if (!canScroll)
+    {
+        return S_OK;
+    }
+
+    INT index = -1;
+    IFC_RETURN(spListView->IndexFromContainer(this, &index));
+    if (index < 0)
+    {
+        return S_OK;
+    }
+
+    // Synchronous: the flyout reads this container's bounds as soon as it is shown.
+    IFC_RETURN(spListView->Selector::ScrollIntoView(
+        static_cast<UINT>(index),
+        FALSE /*isGroupItemIndex*/,
+        FALSE /*isHeader*/,
+        FALSE /*isFooter*/,
+        TRUE  /*isFromPublicAPI*/,
+        TRUE  /*ensureContainerRealized*/,
+        FALSE /*animateIfBringIntoView*/,
+        xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+
+    // The list can itself sit inside other scrolling containers that have scrolled away from it.
+    // ScrollIntoView above only moves the list's own scroller. BringIntoView would reach the ancestors,
+    // but it is raised asynchronously, after the flyout has already read this container's bounds, so apply
+    // each ancestor ScrollViewer's offset directly, innermost first.
+    wf::Size size = {};
+    IFC_RETURN(get_RenderSize(&size));
+    const wf::Rect rect = { 0.0f, 0.0f, size.Width, size.Height };
+
+    ctl::ComPtr<IDependencyObject> spCurrent;
+    ctl::ComPtr<IDependencyObject> spListViewAsDO;
+    IFC_RETURN(spListView.As(&spListViewAsDO));
+    IFC_RETURN(VisualTreeHelper::GetParentStatic(spListViewAsDO.Get(), &spCurrent));
+
+    while (spCurrent)
+    {
+        ctl::ComPtr<IScrollViewer> spScrollViewer = spCurrent.AsOrNull<IScrollViewer>();
+        if (spScrollViewer)
+        {
+            // Respect an app that opted out of scrolling on focus changes, and ScrollViewers (such as
+            // the Pivot's) that never move to bring their content into view.
+            BOOLEAN bringIntoViewOnFocusChange = FALSE;
+            BOOLEAN requestBringIntoViewIgnored = FALSE;
+            IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->get_BringIntoViewOnFocusChangeImpl(&bringIntoViewOnFocusChange));
+            IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->get_IsRequestBringIntoViewIgnoredImpl(&requestBringIntoViewIgnored));
+            if (bringIntoViewOnFocusChange && !requestBringIntoViewIgnored)
+            {
+                IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->MakeVisible(
+                    this,
+                    rect,
+                    FALSE /*forceIntoView*/,
+                    FALSE /*useAnimation*/,
+                    FALSE /*skipDuringManipulation*/));
+
+                // The next ancestor needs this offset applied to compute this container's position.
+                IFC_RETURN(UpdateLayout());
+            }
+        }
+
+        ctl::ComPtr<IDependencyObject> spParent;
+        IFC_RETURN(VisualTreeHelper::GetParentStatic(spCurrent.Get(), &spParent));
+        spCurrent = spParent;
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ListViewBaseItem::OnContextRequestedImpl(
     _In_ xaml_input::IContextRequestedEventArgs* pArgs)
 {
+    // Scrolling is best effort: a failure here must never stop the context menu from opening.
+    IGNOREHR(ScrollIntoViewForKeyboardContextRequest(pArgs));
+
     IFC_RETURN(ShowContextFlyout(pArgs, this));
 
     boolean handled = true;
