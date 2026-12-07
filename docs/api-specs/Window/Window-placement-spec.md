@@ -568,7 +568,8 @@ namespace Microsoft.UI.Xaml
 ### Possible additions
 
 For possible additions to these APIs, see
-[Window placement: future ideas](../../design-notes/window-placement-future-ideas.md).
+the draft design note
+[Window placement: future ideas](https://github.com/microsoft/microsoft-ui-xaml/pull/13027).
 
 ### Relationship to existing experimental APIs
 
