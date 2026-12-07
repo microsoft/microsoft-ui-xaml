@@ -90,7 +90,7 @@ Reuse the same `PlacementId` when your app recreates a window that the user expe
 where it was last closed. Use a different ID for each window whose placement WinUI should
 save separately.
 
-WinUI does not reopen a window minimized or full screen. See
+WinUI does not restore a window minimized or full screen. See
 [`Window.Activate`](#45-windowactivate).
 
 Apps with and without package identity support placement persistence. If your app has no
@@ -267,7 +267,7 @@ public sealed partial class EditorWindow : Window
 ```
 
 When your app opens the window again, it applies the stored bounds before it calls
-`Activate`. This example skips bounds that are no longer on any display.
+`Activate`. This example skips bounds that don't overlap any current display.
 
 ```csharp
 using Microsoft.UI.Windowing;
@@ -354,8 +354,9 @@ runtimeclass AppWindowPlacementDetails
 - You can read the object on any thread.
 - Rectangles use physical pixels in screen coordinates that span all displays.
   Negative screen coordinates are valid.
-- `WorkArea` and `Dpi` describe the display the window was on when
-  AppWindow captured the placement.
+- `WorkArea` and `Dpi` describe the display of the placement in `NormalRect`. Under
+  FullScreen or CompactOverlay, that is the display of the underlying windowed placement,
+  which might not be the display that the window covers now.
 
 ### 4.3. AppWindowPlacementState
 
@@ -394,11 +395,11 @@ String PlacementId;
 The default value is empty, so WinUI does not save or restore placement for the window.
 IDs are case-sensitive and app-scoped.
 
-Setting this property does not move the window. When the ID is not empty, WinUI restores the
-window's saved placement during the first [`Window.Activate()`](#45-windowactivate), and
+Setting this property does not move the window. When the ID is not empty, WinUI can restore
+the window's saved placement during the first [`Window.Activate()`](#45-windowactivate), and
 [saves the placement](#automatic-saving) when the window closes.
 
-If you change the ID after the first `Window.Activate()`, WinUI uses the new ID for later
+If you change the ID after the first `Window.Activate()`, WinUI uses that ID for subsequent
 saves, but does not restore again.
 
 <a id="automatic-saving"></a>
@@ -412,17 +413,18 @@ WinUI saves the window's placement for its `PlacementId`:
 - When the user signs out, or Windows shuts down or restarts. If the sign-out, shutdown, or
   restart is canceled, WinUI does not save.
 
-Saving requires both of these conditions:
+WinUI saves only after a call to `Window.Activate()` completes with the window still open.
+Showing the window only through `AppWindow.Show()` is not enough. WinUI saves even if it did
+not restore placement during the first `Activate()`.
 
-- Your app called `Window.Activate()` on the window. Showing the window only through
-  `AppWindow.Show()` is not enough. WinUI saves even if it did not restore placement during
-  the first `Activate()`.
-- If the window is in FullScreen or CompactOverlay when it closes, WinUI saves the window's
-  normal size and position instead. WinUI knows them if it restored the window's placement, or
-  if the window used `OverlappedPresenter` at any point after your app first called
-  `Window.Activate()`.
+WinUI saves the window's position, size, and state. If the window is in FullScreen or
+CompactOverlay, WinUI saves the underlying windowed position, size, and state instead. WinUI
+saves them only if it restored the window's placement, or if the window used
+`OverlappedPresenter` at any point after your app first called `Window.Activate()`.
+Otherwise, WinUI keeps the previous saved placement.
 
-Saving is best effort. If a save fails, WinUI keeps the previous saved placement.
+WinUI does not guarantee that a save succeeds. If a save fails, WinUI keeps the previous
+saved placement.
 
 <a id="storage"></a>
 
@@ -476,14 +478,13 @@ as usual.
 | `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
 | `MinimizedFromSnapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
 
-- WinUI never opens a window minimized, full screen, or in compact overlay. A window that
-  closed full screen or in compact overlay reopens at the windowed placement underneath.
+- WinUI does not restore a minimized, FullScreen, or CompactOverlay state. If the window
+  closed full screen or in compact overlay, WinUI restores its underlying windowed placement.
 - Whether Windows snaps the window can depend on the Windows version and the user's snap
   settings.
-- If the saved values look invalid, WinUI ignores them.
 
-Restoring placement is best effort. If WinUI cannot apply the saved placement, WinUI shows
-the window at its current placement.
+WinUI does not guarantee that a restore succeeds. If WinUI can't use the saved values, or
+can't apply the saved placement, WinUI shows the window at its current placement.
 
 <a id="display-adaptation"></a>
 
