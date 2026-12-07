@@ -569,8 +569,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void VirtualizingStackPanelCoverageIntegrationTests::VerifyCtrlMouseWheelIsPassedToScrollOwner()
     {
         TestCleanupWrapper cleanup;
-        // The viewer can zoom between 1 and 4 and stops zoom chaining at those limits, so a wheel handed to it with the wrong
-        // zoom direction at a limit is dropped. The transparent panel background makes the whole viewport hit the panel.
+        // The viewer can zoom between 1 and 4 and stops zoom chaining at those limits, so a wheel handed to it with the opposite
+        // zoom direction at a limit is dropped (DirectManipulation takes the actual direction from the wheel message, so a
+        // missing direction is not distinguishable). The transparent panel background makes the whole viewport hit the panel.
         auto scene = LoadList(false, MakeItems(50), L"",
             L"ZoomMode='Enabled' MinZoomFactor='1' MaxZoomFactor='4' IsZoomChainingEnabled='True'", L"Background='Transparent'");
         if (!scene.panel)

@@ -40,7 +40,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCtrlMouseWheelIsPassedToScrollOwner)
-            TEST_METHOD_PROPERTY(L"Description", L"During a real Ctrl+wheel, the panel's MouseWheelUp/MouseWheelDown hand the wheel to the zoom-enabled scroll owner with the matching zoom direction: wheel up zooms in from the minimum zoom, wheel down zooms out from the maximum zoom, and a handled wheel that is not handed over does not zoom.")
+            TEST_METHOD_PROPERTY(L"Description", L"During a real Ctrl+wheel, the panel's MouseWheelUp/MouseWheelDown hand the wheel to the zoom-enabled scroll owner and not with the opposite zoom direction: wheel up zooms in from the minimum zoom, wheel down zooms out from the maximum zoom, and a handled wheel that is not handed over does not zoom.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyMakeVisibleAndRegularSnapPointQueries)
