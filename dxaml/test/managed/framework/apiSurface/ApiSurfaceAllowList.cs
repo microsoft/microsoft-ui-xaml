@@ -328,6 +328,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             ["Microsoft.UI.Xaml.Application"] = "Process singleton; the test host already owns the Application instance.",
             ["Microsoft.UI.Xaml.Window"] = "Creates a top-level desktop window; not part of the detached object surface.",
             ["Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource"] = "Creates a XAML island bound to a host HWND.",
+            ["Microsoft.UI.Xaml.XamlIsland"] = "Creates a live XAML island registered with FrameworkApplication and WindowsXamlManager; not part of the detached object surface.",
         };
 
         // Activatable types whose instance properties/events are not swept, because mutating them changes
