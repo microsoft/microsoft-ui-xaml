@@ -290,6 +290,7 @@ add_library(MicrosoftUIXamlPhoneMui MODULE "${_mui_resource}")
 add_library(WinUI::MicrosoftUIXamlPhoneMui ALIAS MicrosoftUIXamlPhoneMui)
 add_dependencies(MicrosoftUIXamlPhoneMui MicrosoftUIXamlPhoneResources)
 target_link_options(MicrosoftUIXamlPhoneMui PRIVATE
+    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NOENTRY>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NODEFAULTLIB>"
 )

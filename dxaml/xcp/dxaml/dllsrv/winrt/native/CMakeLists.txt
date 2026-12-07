@@ -320,6 +320,7 @@ add_library(MicrosoftUIXamlMui MODULE "${_mui_resource}")
 add_library(WinUI::MicrosoftUIXamlMui ALIAS MicrosoftUIXamlMui)
 add_dependencies(MicrosoftUIXamlMui MicrosoftUIXamlResources)
 target_link_options(MicrosoftUIXamlMui PRIVATE
+    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NOENTRY>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NODEFAULTLIB>"
 )
