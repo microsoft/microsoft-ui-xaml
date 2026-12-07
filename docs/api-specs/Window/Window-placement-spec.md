@@ -590,7 +590,7 @@ shape and other experimental placement members on AppWindow. These APIs fall int
 | Experimental API | Notes |
 | --- | --- |
 | `AppWindowPlacementDetails.Create` | Creates an `AppWindowPlacementDetails`. The stable class has no public constructor. |
-| `AppWindowPlacementDetails.DeviceName` | |
+| `AppWindowPlacementDetails.DeviceName` | The device name of the display, for example `\\.\DISPLAY1`. `SetCurrentPlacement` uses it to find the same display. |
 | `AppWindowPlacementDetails.IsFullScreen` | Reports the full screen flag that `Flags` carried. |
 | `AppWindow.PersistedStateId`, `SaveCurrentPlacement`, `SaveCurrentPlacementForAllPersistedStateIds` | |
 | `AppWindow.SetCurrentPlacement` | Takes the reshaped `AppWindowPlacementDetails`. Its behavior is unchanged, including the switch to the FullScreen presenter for a full screen placement. |
