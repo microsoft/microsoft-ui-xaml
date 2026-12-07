@@ -72,14 +72,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Loads a ListView or GridView named 'list' with three items 'a', 'b', 'c' of the given item height.
         xaml_controls::ListViewBase^ LoadList(const wchar_t* type, const wchar_t* attributes, const wchar_t* itemSetters, float scale = 1.0f)
         {
-            if (scale != 1.0f)
-            {
-                TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), scale);
-            }
-            else
-            {
-                TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 500));
-            }
+            // Always pass the scale: SetWindowSizeOverride would remove the scale override and use the display's DPI.
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), scale);
             auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
                 L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Black'>"
                 L"  <") + type + L" x:Name='list' Width='300' HorizontalAlignment='Left' VerticalAlignment='Top' " + attributes + L">"
@@ -247,7 +241,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             int width = 0;
             int height = 0;
+            bool pixelsCompleted = false;
             std::vector<unsigned char> bytes;
+
+            bool IsComplete() const
+            {
+                return pixelsCompleted && width > 0 && height > 0 && bytes.size() == static_cast<size_t>(width) * height * 4;
+            }
         };
 
         std::shared_ptr<Capture> CaptureElement(xaml::UIElement^ element)
@@ -283,6 +283,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                             ::Windows::Storage::Streams::DataReader::FromBuffer(buffer)->ReadBytes(
                                 Platform::ArrayReference<unsigned char>(capture->bytes.data(), buffer->Length));
                         }
+                        capture->pixelsCompleted = true;
                     }
                     pixelsRead->Set();
                 });
@@ -290,7 +291,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             if (!pixelsRead->WaitForNoThrow(std::chrono::milliseconds(10000)))
             {
                 VERIFY_FAIL(L"GetPixelsAsync did not complete.");
+                return capture;
             }
+            // A failed or partial capture must never satisfy an absence assertion such as FrameContainsColor == false.
+            LOG_OUTPUT(L"Captured %dx%d, %llu bytes, pixels completed: %d", capture->width, capture->height, static_cast<unsigned long long>(capture->bytes.size()), capture->pixelsCompleted);
+            VERIFY_IS_TRUE(capture->IsComplete());
             return capture;
         }
 
@@ -319,6 +324,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // True when an opaque pixel close to (r, g, b) lies within 'band' pixels of the capture's edges.
         bool FrameContainsColor(const Capture& capture, BYTE r, BYTE g, BYTE b, int band)
         {
+            if (!capture.IsComplete())
+            {
+                VERIFY_FAIL(L"FrameContainsColor needs a complete capture.");
+                return false;
+            }
             for (int y = 0; y < capture.height; ++y)
             {
                 for (int x = 0; x < capture.width; ++x)
@@ -692,7 +702,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RoundedChromeResourceOverride rounded(true);
         RuntimeEnabledFeatureOverride indicator(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceSelectionIndicatorVisualEnabled, true);
 
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 500));
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), 1.0f);
         auto root = ItemsCoverage::LoadContent(ref new Platform::String(
             L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' UseLayoutRounding='False'>"
             L"  <ListView x:Name='list' Width='300' HorizontalAlignment='Left' VerticalAlignment='Top' SelectionMode='Extended'>"

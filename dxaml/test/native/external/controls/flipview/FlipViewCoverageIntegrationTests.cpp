@@ -618,9 +618,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Still shown well before the three second show duration elapses.
         const auto earlyCheck = shownAt + std::chrono::milliseconds(1200);
-        if (std::chrono::steady_clock::now() < earlyCheck)
+        const auto remainingMs = std::chrono::duration_cast<std::chrono::milliseconds>(earlyCheck - std::chrono::steady_clock::now()).count();
+        if (remainingMs > 0)
         {
-            Sleep(static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(earlyCheck - std::chrono::steady_clock::now()).count()));
+            Sleep(static_cast<DWORD>(remainingMs));
         }
         const bool hiddenEarly = bothHidden();
         const auto earlyElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - shownAt).count();
