@@ -159,8 +159,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return S_OK;
         }
 
-        // GetIids must succeed, and every IID it reports must be queryable (IInspectable contract). No specific IID is
-        // required: the reported set is an implementation detail.
+        // GetIids must succeed with a non-empty set, and every IID it reports must be queryable (IInspectable contract).
+        // No specific IID is required: the reported set is an implementation detail.
         bool ReportsOnlyQueryableIids(Platform::Object^ object)
         {
             auto inspectable = reinterpret_cast<IInspectable*>(object);
@@ -179,7 +179,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     return false;
                 }
             }
-            return true;
+            return count > 0;
         }
 
         // Hides the flyout on the UI thread if it is open and waits (bounded) for Closed. Never throws (used from scope_exit).
