@@ -949,6 +949,231 @@ namespace RenderingBackend
                 CountPrimitive(saved.bounds);
             }
 
+            // ---- retained layers ---- Content between BeginCachedLayer and EndCachedLayer is drawn by a second device
+            // context into a persistent bitmap of the caller's size and raster scale; DrawCachedLayer composites it.
+            bool SupportsCachedLayers() const noexcept override { return true; }
+
+            HRESULT BeginCachedLayer(uint64_t key, uint32_t pixelWidth, uint32_t pixelHeight, float rasterScale) noexcept override
+            {
+                if (!m_frameActive || m_inCachedLayer || m_perspectiveDepth > 0 || m_overflowDepth > 0 || pixelWidth == 0
+                    || pixelHeight == 0 || !(rasterScale > 0))
+                {
+                    return E_ILLEGAL_METHOD_CALL;
+                }
+                HRESULT hr = S_OK;
+                if (!m_cacheContext)
+                {
+                    hr = m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_cacheContext);
+                    if (FAILED(hr))
+                    {
+                        return hr;
+                    }
+                }
+                CachedLayer& layer = m_cachedLayers[key];
+                if (!layer.bitmap || layer.width != pixelWidth || layer.height != pixelHeight || layer.scale != rasterScale)
+                {
+                    m_cachedLayerBytes -= layer.bitmap ? static_cast<uint64_t>(layer.width) * layer.height * 4 : 0;
+                    layer.bitmap.Reset();
+                    const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f * rasterScale, 96.0f * rasterScale);
+                    hr = m_cacheContext->CreateBitmap(D2D1::SizeU(pixelWidth, pixelHeight), nullptr, 0, &properties, &layer.bitmap);
+                    if (FAILED(hr))
+                    {
+                        m_cachedLayers.erase(key);
+                        return hr;
+                    }
+                    layer.width = pixelWidth;
+                    layer.height = pixelHeight;
+                    layer.scale = rasterScale;
+                    m_cachedLayerBytes += static_cast<uint64_t>(pixelWidth) * pixelHeight * 4;
+                    ++m_churnCreated;
+                }
+
+                CachedLayerSaved& saved = m_cachedSaved;
+                saved.key = key;
+                saved.context = m_context;
+                if (!m_colorInterfacesQueried)
+                {
+                    m_colorInterfacesQueried = true;
+                    m_dwriteFactory.As(&m_dwriteFactory4);
+                    m_context.As(&m_context4);
+                }
+                saved.context4 = m_context4;
+                saved.transform = m_transform;
+                saved.clipState = m_clipState;
+                saved.damageCount = m_damageCount;
+                for (uint32_t i = 0; i < m_damageCount; ++i)
+                {
+                    saved.damage[i] = m_damage[i];
+                }
+                saved.damageBounds = m_damageBounds;
+                saved.damageUsesLayer = m_damageUsesLayer;
+                saved.opaqueCount = m_opaqueCount;
+                saved.width = m_width;
+                saved.height = m_height;
+                saved.dpiScale = m_dpiScale;
+                saved.depth = m_depth;
+
+                m_width = pixelWidth;
+                m_height = pixelHeight;
+                m_dpiScale = rasterScale;
+                m_damage[0] = PixelRect{ 0, 0, pixelWidth, pixelHeight };
+                m_damageCount = 1;
+                m_damageBounds = m_damage[0];
+                m_damageUsesLayer = false;
+                m_context4.Reset();
+                m_cacheContext.As(&m_context4);
+                m_context = m_cacheContext;
+                m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
+                m_context->SetTarget(layer.bitmap.Get());
+                m_context->BeginDraw();
+                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                m_transform = {};
+                m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+                m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+                m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
+                m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                m_clipState = ClipState{ DeviceRect{ 0, 0, static_cast<float>(pixelWidth), static_cast<float>(pixelHeight) }, true, 0 };
+                m_clipState.layers = 1;
+                m_inCachedLayer = true;
+                return S_OK;
+            }
+
+            void EndCachedLayer() noexcept override
+            {
+                if (!m_inCachedLayer)
+                {
+                    return;
+                }
+                m_inCachedLayer = false;
+                CachedLayerSaved& saved = m_cachedSaved;
+                // Unbalanced content (should not happen): unwind it on the cache context.
+                while (m_depth > saved.depth)
+                {
+                    PopEntry(m_stack[m_depth - 1]);
+                }
+                m_overflowDepth = 0;
+                m_context->PopAxisAlignedClip();
+                const HRESULT hr = m_context->EndDraw();
+                m_context->SetTarget(nullptr);
+                m_context = saved.context;
+                m_context4 = saved.context4;
+                saved.context.Reset();
+                saved.context4.Reset();
+                m_transform = saved.transform;
+                m_clipState = saved.clipState;
+                m_damageCount = saved.damageCount;
+                for (uint32_t i = 0; i < m_damageCount; ++i)
+                {
+                    m_damage[i] = saved.damage[i];
+                }
+                m_damageBounds = saved.damageBounds;
+                m_damageUsesLayer = saved.damageUsesLayer;
+                m_opaqueCount = saved.opaqueCount;
+                m_width = saved.width;
+                m_height = saved.height;
+                m_dpiScale = saved.dpiScale;
+                m_context->SetTransform(ToD2D(m_transform));
+                if (FAILED(hr))
+                {
+                    ReleaseCachedLayer(saved.key);
+                    if (IsDeviceLoss(hr) && SUCCEEDED(m_perspectiveHr))
+                    {
+                        m_perspectiveHr = hr;
+                    }
+                }
+            }
+
+            uint64_t m_cachedNearest = 0;
+            uint64_t m_cachedCulled = 0;
+            bool DrawCachedLayer(uint64_t key, const RectF& destination, float opacity) noexcept override
+            {
+                if (!m_frameActive || m_inCachedLayer)
+                {
+                    return false;
+                }
+                const auto found = m_cachedLayers.find(key);
+                if (found == m_cachedLayers.end() || !found->second.bitmap)
+                {
+                    return false;
+                }
+                if (m_overflowDepth > 0)
+                {
+                    return true;
+                }
+                static const bool skipDraw = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SKIP_CACHED_DRAW", nullptr, 0) != 0;
+                if (skipDraw)
+                {
+                    return true;
+                }
+                const D2D1_RECT_F rect = ToD2D(destination);
+                // WINUI_IMMEDIATE_CACHED_NEAREST=1: sample cached layers nearest-neighbor when the device transform is a
+                // pixel-aligned translation at the layer's raster scale (WARP's bilinear path is much costlier).
+                static const bool nearestOpt = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CACHED_NEAREST", nullptr, 0) != 0;
+                // WINUI_IMMEDIATE_CACHED_CULL=1: skip cached layers whose device bounds miss the frame damage.
+                static const bool cullOpt = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CACHED_CULL", nullptr, 0) != 0;
+                if (cullOpt)
+                {
+                    D2D1_MATRIX_3X2_F cm;
+                    m_context->GetTransform(&cm);
+                    const float xs[4] = { rect.left, rect.right, rect.left, rect.right };
+                    const float ys[4] = { rect.top, rect.top, rect.bottom, rect.bottom };
+                    float l = FLT_MAX, tp = FLT_MAX, rr = -FLT_MAX, bt = -FLT_MAX;
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        const float x = (xs[i] * cm._11 + ys[i] * cm._21 + cm._31) * m_dpiScale;
+                        const float y = (xs[i] * cm._12 + ys[i] * cm._22 + cm._32) * m_dpiScale;
+                        l = (std::min)(l, x); rr = (std::max)(rr, x); tp = (std::min)(tp, y); bt = (std::max)(bt, y);
+                    }
+                    const PixelRect& d = m_damageBounds;
+                    if (rr <= static_cast<float>(d.left) || bt <= static_cast<float>(d.top) || l >= static_cast<float>(d.right)
+                        || tp >= static_cast<float>(d.bottom))
+                    {
+                        ++m_cachedCulled;
+                        return true;
+                    }
+                }
+                D2D1_INTERPOLATION_MODE mode = D2D1_INTERPOLATION_MODE_LINEAR;
+                if (nearestOpt)
+                {
+                    D2D1_MATRIX_3X2_F m;
+                    m_context->GetTransform(&m);
+                    const float s = m_dpiScale;
+                    const float px = (m.dx + rect.left * m._11) * s;
+                    const float py = (m.dy + rect.top * m._22) * s;
+                    const float w = (rect.right - rect.left) * m._11 * s;
+                    const float h = (rect.bottom - rect.top) * m._22 * s;
+                    const float bw = static_cast<float>(found->second.width);
+                    const float bh = static_cast<float>(found->second.height);
+                    if (m._12 == 0 && m._21 == 0 && std::fabs(px - std::round(px)) < 0.01f && std::fabs(py - std::round(py)) < 0.01f
+                        && std::fabs(w - bw) < 0.01f && std::fabs(h - bh) < 0.01f)
+                    {
+                        mode = D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
+                        ++m_cachedNearest;
+                    }
+                }
+                m_context->DrawBitmap(found->second.bitmap.Get(), &rect, (std::min)((std::max)(opacity, 0.0f), 1.0f),
+                    mode, nullptr, nullptr);
+                CountPrimitive(destination);
+                return true;
+            }
+
+            void ReleaseCachedLayer(uint64_t key) noexcept override
+            {
+                const auto found = m_cachedLayers.find(key);
+                if (found == m_cachedLayers.end())
+                {
+                    return;
+                }
+                if (found->second.bitmap)
+                {
+                    m_cachedLayerBytes -= static_cast<uint64_t>(found->second.width) * found->second.height * 4;
+                    ++m_churnDestroyed;
+                }
+                m_cachedLayers.erase(found);
+            }
+
             void FillPath(const PathData& path, const ColorF& color) noexcept override
             {
                 if (!m_frameActive)
@@ -1259,7 +1484,7 @@ namespace RenderingBackend
             void BlurBackdrop(const RectF& rect, float radiusX, float radiusY, float blurRadius) noexcept override
             {
                 // Inside a perspective layer the backdrop is not in the layer: skipped (reported by the walk).
-                if (!m_frameActive || !(rect.right > rect.left) || !(rect.bottom > rect.top) || !(blurRadius > 0) || m_perspectiveDepth > 0)
+                if (!m_frameActive || !(rect.right > rect.left) || !(rect.bottom > rect.top) || !(blurRadius > 0) || m_perspectiveDepth > 0 || m_inCachedLayer)
                 {
                     return;
                 }
@@ -1423,6 +1648,7 @@ namespace RenderingBackend
                     return m_lost ? m_lostHr : E_ILLEGAL_METHOD_CALL;
                 }
 
+                EndCachedLayer();
                 UnwindStack();
                 PopDamageClip();
                 m_frameActive = false;
@@ -1522,6 +1748,7 @@ namespace RenderingBackend
                 {
                     inventory.surfaceBytes += slot.bitmap ? static_cast<uint64_t>(slot.width) * slot.height * 4 : 0;
                 }
+                inventory.surfaceBytes += m_cachedLayerBytes;
                 const uint32_t brushes = (m_brush ? 1 : 0) + (m_auxBrush ? 1 : 0);
                 const uint32_t bitmaps = static_cast<uint32_t>(m_bitmaps.size());
                 const uint32_t effects = (m_shadowEffect ? 1 : 0) + (m_backdropCrop ? 5 : 0);
@@ -3360,6 +3587,34 @@ namespace RenderingBackend
             uint32_t m_perspectiveDepth = 0;
             uint32_t m_perspectiveUsed = 0; // bit per slot, this frame
             HRESULT m_perspectiveHr = S_OK;
+            // ---- retained layers ----
+            struct CachedLayer
+            {
+                ComPtr<ID2D1Bitmap1> bitmap;
+                uint32_t width = 0, height = 0;
+                float scale = 0;
+            };
+            struct CachedLayerSaved
+            {
+                uint64_t key = 0;
+                ComPtr<ID2D1DeviceContext> context;
+                ComPtr<ID2D1DeviceContext4> context4;
+                Matrix3x2F transform{};
+                ClipState clipState;
+                PixelRect damage[MaxDamageRects]{};
+                uint32_t damageCount = 0;
+                PixelRect damageBounds{};
+                bool damageUsesLayer = false;
+                uint32_t opaqueCount = 0;
+                uint32_t width = 0, height = 0;
+                float dpiScale = 1;
+                uint32_t depth = 0;
+            };
+            ComPtr<ID2D1DeviceContext> m_cacheContext;
+            std::unordered_map<uint64_t, CachedLayer> m_cachedLayers;
+            uint64_t m_cachedLayerBytes = 0;
+            bool m_inCachedLayer = false;
+            CachedLayerSaved m_cachedSaved;
             ComPtr<ID2D1DeviceContext> m_context;
             ComPtr<IDWriteFactory> m_dwriteFactory;
             ComPtr<ID2D1SolidColorBrush> m_brush;

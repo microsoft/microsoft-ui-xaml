@@ -137,6 +137,14 @@ namespace
         return s_fullWalk;
     }
 
+    // ---- retained layers ---- WINUI_IMMEDIATE_RETAINED_LAYERS=1 caches each independent (animating) layer's subtree in a
+    // painter bitmap in element space and draws it with one transformed bitmap draw per frame (painters that support it).
+    bool IsRetainedLayersEnabled()
+    {
+        static const bool s_retained = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_RETAINED_LAYERS", nullptr, 0) != 0;
+        return s_retained;
+    }
+
     // Prototype diagnostics: WINUI_IMMEDIATE_STATS=<path.txt> appends one line per painted island frame.
     FILE* GetStatsFile()
     {
@@ -438,6 +446,8 @@ namespace ImmediateRenderingDetail
         bool pinned = false;   // PushLayer of an independent layer: never folded (the render thread re-evaluates it)
         // ---- imaging ----
         uint64_t generation = 0; // Bitmap: pixel generation of `key` (ImageSurfaceWrapper::GetContentGeneration)
+        // ---- retained layers ---- drawing commands: element-space ink bounds (empty = unknown)
+        RectF ink;
     };
 
     struct GlyphRunData
@@ -526,6 +536,49 @@ namespace ImmediateRenderingDetail
         bool borrow = false; // decoded surface XAML never writes again: a CPU painter may draw from it in place
     };
 
+    // ---- retained layers ---- Per independent layer (parallel to DisplayList::layers), computed by the UI thread: whether
+    // its subtree can be drawn from a cached bitmap in the layer element's space, and how.
+    struct RetainedLayerInfo
+    {
+        bool ok = false;
+        uint8_t reason = 0;         // why not ok (stats only)
+        uint64_t signature = 0;     // subtree content in element space
+        RectF bounds;               // element DIPs covered by the cache
+        float rasterScale = 1;      // cache pixels per element DIP
+        uint32_t pixelWidth = 0;
+        uint32_t pixelHeight = 0;
+        Matrix3x2F toLocal;         // inverse of the layer's world0 (island DIPs -> element DIPs)
+        uint32_t anchor = 0;        // first drawing command of the subtree
+        Matrix3x2F anchorToWorld;   // world0 * inverse(anchor transform at the walk): world = anchorToWorld * anchor transform
+        std::vector<uint64_t> fieldHashes;
+        uint64_t parts[5] = {};     // diagnostics: transform, clip, fields, payload, bounds hashes
+        std::vector<float> xforms;  // element-space transform of each subtree command (compared with a tolerance: float noise)
+    };
+
+    // Painter-side cached layers of an island, keyed by the layer element (guarded by IndependentState::mutex).
+    struct RetainedLayerCache
+    {
+        struct Entry
+        {
+            uint64_t signature = 0;
+            uint32_t pixelWidth = 0;
+            uint32_t pixelHeight = 0;
+            float rasterScale = 0;
+            uint64_t lastUsed = 0;
+            uint64_t parts[5] = {};
+            std::vector<uint64_t> fieldHashes;
+            RectF bounds;
+            std::vector<float> xforms;
+        };
+        std::unordered_map<const CUIElement*, Entry> entries;
+        uint64_t frame = 0;
+        uint32_t hits = 0, rebuilds = 0, bails = 0, fallbacks = 0; // since the last stats line
+        uint32_t bailReasons[10] = {};
+        uint32_t staleReasons[9] = {};
+        std::wstring sample;
+        uint32_t sampledMask = 0; // new, xform, clip, fields, payload, bounds, size, scale, unknown
+    };
+
     struct DisplayList
     {
         std::vector<Command> commands;
@@ -542,6 +595,7 @@ namespace ImmediateRenderingDetail
         // Open windowed popups found by the island walk and the world transform of their child (S14).
         std::vector<std::pair<CPopup*, CMILMatrix>> windowedPopups;
         std::vector<IndependentLayer> layers; // innermost first
+        std::vector<RetainedLayerInfo> retained; // ---- retained layers ---- parallel to layers (empty when disabled)
         int64_t snapshotQpc = 0;  // QPC (microseconds) when the walk sampled the animation clocks
         // ---- clips3d ----
         std::vector<IImmediatePainter::Matrix4x4F> perspective; // PushPerspective: key
@@ -644,6 +698,7 @@ struct ImmediateRenderer::IslandState
     std::vector<WindowedPopup> popups;
     bool windowedPopup = false; // this state paints a windowed popup's window
     IndependentIsland independent;
+    RetainedLayerCache retained; // ---- retained layers ----
 
     // ---- dmanip ---- InteractionTracker input redirection (ScrollPresenter wheel and TryRedirectForManipulation)
     // hit-tests the island's Composition tree, which in immediate mode is only this sprite. Each walked ScrollPresenter's
@@ -1433,6 +1488,7 @@ namespace
             command.transform = ToMatrix(m);
             command.clip = clip;
             command.owner = element;
+            command.ink = localInk;
 
             Fnv fnv;
             fnv.hash = r.signature;
@@ -3946,6 +4002,261 @@ bool ImmediateRenderer::ReuseSubtree(
     return true;
 }
 
+// ---- retained layers ----
+struct RetainedContext
+{
+    RetainedLayerCache* cache = nullptr;
+    float scale = 1; // physical pixels per DIP (damage rects are physical)
+};
+
+namespace
+{
+    // A drawing command's clip in the layer element's space (DIPs). False when it cannot be expressed as an axis-aligned
+    // rect there. Clips equal to the layer's outer clip (applied when the cache is drawn) or containing the command's
+    // ink are unbounded.
+    bool RetainedLocalClip(const Command& c, const Matrix3x2F& toLocal, const RectF& outerClip, const RectF& enclosing, bool axisAligned,
+        _Out_ RectF* clip) noexcept
+    {
+        *clip = c_unbounded;
+        const RectF inner{ enclosing.left + 0.01f, enclosing.top + 0.01f, enclosing.right - 0.01f, enclosing.bottom - 0.01f };
+        if (RectsNear(c.clip, outerClip) || Contains(c.clip, ImmediateIndependent::TransformBounds(c.transform, c.ink))
+            || (!IsEmptyRect(inner) && Contains(c.clip, inner)))
+        {
+            return true;
+        }
+        if (!axisAligned)
+        {
+            return false;
+        }
+        *clip = ImmediateIndependent::TransformBounds(toLocal, c.clip);
+        return true;
+    }
+
+    // Per command after a layer push (up to its pop): the layer's outer clip narrowed by the world bounds of the clip pushes
+    // inside the layer that enclose the command. Those pushes are replayed into the cache, so a command clip containing
+    // this rect clips nothing extra (the walk narrows children's clips by a rotated clip push's bounds for culling only).
+    void RetainedEnclosingClips(const DisplayList& list, size_t push, const RectF& outerClip, _Out_ std::vector<RectF>* out)
+    {
+        const size_t end = list.commands[push].index;
+        out->assign(end - push - 1, outerClip);
+        std::vector<std::pair<size_t, RectF>> stack;
+        RectF current = outerClip;
+        for (size_t k = push + 1; k < end; ++k)
+        {
+            while (!stack.empty() && k >= stack.back().first)
+            {
+                current = stack.back().second;
+                stack.pop_back();
+            }
+            (*out)[k - push - 1] = current;
+            const Command& c = list.commands[k];
+            if ((c.type == CommandType::PushRoundedClip || c.type == CommandType::PushGeometryClip) && c.index > k)
+            {
+                stack.emplace_back(c.index, current);
+                current = IntersectRect(current, ImmediateIndependent::TransformBounds(c.transform, c.rect));
+            }
+        }
+    }
+
+    // Decides, per independent layer, whether its subtree is drawn from a cached bitmap in element space (UI thread).
+    void ComputeRetainedLayers(DisplayList& list, float scale)
+    {
+        list.retained.assign(list.layers.size(), RetainedLayerInfo{});
+        for (size_t li = 0; li < list.layers.size(); ++li)
+        {
+            const IndependentLayer& layer = list.layers[li];
+            RetainedLayerInfo& info = list.retained[li];
+            const size_t push = layer.pushIndex;
+            if (push >= list.commands.size())
+            {
+                continue;
+            }
+            const Command& p = list.commands[push];
+            if (p.type != CommandType::PushLayer || !p.pinned || p.index <= push || p.index >= list.commands.size())
+            {
+                info.reason = 1;
+                continue;
+            }
+            Matrix3x2F toLocal;
+            if (!ImmediateIndependent::Invert(layer.world0, &toLocal))
+            {
+                info.reason = 2;
+                continue;
+            }
+            const Matrix3x2F& w0 = layer.world0;
+            const bool axisAligned = w0.m12 == 0 && w0.m21 == 0;
+
+            Fnv fnv;
+            Fnv fx, fc, ff;
+            RectF bounds{};
+            bool bail = false;
+            bool haveAnchor = false;
+            std::vector<RectF> enclosing;
+            RetainedEnclosingClips(list, push, layer.outerClip, &enclosing);
+            for (size_t k = push + 1; k < p.index && !bail; ++k)
+            {
+                const Command& c = list.commands[k];
+                if (c.type == CommandType::Nop)
+                {
+                    continue;
+                }
+                if (c.type == CommandType::PushPerspective || c.type == CommandType::PopPerspective || c.type == CommandType::Backdrop
+                    || c.type == CommandType::InvertRect || (c.type == CommandType::PushLayer && c.pinned))
+                {
+                    info.reason = 3;
+                    bail = true;
+                    break;
+                }
+                const bool usesTransform = IsDrawing(c.type) || IsPush(c.type); // pops carry an unused (identity) transform
+                const Matrix3x2F local = usesTransform ? ImmediateIndependent::Multiply(c.transform, toLocal) : Matrix3x2F{ 1, 0, 0, 1, 0, 0 };
+                fnv.AddValue(c.type);
+                const int64_t q[] = { Quantize(local.m11), Quantize(local.m12), Quantize(local.m21), Quantize(local.m22), Quantize(local.dx), Quantize(local.dy) };
+                info.xforms.insert(info.xforms.end(), { local.m11, local.m12, local.m21, local.m22, local.dx, local.dy });
+                fx.Add(q, sizeof(q));
+                // PushGeometryClip's key is a per-frame index into list.paths; its path content is hashed below.
+                const uint64_t contentKey = c.type == CommandType::PushGeometryClip ? 0 : c.key;
+                {
+                    Fnv& f = ff;
+                    f.AddValue(c.type);
+                    f.AddValue(c.rect);
+                    f.AddValue(c.color);
+                    f.AddValue(c.radiusX);
+                    f.AddValue(c.radiusY);
+                    f.AddValue(c.thickness);
+                    f.AddValue(c.fontSize);
+                    f.AddValue(c.fontWeight);
+                    f.AddValue(c.opacity);
+                    f.AddValue(contentKey);
+                    f.AddValue(c.generation);
+                    f.AddValue(c.sourceRect);
+                    Fnv g[6];
+                    g[0].AddValue(c.rect); g[1].AddValue(c.color); g[2].AddValue(c.opacity);
+                    g[3].AddValue(contentKey); g[4].AddValue(c.generation); g[5].AddValue(c.sourceRect);
+                    for (int gi = 0; gi < 6; ++gi) { info.fieldHashes.push_back(g[gi].hash); }
+                }
+                fnv.AddValue(c.rect);
+                fnv.AddValue(c.color);
+                fnv.AddValue(c.radiusX);
+                fnv.AddValue(c.radiusY);
+                fnv.AddValue(c.thickness);
+                fnv.AddValue(c.fontSize);
+                fnv.AddValue(c.fontWeight);
+                fnv.AddValue(c.opacity);
+                fnv.AddValue(contentKey);
+                fnv.AddValue(c.generation);
+                fnv.AddValue(c.sourceRect);
+                if (IsPush(c.type))
+                {
+                    fnv.AddValue(static_cast<uint32_t>(c.index - k));
+                    if (c.type == CommandType::PushGeometryClip)
+                    {
+                        const PathGeometryData& path = list.paths[static_cast<size_t>(c.key)];
+                        fnv.Add(path.verbs.data(), path.verbs.size() * sizeof(PathVerb));
+                        fnv.Add(path.points.data(), path.points.size() * sizeof(PointF));
+                        fnv.AddValue(path.nonZero);
+                    }
+                    continue;
+                }
+                if (!IsDrawing(c.type))
+                {
+                    continue;
+                }
+                RectF clip;
+                if (IsEmptyRect(c.ink) || !RetainedLocalClip(c, toLocal, layer.outerClip, enclosing[k - push - 1], axisAligned, &clip))
+                {
+                    info.reason = IsEmptyRect(c.ink) ? 4 : 5;
+                    bail = true;
+                    break;
+                }
+                const int64_t qc[] = { Quantize(clip.left), Quantize(clip.top), Quantize(clip.right), Quantize(clip.bottom) };
+                fnv.Add(qc, sizeof(qc));
+                fc.Add(qc, sizeof(qc));
+                bounds = UnionRect(bounds, IntersectRect(ImmediateIndependent::TransformBounds(local, c.ink), clip));
+                if (!haveAnchor && RectsNear(c.clip, layer.outerClip))
+                {
+                    Matrix3x2F inverse;
+                    if (ImmediateIndependent::Invert(c.transform, &inverse))
+                    {
+                        info.anchor = static_cast<uint32_t>(k);
+                        info.anchorToWorld = ImmediateIndependent::Multiply(w0, inverse);
+                        haveAnchor = true;
+                    }
+                }
+                if (c.type == CommandType::Text)
+                {
+                    const auto& text = list.strings[c.index];
+                    const auto& family = list.strings[c.index + 1];
+                    fnv.Add(text.data(), text.size() * sizeof(wchar_t));
+                    fnv.Add(family.data(), family.size() * sizeof(wchar_t));
+                }
+                else if (c.type == CommandType::GlyphRun || c.type == CommandType::BrushGlyphRun)
+                {
+                    const GlyphRunData& run = list.glyphRuns[c.index];
+                    if (run.paint != nullptr)
+                    {
+                        fnv.AddValue(run.paint->Hash());
+                    }
+                    fnv.AddValue(run.face.Get());
+                    fnv.AddValue(run.emSize);
+                    fnv.AddValue(run.bidiLevel);
+                    fnv.Add(run.indices.data(), run.indices.size() * sizeof(uint16_t));
+                    fnv.Add(run.advances.data(), run.advances.size() * sizeof(float));
+                    fnv.Add(run.offsets.data(), run.offsets.size() * sizeof(GlyphOffset));
+                    fnv.AddValue(run.useColorFont);
+                }
+                else if (c.type == CommandType::FillPath || c.type == CommandType::StrokePath || c.type == CommandType::FillGradient
+                    || c.type == CommandType::FillPathGradient || c.type == CommandType::BrushFill || c.type == CommandType::BrushStroke)
+                {
+                    const PathGeometryData& path = list.paths[c.index];
+                    if (path.paint != nullptr)
+                    {
+                        fnv.AddValue(path.paint->Hash());
+                    }
+                    fnv.Add(path.verbs.data(), path.verbs.size() * sizeof(PathVerb));
+                    fnv.Add(path.points.data(), path.points.size() * sizeof(PointF));
+                    fnv.AddValue(path.nonZero);
+                    fnv.Add(path.stops.data(), path.stops.size() * sizeof(GradientStop));
+                    fnv.AddValue(path.gradientStart);
+                    fnv.AddValue(path.gradientEnd);
+                    fnv.AddValue(path.gradientOpacity);
+                }
+            }
+            if (bail || !haveAnchor || IsEmptyRect(bounds))
+            {
+                info.reason = bail ? info.reason : !haveAnchor ? 6 : 7;
+                continue;
+            }
+            bounds = { std::floor(bounds.left + 0.01f) - 2, std::floor(bounds.top + 0.01f) - 2, std::ceil(bounds.right - 0.01f) + 2,
+                std::ceil(bounds.bottom - 0.01f) + 2 };
+            const float axis = std::max(std::sqrt(w0.m11 * w0.m11 + w0.m12 * w0.m12), std::sqrt(w0.m21 * w0.m21 + w0.m22 * w0.m22));
+            const float rs = std::max(0.25f, std::ceil(scale * axis * 4.0f - 0.01f) / 4.0f);
+            const float pw = std::ceil((bounds.right - bounds.left) * rs);
+            const float ph = std::ceil((bounds.bottom - bounds.top) * rs);
+            if (!(pw >= 1 && ph >= 1 && pw <= 2048 && ph <= 2048))
+            {
+                info.reason = 8;
+                continue;
+            }
+            {
+                Fnv fb;
+                fb.AddValue(bounds);
+                info.parts[0] = fx.hash;
+                info.parts[1] = fc.hash;
+                info.parts[2] = ff.hash;
+                info.parts[3] = fnv.hash; // full (payload changes show here only)
+                info.parts[4] = fb.hash;
+            }
+            info.ok = true;
+            info.signature = fnv.hash == 0 ? 1 : fnv.hash;
+            info.bounds = bounds;
+            info.rasterScale = rs;
+            info.pixelWidth = static_cast<uint32_t>(pw);
+            info.pixelHeight = static_cast<uint32_t>(ph);
+            info.toLocal = toLocal;
+        }
+    }
+}
+
 // Replays a display list's commands that intersect the damage. skipGroups: skip push/pop groups whose recorded bounds miss
 // the damage (the render thread moves layers outside their recorded group bounds, so it replays every group).
 static void ReplayCommands(
@@ -3957,7 +4268,8 @@ static void ReplayCommands(
     const std::vector<RectF>& damage,
     bool skipGroups,
     _Inout_ uint32_t& elementsRendered,
-    _In_opt_ const std::vector<uint8_t>* clearTypeRuns = nullptr)
+    _In_opt_ const std::vector<uint8_t>* clearTypeRuns = nullptr,
+    _In_opt_ RetainedContext* retained = nullptr)
 {
     auto intersects = [&](const RectF& bounds)
     {
@@ -3987,6 +4299,188 @@ static void ReplayCommands(
             clipPushed = false;
         }
     };
+    // ---- retained layers ---- Draws a pinned layer's subtree from its cached bitmap (rebuilt from the original commands
+    // in element space when its content changed). True when the group was handled (drawn or entirely outside the damage).
+    auto drawRetained = [&](size_t pushIndex, const Command& push) -> bool
+    {
+        const RetainedLayerInfo* info = nullptr;
+        const IndependentLayer* layer = nullptr;
+        for (size_t li = 0; li < list.layers.size() && li < list.retained.size(); ++li)
+        {
+            if (list.layers[li].pushIndex == pushIndex)
+            {
+                info = &list.retained[li];
+                layer = &list.layers[li];
+                break;
+            }
+        }
+        RetainedLayerCache& cache = *retained->cache;
+        if (info == nullptr || !info->ok || info->anchor >= commands.size() || push.owner == nullptr)
+        {
+            ++cache.bailReasons[info == nullptr ? 9 : !info->ok ? info->reason : 0];
+            ++cache.bails;
+            return false;
+        }
+        if (!(push.opacity > 0))
+        {
+            return true;
+        }
+        const Command& anchor = commands[info->anchor];
+        const Matrix3x2F world = ImmediateIndependent::Multiply(info->anchorToWorld, anchor.transform);
+        const RectF dest{ info->bounds.left, info->bounds.top, info->bounds.left + info->pixelWidth / info->rasterScale,
+            info->bounds.top + info->pixelHeight / info->rasterScale };
+        const RectF island = IntersectRect(ImmediateIndependent::TransformBounds(world, dest), anchor.clip);
+        if (IsEmptyRect(island) || !intersects(ToDevice(island, retained->scale)))
+        {
+            return true;
+        }
+        const uint64_t key = reinterpret_cast<uint64_t>(push.owner);
+        RetainedLayerCache::Entry& entry = cache.entries[push.owner];
+        entry.lastUsed = cache.frame;
+        auto withinTol = [](float a, float b, float tol) { return std::fabs(a - b) <= tol; };
+        size_t badXform = SIZE_MAX;
+        bool geometrySame = entry.xforms.size() == info->xforms.size()
+            && withinTol(entry.bounds.left, info->bounds.left, 0.05f) && withinTol(entry.bounds.top, info->bounds.top, 0.05f)
+            && withinTol(entry.bounds.right, info->bounds.right, 0.05f) && withinTol(entry.bounds.bottom, info->bounds.bottom, 0.05f);
+        for (size_t xi = 0; geometrySame && xi < info->xforms.size(); ++xi)
+        {
+            // Linear parts within 1e-3, translations within 0.02 DIP: sub-pixel float noise from world0 inversion.
+            geometrySame = withinTol(entry.xforms[xi], info->xforms[xi], (xi % 6) < 4 ? 1e-3f : 0.02f);
+            if (!geometrySame)
+            {
+                badXform = xi;
+            }
+        }
+        bool fresh = geometrySame && entry.signature == info->signature && entry.pixelWidth == info->pixelWidth
+            && entry.pixelHeight == info->pixelHeight && entry.rasterScale == info->rasterScale;
+        if (!fresh)
+        {
+            // Exclusive stale classification: 0 new, 1 command count, 2 transform, 3 bounds, 4 pixel size, 5 scale, 6 clip,
+            // 7 fields, 8 payload/other. One sample per reason per stats window.
+            int r = 8;
+            if (entry.signature == 0) { r = 0; }
+            else if (entry.xforms.size() != info->xforms.size()) { r = 1; }
+            else if (badXform != SIZE_MAX) { r = 2; }
+            else if (!geometrySame) { r = 3; }
+            else if (entry.pixelWidth != info->pixelWidth || entry.pixelHeight != info->pixelHeight) { r = 4; }
+            else if (entry.rasterScale != info->rasterScale) { r = 5; }
+            else if (entry.parts[1] != info->parts[1]) { r = 6; }
+            else if (entry.parts[2] != info->parts[2]) { r = 7; }
+            ++cache.staleReasons[r];
+            if (r != 0 && (cache.sampledMask & (1u << r)) == 0)
+            {
+                cache.sampledMask |= 1u << r;
+                wchar_t msg[512];
+                if (r == 7 && entry.fieldHashes.size() == info->fieldHashes.size())
+                {
+                    size_t fi = 0;
+                    while (fi < info->fieldHashes.size() && entry.fieldHashes[fi] == info->fieldHashes[fi]) { ++fi; }
+                    const auto& c = commands[pushIndex + 1 + fi / 6];
+                    swprintf_s(msg, L"# retained-why r=7 frame=%llu cmd=%zu field=%zu type=%d rect=[%g %g %g %g] op=%g key=%llu gen=%llu\n", cache.frame, fi / 6, fi % 6,
+                        static_cast<int>(c.type), c.rect.left, c.rect.top, c.rect.right, c.rect.bottom, c.opacity,
+                        static_cast<unsigned long long>(c.key), static_cast<unsigned long long>(c.generation));
+                }
+                else if (r == 2)
+                {
+                    const size_t b = badXform - badXform % 6;
+                    swprintf_s(msg, L"# retained-why r=2 frame=%llu cmd=%zu type=%d old=[%g %g %g %g %g %g] new=[%g %g %g %g %g %g]\n", cache.frame, b / 6,
+                        static_cast<int>(commands[pushIndex + 1 + b / 6].type),
+                        entry.xforms[b], entry.xforms[b + 1], entry.xforms[b + 2], entry.xforms[b + 3], entry.xforms[b + 4], entry.xforms[b + 5],
+                        info->xforms[b], info->xforms[b + 1], info->xforms[b + 2], info->xforms[b + 3], info->xforms[b + 4], info->xforms[b + 5]);
+                }
+                else
+                {
+                    swprintf_s(msg, L"# retained-why r=%d frame=%llu bounds=[%g %g %g %g]->[%g %g %g %g] px=%ux%u->%ux%u scale=%g->%g n=%zu->%zu\n", r, cache.frame,
+                        entry.bounds.left, entry.bounds.top, entry.bounds.right, entry.bounds.bottom,
+                        info->bounds.left, info->bounds.top, info->bounds.right, info->bounds.bottom,
+                        entry.pixelWidth, entry.pixelHeight, info->pixelWidth, info->pixelHeight, entry.rasterScale, info->rasterScale,
+                        entry.xforms.size() / 6, info->xforms.size() / 6);
+                }
+                cache.sample += msg;
+            }
+        }
+        popClip();
+        for (int attempt = 0; attempt < 2; ++attempt)
+        {
+            if (!fresh)
+            {
+                // Original (walk-time) commands, rebased into the cache: element space offset by the bounds origin.
+                const Command& original = list.commands[pushIndex];
+                const size_t first = pushIndex + 1;
+                std::vector<Command> local(list.commands.begin() + first, list.commands.begin() + original.index);
+                const bool axisAligned = layer->world0.m12 == 0 && layer->world0.m21 == 0;
+                const Matrix3x2F toCache = ImmediateIndependent::Multiply(info->toLocal, Matrix3x2F{ 1, 0, 0, 1, -info->bounds.left, -info->bounds.top });
+                std::vector<RectF> enclosing;
+                RetainedEnclosingClips(list, pushIndex, layer->outerClip, &enclosing);
+                bool ok = true;
+                for (size_t k = 0; k < local.size() && ok; ++k)
+                {
+                    Command& lc = local[k];
+                    if (IsDrawing(lc.type))
+                    {
+                        RectF clip;
+                        ok = RetainedLocalClip(lc, info->toLocal, layer->outerClip, enclosing[k], axisAligned, &clip);
+                        lc.clip = RectsEqual(clip, c_unbounded) ? c_unbounded : OffsetRect(clip, -info->bounds.left, -info->bounds.top);
+                    }
+                    else
+                    {
+                        lc.clip = c_unbounded;
+                    }
+                    if (IsPush(lc.type))
+                    {
+                        lc.index -= static_cast<uint32_t>(first);
+                    }
+                    lc.transform = ImmediateIndependent::Multiply(lc.transform, toCache);
+                    lc.pinned = false;
+                }
+                if (!ok || FAILED(painter.BeginCachedLayer(key, info->pixelWidth, info->pixelHeight, info->rasterScale)))
+                {
+                    break;
+                }
+                const std::vector<RectF> none;
+                ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
+                painter.EndCachedLayer();
+                entry.signature = info->signature;
+                entry.pixelWidth = info->pixelWidth;
+                entry.pixelHeight = info->pixelHeight;
+                entry.rasterScale = info->rasterScale;
+                std::copy(std::begin(info->parts), std::end(info->parts), std::begin(entry.parts));
+                entry.bounds = info->bounds;
+                entry.xforms = info->xforms;
+                entry.fieldHashes = info->fieldHashes;
+                ++cache.rebuilds;
+            }
+            const RectF cachedDest{ entry.bounds.left, entry.bounds.top, entry.bounds.left + info->pixelWidth / info->rasterScale,
+                entry.bounds.top + info->pixelHeight / info->rasterScale };
+            const bool clipped = !Contains(anchor.clip, islandClip);
+            if (clipped)
+            {
+                setTransform(identity);
+                painter.PushAxisAlignedClip(anchor.clip);
+            }
+            setTransform(world);
+            const bool drawn = painter.DrawCachedLayer(key, cachedDest, push.opacity);
+            if (clipped)
+            {
+                painter.PopAxisAlignedClip();
+            }
+            if (drawn)
+            {
+                cache.hits += fresh ? 1 : 0;
+                ++elementsRendered;
+                return true;
+            }
+            if (!fresh)
+            {
+                break;
+            }
+            fresh = false; // stale (device lost): rebuild once
+        }
+        entry = RetainedLayerCache::Entry{};
+        entry.lastUsed = cache.frame;
+        ++cache.fallbacks;
+        return false;
+    };
     for (size_t i = 0; i < commands.size(); ++i)
     {
         const Command& c = commands[i];
@@ -3999,6 +4493,11 @@ static void ReplayCommands(
             if (skipGroups && !intersects(c.deviceBounds))
             {
                 i = c.index; // skip the whole group, including its pop
+                continue;
+            }
+            if (retained != nullptr && c.type == CommandType::PushLayer && c.pinned && drawRetained(i, c))
+            {
+                i = c.index;
                 continue;
             }
             popClip();
@@ -4806,14 +5305,39 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
         }
     }
 
+    // ---- retained layers ----
+    RetainedContext retainedContext{ &state.retained, scale };
+    const bool useRetained = IsRetainedLayersEnabled() && state.painter->SupportsCachedLayers();
+    if (useRetained)
+    {
+        ComputeRetainedLayers(list, scale);
+        ++state.retained.frame;
+    }
+
     auto paint = [&](IImmediatePainter& painter)
     {
-        ReplayCommands(painter, list.commands, list, islandClip, fullDamage, damage, true, m_elementsRendered, &clearTypeRuns);
+        ReplayCommands(painter, list.commands, list, islandClip, fullDamage, damage, true, m_elementsRendered, &clearTypeRuns,
+            useRetained ? &retainedContext : nullptr);
     };
 
     // Upload decoded images the painter has not seen, and release ones no longer drawn.
     constexpr uint64_t c_bitmapIdleFrames = 120;
     ++state.frames;
+    if (useRetained)
+    {
+        for (auto it = state.retained.entries.begin(); it != state.retained.entries.end();)
+        {
+            if (state.retained.frame - it->second.lastUsed > 240)
+            {
+                state.painter->ReleaseCachedLayer(reinterpret_cast<uint64_t>(it->first));
+                it = state.retained.entries.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+    }
     for (const BitmapRef& decoded : list.bitmaps)
     {
         const uint64_t key = decoded.key;
@@ -4886,12 +5410,28 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 damagePixels += static_cast<double>(d.right - d.left) * (d.bottom - d.top);
             }
         }
-        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u\n", frameNumber, reinterpret_cast<void*>(surfaceId),
+        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u %u %u %u %u\n", frameNumber, reinterpret_cast<void*>(surfaceId),
             list.records.size(), m_elementsVisited - visitedBefore, m_elementsRendered - renderedBefore,
             m_elementsCulled - culledBefore, list.commands.size(), blits.size(), blits.empty() ? 0 : blits[0].dx,
             blits.empty() ? 0 : blits[0].dy, fullDamage ? 0 : damage.size(), damagePixels, fullDamage ? 1 : 0,
             static_cast<long long>(paintStart - walkStart), static_cast<long long>(paintEnd - paintStart),
-            m_subtreesReused - reusedBefore, scrollRepaints);
+            m_subtreesReused - reusedBefore, scrollRepaints, state.retained.hits, state.retained.rebuilds, state.retained.bails,
+            state.retained.fallbacks);
+        if (state.retained.bails != 0 && frameNumber % 60 == 0)
+        {
+            const uint32_t* r = state.retained.bailReasons;
+            fprintf(statsFile, "# retained-bails %u %u %u %u %u %u %u %u %u %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]);
+        }
+        if (state.retained.rebuilds != 0 && frameNumber % 60 == 0)
+        {
+            const uint32_t* r = state.retained.staleReasons;
+            fprintf(statsFile, "# retained-stale %u %u %u %u %u %u %u %u %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]);
+            if (!state.retained.sample.empty()) { fprintf(statsFile, "%ls", state.retained.sample.c_str()); state.retained.sample.clear(); }
+            state.retained.sampledMask = 0;
+            std::fill(std::begin(state.retained.staleReasons), std::end(state.retained.staleReasons), 0u);
+        }
+        std::fill(std::begin(state.retained.bailReasons), std::end(state.retained.bailReasons), 0u);
+        state.retained.hits = state.retained.rebuilds = state.retained.bails = state.retained.fallbacks = 0;
         fflush(statsFile);
     }
 

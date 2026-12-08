@@ -374,6 +374,26 @@ namespace RenderingBackend
             (void)nowMs;
             return 0;
         }
+
+        // ---- retained layers (WINUI_IMMEDIATE_RETAINED_LAYERS) ----
+        // Persistent offscreen bitmaps keyed by the caller. Between a successful BeginCachedLayer and EndCachedLayer,
+        // drawing goes to the cached bitmap (pixelWidth x pixelHeight, `rasterScale` pixels per DIP, cleared to
+        // transparent, transform reset to identity) instead of the target. Not allowed inside perspective layers or
+        // another cached layer. DrawCachedLayer draws the whole bitmap into `destination` (DIPs, under the current
+        // transform and clips) with linear filtering. Cached layers live until ReleaseCachedLayer or device loss.
+        virtual bool SupportsCachedLayers() const noexcept { return false; }
+        virtual HRESULT BeginCachedLayer(uint64_t key, uint32_t pixelWidth, uint32_t pixelHeight, float rasterScale) noexcept
+        {
+            (void)key; (void)pixelWidth; (void)pixelHeight; (void)rasterScale;
+            return E_NOTIMPL;
+        }
+        virtual void EndCachedLayer() noexcept {}
+        virtual bool DrawCachedLayer(uint64_t key, const RectF& destination, float opacity) noexcept
+        {
+            (void)key; (void)destination; (void)opacity;
+            return false;
+        }
+        virtual void ReleaseCachedLayer(uint64_t key) noexcept { (void)key; }
     };
 
     // Dispatches to the per-backend factories below. Composition is not an immediate painter (E_INVALIDARG).

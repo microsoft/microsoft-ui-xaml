@@ -733,12 +733,14 @@ void ImmediateRenderer::RenderIndependentFrame(_In_ CXamlIslandRoot* island, _In
     const uint32_t frameId = 0x80000000u | (++m_independent->frameCounter & 0x7fffffffu);
     const RectF islandClip{ 0, 0, state.width / scale, state.height / scale };
     uint32_t rendered = 0;
+    RetainedContext retainedContext{ &state.retained, scale };
+    RetainedContext* retained = (!list.retained.empty() && state.painter->SupportsCachedLayers()) ? &retainedContext : nullptr;
     TraceBackendFrameBegin(frameId);
     const int64_t paintStart = QpcMicroseconds();
     const HRESULT hr = PaintTracedFrame(*state.painter, frameId, reinterpret_cast<uint64_t>(island), damage.data(),
         static_cast<uint32_t>(damage.size()), [&](IImmediatePainter& painter)
         {
-            ReplayCommands(painter, commands, list, islandClip, false, damage, false, rendered);
+            ReplayCommands(painter, commands, list, islandClip, false, damage, false, rendered, nullptr, retained);
         });
     const int64_t paintEnd = QpcMicroseconds();
     TraceBackendFrameEnd(frameId, SUCCEEDED(hr));
