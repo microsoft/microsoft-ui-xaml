@@ -7717,6 +7717,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that TemplateSettings.OpenPaneLength stays current while the pane is invisible, while RootSplitView.OpenPaneLength only changes once the pane is visible again (ADO 47131770).")]
+        public void VerifyTemplateSettingsOpenPaneLengthIsCurrentWhilePaneIsInvisible()
+        {
+            var navView = SetupPaneInvisibleNavigationView(NavigationViewPaneDisplayMode.Left, 600.0);
+            RunOnUIThread.Execute(() =>
+            {
+                var splitView = (SplitView)VisualTreeUtils.FindVisualChildByName(navView, "RootSplitView");
+                navView.IsPaneVisible = true;
+                Content.UpdateLayout();
+                VerifyAreClose(320.0, splitView.OpenPaneLength, "Precondition: default pane length");
+
+                navView.IsPaneVisible = false;
+                Content.UpdateLayout();
+                navView.OpenPaneLength = 200.0;
+                Content.UpdateLayout();
+                VerifyAreClose(200.0, navView.TemplateSettings.OpenPaneLength, "TemplateSettings.OpenPaneLength follows OpenPaneLength while the pane is invisible");
+                VerifyAreClose(320.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength doesn't change while the pane is invisible");
+
+                navView.Width = 160.0;
+                Content.UpdateLayout();
+                VerifyAreClose(160.0, navView.TemplateSettings.OpenPaneLength, "TemplateSettings.OpenPaneLength follows the width while the pane is invisible");
+                VerifyAreClose(320.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength doesn't change while the pane is invisible");
+
+                navView.Width = 600.0;
+                Content.UpdateLayout();
+                navView.IsPaneVisible = true;
+                Content.UpdateLayout();
+                VerifyAreClose(200.0, navView.TemplateSettings.OpenPaneLength, "TemplateSettings.OpenPaneLength after the pane becomes visible");
+                VerifyAreClose(200.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength after the pane becomes visible");
+            });
+        }
+
         private NavigationView SetupPaneInvisibleNavigationView(NavigationViewPaneDisplayMode paneDisplayMode, double width)
         {
             NavigationView navView = null;
