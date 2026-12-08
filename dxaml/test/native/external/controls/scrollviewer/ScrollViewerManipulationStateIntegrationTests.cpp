@@ -369,4 +369,88 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_LESS_THAN(std::abs(itemAfter.Width - itemBefore.Width * after.zoomFactor), 1.0f);
     }
 
+    void ScrollViewerManipulationStateIntegrationTests::ViewportWidenedDuringAnimatedChangeViewKeepsAnimationTarget()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        auto root = LoadContent<xaml_controls::Grid>(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+            L"<ScrollViewer Width='300' Height='240' HorizontalAlignment='Left' VerticalAlignment='Top' "
+            L"HorizontalScrollBarVisibility='Auto' VerticalScrollBarVisibility='Auto'>"
+            L"<Rectangle Width='600' Height='2000' Fill='Red'/></ScrollViewer></Grid>");
+        VERIFY_IS_NOT_NULL(root);
+        if (!root)
+        {
+            return;
+        }
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        RunOnUIThread([&]() { scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(root->Children->GetAt(0)); });
+        VERIFY_IS_NOT_NULL(scrollViewer);
+        if (!scrollViewer)
+        {
+            return;
+        }
+        const ViewState before = ReadView(scrollViewer);
+        VERIFY_ARE_EQUAL(0.0, before.horizontalOffset);
+        VERIFY_ARE_EQUAL(0.0, before.verticalOffset);
+        VerifyNear(300.0, before.scrollableWidth, L"scrollable width before");
+
+        auto log = std::make_shared<ViewLog>();
+        ViewLogRegistrations registrations;
+        RunOnUIThread([&]()
+        {
+            AttachViewLog(registrations, scrollViewer, log);
+            // From the first animation frame: widen the viewport while the horizontal offset stays 0.
+            log->onFirstViewChanging = [scrollViewer]() { scrollViewer->Width = 360; };
+        });
+        auto detach = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    log->onFirstViewChanging = nullptr;
+                    registrations.changing.Detach();
+                    registrations.changed.Detach();
+                });
+            }
+            catch (...) {}
+        });
+
+        Arm(log);
+        bool accepted = false;
+        RunOnUIThread([&]() { accepted = scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(900.0), nullptr, false); });
+        VERIFY_IS_TRUE(accepted);
+        VERIFY_IS_TRUE(log->changingEvent->WaitForNoThrow(std::chrono::milliseconds(5000)));
+
+        // Wait (bounded) for the animation to land on its target.
+        ViewState after = {};
+        for (int elapsed = 0; elapsed < 10000; elapsed += 100)
+        {
+            log->finalEvent->WaitForNoThrow(std::chrono::milliseconds(100));
+            after = ReadView(scrollViewer);
+            if (std::abs(after.verticalOffset - 900.0) <= 0.5)
+            {
+                break;
+            }
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        after = ReadView(scrollViewer);
+        bool widenedDuringDirectManipulation = false;
+        double viewportWidth = 0;
+        RunOnUIThread([&]()
+        {
+            widenedDuringDirectManipulation = log->wasInDirectManipulation;
+            viewportWidth = scrollViewer->ViewportWidth;
+        });
+        LOG_OUTPUT(L"In DManip at the width change: %d; offsets (%.2f, %.2f); viewport width %.2f; scrollable width %.2f.",
+            static_cast<int>(widenedDuringDirectManipulation), after.horizontalOffset, after.verticalOffset, viewportWidth, after.scrollableWidth);
+        // Precondition: the width changed while the DManip animation was running.
+        VERIFY_IS_TRUE(widenedDuringDirectManipulation);
+        VerifyNear(900.0, after.verticalOffset, L"vertical offset");
+        VERIFY_ARE_EQUAL(0.0, after.horizontalOffset);
+        VerifyNear(360.0, viewportWidth, L"viewport width");
+        VerifyNear(240.0, after.scrollableWidth, L"scrollable width");
+    }
+
 } } } } } }

@@ -414,6 +414,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Mirror case: a horizontal VirtualizingStackPanel (logical horizontal offsets) with 30 items of 20x190: the horizontal
         // bar appears, the viewport height shrinks to 180 < 190, so the vertical bar must appear too.
         double viewportHeight = 0;
+        extentWidth = -1;
         extentHeight = -1;
         horizontal = xaml::Visibility::Collapsed;
         vertical = xaml::Visibility::Collapsed;
@@ -425,10 +426,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 horizontal = sv->ComputedHorizontalScrollBarVisibility;
                 vertical = sv->ComputedVerticalScrollBarVisibility;
                 viewportHeight = sv->ViewportHeight;
+                extentWidth = sv->ExtentWidth;
                 extentHeight = sv->ExtentHeight;
             }
         });
-        LOG_OUTPUT(L"Horizontal logical list: bars (%d, %d), viewport height %f, extent height %f.", static_cast<int>(horizontal), static_cast<int>(vertical), viewportHeight, extentHeight);
+        LOG_OUTPUT(L"Horizontal logical list: bars (%d, %d), viewport height %f, extent %fx%f.", static_cast<int>(horizontal), static_cast<int>(vertical), viewportHeight, extentWidth, extentHeight);
+        // Logical horizontal extent (item count, far below the 600px pixel width of 30 items), pixel vertical extent.
+        VERIFY_IS_LESS_THAN(extentWidth, 100.0);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(extentWidth, 30.0);
         VERIFY_ARE_EQUAL(190.0, extentHeight);
         VERIFY_ARE_EQUAL(180.0, viewportHeight);
         VERIFY_ARE_EQUAL(xaml::Visibility::Visible, horizontal);

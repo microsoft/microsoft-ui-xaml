@@ -417,16 +417,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
         LOG_OUTPUT(L"Reset log: %s", resetLog.c_str());
-        // The children are cleared once, then one or more Reset notifications follow; nothing is inserted or removed.
-        const std::wstring clearPrefix = L"Clear;";
-        VERIFY_IS_TRUE(resetLog.compare(0, clearPrefix.size(), clearPrefix) == 0);
-        std::wstring resets = (resetLog.size() > clearPrefix.size()) ? resetLog.substr(clearPrefix.size()) : std::wstring();
-        VERIFY_IS_FALSE(resets.empty());
-        while (resets.compare(0, 3, L"A0;") == 0)
+        // The children are cleared exactly once and one or more Reset notifications arrive; nothing is inserted or removed.
+        // The relative order of OnClearChildren and OnItemsChanged(Reset) is not part of the public contract.
+        int clears = 0, resetCount = 0, others = 0;
+        for (size_t start = 0; start < resetLog.size();)
         {
-            resets.erase(0, 3);
+            const size_t end = resetLog.find(L';', start);
+            const std::wstring entry = resetLog.substr(start, end == std::wstring::npos ? std::wstring::npos : end - start);
+            clears += entry == L"Clear" ? 1 : 0;
+            resetCount += entry == L"A0" ? 1 : 0;
+            others += (entry != L"Clear" && entry != L"A0") ? 1 : 0;
+            start = end == std::wstring::npos ? resetLog.size() : end + 1;
         }
-        VERIFY_ARE_EQUAL(std::wstring(), resets);
+        VERIFY_ARE_EQUAL(1, clears);
+        VERIFY_IS_GREATER_THAN(resetCount, 0);
+        VERIFY_ARE_EQUAL(0, others);
         VERIFY_ARE_EQUAL(std::wstring(L"b0;b1;b2;"), shown);
     }
 

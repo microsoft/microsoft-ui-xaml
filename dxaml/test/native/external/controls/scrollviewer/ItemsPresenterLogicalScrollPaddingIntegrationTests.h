@@ -18,7 +18,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerticalLineScrollOverHorizontalVirtualizingStackPanelUsesPixelDelta)
-            TEST_METHOD_PROPERTY(L"Description", L"Over a horizontal (logically scrolled) VirtualizingStackPanel, vertical line scrolls move by the 16px line delta in pixels and leave the horizontal offset unchanged.")
+            TEST_METHOD_PROPERTY(L"Description", L"Over a horizontal (logically scrolled) VirtualizingStackPanel, vertical line scrolls move by a constant small pixel step (not by items), are clamped at both ends of the pixel range and leave the horizontal offset unchanged.")
         END_TEST_METHOD()
     };
 

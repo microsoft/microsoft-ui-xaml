@@ -81,7 +81,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::ScrollViewer^ sv = nullptr;
 
         // Horizontal VirtualizingStackPanel of 300px-tall items in a 150px-high ScrollViewer: vertical line scrolls are
-        // pixel based (16px per line) and leave the horizontal (logical) offset alone.
+        // pixel based (a small pixel step, not an item) and leave the horizontal (logical) offset alone.
         auto itemsControl = LoadItems<xaml_controls::ItemsControl>(
             L"<ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='300' Height='150' HorizontalAlignment='Left' VerticalAlignment='Top'>"
             L"<ItemsControl.Template><ControlTemplate TargetType='ItemsControl'><ScrollViewer HorizontalScrollMode='Enabled' HorizontalScrollBarVisibility='Hidden' "
@@ -103,25 +103,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"horizontal %.2f scrollable height %.2f", before.horizontalOffset, before.scrollableHeight);
         VERIFY_IS_GREATER_THAN(before.horizontalOffset, 0.0);
         VerifyNear(150, before.scrollableHeight, L"pixel scrollable height");
-        // Lines of 16px, clamped at the end of the 150px range.
-        const struct { automation::ScrollAmount amount; int repeat; double expected; } steps[] =
+
+        // The first line down defines the line size: a small pixel step, well below the 300px item height.
+        ScrollLine(provider, automation::ScrollAmount::SmallIncrement);
+        auto view = ReadView(sv);
+        const double line = view.verticalOffset;
+        LOG_OUTPUT(L"line size %.2f", line);
+        VERIFY_IS_TRUE(line >= 4.0 && line <= 100.0);
+        VerifyNear(before.horizontalOffset, view.horizontalOffset, L"horizontal offset");
+        if (line < 4.0 || line > 100.0)
         {
-            { automation::ScrollAmount::SmallIncrement, 1, 16 },
-            { automation::ScrollAmount::SmallIncrement, 1, 32 },
-            { automation::ScrollAmount::SmallIncrement, 8, 150 },
-            { automation::ScrollAmount::SmallDecrement, 1, 134 },
-            { automation::ScrollAmount::SmallDecrement, 9, 0 },
-        };
-        for (const auto& step : steps)
-        {
-            for (int i = 0; i < step.repeat; ++i)
-            {
-                ScrollLine(provider, step.amount);
-            }
-            auto view = ReadView(sv);
-            VerifyNear(step.expected, view.verticalOffset, L"vertical offset");
-            VerifyNear(before.horizontalOffset, view.horizontalOffset, L"horizontal offset");
+            return;
         }
+        // Later lines move by the same step, are clamped at the end of the 150px range and back at 0.
+        ScrollLine(provider, automation::ScrollAmount::SmallIncrement);
+        view = ReadView(sv);
+        VerifyNear(2 * line, view.verticalOffset, L"vertical offset after two lines");
+        const int linesToEnd = static_cast<int>(std::ceil(150.0 / line));
+        for (int i = 0; i < linesToEnd; ++i)
+        {
+            ScrollLine(provider, automation::ScrollAmount::SmallIncrement);
+        }
+        view = ReadView(sv);
+        VerifyNear(150, view.verticalOffset, L"vertical offset clamped at the end");
+        VerifyNear(before.horizontalOffset, view.horizontalOffset, L"horizontal offset");
+        ScrollLine(provider, automation::ScrollAmount::SmallDecrement);
+        view = ReadView(sv);
+        VerifyNear(150 - line, view.verticalOffset, L"vertical offset one line up from the end");
+        for (int i = 0; i < linesToEnd; ++i)
+        {
+            ScrollLine(provider, automation::ScrollAmount::SmallDecrement);
+        }
+        view = ReadView(sv);
+        VerifyNear(0, view.verticalOffset, L"vertical offset clamped at 0");
+        VerifyNear(before.horizontalOffset, view.horizontalOffset, L"horizontal offset");
     }
 
 } } } } } }

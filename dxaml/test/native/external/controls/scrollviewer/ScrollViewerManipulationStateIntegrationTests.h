@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A Ctrl+wheel zoom-in on a horizontally virtualized ListBox keeps the horizontal offset within the scrollable range and keeps the item under the pointer under it, scaled by the zoom factor.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ViewportWidenedDuringAnimatedChangeViewKeepsAnimationTarget)
+            TEST_METHOD_PROPERTY(L"Description", L"Widening a ScrollViewer while an animated vertical ChangeView runs lets the animation land on its target, keeps the horizontal offset at 0 and reports the new viewport and scrollable widths.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
