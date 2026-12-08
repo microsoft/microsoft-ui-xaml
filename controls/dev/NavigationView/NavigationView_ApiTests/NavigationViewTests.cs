@@ -7750,6 +7750,77 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that NavigationView replaces the template's RootSplitView.OpenPaneLength binding to TemplateSettings.OpenPaneLength with its own value, but keeps a value the app sets on RootSplitView and a binding with a converter (ADO 47131770).")]
+        public void VerifyRootSplitViewOpenPaneLengthOwnership()
+        {
+            var navView = SetupPaneInvisibleNavigationView(NavigationViewPaneDisplayMode.Left, 600.0);
+            RunOnUIThread.Execute(() =>
+            {
+                var splitView = (SplitView)VisualTreeUtils.FindVisualChildByName(navView, "RootSplitView");
+                navView.IsPaneVisible = true;
+                Content.UpdateLayout();
+
+                // Stock template: NavigationView replaces the template's binding with its own value, clamped to the width.
+                navView.Width = 264.0;
+                Content.UpdateLayout();
+                Verify.IsTrue(splitView.ReadLocalValue(SplitView.OpenPaneLengthProperty) is double, "NavigationView replaces the stock template's RootSplitView.OpenPaneLength binding with a value");
+                VerifyAreClose(264.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength follows the width while the pane is visible");
+
+                // The same binding again, e.g. from a template copied from an earlier version.
+                splitView.SetBinding(SplitView.OpenPaneLengthProperty, new global::Microsoft.UI.Xaml.Data.Binding()
+                {
+                    RelativeSource = new global::Microsoft.UI.Xaml.Data.RelativeSource() { Mode = global::Microsoft.UI.Xaml.Data.RelativeSourceMode.TemplatedParent },
+                    Path = new PropertyPath("TemplateSettings.OpenPaneLength"),
+                });
+                Verify.IsNotNull(splitView.GetBindingExpression(SplitView.OpenPaneLengthProperty), "Precondition: RootSplitView.OpenPaneLength is bound");
+
+                navView.Width = 296.0;
+                Content.UpdateLayout();
+                Verify.IsNull(splitView.GetBindingExpression(SplitView.OpenPaneLengthProperty), "NavigationView replaces the TemplateSettings.OpenPaneLength binding");
+                VerifyAreClose(296.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength while the pane is visible");
+
+                navView.IsPaneVisible = false;
+                Content.UpdateLayout();
+                navView.Width = 248.0;
+                Content.UpdateLayout();
+                VerifyAreClose(248.0, navView.TemplateSettings.OpenPaneLength, "Precondition: TemplateSettings.OpenPaneLength follows the width");
+                VerifyAreClose(296.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength doesn't change while the pane is invisible");
+
+                navView.IsPaneVisible = true;
+                Content.UpdateLayout();
+                VerifyAreClose(248.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength after the pane becomes visible");
+
+                // A value the app sets on RootSplitView is kept.
+                splitView.OpenPaneLength = 150.0;
+                navView.Width = 600.0;
+                Content.UpdateLayout();
+                navView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                Content.UpdateLayout();
+                VerifyAreClose(320.0, navView.TemplateSettings.OpenPaneLength, "Precondition: TemplateSettings.OpenPaneLength follows the width");
+                VerifyAreClose(150.0, splitView.OpenPaneLength, "NavigationView keeps the app's RootSplitView.OpenPaneLength");
+
+                // A binding with a converter is the template's own, and is kept too.
+                var converted = new global::Microsoft.UI.Xaml.Data.Binding()
+                {
+                    RelativeSource = new global::Microsoft.UI.Xaml.Data.RelativeSource() { Mode = global::Microsoft.UI.Xaml.Data.RelativeSourceMode.TemplatedParent },
+                    Path = new PropertyPath("TemplateSettings.OpenPaneLength"),
+                    Converter = new HalfLengthConverter(),
+                };
+                splitView.SetBinding(SplitView.OpenPaneLengthProperty, converted);
+                navView.Width = 400.0;
+                Content.UpdateLayout();
+                Verify.IsNotNull(splitView.GetBindingExpression(SplitView.OpenPaneLengthProperty), "NavigationView keeps a binding with a converter");
+                VerifyAreClose(160.0, splitView.OpenPaneLength, "RootSplitView.OpenPaneLength from the template's converter");
+            });
+        }
+
+        private class HalfLengthConverter : global::Microsoft.UI.Xaml.Data.IValueConverter
+        {
+            public object Convert(object value, Type targetType, object parameter, string language) => (double)value / 2.0;
+            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotImplementedException();
+        }
+
         private NavigationView SetupPaneInvisibleNavigationView(NavigationViewPaneDisplayMode paneDisplayMode, double width)
         {
             NavigationView navView = null;
