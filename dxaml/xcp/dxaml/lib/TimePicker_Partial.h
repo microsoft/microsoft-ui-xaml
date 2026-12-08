@@ -123,6 +123,13 @@ namespace DirectUI
                 _In_ HSTRING strClockIdentifier,
                 _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter ** ppDateFormatter);
 
+            _Check_return_ HRESULT GetCachedFormatterWithClock(
+                _In_ HSTRING strFormat,
+                _In_ HSTRING strClockIdentifier,
+                _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
+                _Inout_ wrl_wrappers::HString& strCachedClockIdentifier,
+                _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
+
             // Sets our sentinel date to the given calendar. This date is 21st of July 2011 midnight.
             // On this day there are no known daylight saving transitions.
             _Check_return_ HRESULT SetSentinelDate(
@@ -277,6 +284,19 @@ namespace DirectUI
             // of creating new calendars.
             TrackerPtr<wg::ICalendar> m_tpCalendar;
 
+            // Cached DateTimeFormatters keyed by clock identifier.
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpTimeFormatter;
+            wrl_wrappers::HString m_strTimeFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpHourFormatter;
+            wrl_wrappers::HString m_strHourFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpMinuteFormatter;
+            wrl_wrappers::HString m_strMinuteFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpPeriodFormatter;
+            wrl_wrappers::HString m_strPeriodFormatterClockIdentifier;
+
             ctl::EventPtr<SelectionChangedEventCallback> m_epHourSelectionChangedHandler;
             ctl::EventPtr<SelectionChangedEventCallback> m_epMinuteSelectionChangedHandler;
             ctl::EventPtr<SelectionChangedEventCallback> m_epPeriodSelectionChangedHandler;
@@ -298,5 +318,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingTime{ false };
+            bool* m_pFlyoutButtonContentUpdated{ nullptr };
     };
 }

@@ -352,31 +352,32 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
     case KnownPropertyIndex::TimePicker_SelectedTime:
         {
+            bool flyoutButtonContentUpdated = false;
+
             if (!m_isPropagatingTime)
             {
                 ctl::ComPtr<wf::IReference<wf::TimeSpan>> selectedTime;
                 IFC_RETURN(get_SelectedTime(&selectedTime));
 
+                wf::TimeSpan targetTime = GetNullTimeSentinel();
                 if (selectedTime)
                 {
-                    wf::TimeSpan time;
-                    IFC_RETURN(selectedTime->get_Value(&time));
-
-                    {
-                        m_isPropagatingTime = true;
-                        auto scopeGuard = wil::scope_exit([this]() { m_isPropagatingTime = false; });
-                        IFC_RETURN(put_Time(time));
-                    }
+                    IFC_RETURN(selectedTime->get_Value(&targetTime));
                 }
-                else
+
                 {
                     m_isPropagatingTime = true;
-                    auto scopeGuard = wil::scope_exit([this]() { m_isPropagatingTime = false; });
-                    IFC_RETURN(put_Time(GetNullTimeSentinel()));
+                    auto prevFlyoutButtonContentUpdated = m_pFlyoutButtonContentUpdated;
+                    m_pFlyoutButtonContentUpdated = &flyoutButtonContentUpdated;
+                    auto scopeGuard = wil::scope_exit([this, prevFlyoutButtonContentUpdated]() {
+                        m_isPropagatingTime = false;
+                        m_pFlyoutButtonContentUpdated = prevFlyoutButtonContentUpdated;
+                    });
+                    IFC_RETURN(put_Time(targetTime));
                 }
             }
 
-            if (m_tpFlyoutButton.Get())
+            if (m_tpFlyoutButton.Get() && !flyoutButtonContentUpdated)
             {
                 IFC_RETURN(UpdateFlyoutButtonContent());
             }
@@ -994,9 +995,13 @@ TimePicker::UpdateFlyoutButtonContent()
     {
         if (selectedTime)
         {
-            IFC_RETURN(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strHourFormat).Get(),
-                strClockIdentifier.Get(), &spDateFormatter));
-            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.GetAddressOf()));
+            IFC_RETURN(GetCachedFormatterWithClock(
+                wrl_wrappers::HStringReference(s_strHourFormat).Get(),
+                strClockIdentifier.Get(),
+                m_tpHourFormatter,
+                m_strHourFormatterClockIdentifier,
+                &spDateFormatter));
+            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.ReleaseAndGetAddressOf()));
 
             IFC_RETURN(m_tpHourTextBlock->put_Text(strFormattedDate));
         }
@@ -1014,9 +1019,13 @@ TimePicker::UpdateFlyoutButtonContent()
     {
         if (selectedTime)
         {
-            IFC_RETURN(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strMinuteFormat).Get(),
-                strClockIdentifier.Get(), &spDateFormatter));
-            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.GetAddressOf()));
+            IFC_RETURN(GetCachedFormatterWithClock(
+                wrl_wrappers::HStringReference(s_strMinuteFormat).Get(),
+                strClockIdentifier.Get(),
+                m_tpMinuteFormatter,
+                m_strMinuteFormatterClockIdentifier,
+                &spDateFormatter));
+            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.ReleaseAndGetAddressOf()));
 
             IFC_RETURN(m_tpMinuteTextBlock->put_Text(strFormattedDate));
         }
@@ -1034,9 +1043,13 @@ TimePicker::UpdateFlyoutButtonContent()
     {
         if (selectedTime)
         {
-            IFC_RETURN(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strPeriodFormat).Get(),
-                strClockIdentifier.Get(), &spDateFormatter));
-            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.GetAddressOf()));
+            IFC_RETURN(GetCachedFormatterWithClock(
+                wrl_wrappers::HStringReference(s_strPeriodFormat).Get(),
+                strClockIdentifier.Get(),
+                m_tpPeriodFormatter,
+                m_strPeriodFormatterClockIdentifier,
+                &spDateFormatter));
+            IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.ReleaseAndGetAddressOf()));
 
             IFC_RETURN(m_tpPeriodTextBlock->put_Text(strFormattedDate));
         }
@@ -1051,6 +1064,11 @@ TimePicker::UpdateFlyoutButtonContent()
         }
     }
     IFC_RETURN(RefreshFlyoutButtonAutomationName());
+
+    if (m_pFlyoutButtonContentUpdated)
+    {
+        *m_pFlyoutButtonContentUpdated = true;
+    }
 
     return S_OK;
 }
@@ -1166,14 +1184,41 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT TimePicker::GetCachedFormatterWithClock(
+    _In_ HSTRING strFormat,
+    _In_ HSTRING strClockIdentifier,
+    _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
+    _Inout_ wrl_wrappers::HString& strCachedClockIdentifier,
+    _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter)
+{
+    if (!(tpFormatter.Get()
+        && strClockIdentifier == strCachedClockIdentifier))
+    {
+        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
+
+        tpFormatter.Clear();
+        IFC_RETURN(CreateNewFormatterWithClock(strFormat, strClockIdentifier, &spFormatter));
+        SetPtrValue(tpFormatter, spFormatter.Get());
+        IFC_RETURN(::WindowsDuplicateString(strClockIdentifier, strCachedClockIdentifier.ReleaseAndGetAddressOf()));
+    }
+
+    IFC_RETURN(tpFormatter.CopyTo(ppDateFormatter));
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT TimePicker::GetTimeFormatter(
     _In_ HSTRING strClockIdentifier,
     _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter ** ppDateFormatter)
 {
-    return CreateNewFormatterWithClock(
-                wrl_wrappers::HStringReference(STR_LEN_PAIR(L"shorttime")).Get(),
-                strClockIdentifier,
-                ppDateFormatter);
+    IFC_RETURN(GetCachedFormatterWithClock(
+        wrl_wrappers::HStringReference(STR_LEN_PAIR(L"shorttime")).Get(),
+        strClockIdentifier,
+        m_tpTimeFormatter,
+        m_strTimeFormatterClockIdentifier,
+        ppDateFormatter));
+
+    return S_OK;
 }
 
 // Sets our sentinel date to the given calendar. This date is 21st of July 2011 midnight.
@@ -1224,8 +1269,12 @@ TimePicker::GenerateHours()
     INT32 numberOfHours = 0;
 
     IFC(get_ClockIdentifier(strClockIdentifier.GetAddressOf()));
-    IFC(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strHourFormat).Get(),
-                            strClockIdentifier.Get(), &spFormatter));
+    IFC(GetCachedFormatterWithClock(
+        wrl_wrappers::HStringReference(s_strHourFormat).Get(),
+        strClockIdentifier.Get(),
+        m_tpHourFormatter,
+        m_strHourFormatterClockIdentifier,
+        &spFormatter));
 
     IFC(SetSentinelDate(m_tpCalendar.Get()));
     IFC(m_tpCalendar->get_NumberOfHoursInThisPeriod(&numberOfHours));
@@ -1266,8 +1315,12 @@ TimePicker::GenerateMinutes()
     INT32 firstMinuteInThisHour = 0;
 
     IFC(get_ClockIdentifier(strClockIdentifier.GetAddressOf()));
-    IFC(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strMinuteFormat).Get(),
-                            strClockIdentifier.Get(), &spFormatter));
+    IFC(GetCachedFormatterWithClock(
+        wrl_wrappers::HStringReference(s_strMinuteFormat).Get(),
+        strClockIdentifier.Get(),
+        m_tpMinuteFormatter,
+        m_strMinuteFormatterClockIdentifier,
+        &spFormatter));
     IFC(SetSentinelDate(m_tpCalendar.Get()));
     IFC(GetAdjustedMinuteIncrement(&minuteIncrement));
     IFC(m_tpCalendar->get_LastMinuteInThisHour(&lastMinute));
@@ -1305,8 +1358,12 @@ TimePicker::GeneratePeriods()
     BOOLEAN twelveHourNotSupported = FALSE;
 
     IFC(get_ClockIdentifier(strClockIdentifier.GetAddressOf()));
-    IFC(CreateNewFormatterWithClock(wrl_wrappers::HStringReference(s_strPeriodFormat).Get(),
-                            strClockIdentifier.Get(), &spFormatter));
+    IFC(GetCachedFormatterWithClock(
+        wrl_wrappers::HStringReference(s_strPeriodFormat).Get(),
+        strClockIdentifier.Get(),
+        m_tpPeriodFormatter,
+        m_strPeriodFormatterClockIdentifier,
+        &spFormatter));
     IFC(SetSentinelDate(m_tpCalendar.Get()));
 
     IFC(m_tpPeriodSource->Clear());
@@ -1675,50 +1732,53 @@ TimePicker::UpdateDisplay()
 
     PreventReactionToSelectionChange();
 
-    IFC(GetSelectedTime(&timeSpan));
-    IFC(GetDateTimeFromTimeSpan(timeSpan, &dateTime));
-    IFC(m_tpCalendar->SetDateTime(dateTime));
+    if (m_tpHourPicker.Get() || m_tpMinutePicker.Get() || m_tpPeriodPicker.Get())
+    {
+        IFC(GetSelectedTime(&timeSpan));
+        IFC(GetDateTimeFromTimeSpan(timeSpan, &dateTime));
+        IFC(m_tpCalendar->SetDateTime(dateTime));
 
-    // Calculate the period index and set it
-    if (m_is12HourClock)
-    {
-        IFC(m_tpCalendar->get_Period(&period));
-        IFC(m_tpCalendar->get_FirstPeriodInThisDay(&firstPeriodInThisDay));
-        if (m_tpPeriodPicker.Get())
+        // Calculate the period index and set it
+        if (m_is12HourClock)
         {
-            IFC(m_tpPeriodPicker->put_SelectedIndex(period - firstPeriodInThisDay));
+            IFC(m_tpCalendar->get_Period(&period));
+            IFC(m_tpCalendar->get_FirstPeriodInThisDay(&firstPeriodInThisDay));
+            if (m_tpPeriodPicker.Get())
+            {
+                IFC(m_tpPeriodPicker->put_SelectedIndex(period - firstPeriodInThisDay));
+            }
         }
-    }
 
-    // Calculate the hour index and set it
-    IFC(m_tpCalendar->get_Hour(&hour));
-    IFC(m_tpCalendar->get_FirstHourInThisPeriod(&firstHourInThisPeriod));
-    if (m_is12HourClock)
-    {
-        // For 12 hour clock 12 am and 12 pm are always the first element (index 0) in hour picker.
-        // Other hours translate directly to indices. So it is sufficient to make a mod operation while translating
-        // hour to index.
-        if (m_tpHourPicker.Get())
+        // Calculate the hour index and set it
+        IFC(m_tpCalendar->get_Hour(&hour));
+        IFC(m_tpCalendar->get_FirstHourInThisPeriod(&firstHourInThisPeriod));
+        if (m_is12HourClock)
         {
-            IFC(m_tpHourPicker->put_SelectedIndex(hour % TIMEPICKER_COERCION_OFFSET));
+            // For 12 hour clock 12 am and 12 pm are always the first element (index 0) in hour picker.
+            // Other hours translate directly to indices. So it is sufficient to make a mod operation while translating
+            // hour to index.
+            if (m_tpHourPicker.Get())
+            {
+                IFC(m_tpHourPicker->put_SelectedIndex(hour % TIMEPICKER_COERCION_OFFSET));
+            }
         }
-    }
-    else
-    {
-        // For 24 hour clock, Hour translates exactly to the hour picker's selected index.
-        if (m_tpHourPicker.Get())
+        else
         {
-            IFC(m_tpHourPicker->put_SelectedIndex(hour));
+            // For 24 hour clock, Hour translates exactly to the hour picker's selected index.
+            if (m_tpHourPicker.Get())
+            {
+                IFC(m_tpHourPicker->put_SelectedIndex(hour));
+            }
         }
-    }
 
-    // Calculate the minute index and set it
-    IFC(GetAdjustedMinuteIncrement(&minuteIncrement));
-    IFC(m_tpCalendar->get_Minute(&minute));
-    IFC(m_tpCalendar->get_FirstMinuteInThisHour(&firstMinuteInThisHour));
-    if (m_tpMinutePicker)
-    {
-        IFC(m_tpMinutePicker->put_SelectedIndex((minute / minuteIncrement) - firstMinuteInThisHour));
+        // Calculate the minute index and set it
+        IFC(GetAdjustedMinuteIncrement(&minuteIncrement));
+        IFC(m_tpCalendar->get_Minute(&minute));
+        IFC(m_tpCalendar->get_FirstMinuteInThisHour(&firstMinuteInThisHour));
+        if (m_tpMinutePicker)
+        {
+            IFC(m_tpMinutePicker->put_SelectedIndex((minute / minuteIncrement) - firstMinuteInThisHour));
+        }
     }
 
     if (m_tpFlyoutButton)
@@ -1746,12 +1806,9 @@ TimePicker::RefreshSetup()
 
     m_is12HourClock = strClockIdentifier == wrl_wrappers::HStringReference(s_strTwelveHourClock);
 
+    // Clock identifier change may have rendered m_tpCalendar stale.
     IFC(CreateNewCalendar(strClockIdentifier.Get(), &spCalendar));
     IFC(SetSentinelDate(spCalendar.Get()));
-
-    // Clock identifier change may have rendered m_tpCalendar stale.
-    IFC(get_ClockIdentifier(strClockIdentifier.GetAddressOf()));
-    IFC(CreateNewCalendar(strClockIdentifier.Get(), &spCalendar));
     m_tpCalendar.Clear();
     SetPtrValue(m_tpCalendar, spCalendar.Get());
 

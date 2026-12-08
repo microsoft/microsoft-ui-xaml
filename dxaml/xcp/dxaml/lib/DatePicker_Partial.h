@@ -86,6 +86,12 @@ namespace DirectUI
                 _In_ HSTRING strCalendarIdentifier,
                _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
 
+            // Returns the cached DateTimeFormatter for the given Calendar for generating the automation
+            // name string for the currently selected date.
+            _Check_return_ HRESULT GetSelectedDateFormatter(
+                _In_ HSTRING strCalendarIdentifier,
+                _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
+
 
             // Clears everything and refreshes the helper objects. After that, generates and
             // sets the itemssources to selectors.
@@ -302,6 +308,10 @@ namespace DirectUI
             TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpDateFormatter;
             wrl_wrappers::HString m_strDateCalendarIdentifier;
 
+            // Cached DateTimeFormatter for generating the FlyoutButton automation name string.
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpSelectedDateFormatter;
+            wrl_wrappers::HString m_strSelectedDateCalendarIdentifier;
+
             // We use Gregorian Calendar while calculating the default values of Min and Max years. Instead of creating
             // a new calendar every time these values are reached, we create one and reuse it.
             TrackerPtr<wg::ICalendar> m_tpGregorianCalendar;
@@ -362,5 +372,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingDate{ false };
+            bool* m_pFlyoutButtonContentUpdated{ nullptr };
     };
 }
