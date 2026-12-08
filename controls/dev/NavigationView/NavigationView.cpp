@@ -466,6 +466,7 @@ void NavigationView::OnApplyTemplate()
         m_splitViewPaneOpeningRevoker = splitView.PaneOpening(winrt::auto_revoke, { this, &NavigationView::OnSplitViewPaneOpening });
         m_rootSplitViewSizeChangedRevoker = splitView.SizeChanged(winrt::auto_revoke, { this, &NavigationView::OnRootSplitViewSizeChanged });
 
+        UpdateRootSplitViewOpenPaneLength();
         UpdateIsClosedCompact();
     }
 
@@ -1601,10 +1602,7 @@ void NavigationView::UpdateRootSplitViewClip(winrt::Size const& size)
 
 void NavigationView::UpdateOpenPaneLength(double width)
 {
-    // While the pane is invisible, keep the pane length as it is. The SplitView is collapsed to CompactOverlay with a zero
-    // CompactPaneLength then, and each OpenPaneLength change made during a resize renders one frame with the content moved
-    // aside (screen blink). The length is updated again when the pane becomes visible.
-    if (!IsTopNavigationView() && m_rootSplitView && IsPaneVisible())
+    if (!IsTopNavigationView() && m_rootSplitView)
     {
         const auto newOpenPaneLength = std::max(0.0, std::min(width, OpenPaneLength()));
         const bool openPaneLengthChanged = m_OpenPaneLength != newOpenPaneLength;
@@ -1613,11 +1611,29 @@ void NavigationView::UpdateOpenPaneLength(double width)
         const auto templateSettings = GetTemplateSettings();
         templateSettings->OpenPaneLength(m_OpenPaneLength);
 
+        // While the pane is invisible, don't pass the length on to RootSplitView. The SplitView is collapsed to CompactOverlay
+        // with a zero CompactPaneLength then, and each OpenPaneLength change made during a resize renders one frame with the
+        // content moved aside (screen blink). The length is passed on when the pane becomes visible.
+        if (IsPaneVisible())
+        {
+            UpdateRootSplitViewOpenPaneLength();
+        }
+
         // With a PaneTitle, UpdatePaneToggleSize stretches TogglePaneButton to m_OpenPaneLength.
         if (openPaneLengthChanged)
         {
             UpdatePaneToggleSize();
         }
+    }
+}
+
+// RootSplitView.OpenPaneLength is set from code instead of being bound to TemplateSettings.OpenPaneLength, so that it can
+// stay unchanged while the pane is invisible. A local value also replaces that binding in templates copied from older versions.
+void NavigationView::UpdateRootSplitViewOpenPaneLength()
+{
+    if (auto splitView = m_rootSplitView.get())
+    {
+        splitView.OpenPaneLength(m_OpenPaneLength);
     }
 }
 
@@ -4621,8 +4637,9 @@ void NavigationView::OnPropertyChanged(const winrt::DependencyPropertyChangedEve
         }
 
         UpdatePaneToggleButtonVisibility();
-        // The pane length isn't updated in Top mode or while the pane is invisible, so it can be stale here. Update it
-        // before UpdatePaneDisplayMode raises DisplayModeChanged and opens the pane (which also refreshes the toggle size).
+        // The pane length isn't updated in Top mode (and RootSplitView's isn't while the pane is invisible), so it can be
+        // stale here. Update it before UpdatePaneDisplayMode raises DisplayModeChanged and opens the pane (which also
+        // refreshes the toggle size).
         UpdateOpenPaneLength(ActualWidth());
         UpdatePaneDisplayMode(auto_unbox(args.OldValue()), auto_unbox(args.NewValue()));
         UpdatePaneTitleFrameworkElementParents();
@@ -4636,8 +4653,8 @@ void NavigationView::OnPropertyChanged(const winrt::DependencyPropertyChangedEve
         UpdatePaneVisibility();
         UpdateVisualStateForDisplayModeGroup(DisplayMode());
 
-        // Apply the width and OpenPaneLength changes made while the pane was invisible, now that the SplitView is
-        // out of its collapsed state.
+        // Pass the pane length on to RootSplitView, which wasn't updated while the pane was invisible, now that the
+        // SplitView is out of its collapsed state.
         UpdateOpenPaneLength(ActualWidth());
 
         // When NavView is in expaneded mode with fixed window size, setting IsPaneVisible to false doesn't closes the pane
