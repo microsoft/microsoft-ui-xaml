@@ -301,7 +301,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<ScrollBar x:Name='HorizontalScrollBar' Grid.Row='1' Height='20' Orientation='Horizontal' Visibility='{TemplateBinding ComputedHorizontalScrollBarVisibility}'/>"
             L"</Grid></ControlTemplate><ControlTemplate x:Key='ic' TargetType='ItemsControl'><ScrollViewer Template='{StaticResource t}' HorizontalScrollBarVisibility='Auto' "
             L"VerticalScrollBarVisibility='Auto'><ItemsPresenter/></ScrollViewer></ControlTemplate><ItemsPanelTemplate x:Key='p'><VirtualizingStackPanel/></ItemsPanelTemplate>"
-            L"<DataTemplate x:Key='d'><Border Width='190' Height='20'/></DataTemplate></Grid.Resources><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>"
+            L"<DataTemplate x:Key='d'><Border Width='190' Height='20'/></DataTemplate><ItemsPanelTemplate x:Key='ph'><VirtualizingStackPanel Orientation='Horizontal'/></ItemsPanelTemplate>"
+            L"<DataTemplate x:Key='dh'><Border Width='20' Height='190'/></DataTemplate></Grid.Resources><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>"
             L"<Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions></Grid>";
         auto root = sh::LoadContent<xaml_controls::Grid>(ref new Platform::String(markup.c_str()));
         VERIFY_IS_NOT_NULL(root);
@@ -315,6 +316,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const BarCase cases[] = { { 190, 250, true, true }, { 250, 190, true, true }, { 150, 250, false, true }, { 250, 150, true, false } };
         std::vector<xaml_controls::ScrollViewer^> viewers;
         xaml_controls::ItemsControl^ logicalList = nullptr;
+        xaml_controls::ItemsControl^ horizontalLogicalList = nullptr;
         RunOnUIThread([&]()
         {
             for (int i = 0; i < 4; ++i)
@@ -335,22 +337,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 viewers.push_back(scrollViewer);
             }
             auto resource = [&](const wchar_t* key) { return root->Resources->Lookup(ref new Platform::String(key)); };
-            auto list = ref new xaml_controls::ItemsControl();
-            list->Template = safe_cast<xaml_controls::ControlTemplate^>(resource(L"ic"));
-            list->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(resource(L"p"));
-            list->ItemTemplate = safe_cast<xaml::DataTemplate^>(resource(L"d"));
-            list->Width = 200;
-            list->Height = 200;
-            list->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-            list->VerticalAlignment = xaml::VerticalAlignment::Top;
-            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
-            for (int i = 0; i < 30; ++i)
+            auto makeList = [&](const wchar_t* panelKey, const wchar_t* templateKey)
             {
-                items->Append(i);
-            }
-            list->ItemsSource = items;
-            root->Children->Append(list);
-            logicalList = list;
+                auto list = ref new xaml_controls::ItemsControl();
+                list->Template = safe_cast<xaml_controls::ControlTemplate^>(resource(L"ic"));
+                list->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(resource(panelKey));
+                list->ItemTemplate = safe_cast<xaml::DataTemplate^>(resource(templateKey));
+                list->Width = 200;
+                list->Height = 200;
+                list->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                list->VerticalAlignment = xaml::VerticalAlignment::Top;
+                auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+                for (int i = 0; i < 30; ++i)
+                {
+                    items->Append(i);
+                }
+                list->ItemsSource = items;
+                root->Children->Append(list);
+                return list;
+            };
+            logicalList = makeList(L"p", L"d");
+            horizontalLogicalList = makeList(L"ph", L"dh");
+            xaml_controls::Grid::SetColumn(horizontalLogicalList, 1);
+            xaml_controls::Grid::SetRow(horizontalLogicalList, 1);
         });
         TestServices::WindowHelper->WaitForIdle();
 
@@ -401,6 +410,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(180.0, viewportWidth);
         VERIFY_ARE_EQUAL(xaml::Visibility::Visible, vertical);
         VERIFY_ARE_EQUAL(xaml::Visibility::Visible, horizontal);
+
+        // Mirror case: a horizontal VirtualizingStackPanel (logical horizontal offsets) with 30 items of 20x190: the horizontal
+        // bar appears, the viewport height shrinks to 180 < 190, so the vertical bar must appear too.
+        double viewportHeight = 0;
+        extentHeight = -1;
+        horizontal = xaml::Visibility::Collapsed;
+        vertical = xaml::Visibility::Collapsed;
+        RunOnUIThread([&]()
+        {
+            auto sv = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(horizontalLogicalList);
+            if (sv)
+            {
+                horizontal = sv->ComputedHorizontalScrollBarVisibility;
+                vertical = sv->ComputedVerticalScrollBarVisibility;
+                viewportHeight = sv->ViewportHeight;
+                extentHeight = sv->ExtentHeight;
+            }
+        });
+        LOG_OUTPUT(L"Horizontal logical list: bars (%d, %d), viewport height %f, extent height %f.", static_cast<int>(horizontal), static_cast<int>(vertical), viewportHeight, extentHeight);
+        VERIFY_ARE_EQUAL(190.0, extentHeight);
+        VERIFY_ARE_EQUAL(180.0, viewportHeight);
+        VERIFY_ARE_EQUAL(xaml::Visibility::Visible, horizontal);
+        VERIFY_ARE_EQUAL(xaml::Visibility::Visible, vertical);
     }
 
 } } } } } }

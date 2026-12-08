@@ -27,7 +27,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateAutoScrollBarsInNonOverlayTemplate)
-            TEST_METHOD_PROPERTY(L"Description", L"With Auto scroll bars in a template where the bars take layout space, a bar that shrinks the viewport below the content makes the other bar visible too (pixel and logical scroll info); content that still fits keeps the other bar collapsed.")
+            TEST_METHOD_PROPERTY(L"Description", L"With Auto scroll bars in a template where the bars take layout space, a bar that shrinks the viewport below the content makes the other bar visible too (pixel scroll info, and vertical and horizontal logical scroll info); content that still fits keeps the other bar collapsed.")
         END_TEST_METHOD()
     };
 
