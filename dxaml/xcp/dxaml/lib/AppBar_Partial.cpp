@@ -607,11 +607,13 @@ AppBar::OnOpeningImpl(_In_ IInspectable* pArgs)
             {
                 IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
             }
-            ASSERT(applicationBarService);
 
-            // Determine the focus state
-            auto focusState = (m_onLoadFocusState != xaml::FocusState_Unfocused ? m_onLoadFocusState : xaml::FocusState_Programmatic);
-            IFC_RETURN(applicationBarService->FocusApplicationBar(this, focusState));
+            if (applicationBarService)
+            {
+                // Determine the focus state
+                auto focusState = (m_onLoadFocusState != xaml::FocusState_Unfocused ? m_onLoadFocusState : xaml::FocusState_Programmatic);
+                IFC_RETURN(applicationBarService->FocusApplicationBar(this, focusState));
+            }
 
             // Reset the saved focus state
             m_onLoadFocusState = xaml::FocusState_Unfocused;

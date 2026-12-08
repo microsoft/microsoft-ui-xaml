@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Common;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -22,7 +23,7 @@ using Microsoft.UI.Xaml.Markup;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     [TestClass]
-    public class LeakTests : ApiTestBase
+    public partial class LeakTests : ApiTestBase
     {
         private sealed class SelfHandlingWindow : Window
         {
@@ -166,7 +167,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return windowReference;
         }
 
-        private sealed class MeasuringPage : Page
+        private sealed partial class MeasuringPage : Page
         {
             public int MeasureCount { get; private set; }
 
@@ -265,6 +266,191 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             WaitAndGCWithRetries(objects);
             RunOnUIThread.Execute(() => CheckLeaks(objects));
+        }
+
+        private sealed partial class WindowClosingAppBar : AppBar
+        {
+            public Window TargetWindow { get; set; }
+            public bool BaseOnOpeningCompleted { get; private set; }
+
+            protected override void OnOpening(object e)
+            {
+                TargetWindow?.Close();
+                TargetWindow = null;
+                base.OnOpening(e);
+                BaseOnOpeningCompleted = true;
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a delayed FlyoutBase.ShowAt call on an element from a closed Window whose old XamlRoot is still held does not fail-fast and does not poison the Flyout for reuse.")]
+        public void VerifyClosedWindowDelayedFlyoutShowAtDoesNotFailFast()
+        {
+            Window window1 = null;
+            Window window2 = null;
+            Button closedButton = null;
+            Button liveButton = null;
+            XamlRoot heldOldXamlRoot = null;
+            Flyout flyout = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                window1 = new Window();
+                closedButton = new Button() { Content = "Closed" };
+                window1.Content = closedButton;
+                window1.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                heldOldXamlRoot = closedButton.XamlRoot;
+                Verify.IsNotNull(heldOldXamlRoot, "Expected XamlRoot on open Window.");
+                window1.Close();
+                window1 = null;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout = new Flyout() { Content = new TextBlock() { Text = "Delayed" } };
+                flyout.ShowAt(closedButton);
+                Verify.IsFalse(flyout.IsOpen, "Flyout should not open on a closed window's element.");
+
+                // Reusing the same Flyout on a live Window must still succeed.
+                window2 = new Window();
+                liveButton = new Button() { Content = "Live" };
+                window2.Content = liveButton;
+                window2.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout.ShowAt(liveButton);
+                Verify.IsTrue(flyout.IsOpen, "Flyout should open normally on a live Window after a skipped ShowAt on a closed Window.");
+                flyout.Hide();
+                window2.Close();
+                window2 = null;
+                closedButton = null;
+                liveButton = null;
+                heldOldXamlRoot = null;
+                flyout = null;
+            });
+
+            IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that clearing Page.TopAppBar after Window close resets the AppBar to inline mode so reusing it inline in another Window opens via the inline overlay path.")]
+        public void VerifyClosedWindowClearedPageTopAppBarReusedInlineOpensInline()
+        {
+            Window window1 = null;
+            Window window2 = null;
+            Page page1 = null;
+            AppBar reusedBar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                reusedBar = new AppBar() { Content = new TextBlock() { Text = "ReusedBar" } };
+                page1 = new Page()
+                {
+                    TopAppBar = reusedBar,
+                    Content = new Grid(),
+                };
+                window1 = new Window() { Content = page1 };
+                window1.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                window1.Close();
+                window1 = null;
+                page1.TopAppBar = null;
+                page1 = null;
+            });
+
+            IdleSynchronizer.Wait();
+
+            bool inlineOverlayInserted = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var panel = new StackPanel();
+                panel.Children.Add(reusedBar);
+                window2 = new Window() { Content = panel };
+                window2.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                reusedBar.IsOpen = true;
+                reusedBar.UpdateLayout();
+
+                // AppBar::SetupOverlayState runs only in AppBarMode_Inline and inserts a 1x1
+                // light-dismiss Rectangle at index 0 of its LayoutRoot Grid.
+                var layoutRoot = VisualTreeHelper.GetChildrenCount(reusedBar) > 0
+                    ? VisualTreeHelper.GetChild(reusedBar, 0) as Grid
+                    : null;
+                inlineOverlayInserted = layoutRoot != null &&
+                    layoutRoot.Children.Count > 0 &&
+                    layoutRoot.Children[0] is Rectangle;
+
+                reusedBar.IsOpen = false;
+                window2.Close();
+                window2 = null;
+                reusedBar = null;
+            });
+
+            IdleSynchronizer.Wait();
+            Verify.IsTrue(inlineOverlayInserted,
+                "Expected reused AppBar cleared from Page.TopAppBar after Window close to reset to AppBarMode_Inline and create its inline overlay.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that closing the Window inside an AppBar.OnOpening override before calling base does not crash when ClosedDisplayMode is Hidden.")]
+        public void VerifyClosedWindowHiddenTopAppBarOnOpeningDoesNotCrash()
+        {
+            Window window = null;
+            WindowClosingAppBar bar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new WindowClosingAppBar()
+                {
+                    ClosedDisplayMode = AppBarClosedDisplayMode.Hidden,
+                    Content = new TextBlock() { Text = "HiddenBar" },
+                };
+                var page = new Page()
+                {
+                    TopAppBar = bar,
+                    Content = new Grid(),
+                };
+                window = new Window() { Content = page };
+                bar.TargetWindow = window;
+                window.Activate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            bool baseCompleted = false;
+            RunOnUIThread.Execute(() =>
+            {
+                bar.IsOpen = true;
+                baseCompleted = bar.BaseOnOpeningCompleted;
+                window = null;
+                bar = null;
+            });
+
+            IdleSynchronizer.Wait();
+            Verify.IsTrue(baseCompleted,
+                "Expected AppBar.OnOpening base call to complete without crashing when the Window closes before base.OnOpening.");
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

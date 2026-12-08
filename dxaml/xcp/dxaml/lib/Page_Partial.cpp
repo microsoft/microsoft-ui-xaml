@@ -125,16 +125,16 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
                     }
                 }
 
-                // XamlRoot may not yet be available if called before OnLoaded. Nothing further to do.
+                // XamlRoot may not yet be available if called before OnLoaded or after VisualTree shutdown.
                 auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this);
-                if (!xamlRoot)
+                if (xamlRoot)
                 {
-                    break;
+                    IFC(xamlRoot->GetApplicationBarService(applicationBarService));
+                    ASSERT(applicationBarService);
                 }
 
-                // unregister the old app bar
-                IFC(xamlRoot->GetApplicationBarService(applicationBarService));
-                ASSERT(applicationBarService);
+                // Unregister and reset the old app bar even when XamlRoot is unavailable so reusing
+                // the bar in another window treats it as inline rather than top/bottom.
                 if (args.m_pOldValue)
                 {
                     inspectable.Reset();
@@ -144,12 +144,20 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
                     {
                         IFC(GetAppBarClosedHeight(oldAppBar.Get(), &oldClosedHeight));
 
-                        IFC(applicationBarService->UnregisterApplicationBar(oldAppBar.Get()));
+                        if (applicationBarService)
+                        {
+                            IFC(applicationBarService->UnregisterApplicationBar(oldAppBar.Get()));
+                        }
                         IFC(oldAppBar->SetOwner(nullptr));
 
                         // let the appbar know what type it is
                         oldAppBar->SetMode(AppBarMode_Inline);
                     }
+                }
+
+                if (!xamlRoot)
+                {
+                    break;
                 }
 
                 // register the new app bar
@@ -455,16 +463,21 @@ _Check_return_ HRESULT
         {
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
 
         if (topBar)
         {
-            IFC_RETURN(applicationBarService->UnregisterApplicationBar(topBar.Cast<AppBar>()));
+            if (applicationBarService)
+            {
+                IFC_RETURN(applicationBarService->UnregisterApplicationBar(topBar.Cast<AppBar>()));
+            }
             IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(nullptr));
         }
         if (bottomBar)
         {
-            IFC_RETURN(applicationBarService->UnregisterApplicationBar(bottomBar.Cast<AppBar>()));
+            if (applicationBarService)
+            {
+                IFC_RETURN(applicationBarService->UnregisterApplicationBar(bottomBar.Cast<AppBar>()));
+            }
             IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(nullptr));
         }
     }
