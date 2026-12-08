@@ -222,6 +222,17 @@ namespace
         return nullptr;
     }
 
+    bool IsEffectivelyVisible(FrameworkElement const& target)
+    {
+        if (!target.IsLoaded()) return false;
+        for (DependencyObject current = target; current; current = VisualTreeHelper::GetParent(current))
+        {
+            if (auto element = current.try_as<UIElement>(); element && element.Visibility() != Visibility::Visible)
+                return false;
+        }
+        return true;
+    }
+
     IReference<double> AutoNumber(NumberBox const& box)
     {
         // With ValidationMode="Disabled", Value is NaN for both empty and invalid text, so read the text.
@@ -732,9 +743,9 @@ namespace winrt::ChartsSample::implementation
         DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, [weak = get_weak(), target]
         {
             auto self = weak.get();
-            if (!self || self->m_closing || target.Visibility() != Visibility::Visible) return;
+            if (!self || self->m_closing || !IsEffectivelyVisible(target)) return;
             if (target.ActualHeight() == 0.0) target.UpdateLayout();
-            if (self->m_closing || target.Visibility() != Visibility::Visible || target.ActualHeight() == 0.0) return;
+            if (self->m_closing || !IsEffectivelyVisible(target) || target.ActualHeight() == 0.0) return;
             // FromElement is null until a UIA client has reached the element; create the peer then.
             auto peer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(target);
             if (!peer)

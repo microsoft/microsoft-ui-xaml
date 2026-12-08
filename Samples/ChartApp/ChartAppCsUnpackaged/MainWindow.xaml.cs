@@ -1039,14 +1039,25 @@ namespace ChartsSample
             RaiseLiveRegionChanged(target);
         }
 
+        private static bool IsEffectivelyVisible(FrameworkElement target)
+        {
+            if (!target.IsLoaded) return false;
+            for (DependencyObject current = target; current != null; current = VisualTreeHelper.GetParent(current))
+            {
+                if (current is UIElement element && element.Visibility != Visibility.Visible)
+                    return false;
+            }
+            return true;
+        }
+
         private void RaiseLiveRegionChanged(TextBlock target)
         {
             if (_closing) return;
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                if (_closing || target.Visibility != Visibility.Visible) return;
+                if (_closing || !IsEffectivelyVisible(target)) return;
                 if (target.ActualHeight == 0) target.UpdateLayout();
-                if (_closing || target.Visibility != Visibility.Visible || target.ActualHeight == 0) return;
+                if (_closing || !IsEffectivelyVisible(target) || target.ActualHeight == 0) return;
                 // FromElement is null until a UIA client has reached the element; create the peer then.
                 var peer = FrameworkElementAutomationPeer.FromElement(target) ??
                     FrameworkElementAutomationPeer.CreatePeerForElement(target);
