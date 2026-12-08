@@ -915,29 +915,31 @@ void ThemeTransitionTests::ValidateStaggeredEntranceVisibilityTiming()
                     if (storyboard->BeginTime->Value.Duration > 0)
                     {
                         ++delayedStoryboards;
-
-                        auto visibilityAnimation = safe_cast<xaml_animation::DoubleAnimationUsingKeyFrames^>(
-                            storyboard->Children->GetAt(storyboard->Children->Size - 1));
-                        VERIFY_ARE_EQUAL(1u, visibilityAnimation->KeyFrames->Size);
-                        VERIFY_IS_NOT_NULL(dynamic_cast<xaml_animation::DiscreteDoubleKeyFrame^>(visibilityAnimation->KeyFrames->GetAt(0)));
-                        VERIFY_ARE_EQUAL(0LL, visibilityAnimation->KeyFrames->GetAt(0)->KeyTime.TimeSpan.Duration);
-                        VERIFY_ARE_EQUAL(xaml::DurationType::TimeSpan, visibilityAnimation->Duration.Type);
-                        VERIFY_IS_GREATER_THAN(visibilityAnimation->Duration.TimeSpan.Duration, 0LL);
-
-                        auto storyboards = ref new StoryboardVector();
-                        storyboards->Append(storyboard);
-                        TransitionAnimationTiming timing;
-                        VERIFY_IS_TRUE(TryGetTransitionAnimationTiming(
-                            storyboards,
-                            L"(UIElement.TransitionTarget).(TransitionTarget.CompositeTransform).TranslateY",
-                            100.0,
-                            timing));
-                        const auto transitionDuration = timing.latestEnd - storyboard->BeginTime->Value.Duration;
-                        const auto visibilityDuration = visibilityAnimation->Duration.TimeSpan.Duration;
-
-                        // Natural durations are stored as floats; allow one 100-nanosecond tick of rounding.
-                        VERIFY_IS_TRUE(visibilityDuration >= transitionDuration - 1 && visibilityDuration <= transitionDuration + 1);
                     }
+
+                    // Staggered or not, the entrance starts hidden and is revealed at time zero together with its motion.
+                    auto visibilityAnimation = dynamic_cast<xaml_animation::DoubleAnimationUsingKeyFrames^>(
+                        storyboard->Children->GetAt(storyboard->Children->Size - 1));
+                    VERIFY_IS_NOT_NULL(visibilityAnimation);
+                    VERIFY_ARE_EQUAL(1u, visibilityAnimation->KeyFrames->Size);
+                    VERIFY_IS_NOT_NULL(dynamic_cast<xaml_animation::DiscreteDoubleKeyFrame^>(visibilityAnimation->KeyFrames->GetAt(0)));
+                    VERIFY_ARE_EQUAL(0LL, visibilityAnimation->KeyFrames->GetAt(0)->KeyTime.TimeSpan.Duration);
+                    VERIFY_ARE_EQUAL(xaml::DurationType::TimeSpan, visibilityAnimation->Duration.Type);
+                    VERIFY_IS_GREATER_THAN(visibilityAnimation->Duration.TimeSpan.Duration, 0LL);
+
+                    auto storyboards = ref new StoryboardVector();
+                    storyboards->Append(storyboard);
+                    TransitionAnimationTiming timing;
+                    VERIFY_IS_TRUE(TryGetTransitionAnimationTiming(
+                        storyboards,
+                        L"(UIElement.TransitionTarget).(TransitionTarget.CompositeTransform).TranslateY",
+                        100.0,
+                        timing));
+                    const auto transitionDuration = timing.latestEnd - storyboard->BeginTime->Value.Duration;
+                    const auto visibilityDuration = visibilityAnimation->Duration.TimeSpan.Duration;
+
+                    // Natural durations are stored as floats; allow one 100-nanosecond tick of rounding.
+                    VERIFY_IS_TRUE(visibilityDuration >= transitionDuration - 1 && visibilityDuration <= transitionDuration + 1);
                 }
 
                 VERIFY_ARE_EQUAL(staggeringEnabled ? 3u : 0u, delayedStoryboards);
