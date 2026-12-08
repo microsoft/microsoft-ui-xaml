@@ -254,6 +254,9 @@ void ImageDecodeCoverageIntegrationTests::VerifyIcoBitmapImageDecodesClosestFram
         });
     });
 
+    // Scale 1 makes decode sizes physical pixels, so the 16x16 Image below is rendered at exactly 16x16 pixels.
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
     RunOnUIThread([&]()
     {
         image = ref new xaml_controls::Image();
@@ -427,14 +430,8 @@ void ImageDecodeCoverageIntegrationTests::VerifyIcoBitmapImageDecodesClosestFram
     wh->WaitForIdle();
     const uint32_t renderSizeColor = CaptureElementWhen(smallImage, 16.0, 8, 8, &IsOpaque)->At(8, 8);
     LOG_OUTPUT(L"Rasterization scale %f, color %08x", rasterizationScale, renderSizeColor);
-    if (rasterizationScale == 1.0)
-    {
-        VERIFY_IS_TRUE(IsNearColor(renderSizeColor, c_green));
-    }
-    else
-    {
-        LOG_OUTPUT(L"The render size is not 16x16 physical pixels at this scale; not checking the image used.");
-    }
+    VERIFY_ARE_EQUAL(1.0, rasterizationScale);
+    VERIFY_IS_TRUE(IsNearColor(renderSizeColor, c_green));
 }
 
 //------------------------------------------------------------------------

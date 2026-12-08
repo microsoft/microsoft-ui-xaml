@@ -147,7 +147,7 @@ namespace
     // except for the first stop color which is expected to be firstStopColor in the copy.
     void VerifyGradientCopy(LinearGradientBrush^ original, LinearGradientBrush^ copy, ::Windows::UI::Color firstStopColor)
     {
-        VERIFY_IS_FALSE(AreSameObject(original, copy));
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(original, copy));
         VERIFY_ARE_EQUAL(original->StartPoint.X, copy->StartPoint.X);
         VERIFY_ARE_EQUAL(original->StartPoint.Y, copy->StartPoint.Y);
         VERIFY_ARE_EQUAL(original->EndPoint.X, copy->EndPoint.X);
@@ -158,7 +158,7 @@ namespace
 
         auto originalStops = original->GradientStops;
         auto copyStops = copy->GradientStops;
-        VERIFY_IS_FALSE(AreSameObject(originalStops, copyStops));
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(originalStops, copyStops));
         VERIFY_ARE_EQUAL(originalStops->Size, copyStops->Size);
         if (originalStops->Size != copyStops->Size)
         {
@@ -168,7 +168,7 @@ namespace
         for (unsigned int i = 0; i < copyStops->Size; ++i)
         {
             LOG_OUTPUT(L"Comparing stop %u", i);
-            VERIFY_IS_FALSE(AreSameObject(originalStops->GetAt(i), copyStops->GetAt(i)));
+            VERIFY_IS_FALSE(ControlHelper::AreSameObject(originalStops->GetAt(i), copyStops->GetAt(i)));
             VERIFY_ARE_EQUAL(originalStops->GetAt(i)->Offset, copyStops->GetAt(i)->Offset);
             VerifyColor(i == 0 ? firstStopColor : originalStops->GetAt(i)->Color, copyStops->GetAt(i)->Color);
         }
@@ -203,7 +203,7 @@ namespace
         }
         for (unsigned int i = 0; i < stops->Size; ++i)
         {
-            VERIFY_IS_TRUE(AreSameObject(expected[i], stops->GetAt(i)));
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(expected[i], stops->GetAt(i)));
         }
     }
 }
@@ -319,7 +319,7 @@ void GradientBrushCoverageIntegrationTests::VerifyAnimatedSharedGradientBrushIsC
         {
             return;
         }
-        VERIFY_IS_TRUE(AreSameObject(shared, untouchedRect->Fill));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shared, untouchedRect->Fill));
         VerifyGradientCopy(shared, animatedCopy, Green());
         VERIFY_ARE_EQUAL(0.75, animatedCopy->Opacity);
         VerifyColor(Red(), shared->GradientStops->GetAt(0)->Color);
@@ -338,8 +338,8 @@ void GradientBrushCoverageIntegrationTests::VerifyAnimatedSharedGradientBrushIsC
         VERIFY_IS_NOT_NULL(emptyCopy);
         if (emptyCopy != nullptr)
         {
-            VERIFY_IS_FALSE(AreSameObject(emptyStops, emptyCopy));
-            VERIFY_IS_FALSE(AreSameObject(emptyStops->GradientStops, emptyCopy->GradientStops));
+            VERIFY_IS_FALSE(ControlHelper::AreSameObject(emptyStops, emptyCopy));
+            VERIFY_IS_FALSE(ControlHelper::AreSameObject(emptyStops->GradientStops, emptyCopy->GradientStops));
             VERIFY_ARE_EQUAL(0u, emptyCopy->GradientStops->Size);
             VERIFY_ARE_EQUAL(0.5, emptyCopy->Opacity);
             VERIFY_ARE_EQUAL(1.0, emptyStops->Opacity);
@@ -350,7 +350,7 @@ void GradientBrushCoverageIntegrationTests::VerifyAnimatedSharedGradientBrushIsC
         VERIFY_IS_NOT_NULL(nullStopsCopy);
         if (nullStopsCopy != nullptr)
         {
-            VERIFY_IS_FALSE(AreSameObject(nullStops, nullStopsCopy));
+            VERIFY_IS_FALSE(ControlHelper::AreSameObject(nullStops, nullStopsCopy));
             VERIFY_ARE_EQUAL(0.5, nullStopsCopy->Opacity);
             VERIFY_ARE_EQUAL(1.0, nullStops->Opacity);
             VERIFY_ARE_EQUAL(0u, nullStopsCopy->GradientStops->Size);
@@ -376,9 +376,9 @@ void GradientBrushCoverageIntegrationTests::VerifyAnimatedSharedGradientBrushIsC
 
     RunOnUIThread([&]()
     {
-        VERIFY_IS_TRUE(AreSameObject(animatedCopy, animatedRect->Fill));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(animatedCopy, animatedRect->Fill));
         VerifyColor(Green(), animatedCopy->GradientStops->GetAt(0)->Color);
-        VERIFY_IS_TRUE(AreSameObject(shared, untouchedRect->Fill));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shared, untouchedRect->Fill));
         VERIFY_ARE_EQUAL(0.75, shared->Opacity);
         VerifyColor(Red(), shared->GradientStops->GetAt(0)->Color);
     });

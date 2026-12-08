@@ -110,7 +110,9 @@ namespace
         return std::to_wstring(GetCurrentProcessId()) + L"_" + std::to_wstring(GetTickCount64()) + L"_" + std::to_wstring(++counter);
     }
 
-    std::wstring WriteTempFile(const std::vector<BYTE>& data)
+    // The path is appended to files (whose owner deletes them) as soon as the file exists, so a failed write does not
+    // leave it behind.
+    std::wstring WriteTempFile(const std::vector<BYTE>& data, std::vector<std::wstring>& files)
     {
         wchar_t tempDir[MAX_PATH + 1] = {};
         VERIFY_IS_TRUE(GetTempPathW(ARRAYSIZE(tempDir), tempDir) > 0);
@@ -118,6 +120,7 @@ namespace
 
         wil::unique_hfile file(CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
         VERIFY_IS_TRUE(file.is_valid());
+        files.push_back(path);
         DWORD written = 0;
         VERIFY_IS_TRUE(!!WriteFile(file.get(), data.data(), static_cast<DWORD>(data.size()), &written, nullptr));
         VERIFY_ARE_EQUAL(static_cast<DWORD>(data.size()), written);
@@ -541,8 +544,7 @@ void LargeImageDownloadCoverageIntegrationTests::VerifyLargeFileUriBitmapImageDe
         {
             const std::vector<BYTE> data = MakeStripedBmp(fileCase.width, fileCase.height, stripes, fileCase.totalSize);
             VERIFY_ARE_EQUAL(static_cast<size_t>(fileCase.totalSize), data.size());
-            path = WriteTempFile(data);
-            files.push_back(path);
+            path = WriteTempFile(data, files);
         }
 
         auto uri = ref new Uri(ref new Platform::String(path.c_str()));
@@ -619,13 +621,16 @@ void LargeImageDownloadCoverageIntegrationTests::VerifyLoopbackHttpImageDownload
     }
     serverThread = std::thread([server]() { RunServer(server); });
 
-    struct HttpCase { const char* path; uint32_t width; uint32_t height; uint32_t stripes; double displayWidth; double displayHeight; bool scanAllPixels; };
+    // The server sends firstPieceSize bytes of the body, then the rest 400 ms later. With a Content-Length, DownloadProgress
+    // (raised only when the percentage grows) reports the first piece before the end, so it is raised at least twice.
+    // Without one, the percentage is unknown until the body is complete, so only the final 100 is reported.
+    struct HttpCase { const char* path; uint32_t width; uint32_t height; uint32_t stripes; double displayWidth; double displayHeight; bool scanAllPixels; bool hasContentLength; };
     const HttpCase cases[] =
     {
-        { "/nolength.bmp", 16, 63, smallStripes, 64, 252, false },
-        { "/length.bmp", 16, 63, smallStripes, 64, 252, false },
-        { "/http10.bmp", 1600, 1599, largeStripes, 160, 160, false },
-        { "/misaligned.bmp", 2400, 2200, largeStripes, 240, 220, true },
+        { "/nolength.bmp", 16, 63, smallStripes, 64, 252, false, false },
+        { "/length.bmp", 16, 63, smallStripes, 64, 252, false, true },
+        { "/http10.bmp", 1600, 1599, largeStripes, 160, 160, false, true },
+        { "/misaligned.bmp", 2400, 2200, largeStripes, 240, 220, true, true },
     };
 
     Grid^ root = CreateRoot();
@@ -642,6 +647,15 @@ void LargeImageDownloadCoverageIntegrationTests::VerifyLoopbackHttpImageDownload
         LOG_OUTPUT(L"The loopback server answered %d request(s) for this path.", requests);
         VERIFY_IS_TRUE(requests >= 1, L"The image is requested from the loopback server");
         VerifyOpenedWithStripes(outcome, static_cast<int>(httpCase.width), static_cast<int>(httpCase.height), httpCase.stripes);
+        VERIFY_ARE_EQUAL(100, outcome.lastProgress);
+        if (httpCase.hasContentLength)
+        {
+            VERIFY_IS_TRUE(outcome.progressEvents >= 2, L"The first piece is reported before the rest of the body arrives");
+        }
+        else
+        {
+            VERIFY_IS_TRUE(outcome.progressEvents >= 1);
+        }
         if (httpCase.scanAllPixels && outcome.opened)
         {
             VerifyAllStripePixels(outcome, httpCase.stripes);

@@ -9,6 +9,7 @@
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
 #include <TreeHelper.h>
+#include <ControlHelper.h>
 #include <map>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -20,20 +21,6 @@ namespace
     const wchar_t c_missingImageUri1[] = L"ms-appx:///resources/native/controls/iconsourceelement/DoesNotExist1.png";
     const wchar_t c_missingImageUri2[] = L"ms-appx:///resources/native/controls/iconsourceelement/DoesNotExist2.png";
     const int c_validImageSize = 32;
-
-    bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-    {
-        if (first == nullptr || second == nullptr)
-        {
-            return first == second;
-        }
-
-        wrl::ComPtr<IUnknown> firstIdentity;
-        wrl::ComPtr<IUnknown> secondIdentity;
-        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-        return firstIdentity.Get() == secondIdentity.Get();
-    }
 
     // Returns the single child of the single Grid child of 'parent' (UI thread only).
     template <typename TChild>
@@ -95,7 +82,7 @@ namespace
 
             if (previous != nullptr)
             {
-                VERIFY_IS_FALSE(AreSameObject(previous, icon));
+                VERIFY_IS_FALSE(ControlHelper::AreSameObject(previous, icon));
                 VERIFY_IS_NULL(xaml_media::VisualTreeHelper::GetParent(previous));
             }
 
@@ -480,7 +467,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]()
         {
-            VERIFY_IS_TRUE(AreSameObject(image, GetOnlyGridChild<xaml_controls::Image>(bitmapIcon)));
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(image, GetOnlyGridChild<xaml_controls::Image>(bitmapIcon)));
             image = nullptr;
             bitmapIcon = nullptr;
             fontIcon = nullptr;

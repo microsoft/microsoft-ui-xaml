@@ -195,21 +195,91 @@ namespace
         VERIFY_ARE_EQUAL(Area(expected) - (stillValid ? Area(*stillValid) : 0), area);
     }
 
-    std::wstring GetTempDirectory()
+    // Points this process's TEMP at a new, empty directory of its own, so files written to %TEMP% while it is alive
+    // come only from this process. The destructor restores the previous TEMP value (or its absence) and deletes the
+    // directory with everything in it. Directory() is empty if the redirection failed.
+    class ScopedTempDirectoryRedirect
     {
-        wchar_t buffer[MAX_PATH] = {};
-        const DWORD length = GetEnvironmentVariableW(L"TEMP", buffer, ARRAYSIZE(buffer));
-        if (length == 0 || length >= ARRAYSIZE(buffer))
+    public:
+        ScopedTempDirectoryRedirect()
         {
-            return std::wstring();
+            const DWORD length = GetEnvironmentVariableW(L"TEMP", nullptr, 0);
+            m_hadTemp = length != 0;
+            if (m_hadTemp)
+            {
+                std::vector<wchar_t> previous(length);
+                const DWORD copied = GetEnvironmentVariableW(L"TEMP", previous.data(), length);
+                if (copied == 0 || copied >= length)
+                {
+                    return;
+                }
+                m_previousTemp.assign(previous.data(), copied);
+            }
+
+            wchar_t tempPath[MAX_PATH + 1] = {};
+            if (GetTempPathW(ARRAYSIZE(tempPath), tempPath) == 0)
+            {
+                return;
+            }
+            const std::wstring directory = std::wstring(tempPath) + L"MuxDCompSurfaceDump_" + std::to_wstring(GetCurrentProcessId()) +
+                L"_" + std::to_wstring(GetTickCount64()) + L"\\";
+            if (!CreateDirectoryW(directory.c_str(), nullptr))
+            {
+                LOG_OUTPUT(L"Could not create %s (%u).", directory.c_str(), GetLastError());
+                return;
+            }
+            m_directory = directory;
+            if (!SetEnvironmentVariableW(L"TEMP", m_directory.substr(0, m_directory.size() - 1).c_str()))
+            {
+                LOG_OUTPUT(L"Could not set TEMP (%u).", GetLastError());
+                RemoveDirectoryW(m_directory.c_str());
+                m_directory.clear();
+                return;
+            }
+            m_redirected = true;
         }
-        std::wstring directory(buffer, length);
-        if (directory.back() != L'\\')
+
+        ~ScopedTempDirectoryRedirect()
         {
-            directory += L'\\';
+            if (m_redirected && !SetEnvironmentVariableW(L"TEMP", m_hadTemp ? m_previousTemp.c_str() : nullptr))
+            {
+                LOG_OUTPUT(L"Could not restore TEMP (%u).", GetLastError());
+            }
+            if (m_directory.empty())
+            {
+                return;
+            }
+            WIN32_FIND_DATAW data = {};
+            HANDLE find = FindFirstFileW((m_directory + L"*").c_str(), &data);
+            if (find != INVALID_HANDLE_VALUE)
+            {
+                do
+                {
+                    if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && !DeleteFileW((m_directory + data.cFileName).c_str()))
+                    {
+                        LOG_OUTPUT(L"Could not delete %s (%u).", data.cFileName, GetLastError());
+                    }
+                } while (FindNextFileW(find, &data));
+                FindClose(find);
+            }
+            if (!RemoveDirectoryW(m_directory.c_str()))
+            {
+                LOG_OUTPUT(L"Could not remove %s (%u).", m_directory.c_str(), GetLastError());
+            }
         }
-        return directory;
-    }
+
+        ScopedTempDirectoryRedirect(const ScopedTempDirectoryRedirect&) = delete;
+        ScopedTempDirectoryRedirect& operator=(const ScopedTempDirectoryRedirect&) = delete;
+
+        // With a trailing backslash.
+        const std::wstring& Directory() const { return m_directory; }
+
+    private:
+        bool m_hadTemp = false;
+        bool m_redirected = false;
+        std::wstring m_previousTemp;
+        std::wstring m_directory;
+    };
 
     std::set<std::wstring> FindSurfaceDumps(const std::wstring& directory)
     {
@@ -629,8 +699,9 @@ void RenderSurfaceCoverageIntegrationTests::VerifyVirtualSurfaceImageSourceTrims
 //
 // With TraceDCompSurfaces and TraceDCompSurfaceUpdates on, every DComp surface drawn in a frame is saved after the
 // commit as %TEMP%\DCompSurfaceDump_<frame>_<surface>_Whole.png, plus one file per update rect named
-// ..._<left>_<top>_<width>X<height>.png. A 70x30 SurfaceImageSource is filled green, then a red 20x10 rect at
-// (10,5) is drawn in the same frame.
+// ..._<left>_<top>_<width>X<height>.png. TEMP points at a new directory of this test for the duration, so no other
+// process adds dumps to it or loses its own to the cleanup. A 70x30 SurfaceImageSource is filled green, then a red
+// 20x10 rect at (10,5) is drawn in the same frame.
 //
 //------------------------------------------------------------------------
 void RenderSurfaceCoverageIntegrationTests::VerifyDCompSurfaceTraceFeatureDumpsSurfaces()
@@ -638,35 +709,16 @@ void RenderSurfaceCoverageIntegrationTests::VerifyDCompSurfaceTraceFeatureDumpsS
     TestCleanupWrapper cleanup;
     const auto& wh = TestServices::WindowHelper;
 
-    // The dump path is built from %temp%, which the packaged test host may not define; set it for this process.
-    const bool hadTemp = GetEnvironmentVariableW(L"TEMP", nullptr, 0) != 0;
-    if (!hadTemp)
-    {
-        wchar_t tempPath[MAX_PATH] = {};
-        VERIFY_IS_TRUE(GetTempPathW(ARRAYSIZE(tempPath), tempPath) > 0);
-        VERIFY_IS_TRUE(!!SetEnvironmentVariableW(L"TEMP", tempPath));
-    }
-    auto restoreTemp = wil::scope_exit([hadTemp]()
-    {
-        if (!hadTemp)
-        {
-            SetEnvironmentVariableW(L"TEMP", nullptr);
-        }
-    });
-
-    const std::wstring tempDirectory = GetTempDirectory();
+    // The dump path is expanded from %temp% for every dump. Declared before the feature overrides, so tracing is off
+    // again before TEMP is restored and the directory is deleted.
+    ScopedTempDirectoryRedirect tempRedirect;
+    const std::wstring tempDirectory = tempRedirect.Directory();
     VERIFY_IS_FALSE(tempDirectory.empty());
-    const std::set<std::wstring> existingDumps = FindSurfaceDumps(tempDirectory);
-    auto deleteNewDumps = wil::scope_exit([tempDirectory, existingDumps]()
+    if (tempDirectory.empty())
     {
-        for (const auto& name : FindSurfaceDumps(tempDirectory))
-        {
-            if (existingDumps.find(name) == existingDumps.end())
-            {
-                DeleteFileW((tempDirectory + name).c_str());
-            }
-        }
-    });
+        return;
+    }
+    VERIFY_IS_TRUE(FindSurfaceDumps(tempDirectory).empty());
 
     RuntimeEnabledFeatureOverride traceSurfaces(RuntimeFeatureBehavior::RuntimeEnabledFeature::TraceDCompSurfaces, true);
     RuntimeEnabledFeatureOverride traceUpdates(RuntimeFeatureBehavior::RuntimeEnabledFeature::TraceDCompSurfaceUpdates, true);
@@ -730,13 +782,10 @@ void RenderSurfaceCoverageIntegrationTests::VerifyDCompSurfaceTraceFeatureDumpsS
     std::set<std::wstring> newDumps;
     for (const auto& name : FindSurfaceDumps(tempDirectory))
     {
-        if (existingDumps.find(name) == existingDumps.end())
-        {
-            LOG_OUTPUT(L"New dump: %s", name.c_str());
-            newDumps.insert(name);
-            if (EndsWith(name, L"_0_0_70X30.png")) { fullRectDump = name; }
-            if (EndsWith(name, L"_10_5_20X10.png")) { partialRectDump = name; }
-        }
+        LOG_OUTPUT(L"New dump: %s", name.c_str());
+        newDumps.insert(name);
+        if (EndsWith(name, L"_0_0_70X30.png")) { fullRectDump = name; }
+        if (EndsWith(name, L"_10_5_20X10.png")) { partialRectDump = name; }
     }
     VERIFY_IS_FALSE(fullRectDump.empty());
     VERIFY_IS_FALSE(partialRectDump.empty());

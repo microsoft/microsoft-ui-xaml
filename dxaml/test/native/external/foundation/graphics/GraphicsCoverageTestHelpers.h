@@ -10,35 +10,15 @@
 #include <vector>
 #include <TestEvent.h>
 #include <XamlTailored.h>
+#include <ControlHelper.h>
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
-
-// COM identity: both objects are queried for IUnknown before comparing; two nulls are the same object.
-inline bool AreSameObject(IUnknown* left, IUnknown* right)
-{
-    Microsoft::WRL::ComPtr<IUnknown> leftIdentity;
-    Microsoft::WRL::ComPtr<IUnknown> rightIdentity;
-    if (left != nullptr)
-    {
-        VERIFY_SUCCEEDED(left->QueryInterface(IID_PPV_ARGS(&leftIdentity)));
-    }
-    if (right != nullptr)
-    {
-        VERIFY_SUCCEEDED(right->QueryInterface(IID_PPV_ARGS(&rightIdentity)));
-    }
-    return leftIdentity.Get() == rightIdentity.Get();
-}
-
-inline bool AreSameObject(Platform::Object^ left, Platform::Object^ right)
-{
-    return AreSameObject(reinterpret_cast<IUnknown*>(left), reinterpret_cast<IUnknown*>(right));
-}
 
 inline bool ContainsElement(::Windows::Foundation::Collections::IIterable<xaml::UIElement^>^ elements, xaml::UIElement^ element)
 {
     for (xaml::UIElement^ candidate : elements)
     {
-        if (AreSameObject(candidate, element))
+        if (Common::ControlHelper::AreSameObject(candidate, element))
         {
             return true;
         }

@@ -88,6 +88,9 @@ namespace
 {
     const wchar_t c_lightId[] = L"CoverageLightId";
 
+    // Not an object comparison: returns the IUnknown identity used as a non-owning key. OnElementConnected records
+    // only this pointer (holding the element would create a cycle through its Background), so the recorded keys are
+    // compared by pointer value instead of calling QueryInterface on them as ControlHelper::AreSameObject does.
     ComPtr<IUnknown> Identity(IUnknown* object)
     {
         ComPtr<IUnknown> identity;
@@ -216,7 +219,7 @@ namespace
             VERIFY_ARE_EQUAL(1u, targets->Size);
             if (targets->Size == 1)
             {
-                VERIFY_IS_TRUE(AreSameObject(targets->GetAt(0), expectedTarget));
+                VERIFY_IS_TRUE(ControlHelper::AreSameObject(targets->GetAt(0), expectedTarget));
             }
         }
     }
@@ -312,7 +315,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlCompositionBrushB
         LOG_OUTPUT(L"Set then Get returns the brush for that XamlRoot without changing CompositionBrush.");
         VERIFY_SUCCEEDED(privates->SetBrushForXamlRoot(root, perRootBrush.Get()));
         VERIFY_SUCCEEDED(privates->GetBrushForXamlRoot(root, &result));
-        VERIFY_IS_TRUE(AreSameObject(result.Get(), perRootBrush.Get()));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(result.Get(), perRootBrush.Get()));
         VERIFY_IS_NULL(brush->GetBrush());
 
         LOG_OUTPUT(L"ClearBrushForXamlRoot removes the brush.");
@@ -345,7 +348,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlCompositionBrushB
 
         LOG_OUTPUT(L"CompositionBrush round-trips and is independent of the per-XamlRoot map.");
         brush->SetBrush(singletonColorBrush);
-        VERIFY_IS_TRUE(AreSameObject(brush->GetBrush(), singletonColorBrush));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(brush->GetBrush(), singletonColorBrush));
         VERIFY_SUCCEEDED(privates->GetBrushForXamlRoot(root, &result));
         VERIFY_IS_NULL(result.Get());
         brush->SetBrush(nullptr);
@@ -483,7 +486,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlLightBaseImplemen
         VERIFY_IS_NULL(defaultLight->GetLight());
         defaultSpotLight = compositor->CreateSpotLight();
         defaultLight->SetLight(defaultSpotLight);
-        VERIFY_IS_TRUE(AreSameObject(defaultLight->GetLight(), defaultSpotLight));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(defaultLight->GetLight(), defaultSpotLight));
 
         idLight = ref new XcInteropIdLight(compositor->CreateSpotLight());
 
@@ -508,7 +511,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlLightBaseImplemen
         VERIFY_ARE_EQUAL(1u, lights->Size);
         if (lights->Size == 1)
         {
-            VERIFY_IS_TRUE(AreSameObject(lights->GetAt(0), idLight));
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(lights->GetAt(0), idLight));
         }
     });
 
@@ -535,7 +538,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlLightBaseImplemen
         VERIFY_ARE_EQUAL(2u, root->Lights->Size);
         VerifyLightTargets(defaultLight, nullptr);
         VerifyLightTargets(idLight, target);
-        VERIFY_IS_TRUE(AreSameObject(defaultLight->GetLight(), defaultSpotLight));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(defaultLight->GetLight(), defaultSpotLight));
     });
 
     LOG_OUTPUT(L"Replacing the window content while the lights are attached.");
@@ -547,7 +550,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlLightBaseImplemen
         VERIFY_ARE_EQUAL(2u, root->Lights->Size);
         VerifyLightTargets(idLight, nullptr);
         VerifyLightTargets(defaultLight, nullptr);
-        VERIFY_IS_TRUE(AreSameObject(defaultLight->GetLight(), defaultSpotLight));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(defaultLight->GetLight(), defaultSpotLight));
     });
 }
 
