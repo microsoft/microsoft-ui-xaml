@@ -69,7 +69,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
-        // Completes outstanding deferrals and hides the dialog if it is still showing. Never throws (used from scope_exit).
+        // Completes outstanding deferrals and hides the dialog if it is still showing. Never throws (used from scope_exit);
+        // a dialog that was never created is skipped.
         void ReleaseDialogNoThrow(xaml_controls::ContentDialog^ dialog, std::shared_ptr<ClosingLog> closing)
         {
             try
@@ -83,10 +84,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                     for (auto deferral : closing->deferrals)
                     {
-                        deferral->Complete();
+                        // A deferral the test already completed throws E_FAIL; keep completing the others.
+                        try
+                        {
+                            DisableErrorReportingScopeGuard errorGuard;
+                            deferral->Complete();
+                        }
+                        catch (Platform::Exception^)
+                        {
+                        }
                     }
                     closing->deferrals.clear();
-                    if (FindOpenDialogPopup(dialog))
+                    if (dialog && dialog->XamlRoot && FindOpenDialogPopup(dialog))
                     {
                         dialog->Hide();
                     }
@@ -182,8 +191,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto closingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closing);
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        // Armed before ShowDialog, so a dialog left open by a failed setup wait is released too.
+        auto releaseOnExit = wil::scope_exit([&scene]() { ReleaseDialogNoThrow(scene.dialog, scene.closing); });
         ShowDialog(scene, closingRegistration, closedRegistration, openedRegistration);
-        auto releaseOnExit = wil::scope_exit([scene]() { ReleaseDialogNoThrow(scene.dialog, scene.closing); });
 
         RunOnUIThread([&]()
         {
@@ -198,10 +208,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, scene.closing->count);
             VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, scene.closing->lastResult);
             VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(scene.closing->deferrals.size()));
-            if (scene.closing->deferrals.size() != 2)
-            {
-                return;
-            }
             VERIFY_IS_NOT_NULL(scene.closing->deferrals[0]);
             VERIFY_IS_NOT_NULL(scene.closing->deferrals[1]);
             VERIFY_IS_FALSE(ControlHelper::AreSameObject(scene.closing->deferrals[0], scene.closing->deferrals[1]));
@@ -220,10 +226,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(scene.closing->deferrals.size()));
-            if (scene.closing->deferrals.size() != 2)
-            {
-                return;
-            }
             scene.closing->deferrals[0]->Complete();
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -238,10 +240,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(scene.closing->deferrals.size()));
-            if (scene.closing->deferrals.size() != 2)
-            {
-                return;
-            }
             scene.closing->deferrals[1]->Complete();
             scene.closing->deferrals.clear();
         });
@@ -259,10 +257,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Once its close completed, the Closing args of that close no longer hand out deferrals.");
             auto completedArgs = scene.closing->lastArgs;
             VERIFY_IS_NOT_NULL(completedArgs);
-            if (!completedArgs)
-            {
-                return;
-            }
             xaml_controls::ContentDialogClosingDeferral^ lateDeferral = nullptr;
             VERIFY_ARE_EQUAL(E_FAIL, TryGetDeferral(completedArgs, &lateDeferral));
             VERIFY_IS_NULL(lateDeferral);
@@ -290,8 +284,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto closingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closing);
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        // Armed before ShowDialog, so a dialog left open by a failed setup wait is released too.
+        auto releaseOnExit = wil::scope_exit([&scene]() { ReleaseDialogNoThrow(scene.dialog, scene.closing); });
         ShowDialog(scene, closingRegistration, closedRegistration, openedRegistration);
-        auto releaseOnExit = wil::scope_exit([scene]() { ReleaseDialogNoThrow(scene.dialog, scene.closing); });
 
         RunOnUIThread([&]() { scene.dialog->Hide(); });
         TestServices::WindowHelper->WaitForIdle();
@@ -300,10 +295,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(1, scene.closing->count);
             VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(scene.closing->deferrals.size()));
-            if (scene.closing->deferrals.size() != 1 || !scene.closing->lastArgs)
-            {
-                return;
-            }
+            VERIFY_IS_NOT_NULL(scene.closing->lastArgs);
             VERIFY_IS_FALSE(scene.closing->lastArgs->Cancel);
 
             LOG_OUTPUT(L"Cancel is set after the handler returned, then the deferral completes.");
@@ -336,10 +328,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(ControlHelper::AreSameObject(firstArgs, scene.closing->lastArgs));
             VERIFY_IS_NOT_NULL(FindOpenDialogPopup(scene.dialog));
             VERIFY_ARE_EQUAL(0, *scene.closedCount);
-            if (!firstArgs)
-            {
-                return;
-            }
 
             LOG_OUTPUT(L"While the second close is deferred, the args of the first (completed) close cannot add a deferral to it.");
             xaml_controls::ContentDialogClosingDeferral^ staleDeferral = nullptr;
@@ -357,10 +345,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NOT_NULL(FindOpenDialogPopup(scene.dialog));
             VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, scene.showOperation->Status);
             VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(scene.closing->deferrals.size()));
-            if (scene.closing->deferrals.size() != 1)
-            {
-                return;
-            }
 
             LOG_OUTPUT(L"Completing the second close's deferral closes the dialog.");
             scene.closing->deferrals[0]->Complete();

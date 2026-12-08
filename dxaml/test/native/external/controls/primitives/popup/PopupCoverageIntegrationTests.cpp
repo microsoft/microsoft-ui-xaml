@@ -637,12 +637,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto otherPopup = safe_cast<xaml_primitives::Popup^>(TreeHelper::GetVisualChildByName(templatedComboBox, L"OtherPopup"));
             VERIFY_IS_NOT_NULL(templatedPopup);
             VERIFY_IS_NOT_NULL(otherPopup);
-            if (templatedPopup && otherPopup)
-            {
-                VERIFY_IS_TRUE(otherPopup->IsLightDismissEnabled);
-                VERIFY_IS_FALSE(templatedPopup->IsLightDismissEnabled);
-                VERIFY_IS_FALSE(templatedPopup->IsOpen);
-            }
+            VERIFY_IS_TRUE(otherPopup->IsLightDismissEnabled);
+            VERIFY_IS_FALSE(templatedPopup->IsLightDismissEnabled);
+            VERIFY_IS_FALSE(templatedPopup->IsOpen);
 
             dropDownPopup = safe_cast<xaml_primitives::Popup^>(TreeHelper::GetVisualChildByName(comboBox, L"Popup"));
             VERIFY_IS_NOT_NULL(dropDownPopup);
@@ -997,19 +994,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             win32Focus->xamlFocusWindow = ::GetFocus();
             VERIFY_IS_NOT_NULL(win32Focus->xamlFocusWindow);
-            if (!win32Focus->xamlFocusWindow)
-            {
-                return;
-            }
 
             LOG_OUTPUT(L"Move keyboard focus to a child window of the top-level window, outside the XAML content.");
             win32Focus->otherWindow = ::CreateWindowExW(0, L"STATIC", L"Focus target outside XAML", WS_CHILD | WS_VISIBLE,
                 0, 0, 1, 1, ::GetAncestor(win32Focus->xamlFocusWindow, GA_ROOT), nullptr, ::GetModuleHandleW(nullptr), nullptr);
             VERIFY_IS_NOT_NULL(win32Focus->otherWindow);
-            if (!win32Focus->otherWindow)
-            {
-                return;
-            }
             ::SetFocus(win32Focus->otherWindow);
             // The host may move Win32 focus on again; the island's reaction to losing focus is what the test checks below.
             LOG_OUTPUT(L"Win32 focus after SetFocus is %s.", (::GetFocus() == win32Focus->otherWindow) ? L"the other window" : L"elsewhere");

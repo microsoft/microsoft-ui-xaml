@@ -145,11 +145,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // A closed-by-default CommandBar whose overflow holds an AppBarButton with a MenuFlyout and a plain AppBarButton;
         // the CommandBar is opened so both buttons are realized in the overflow. withIcon gives the menu button an icon, which
-        // makes the overflow use its menu-icon visual states.
-        OverflowScene LoadOpenOverflowCommandBar(bool withIcon = false)
+        // makes the overflow use its menu-icon visual states. Fills the caller's scene as it goes, so a cleanup guard armed
+        // before the call also closes a CommandBar whose open wait failed.
+        void LoadOpenOverflowCommandBar(OverflowScene& scene, bool withIcon = false)
         {
             TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
-            OverflowScene scene;
             auto opened = std::make_shared<Event>();
             auto openedRegistration = CreateSafeEventRegistration(xaml_controls::AppBar, Opened);
 
@@ -185,7 +185,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]() { scene.commandBar->IsOpen = true; });
             opened->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
-            return scene;
         }
 
         // The current state of the visual state group of the button's template that contains "OverflowSubMenuOpened"
@@ -346,8 +345,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
-        auto scene = LoadOpenOverflowCommandBar();
-        auto closeOnExit = wil::scope_exit([scene]() { CloseOverflowSceneNoThrow(scene); });
+        OverflowScene scene;
+        auto closeOnExit = wil::scope_exit([&scene]() { CloseOverflowSceneNoThrow(scene); });
+        LoadOpenOverflowCommandBar(scene);
 
         auto subMenuOpened = std::make_shared<Event>();
         auto subMenuClosed = std::make_shared<Event>();
@@ -426,10 +426,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto values = notifications->Snapshot();
             VERIFY_IS_TRUE(Contains(values, xaml_automation::ExpandCollapseState::Collapsed));
             VERIFY_IS_FALSE(values.empty());
-            if (!values.empty())
-            {
-                VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation::ExpandCollapseState::Collapsed), values.back());
-            }
+            VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation::ExpandCollapseState::Collapsed), values.back());
         }
 
         RunOnUIThread([&]()
@@ -449,8 +446,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         // The menu button has an icon, so its overflow visual states include the sub-menu-open state.
-        auto scene = LoadOpenOverflowCommandBar(true /* withIcon */);
-        auto closeOnExit = wil::scope_exit([scene]() { CloseOverflowSceneNoThrow(scene); });
+        OverflowScene scene;
+        auto closeOnExit = wil::scope_exit([&scene]() { CloseOverflowSceneNoThrow(scene); });
+        LoadOpenOverflowCommandBar(scene, true /* withIcon */);
 
         struct MenuLog
         {
