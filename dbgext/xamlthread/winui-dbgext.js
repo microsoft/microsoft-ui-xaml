@@ -2492,7 +2492,7 @@ class XamlGlobalState
     get OptionalChanges()
     {
         var module = XAML_DLL_Module_from_thread(this.__thread);
-        var enabledChanges = host.getModuleSymbol(module, "OptionalChangeState::g_enabledChanges", "int");
+        var enabledChanges = host.getModuleSymbol(module, "OptionalChangeState::g_enabledChanges", "u_int64");
         return enabledChanges;
     }
 
