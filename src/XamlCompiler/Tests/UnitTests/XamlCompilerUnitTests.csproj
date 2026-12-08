@@ -26,6 +26,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.Build.Framework" />
+    <!-- EnableWin32CodegenTests evaluates the XAML compiler targets with the MSBuild engine the compiler ships with.
+         The DLL is staged into the output with the rest of the compiler's net472 dependencies. -->
+    <Reference Include="Microsoft.Build">
+      <HintPath>$(ToolsPackageLocation)\net472\Microsoft.Build.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Microsoft.VisualStudio.QualityTools.UnitTestFramework">
       <HintPath Condition="Exists('$(VSInstallDir)\Common7\IDE\Extensions\TestPlatform\Microsoft.VisualStudio.QualityTools.UnitTestFramework.dll')">$(VSInstallDir)\Common7\IDE\Extensions\TestPlatform\Microsoft.VisualStudio.QualityTools.UnitTestFramework.dll</HintPath>
     </Reference>
@@ -50,11 +56,16 @@
     <None Include="CodegenTargets.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets">
+      <Link>Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="XbfGeneratorTests.cs" />
     <Compile Include="CodegenTests.cs" />
     <Compile Include="ConditionalsTests.cs" />
+    <Compile Include="EnableWin32CodegenTests.cs" />
     <Compile Include="BindPathParserTests.cs" />
     <Compile Include="CodeCoverage.cs" />
     <Compile Include="CodeGeneratorProjectContext.cs" />

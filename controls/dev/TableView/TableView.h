@@ -389,6 +389,8 @@ public:
 
     // Automation peer accessors; weak refs may be null before OnApplyTemplate.
     winrt::ItemsRepeater GetRowsRepeaterInternal() const { return m_rowsRepeater.get(); }
+    // Changes whenever a row index captured earlier may no longer name the same row.
+    uint64_t RowsSourceVersionInternal() const noexcept { return m_rowsSourceVersion; }
     winrt::Panel GetHeaderHostInternal() const { return m_headerHost.get(); }
     bool AreColumnHeadersShownInternal() { return ShouldShowColumnHeaders(); }
     int32_t GetRowCountInternal() const { return GetItemsSourceCount(); }
@@ -396,7 +398,54 @@ public:
     int32_t GetDataRowSizeOfSetInternal() const;
     winrt::ScrollViewer GetBodyScrollerInternal() const { return m_bodyScroller.get(); }
     // Releases the rows repeater's layout anchor, made by GetOrCreateElement(anchor's index), without scrolling.
+    // Only a StartBringIntoView releases an anchor GetOrCreateElement made; left behind, the repeater keeps
+    // realizing around its index and the viewport goes blank. Every site that makes one must therefore
+    // either release it or end in a StartBringIntoView of its own:
+    //  - Lookups and focus moves (GetItem, FindItemByProperty, FocusRowElementInternal, FocusContainerByIdentity)
+    //    release it when they return, through MadeRowsAnchor.
+    //  - Re-shape focus holds it in m_reshapeFocusAnchor so the target stays realized until focus lands,
+    //    then releases it in TryLandReshapeFocus or CancelReshapeFocusRestore.
+    //  - The row and cell peers' Realize releases it on failure; on success its own StartBringIntoView does.
     void ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor);
+
+    // Creates rows with GetOrCreateElement and releases the anchor that made, if any, when it goes out of scope.
+    class MadeRowsAnchor
+    {
+    public:
+        explicit MadeRowsAnchor(TableView& table) : m_table(table) {}
+        MadeRowsAnchor(MadeRowsAnchor const&) = delete;
+        MadeRowsAnchor& operator=(MadeRowsAnchor const&) = delete;
+
+        ~MadeRowsAnchor()
+        {
+            if (m_anchor)
+            {
+                try
+                {
+                    m_table.ReleaseRowsRepeaterAnchor(m_anchor);
+                }
+                catch (...)
+                {
+                    // A destructor must not throw. A failed release only leaves the anchor in place until
+                    // the next bring-into-view or Reset, which is no worse than not having made it here.
+                }
+            }
+        }
+
+        winrt::UIElement GetOrCreate(winrt::ItemsRepeater const& repeater, int32_t index)
+        {
+            auto element = repeater.GetOrCreateElement(index);
+            m_anchor = element;
+            return element;
+        }
+
+        // True once GetOrCreate has made an element, whose container recycles after the release.
+        explicit operator bool() const noexcept { return static_cast<bool>(m_anchor); }
+
+    private:
+        TableView& m_table;
+        winrt::UIElement m_anchor{ nullptr };
+    };
 
     // Test hook for moving keyboard focus into the body at a row index; false for invalid indexes
     // or before rows exist. Focus lands at whichever LEVEL the cursor is on - the ROW container by
@@ -454,6 +503,8 @@ public:
         return it != m_groupAutomationElements.end() ? it->second : nullptr;
     }
     void SetGroupAutomationElementInternal(winrt::hstring const& identity, winrt::AutomationPeer const& element);
+    // The rows-source index of the group header with this identity, or -1 when no header has it.
+    int32_t GetGroupHeaderIndexInternal(winrt::hstring const& identity);
 
     // Two-level cursor state. False = ROW level, true = CELL level. Owned here rather than on the
     // row because it has to survive row recycling and follow the cursor from row to row.
@@ -1189,6 +1240,8 @@ private:
     winrt::UIElement::BringIntoViewRequested_revoker m_bodyBringIntoViewRevoker{};
     // Targets of the requests ReleaseRowsRepeaterAnchor raised; OnBodyBringIntoViewRequested swallows them.
     std::vector<winrt::weak_ref<winrt::UIElement>> m_anchorReleaseTargets;
+    // A release asked for while unloaded, when no bring-into-view request can route; retried on Loaded.
+    bool m_anchorReleaseDeferred{ false };
     tracker_ref<winrt::ScrollViewer> m_bodyScroller{ this };
     double m_headerRequestedOffset{ std::numeric_limits<double>::quiet_NaN() };
     // The expression doesn't keep the property sets it reads alive.
@@ -1277,6 +1330,7 @@ private:
     void CancelReshapeFocusRestore();
     void CancelReshapeFocusRestoreForUserInput();
     bool TryLandReshapeFocus();
+    void ReleaseReshapeFocusAnchor();
     bool IsBodyFocusAtRow(int32_t rowIndex) const;
     bool IsBodyFocusInContainer(winrt::UIElement const& container) const;
     bool IsInUnrealizedBodyContainer(winrt::DependencyObject const& element) const;
@@ -1319,6 +1373,9 @@ private:
     bool m_pendingBodyFocusFromKeyboard{ false };
     // Where a pending keyboard move started (the header for Down); focus still there does not cancel it.
     winrt::weak_ref<winrt::DependencyObject> m_pendingBodyFocusOrigin{ nullptr };
+    // The container a restore realized with GetOrCreateElement, which made it the repeater's layout
+    // anchor; held until released so the repeater does not keep realizing around it alone.
+    winrt::weak_ref<winrt::UIElement> m_reshapeFocusAnchor{ nullptr };
     int32_t m_reshapeFocusAttemptsLeft{ 0 };
     // Set for the turn a restore is armed in; that turn's input triggered the re-shape.
     bool m_reshapeFocusArmedThisTurn{ false };
@@ -1334,6 +1391,8 @@ private:
     // Subscribed before the repeater so a Reset is observed while the rows are still realized.
     winrt::ItemsSourceView::CollectionChanged_revoker m_reshapeFocusDetectorRevoker{};
     winrt::ItemsSourceView m_reshapeFocusDetectorView{ nullptr };
+    // Bumped by every rows-source change (and view replacement), before the repeater re-indexes.
+    uint64_t m_rowsSourceVersion{ 0 };
     // ActualThemeChanged refreshes imperatively-resolved brushes that ItemsRepeater rows do not re-pump.
     winrt::event_token m_actualThemeChangedToken{};
 

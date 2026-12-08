@@ -25,6 +25,7 @@ public:
         , m_decodeWidth(decodeWidth)
         , m_decodeHeight(decodeHeight)
         , m_autoPlay(false)
+        , m_isHardwareOutput(false)
         , m_isLoadedImageSurface(isLoadedImageSurface)
         , m_imageId(imageId)
         , m_strSource(source)
@@ -46,6 +47,7 @@ public:
         , m_decodeHeight(decodeHeight)
         , m_autoPlay(autoPlay)
         , m_surfaceUpdateList(std::move(surfaceUpdateList))
+        , m_isHardwareOutput(!m_surfaceUpdateList.empty())
         , m_isLoadedImageSurface(isLoadedImageSurface)
         , m_imageId(imageId)
         , m_strSource(source)
@@ -65,6 +67,7 @@ public:
         , m_decodeWidth(decodeWidth)
         , m_decodeHeight(decodeHeight)
         , m_autoPlay(autoPlay)
+        , m_isHardwareOutput(false)
         , m_isLoadedImageSurface(isLoadedImageSurface)
         , m_imageId(imageId)
         , m_strSource(source)
@@ -75,7 +78,7 @@ public:
     unsigned int GetDecodeWidth() const { return m_decodeWidth; }
     unsigned int GetDecodeHeight() const { return m_decodeHeight; }
     bool IsAutoPlay() const { return m_autoPlay; }
-    bool IsHardwareOutput() const { return !m_surfaceUpdateList.empty(); }
+    bool IsHardwareOutput() const { return m_isHardwareOutput; }
     bool IsLoadedImageSurface() const { return m_isLoadedImageSurface; }
 
     uint64_t GetImageId() const { return m_imageId; }
@@ -97,6 +100,7 @@ private:
     unsigned int m_decodeHeight;
     bool m_autoPlay;
     SurfaceUpdateList m_surfaceUpdateList;
+    const bool m_isHardwareOutput;
     bool m_isLoadedImageSurface;
     uint64_t m_imageId;
     xstring_ptr m_strSource;

@@ -763,6 +763,11 @@ void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const w
     // The first of the session's two samples; a session that ends without Unloaded carries this one alone.
     SampleInstanceTelemetry();
 
+    if (std::exchange(m_anchorReleaseDeferred, false))
+    {
+        ReleaseRowsRepeaterAnchor(nullptr);
+    }
+
     auto xamlRoot = XamlRoot();
     if (!xamlRoot)
     {
@@ -974,6 +979,9 @@ try
     StopHeaderScrollAnimation();
 
     m_bodyBringIntoViewRevoker.revoke();
+    // Pending releases belonged to the old repeater, which takes its anchor with it.
+    m_anchorReleaseTargets.clear();
+    m_anchorReleaseDeferred = false;
     m_rowsRepeater.set(GetTemplateChild(hstring{ s_RowsRepeaterPartName }).try_as<winrt::ItemsRepeater>());
     m_headerRow.set(GetTemplateChild(hstring{ s_HeaderRowPartName }).try_as<winrt::FrameworkElement>());
     m_headerHost.set(GetTemplateChild(hstring{ s_HeaderHostPartName }).try_as<winrt::Panel>());
@@ -2429,6 +2437,7 @@ void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceV
 
     m_reshapeFocusDetectorRevoker = {};
     m_reshapeFocusDetectorView = nullptr;
+    ++m_rowsSourceVersion;
 
     if (view)
     {
@@ -2442,6 +2451,8 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    ++m_rowsSourceVersion;
+
     // Only a Reset recycles every realized row; on Add/Remove focus rides along with its element.
     if (args.Action() != winrt::NotifyCollectionChangedAction::Reset)
     {
@@ -4102,6 +4113,8 @@ void TableView::OnTableViewUnloaded()
     TableViewTelemetry::EndSession(m_telemetrySession);
     // Neither a pending restore nor a remembered position may outlive this tree.
     CancelReshapeFocusRestore();
+    // A request still in flight can be dropped with the tree; its target must not swallow a later one.
+    m_anchorReleaseTargets.clear();
     ForgetBodyFocusPosition();
     m_reshapeFocusValid = false;
     m_reshapeFocusRow = -1;

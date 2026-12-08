@@ -128,6 +128,11 @@ namespace DirectUI
             // change handler.
             BOOLEAN m_isInItemReorderAfterDrop;
 
+            // While ReorderItemsTo selects the moved items again, the indexes it tracks. SelectionChanged
+            // handlers can change the items then, so OnItemsChanged keeps these indexes pointing at the
+            // same items, and sets an index to -1 if its item is removed or replaced.
+            std::vector<INT*> m_reorderTrackedIndexes;
+
             // TRUE if there is a drag and drop started by this ListViewBase and
             // the user is dragging over this ListViewBase. NOT VALID outside of
             // a drag and drop (could be TRUE or FALSE).

@@ -25090,7 +25090,7 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Point, // Property type
         KnownTypeIndex::PathFigure, // Declaring type
         KnownTypeIndex::PathFigure, // Target type
-        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Windows.Foundation.Point.ContentProperty
     {

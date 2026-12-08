@@ -45,8 +45,6 @@ void BreadcrumbBar::OnApplyTemplate()
     AccessKeyInvoked({ this, &BreadcrumbBar::OnAccessKeyInvoked });
     GettingFocus({ this, &BreadcrumbBar::OnGettingFocus });
 
-    RegisterPropertyChangedCallback(winrt::FrameworkElement::FlowDirectionProperty(), { this, &BreadcrumbBar::OnFlowDirectionChanged });
-
     if (const auto& itemsRepeater = m_itemsRepeater.get())
     {
         itemsRepeater.Layout(*m_itemsRepeaterLayout);
@@ -78,11 +76,6 @@ void BreadcrumbBar::OnPropertyChanged(const winrt::DependencyPropertyChangedEven
     }
 }
 
-void BreadcrumbBar::OnFlowDirectionChanged(winrt::DependencyObject const& o, winrt::DependencyProperty const& p)
-{
-    UpdateBreadcrumbBarItemsFlowDirection();
-}
-
 void BreadcrumbBar::OnBreadcrumbBarItemsRepeaterLoaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
 {
     if (const auto& breadcrumbItemsRepeater = m_itemsRepeater.get())
@@ -107,24 +100,6 @@ void BreadcrumbBar::UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate()
         if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisBreadcrumbBarItem))
         {
             itemImpl->SetEllipsisDropDownItemDataTemplate(newItemTemplate);
-        }
-    }
-}
-
-void BreadcrumbBar::UpdateBreadcrumbBarItemsFlowDirection()
-{
-    // Only if some ItemsSource has been defined then we change the BreadcrumbBarItems flow direction
-    if (ItemsSource())
-    {
-        if (const auto& itemsRepeater = m_itemsRepeater.get())
-        {
-            // Add 1 to account for the leading null
-            const int32_t elementCount = m_breadcrumbItemsSourceView.Count() + 1;
-            for (int32_t i{}; i < elementCount; ++i)
-            {
-                const auto& element = itemsRepeater.TryGetElement(i).try_as<winrt::BreadcrumbBarItem>();
-                element.FlowDirection(FlowDirection());
-            }
         }
     }
 }

@@ -2078,6 +2078,7 @@ void TableView::ArmReshapeFocusAttempt()
 
 void TableView::CancelReshapeFocusRestore()
 {
+    ReleaseReshapeFocusAnchor();
     m_pendingReshapeFocusRow = -1;
     m_pendingBodyFocusItem = nullptr;
     m_pendingBodyFocusFromKeyboard = false;
@@ -2207,6 +2208,9 @@ bool TableView::TryLandReshapeFocus()
     if (!element && m_pendingBodyFocusFromKeyboard)
     {
         // A keyboard move scrolls until the repeater realizes its row; see FocusRowElementInternal.
+        // An anchor a previous attempt made is for a row this no longer aims at (the target moved or
+        // its container recycled); held, it would keep the repeater realizing there instead.
+        ReleaseReshapeFocusAnchor();
         if (IsBodyScrollInFlight() || ScrollBodyToIndex(target, m_pendingReshapeFocusAlign))
         {
             m_reshapeFocusWaitForLayout = true;
@@ -2229,6 +2233,7 @@ bool TableView::TryLandReshapeFocus()
         {
             return false;
         }
+        m_reshapeFocusAnchor = winrt::make_weak(element);
     }
 
     if (!IsRowElementArranged(element))
@@ -2264,6 +2269,10 @@ bool TableView::TryLandReshapeFocus()
         const bool scrolling = IsBodyScrollInFlight() || ScrollBodyToRowElement(element, m_pendingReshapeFocusAlign);
         m_reshapeFocusWaitForLayout = scrolling || m_pendingBodyFocusFromKeyboard;
     }
+
+    // Focus is aimed; an anchor left in place keeps the repeater realizing only around it, which
+    // blanks the rest of the viewport until something else releases it.
+    ReleaseReshapeFocusAnchor();
     return false;
 }
 
@@ -2720,6 +2729,14 @@ void TableView::ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor)
         return;
     }
 
+    // Off the live tree the request raises nothing, so its target would linger and swallow a later,
+    // unrelated request. The anchor survives the unload; OnTableViewLoaded releases it.
+    if (!IsLoaded())
+    {
+        m_anchorReleaseDeferred = true;
+        return;
+    }
+
     auto target = anchor;
     if (!target || winrt::VisualTreeHelper::GetParent(target) != repeater)
     {
@@ -2736,6 +2753,14 @@ void TableView::ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor)
     options.AnimationDesired(false);
     options.TargetRect(winrt::Rect{});
     target.StartBringIntoView(options);
+}
+
+void TableView::ReleaseReshapeFocusAnchor()
+{
+    if (auto const anchor = std::exchange(m_reshapeFocusAnchor, {}).get())
+    {
+        ReleaseRowsRepeaterAnchor(anchor);
+    }
 }
 
 // XAML pads a keyboard-focus bring-into-view by 20 DIPs (or the focus visual margin), so focusing a
@@ -3368,6 +3393,7 @@ bool TableView::FocusRowElementInternal(
     // far jumps (key-repeat PageDown) left focus on such a container after the repeater re-indexed
     // it off-screen.
     auto element = repeater.TryGetElement(rowIndex);
+    MadeRowsAnchor madeAnchor{ *this };
     if (!element)
     {
         if (ScrollBodyToIndex(rowIndex, alignRatio))
@@ -3375,7 +3401,7 @@ bool TableView::FocusRowElementInternal(
             BeginPendingBodyFocus(rowIndex, targetColumn, cellLevel, alignRatio);
             return true;
         }
-        element = repeater.GetOrCreateElement(rowIndex);
+        element = madeAnchor.GetOrCreate(repeater, rowIndex);
     }
     if (!element || !element.try_as<winrt::Control>())
     {

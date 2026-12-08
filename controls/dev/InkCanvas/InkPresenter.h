@@ -23,6 +23,7 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.Inking.Core.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
+#include "InkCommitScheduler.h"
 #include <functional>
 #include <mutex>
 #include <vector>
@@ -33,28 +34,6 @@
 // unambiguous: 'inking' for the OS types, 'muxc' for our projected types.
 namespace inking = winrt::Windows::UI::Input::Inking;
 namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
-
-// The IInkCommitRequestHandler the OS presenter calls (OnCommitRequested) on every wet->dry transition
-// - normal drying and custom-dry EndDry - so the host commits the shared DComposition device and the
-// change is presented. Defined here (rather than privately in InkCanvas.cpp) so the InkPresenter proxy
-// can re-create it when it re-creates the OS presenter to activate custom drying at runtime.
-struct InkCommitRequestHandler : winrt::implements<InkCommitRequestHandler, IInkCommitRequestHandler>
-{
-    InkCommitRequestHandler(winrt::com_ptr<IDCompositionDevice> device)
-        : m_device(device) {}
-
-    IFACEMETHODIMP OnCommitRequested() override
-    {
-        if (m_device)
-        {
-            return m_device->Commit();
-        }
-        return S_OK;
-    }
-
-private:
-    winrt::com_ptr<IDCompositionDevice> m_device;
-};
 
 // Marshals a work item onto the ink host thread through the owning InkPresenter proxy, passing the
 // OS presenter to the lambda. No-op if the proxy has already been destroyed. The child proxies
@@ -342,7 +321,10 @@ class InkPresenter :
     public winrt::implementation::InkPresenterT<InkPresenter>
 {
 public:
-    InkPresenter(winrt::com_ptr<IInkDesktopHost> const& inkHost, winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
+    InkPresenter(
+        winrt::com_ptr<IInkDesktopHost> const& inkHost,
+        std::shared_ptr<std::atomic<DWORD>> const& inkThreadId,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
 
     winrt::CoreInputDeviceTypes InputDeviceTypes() const noexcept;
     void InputDeviceTypes(winrt::CoreInputDeviceTypes const& value);
@@ -375,6 +357,20 @@ public:
     // thread. Called once by the owning InkCanvas right after construction (never from the ctor,
     // which cannot safely take a self weak-ref). Idempotent-by-contract: called exactly once.
     void Start();
+
+    // Internal. Binds the ink root visual on the ink thread: SetRootVisual(rootVisual, scheduler->Device()) and a
+    // commit handler that routes DirectInk's commit requests to the scheduler, so the device DirectInk edits, the
+    // device whose batch ids it polls and the device the scheduler commits are always the same. The root visual
+    // must have been created on that device. Then requests a structural commit so the bound ink becomes visible.
+    // The bind is always queued, never waited for. If onBindFailed is set, a failed bind posts its HRESULT to it on
+    // the UI thread (the caller falls back to another host device); otherwise a failure is dropped. The ink queue
+    // is FIFO, so a bind always lands after an unbind queued before it.
+    void BindRootVisual(
+        winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
+        std::shared_ptr<InkCommitScheduler> const& scheduler,
+        std::function<void(HRESULT)> onBindFailed = nullptr);
+    // Internal. Queues SetCommitRequestHandler(nullptr) / SetRootVisual(nullptr, nullptr) on the ink thread.
+    void UnbindRootVisual();
 
     // Internal (not on the winmd surface). The ink-thread work queue. QueueInkPresenterWorkItem is
     // fire-and-forget; RunInkPresenterWorkItemSync blocks the caller for a result. Both dispatch to
@@ -420,10 +416,11 @@ private:
     // queue work items; the OS presenter is created and serviced on that thread.
     winrt::com_ptr<IInkDesktopHost> m_inkHost{ nullptr };
 
-    // The ink host thread id, recorded on that thread when the OS presenter is created, so
-    // RunInkPresenterWorkItemSync can detect a same-thread call and run inline instead of
-    // self-deadlocking.
-    DWORD m_inkThreadId{ 0 };
+    // The ink host's thread id, shared by every presenter on that host (owned by InkCanvas's ThreadData) and
+    // recorded by each work item before it runs. Every ink-thread call into a presenter (work items, OS events)
+    // comes after the host's first work item, so RunInkPresenterWorkItemSync can always detect a same-thread call
+    // and run inline instead of self-deadlocking, even for a presenter whose own Start has not run yet.
+    std::shared_ptr<std::atomic<DWORD>> m_inkThreadId;
 
     // The OS presenter this proxy fronts. Thread-affine to the ink host thread; only ever touched
     // inside ink-thread work items dispatched through the queue above. NEVER touch it on the UI thread.

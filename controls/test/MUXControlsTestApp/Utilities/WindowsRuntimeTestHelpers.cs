@@ -68,7 +68,8 @@ namespace MUXControlsTestApp.Utilities
             }
         }
 
-        private static unsafe IntPtr GetActivationFactory(string className)
+        // Returns an owned IActivationFactory pointer; the caller must release it.
+        public static unsafe IntPtr GetActivationFactory(string className)
         {
 #if CSWINRT3_0
             return (IntPtr)global::WindowsRuntime.InteropServices.WindowsRuntimeActivationFactory.GetActivationFactoryUnsafe(className);
@@ -81,7 +82,7 @@ namespace MUXControlsTestApp.Utilities
 #endif
         }
 
-        private static unsafe string GetRuntimeClassName(IntPtr unknown)
+        public static unsafe string GetRuntimeClassName(IntPtr unknown)
         {
             Guid iid = IID_IInspectable;
 #if CSWINRT3_0
