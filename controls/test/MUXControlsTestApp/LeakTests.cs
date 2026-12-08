@@ -271,12 +271,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private sealed partial class WindowClosingAppBar : AppBar
         {
             public Window TargetWindow { get; set; }
+            public bool XamlRootWasNullBeforeBase { get; private set; }
             public bool BaseOnOpeningCompleted { get; private set; }
 
             protected override void OnOpening(object e)
             {
                 TargetWindow?.Close();
                 TargetWindow = null;
+                XamlRootWasNullBeforeBase = (XamlRoot == null);
                 base.OnOpening(e);
                 BaseOnOpeningCompleted = true;
             }
@@ -439,16 +441,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
+            bool xamlRootWasNullBeforeBase = false;
             bool baseCompleted = false;
             RunOnUIThread.Execute(() =>
             {
                 bar.IsOpen = true;
+                xamlRootWasNullBeforeBase = bar.XamlRootWasNullBeforeBase;
                 baseCompleted = bar.BaseOnOpeningCompleted;
                 window = null;
                 bar = null;
             });
 
             IdleSynchronizer.Wait();
+            Verify.IsTrue(xamlRootWasNullBeforeBase,
+                "Expected AppBar.XamlRoot to be null after closing Window inside OnOpening before calling base.");
             Verify.IsTrue(baseCompleted,
                 "Expected AppBar.OnOpening base call to complete without crashing when the Window closes before base.OnOpening.");
         }
