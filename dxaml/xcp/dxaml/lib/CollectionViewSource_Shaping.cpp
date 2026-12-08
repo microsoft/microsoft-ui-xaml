@@ -182,7 +182,9 @@ namespace
         return S_OK;
     }
 
-    // Replaces the contents of a view's descriptor collection with the CollectionViewSource's.
+    // Replaces the contents of a view's descriptor collection with the CollectionViewSource's. A handler of the view's
+    // VectorChanged can change pFrom: the copy stops if it shrinks, ignores what it adds, and the change is copied in
+    // another pass.
     template <typename TAbi, typename T>
     _Check_return_ HRESULT CopyDescriptions(_In_ wfc::IVector<T>* pFrom, _In_ wfc::IVector<T>* pTo)
     {
@@ -194,9 +196,16 @@ namespace
             IFC_RETURN(pTo->Clear());
         }
 
-        IFC_RETURN(pFrom->get_Size(&count));
-        for (UINT i = 0; i < count; ++i)
+        UINT initialCount = 0;
+        IFC_RETURN(pFrom->get_Size(&initialCount));
+        for (UINT i = 0; i < initialCount; ++i)
         {
+            IFC_RETURN(pFrom->get_Size(&count));
+            if (i >= count)
+            {
+                break;
+            }
+
             ctl::ComPtr<TAbi> spDescription;
             IFC_RETURN(pFrom->GetAt(i, spDescription.ReleaseAndGetAddressOf()));
             IFC_RETURN(pTo->Append(spDescription.Get()));

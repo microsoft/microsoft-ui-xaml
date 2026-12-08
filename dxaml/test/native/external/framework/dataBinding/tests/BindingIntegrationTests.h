@@ -329,6 +329,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify a copy that fails partway propagates the failure, the CollectionViewSource keeps its rules, and the kinds not copied are copied with the next change")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyWhenHandlerShrinksRules)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that removes a CollectionViewSource sort while the sorts are copied raises no error, and the view ends with the CollectionViewSource's sorts")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(CollectionViewSourceRefreshCopiesPendingRules)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify Refresh on a CollectionViewSource copies the kinds of rule a failed copy left pending")
             END_TEST_METHOD()

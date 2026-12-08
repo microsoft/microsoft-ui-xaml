@@ -4327,6 +4327,46 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::CollectionViewSourceCopyWhenHandlerShrinksRules()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            using namespace ::Windows::Foundation::Collections;
+
+            auto cvs = ref new CollectionViewSource();
+            auto byName = ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending);
+            cvs->SortDescriptions->Append(byName);
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+
+            // When the copy appends the first sort to the view, the handler removes the CollectionViewSource's last sort.
+            bool isArmed = true;
+            auto token = shaping->SortDescriptions->VectorChanged += ref new VectorChangedEventHandler<SortDescription^>(
+                [cvs, &isArmed](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^ e)
+                {
+                    if (isArmed && e->CollectionChange == CollectionChange::ItemInserted)
+                    {
+                        isArmed = false;
+                        cvs->SortDescriptions->RemoveAt(cvs->SortDescriptions->Size - 1);
+                    }
+                });
+
+            LOG_OUTPUT(L"A handler that removes a sort while the sorts are copied raises no error.");
+            cvs->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Descending));
+            shaping->SortDescriptions->VectorChanged -= token;
+            VERIFY_IS_FALSE(isArmed);
+
+            LOG_OUTPUT(L"The view has the CollectionViewSource's remaining sort, and its rows follow it.");
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == byName);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+        });
+    }
+
     void BindingIntegrationTests::CollectionViewSourceRefreshCopiesPendingRules()
     {
         TestCleanupWrapper cleanup;
