@@ -135,6 +135,15 @@ TableViewRow::TableViewRow()
                 row->RefreshDensityFocusVisualMargin();
             }
         });
+    // The source owns this weak handler; revoking during XAML shutdown is too late.
+    ActualThemeChanged(
+        [weakRow](auto const&, auto const&)
+        {
+            if (auto row = weakRow.get())
+            {
+                row->RefreshDensityFocusVisualMargin();
+            }
+        });
     RegisterPropertyChangedCallback(winrt::Control::BorderThicknessProperty(),
         [weakRow](auto const&, auto const&)
         {
@@ -211,6 +220,7 @@ TableViewRow::TableViewRow()
         {
             if (auto strongRow = weakRow.get())
             {
+                strongRow->RefreshDensityFocusVisualMargin();
                 strongRow->RefreshGridLines();
                 strongRow->RefreshVisualState();
             }
@@ -1841,7 +1851,7 @@ void TableViewRow::RefreshDensityFocusVisualMargin()
         auto const property = winrt::FrameworkElement::FocusVisualMarginProperty();
         auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
             winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
-        TableView::ApplyDensityMetric(*this, property, ownerImpl->GetDensityRowFocusVisualMargin(),
+        TableView::ApplyDensityMetric(*this, property, ownerImpl->GetDensityRowFocusVisualMargin(*this),
             m_densityFocusVisualMarginBinding, TableView::StyleSetsProperty(style, property));
     }
 }

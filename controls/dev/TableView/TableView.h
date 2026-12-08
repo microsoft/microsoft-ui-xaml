@@ -279,9 +279,9 @@ public:
 
     // Density resources fall back to the selected preset; rows and columns call these via get_self.
     double GetDensityRowMinHeight();
-    winrt::Thickness GetDensityRowFocusVisualMargin();
+    winrt::Thickness GetDensityRowFocusVisualMargin(winrt::FrameworkElement const& context = nullptr);
     winrt::Thickness GetDensitySelectionIndicatorMargin();
-    winrt::Thickness GetDensityGroupHeaderFocusVisualMargin();
+    winrt::Thickness GetDensityGroupHeaderFocusVisualMargin(winrt::FrameworkElement const& context = nullptr);
     winrt::Thickness GetDensityGroupHeaderInteractionMargin();
     winrt::Thickness GetDensityCellPadding();
     winrt::Thickness GetDensityHeaderCellPadding();
@@ -306,11 +306,11 @@ public:
         // Binding identity preserves app overrides even when the effective value is unchanged.
         if (styleSetsProperty)
         {
+            appliedBinding.set(nullptr);
             if (ownsLocal)
             {
                 target.ClearValue(property);
             }
-            appliedBinding.set(nullptr);
         }
         else if (local == winrt::DependencyProperty::UnsetValue() || ownsLocal)
         {

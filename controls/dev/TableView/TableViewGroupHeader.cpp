@@ -17,6 +17,23 @@ static constexpr std::wstring_view s_ExpanderGutterPartName{ L"PART_ExpanderGutt
 TableViewGroupHeader::TableViewGroupHeader()
 {
     SetDefaultStyleKey(this);
+    RegisterPropertyChangedCallback(winrt::FrameworkElement::StyleProperty(),
+        [weakThis = get_weak()](auto const&, auto const&)
+        {
+            if (auto header = weakThis.get())
+            {
+                header->RefreshDensity();
+            }
+        });
+    // The source owns this weak handler; revoking during XAML shutdown is too late.
+    ActualThemeChanged(
+        [weakThis = get_weak()](auto const&, auto const&)
+        {
+            if (auto header = weakThis.get())
+            {
+                header->RefreshDensity();
+            }
+        });
     RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(),
         [weakThis = get_weak()](auto const&, auto const&)
         {
@@ -310,7 +327,7 @@ void TableViewGroupHeader::RefreshDensity()
         TableView::ApplyDensityMetric(*this, winrt::Control::FontSizeProperty(),
             ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
         TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::FocusVisualMarginProperty(),
-            ownerImpl->GetDensityGroupHeaderFocusVisualMargin(), m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
+            ownerImpl->GetDensityGroupHeaderFocusVisualMargin(*this), m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
     }
     RefreshContentAlignment();
 }

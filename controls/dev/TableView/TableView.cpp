@@ -322,6 +322,15 @@ namespace
     winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, winrt::IInspectable const& boxedKey,
         bool highContrast, bool includeGlobal = true)
     {
+        const auto getParent = [](winrt::FrameworkElement const& element)
+        {
+            auto parent = element.Parent();
+            if (!parent)
+            {
+                parent = winrt::VisualTreeHelper::GetParent(element);
+            }
+            return parent.try_as<winrt::FrameworkElement>();
+        };
         ElementResourceQuery query;
         query.boxedKey = boxedKey;
 
@@ -334,7 +343,7 @@ namespace
         if (highContrast)
         {
             // A subtree that requested a theme selects the matching HC variant, not the system's.
-            for (auto requester = start; requester; requester = requester.Parent().try_as<winrt::FrameworkElement>())
+            for (auto requester = start; requester; requester = getParent(requester))
             {
                 if (requester.RequestedTheme() != winrt::ElementTheme::Default)
                 {
@@ -360,7 +369,7 @@ namespace
             {
                 return found;
             }
-            walker = walker.Parent().try_as<winrt::FrameworkElement>();
+            walker = getParent(walker);
         }
 
         if (auto app = winrt::Application::Current())
@@ -763,6 +772,7 @@ void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const w
 {
     TableViewTelemetry::BeginSession(m_telemetrySession);
     TableViewTelemetry::ReportFirstLoad();
+    InvalidateTableViewResourceCache(this);
     ReclaimItemsSource();
     // The first of the session's two samples; a session that ends without Unloaded carries this one alone.
     SampleInstanceTelemetry();
@@ -1141,13 +1151,13 @@ try
                 {
                     return;
                 }
+                InvalidateTableViewResourceCache(strongThis.get());
                 if (!strongThis->IsLoaded())
                 {
                     return;
                 }
                 try
                 {
-                    InvalidateTableViewResourceCache(strongThis.get());
                     // Rebuild headers and realized rows so grid-line brushes re-resolve.
                     strongThis->RebuildHeaders();
                     strongThis->RefreshGridLinesOnRealizedRows();
@@ -2530,24 +2540,32 @@ static T GetDensityResource(
     T& value,
     T const& fallback,
     bool allowNegative = false,
-    std::optional<std::wstring_view> suffixOverride = std::nullopt)
+    std::optional<std::wstring_view> suffixOverride = std::nullopt,
+    winrt::FrameworkElement const& context = nullptr)
 {
-    if (!hasValue)
+    if (context || !hasValue)
     {
         std::wstring key{ baseKey };
         key += suffixOverride.value_or(DensitySuffix(owner.Density()));
-        value = winrt::unbox_value_or<T>(LookupElementResource(owner, key), fallback);
+        auto resolved = winrt::unbox_value_or<T>(
+            LookupElementResource(context ? context : owner, key, owner.IsHighContrast()), fallback);
         if constexpr (std::is_same_v<T, winrt::Thickness>)
         {
-            if (!std::isfinite(value.Left) || !std::isfinite(value.Top) ||
-                !std::isfinite(value.Right) || !std::isfinite(value.Bottom) ||
+            if (!std::isfinite(resolved.Left) || !std::isfinite(resolved.Top) ||
+                !std::isfinite(resolved.Right) || !std::isfinite(resolved.Bottom) ||
                 (!allowNegative &&
-                    (value.Left < 0.0 || value.Top < 0.0 || value.Right < 0.0 || value.Bottom < 0.0)))
+                    (resolved.Left < 0.0 || resolved.Top < 0.0 || resolved.Right < 0.0 || resolved.Bottom < 0.0)))
             {
                 TVDiag::LogRetailF(L"[TableView] Invalid density resource '%s'; using density defaults.", key.c_str());
-                value = fallback;
+                resolved = fallback;
             }
         }
+        // A table-wide cache cannot represent independently themed container resource scopes.
+        if (context)
+        {
+            return resolved;
+        }
+        value = resolved;
         hasValue = true;
     }
     return value;
@@ -2578,13 +2596,13 @@ double TableView::GetDensityRowMinHeight()
         TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
-winrt::Thickness TableView::GetDensityRowFocusVisualMargin()
+winrt::Thickness TableView::GetDensityRowFocusVisualMargin(winrt::FrameworkElement const& context)
 {
     auto& metrics = GetTableViewResourceCache(this).density;
     return GetDensityResource(*this, L"TableViewRowFocusVisualMargin",
         metrics.hasRowFocusVisualMargin, metrics.rowFocusVisualMargin,
         TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
-        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv, context);
 }
 
 winrt::Thickness TableView::GetDensitySelectionIndicatorMargin()
@@ -2742,13 +2760,13 @@ double TableView::GetDensityGroupHeaderMinHeight()
         metrics.groupHeaderMinHeight, TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
-winrt::Thickness TableView::GetDensityGroupHeaderFocusVisualMargin()
+winrt::Thickness TableView::GetDensityGroupHeaderFocusVisualMargin(winrt::FrameworkElement const& context)
 {
     auto& metrics = GetTableViewResourceCache(this).density;
     return GetDensityResource(*this, L"TableViewGroupHeaderFocusVisualMargin",
         metrics.hasGroupHeaderFocusVisualMargin, metrics.groupHeaderFocusVisualMargin,
         TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
-        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv, context);
 }
 
 winrt::Thickness TableView::GetDensityGroupHeaderInteractionMargin()
@@ -2774,7 +2792,7 @@ winrt::Style TableView::GetContainerStyle(winrt::FrameworkElement const& contain
         return style;
     }
     // Implicit styles do not populate the public Style property; exclude the framework default.
-    return LookupElementResource(*this, box_value(type),
+    return LookupElementResource(container ? container : *this, box_value(type),
         IsHighContrast(), false).try_as<winrt::Style>();
 }
 

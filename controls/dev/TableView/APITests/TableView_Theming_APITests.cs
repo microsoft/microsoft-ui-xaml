@@ -4600,6 +4600,278 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyDensityFocusMarginsRespectContainerScopedImplicitStyles()
+        {
+            TableView tableView = null;
+            var margin = new Thickness(0, -6, 0, -5);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var type = container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader);
+                    var style = new Style(type);
+                    style.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, margin));
+                    container.Resources[type] = style;
+                }
+                tableView.Density = TableViewDensity.Compact;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                Verify.AreEqual(margin, row.FocusVisualMargin,
+                    "Density refresh must respect the implicit style in the row's own resources.");
+                Verify.AreEqual(margin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(margin,
+                    FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin,
+                    "Section-local implicit styles must also take precedence.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginRespectsRuntimeGroupHeaderStyle()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                var densityMargin = section.FocusVisualMargin;
+                var styleMargin = new Thickness(0, -6, 0, -5);
+                var baseStyle = new Style(typeof(TableViewGroupHeader));
+                baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
+                var style = new Style(typeof(TableViewGroupHeader)) { BasedOn = baseStyle };
+                section.Style = style;
+                Verify.AreEqual(styleMargin, section.FocusVisualMargin,
+                    "A focus-only section style must apply without forcing layout or changing density.");
+                section.Style = null;
+                Verify.AreEqual(densityMargin, section.FocusVisualMargin);
+
+                section.FocusVisualMargin = densityMargin;
+                section.Style = style;
+                Verify.AreEqual(densityMargin, section.FocusVisualMargin,
+                    "The style callback must preserve a same-valued app-local override.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginOwnershipSurvivesReentrantStyleChange()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var densityMargin = container.FocusVisualMargin;
+                    var style = new Style(container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader));
+                    style.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, new Thickness(0, -6, 0, -5)));
+                    bool reentered = false;
+                    var token = container.RegisterPropertyChangedCallback(FrameworkElement.FocusVisualMarginProperty, (sender, property) =>
+                    {
+                        if (!reentered)
+                        {
+                            reentered = true;
+                            container.Style = null;
+                        }
+                    });
+                    try
+                    {
+                        container.Style = style;
+                        Verify.IsTrue(reentered, "The app callback must remove the style while the density binding is cleared.");
+                        Verify.AreEqual(densityMargin, container.FocusVisualMargin);
+                    }
+                    finally
+                    {
+                        container.UnregisterPropertyChangedCallback(FrameworkElement.FocusVisualMarginProperty, token);
+                    }
+                }
+                tableView.Density = TableViewDensity.Standard;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var expected = new Thickness(0, -1, 0, -1);
+                Verify.AreEqual(expected, GetRealizedRows(tableView).First().FocusVisualMargin,
+                    "A binding installed reentrantly must remain density-owned.");
+                Verify.AreEqual(expected,
+                    FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowContainerTheme()
+        {
+            TableView tableView = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = lightMargin;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    foreach (var theme in new[] { "Light", "Dark" })
+                    {
+                        var margin = theme == "Light" ? lightMargin : darkMargin;
+                        container.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                        {
+                            ["TableViewRowFocusVisualMarginSmall"] = margin,
+                            ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                        };
+                    }
+                }
+            });
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    row.RequestedTheme = theme;
+                    section.RequestedTheme = theme;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var expected = theme == ElementTheme.Light ? lightMargin : darkMargin;
+                    Verify.AreEqual(ElementTheme.Light, tableView.ActualTheme);
+                    Verify.AreEqual(theme, row.ActualTheme);
+                    Verify.AreEqual(expected, row.FocusVisualMargin);
+                    Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin);
+                    Verify.AreEqual(expected, section.FocusVisualMargin);
+                    Verify.AreEqual(lightMargin, sibling.FocusVisualMargin,
+                        "A differently themed row must not pollute its sibling's cached margin.");
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyDensityResourcesRefreshAfterUnloadedThemeChange()
+        {
+            TableView tableView = null;
+            FrameworkElement templateRoot = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                tableView.Resources.ThemeDictionaries["Light"] = new ResourceDictionary
+                {
+                    ["TableViewCellTextPaddingSmall"] = new Thickness(13, 1, 13, 3),
+                };
+                tableView.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary
+                {
+                    ["TableViewCellTextPaddingSmall"] = new Thickness(21, 1, 21, 3),
+                };
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(13.0, RequireFirstCellTextBlock(tableView).Padding.Left);
+                templateRoot = (FrameworkElement)tableView.FindVisualChildByName("PART_RowsRepeater");
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(tableView.IsLoaded);
+                tableView.RequestedTheme = ElementTheme.Dark;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => LoadContent(tableView));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(templateRoot, tableView.FindVisualChildByName("PART_RowsRepeater"),
+                    "The existing template must be reused, not reapplied to clear the cache.");
+                Verify.AreEqual(21.0, RequireFirstCellTextBlock(tableView).Padding.Left,
+                    "Reattaching the table must not reuse density metrics from its old theme.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityChromeUsesHighContrastResourceOverrides()
+        {
+            bool highContrast = false;
+            RunOnUIThread.Execute(() => highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+            if (!highContrast)
+            {
+                Log.Comment("Run under a Windows contrast theme to exercise HC-specific density metric lookup.");
+                return;
+            }
+            TableView tableView = null;
+            var focusMargin = new Thickness(0, -7, 0, -6);
+            var selectionMargin = new Thickness(4, 3, 4, 5);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                foreach (var theme in new[] { "Light", "Dark", "HighContrast", "HighContrastWhite" })
+                {
+                    tableView.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = theme == "HighContrastWhite" ? focusMargin : new Thickness(0),
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = theme == "HighContrastWhite" ? focusMargin : new Thickness(0),
+                        ["TableViewSelectionIndicatorMarginSmall"] = theme == "HighContrastWhite" ? selectionMargin : new Thickness(0),
+                        ["TableViewGroupHeaderInteractionMarginSmall"] = theme == "HighContrastWhite" ? selectionMargin : new Thickness(0),
+                    };
+                }
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(focusMargin, row.FocusVisualMargin);
+                Verify.AreEqual(focusMargin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(focusMargin, section.FocusVisualMargin);
+                var expected = GetPixelAlignedSelectionMargin(row, selectionMargin);
+                VerifyThicknessNear(expected, ((Border)row.FindVisualChildByName("PART_SelectionIndicator")).Margin,
+                    "Selection metrics must select the requested HighContrastWhite dictionary.");
+                VerifyThicknessNear(expected, ((Border)section.FindVisualChildByName("PART_Root")).Margin,
+                    "Section interaction metrics must select the requested HighContrastWhite dictionary.");
+            });
+        }
+
+        [TestMethod]
         public void VerifyDensityFocusMarginsFollowThemeResources()
         {
             var lightMargin = new Thickness(0, -3, 0, -2);

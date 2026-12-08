@@ -1,10 +1,14 @@
 <!-- The glyph is decorative (Raw); the name carries the row. -->
 <DataTemplate x:Key="FileNameTemplate" x:DataType="models:FileSystemEntry">
-    <Grid>
-        <FontIcon Margin="{ThemeResource TableViewCellPaddingSmall}" HorizontalAlignment="Left"
-                  Glyph="{x:Bind IconGlyph}" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
-        <!-- Reserve the 14 px glyph plus its 8 px gap, independently of the text's density padding. -->
-        <TextBlock Margin="22,0,0,0" Padding="{ThemeResource TableViewCellTextPaddingSmall}"
+    <Grid Padding="{ThemeResource TableViewCellTextPaddingSmall}" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <FontIcon VerticalAlignment="Center"
+                  Glyph="{x:Bind IconGlyph}" FontSize="14" IsTextScaleFactorEnabled="False"
+                  AutomationProperties.AccessibilityView="Raw"/>
+        <TextBlock Grid.Column="1"
                    Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
     </Grid>
 </DataTemplate>

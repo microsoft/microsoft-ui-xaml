@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
@@ -2701,6 +2702,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class TableViewFrozenColumnTests : TableViewApiTestBase
     {
+        [TestMethod]
+        public void VerifyFrozenDividersFollowCellsWhenColumnsCollapseAndRestore()
+        {
+            foreach (var flowDirection in new[] { FlowDirection.LeftToRight, FlowDirection.RightToLeft })
+            {
+                TableView tableView = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateScrollableTable(columnCount: 6);
+                    tableView.FlowDirection = flowDirection;
+                    tableView.GridLinesVisibility = TableViewGridLinesVisibility.All;
+                    tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                    tableView.Columns[1].FrozenEdge = TableViewFrozenEdge.Leading;
+                    LoadContent(tableView);
+                });
+                SettleLayout(tableView);
+                ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+                foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed, Visibility.Visible })
+                {
+                    RunOnUIThread.Execute(() => tableView.Columns[1].Visibility = visibility);
+                    SettleLayout(tableView);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsGreaterThan(GetBodyHorizontalOffset(tableView), 0.0);
+                        foreach (var row in GetRealizedRows(tableView))
+                        {
+                            var lines = (Panel)row.FindVisualChildByName("PART_VerticalGridLinesHost");
+                            Verify.IsNotNull(lines);
+                            Verify.AreEqual(tableView.Columns.Count, lines.Children.Count);
+                            for (int i = 0; i < tableView.Columns.Count; i++)
+                            {
+                                var cell = GetRowCell(row, i);
+                                var divider = (FrameworkElement)lines.Children[i];
+                                Verify.AreEqual(cell.Visibility, divider.Visibility, $"Divider visibility for column {i} under {flowDirection}.");
+                                if (cell.Visibility == Visibility.Collapsed)
+                                {
+                                    continue;
+                                }
+                                Verify.AreEqual(cell.Translation, divider.Translation,
+                                    $"Frozen translation for column {i} under {flowDirection}.");
+                                VerifyNear(cell.ActualWidth, divider.ActualWidth, 0.5,
+                                    "Divider slots must retain their column's width.");
+                                var cellClip = cell.Clip as RectangleGeometry;
+                                var dividerClip = divider.Clip as RectangleGeometry;
+                                Verify.AreEqual(cellClip == null, dividerClip == null,
+                                    "Cells and dividers must agree whether the frozen band clips them.");
+                                if (cellClip != null && dividerClip != null)
+                                {
+                                    VerifyNear(cellClip.Rect.X, dividerClip.Rect.X, 0.5, "Frozen clipping must start at the same column position.");
+                                    VerifyNear(cellClip.Rect.Width, dividerClip.Rect.Width, 0.5, "Frozen clipping must expose the same column width.");
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies a leading frozen column holds its viewport position while the rest scrolls.")]
         public void VerifyLeadingFrozenColumnStaysPinnedDuringHorizontalScroll()
