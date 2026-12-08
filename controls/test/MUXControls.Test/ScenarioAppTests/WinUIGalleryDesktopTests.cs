@@ -27,12 +27,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     "Microsoft.WinUI3ControlsGallery.Debug", 
                     "Microsoft.WinUI3ControlsGallery.Debug_6f07fta6qpts2!App", 
                     "Microsoft.WinUI3ControlsGallery.Debug_6f07fta6qpts2",
-                    "WinUI 3 Gallery Dev",
+                    "WinUI Gallery Dev",
 #else
                     "Microsoft.WinUI3ControlsGallery", 
                     "Microsoft.WinUI3ControlsGallery_6f07fta6qpts2!App", 
                     "Microsoft.WinUI3ControlsGallery_6f07fta6qpts2",
-                    "WinUI 3 Gallery",
+                    "WinUI Gallery",
 #endif
                     "WinUIGallery.exe",
                     "WinUIGallery", // Installer name (single-project MSIX; CreateTestPayload.ps1 renames the published <bundle>_<config>_<plat>.msix to WinUIGallery.msix)

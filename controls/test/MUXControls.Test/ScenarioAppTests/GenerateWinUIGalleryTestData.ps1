@@ -24,7 +24,8 @@ foreach($group in $xcgControlInfo.Groups)
         $table.SetAttribute("Id", $group.UniqueId)
         $root.AppendChild($table) | Out-Null
 
-        foreach($item in $group.Items)
+        # Embedded Gallery builds exclude TableView.
+        foreach($item in ($group.Items | Where-Object { $_.UniqueId -ne 'TableView' }))
         {
             $row = $doc.CreateElement("Row")
             $row.SetAttribute("Name", $item.UniqueId)

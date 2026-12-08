@@ -234,20 +234,22 @@
       <_SdkNetRefPackDir>$(NugetPackageDirectory)\microsoft.windows.sdk.net.ref\$(_SdkNetRefPackVersion)\lib\net6.0\</_SdkNetRefPackDir>
       <!-- Same expression LibManagedDll.csproj uses for its own IXP reference. -->
       <_IxpProjectionDir>$(LiftedIXPPackagePath)\lib\net6.0-windows$(CurrentLiftedIXPTargetPlatformVersion)\</_IxpProjectionDir>
-      <!-- Match the targeting pack used by LibManagedDll. -->
-      <_NetCoreRefPackDir>$(NugetPackageDirectory)\microsoft.netcore.app.ref\$(Net10TargetingPackVersion)\ref\net10.0\</_NetCoreRefPackDir>
     </PropertyGroup>
     <ItemGroup>
       <_ManagedProjectionReference Include="$(ProductDir)Microsoft.WinUI.dll" />
       <_ManagedProjectionReference Include="$(_SdkNetRefPackDir)Microsoft.Windows.SDK.NET.dll" />
       <_ManagedProjectionReference Include="$(_SdkNetRefPackDir)WinRT.Runtime.dll" />
       <_ManagedProjectionReference Include="$(_IxpProjectionDir)Microsoft.InteractiveExperiences.Projection.dll" />
-      <_NetCoreFrameworkReference Include="$(_NetCoreRefPackDir)*.dll" />
     </ItemGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\LibManagedDll\LibManagedDll.csproj"
+             Targets="GetNetCoreFrameworkReferences"
+             Properties="Configuration=$(Configuration);Platform=$(Platform)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NetCoreFrameworkReference" />
+    </MSBuild>
     <Error Condition="!Exists('%(_ManagedProjectionReference.FullPath)')"
            Text="Managed projection reference not found: %(_ManagedProjectionReference.FullPath). The unit tests cannot resolve LibManagedDll's type closure without it." />
     <Error Condition="'@(_NetCoreFrameworkReference)' == ''"
-           Text="No .NET 10 reference assemblies found under '$(_NetCoreRefPackDir)'. The unit tests cannot resolve a net10.0 user assembly's type closure without them." />
+           Text="No .NET reference assemblies were resolved by LibManagedDll. Restore LibManagedDll before staging the unit-test payload." />
     <Copy SourceFiles="@(_ManagedProjectionReference)" DestinationFolder="$(ProjectionReferencesDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_NetCoreFrameworkReference)" DestinationFolder="$(FrameworkReferencesDir)" SkipUnchangedFiles="true" />
     <ItemGroup>
