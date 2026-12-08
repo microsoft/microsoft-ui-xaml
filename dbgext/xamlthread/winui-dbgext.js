@@ -508,6 +508,10 @@ class __codePointerInfo
         for (var line of output)
         {
             line = line.trim();
+            if (line.length == 0 || line.startsWith("***")) // skip anything like: *** WARNING: Unable to verify checksum for xxxx.dll
+            {
+                continue;
+            }
 
             this.__functionName = line;
             if (this.__functionName.includes('('))
@@ -524,9 +528,9 @@ class __codePointerInfo
                 this.__source = line.substring(line.indexOf('[')+1, line.indexOf(']'));
             }
 
+            this.__initialized = true;
             break;
         }
-        this.__initialized = true;
     }
 }
 
@@ -2472,7 +2476,7 @@ class XamlGlobalState
             var str = "";
 
             var enabledChanges = this.OptionalChanges;
-            if (enabledChanges == 0)
+            if (enabledChanges.compareTo(0) == 0) // compareTo safely compares u_int64 value
             {
                 str += "No opt-ins enabled.";
             }
@@ -2510,18 +2514,34 @@ class XamlGlobalState
             const BitIndex_GamepadKeyRouting = 4;
             const BitIndex_CollectionMoveNotifications = 5;
 
-            var str = "";
-            if (enabledChanges & (1 << BitIndex_IconNoGridOptimization))      { str += "IconNoGridOptimization, "; }
-            if (enabledChanges & (1 << BitIndex_OptimizeApplyStyles))         { str += "OptimizeApplyStyles, "; }
-            if (enabledChanges & (1 << BitIndex_DefaultStyleOptimizations))   { str += "DefaultStyleOptimizations, "; }
-            if (enabledChanges & (1 << BitIndex_DeferContextFlyoutInit))      { str += "DeferContextFlyoutInit, "; }
-            if (enabledChanges & (1 << BitIndex_GamepadKeyRouting))           { str += "GamepadKeyRouting, "; }
-            if (enabledChanges & (1 << BitIndex_CollectionMoveNotifications)) { str += "CollectionMoveNotifications, "; }
-            str = str.trim();
-            str = str.replace(/,$/, "");
-            if (str.length == 0) { str = "No enabled optional changes"; }
+            const changes = [
+                [BitIndex_IconNoGridOptimization,      "IconNoGridOptimization"],
+                [BitIndex_OptimizeApplyStyles,         "OptimizeApplyStyles"],
+                [BitIndex_DefaultStyleOptimizations,   "DefaultStyleOptimizations"],
+                [BitIndex_DeferContextFlyoutInit,      "DeferContextFlyoutInit"],
+                [BitIndex_GamepadKeyRouting,           "GamepadKeyRouting"],
+                [BitIndex_CollectionMoveNotifications, "CollectionMoveNotifications"]
+            ];
 
-            return str;
+            const names = [];
+            let unknownChanges = enabledChanges;
+
+            for (const [bitIndex, name] of changes)
+            {
+                const bit = new host.Int64(1).bitwiseShiftLeft(bitIndex);
+                if (enabledChanges.bitwiseAnd(bit).compareTo(0) != 0)
+                {
+                    names.push(name);
+                    unknownChanges = unknownChanges.bitwiseXor(bit);
+                }
+            }
+
+            if (unknownChanges.compareTo(0) != 0)
+            {
+                names.push("Unknown (0x" + unknownChanges.toString(16) + ")");
+            }
+
+            return names.length > 0 ? names.join(", ") : "No enabled optional changes";
         }
         catch (exp)
         {
@@ -3037,9 +3057,10 @@ function dumpXamlElement(elementAddr)
     }
     else
     {
-        element = elementAddr;
+        // Ensure the derived type is used.
+        element = __createRuntimeTypedObjectPointer(elementAddr.dereference().runtimeTypedObject);
     }
-    if (element == null)
+    if (element == null || element.isNull)
     {
         host.diagnostics.debugLog("Error: Unable detect address as core or dxaml element pointer.\n");
         return null;
