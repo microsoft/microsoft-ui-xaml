@@ -136,36 +136,67 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         // Returns null if they can't be determined.
         private static IReadOnlyCollection<Type> GetCaseTypes(IEnumerable<Assembly> assemblies)
         {
+            return GetCaseTypesFromTypes(EnumerateTypes(assemblies));
+        }
+
+        // Enumerates the types of the assemblies that could define unions. This is lazy on purpose, as types can fail to
+        // load while enumerating, and that needs to happen inside the exception handling of the caller.
+        private static IEnumerable<Type> EnumerateTypes(IEnumerable<Assembly> assemblies)
+        {
+            foreach (Assembly assembly in assemblies)
+            {
+                // Resolving the interfaces of a type is expensive, so skip assemblies that can't define unions
+                if (!CanDefineUnions(assembly))
+                {
+                    continue;
+                }
+
+                foreach (Type type in assembly.GetTypesLmr())
+                {
+                    yield return type;
+                }
+            }
+        }
+
+        // Gets the case types of all union types (ie. types implementing IUnion) among the given types.
+        // Returns null if they can't be determined.
+        private static IReadOnlyCollection<Type> GetCaseTypesFromTypes(IEnumerable<Type> types)
+        {
             var caseTypes = new HashSet<Type>();
 
             try
             {
-                foreach (Assembly assembly in assemblies)
+                foreach (Type type in types)
                 {
-                    // Resolving the interfaces of a type is expensive, so skip assemblies that can't define unions
-                    if (!CanDefineUnions(assembly))
+                    // Unions are classes or structs, so rule out everything else with cheap checks before
+                    // looking at the interfaces of each type, which can need to resolve type references.
+                    if (type.IsInterface || (type.IsAbstract && type.IsSealed) || type.IsEnum || type.GetInterfaceLmr(KnownTypes.IUnion) == null)
                     {
                         continue;
                     }
 
-                    foreach (Type type in assembly.GetTypesLmr())
+                    // The case types of a union are the parameter types of its single parameter constructors.
+                    foreach (ConstructorInfo constructor in type.GetConstructorsLmr())
                     {
-                        // Unions are classes or structs, so rule out everything else with cheap checks before
-                        // looking at the interfaces of each type, which can need to resolve type references.
-                        if (type.IsInterface || (type.IsAbstract && type.IsSealed) || type.IsEnum || type.GetInterfaceLmr(KnownTypes.IUnion) == null)
-                        {
-                            continue;
-                        }
+                        ParameterInfo[] parameters = constructor.GetParameters();
 
-                        // The case types of a union are the parameter types of its single parameter constructors.
-                        foreach (ConstructorInfo constructor in type.GetConstructorsLmr())
+                        if (parameters.Length == 1)
                         {
-                            ParameterInfo[] parameters = constructor.GetParameters();
+                            Type caseType = parameters[0].ParameterType;
 
-                            if (parameters.Length == 1)
+                            // Creation members can take their value by 'in', which is reported as a by-ref type
+                            if (caseType.IsByRef)
                             {
-                                caseTypes.Add(parameters[0].ParameterType);
+                                caseType = caseType.GetElementType();
                             }
+
+                            // An unexpected parameter type means the cases can't be determined, which is always safe
+                            if (caseType == null || caseType.IsByRef || caseType.IsPointer)
+                            {
+                                return null;
+                            }
+
+                            caseTypes.Add(caseType);
                         }
                     }
                 }

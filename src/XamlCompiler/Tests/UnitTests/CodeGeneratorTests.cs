@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -415,7 +416,7 @@ namespace UnitTests
             Assert.IsFalse(pairs[0].Contents.Contains("target == null ? null :"));
         }
 
-        private string GenerateUnionBindings(bool supportsUnionTypes, string xaml, Type[] unionCaseTypes = null)
+        private string GenerateUnionBindings(bool supportsUnionTypes, string xaml, Type[] unionCaseTypes = null, string[] scannedUnionTypes = null)
         {
             string page = $@"
 <Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
@@ -428,7 +429,17 @@ namespace UnitTests
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
             var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "CSharpUnionItems");
             context.ProjectInfo.UsingCSWinRT = true;
-            context.ProjectInfo.SetUnionTypeSupport(supportsUnionTypes, unionCaseTypes);
+
+            if (scannedUnionTypes != null)
+            {
+                // Use the real scan over some of the unions defined by the test assembly
+                Assembly testAssembly = schema.UserAssemblies[0];
+                context.ProjectInfo.SetUnionTypeSupportFromTypes(scannedUnionTypes.Select(name => testAssembly.GetType(name, true)).ToList());
+            }
+            else
+            {
+                context.ProjectInfo.SetUnionTypeSupport(supportsUnionTypes, unionCaseTypes);
+            }
             List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
                 context, new List<string> { page }, schema, CodeGenLanguage.CSharp);
 
@@ -505,6 +516,35 @@ namespace UnitTests
     </ContentControl>");
 
             StringAssert.Contains(code, "newDataRoot = UnwrapUnion(newDataRoot);");
+        }
+
+        private const string TwoUnionTemplates = @"
+    <StackPanel>
+        <ContentControl>
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType='dll:UnionInBird'>
+                    <TextBlock Text='{x:Bind Name}'/>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        <ContentControl>
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType='dll:UnionDog'>
+                    <TextBlock Text='{x:Bind Name}'/>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </StackPanel>";
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingReadsCaseTypesTakenByIn()
+        {
+            // The only union with a 'UnionInBird' case takes it by 'in' (reported as a by-ref type), and 'UnionDog' is no case
+            string code = GenerateUnionBindings(true, TwoUnionTemplates, scannedUnionTypes: new[] { "LibManagedDll.UnionWithInConstructor" });
+
+            Assert.AreEqual(1, CountOccurrences(code, "private static global::System.Object UnwrapUnion("), code);
+            StringAssert.Contains(code, "!(value is global::LibManagedDll.UnionInBird) &&");
+            Assert.IsFalse(code.Contains("!(value is global::LibManagedDll.UnionDog) &&"), code);
         }
 
         [TestMethod]

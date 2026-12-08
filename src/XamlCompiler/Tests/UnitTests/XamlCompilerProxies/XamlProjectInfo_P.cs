@@ -122,6 +122,15 @@ namespace Win8Xaml.CompilerProxies
             _unionTypesProperty.SetValue(_instance, _unionTypeSupportType.CreateInstance(new object[] { isSupported, resolver }));
         }
 
+        // Enables unwrapping of union items for templates related to the unions found among the given types.
+        public void SetUnionTypeSupportFromTypes(IEnumerable<Type> types)
+        {
+            MethodInfo getCaseTypes = _unionTypeSupportType.GetMethod("GetCaseTypesFromTypes", BindingFlags.NonPublic | BindingFlags.Static);
+            Func<IReadOnlyCollection<Type>> resolver = () => (IReadOnlyCollection<Type>)getCaseTypes.Invoke(null, new object[] { types });
+
+            _unionTypesProperty.SetValue(_instance, _unionTypeSupportType.CreateInstance(new object[] { true, resolver }));
+        }
+
         public Dictionary<String, String> ClassToHeaderFileMap
         {
             get { return (Dictionary<String, String>)_classToHeaderFileMapProperty.GetValue(_instance, null); }
