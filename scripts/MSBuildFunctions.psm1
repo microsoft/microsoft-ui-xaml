@@ -8,7 +8,6 @@ param([string]$VsVersionToInstall = "Release18x")
 # be as flexible as we can
 [version]$MSBuildVer = "18.0"
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$vsconfigPath = "$repoRoot\.vsconfig_buildtools"
 
 # Note: we use vs_community instead of vs_buildtools, as some controls projects use the Microsoft.Windows.Design.Metadata.ProvideMetadataAttribute type.
 # This type comes from Microsoft.Windows.Design.Extensibility.dll, which only ships in VS flavors with an IDE.  vs_buildtools does not have a component
@@ -19,8 +18,8 @@ $VSInstallURIs.BuildTools169 = 'https://download.visualstudio.microsoft.com/down
 $VSInstallURIs.Latest16x = 'https://aka.ms/vs/16/release/vs_buildtools.exe'
 $VSInstallURIs.Release17x = 'https://aka.ms/vs/17/release/vs_community.exe'
 $VSInstallURIs.Preview17x = 'https://aka.ms/vs/17/pre/vs_community.exe'
-$VSInstallURIs.Release18x = 'https://aka.ms/vs/18/release/vs_community.exe'
-$VSInstallURIs.Preview18x = 'https://aka.ms/vs/18/pre/vs_community.exe'
+$VSInstallURIs.Release18x = 'https://aka.ms/vs/stable/vs_community.exe'
+$VSInstallURIs.Preview18x = 'https://aka.ms/vs/insiders/vs_community.exe'
 
 if ( [string]::IsNullOrEmpty( $VsVersionToInstall ))
 {
@@ -32,6 +31,14 @@ if (-not $VSInstallURIs.ContainsKey($VsVersionToInstall))
     throw "Unknown Visual Studio version: $VsVersionToInstall"
 }
 $MSBuildInstallURI = $VSInstallURIs[$VsVersionToInstall]
+$vsconfigPath = if ($VsVersionToInstall -in @("BuildTools169", "Latest16x"))
+{
+    "$repoRoot\.vsconfig_buildtools"
+}
+else
+{
+    "$repoRoot\.vsconfig"
+}
 
 $MSBuildInstallParams = "--norestart --quiet --force --installPath ""{0}"" {1} --config $vsconfigPath"
 $MSBuildUninstallParams = "uninstall --norestart --quiet --force --installPath ""{0}"" {1}"

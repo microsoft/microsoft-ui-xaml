@@ -205,7 +205,7 @@ function Install-MSBuild
     else
     {
         Write-Host 'No supported Visual Studio installation found. Installing Visual Studio 2026 Build Tools.'
-        Download -Uri https://aka.ms/vs/18/release/vs_BuildTools.exe -OutFile vs_buildtools.exe
+        Download -Uri https://aka.ms/vs/stable/vs_BuildTools.exe -OutFile vs_buildtools.exe
         $installed = LaunchSetupAndWait vs_buildtools.exe -WorkingDirectory $repoRoot -ArgumentList "--add Microsoft.VisualStudio.Workload.MSBuildTools --config `"$configPath`" --wait"
     }
 
