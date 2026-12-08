@@ -557,6 +557,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::ScrollViewer^ scrollViewer = nullptr;
         xaml::XamlRoot^ xamlRoot = nullptr;
         HKL originalLayout = nullptr;
+        HKL ltrLayout = nullptr;
+        bool unloadLtrLayout = false;
         HKL loadedLayout = nullptr;
         bool unloadLoadedLayout = false;
         auto release = wil::scope_exit([&]()
@@ -565,13 +567,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 RunOnUIThread([&]()
                 {
-                    if (loadedLayout)
+                    if (ltrLayout || loadedLayout)
                     {
                         ::ActivateKeyboardLayout(originalLayout, 0);
-                        if (unloadLoadedLayout)
-                        {
-                            ::UnloadKeyboardLayout(loadedLayout);
-                        }
+                    }
+                    if (loadedLayout && unloadLoadedLayout)
+                    {
+                        ::UnloadKeyboardLayout(loadedLayout);
+                    }
+                    if (ltrLayout && unloadLtrLayout)
+                    {
+                        ::UnloadKeyboardLayout(ltrLayout);
                     }
                     scrollViewer = nullptr;
                     textBox = nullptr;
@@ -631,18 +637,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
         };
 
-        auto ltr = readCaret(L"Initial");
+        // Loads and activates a keyboard layout; reports whether it was not loaded before, so cleanup can unload it.
+        auto loadLayout = [&](const wchar_t* klid, HKL& layout, bool& newlyLoaded)
+        {
+            RunOnUIThread([&]()
+            {
+                HKL before[64] = {};
+                int countBefore = ::GetKeyboardLayoutList(ARRAYSIZE(before), before);
+                layout = ::LoadKeyboardLayoutW(klid, KLF_ACTIVATE);
+                newlyLoaded = layout && std::find(before, before + countBefore, layout) == before + countBefore;
+                LOG_OUTPUT(L"LoadKeyboardLayout(%s) -> 0x%p (newly loaded %d).", klid, layout, newlyLoaded);
+            });
+        };
+
+        // Establish a known LTR input language (en-US) for the baselines; the ambient layout may already be RTL.
+        loadLayout(L"00000409", ltrLayout, unloadLtrLayout);
+        VERIFY_IS_NOT_NULL(ltrLayout);
+        if (!ltrLayout)
+        {
+            return;
+        }
+        notifyLanguage(ltrLayout, L"$d$_left#$u$_left");
+
+        auto ltr = readCaret(L"English (US) layout");
         VERIFY_IS_GREATER_THAN(ltr.width, 0.0);
         VERIFY_IS_GREATER_THAN(ltr.height, 0.0);
 
-        RunOnUIThread([&]()
-        {
-            HKL before[64] = {};
-            int countBefore = ::GetKeyboardLayoutList(ARRAYSIZE(before), before);
-            loadedLayout = ::LoadKeyboardLayoutW(L"0000040D", KLF_ACTIVATE);
-            unloadLoadedLayout = loadedLayout && std::find(before, before + countBefore, loadedLayout) == before + countBefore;
-            LOG_OUTPUT(L"LoadKeyboardLayout(Hebrew) -> 0x%p (newly loaded %d).", loadedLayout, unloadLoadedLayout);
-        });
+        loadLayout(L"0000040D", loadedLayout, unloadLoadedLayout);
         VERIFY_IS_NOT_NULL(loadedLayout);
         if (!loadedLayout)
         {
@@ -656,16 +677,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(rtl.width, ltr.width);
         VERIFY_ARE_EQUAL(ltr.height, rtl.height);
 
-        RunOnUIThread([&]() { ::ActivateKeyboardLayout(originalLayout, 0); });
-        notifyLanguage(originalLayout, L"$d$_left#$u$_left");
-        auto restored = readCaret(L"Original layout");
+        RunOnUIThread([&]() { ::ActivateKeyboardLayout(ltrLayout, 0); });
+        notifyLanguage(ltrLayout, L"$d$_left#$u$_left");
+        auto restored = readCaret(L"English (US) layout again");
         VERIFY_ARE_EQUAL(ltr.width, restored.width);
         VERIFY_ARE_EQUAL(ltr.height, restored.height);
 
         LOG_OUTPUT(L"At a fractional rasterization scale the RTL caret still carries its direction indicator.");
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 400), 1.25f);
         TestServices::WindowHelper->WaitForIdle();
-        auto ltrScaled = readCaret(L"Original layout at scale 1.25");
+        auto ltrScaled = readCaret(L"English (US) layout at scale 1.25");
         VERIFY_IS_GREATER_THAN(ltrScaled.width, 0.0);
         RunOnUIThread([&]() { ::ActivateKeyboardLayout(loadedLayout, 0); });
         notifyLanguage(loadedLayout, L"$d$_right#$u$_right");
@@ -673,8 +694,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(rtlScaled.hasData);
         VERIFY_IS_GREATER_THAN(rtlScaled.width, ltrScaled.width);
         VERIFY_ARE_EQUAL(ltrScaled.height, rtlScaled.height);
-        RunOnUIThread([&]() { ::ActivateKeyboardLayout(originalLayout, 0); });
-        notifyLanguage(originalLayout, L"$d$_left#$u$_left");
+        RunOnUIThread([&]() { ::ActivateKeyboardLayout(ltrLayout, 0); });
+        notifyLanguage(ltrLayout, L"$d$_left#$u$_left");
     }
     void TextBoxViewCoverageIntegrationTests::VerifyRuntimeInheritedFormattingUpdatesRichEditDefaults()
     {

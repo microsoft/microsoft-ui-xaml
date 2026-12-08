@@ -152,6 +152,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             LOG_OUTPUT(L"Status after Close: 0x%08x", statusAfterClose);
             VERIFY_IS_TRUE(statusAfterClose == E_ILLEGAL_METHOD_CALL || statusAfterClose == RO_E_CLOSED);
+
+            // The second operation's result is retrieved exactly once too: Close does not release a result that was never
+            // handed out.
+            VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), static_cast<int>(second->Status));
+            auto secondResults = second->GetResults();
+            VERIFY_IS_NOT_NULL(secondResults);
+            VERIFY_ARE_EQUAL(0u, secondResults ? secondResults->Size : 1u);
             second->Close();
         });
     }

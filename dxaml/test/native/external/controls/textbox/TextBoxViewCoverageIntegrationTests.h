@@ -57,7 +57,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRtlKeyboardLayoutCreatesRtlCaret)
-            TEST_METHOD_PROPERTY(L"Description", L"Switching a focused TextBox to a right-to-left keyboard layout gives its caret the RTL direction indicator (a wider caret with direction-indicator geometry and the same height), and switching back restores the original caret size; the indicator is also drawn at a fractional rasterization scale.")
+            TEST_METHOD_PROPERTY(L"Description", L"Switching a focused TextBox from a known left-to-right keyboard layout (English US) to a right-to-left one (Hebrew) gives its caret the RTL direction indicator (a wider caret with direction-indicator geometry and the same height), and switching back to the left-to-right layout restores the baseline caret size; the indicator is also drawn at a fractional rasterization scale.")
         END_TEST_METHOD()
     };
 
