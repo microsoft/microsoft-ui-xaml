@@ -27,7 +27,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRoundedChromeTodayItemDecorations)
-            TEST_METHOD_PROPERTY(L"Description", L"Verify the rounded today item decorations: the inner border created when today is selected (brush, margin and corner radius reduced by the item border thickness, clamped to 0 on the side whose border is thicker than the radius), its removal on deselection, the today blackout foreground and the blackout strikethrough brushes, and the disabled brushes: today foreground and selected disabled border of a disabled today, disabled item background of other days, and selected disabled foreground and border of a disabled selected day.")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify the rounded today item decorations: the inner border created when today is selected (brush, margin and corner radius reduced by the item border thickness, clamped to 0 on the side whose border is thicker than the radius), its removal on deselection, the today blackout foreground and the blackout strikethrough brushes, and the disabled brushes: today foreground and selected disabled border of a disabled today, disabled item background of other days, and selected disabled foreground and border of a disabled selected day, which become the disabled foreground and item border when the day is made blackout (its selection is removed).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyGroupLabelFollowsFirstOfMonthLabelProperties)

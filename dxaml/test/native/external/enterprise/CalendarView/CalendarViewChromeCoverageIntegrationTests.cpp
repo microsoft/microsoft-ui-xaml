@@ -1209,6 +1209,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             brushes.VerifyBrush(selectedParts.dayText->Foreground, brushes.SelectedDisabledForeground, L"disabled selected foreground");
             brushes.VerifyBrush(selectedParts.outerBorder->BorderBrush, brushes.SelectedDisabledBorderBrush, L"disabled selected border");
             brushes.VerifyBrush(selectedParts.outerBorder->Background, brushes.CalendarItemDisabledBackground, L"disabled selected background");
+
+            selectedItem->IsBlackout = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // A disabled item uses the SelectedDisabledForeground whenever it is selected, blackout or not, so the
+            // DisabledForeground proves that making the selected item blackout removed its selection in the chrome too.
+            LOG_OUTPUT(L"A disabled selected item that becomes blackout loses its selection: disabled foreground, no selected border.");
+            VERIFY_ARE_EQUAL(0u, scene.calendarView->SelectedDates->Size);
+            auto parts = GetChromeParts(selectedItem);
+            VERIFY_IS_NOT_NULL(parts.outerBorder);
+            brushes.VerifyBrush(parts.dayText->Foreground, brushes.DisabledForeground, L"disabled blacked-out former selection foreground");
+            brushes.VerifyBrush(parts.outerBorder->BorderBrush, brushes.CalendarItemBorderBrush, L"disabled blacked-out former selection border");
         });
     }
 
@@ -1541,7 +1556,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         // A blackout date cannot be selected: making a selected item blackout removes its date from SelectedDates, and
-        // selecting a blackout date fails. So blackout wins over selected on the same item.
+        // selecting a blackout date fails. The square chrome ranks blackout above selected, so the foreground checks below
+        // only confirm the blackout brush; SelectedDates and the rejected Append verify the selection contract
+        // (VerifyRoundedChromeTodayItemDecorations proves that the chrome drops the selection).
         LOG_OUTPUT(L"A selected item that becomes blackout loses its selection and uses the blackout foreground.");
         RunOnUIThread([&]()
         {
