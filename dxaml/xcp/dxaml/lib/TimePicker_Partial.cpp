@@ -123,6 +123,7 @@ _Check_return_ HRESULT TimePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ 
                 ctl::ComPtr<TimePicker> instance = weakInstance.AsOrNull<TimePicker>();
                 if (instance != nullptr)
                 {
+                    instance->ClearCachedFormatters();
                     return instance->RefreshSetup();
                 }
                 return S_OK;
@@ -377,9 +378,17 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                 }
             }
 
-            if (m_tpFlyoutButton.Get() && !flyoutButtonContentUpdated)
+            if (m_tpFlyoutButton.Get())
             {
-                IFC_RETURN(UpdateFlyoutButtonContent());
+                if (!flyoutButtonContentUpdated)
+                {
+                    IFC_RETURN(UpdateFlyoutButtonContent());
+                }
+                else
+                {
+                    // TimeChanged/SelectedTimeChanged handlers may have updated Header or AutomationProperties.Name.
+                    IFC_RETURN(RefreshFlyoutButtonAutomationName());
+                }
             }
 
             IFC_RETURN(UpdateVisualState());
@@ -1205,6 +1214,18 @@ _Check_return_ HRESULT TimePicker::GetCachedFormatterWithClock(
     IFC_RETURN(tpFormatter.CopyTo(ppDateFormatter));
 
     return S_OK;
+}
+
+void TimePicker::ClearCachedFormatters()
+{
+    m_tpTimeFormatter.Clear();
+    m_strTimeFormatterClockIdentifier.Release();
+    m_tpHourFormatter.Clear();
+    m_strHourFormatterClockIdentifier.Release();
+    m_tpMinuteFormatter.Clear();
+    m_strMinuteFormatterClockIdentifier.Release();
+    m_tpPeriodFormatter.Clear();
+    m_strPeriodFormatterClockIdentifier.Release();
 }
 
 _Check_return_ HRESULT TimePicker::GetTimeFormatter(

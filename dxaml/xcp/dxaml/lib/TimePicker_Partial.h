@@ -123,6 +123,8 @@ namespace DirectUI
                 _In_ HSTRING strClockIdentifier,
                 _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter ** ppDateFormatter);
 
+            void ClearCachedFormatters();
+
             _Check_return_ HRESULT GetCachedFormatterWithClock(
                 _In_ HSTRING strFormat,
                 _In_ HSTRING strClockIdentifier,

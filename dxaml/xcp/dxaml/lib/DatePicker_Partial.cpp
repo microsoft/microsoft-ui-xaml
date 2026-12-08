@@ -383,6 +383,7 @@ DatePicker::OnApplyTemplate()
                     if (state == xaml::WindowActivationState_CodeActivated
                         || state == xaml::WindowActivationState_PointerActivated)
                     {
+                        instance->ClearCachedFormatters();
                         IFC(instance->RefreshSetup());
                     }
                 }
@@ -1364,9 +1365,17 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             break;
 
         case KnownPropertyIndex::DatePicker_SelectedDate:
-            if (m_tpFlyoutButton.Get() && !flyoutButtonContentUpdated)
+            if (m_tpFlyoutButton.Get())
             {
-                IFC_RETURN(UpdateFlyoutButtonContent());
+                if (!flyoutButtonContentUpdated)
+                {
+                    IFC_RETURN(UpdateFlyoutButtonContent());
+                }
+                else
+                {
+                    // DateChanged/SelectedDateChanged handlers may have updated Header or AutomationProperties.Name.
+                    IFC_RETURN(RefreshFlyoutButtonAutomationName());
+                }
             }
 
             IFC_RETURN(UpdateVisualState());
@@ -1637,6 +1646,23 @@ DatePicker::GetSelectedDateFormatter(
     IFC_RETURN(m_tpSelectedDateFormatter.CopyTo(ppDateFormatter));
 
     return S_OK;
+}
+
+void DatePicker::ClearCachedFormatters()
+{
+    m_tpDateFormatter.Clear();
+    m_strDateCalendarIdentifier.Release();
+    m_tpSelectedDateFormatter.Clear();
+    m_strSelectedDateCalendarIdentifier.Release();
+    m_tpYearFormatter.Clear();
+    m_strYearFormat.Release();
+    m_strYearCalendarIdentifier.Release();
+    m_tpMonthFormatter.Clear();
+    m_strMonthFormat.Release();
+    m_strMonthCalendarIdentifier.Release();
+    m_tpDayFormatter.Clear();
+    m_strDayFormat.Release();
+    m_strDayCalendarIdentifier.Release();
 }
 
 _Check_return_

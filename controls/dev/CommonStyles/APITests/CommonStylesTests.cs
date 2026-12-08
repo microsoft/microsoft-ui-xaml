@@ -727,6 +727,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(d2, datePicker.SelectedDate);
                 VerifyFormattedDate(d2, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
 
+                // Updating Header or AutomationProperties.Name inside SelectedDateChanged must still refresh the button's accessible label.
+                datePicker.SelectedDateChanged += (s, e) =>
+                {
+                    datePicker.Header = "UpdatedAppointment";
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(datePicker, "HandlerDateLabel");
+                };
+                datePicker.SelectedDate = d1;
+                var handlerDateAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                Verify.IsTrue(
+                    handlerDateAutoName.Contains("HandlerDateLabel"),
+                    $"Expected automation name '{handlerDateAutoName}' to contain 'HandlerDateLabel'.");
+
                 // Legacy FlyoutButton-only template still uses the cached shortdate formatter and invalidates on CalendarIdentifier change.
                 var legacyTemplate = (ControlTemplate)XamlReader.Load(
                     @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
@@ -865,6 +877,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(expectedCoerced, timePicker.Time);
                 Verify.AreEqual(expectedCoerced, timePicker.SelectedTime);
                 VerifyFormattedTime(expectedCoerced, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                // Updating Header or AutomationProperties.Name inside SelectedTimeChanged must still refresh the button's accessible label.
+                timePicker.MinuteIncrement = 1;
+                timePicker.SelectedTimeChanged += (s, e) =>
+                {
+                    timePicker.Header = "UpdatedAlarm";
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(timePicker, "HandlerTimeLabel");
+                };
+                timePicker.SelectedTime = t3;
+                var handlerTimeAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                Verify.IsTrue(
+                    handlerTimeAutoName.Contains("HandlerTimeLabel"),
+                    $"Expected automation name '{handlerTimeAutoName}' to contain 'HandlerTimeLabel'.");
 
                 // Legacy FlyoutButton-only template still uses cached GetTimeFormatter and invalidates on ClockIdentifier change.
                 var legacyTemplate = (ControlTemplate)XamlReader.Load(

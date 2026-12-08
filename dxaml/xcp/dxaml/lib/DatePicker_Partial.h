@@ -93,6 +93,8 @@ namespace DirectUI
                 _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
 
 
+            void ClearCachedFormatters();
+
             // Clears everything and refreshes the helper objects. After that, generates and
             // sets the itemssources to selectors.
             _Check_return_ HRESULT RefreshSetup();
