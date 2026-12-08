@@ -242,7 +242,7 @@ different:
 | Property                                                                  | Null                                  | Non-`SolidColorBrush`                       |
 |---------------------------------------------------------------------------|---------------------------------------|----------------------------------------------|
 | `CartesianAxis.GridLineMajorBrush`, `GridLineMinorBrush`, `TickBrush`, `TickLabelBrush`, `AxisLineBrush` | Resolves the keyed theme resource. | Retains the value, writes a diagnostic, and resolves the keyed theme resource. |
-| `CartesianSeries.Stroke`, `DataMarkerBrush`, `AreaSeries.Fill`, `BarSeries.Fill` | Takes the series' palette color for that role. | Takes the series' palette color for that role. |
+| `CartesianSeries.Stroke`, `DataMarkerBrush`, `AreaSeries.Fill`, `BarSeries.Fill` | Takes the series' palette color for that role (except `BarSeries.Stroke`, which draws no outline in Light/Dark themes and a `1` DIP system-color border in High Contrast). | Takes the series' palette color for that role. |
 | `DataMarkerOverride.Brush`                                                 | Inherits `DataMarkerBrush`, then the marker palette color. | Inherits `DataMarkerBrush`, then the marker palette color. |
 | `CartesianSeries.DataLabelBrush`                                           | Falls back to `Chart.Foreground`.      | Falls back to `Chart.Foreground`.             |
 | `DataLabelOverride.Brush`                                                  | Inherits `DataLabelBrush`, then `Chart.Foreground`. | Inherits `DataLabelBrush`, then `Chart.Foreground`. |
@@ -340,9 +340,8 @@ not chart-wide presentation properties. Applications compose their own chart tit
 around the control.
 
 When `Chart.IsEnabled` is `false`, chart text and disabled chrome use
-`ChartsControlDisabledForegroundBrush`, series dim by `ChartsDisabledSeriesOpacity` (`0.4`) in
-Light and Dark themes (or system disabled gray in High Contrast), and keyboard point focus is
-cleared. When `Chart.Series` is non-empty but every series has `IsVisible="False"`, the chart
+`ChartsControlDisabledForegroundBrush`, and series dim by `ChartsDisabledSeriesOpacity` (`0.4`) in
+Light and Dark themes (or system disabled gray in High Contrast). When `Chart.Series` is non-empty but every series has `IsVisible="False"`, the chart
 renders a centered empty-state message ("No series selected" / "Choose at least one series to show
 the chart.") sized by `ChartsEmptyStateTitleFontSize` (`14` DIP),
 `ChartsEmptyStateSubtitleFontSize` (`12` DIP), and `ChartsEmptyStateTextSpacing` (`8` DIP).
@@ -1118,7 +1117,7 @@ Category tick labels always remain horizontal (no rotated or staggered labels). 
 not fit on one line, the chart wraps up to two lines within the axis slot budget, then applies
 cluster-safe end ellipsis (with RTL awareness) or automatic middle ellipsis when two or more
 distinct category names would otherwise end-trim identically. Full unmodified category names remain
-preserved in series data and UI Automation.
+preserved in series data.
 
 ## Other CategoryAxis members
 
