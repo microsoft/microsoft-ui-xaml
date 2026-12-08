@@ -25,14 +25,14 @@
     x:Name="ProcessTable"
     AutomationProperties.Name="Processes"
     SelectionMode="Single">
-    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource CvsProcessNameTemplate}" SortMemberPath="Name"/>
-    <tv:TableViewTemplateColumn Header="Status" Width="130" SortMemberPath="StatusText">
+    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource CvsProcessNameTemplate}" SortMemberPath="Name" SortCycle="AscendingDescendingNone"/>
+    <tv:TableViewTemplateColumn Header="Status" Width="130" SortMemberPath="StatusText" SortCycle="AscendingDescendingNone">
         <tv:TableViewTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="models:ProcessItem">
                 <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" Style="{StaticResource CellTextStyle}"/>
             </DataTemplate>
         </tv:TableViewTemplateColumn.CellTemplate>
     </tv:TableViewTemplateColumn>
-    <tv:TableViewTemplateColumn Header="CPU" Width="100" CellTemplate="{StaticResource CvsCpuTemplate}" SortMemberPath="CpuPercent"/>
-    <tv:TableViewTemplateColumn Header="Memory" Width="100" CellTemplate="{StaticResource CvsMemoryTemplate}" SortMemberPath="MemoryMB"/>
+    <tv:TableViewTemplateColumn Header="CPU" Width="100" CellTemplate="{StaticResource CvsCpuTemplate}" SortMemberPath="CpuPercent" SortCycle="AscendingDescendingNone"/>
+    <tv:TableViewTemplateColumn Header="Memory" Width="100" CellTemplate="{StaticResource CvsMemoryTemplate}" SortMemberPath="MemoryMB" SortCycle="AscendingDescendingNone"/>
 </tv:TableView>

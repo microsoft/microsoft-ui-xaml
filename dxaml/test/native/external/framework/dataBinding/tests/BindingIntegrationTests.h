@@ -377,6 +377,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify PropertyGroupDescription.SortDescriptions and CustomSort order the groups at their level, as WPF GroupDescription does")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupOrderFollowsSortAndClear)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify groups follow first-appearance order of the sorted items, and return to source order when the sort is cleared on the CollectionViewSource or on the view")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(CollectionViewSourceGroupItemCountOrderIncremental)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify an added item's new group under an ItemCount group order is placed as a Refresh places it, ties included, with no Reset")
             END_TEST_METHOD()

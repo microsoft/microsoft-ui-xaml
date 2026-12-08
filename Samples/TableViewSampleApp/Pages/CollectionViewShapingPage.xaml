@@ -41,7 +41,7 @@
         Description="The same process list as Task Manager, shaped by the framework's CollectionViewSource. GroupDescriptions group the rows by category, Filter plus Refresh() narrows them, and a header click writes the column's SortMemberPath to the view's SortDescriptions through ICollectionViewShaping. TableView only renders the view: it never reorders, filters or groups the rows itself."
         Snippet="CollectionViewShaping"
         StretchExample="True"
-        TryIt="Click the CPU header: the view's SortDescriptions change and the arrow follows them. Type web in Filter. Collapse a category, then choose Update CPU and refresh: the view recomputes its groups and the category stays collapsed. Turn on Then group by status, click a Running header under one category and choose Collapse this subgroup: only that one collapses. Then choose Bring item into view."
+        TryIt="Click the CPU header: the view's SortDescriptions change and the arrow follows them. A third click clears the sort, and the groups return to their source order. Type Microsoft in Filter. Collapse a category, then choose Update CPU and refresh: the view recomputes its groups and the category stays collapsed. Turn on Then group by status, click a Running header under one category and choose Collapse this subgroup: only that one collapses. Then choose Bring item into view."
         WhatToLookFor="The ItemsSource is CollectionViewSource.View. The rows, their order and the groups all come from that view; TableView reads them. Sort by memory adds a rule to the CollectionViewSource, which copies it into the view: it replaces the header sort, and the arrow follows it. Grouping keeps the view, and the header sort with it. A property edit is not a collection change, so the page calls Refresh() after changing values. Groups are keyed by their value, so expansion state survives every recompute.">
 
         <controls:SamplePresenter.Example>
@@ -53,16 +53,16 @@
                 SelectionMode="Single"
                 VerticalAlignment="Stretch"
                 MinHeight="320">
-                <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource CvsProcessNameTemplate}" SortMemberPath="Name"/>
-                <tv:TableViewTemplateColumn Header="Status" Width="130" SortMemberPath="StatusText">
+                <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource CvsProcessNameTemplate}" SortMemberPath="Name" SortCycle="AscendingDescendingNone"/>
+                <tv:TableViewTemplateColumn Header="Status" Width="130" SortMemberPath="StatusText" SortCycle="AscendingDescendingNone">
                     <tv:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="models:ProcessItem">
                             <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" Style="{StaticResource CellTextStyle}"/>
                         </DataTemplate>
                     </tv:TableViewTemplateColumn.CellTemplate>
                 </tv:TableViewTemplateColumn>
-                <tv:TableViewTemplateColumn Header="CPU" Width="100" CellTemplate="{StaticResource CvsCpuTemplate}" SortMemberPath="CpuPercent"/>
-                <tv:TableViewTemplateColumn Header="Memory" Width="100" CellTemplate="{StaticResource CvsMemoryTemplate}" SortMemberPath="MemoryMB"/>
+                <tv:TableViewTemplateColumn Header="CPU" Width="100" CellTemplate="{StaticResource CvsCpuTemplate}" SortMemberPath="CpuPercent" SortCycle="AscendingDescendingNone"/>
+                <tv:TableViewTemplateColumn Header="Memory" Width="100" CellTemplate="{StaticResource CvsMemoryTemplate}" SortMemberPath="MemoryMB" SortCycle="AscendingDescendingNone"/>
             </tv:TableView>
             <!-- /snippet -->
         </controls:SamplePresenter.Example>

@@ -5216,6 +5216,64 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::CollectionViewSourceGroupOrderFollowsSortAndClear()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto makeItem = [](Platform::String^ name, Platform::String^ team)
+            {
+                auto item = MakeShapingItem(name, 0);
+                item->ObjectProperty = team;
+                return item;
+            };
+
+            auto source = ref new Platform::Collections::Vector<Object^>();
+            source->Append(makeItem(L"d", L"A"));
+            source->Append(makeItem(L"b", L"B"));
+            source->Append(makeItem(L"e", L"A"));
+            source->Append(makeItem(L"a", L"B"));
+            source->Append(makeItem(L"z", L"C"));
+
+            // Three groups so the unsorted, ascending and descending group orders all differ.
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = source;
+            cvs->GroupDescriptions->Append(ref new PropertyGroupDescription(L"ObjectProperty"));
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+
+            LOG_OUTPUT(L"Unsorted: groups in first-appearance order of the source.");
+            VERIFY_ARE_STRINGS_EQUAL(L"A:de B:ba C:z", DescribeGroups(view->CollectionGroups).c_str());
+
+            LOG_OUTPUT(L"Ascending: groups in first-appearance order of the sorted items, items sorted within each group.");
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            VERIFY_IS_TRUE(cvs->View == view);
+            VERIFY_ARE_STRINGS_EQUAL(L"B:ab A:de C:z", DescribeGroups(view->CollectionGroups).c_str());
+
+            LOG_OUTPUT(L"Descending: the groups follow the reversed items.");
+            cvs->SortDescriptions->Clear();
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            VERIFY_IS_TRUE(cvs->View == view);
+            VERIFY_ARE_STRINGS_EQUAL(L"C:z A:ed B:ba", DescribeGroups(view->CollectionGroups).c_str());
+
+            LOG_OUTPUT(L"Clearing the CollectionViewSource's sort returns the groups and their items to source order.");
+            cvs->SortDescriptions->Clear();
+            VERIFY_ARE_EQUAL(0u, shaping->SortDescriptions->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"A:de B:ba C:z", DescribeGroups(view->CollectionGroups).c_str());
+
+            LOG_OUTPUT(L"The same through the view's own SortDescriptions.");
+            shaping->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            VERIFY_ARE_STRINGS_EQUAL(L"B:ab A:de C:z", DescribeGroups(view->CollectionGroups).c_str());
+
+            shaping->SortDescriptions->Clear();
+            shaping->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
+            VERIFY_ARE_STRINGS_EQUAL(L"C:z A:ed B:ba", DescribeGroups(view->CollectionGroups).c_str());
+
+            shaping->SortDescriptions->Clear();
+            VERIFY_ARE_STRINGS_EQUAL(L"A:de B:ba C:z", DescribeGroups(view->CollectionGroups).c_str());
+        });
+    }
+
     void BindingIntegrationTests::CollectionViewSourceGroupItemCountOrderIncremental()
     {
         TestCleanupWrapper cleanup;

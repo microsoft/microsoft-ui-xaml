@@ -3135,6 +3135,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies header clicks on a grouped CollectionViewSource view reorder the groups by first appearance in the sorted rows, and a click to None or ClearSort returns the groups to source order.")]
+        public void VerifyHeaderClickCycleUpdatesGroupOrder()
+        {
+            TableView tableView = null;
+            CollectionViewSource source = null;
+            ICollectionViewShaping shaping = null;
+
+            // Three groups so the unsorted, ascending and descending group orders all differ:
+            // the first source item is in A, the lowest name in B and the highest in C.
+            var sourceOrder = new List<string> { "#A(2)", "Cal", "Eve", "#B(1)", "Ada", "#C(1)", "Zed" };
+            var ascending = new List<string> { "#B(1)", "Ada", "#A(2)", "Cal", "Eve", "#C(1)", "Zed" };
+            var descending = new List<string> { "#C(1)", "Zed", "#A(2)", "Eve", "Cal", "#B(1)", "Ada" };
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = MakeShapingView(new ObservableCollection<ShapedPerson>
+                {
+                    new ShapedPerson("Cal", "Designer", "A"),
+                    new ShapedPerson("Ada", "Engineer", "B"),
+                    new ShapedPerson("Zed", "Engineer", "C"),
+                    new ShapedPerson("Eve", "Designer", "A"),
+                }, groupPath: "DepartmentName");
+                shaping = (ICollectionViewShaping)source.View;
+                tableView = CreateSortTable(source.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyProjection(tableView, sourceOrder, "unsorted"));
+
+            void ClickAndVerify(SortDirection direction, IList<string> expected, string context)
+            {
+                RunOnUIThread.Execute(() => InvokeHeader(tableView, 0));
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(direction, tableView.Columns[0].SortDirection, $"{context}: the column's sort state.");
+                    var arrow = direction == SortDirection.Ascending ? SortIndicatorDirection.Ascending
+                        : direction == SortDirection.Descending ? SortIndicatorDirection.Descending
+                        : SortIndicatorDirection.None;
+                    Verify.AreEqual(arrow, ShownSortDirection(tableView, 0), $"{context}: the header arrow.");
+                    VerifyProjection(tableView, expected, context);
+                });
+            }
+
+            ClickAndVerify(SortDirection.Ascending, ascending, "AscendingDescending, first click");
+            ClickAndVerify(SortDirection.Descending, descending, "AscendingDescending, second click");
+            ClickAndVerify(SortDirection.Ascending, ascending, "AscendingDescending, third click");
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.ClearSort(), "ClearSort clears the view's sort."));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, shaping.SortDescriptions.Count, "ClearSort leaves the view unsorted.");
+                Verify.AreEqual(SortIndicatorDirection.None, ShownSortDirection(tableView, 0));
+                VerifyProjection(tableView, sourceOrder, "after ClearSort");
+
+                tableView.Columns[0].SortCycle = TableViewSortCycle.AscendingDescendingNone;
+            });
+
+            ClickAndVerify(SortDirection.Ascending, ascending, "AscendingDescendingNone, first click");
+            ClickAndVerify(SortDirection.Descending, descending, "AscendingDescendingNone, second click");
+            ClickAndVerify(SortDirection.None, sourceOrder, "AscendingDescendingNone, third click");
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(0, shaping.SortDescriptions.Count, "The click to None leaves the view unsorted."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies filter changes under an app sort no column describes raise no Sorted.")]
         public void VerifyFilterUnderUnmatchedAppSortRaisesNoSorted()
         {
