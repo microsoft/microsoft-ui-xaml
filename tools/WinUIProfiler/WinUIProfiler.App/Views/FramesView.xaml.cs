@@ -60,11 +60,12 @@ public sealed partial class FramesView : UserControl
     // The scope (a tick, or an interesting row's span), bucket, filter and offset of the event page shown.
     private (string Scope, string? Bucket, string? Filter, int Offset)? shownPage;
     private CancellationTokenSource? eventsRead;
-    private CancellationTokenSource? snapshotOverlapRead;
+    private readonly SnapshotOverlapViewModel snapshotOverlap = new();
 
     public FramesView()
     {
         InitializeComponent();
+        snapshotOverlap.Changed += (_, _) => ShowSnapshotOverlap();
         refreshTimer = DispatcherQueue.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(1);
         refreshTimer.Tick += (_, _) => _ = RefreshAsync();
@@ -121,10 +122,10 @@ public sealed partial class FramesView : UserControl
                 refreshTimer.Start();
             }
         }
-        else if (refreshTimer.IsRunning)
+        else
         {
-            // One last read for the events saved when the connection ended.
-            refreshTimer.Stop();
+            // Also refresh when the same saved file is reopened.
+            if (refreshTimer.IsRunning) refreshTimer.Stop();
             _ = RefreshAsync();
         }
     }
@@ -209,7 +210,7 @@ public sealed partial class FramesView : UserControl
             }
 
             fileRead = true;
-            if (selected is not null && snapshotOverlapRead is null) _ = ShowSnapshotOverlapAsync();
+            if (selected is not null) _ = snapshotOverlap.RefreshAsync();
             UpdateEmpty();
             if (reselect is { } id)
             {
@@ -413,41 +414,28 @@ public sealed partial class FramesView : UserControl
         UpdateTitle();
         ShowRegionRows(row as InterestingRowItem);
         ShowEvents(0);
-        _ = ShowSnapshotOverlapAsync();
-    }
-
-    private async Task ShowSnapshotOverlapAsync()
-    {
-        snapshotOverlapRead?.Cancel();
-        SnapshotOverlapNote.Visibility = Visibility.Collapsed;
-        var row = selected;
         long? frame = (row as FrameRow)?.Frame.FrameId;
         long? region = row is InterestingRowItem { IsRegion: true } item ? item.Row.RegionId : null;
-        if (path is not { } file || frame is null && region is null) return;
-        using var cancellation = new CancellationTokenSource();
-        snapshotOverlapRead = cancellation;
-        var current = shown;
-        try
+        _ = snapshotOverlap.SelectAsync(path, frame, region);
+    }
+
+    private void ShowSnapshotOverlap()
+    {
+        if (snapshotOverlap.Result is { } result)
         {
-            var result = await Task.Run(() => SessionFile.ReadSnapshotOverlap(file, frame, region, cancellation.Token));
-            if (current != shown || selected != row || cancellation.IsCancellationRequested) return;
             SnapshotOverlapNote.Text = result.OverlapMilliseconds is { } overlap
                 ? Format("SnapshotOverlapFormat", overlap, result.Captures.Count) + " " + result.Note
                 : Format("SnapshotOverlapUnknown", result.Note);
             SnapshotOverlapNote.Visibility = Visibility.Visible;
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception error) when (error is not OutOfMemoryException)
+        else
         {
-            if (current == shown && selected == row)
-            {
-                ReadError.Message = error.Message;
-                ReadError.IsOpen = true;
-            }
+            SnapshotOverlapNote.Visibility = Visibility.Collapsed;
         }
-        finally
+        if (snapshotOverlap.Error is { } error)
         {
-            if (ReferenceEquals(snapshotOverlapRead, cancellation)) snapshotOverlapRead = null;
+            ReadError.Message = error.Message;
+            ReadError.IsOpen = true;
         }
     }
 

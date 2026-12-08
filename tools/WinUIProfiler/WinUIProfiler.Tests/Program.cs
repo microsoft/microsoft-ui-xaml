@@ -18,6 +18,7 @@ using XamlTimeline;
 if (args is ["--snapshot-overlap-tests"])
 {
     await SnapshotOverlapTests.RunAsync();
+    await SnapshotOverlapRefreshTests.RunAsync();
     return;
 }
 
@@ -137,6 +138,7 @@ LatencyTests.Run();
 
 const long element = 0x1234;
 await SnapshotOverlapTests.RunAsync();
+await SnapshotOverlapRefreshTests.RunAsync();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
