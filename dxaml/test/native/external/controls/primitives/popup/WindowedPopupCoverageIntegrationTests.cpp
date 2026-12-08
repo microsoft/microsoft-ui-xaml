@@ -80,6 +80,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             catch (...)
             {
+                LOG_OUTPUT(L"Cleanup: closing the popups failed.");
             }
         }
 
@@ -624,6 +625,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             catch (...)
             {
+                LOG_OUTPUT(L"Cleanup: clearing the implicit hide animation failed.");
             }
             ClosePopupsNoThrow({ topPopup, lightDismissPopup });
         });

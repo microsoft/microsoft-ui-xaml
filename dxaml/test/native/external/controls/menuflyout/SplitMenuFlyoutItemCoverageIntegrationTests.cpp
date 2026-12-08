@@ -150,6 +150,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
+        // Detaches the scene's event registrations, then releases the scene's XAML objects on the UI thread so that their final
+        // release happens there (SafeEventRegistration and the hideOnExit guard drop their own references on the test thread
+        // first). Never throws (used from scope_exit).
+        template <typename... TRegistrations>
+        void ReleaseSceneNoThrow(SplitScene& scene, TRegistrations&... registrations)
+        {
+            try
+            {
+                int detached[] = { 0, (registrations.IsAttached() ? (registrations.Detach(), 1) : 0)... };
+                (void)detached;
+                RunOnUIThread([&]()
+                {
+                    scene.split = nullptr;
+                    scene.flyout = nullptr;
+                    scene.target = nullptr;
+                    scene.root = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the scene failed.");
+            }
+        }
+
         // Polls a UI-thread condition for up to 5 seconds.
         template <typename TPredicate>
         bool WaitUntil(TPredicate predicate)
@@ -256,6 +280,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"</Grid></ControlTemplate></SplitMenuFlyoutItem.Template><MenuFlyoutItem Text='Sub1'/><MenuFlyoutItem Text='Sub2'/></SplitMenuFlyoutItem>",
             clickRegistration, openedRegistration, closedRegistration);
         ShowMenu(scene);
+        // Declared before hideOnExit so that it runs after the menu is hidden.
+        auto releaseScene = wil::scope_exit([&]() { ReleaseSceneNoThrow(scene, clickRegistration, openedRegistration, closedRegistration, oldPrimaryClickRegistration); });
         auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
 
         auto log = scene.log;
@@ -404,6 +430,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
         LoadScene(scene, L"", clickRegistration, openedRegistration, closedRegistration, probeItem);
+        // Declared before hideOnExit so that it runs after the menu is hidden.
+        auto releaseScene = wil::scope_exit([&]() { ReleaseSceneNoThrow(scene, clickRegistration, openedRegistration, closedRegistration); });
         auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
         // Hover-mode parts click when the pointer enters them: park the mouse far from the menu.
         xaml_controls::Border^ park = nullptr;
@@ -586,6 +614,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<MenuFlyoutSubItem Text='Nested'><MenuFlyoutItem Text='Deep'/></MenuFlyoutSubItem></SplitMenuFlyoutItem>",
             clickRegistration, openedRegistration, closedRegistration);
         ShowMenu(scene);
+        // Declared before hideOnExit so that it runs after the menu is hidden.
+        auto releaseScene = wil::scope_exit([&]() { ReleaseSceneNoThrow(scene, clickRegistration, openedRegistration, closedRegistration); });
         auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
 
         xaml_controls::Button^ primary = nullptr;
@@ -730,6 +760,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
         LoadScene(scene, L"<SplitMenuFlyoutItem Text='Split'><MenuFlyoutItem Text='Sub1'/><MenuFlyoutItem Text='Sub2'/></SplitMenuFlyoutItem>",
             clickRegistration, openedRegistration, closedRegistration);
+        // Declared before hideOnExit so that it runs after the menu is hidden.
+        auto releaseScene = wil::scope_exit([&]() { ReleaseSceneNoThrow(scene, clickRegistration, openedRegistration, closedRegistration); });
         auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
         // Keep the mouse far from the menu so no hover opens the sub menu or moves focus.
         xaml_controls::Border^ park = nullptr;

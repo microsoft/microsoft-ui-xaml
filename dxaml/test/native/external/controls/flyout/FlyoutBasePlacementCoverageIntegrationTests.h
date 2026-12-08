@@ -30,7 +30,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPenOpenedMenuFlyoutFollowsSystemHandedness)
-            TEST_METHOD_PROPERTY(L"Description", L"With the session handedness set to right and then left (restored afterwards), a MenuFlyout opened at a point after pen input opens away from the writing hand in LTR and RTL, mouse input ignores handedness, and at the monitor edge the pen menu flips back on screen; just inside the right monitor edge in RTL, a left-handed pen menu opens entirely to the left of the point.")
+            TEST_METHOD_PROPERTY(L"Description", L"With the session handedness set to right and then left (restored afterwards), a MenuFlyout opened at a point after pen input opens away from the writing hand in LTR and RTL, mouse input ignores handedness, and at the monitor edge the pen menu flips back on screen; just inside the right monitor edge in RTL, a left-handed pen menu opens entirely to the left of the point (checked when the window position makes the product's monitor-width comparison apply).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPointPlacementWithExclusionRectIsNudgedIntoView)

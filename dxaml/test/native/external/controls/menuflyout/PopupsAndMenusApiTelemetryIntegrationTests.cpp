@@ -157,6 +157,7 @@ namespace
             }
             catch (...)
             {
+                // ETW callback thread: a record that cannot be decoded is skipped; the test asserts the expected calls afterwards.
             }
         }
 

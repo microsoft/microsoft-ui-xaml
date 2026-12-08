@@ -415,6 +415,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             catch (...)
             {
+                LOG_OUTPUT(L"Cleanup: restoring SPI_SETMENUDROPALIGNMENT threw.");
             }
         });
 
@@ -779,6 +780,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             catch (...)
             {
+                LOG_OUTPUT(L"Cleanup: closing the programmatic ToolTip failed.");
             }
         });
 

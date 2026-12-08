@@ -491,6 +491,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(subBOpen);
 
         LOG_OUTPUT(L"Coming back to Y from Sub B's menu re-enters Sub A's menu, which cancels Sub B's pending close.");
+        // Designed behavior covered here (MenuFlyoutPresenter::CancelCloseMenuFlyoutSubItem): when the pointer re-enters a
+        // presenter, the presenter cancels the delayed close of its open sub menu. Y's own OnPointerEntered schedules that
+        // delayed close first, so Sub B staying open is the observable of the cancellation, not an incidental ordering.
         HoverAndWait(subB);
         HoverAndWait(z);
         readState();

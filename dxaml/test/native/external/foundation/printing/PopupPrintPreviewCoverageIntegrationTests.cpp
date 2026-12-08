@@ -363,7 +363,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     document = nullptr;
                 });
             }
-            catch (...) {}
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the print preview objects failed.");
+            }
         });
 
         // Page B (gray) is the origin of the window; page A (white) is offset by (100, 30) with x != y. The parented popup
