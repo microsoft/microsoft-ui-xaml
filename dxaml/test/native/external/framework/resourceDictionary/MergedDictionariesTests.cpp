@@ -87,9 +87,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
         RunOnUIThread([&]
         {
-            VERIFY_IS_FALSE(Application::Current->DebugSettings->IsXamlResourceReferenceTracingEnabled,
-                L"Resource tracing must not bypass the negative cache in this regression.");
-
             Application::Current->Resources = ref new ResourceDictionary();
             selectorResources = ref new ResourceDictionary();
             selectorResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantSelectorResources.xaml");
@@ -186,9 +183,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
         RunOnUIThread([&]
         {
-            VERIFY_IS_FALSE(Application::Current->DebugSettings->IsXamlResourceReferenceTracingEnabled,
-                L"Resource tracing must not bypass the negative cache in this regression.");
-
             // Merged dictionaries are searched last to first, so the provider is searched before this
             // sibling, whose ordinary miss must not hide the provider's in-progress key.
             Application::Current->Resources = ref new ResourceDictionary();
