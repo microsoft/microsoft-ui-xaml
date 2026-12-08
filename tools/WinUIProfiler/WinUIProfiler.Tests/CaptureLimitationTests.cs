@@ -7,6 +7,7 @@ internal static class CaptureLimitationTests
     internal static async Task RunAsync()
     {
         var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-CaptureLimits-{Guid.NewGuid():N}.json");
+        var legacyPath = path + ".legacy.json";
         try
         {
             SnapshotResourceCapture?[] captures =
@@ -26,6 +27,7 @@ internal static class CaptureLimitationTests
                     [new(1, 2)], [], capture);
                 await File.WriteAllTextAsync(path, JsonSerializer.Serialize(snapshot,
                     new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+                if (capture is null) File.Copy(path, legacyPath);
                 using var output = new StringWriter();
                 using var error = new StringWriter();
                 Check(CliApplication.Run(["snapshot", "resources", path, "--json"], output, error, default) == 0,
@@ -33,6 +35,11 @@ internal static class CaptureLimitationTests
                 using var json = JsonDocument.Parse(output.ToString());
                 var resource = json.RootElement.GetProperty("resources");
                 var note = resource.GetProperty("afterNote").GetString()!;
+                var beforeNote = resource.GetProperty("beforeNote").GetString()!;
+                Check(beforeNote.Contains("No before snapshot") && beforeNote.Contains("baseline") &&
+                    !beforeNote.Contains("not recorded") && !beforeNote.Contains("cannot be recovered") &&
+                    resource.GetProperty("beforeHResult").ValueKind == JsonValueKind.Null,
+                    "A missing baseline must suggest supplying one, not recapturing unrecorded counters.");
                 if (capture is null)
                 {
                     Check(resource.GetProperty("afterHResult").ValueKind == JsonValueKind.Null &&
@@ -62,13 +69,35 @@ internal static class CaptureLimitationTests
                     "Measured zero and missing counters must remain distinct.");
                 output.GetStringBuilder().Clear();
                 Check(CliApplication.Run(["snapshot", "resources", path], output, error, default) == 0 &&
-                    output.ToString().Contains(note), "Text output must expose the same capability explanation.");
+                    output.ToString().Contains(note) && !output.ToString().Contains(beforeNote),
+                    "Single-snapshot text output must explain only the supplied capture.");
+            }
+            using (var output = new StringWriter())
+            using (var error = new StringWriter())
+            {
+                Check(CliApplication.Run(["snapshot", "resources", legacyPath, path, "--json"], output, error, default) == 0,
+                    $"Resource comparison failed: {error}");
+                using var json = JsonDocument.Parse(output.ToString());
+                var resource = json.RootElement.GetProperty("resources");
+                var note = resource.GetProperty("beforeNote").GetString()!;
+                Check(note.Contains("not recorded") && note.Contains("cannot be recovered") &&
+                    !note.Contains("No before snapshot") &&
+                    resource.GetProperty("beforeHResult").ValueKind == JsonValueKind.Null &&
+                    resource.GetProperty("rows").EnumerateArray().All(row =>
+                        row.GetProperty("before").ValueKind == JsonValueKind.Null &&
+                        row.GetProperty("delta").ValueKind == JsonValueKind.Null),
+                    "A supplied legacy baseline must retain its missing-counter explanation and unknown deltas.");
+                output.GetStringBuilder().Clear();
+                Check(CliApplication.Run(["snapshot", "resources", legacyPath, path], output, error, default) == 0 &&
+                    output.ToString().Contains($"Before: {note}"),
+                    "Comparison text must explain the supplied legacy baseline.");
             }
             Console.WriteLine("Passed: capture limitation explanations preserve HRESULTs, missing data and measured zero.");
         }
         finally
         {
             File.Delete(path);
+            File.Delete(legacyPath);
         }
     }
 

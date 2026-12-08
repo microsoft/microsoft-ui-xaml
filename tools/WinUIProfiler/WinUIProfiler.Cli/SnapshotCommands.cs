@@ -328,7 +328,10 @@ internal static class SnapshotCommands
         var current = after.Document.ResourceSnapshot;
         return new(old?.Status ?? "unavailable", current?.Status ?? "unavailable", old?.HResult, current?.HResult,
             old?.StartQpc, old?.EndQpc, current?.StartQpc, current?.EndQpc,
-            new SnapshotResourceComparison(old, current).Rows, ResourceNote(old), ResourceNote(current));
+            new SnapshotResourceComparison(old, current).Rows,
+            before is null ? "No before snapshot was supplied. Pass an existing baseline snapshot to compare resource counters."
+                : ResourceNote(old),
+            ResourceNote(current));
     }
 
     private static string ResourceNote(SnapshotResourceCapture? capture) => capture is null
