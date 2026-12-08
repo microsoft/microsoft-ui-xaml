@@ -547,4 +547,7 @@ private:
     bool m_isLeftPaneTitleEmpty{ false };
 
     double m_OpenPaneLength{ 320.0 };
+    // The RootSplitView.OpenPaneLength value NavigationView set last (see UpdateRootSplitViewOpenPaneLength).
+    double m_rootSplitViewOpenPaneLength{ 0.0 };
+    bool m_rootSplitViewOpenPaneLengthSet{ false };
 };

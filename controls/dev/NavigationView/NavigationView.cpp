@@ -466,6 +466,8 @@ void NavigationView::OnApplyTemplate()
         m_splitViewPaneOpeningRevoker = splitView.PaneOpening(winrt::auto_revoke, { this, &NavigationView::OnSplitViewPaneOpening });
         m_rootSplitViewSizeChangedRevoker = splitView.SizeChanged(winrt::auto_revoke, { this, &NavigationView::OnRootSplitViewSizeChanged });
 
+        // A new RootSplitView: NavigationView hasn't set its OpenPaneLength yet.
+        m_rootSplitViewOpenPaneLengthSet = false;
         UpdateRootSplitViewOpenPaneLength();
         UpdateIsClosedCompact();
     }
@@ -1627,13 +1629,43 @@ void NavigationView::UpdateOpenPaneLength(double width)
     }
 }
 
-// RootSplitView.OpenPaneLength is set from code instead of being bound to TemplateSettings.OpenPaneLength, so that it can
-// stay unchanged while the pane is invisible. A local value also replaces that binding in templates copied from older versions.
+// The template binds RootSplitView.OpenPaneLength to TemplateSettings.OpenPaneLength. NavigationView replaces that binding
+// with a value it sets, so that RootSplitView's length can stay unchanged while the pane is invisible (TemplateSettings
+// stays current). Leave it alone if the template or app provides another value.
 void NavigationView::UpdateRootSplitViewOpenPaneLength()
 {
     if (auto splitView = m_rootSplitView.get())
     {
-        splitView.OpenPaneLength(m_OpenPaneLength);
+        const auto property = winrt::SplitView::OpenPaneLengthProperty();
+        const auto localValue = splitView.ReadLocalValue(property);
+        bool owned = false;
+        if (const auto expression = localValue.try_as<winrt::BindingExpression>())
+        {
+            // The template binds it to TemplateSettings.OpenPaneLength (also in templates copied from earlier versions):
+            // replace that binding with a value NavigationView controls. Keep any other binding, e.g. one with a
+            // different source or a converter.
+            const auto binding = expression.ParentBinding();
+            const auto relativeSource = binding ? binding.RelativeSource() : nullptr;
+            const auto path = binding ? binding.Path() : nullptr;
+            owned = relativeSource && relativeSource.Mode() == winrt::RelativeSourceMode::TemplatedParent &&
+                !binding.Source() && binding.ElementName().empty() && binding.Mode() == winrt::BindingMode::OneWay &&
+                !binding.Converter() && path && path.Path() == L"TemplateSettings.OpenPaneLength";
+        }
+        else if (const auto value = localValue.try_as<winrt::IReference<double>>())
+        {
+            // Still the value NavigationView set on this SplitView. Once the app sets another value, it keeps it.
+            owned = m_rootSplitViewOpenPaneLengthSet && value.Value() == m_rootSplitViewOpenPaneLength;
+            m_rootSplitViewOpenPaneLengthSet = owned;
+        }
+
+        if (owned)
+        {
+            // Record the value before setting it, so that a nested update from a property changed callback wins.
+            const auto openPaneLength = m_OpenPaneLength;
+            m_rootSplitViewOpenPaneLength = openPaneLength;
+            m_rootSplitViewOpenPaneLengthSet = true;
+            splitView.OpenPaneLength(openPaneLength);
+        }
     }
 }
 
