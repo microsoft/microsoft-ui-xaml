@@ -83,6 +83,7 @@ namespace DirectUI
         
         TrackerPtr<xaml::IUIElement> m_userTitleBar;
         ctl::EventPtr<FrameworkElementSizeChangedEventCallback> m_titlebarSizeChangedEventHandler;
+        ctl::EventPtr<FrameworkElementLayoutUpdatedEventCallback> m_titlebarLayoutUpdatedEventHandler;
         ctl::EventPtr<FrameworkElementLoadedEventCallback> m_LoadedEventHandler;
         
         // ref to desktop window for calling its helper functions
