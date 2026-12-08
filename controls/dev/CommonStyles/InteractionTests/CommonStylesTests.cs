@@ -2062,5 +2062,98 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                        System.Globalization.CultureInfo.InvariantCulture, out double offset) &&
                 Math.Abs(offset - expectedOffset) < 0.5;
         }
+
+        [TestMethod]
+        public void ContentDialogOpenedFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: false, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogDeferredFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: true, capturePointer: false, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogOpenedFromPointerPressedWithCaptureRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: true, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogInPlaceOpenedFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: false, inPlace: true);
+        }
+
+        private static void VerifyContentDialogOpenedDuringPointerPressRetainsFocus(bool deferShowAsync, bool capturePointer, bool inPlace)
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                SetCheckBox("DeferPointerPressedDialogCheckBox", deferShowAsync);
+                SetCheckBox("CapturePointerOnDialogPressCheckBox", capturePointer);
+                SetCheckBox("ShowInPlaceOnDialogPressCheckBox", inPlace);
+                Wait.ForIdle();
+
+                var triggerArea = FindElement.ById("PointerPressedDialogArea");
+                Verify.IsNotNull(triggerArea, "Expected PointerPressedDialogArea trigger element.");
+
+                bool mouseDown = false;
+                try
+                {
+                    InputHelper.LeftMouseButtonDown(triggerArea);
+                    mouseDown = true;
+
+                    // Wait for both ContentDialog.Opened and initial focus inside the dialog while
+                    // the mouse button remains held down so pointer release always lands after initial focus.
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var marker = TryFindElement.ById("PointerPressedDialogOpenedMarker");
+                        var focus = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                        return marker != null &&
+                            focus != null &&
+                            new TextBlock(marker).GetText() == "Opened" &&
+                            new TextBlock(focus).GetText() == "InsideDialog";
+                    });
+
+                    var openedMarker = TryFindElement.ById("PointerPressedDialogOpenedMarker");
+                    Verify.IsNotNull(openedMarker, "Expected ContentDialog to open while pointer button is held down.");
+                    Verify.AreEqual("Opened", new TextBlock(openedMarker).GetText(), "Expected ContentDialog.Opened event to have fired before pointer release.");
+
+                    var focusBeforeRelease = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                    Verify.IsNotNull(focusBeforeRelease, "Expected ContentDialog focus status element before pointer release.");
+                    Verify.AreEqual("InsideDialog", new TextBlock(focusBeforeRelease).GetText(), "Expected initial focus inside ContentDialog before pointer release.");
+
+                    InputHelper.LeftMouseButtonUp();
+                    mouseDown = false;
+                    Wait.ForIdle();
+
+                    var focusStatusElement = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                    Verify.IsNotNull(focusStatusElement, "Expected ContentDialog focus status element while dialog is open.");
+                    string focusStatusAfterRelease = new TextBlock(focusStatusElement).GetText();
+                    Verify.AreEqual("InsideDialog", focusStatusAfterRelease,
+                        $"Pointer release while ContentDialog is open must not steal focus out of the dialog (actual: {focusStatusAfterRelease}).");
+
+                    KeyboardHelper.PressKey(Key.Escape);
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var resultElement = TryFindElement.ById("PointerPressedDialogResult");
+                        return resultElement != null && new TextBlock(resultElement).GetText() == "Closed:None";
+                    });
+
+                    var finalResult = new TextBlock(FindElement.ById("PointerPressedDialogResult")).GetText();
+                    Verify.AreEqual("Closed:None", finalResult, "Escape must dismiss the ContentDialog and complete ShowAsync().");
+                }
+                finally
+                {
+                    if (mouseDown)
+                    {
+                        InputHelper.LeftMouseButtonUp();
+                    }
+                }
+            }
+        }
     }
 }

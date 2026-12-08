@@ -20,5 +20,36 @@
         <Button Content="Click to open simple ContentDialog" Click="ShowDialog_Click" Margin="0,12,0,24"/>
         <Button Content="Border thickness test dialog" Click="ShowBorderThickness_Click"/>
         <Button Content="Click to open in-place ContentDialog" Click="ShowInPlaceDialog_Click" Margin="0,12,0,12"/>
+        <CheckBox
+            x:Name="DeferPointerPressedDialogCheckBox"
+            AutomationProperties.AutomationId="DeferPointerPressedDialogCheckBox"
+            Content="Defer ShowAsync on DispatcherQueue"
+            Margin="0,12,0,4"/>
+        <CheckBox
+            x:Name="CapturePointerOnDialogPressCheckBox"
+            AutomationProperties.AutomationId="CapturePointerOnDialogPressCheckBox"
+            Content="Capture pointer in PointerPressed"
+            Margin="0,0,0,4"/>
+        <CheckBox
+            x:Name="ShowInPlaceOnDialogPressCheckBox"
+            AutomationProperties.AutomationId="ShowInPlaceOnDialogPressCheckBox"
+            Content="Show ContentDialog InPlace"
+            Margin="0,0,0,4"/>
+        <Border
+            x:Name="PointerPressedDialogArea"
+            AutomationProperties.AutomationId="PointerPressedDialogArea"
+            AutomationProperties.Name="PointerPressedDialogArea"
+            Width="240"
+            Height="80"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            PointerPressed="PointerPressedDialogArea_PointerPressed">
+            <TextBlock Text="Press to open dialog" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+        </Border>
+        <TextBlock x:Name="PointerPressedDialogResult" AutomationProperties.AutomationId="PointerPressedDialogResult" Text="Idle"/>
+        <TextBlock x:Name="PointerPressedDialogLastFocus" AutomationProperties.AutomationId="PointerPressedDialogLastFocus" Text="None"/>
+        <Grid x:Name="InPlaceDialogHost" Margin="0,8,0,0"/>
     </StackPanel>
 </local:TestPage>

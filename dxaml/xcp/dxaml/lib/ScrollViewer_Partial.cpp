@@ -2516,10 +2516,33 @@ IFACEMETHODIMP ScrollViewer::OnPointerPressed(
     IFCPTR(spPointerProperties);
     IFC(spPointerProperties->get_IsLeftButtonPressed(&m_isPointerLeftButtonPressed));
 
+    m_focusedElementAtPointerPressed.reset();
+    if (m_isPointerLeftButtonPressed)
+    {
+        if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
+        {
+            if (CDependencyObject* coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef())
+            {
+                m_focusedElementAtPointerPressed = xref::get_weakref(coreCurrentFocusedElementNoRef);
+            }
+        }
+    }
+
     // Don't handle PointerPressed event to raise up
 
 Cleanup:
     RRETURN(hr);
+}
+
+namespace
+{
+    bool HasFocusMovedSincePointerPressed(
+        _In_opt_ CDependencyObject* coreCurrentFocusedElementNoRef,
+        _In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed)
+    {
+        return coreCurrentFocusedElementNoRef != nullptr &&
+            coreCurrentFocusedElementNoRef != focusedElementAtPointerPressed.lock().get();
+    }
 }
 
 // PointerReleased event handler.
@@ -2547,13 +2570,27 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
 
         IFC(static_cast<PointerRoutedEventArgs*>(pArgs)->get_GestureFollowing(&gestureFollowing));
 
-        if (gestureFollowing == GestureModes::RightTapped)
+        CDependencyObject* coreCurrentFocusedElementNoRef = nullptr;
+        if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
+        {
+            coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef();
+        }
+
+        if (HasFocusMovedSincePointerPressed(coreCurrentFocusedElementNoRef, m_focusedElementAtPointerPressed))
+        {
+            // Focus moved between ScrollViewer::OnPointerPressed and release (for example, a ContentDialog
+            // opened and asynchronously took focus). Do not steal focus back to this ScrollViewer.
+            m_focusedElementAtPointerPressed.reset();
+        }
+        else if (gestureFollowing == GestureModes::RightTapped)
         {
             // Schedule the focus change for OnRightTappedUnhandled.
             m_shouldFocusOnRightTapUnhandled = TRUE;
         }
         else
         {
+            m_focusedElementAtPointerPressed.reset();
+
             // Set focus on the Flyout inner ScrollViewer to dismiss IHM.
             if (m_isFocusableOnFlyoutScrollViewer)
             {
@@ -2572,11 +2609,11 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
 
                 if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
                 {
-                    if (CDependencyObject* coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef())
+                    if (CDependencyObject* refreshedFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef())
                     {
                         ctl::ComPtr<DependencyObject> currentFocusedElement;
 
-                        IFC(DXamlCore::GetCurrent()->GetPeer(coreCurrentFocusedElementNoRef, &currentFocusedElement));
+                        IFC(DXamlCore::GetCurrent()->GetPeer(refreshedFocusedElementNoRef, &currentFocusedElement));
 
                         if (currentFocusedElement)
                         {
@@ -2628,6 +2665,10 @@ _Check_return_ HRESULT ScrollViewer::OnPointerReleasedHandledEventsToo(
     if (m_pointerPressedCount == 0)
     {
         m_isPointerLeftButtonPressed = FALSE;
+        if (!m_shouldFocusOnRightTapUnhandled)
+        {
+            m_focusedElementAtPointerPressed.reset();
+        }
     }
     return S_OK;
 }
@@ -2637,28 +2678,34 @@ _Check_return_ HRESULT ScrollViewer::OnPointerReleasedHandledEventsToo(
 _Check_return_ HRESULT ScrollViewer::OnRightTappedUnhandled(
     _In_ IRightTappedRoutedEventArgs* pArgs)
 {
-    HRESULT hr = S_OK;
+    const BOOLEAN shouldFocus = m_shouldFocusOnRightTapUnhandled;
+    m_shouldFocusOnRightTapUnhandled = FALSE;
+    const xref::weakref_ptr<CDependencyObject> focusedElementAtPointerPressed = std::move(m_focusedElementAtPointerPressed);
 
-    IFC(ScrollViewerGenerated::OnRightTappedUnhandled(pArgs));
+    IFC_RETURN(ScrollViewerGenerated::OnRightTappedUnhandled(pArgs));
 
     BOOLEAN isHandled = FALSE;
-    IFC(pArgs->get_Handled(&isHandled));
+    IFC_RETURN(pArgs->get_Handled(&isHandled));
 
-    // New code.
-    if (!isHandled &&
-        m_shouldFocusOnRightTapUnhandled)
+    if (!isHandled && shouldFocus)
     {
-        BOOLEAN focused = FALSE;
+        CDependencyObject* coreCurrentFocusedElementNoRef = nullptr;
+        if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
+        {
+            coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef();
+        }
 
-        // Set focus to the ScrollViewer to capture key input for scrolling
-        IFC(Focus(xaml::FocusState_Pointer, &focused));
-        IFC(pArgs->put_Handled(focused));
+        if (!HasFocusMovedSincePointerPressed(coreCurrentFocusedElementNoRef, focusedElementAtPointerPressed))
+        {
+            BOOLEAN focused = FALSE;
+
+            // Set focus to the ScrollViewer to capture key input for scrolling
+            IFC_RETURN(Focus(xaml::FocusState_Pointer, &focused));
+            IFC_RETURN(pArgs->put_Handled(focused));
+        }
     }
 
-Cleanup:
-    m_shouldFocusOnRightTapUnhandled = FALSE;
-
-    RRETURN(hr);
+    return S_OK;
 }
 
 // PointerEnter event handler.
@@ -15114,6 +15161,8 @@ _In_ xaml::IRoutedEventArgs* pArgs)
     m_isLoaded = FALSE;
     m_isPointerLeftButtonPressed = FALSE;
     m_pointerPressedCount = 0;
+    m_shouldFocusOnRightTapUnhandled = FALSE;
+    m_focusedElementAtPointerPressed.reset();
 
     m_showingMouseIndicators = FALSE;
     m_keepIndicatorsShowing = FALSE;
