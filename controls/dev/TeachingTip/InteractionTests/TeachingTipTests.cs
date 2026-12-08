@@ -1417,13 +1417,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        // Scenario: open a light-dismiss tip with no content and no buttons, put focus on the page and press F6.
-        // Expected: F6 reaches the page's F6 log exactly once (not handled), focus stays on the show button and the tip
-        //           stays open.
-        // A failure means: the tip swallows F6 when it has nothing to focus, or moves focus to a hidden button.
+        // Scenario: open a light-dismiss tip with no content and no buttons (GitHub issue #9601), then put focus on the
+        //           page and press F6.
+        // Expected: the opening tip takes focus inside itself; F6 moves focus back into the tip and is handled (the
+        //           page's F6 log stays empty); the tip stays open.
+        // A failure means: focus lands on the tip's empty light-dismiss indicator popup (Narrator announces an empty
+        //                  "Popup" window and cannot read the tip), or F6 cannot move keyboard and screen reader users
+        //                  into the tip.
         [TestMethod]
         [TestProperty("TestSuite", "C")]
-        public void F6IsNotHandledByLightDismissTipWithNothingFocusable()
+        public void LightDismissTipWithNothingFocusableTakesFocusAndF6MovesFocusIntoIt()
         {
             using (var setup = new TestSetupHelper(new[] { "TeachingTip Tests", "TeachingTip Test" }))
             {
@@ -1436,6 +1439,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 elements.GetSetContentButton().InvokeAndWait();
                 EnableLightDismiss(true);
                 OpenTeachingTip();
+
+                // A light-dismiss tip takes focus when it opens, even when it has no buttons or focusable content.
+                Verify.IsTrue(IsFocusInsideTeachingTipInVisualTree(out string focusedAfterOpen), $"The opened light-dismiss tip should have focus, but focus is on {focusedAfterOpen}");
                 ClearTeachingTipDebugMessages();
 
                 var showButton = elements.GetShowButton();
@@ -1444,11 +1450,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsTrue(showButton.HasKeyboardFocus, "Precondition: focus is on the page, outside the tip");
                 Verify.AreEqual(ToggleState.On, elements.GetIsOpenCheckBox().ToggleState, "Precondition: moving focus to the page does not dismiss the tip");
 
-                // With nothing to focus, the tip leaves F6 unhandled, so it reaches the page's PreviewKeyDown logger.
                 KeyboardHelper.PressKey(Key.F6);
                 Wait.ForIdle();
-                Verify.AreEqual(1, CountTeachingTipDebugMessages("Page KeyDown: F6"), "F6 should not be handled by a tip with nothing focusable");
-                Verify.IsTrue(showButton.HasKeyboardFocus, "Focus should stay on the page");
+                Verify.IsTrue(IsFocusInsideTeachingTipInVisualTree(out string focusedAfterF6), $"F6 should move focus into the tip, but focus is on {focusedAfterF6}");
+                Verify.AreEqual(0, CountTeachingTipDebugMessages("Page KeyDown: F6"), "F6 should be handled by the open tip");
                 Verify.AreEqual(ToggleState.On, elements.GetIsOpenCheckBox().ToggleState, "F6 must not close the tip");
 
                 CloseTeachingTipProgrammatically();
@@ -1545,6 +1550,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // True when the UIA focused element is inside the popup of the tip named "TeachingTipInVisualTree" (the popup
+        // carries the tip's AutomationProperties.Name).
+        private static bool IsFocusInsideTeachingTipInVisualTree(out string focusedDescription)
+        {
+            var focused = UIObject.Focused;
+            if (focused == null)
+            {
+                focusedDescription = "<none>";
+                return false;
+            }
+            focusedDescription = $"{focused.ControlType} '{focused.Name}' (AutomationId '{focused.AutomationId}', class '{focused.ClassName}')";
+            for (var current = focused; current != null; current = current.Parent)
+            {
+                if (current.ClassName == "Popup" && current.Name == "TeachingTipInVisualTree")
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
         private void CloseOpenAndCloseWithJustKeyboardViaF6()
         {
             KeyboardHelper.PressKey(Key.F6);
