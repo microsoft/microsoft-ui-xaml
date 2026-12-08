@@ -426,18 +426,20 @@ Page::RegisterAppBars()
         {
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
 
-        if (topBar)
+        if (applicationBarService)
         {
-            IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(this));
-            IFC_RETURN(applicationBarService->RegisterApplicationBar(topBar.Cast<AppBar>(), AppBarMode_Top));
-        }
+            if (topBar)
+            {
+                IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(this));
+                IFC_RETURN(applicationBarService->RegisterApplicationBar(topBar.Cast<AppBar>(), AppBarMode_Top));
+            }
 
-        if (bottomBar)
-        {
-            IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(this));
-            IFC_RETURN(applicationBarService->RegisterApplicationBar(bottomBar.Cast<AppBar>(), AppBarMode_Bottom));
+            if (bottomBar)
+            {
+                IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(this));
+                IFC_RETURN(applicationBarService->RegisterApplicationBar(bottomBar.Cast<AppBar>(), AppBarMode_Bottom));
+            }
         }
     }
 

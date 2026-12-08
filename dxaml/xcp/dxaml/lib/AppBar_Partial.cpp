@@ -127,8 +127,10 @@ AppBar::OnLoaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs)
         {
             IFC_RETURN(xamlRootImpl->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
-        IFC_RETURN(applicationBarService->RegisterApplicationBar(this, m_Mode));
+        if (applicationBarService)
+        {
+            IFC_RETURN(applicationBarService->RegisterApplicationBar(this, m_Mode));
+        }
     }
 
     // If it's a top or bottom bar, make sure the bounds are correct if we haven't set them yet
@@ -139,8 +141,10 @@ AppBar::OnLoaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs)
         {
             IFC_RETURN(xamlRootImpl->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
-        IFC_RETURN(applicationBarService->OnBoundsChanged());
+        if (applicationBarService)
+        {
+            IFC_RETURN(applicationBarService->OnBoundsChanged());
+        }
     }
 
     // OnIsOpenChanged handles focus and other changes
@@ -928,13 +932,15 @@ AppBar::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
             {
                 IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
             }
-            ASSERT(applicationBarService);
 
-            applicationBarService->SetFocusReturnState(xaml::FocusState_Pointer);
-            IFC_RETURN(applicationBarService->ToggleApplicationBars());
+            if (applicationBarService)
+            {
+                applicationBarService->SetFocusReturnState(xaml::FocusState_Pointer);
+                IFC_RETURN(applicationBarService->ToggleApplicationBars());
 
-            applicationBarService->ResetFocusReturnState();
-            IFC_RETURN(pArgs->put_Handled(TRUE));
+                applicationBarService->ResetFocusReturnState();
+                IFC_RETURN(pArgs->put_Handled(TRUE));
+            }
         }
     }
 
@@ -987,36 +993,38 @@ AppBar::OnIsOpenChanged(bool isOpen)
         {
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
 
-        BOOLEAN hasFocus = FALSE;
-        IFC_RETURN(HasFocus(&hasFocus));
-
-        if (isOpen)
+        if (applicationBarService)
         {
-            IFC_RETURN(applicationBarService->SaveCurrentFocusedElement(this));
-            IFC_RETURN(applicationBarService->OpenApplicationBar(this, m_Mode));
+            BOOLEAN hasFocus = FALSE;
+            IFC_RETURN(HasFocus(&hasFocus));
 
-            // If the AppBar does not already have focus (i.e. it was opened programmatically),
-            // then focus the AppBar.
-            if (!hasFocus)
+            if (isOpen)
             {
-                IFC_RETURN(applicationBarService->FocusApplicationBar(this, xaml::FocusState_Programmatic));
-            }
-        }
-        else
-        {
-            IFC_RETURN(applicationBarService->CloseApplicationBar(this, m_Mode));
+                IFC_RETURN(applicationBarService->SaveCurrentFocusedElement(this));
+                IFC_RETURN(applicationBarService->OpenApplicationBar(this, m_Mode));
 
-            // Only restore the focus to the saved element if we have the focus just before closing.
-            // For CommandBar, we also check if the Overflow has focus in the override method "HasFocus"
-            if (hasFocus)
+                // If the AppBar does not already have focus (i.e. it was opened programmatically),
+                // then focus the AppBar.
+                if (!hasFocus)
+                {
+                    IFC_RETURN(applicationBarService->FocusApplicationBar(this, xaml::FocusState_Programmatic));
+                }
+            }
+            else
             {
-                IFC_RETURN(applicationBarService->FocusSavedElement(this));
-            }
-        }
+                IFC_RETURN(applicationBarService->CloseApplicationBar(this, m_Mode));
 
-        IFC_RETURN(applicationBarService->UpdateDismissLayer());
+                // Only restore the focus to the saved element if we have the focus just before closing.
+                // For CommandBar, we also check if the Overflow has focus in the override method "HasFocus"
+                if (hasFocus)
+                {
+                    IFC_RETURN(applicationBarService->FocusSavedElement(this));
+                }
+            }
+
+            IFC_RETURN(applicationBarService->UpdateDismissLayer());
+        }
     }
 
     // Flag that we're transitions between opened & closed states.
@@ -1146,20 +1154,22 @@ AppBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
             {
                 IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
             }
-            ASSERT(applicationBarService);
 
-            BOOLEAN hasFocus = FALSE;
-            IFC_RETURN(HasFocus(&hasFocus));
-            if (hasFocus)
+            if (applicationBarService)
             {
-                IFC_RETURN(applicationBarService->CloseAllNonStickyAppBars(&isAnyAppBarClosed));
-
-                if (isSticky)
+                BOOLEAN hasFocus = FALSE;
+                IFC_RETURN(HasFocus(&hasFocus));
+                if (hasFocus)
                 {
-                    // If the appbar is sticky restore focus to the saved element without closing the appbar
-                    applicationBarService->SetFocusReturnState(xaml::FocusState_Keyboard);
-                    IFC_RETURN(applicationBarService->FocusSavedElement(this));
-                    applicationBarService->ResetFocusReturnState();
+                    IFC_RETURN(applicationBarService->CloseAllNonStickyAppBars(&isAnyAppBarClosed));
+
+                    if (isSticky)
+                    {
+                        // If the appbar is sticky restore focus to the saved element without closing the appbar
+                        applicationBarService->SetFocusReturnState(xaml::FocusState_Keyboard);
+                        IFC_RETURN(applicationBarService->FocusSavedElement(this));
+                        applicationBarService->ResetFocusReturnState();
+                    }
                 }
             }
         }
@@ -1919,8 +1929,10 @@ AppBar::OnBackButtonPressedImpl(_Out_ BOOLEAN* pHandled)
             {
                 IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
             }
-            ASSERT(applicationBarService);
-            IFC_RETURN(applicationBarService->CloseAllNonStickyAppBars());
+            if (applicationBarService)
+            {
+                IFC_RETURN(applicationBarService->CloseAllNonStickyAppBars());
+            }
         }
     }
 

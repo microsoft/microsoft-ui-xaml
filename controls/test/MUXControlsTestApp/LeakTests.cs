@@ -194,7 +194,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // Reuse the same Page across two sequential Windows to ensure Page's
             // LayoutBoundsChangedHelper cleanup resets its token, subscribes to Window2's
             // XamlRoot.Changed notifications, and does not leak either Window.
+            // Keep the strong MeasuringPage reference isolated inside a NoInlining helper
+            // so Debug/x86chk JIT frames cannot keep it rooted during WaitAndGCWithRetries.
             var reusedObjects = new Dictionary<string, WeakReference>();
+            CreateAndReusePageAcrossTwoWindows(reusedObjects);
+
+            WaitAndGCWithRetries(reusedObjects);
+            RunOnUIThread.Execute(() => CheckLeaks(reusedObjects));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndReusePageAcrossTwoWindows(Dictionary<string, WeakReference> reusedObjects)
+        {
             MeasuringPage sharedPage = null;
 
             RunOnUIThread.Execute(() =>
@@ -210,9 +221,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 reusedObjects["SharedPage"] = new WeakReference(sharedPage);
                 sharedPage = null;
             });
-
-            WaitAndGCWithRetries(reusedObjects);
-            RunOnUIThread.Execute(() => CheckLeaks(reusedObjects));
         }
 
         [TestMethod]
@@ -459,6 +467,125 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 "Expected AppBar.OnOpening base call to complete without crashing when the Window closes before base.OnOpening.");
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that TopAppBar and BottomAppBar on a non-full-window Page resize when the Window resizes even when no Page has previously unloaded or registered with LayoutBoundsChangedHelper.")]
+        public void VerifyNonFullWindowPageTopBottomAppBarsResizeWithWindow()
+        {
+            Window window = null;
+            CommandBar topBar = null;
+            CommandBar bottomBar = null;
+            double initialTopWidth = 0;
+            double initialBottomWidth = 0;
+            double resizedTopWidth = 0;
+            double resizedBottomWidth = 0;
+            using var topLoaded = new global::System.Threading.AutoResetEvent(false);
+            using var topResized = new global::System.Threading.AutoResetEvent(false);
+            using var bottomResized = new global::System.Threading.AutoResetEvent(false);
+            RoutedEventHandler onTopLoaded = (s, e) => topLoaded.Set();
+            SizeChangedEventHandler onTopSizeChanged = null;
+            SizeChangedEventHandler onBottomSizeChanged = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    topBar = new CommandBar();
+                    bottomBar = new CommandBar();
+                    topBar.Loaded += onTopLoaded;
+
+                    var page = new Page()
+                    {
+                        TopAppBar = topBar,
+                        BottomAppBar = bottomBar,
+                        Content = new Grid(),
+                    };
+
+                    // Host the Page in a sub-region of the Window (like a shell with top chrome)
+                    // so Page.CalculateUpdatedBounds does not apply full-window layout bounds.
+                    var shell = new Grid();
+                    shell.RowDefinitions.Add(new RowDefinition() { Height = new GridLength(64) });
+                    shell.RowDefinitions.Add(new RowDefinition() { Height = new GridLength(1, GridUnitType.Star) });
+                    Grid.SetRow(page, 1);
+                    shell.Children.Add(page);
+
+                    window = new Window() { Content = shell };
+                    window.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(800, 600));
+                    window.Activate();
+                });
+
+                Verify.IsTrue(topLoaded.WaitOne(TimeSpan.FromSeconds(5)), "Expected TopAppBar to load.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    topBar.UpdateLayout();
+                    bottomBar.UpdateLayout();
+                    initialTopWidth = topBar.ActualWidth;
+                    initialBottomWidth = bottomBar.ActualWidth;
+                    Log.Comment("Initial AppBar widths: top={0}, bottom={1}", initialTopWidth, initialBottomWidth);
+
+                    onTopSizeChanged = (s, e) =>
+                    {
+                        if (Math.Abs(e.NewSize.Width - initialTopWidth) > 50.0)
+                        {
+                            topResized.Set();
+                        }
+                    };
+                    onBottomSizeChanged = (s, e) =>
+                    {
+                        if (Math.Abs(e.NewSize.Width - initialBottomWidth) > 50.0)
+                        {
+                            bottomResized.Set();
+                        }
+                    };
+                    topBar.SizeChanged += onTopSizeChanged;
+                    bottomBar.SizeChanged += onBottomSizeChanged;
+
+                    window.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(520, 600));
+                });
+
+                Verify.IsTrue(topResized.WaitOne(TimeSpan.FromSeconds(5)), "Expected TopAppBar SizeChanged after Window resize.");
+                Verify.IsTrue(bottomResized.WaitOne(TimeSpan.FromSeconds(5)), "Expected BottomAppBar SizeChanged after Window resize.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    resizedTopWidth = topBar.ActualWidth;
+                    resizedBottomWidth = bottomBar.ActualWidth;
+                    Log.Comment("Resized AppBar widths: top={0}, bottom={1}", resizedTopWidth, resizedBottomWidth);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (topBar != null)
+                    {
+                        topBar.Loaded -= onTopLoaded;
+                        if (onTopSizeChanged != null)
+                        {
+                            topBar.SizeChanged -= onTopSizeChanged;
+                        }
+                    }
+                    if (bottomBar != null && onBottomSizeChanged != null)
+                    {
+                        bottomBar.SizeChanged -= onBottomSizeChanged;
+                    }
+                    window?.Close();
+                    window = null;
+                    topBar = null;
+                    bottomBar = null;
+                });
+
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsGreaterThan(initialTopWidth, 0.0, "Expected non-zero initial TopAppBar width.");
+            Verify.IsGreaterThan(initialBottomWidth, 0.0, "Expected non-zero initial BottomAppBar width.");
+            Verify.IsLessThan(resizedTopWidth, initialTopWidth - 50.0,
+                string.Format("Expected TopAppBar width to shrink after Window resize (initial={0}, resized={1}).", initialTopWidth, resizedTopWidth));
+            Verify.IsLessThan(resizedBottomWidth, initialBottomWidth - 50.0,
+                string.Format("Expected BottomAppBar width to shrink after Window resize (initial={0}, resized={1}).", initialBottomWidth, resizedBottomWidth));
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void CreateActivateAndCloseWindowWithContent(
             Func<UIElement> createContent,
@@ -516,12 +643,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 int measureCountBefore = 0;
                 int xamlRootChangedCount = 0;
+                global::Windows.Foundation.TypedEventHandler<XamlRoot, XamlRootChangedEventArgs> onXamlRootChanged =
+                    (s, e) => xamlRootChangedCount++;
 
                 RunOnUIThread.Execute(() =>
                 {
                     var xamlRoot = content.XamlRoot;
                     Verify.IsNotNull(xamlRoot, "Expected XamlRoot on reused Page in second Window.");
-                    xamlRoot.Changed += (s, e) => xamlRootChangedCount++;
+                    xamlRoot.Changed += onXamlRootChanged;
                     measureCountBefore = content.MeasureCount;
                     window.AppWindow.Hide();
                 });
@@ -537,6 +666,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 RunOnUIThread.Execute(() =>
                 {
+                    var xamlRoot = content.XamlRoot;
+                    if (xamlRoot != null)
+                    {
+                        // Unsubscribe so the nested closure (which references the outer display class
+                        // holding `content`) cannot keep the reused MeasuringPage alive.
+                        xamlRoot.Changed -= onXamlRootChanged;
+                    }
                     Verify.IsGreaterThan(xamlRootChangedCount, 0, "Expected XamlRoot.Changed to fire when toggling Window visibility.");
                     Verify.IsGreaterThan(content.MeasureCount, measureCountBefore,
                         "Expected reused Page to re-subscribe to Window2's LayoutBoundsChangedHelper and invalidate measure on XamlRoot.Changed.");
