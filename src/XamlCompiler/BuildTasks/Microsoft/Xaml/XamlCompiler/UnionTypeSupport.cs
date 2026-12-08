@@ -19,8 +19,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
     /// </summary>
     internal sealed class UnionTypeSupport
     {
+        /// <summary>The lazily resolved case types of the unions the project can see, which are <see langword="null"/> if unknown.</summary>
         private readonly Lazy<IReadOnlyCollection<Type>> caseTypes;
 
+        /// <summary>Creates a new <see cref="UnionTypeSupport"/> instance.</summary>
         /// <param name="isSupported">Whether the project can use <c>IUnion</c> from the generated code.</param>
         /// <param name="caseTypesResolver">
         /// Produces the case types of all the unions the project can see, or returns <see langword="null"/> if
@@ -65,7 +67,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         /// <summary>
-        /// Whether a template with the given x:DataType could be handed a union wrapping an instance of it. The source of
+        /// Checks whether a template with the given x:DataType could be handed a union wrapping an instance of it. The source of
         /// a template's items can't be tracked statically (templates are looked up by key, shared across pages, picked
         /// by selectors, and their source can be replaced from code), so this can only be narrowed down using the unions
         /// visible to the project. Templates that can't possibly be handed one then don't pay for the unwrapping.
@@ -104,9 +106,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return false;
         }
 
-        // Generated code can only reference IUnion if it is accessible, so ignore internal polyfills defined in
-        // unrelated references. IUnion lives in System.Runtime, which might not have been loaded yet, as it can
-        // be a system extra reference (which are only loaded on demand).
+        /// <summary>Checks whether <c>IUnion</c> is accessible to the generated code, ignoring internal polyfills in unrelated references.</summary>
+        /// <remarks><c>IUnion</c> lives in <c>System.Runtime</c>, which might not be loaded yet, as it can be a system extra reference.</remarks>
         private static bool IsUnionInterfaceAvailable(
             IEnumerable<Assembly> loadedAssemblies,
             Assembly localAssembly,
@@ -132,15 +133,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return systemRuntime != null && IsAccessibleUnionInterface(systemRuntime);
         }
 
-        // Gets the case types of all union types (ie. types implementing IUnion) defined by the given assemblies.
-        // Returns null if they can't be determined.
+        /// <summary>Gets the case types of all union types defined by the given assemblies, or <see langword="null"/> if they can't be determined.</summary>
         private static IReadOnlyCollection<Type> GetCaseTypes(IEnumerable<Assembly> assemblies)
         {
             return GetCaseTypesFromTypes(EnumerateTypes(assemblies));
         }
 
-        // Enumerates the types of the assemblies that could define unions. This is lazy on purpose, as types can fail to
-        // load while enumerating, and that needs to happen inside the exception handling of the caller.
+        /// <summary>Enumerates the types of the assemblies that could define unions.</summary>
+        /// <remarks>This is lazy on purpose, as types can fail to load while enumerating, which needs to be handled by the caller.</remarks>
         private static IEnumerable<Type> EnumerateTypes(IEnumerable<Assembly> assemblies)
         {
             foreach (Assembly assembly in assemblies)
@@ -158,8 +158,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
-        // Gets the case types of all union types (ie. types implementing IUnion) among the given types.
-        // Returns null if they can't be determined.
+        /// <summary>Gets the case types of all union types (ie. types implementing <c>IUnion</c>) among the given types, or <see langword="null"/> if they can't be determined.</summary>
         private static IReadOnlyCollection<Type> GetCaseTypesFromTypes(IEnumerable<Type> types)
         {
             var caseTypes = new HashSet<Type>();
@@ -194,7 +193,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return caseTypes;
         }
 
-        // Adds the case types of a union type, or returns false if there aren't any (or they can't be determined).
+        /// <summary>Adds the case types of a union type, or returns <see langword="false"/> if there aren't any (or they can't be determined).</summary>
         private static bool TryAddCaseTypes(Type union, HashSet<Type> caseTypes)
         {
             var unionCaseTypes = new List<Type>();
@@ -229,6 +228,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     }
                 }
             }
+
             // A union always has at least one case
             if (unionCaseTypes.Count == 0)
             {
@@ -240,6 +240,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return true;
         }
 
+        /// <summary>Adds the case types of the <c>Create</c> methods of a union member provider interface.</summary>
         private static bool TryAddCreateMethodCaseTypes(Type provider, List<Type> unionCaseTypes)
         {
             foreach (MethodInfo method in provider.GetMethodsLmr(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
@@ -253,8 +254,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return true;
         }
 
-        // Adds the case type of a creation member, which are the ones with a single parameter. Returns false if
-        // the type isn't what a creation member can take, in which case the cases can't be determined.
+        /// <summary>Adds the case type of a creation member (the ones with a single parameter), or returns <see langword="false"/> if the cases can't be determined.</summary>
         private static bool TryAddCaseType(ParameterInfo[] parameters, List<Type> unionCaseTypes)
         {
             if (parameters.Length == 1)
@@ -278,8 +278,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return true;
         }
 
-        // Whether an assembly could define union types. Projects reference hundreds of assemblies, nearly all of
-        // them from the BCL or WinRT projections, which never define any. Anything not recognized is scanned.
+        /// <summary>Checks whether an assembly could define union types, which the BCL and WinRT projections never do.</summary>
+        /// <remarks>Projects reference hundreds of assemblies, so anything not recognized is scanned, which is always safe.</remarks>
         private static bool CanDefineUnions(Assembly assembly)
         {
             AssemblyName name = assembly.GetName();
@@ -323,10 +323,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return true;
         }
 
-        // Whether no object can be an instance of both given types. This is deliberately conservative: a union
-        // case type can be a base of the data type (union(IAnimal, int) with Dog), or the other way around
-        // (union(Dog, Cat) with IAnimal), and unrelated interfaces or unsealed classes can still meet in a
-        // subclass, so only pairs that can't ever overlap are ruled out.
+        /// <summary>Checks whether no object can be an instance of both given types.</summary>
+        /// <remarks>
+        /// This is deliberately conservative: a union case type can be a base of the data type (<c>union(IAnimal, int)</c> with <c>Dog</c>),
+        /// or the other way around (<c>union(Dog, Cat)</c> with <c>IAnimal</c>), and unrelated interfaces or unsealed classes can still meet
+        /// in a subclass, so only pairs that can't ever overlap are ruled out.
+        /// </remarks>
         private static bool AreProvablyDisjoint(Type first, Type second)
         {
             // Generic case types (eg. OneOrMore<T>) can't be matched statically, and variance isn't modeled here.
