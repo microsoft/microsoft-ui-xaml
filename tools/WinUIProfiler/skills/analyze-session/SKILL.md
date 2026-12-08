@@ -4,11 +4,13 @@ description: >-
   Opens a WinUI Profiler session file (.sqlite) and answers questions about a
   WinUI 3 app's performance from it with the winui-profiler tools: how the
   launch went, UI-thread ticks and slow ticks, regions of interest
-  (navigations, flyouts and dialogs opening, focus changes), and the UI
-  elements and composition visuals the events mention. Use it when someone
-  asks why a WinUI app is slow to start or draws slowly, what a tick did, what
-  happened around a navigation or to an element, or what a session holds, and
-  for /winui-profiler:analyze-session [session.sqlite | folder].
+  (navigations, flyouts and dialogs opening, focus changes), the UI elements
+  and composition visuals the events mention, and the surfaces, textures and
+  GPU allocations those elements showed. Use it when someone asks why a WinUI
+  app is slow to start or draws slowly, what a tick did, what happened around
+  a navigation or to an element, which textures an element showed or which
+  elements share a texture, or what a session holds, and for
+  /winui-profiler:analyze-session [session.sqlite | folder].
 user-invocable: true
 ---
 
@@ -17,8 +19,10 @@ user-invocable: true
 The WinUI Profiler app (`tools/WinUIProfiler` in the microsoft-ui-xaml
 repository) records one WinUI 3 process into a session file. Its processors
 store each UI thread's ticks, the regions of interest, and the UI elements
-and composition visuals the events mention. The winui-profiler tools read
-them, even while the app is still recording, and never change the file.
+and composition visuals the events mention; its views link the elements to
+the surfaces, textures and GPU allocations they showed. The winui-profiler
+tools read them, even while the app is still recording, and never change the
+file.
 
 ## Pick the session
 
@@ -78,6 +82,8 @@ stop and call nothing else until the user asks a question:
 | When did layout passes, navigations or focus changes happen? | `frames`, view `rows` with `type` |
 | Which elements and visuals were there? | `objects`, view `types`, then `list` |
 | What happened to one element or visual? | `objects`, view `history` |
+| Which surfaces or textures did an element show? | `gpu`, view `ElementTextures` (or `ElementSurfaces`, for the bindings alone) with `element` or `objectId` |
+| Which elements share a texture? How big is it? | `gpu`, view `TextureElements` |
 
 ## How I got this
 
@@ -95,7 +101,9 @@ did with their rows.
    be read. The first time in a conversation that a statement you show reads
    `InterestingRows`, `InterestingRowEvents` or `FrameList`, add that SQLite
    3.54.0 and 3.54.1 can't run it ("VIEWs and/or subqueries nested too
-   deep"), but another version, such as 3.53, can.
+   deep"), but another version, such as 3.53, can. When a `gpu` result's
+   notes say it created its views as TEMP views, say that its statements run
+   only after those views are created, as the README's GPU links section says.
 2. Then each call the answer used, in the order they were made: the tool, the
    view and the arguments passed. Under it, each of its `queries` in order:
    its `sql`, copied exactly, in a code block marked `sql`; after the block,
@@ -146,6 +154,12 @@ Rules:
   builds only, so a session of an older Release build has no visuals; its
   elements come from the Microsoft-Windows-XAML events that name them. A
   visual has a name, its owner element's label, only in older builds.
+- **GPU links.** `gpu` links an element to a surface and a texture only
+  through the addresses the events gave, and never infers an element: pass
+  on its notes about `ElementState`, `ObservationTiming` and
+  `TextureResolution`. A texture's `AllocationBytes` is shared by every
+  element linked to it, such as an atlas's: give it per texture, and never
+  add it up per element or call it an element's GPU memory.
 - **Times** are in milliseconds from the origin `session.timeBase` gives: for
   a live session, the start of the recording; for a trace, the process's
   first event in it. It also says when the process was created, when known:
@@ -167,7 +181,10 @@ Rules:
 These aren't stored, so say so, and don't estimate them from other data:
 
 - the events' field values, and counts of raw events by provider;
-- GPU memory, CPU samples and call stacks, context switches and thread waits;
+- the process's GPU memory use, or an element's share of it: `gpu` gives the
+  textures an element showed and their allocations, which every element
+  linked to a texture shares;
+- CPU samples and call stacks, context switches and thread waits;
 - the XAML and composition trees;
 - the Launch tab's milestones from the marker configuration, such as an app's
   own markers (a marker event fired on a UI thread shows only among its

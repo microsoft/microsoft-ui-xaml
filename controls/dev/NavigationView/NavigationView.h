@@ -16,6 +16,7 @@ struct bringintoview_event_revoker;
 #include "NavigationView.properties.h"
 #include "NavigationViewItemsFactory.h"
 #include "NavigationViewTrace.h"
+#include "NavigationViewTip.h"
 
 enum class TopNavigationViewLayoutState
 {
@@ -117,8 +118,9 @@ private:
     void OnSelectionModelChildrenRequested(const winrt::SelectionModel& selectionModel, const winrt::SelectionModelChildrenRequestedEventArgs& e);
     void OnSelectedItemPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args);
     void ChangeSelection(const winrt::IInspectable& prevItem, const winrt::IInspectable& nextItem);
+    NavigationViewTip::SelectionTipReason CheckSelectionForTip(const winrt::IInspectable& prevItem, const winrt::IInspectable& nextItem);
     void CompletePendingSelectionChange();
-    void UpdateSelectionModelSelectionForSelectedItem(const winrt::IInspectable& selectedItem);
+    bool UpdateSelectionModelSelectionForSelectedItem(const winrt::IInspectable& selectedItem);
     void UpdateSelectionModelSelection(const winrt::IndexPath& ip);
 
     // Item/container info functions
@@ -513,6 +515,9 @@ private:
     // Customer select an item from SelectedItem property->ChangeSelection update ListView->LIstView raise OnSelectChange(we want stop here)->change property do do animation again.
     // Customer clicked listview->listview raised OnSelectChange->SelectedItem property changed->ChangeSelection->Undo the selection by SelectedItem(prevItem) (we want it stop here)->ChangeSelection again ->...
     bool m_shouldIgnoreNextSelectionChange{ false };
+    // Defers SelectionChanged when clearing SelectedItem from a SelectionModel callback (e.g.
+    // collection removal before the repeater remaps indices).
+    bool m_deferNullSelectionChanged{ false };
     // A flag to track that the selectionchange is caused by selection a item in topnav overflow menu
     bool m_selectionChangeFromOverflowMenu{ false };
     // Flag indicating whether selection change should raise item invoked. This is needed to be able to raise ItemInvoked before SelectionChanged while SelectedItem should point to the clicked item

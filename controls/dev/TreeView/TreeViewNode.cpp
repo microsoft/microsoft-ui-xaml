@@ -6,6 +6,7 @@
 #include "TreeViewNode.h"
 #include "Vector.h"
 #include "VectorChangedEventArgs.h"
+#include "TreeViewTrace.h"
 
 using TreeNodeSelectionState = TreeViewNode::TreeNodeSelectionState;
 
@@ -155,6 +156,14 @@ winrt::IInspectable TreeViewNode::ItemsSource()
 
 void TreeViewNode::ItemsSource(winrt::IInspectable const& value)
 {
+    // A recycled container can pass the source (or null) that this node already has while the list is in layout.
+    // Rebuilding the children then would change rows during layout and undo node moves that weren't written back to
+    // the source.
+    if (value == m_itemsSource.get())
+    {
+        return;
+    }
+
     m_itemItemsSourceViewChangedRevoker.revoke();
     m_itemsSource.set(value);
     m_itemsDataSource = value ? winrt::ItemsSourceView(value) : nullptr;
@@ -240,6 +249,11 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
 {
     if (!AreChildrenNodesEqualToItemsSource())
     {
+        TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_START,
+            TraceLoggingInt32(m_itemsDataSource ? m_itemsDataSource.Count() : 0, "ItemCount"),
+            TraceLoggingUInt32(Children().Size(), "OldChildCount"),
+            TraceLoggingBool(IsExpanded(), "IsExpanded"));
+
         const auto children = winrt::get_self<TreeViewNodeVector>(Children());
         children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
 
@@ -252,6 +266,9 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
             node->IsContentMode(true);
             children->Append(*node, false /* updateItemsSource */);
         }
+
+        TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_STOP,
+            TraceLoggingUInt32(Children().Size(), "ChildCount"));
     }
 }
 
@@ -430,7 +447,7 @@ void TreeViewNodeVector::RemoveAt(unsigned int index, bool updateItemsSource,boo
 void TreeViewNodeVector::RemoveAtEnd(bool updateItemsSource)
 {
     const auto index = GetVectorInnerImpl()->Size() - 1;
-    RemoveAt(updateItemsSource);
+    RemoveAt(index, updateItemsSource);
 }
 
 void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const> values, bool updateItemsSource)

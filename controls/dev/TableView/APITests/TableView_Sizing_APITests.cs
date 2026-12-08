@@ -46,7 +46,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(() =>
             {
-                var column = new TableViewTextColumn();
+                var column = new TableViewTemplateColumn();
 
                 // Chosen above the documented MinWidth default of 20.0 (TableView.idl:130) so this
                 // test observes the pixel path and not the lower clamp.
@@ -68,7 +68,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 // Route 1: Width authored below an existing MinWidth.
-                var column = new TableViewTextColumn { MinWidth = 90.0 };
+                var column = new TableViewTemplateColumn { MinWidth = 90.0 };
                 column.Width = new GridLength(30.0, GridUnitType.Pixel);
 
                 Verify.AreEqual(90.0, column.ActualWidth, "ActualWidth must clamp up to MinWidth.");
@@ -79,7 +79,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "Clamping must not rewrite the authored Width.");
 
                 // Route 2: MinWidth raised above an already-authored Width.
-                var other = new TableViewTextColumn();
+                var other = new TableViewTemplateColumn();
                 other.Width = new GridLength(50.0, GridUnitType.Pixel);
                 Verify.AreEqual(50.0, other.ActualWidth, "Precondition: the pixel width should resolve before MinWidth is raised.");
 
@@ -99,14 +99,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // regress without the other.
             RunOnUIThread.Execute(() =>
             {
-                var column = new TableViewTextColumn { MaxWidth = 100.0 };
+                var column = new TableViewTemplateColumn { MaxWidth = 100.0 };
                 column.Width = new GridLength(400.0, GridUnitType.Pixel);
 
                 Verify.AreEqual(100.0, column.ActualWidth, "ActualWidth must clamp down to MaxWidth.");
                 Verify.AreEqual(new GridLength(400.0, GridUnitType.Pixel), column.Width,
                     "Clamping must not rewrite the authored Width.");
 
-                var other = new TableViewTextColumn();
+                var other = new TableViewTemplateColumn();
                 other.Width = new GridLength(300.0, GridUnitType.Pixel);
                 Verify.AreEqual(300.0, other.ActualWidth, "Precondition: the pixel width should resolve before MaxWidth is lowered.");
 
@@ -131,7 +131,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // spec gap - the behavior is defensible but undocumented, and the IDL should state it.
             RunOnUIThread.Execute(() =>
             {
-                var column = new TableViewTextColumn
+                var column = new TableViewTemplateColumn
                 {
                     MinWidth = 200.0,
                     MaxWidth = 50.0,
@@ -143,7 +143,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // Both orderings of assignment must agree; a guard applied on only one property's
                 // changed-callback would pass one and fail the other.
-                var reversed = new TableViewTextColumn();
+                var reversed = new TableViewTemplateColumn();
                 reversed.Width = new GridLength(120.0, GridUnitType.Pixel);
                 reversed.MaxWidth = 50.0;
                 reversed.MinWidth = 200.0;
@@ -170,7 +170,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 foreach (var (property, badValue, label) in NonFiniteBoundCases())
                 {
-                    var column = new TableViewTextColumn();
+                    var column = new TableViewTemplateColumn();
                     column.Width = new GridLength(150.0, GridUnitType.Pixel);
 
                     if (property == "MinWidth")
@@ -215,7 +215,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // default - but it is a spec gap.
             RunOnUIThread.Execute(() =>
             {
-                var auto = new TableViewTextColumn();
+                var auto = new TableViewTemplateColumn();
                 auto.Width = GridLength.Auto;
 
                 Verify.AreEqual(GridUnitType.Auto, auto.Width.GridUnitType,
@@ -223,7 +223,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(c_provisionalWidth, auto.ActualWidth,
                     "An unresolved Auto column must report the finite provisional width.");
 
-                var star = new TableViewTextColumn();
+                var star = new TableViewTemplateColumn();
                 star.Width = new GridLength(2.0, GridUnitType.Star);
 
                 Verify.AreEqual(GridUnitType.Star, star.Width.GridUnitType, "A star Width must stay a star Width.");
@@ -476,17 +476,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 t => { },
                 t => t.Columns[0].CellToolTipBinding = new Binding { Path = new PropertyPath("Name") },
                 "A tooltip does not change what the cell displays, so the grown Auto width must be kept.");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies changing a column's editing template while no edit is open does not shrink its grown Auto width.")]
-        public void VerifyCellEditingTemplateChangeKeepsGrownAutoWidth()
-        {
-            VerifyChangeKeepsGrownAutoWidth(
-                t => { },
-                t => t.Columns[0].CellEditingTemplate = (DataTemplate)XamlReader.Load(
-                    @"<DataTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""><TextBox /></DataTemplate>"),
-                "An editing template does not change what the cell displays, so the grown Auto width must be kept.");
         }
 
         [TestMethod]
@@ -1038,19 +1027,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies per-column CanResize=false removes only that column's gripper and leaves every header a tab stop.")]
+        [TestProperty("Description", "Verifies per-column CanUserResize=false removes only that column's gripper and leaves every header a tab stop.")]
         public void VerifyPerColumnCanResizeFalseHidesGripper()
         {
             // TableViewColumn.idl:136: "Gates the resize affordance for this column only; the owner's
             // CanUserResizeColumns gates all of them." Both properties gate the *affordance*; neither
             // is documented to block a programmatic Width assignment, so this deliberately does not
-            // assert that CanResize=false prevents setting Width.
+            // assert that CanUserResize=false prevents setting Width.
             TableView tableView = null;
 
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateTableView(headers: new[] { "Name", "Role", "City" });
-                tableView.Columns[1].CanResize = false;
+                tableView.Columns[1].CanUserResize = false;
                 LoadContent(tableView);
             });
 
@@ -1062,7 +1051,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNull(FindGripper(GetHeaderCell(tableView, 1)), "The opted-out column must lose its gripper.");
                 Verify.IsNotNull(FindGripper(GetHeaderCell(tableView, 2)), "The opt-out must not apply table-wide.");
 
-                // CanResize gates only the gripper: every visible header stays a tab stop.
+                // CanUserResize gates only the gripper: every visible header stays a tab stop.
                 for (int i = 0; i < tableView.Columns.Count; i++)
                 {
                     Verify.IsTrue(GetHeaderCell(tableView, i).IsTabStop,
@@ -1673,7 +1662,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var gripper = RequireGripper(tableView, 2);
                 gripper.KeyboardIncrement = 20.0;
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[2])
+                var transform = CreateColumnHeaderPeer(tableView, tableView.Columns[2])
                     .GetPattern(global::Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Transform) as global::Microsoft.UI.Xaml.Automation.Provider.ITransformProvider;
                 var scale = tableView.XamlRoot.RasterizationScale;
 
@@ -1888,7 +1877,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ("First", new GridLength(100.0, GridUnitType.Pixel)),
                     ("Locked", new GridLength(0.0, GridUnitType.Star)),
                     ("Last", new GridLength(1.0, GridUnitType.Star)));
-                tableView.Columns[1].CanResize = false;
+                tableView.Columns[1].CanUserResize = false;
                 tableView.Columns[2].MinWidth = 20.0;
                 LoadContent(tableView);
             });
@@ -1924,7 +1913,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ("Locked", new GridLength(2.0, GridUnitType.Star)),
                     ("Third", new GridLength(1.0, GridUnitType.Star)),
                     ("Fourth", new GridLength(1.0, GridUnitType.Star)));
-                tableView.Columns[1].CanResize = false;
+                tableView.Columns[1].CanUserResize = false;
                 tableView.Columns.Add(MakeTemplateColumn("A", CreateFixedWidthTemplate(80.0), GridLength.Auto));
                 LoadContent(tableView);
             });
@@ -1970,7 +1959,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ("Locked", new GridLength(2.0, GridUnitType.Star)),
                     ("Third", new GridLength(1.0, GridUnitType.Star)),
                     ("Fourth", new GridLength(1.0, GridUnitType.Star)));
-                tableView.Columns[0].CanResize = false;
+                tableView.Columns[0].CanUserResize = false;
                 tableView.Columns.Insert(0, MakeTemplateColumn("A1", CreateFixedWidthTemplate(200.0), GridLength.Auto));
                 tableView.Columns.Add(MakeTemplateColumn("A2", CreateFixedWidthTemplate(80.0), GridLength.Auto));
                 LoadContent(tableView);
@@ -2027,7 +2016,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ("Locked", new GridLength(2.0, GridUnitType.Star)),
                     ("Third", new GridLength(1.0, GridUnitType.Star)),
                     ("Fourth", new GridLength(1.0, GridUnitType.Star)));
-                tableView.Columns[0].CanResize = false;
+                tableView.Columns[0].CanUserResize = false;
                 tableView.Columns.Insert(0, MakeTemplateColumn("A1", CreateFixedWidthTemplate(200.0), GridLength.Auto));
                 tableView.Columns.Add(MakeTemplateColumn("A2", CreateFixedWidthTemplate(80.0), GridLength.Auto));
                 LoadContent(tableView);
@@ -2090,7 +2079,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateLockedStarTable();
-                tableView.Columns.Add(MakeTextColumn("Zero", "Name", new GridLength(0.0, GridUnitType.Star)));
+                tableView.Columns.Add(MakeTextTemplateColumn("Zero", "Name", new GridLength(0.0, GridUnitType.Star)));
                 LoadContent(tableView);
             });
 
@@ -2131,7 +2120,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 LatchLockedStarHold(tableView);
 
-                var transform = new TableViewColumnHeaderAutomationPeer(tableView, tableView.Columns[0])
+                var transform = CreateColumnHeaderPeer(tableView, tableView.Columns[0])
                     .GetPattern(global::Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Transform) as global::Microsoft.UI.Xaml.Automation.Provider.ITransformProvider;
                 var first = tableView.Columns[0].ActualWidth;
 
@@ -2156,10 +2145,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 ("MinWidth", t => { t.Columns[3].MinWidth = 30.0; t.Columns[3].ClearValue(TableViewColumn.MinWidthProperty); }),
                 ("authored Width", t => { t.Columns[3].Width = new GridLength(1.0, GridUnitType.Star); t.Columns[3].Width = new GridLength(3.0, GridUnitType.Star); }),
-                ("CanResize", t => { t.Columns[2].CanResize = false; t.Columns[2].CanResize = true; }),
+                ("CanUserResize", t => { t.Columns[2].CanUserResize = false; t.Columns[2].CanUserResize = true; }),
                 ("Columns", t => { var c = t.Columns[3]; t.Columns.RemoveAt(3); t.Columns.Add(c); }),
                 ("held column", t => { var c = t.Columns[1]; t.Columns.RemoveAt(1); t.Columns.Insert(1, c); }),
-                ("CanUserResizeColumns", t => { t.CanUserResizeColumns = false; t.CanUserResizeColumns = true; }),
                 ("viewport", t => { t.Width = 500.0; t.UpdateLayout(); t.Width = 600.0; }),
                 ("ItemsSource", t => t.ItemsSource = ((global::System.Collections.IEnumerable)t.ItemsSource).Cast<object>().ToList()),
             };
@@ -2187,6 +2175,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 SettleLayout(tableView);
 
                 RunOnUIThread.Execute(() => VerifyLockedStarLayout(tableView, $"after a {name} change"));
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies toggling CanUserResizeColumns, which gates user input only, moves no column: resized columns, a CanUserResize=false Star column's share and its resize hold all survive.")]
+        public void VerifyCanUserResizeColumnsToggleKeepsWidths()
+        {
+            foreach (var latchHold in new[] { false, true })
+            {
+                Log.Comment(latchHold ? "With a resize hold." : "Without a resize hold.");
+                TableView tableView = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateLockedStarTable();
+                    LoadContent(tableView);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (latchHold)
+                    {
+                        LatchLockedStarHold(tableView);
+                    }
+                    else
+                    {
+                        DragLockedStarTableColumns(tableView);
+                    }
+                    var before = tableView.Columns.Select(c => c.ActualWidth).ToArray();
+
+                    foreach (var enabled in new[] { false, true })
+                    {
+                        tableView.CanUserResizeColumns = enabled;
+                        tableView.UpdateLayout();
+                        var widths = tableView.Columns.Select(c => c.ActualWidth).ToArray();
+                        Log.Comment($"CanUserResizeColumns={enabled}: widths={string.Join(", ", widths)}.");
+                        for (int i = 0; i < before.Length; i++)
+                        {
+                            VerifyNear(before[i], widths[i], 0.5, $"Column {i} must keep its width with CanUserResizeColumns={enabled}");
+                        }
+                    }
+                });
             }
         }
 
@@ -2299,7 +2331,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ("Locked", new GridLength(2.0, GridUnitType.Star)),
                 ("Third", new GridLength(1.0, GridUnitType.Star)),
                 ("Last", new GridLength(3.0, GridUnitType.Star)));
-            tableView.Columns[1].CanResize = false;
+            tableView.Columns[1].CanUserResize = false;
             return tableView;
         }
 
@@ -2650,9 +2682,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // the cell elements, all of which are readable properties, and the body scroller is an ordinary
     // ScrollViewer that ChangeView drives programmatically. No pointer input is involved.
     //
-    // Spec basis: TableView.idl:4 "Column pinning edge; None scrolls naturally, Leading pins left,
-    // Trailing is reserved", and TableViewColumn.idl:147 "Pins the column during horizontal scroll;
-    // Leading is implemented, Trailing reserved."
+    // Spec basis: TableViewFrozenEdge has None (scrolls naturally) and Leading (pins to the leading
+    // edge during horizontal scroll).
     //
     // Category 4.6 of the TableView test plan: leading frozen columns.
     [TestClass]
@@ -2879,18 +2910,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies FrozenEdge.Trailing roundtrips but has no layout effect while it is reserved.")]
-        public void VerifyTrailingFrozenEdgeIsReservedNoOp()
+        [TestProperty("Description", "Verifies an out-of-range FrozenEdge value (the removed Trailing slot) lays out exactly like None.")]
+        public void VerifyOutOfRangeFrozenEdgeBehavesAsNone()
         {
-            // Asserting the absence of behavior is the right test here precisely because the value is
-            // public API today: if a reserved enum value quietly acquires behavior, that becomes a
-            // compatibility burden the moment Trailing is actually implemented.
             TableView tableView = null;
 
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateScrollableTable(columnCount: 5);
-                tableView.Columns[4].FrozenEdge = TableViewFrozenEdge.Trailing;
+                tableView.Columns[4].FrozenEdge = (TableViewFrozenEdge)2;
                 LoadContent(tableView);
             });
 
@@ -2900,17 +2928,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(TableViewFrozenEdge.Trailing, tableView.Columns[4].FrozenEdge,
-                    "The reserved value must roundtrip on the property.");
-
-                Verify.IsGreaterThan(GetBodyHorizontalOffset(tableView), 0.0,
-                    "Precondition: the body must actually have scrolled horizontally.");
-
-                VerifyNotPinned(GetHeaderCell(tableView, 4), "a Trailing header cell, which must behave exactly like None");
-
+                Verify.IsGreaterThan(GetBodyHorizontalOffset(tableView), 0.0, "Precondition: the body must actually have scrolled horizontally.");
+                VerifyNotPinned(GetHeaderCell(tableView, 4), "an out-of-range FrozenEdge header cell");
                 foreach (var row in GetRealizedRows(tableView))
                 {
-                    VerifyNotPinned(GetRowCell(row, 4), "a Trailing row cell, which must behave exactly like None");
+                    VerifyNotPinned(GetRowCell(row, 4), "an out-of-range FrozenEdge row cell");
                 }
             });
         }
@@ -3431,7 +3453,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var tableView = CreateTableViewShell(
                 names.Select(name => new Person { Name = name, Role = "Role" }).ToList(), 600, 260);
 
-            tableView.Columns.Add(MakeTextColumn(header, "Name", GridLength.Auto));
+            // Generated text cells, so density font changes reach the cells being Auto-sized.
+            tableView.Columns.Add(MakeDisplayMemberColumn(header, "Name", GridLength.Auto));
 
             return tableView;
         }

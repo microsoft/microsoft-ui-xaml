@@ -17,6 +17,7 @@ using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Symbols;
 using WinUIProfiler.Engine.Target;
+using WinUITools.Telemetry;
 
 namespace WinUIProfiler.App;
 
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
     private bool closeAllowed;
     private bool refreshing;
     private bool? settingsFoldedFor;
+    private object? selectedWorkspaceTab;
     private bool initialSnapshotPending;
     private CancellationTokenSource? snapshotOperation;
     // The trace named in the target box, once its processes are listed; the list's items are traceProcesses.
@@ -49,10 +51,15 @@ public sealed partial class MainWindow : Window
     private ProfilerCommandLine commandLine = ProfilerCommandLine.Empty;
     private readonly Dictionary<Guid, SnapshotViewerWindow> snapshotWindows = [];
     private readonly Dictionary<(Guid Before, Guid After), SnapshotDiffWindow> snapshotDiffWindows = [];
+    // The tabs the user has opened, and the usage sessions of the connection or trace reading and of an opened file.
+    private readonly HashSet<string> viewsOpened = [];
+    private UsageSession? recordingUsage;
+    private UsageSession? fileUsage;
     public ObservableCollection<SnapshotHistoryEntry> Snapshots { get; } = [];
     public MainWindow()
     {
         InitializeComponent();
+        Bindings.Initialize();
         Title = Text("AppTitle");
         AppWindow.Resize(new SizeInt32(1280, 1050));
         Root.Loaded += SizeToDisplay;
@@ -64,9 +71,24 @@ public sealed partial class MainWindow : Window
         ObjectsPanel.Owner = AppWindow.Id;
         CpuPanel.Owner = AppWindow.Id;
         FramesPanel.Source = session;
+        DllsPanel.SetSource(session);
         ObjectsPanel.Source = session;
         LaunchPanel.Source = session;
         CpuPanel.Source = session;
+        session.Opened += Session_Opened;
+        if (UsageTelemetry.TakeNotice() is { } notice)
+        {
+            TelemetryNotice.Message = notice;
+            TelemetryNotice.IsOpen = true;
+        }
+        LatencyPanel.Source = session;
+        selectedWorkspaceTab = Tabs.SelectedItem;
+        Tabs.SelectionChanged += (_, args) =>
+        {
+            if (ReferenceEquals(selectedWorkspaceTab, Tabs.SelectedItem)) return;
+            selectedWorkspaceTab = Tabs.SelectedItem;
+            FocusAnalysis.IsChecked = ReferenceEquals(Tabs.SelectedItem, LatencyTab) && model.Recording is not null;
+        };
         FramesPanel.ObjectRequested += (_, mention) =>
         {
             Tabs.SelectedItem = ObjectsTab;
@@ -75,6 +97,8 @@ public sealed partial class MainWindow : Window
         UpdateTargetSummary();
         Refresh();
     }
+
+    private Visibility UnfocusedVisibility(bool? value) => value == true ? Visibility.Collapsed : Visibility.Visible;
 
     // Resize takes physical pixels, so at the display's scaling the window is 1280 x 1050, within the work area.
     private void SizeToDisplay(object sender, RoutedEventArgs args)
@@ -145,12 +169,18 @@ public sealed partial class MainWindow : Window
         closing = true;
         snapshotOperation?.Cancel();
         traceScan?.Cancel();
+        await LatencyPanel.StopAsync();
         connectionGeneration++;
         model.PropertyChanged -= Model_PropertyChanged;
         foreach (var viewer in snapshotWindows.Values.ToArray()) viewer.Close();
         foreach (var viewer in snapshotDiffWindows.Values.ToArray()) viewer.Close();
         await model.CancelSymbolsAsync();
         await model.DisconnectAsync();
+        // A SessionEnded event waits for its SessionStarted, which may still be naming the target. Queuing and sending
+        // the last events takes at most 2 seconds.
+        var sent = Task.WhenAll(EndRecordingUsage(force: true), EndFileUsage())
+            .ContinueWith(_ => UsageTelemetry.FlushAsync(TimeSpan.FromSeconds(2)), TaskScheduler.Default).Unwrap();
+        await Task.WhenAny(sent, Task.Delay(TimeSpan.FromSeconds(2)));
         closeAllowed = true;
         Close();
     }
@@ -326,12 +356,14 @@ public sealed partial class MainWindow : Window
         refreshing = true;
         try
         {
+            _ = EndRecordingUsage(force: false);
             var idle = model.CanConnect && !initialSnapshotPending && snapshotOperation is null;
-            if (settingsFoldedFor != model.CanConnect)
+            var expandSettings = model.CanConnect && model.Recording is null;
+            if (settingsFoldedFor != expandSettings)
             {
                 // The settings can't change while connecting or connected, so they fold away to give the tabs room.
-                TargetSettings.IsExpanded = model.CanConnect;
-                settingsFoldedFor = model.CanConnect;
+                TargetSettings.IsExpanded = expandSettings;
+                settingsFoldedFor = expandSettings;
             }
 
             foreach (var control in new Control[]
@@ -355,6 +387,7 @@ public sealed partial class MainWindow : Window
             SnapshotButton.IsEnabled = model.State == "Connected" && !model.IsBusy &&
                 !initialSnapshotPending && snapshotOperation is null;
             CompareSnapshotsButton.IsEnabled = Snapshots.Count >= 2;
+            SnapshotHistorySection.Visibility = Snapshots.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Visibility = snapshotOperation is null ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Text = snapshotOperation is not null ? Text("SnapshotCapturing") :
                 snapshot is null ? "" : Format("SnapshotSavedFormat", snapshot.XamlNodes, snapshot.CompositionNodes, snapshot.Path);
@@ -428,6 +461,7 @@ public sealed partial class MainWindow : Window
 
             Error.IsOpen = model.ErrorMessage.Length > 0;
             Error.Message = model.ErrorMessage;
+            if (Error.IsOpen) FocusAnalysis.IsChecked = false;
             var etw = model.Etw;
             EtwSummary.Visibility = model.TracePath is not null || model.EtwError is not null ||
                 etw is { LostEvents: > 0 } or { DroppedEvents: > 0 } ? Visibility.Visible : Visibility.Collapsed;
@@ -472,11 +506,15 @@ public sealed partial class MainWindow : Window
 
             var (cpuText, cpuDetails) = CpuLine();
             CpuSummary.Visibility = cpuText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            RecordingDetailsPanel.Visibility = EtwSummary.Visibility == Visibility.Visible ||
+                RecordingSummary.Visibility == Visibility.Visible || CpuSummary.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
             SetLine(CpuSummary, cpuText, cpuDetails);
 
             // The CPU tab names a recording's functions from the symbol path while it records, and reads the session file
             // again once the symbol path has named them in it; it doesn't read a file while that file is being named.
             CpuPanel.SymbolPath = model.SymbolPath;
+            LatencyPanel.SymbolPath = model.SymbolPath;
             CpuPanel.SymbolizingPath = model.SymbolizingPath;
 
             // A trace's session file grows while it is read, so the tabs follow it as they follow a connection's.
@@ -654,7 +692,8 @@ public sealed partial class MainWindow : Window
 
     private async Task ConnectAsync(bool trustLocalBinaries)
     {
-        if (!model.CanConnect || initialSnapshotPending || snapshotOperation is not null) return;
+        // While the window closes it can still be clicked, and nothing would disconnect a connection started then.
+        if (closing || !model.CanConnect || initialSnapshotPending || snapshotOperation is not null) return;
         if (TraceMode)
         {
             await OpenTraceAsync();
@@ -692,6 +731,8 @@ PrivateRuntime);
 
                 model.ReportProgress(value);
             }));
+            _ = EndFileUsage();
+            recordingUsage = UsageSession.Start("online", () => TelemetryTarget.ForTarget(options.Kind, options.Target));
             session.BeginRecording();
             await model.ConnectAsync(options, progress);
             if (!closing && generation == connectionGeneration && model.Connection?.State == "Connected")
@@ -721,6 +762,8 @@ PrivateRuntime);
         try
         {
             model.SymbolPath = ReadSymbolPath();
+            _ = EndFileUsage();
+            recordingUsage = UsageSession.Start("offline", () => TelemetryTarget.ForProcessName(process.Name));
             session.BeginRecording();
             await model.OpenTraceAsync(path, process, SessionsDirectory, LaunchPanel.LoadConfig().Providers);
         }
@@ -740,6 +783,61 @@ PrivateRuntime);
         connectionGeneration++;
         DisconnectButton.IsEnabled = false;
         await model.DisconnectAsync();
+    }
+
+    // Reports each tab the first time the user opens it; the tab shown at startup was not opened by the user.
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (args.RemovedItems.Count == 0 || !UsageTelemetry.IsEnabled)
+        {
+            return;
+        }
+
+        var selected = Tabs.SelectedItem;
+        var view = ReferenceEquals(selected, LaunchTab) ? "Launch" : ReferenceEquals(selected, FramesTab) ? "Frames" :
+            ReferenceEquals(selected, ObjectsTab) ? "Objects" : ReferenceEquals(selected, LiveMetricsTab) ? "LiveMetrics" :
+            ReferenceEquals(selected, CpuTab) ? "Cpu" : null;
+        if (view is not null && viewsOpened.Add(view))
+        {
+            UsageTelemetry.Track("Profiler.ViewOpened", new Dictionary<string, string> { ["view"] = view });
+        }
+    }
+
+    private void Session_Opened(object? sender, string path)
+    {
+        if (closing)
+        {
+            return;
+        }
+
+        _ = EndFileUsage();
+        fileUsage = UsageSession.Start("offline", () => TelemetryTarget.ForSessionFile(path));
+    }
+
+    // Ends the usage session of the connection or trace reading once the model is idle again, or when the window closes.
+    private Task EndRecordingUsage(bool force)
+    {
+        if (recordingUsage is not { } usage || !force && !model.CanConnect)
+        {
+            return Task.CompletedTask;
+        }
+
+        recordingUsage = null;
+        return usage.End(model.State switch
+        {
+            "Failed" or "TraceFailed" => "failed",
+            "TraceFinished" => "completed",
+            "TraceStopped" => "cancelled",
+            _ => model.WasConnected ? "completed" : "cancelled",
+        });
+    }
+
+    // An opened session file stays shown until the next file, connection or trace reading replaces it.
+    private Task EndFileUsage()
+    {
+        var usage = fileUsage;
+        fileUsage = null;
+        return usage?.End("completed") ?? Task.CompletedTask;
     }
 
     private async void Snapshot_Click(object sender, RoutedEventArgs args) => await TakeSnapshotAsync();
@@ -884,6 +982,35 @@ PrivateRuntime);
         catch (Exception error)
         {
             model.ReportError(error);
+        }
+    }
+
+    // The usage events of one profiling session: SessionStarted when the user starts it, SessionEnded with its outcome.
+    private sealed class UsageSession
+    {
+        private readonly long started = Stopwatch.GetTimestamp();
+        private readonly string mode;
+        // Naming the target reads files and package manifests, so SessionStarted is sent from the thread pool.
+        private readonly Task startSent;
+
+        private UsageSession(string mode, Func<string> targetApp)
+        {
+            this.mode = mode;
+            startSent = Task.Run(() => UsageTelemetry.Track("Profiler.SessionStarted",
+                new Dictionary<string, string> { ["mode"] = mode, ["targetApp"] = targetApp() }));
+        }
+
+        // Null while telemetry is off; targetApp is only computed while it is on.
+        public static UsageSession? Start(string mode, Func<string> targetApp) =>
+            UsageTelemetry.IsEnabled ? new UsageSession(mode, targetApp) : null;
+
+        // Sends SessionEnded once SessionStarted is sent; completes when both are queued.
+        public Task End(string outcome)
+        {
+            var duration = Stopwatch.GetElapsedTime(started).TotalSeconds;
+            return startSent.ContinueWith(_ => UsageTelemetry.Track("Profiler.SessionEnded",
+                new Dictionary<string, string> { ["mode"] = mode, ["outcome"] = outcome },
+                new Dictionary<string, double> { ["durationSec"] = duration }), TaskScheduler.Default);
         }
     }
 }

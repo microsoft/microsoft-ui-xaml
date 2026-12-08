@@ -12,6 +12,9 @@ public:
     void AlternatingRowBackground(winrt::Brush const& value);
     winrt::Brush AlternatingRowBackground();
 
+    void CanUserReorderColumns(bool value);
+    bool CanUserReorderColumns();
+
     void CanUserResizeColumns(bool value);
     bool CanUserResizeColumns();
 
@@ -39,9 +42,6 @@ public:
     void HeadersVisibility(winrt::TableViewHeadersVisibility const& value);
     winrt::TableViewHeadersVisibility HeadersVisibility();
 
-    void IsReadOnly(bool value);
-    bool IsReadOnly();
-
     void ItemsSource(winrt::IInspectable const& value);
     winrt::IInspectable ItemsSource();
 
@@ -58,6 +58,7 @@ public:
     winrt::TableViewSelectionMode SelectionMode();
 
     static winrt::DependencyProperty AlternatingRowBackgroundProperty() { return s_AlternatingRowBackgroundProperty; }
+    static winrt::DependencyProperty CanUserReorderColumnsProperty() { return s_CanUserReorderColumnsProperty; }
     static winrt::DependencyProperty CanUserResizeColumnsProperty() { return s_CanUserResizeColumnsProperty; }
     static winrt::DependencyProperty CanUserSortColumnsProperty() { return s_CanUserSortColumnsProperty; }
     static winrt::DependencyProperty ColumnHeaderStyleProperty() { return s_ColumnHeaderStyleProperty; }
@@ -67,7 +68,6 @@ public:
     static winrt::DependencyProperty GridLinesVisibilityProperty() { return s_GridLinesVisibilityProperty; }
     static winrt::DependencyProperty GroupHeaderTemplateProperty() { return s_GroupHeaderTemplateProperty; }
     static winrt::DependencyProperty HeadersVisibilityProperty() { return s_HeadersVisibilityProperty; }
-    static winrt::DependencyProperty IsReadOnlyProperty() { return s_IsReadOnlyProperty; }
     static winrt::DependencyProperty ItemsSourceProperty() { return s_ItemsSourceProperty; }
     static winrt::DependencyProperty RowBackgroundProperty() { return s_RowBackgroundProperty; }
     static winrt::DependencyProperty SelectedIndexProperty() { return s_SelectedIndexProperty; }
@@ -75,6 +75,7 @@ public:
     static winrt::DependencyProperty SelectionModeProperty() { return s_SelectionModeProperty; }
 
     static GlobalDependencyProperty s_AlternatingRowBackgroundProperty;
+    static GlobalDependencyProperty s_CanUserReorderColumnsProperty;
     static GlobalDependencyProperty s_CanUserResizeColumnsProperty;
     static GlobalDependencyProperty s_CanUserSortColumnsProperty;
     static GlobalDependencyProperty s_ColumnHeaderStyleProperty;
@@ -84,17 +85,14 @@ public:
     static GlobalDependencyProperty s_GridLinesVisibilityProperty;
     static GlobalDependencyProperty s_GroupHeaderTemplateProperty;
     static GlobalDependencyProperty s_HeadersVisibilityProperty;
-    static GlobalDependencyProperty s_IsReadOnlyProperty;
     static GlobalDependencyProperty s_ItemsSourceProperty;
     static GlobalDependencyProperty s_RowBackgroundProperty;
     static GlobalDependencyProperty s_SelectedIndexProperty;
     static GlobalDependencyProperty s_SelectedItemProperty;
     static GlobalDependencyProperty s_SelectionModeProperty;
 
-    winrt::event_token BeginningEdit(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewBeginningEditEventArgs> const& value);
-    void BeginningEdit(winrt::event_token const& token);
-    winrt::event_token CellEditEnding(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewCellEditEndingEventArgs> const& value);
-    void CellEditEnding(winrt::event_token const& token);
+    winrt::event_token ColumnReordered(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewColumnReorderedEventArgs> const& value);
+    void ColumnReordered(winrt::event_token const& token);
     winrt::event_token SelectionChanged(winrt::TypedEventHandler<winrt::TableView, winrt::SelectionChangedEventArgs> const& value);
     void SelectionChanged(winrt::event_token const& token);
     winrt::event_token Sorted(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewSortedEventArgs> const& value);
@@ -102,8 +100,7 @@ public:
     winrt::event_token Sorting(winrt::TypedEventHandler<winrt::TableView, winrt::TableViewSortingEventArgs> const& value);
     void Sorting(winrt::event_token const& token);
 
-    event_source<winrt::TypedEventHandler<winrt::TableView, winrt::TableViewBeginningEditEventArgs>> m_beginningEditEventSource;
-    event_source<winrt::TypedEventHandler<winrt::TableView, winrt::TableViewCellEditEndingEventArgs>> m_cellEditEndingEventSource;
+    event_source<winrt::TypedEventHandler<winrt::TableView, winrt::TableViewColumnReorderedEventArgs>> m_columnReorderedEventSource;
     event_source<winrt::TypedEventHandler<winrt::TableView, winrt::SelectionChangedEventArgs>> m_selectionChangedEventSource;
     event_source<winrt::TypedEventHandler<winrt::TableView, winrt::TableViewSortedEventArgs>> m_sortedEventSource;
     event_source<winrt::TypedEventHandler<winrt::TableView, winrt::TableViewSortingEventArgs>> m_sortingEventSource;
@@ -112,6 +109,10 @@ public:
     static void ClearProperties();
 
     static void OnAlternatingRowBackgroundPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnCanUserReorderColumnsPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
@@ -148,10 +149,6 @@ public:
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnHeadersVisibilityPropertyChanged(
-        winrt::DependencyObject const& sender,
-        winrt::DependencyPropertyChangedEventArgs const& args);
-
-    static void OnIsReadOnlyPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 

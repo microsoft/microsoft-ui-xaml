@@ -39,7 +39,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     class SpecialTreeViewNode : TreeViewNode { }
 
     [TestClass]
-    public class TreeViewTests : ApiTestBase
+    public partial class TreeViewTests : ApiTestBase
     {
         // Scenario: Detached TreeViewNodes (no TreeView): Children.Add/Insert/RemoveAt on a parent node.
         // Expected: HasChildren (+DP) false at first; Parent/Count/order/Depth update (child 0, removed -1);
@@ -689,6 +689,510 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0, selectionChangedEventArgs.AddedItems.Count);
                 Verify.AreEqual(1, selectionChangedEventArgs.RemovedItems.Count);
                 Verify.IsTrue(selectionChangedEventArgs.RemovedItems.Contains(1));
+            });
+        }
+
+        // Scenario: Single selection (Node mode including null-Content node and reentrant veto, Content mode
+        //   with nested items, VectorChanged/SelectedItemProperty reentrant redirects, cyclic callback cap,
+        //   ItemRemoved fallback, node removal, and child removal/replacement under a selected parent) plus
+        //   Multiple-mode reentrant drift and SelectAll/Clear parity; toggle TreeViewItem.IsSelected and clear ItemsSource.
+        // Expected: SelectionChanged observes updated SelectedNode/SelectedNodes and SelectedItem/SelectedItems;
+        //   reentrant redirects coalesce and cyclic callbacks reconcile without tearing SelectedNode/SelectedItem;
+        //   removing unselected children in Single mode preserves parent selection; Multiple-mode bulk and drifted
+        //   removals keep SelectedNodes and SelectedItems aligned.
+        // Failure means: TreeView::OnListControlSelectionChanged, ViewModel::SelectedNodeChildrenChanged, or
+        //   SelectedTreeNodeVector/SelectedItemsVector failed to keep selection state synchronized.
+        [TestMethod]
+        public void TreeViewSelectedNodeInSelectionChangedSingleMode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                TreeViewNode observedSelectedNode = null;
+                TreeViewNode[] observedSelectedNodes = Array.Empty<TreeViewNode>();
+                object observedSelectedItem = null;
+                object[] observedSelectedItems = Array.Empty<object>();
+                int selectionChangedCount = 0;
+                bool vetoSelection = false;
+
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var node1 = new TreeViewNode { Content = "Node1" };
+                var node2 = new TreeViewNode { Content = null };
+                treeView.RootNodes.Add(node1);
+                treeView.RootNodes.Add(node2);
+
+                treeView.SelectionChanged += (sender, args) =>
+                {
+                    selectionChangedCount++;
+                    observedSelectedNode = sender.SelectedNode;
+                    observedSelectedNodes = sender.SelectedNodes.ToArray();
+                    observedSelectedItem = sender.SelectedItem;
+                    observedSelectedItems = sender.SelectedItems.ToArray();
+
+                    if (vetoSelection && sender.SelectedNode != null)
+                    {
+                        sender.SelectedNode = null;
+                    }
+                };
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                var tvi1 = (TreeViewItem)treeView.ContainerFromNode(node1);
+                var tvi2 = (TreeViewItem)treeView.ContainerFromNode(node2);
+
+                // Select first item via SelectorItem.IsSelected toggle (Ctrl + Left Click path).
+                tvi1.IsSelected = true;
+                Verify.AreEqual(1, selectionChangedCount);
+                Verify.AreEqual(node1, observedSelectedNode);
+                Verify.AreEqual(1, observedSelectedNodes.Length);
+                Verify.AreEqual(node1, observedSelectedNodes[0]);
+                Verify.AreEqual(node1, observedSelectedItem);
+                Verify.AreEqual(1, observedSelectedItems.Length);
+                Verify.AreEqual(node1, observedSelectedItems[0]);
+
+                // Switch selection to second item (with null Content) via toggle.
+                tvi2.IsSelected = true;
+                Verify.AreEqual(2, selectionChangedCount);
+                Verify.AreEqual(node2, observedSelectedNode);
+                Verify.AreEqual(1, observedSelectedNodes.Length);
+                Verify.AreEqual(node2, observedSelectedNodes[0]);
+                Verify.AreEqual(node2, observedSelectedItem);
+                Verify.AreEqual(1, observedSelectedItems.Length);
+                Verify.AreEqual(node2, observedSelectedItems[0]);
+
+                // Deselect active item via Ctrl + Left Click toggle.
+                tvi2.IsSelected = false;
+                Verify.AreEqual(3, selectionChangedCount);
+                Verify.IsNull(observedSelectedNode);
+                Verify.AreEqual(0, observedSelectedNodes.Length);
+                Verify.IsNull(observedSelectedItem);
+                Verify.AreEqual(0, observedSelectedItems.Length);
+
+                // Reentrant handler clearing SelectedNode inside SelectionChanged must not be overwritten.
+                vetoSelection = true;
+                tvi1.IsSelected = true;
+                vetoSelection = false;
+                Verify.IsNull(treeView.SelectedNode);
+                Verify.IsNull(treeView.SelectedItem);
+                Verify.IsFalse(tvi1.IsSelected);
+
+                // Content mode (ItemsSource): toggle selection, switch items, deselect, and clear source.
+                var contentTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var contentItems = CreateTreeViewItemsSource();
+                contentTreeView.ItemsSource = contentItems;
+                contentTreeView.SelectionChanged += (sender, args) =>
+                {
+                    observedSelectedNode = sender.SelectedNode;
+                    observedSelectedNodes = sender.SelectedNodes.ToArray();
+                    observedSelectedItem = sender.SelectedItem;
+                    observedSelectedItems = sender.SelectedItems.ToArray();
+                };
+
+                Content = contentTreeView;
+                Content.UpdateLayout();
+
+                var rootNode1 = contentTreeView.RootNodes[1];
+                var expectedItem1 = contentItems[1];
+                var contentRootTvi1 = (TreeViewItem)contentTreeView.ContainerFromNode(rootNode1);
+                contentRootTvi1.IsSelected = true;
+                Verify.AreEqual(rootNode1, observedSelectedNode);
+                Verify.AreEqual(1, observedSelectedNodes.Length);
+                Verify.AreEqual(rootNode1, observedSelectedNodes[0]);
+                Verify.AreEqual(expectedItem1, observedSelectedItem);
+                Verify.AreEqual(1, observedSelectedItems.Length);
+                Verify.AreEqual(expectedItem1, observedSelectedItems[0]);
+
+                contentRootTvi1.IsSelected = false;
+                Verify.IsNull(observedSelectedNode);
+                Verify.AreEqual(0, observedSelectedNodes.Length);
+                Verify.IsNull(observedSelectedItem);
+                Verify.AreEqual(0, observedSelectedItems.Length);
+
+                var rootNode0 = contentTreeView.RootNodes[0];
+                var contentRootTvi0 = (TreeViewItem)contentTreeView.ContainerFromNode(rootNode0);
+                contentRootTvi0.IsSelected = true;
+                Verify.AreEqual(rootNode0, observedSelectedNode);
+                Verify.AreEqual(contentItems[0], observedSelectedItem);
+
+                contentTreeView.ItemsSource = null;
+                Verify.IsNull(observedSelectedNode);
+                Verify.AreEqual(0, observedSelectedNodes.Length);
+                Verify.IsNull(observedSelectedItem);
+                Verify.AreEqual(0, observedSelectedItems.Length);
+
+                // Reentrant SelectedItems.VectorChanged callback on first Ctrl + Left Click clearing or redirecting
+                // selection must not crash on an unpopulated token vector or have its choice overwritten by SelectedItem.
+                var reentrantTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var reentrantItems = CreateTreeViewItemsSource();
+                reentrantTreeView.ItemsSource = reentrantItems;
+                Content = reentrantTreeView;
+                Content.UpdateLayout();
+
+                var reentrantNode0 = reentrantTreeView.RootNodes[0];
+                var reentrantNode1 = reentrantTreeView.RootNodes[1];
+                var reentrantTvi0 = (TreeViewItem)reentrantTreeView.ContainerFromNode(reentrantNode0);
+                var reentrantTvi1 = (TreeViewItem)reentrantTreeView.ContainerFromNode(reentrantNode1);
+
+                var reentrantNotifications = new List<(object[] Added, object[] Removed, object SelectedItem, TreeViewNode SelectedNode)>();
+                reentrantTreeView.SelectionChanged += (s, e) =>
+                {
+                    reentrantNotifications.Add((e.AddedItems.ToArray(), e.RemovedItems.ToArray(), s.SelectedItem, s.SelectedNode));
+                };
+
+                int vectorCallbackMode = 1; // 1 = clear on first insert, 2 = redirect to node1 on node0 insert
+                var observableSelectedItems = (IObservableVector<object>)reentrantTreeView.SelectedItems;
+                observableSelectedItems.VectorChanged += (s, e) =>
+                {
+                    if (e.CollectionChange == CollectionChange.ItemInserted)
+                    {
+                        if (vectorCallbackMode == 1)
+                        {
+                            vectorCallbackMode = 0;
+                            reentrantTreeView.SelectedNode = null;
+                        }
+                        else if (vectorCallbackMode == 2 && ReferenceEquals(reentrantTreeView.SelectedNode, reentrantNode0))
+                        {
+                            vectorCallbackMode = 0;
+                            reentrantTreeView.SelectedNode = reentrantNode1;
+                        }
+                    }
+                };
+
+                reentrantTvi0.IsSelected = true;
+                Verify.IsNull(reentrantTreeView.SelectedNode);
+                Verify.AreEqual(0, reentrantTreeView.SelectedNodes.Count);
+                Verify.IsNull(reentrantTreeView.SelectedItem);
+                Verify.AreEqual(0, reentrantTreeView.SelectedItems.Count);
+                Verify.IsFalse(reentrantTvi0.IsSelected);
+                Verify.AreEqual(0, reentrantNotifications.Count);
+
+                vectorCallbackMode = 2;
+                reentrantTvi0.IsSelected = true;
+                Verify.AreEqual(reentrantNode1, reentrantTreeView.SelectedNode);
+                Verify.AreEqual(1, reentrantTreeView.SelectedNodes.Count);
+                Verify.AreEqual(reentrantItems[1], reentrantTreeView.SelectedItem);
+                Verify.AreEqual(1, reentrantTreeView.SelectedItems.Count);
+                Verify.IsFalse(reentrantTvi0.IsSelected);
+                Verify.IsTrue(reentrantTvi1.IsSelected);
+                Verify.AreEqual(1, reentrantNotifications.Count);
+                Verify.AreEqual(1, reentrantNotifications[0].Added.Length);
+                Verify.AreEqual(reentrantItems[1], reentrantNotifications[0].Added[0]);
+                Verify.AreEqual(0, reentrantNotifications[0].Removed.Length);
+                Verify.AreEqual(reentrantItems[1], reentrantNotifications[0].SelectedItem);
+                Verify.AreEqual(reentrantNode1, reentrantNotifications[0].SelectedNode);
+
+                // SelectedItem property-changed callback redirecting A -> B must coalesce into a single
+                // SelectionChanged notification for the settled selection rather than raising A last.
+                var redirectTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var redirectItems = CreateTreeViewItemsSource();
+                redirectItems.Add(new TreeViewItemSource { Content = "3" });
+                redirectTreeView.ItemsSource = redirectItems;
+                Content = redirectTreeView;
+                Content.UpdateLayout();
+
+                var redirectNode0 = redirectTreeView.RootNodes[0];
+                var redirectNode1 = redirectTreeView.RootNodes[1];
+                var redirectNode2 = redirectTreeView.RootNodes[2];
+                var redirectTvi0 = (TreeViewItem)redirectTreeView.ContainerFromNode(redirectNode0);
+                var redirectTvi1 = (TreeViewItem)redirectTreeView.ContainerFromNode(redirectNode1);
+                var redirectTvi2 = (TreeViewItem)redirectTreeView.ContainerFromNode(redirectNode2);
+
+                var redirectNotifications = new List<(object[] Added, object[] Removed, object SelectedItem, TreeViewNode SelectedNode)>();
+                redirectTreeView.SelectionChanged += (s, e) =>
+                {
+                    redirectNotifications.Add((e.AddedItems.ToArray(), e.RemovedItems.ToArray(), s.SelectedItem, s.SelectedNode));
+                };
+
+                object redirectTargetItem = redirectItems[1];
+                long selectedItemCallbackToken = redirectTreeView.RegisterPropertyChangedCallback(
+                    TreeView.SelectedItemProperty,
+                    (sender, dp) =>
+                    {
+                        var tv = (TreeView)sender;
+                        if (redirectTargetItem != null && ReferenceEquals(tv.SelectedItem, redirectItems[0]))
+                        {
+                            var target = redirectTargetItem;
+                            redirectTargetItem = null;
+                            tv.SelectedItem = target;
+                        }
+                    });
+
+                try
+                {
+                    // Initial empty -> item0 redirected to item1: single event with Added=[item1], Removed=[].
+                    redirectTvi0.IsSelected = true;
+                    Verify.AreEqual(1, redirectNotifications.Count);
+                    Verify.AreEqual(1, redirectNotifications[0].Added.Length);
+                    Verify.AreEqual(redirectItems[1], redirectNotifications[0].Added[0]);
+                    Verify.AreEqual(0, redirectNotifications[0].Removed.Length);
+                    Verify.AreEqual(redirectItems[1], redirectNotifications[0].SelectedItem);
+                    Verify.AreEqual(redirectNode1, redirectNotifications[0].SelectedNode);
+                    Verify.IsFalse(redirectTvi0.IsSelected);
+                    Verify.IsTrue(redirectTvi1.IsSelected);
+
+                    // Switching item1 -> item0 redirected to item2: single event with Added=[item2], Removed=[item1].
+                    redirectNotifications.Clear();
+                    redirectTargetItem = redirectItems[2];
+                    redirectTvi0.IsSelected = true;
+                    Verify.AreEqual(1, redirectNotifications.Count);
+                    Verify.AreEqual(1, redirectNotifications[0].Added.Length);
+                    Verify.AreEqual(redirectItems[2], redirectNotifications[0].Added[0]);
+                    Verify.AreEqual(1, redirectNotifications[0].Removed.Length);
+                    Verify.AreEqual(redirectItems[1], redirectNotifications[0].Removed[0]);
+                    Verify.AreEqual(redirectItems[2], redirectNotifications[0].SelectedItem);
+                    Verify.AreEqual(redirectNode2, redirectNotifications[0].SelectedNode);
+                    Verify.IsFalse(redirectTvi0.IsSelected);
+                    Verify.IsFalse(redirectTvi1.IsSelected);
+                    Verify.IsTrue(redirectTvi2.IsSelected);
+
+                    // Switching item2 -> item0 redirected back to item2: net selection unchanged, so no SelectionChanged.
+                    redirectNotifications.Clear();
+                    redirectTargetItem = redirectItems[2];
+                    redirectTvi0.IsSelected = true;
+                    Verify.AreEqual(0, redirectNotifications.Count);
+                    Verify.AreEqual(redirectItems[2], redirectTreeView.SelectedItem);
+                    Verify.AreEqual(redirectNode2, redirectTreeView.SelectedNode);
+                    Verify.IsFalse(redirectTvi0.IsSelected);
+                    Verify.IsTrue(redirectTvi2.IsSelected);
+                }
+                finally
+                {
+                    redirectTreeView.UnregisterPropertyChangedCallback(TreeView.SelectedItemProperty, selectedItemCallbackToken);
+                }
+
+                // In Single mode, removing or replacing unselected children of a selected parent inside a selection
+                // callback must not deselect the parent or select replacement children via multi-select aggregation.
+                var singleParentTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var parentNode = new TreeViewNode { Content = "Parent", IsExpanded = true };
+                var childNodeA = new TreeViewNode { Content = "ChildA" };
+                var childNodeB = new TreeViewNode { Content = "ChildB" };
+                parentNode.Children.Add(childNodeA);
+                parentNode.Children.Add(childNodeB);
+                singleParentTreeView.RootNodes.Add(parentNode);
+                Content = singleParentTreeView;
+                Content.UpdateLayout();
+
+                bool removeChildInSelectionCallback = true;
+                var observableSelectedNodes = (IObservableVector<TreeViewNode>)singleParentTreeView.SelectedNodes;
+                observableSelectedNodes.VectorChanged += (s, e) =>
+                {
+                    if (removeChildInSelectionCallback &&
+                        e.CollectionChange == CollectionChange.ItemInserted &&
+                        ReferenceEquals(singleParentTreeView.SelectedNode, parentNode))
+                    {
+                        removeChildInSelectionCallback = false;
+                        parentNode.Children.Remove(childNodeA);
+                    }
+                };
+
+                var parentTvi = (TreeViewItem)singleParentTreeView.ContainerFromNode(parentNode);
+                parentTvi.IsSelected = true;
+                Verify.AreEqual(1, parentNode.Children.Count);
+                Verify.AreEqual(parentNode, singleParentTreeView.SelectedNode);
+                Verify.AreEqual(1, singleParentTreeView.SelectedNodes.Count);
+                Verify.AreEqual(parentNode, singleParentTreeView.SelectedItem);
+                Verify.IsTrue(parentTvi.IsSelected);
+
+                var replacementChild = new TreeViewNode { Content = "ChildReplacement" };
+                parentNode.Children[0] = replacementChild;
+                Verify.AreEqual(parentNode, singleParentTreeView.SelectedNode);
+                Verify.AreEqual(1, singleParentTreeView.SelectedNodes.Count);
+                Verify.AreEqual(parentNode, singleParentTreeView.SelectedItem);
+                Verify.IsTrue(parentTvi.IsSelected);
+
+                // Removing the newly selected root node inside SelectedNodes.VectorChanged must clear selection
+                // rather than leaving SelectedNode/SelectedItem pointing at the detached node.
+                var detachOnSelectTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var detachNode0 = new TreeViewNode { Content = "Detach0" };
+                var detachNode1 = new TreeViewNode { Content = "Detach1" };
+                detachOnSelectTreeView.RootNodes.Add(detachNode0);
+                detachOnSelectTreeView.RootNodes.Add(detachNode1);
+                Content = detachOnSelectTreeView;
+                Content.UpdateLayout();
+
+                int detachSelectionChangedCount = 0;
+                detachOnSelectTreeView.SelectionChanged += (s, e) => detachSelectionChangedCount++;
+                ((IObservableVector<TreeViewNode>)detachOnSelectTreeView.SelectedNodes).VectorChanged += (s, e) =>
+                {
+                    if (e.CollectionChange == CollectionChange.ItemInserted &&
+                        ReferenceEquals(detachOnSelectTreeView.SelectedNode, detachNode0))
+                    {
+                        detachOnSelectTreeView.RootNodes.Remove(detachNode0);
+                    }
+                };
+
+                var detachTvi0 = (TreeViewItem)detachOnSelectTreeView.ContainerFromNode(detachNode0);
+                detachTvi0.IsSelected = true;
+                Verify.IsNull(detachOnSelectTreeView.SelectedNode);
+                Verify.AreEqual(0, detachOnSelectTreeView.SelectedNodes.Count);
+                Verify.IsNull(detachOnSelectTreeView.SelectedItem);
+                Verify.AreEqual(0, detachOnSelectTreeView.SelectedItems.Count);
+                Verify.AreEqual(0, detachSelectionChangedCount);
+
+                // Redirecting via SelectedItem inside SelectedNodes.VectorChanged must keep SelectedNodes and
+                // SelectedItems synchronized and emit one coalesced notification.
+                var crossVectorTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var crossItems = CreateTreeViewItemsSource();
+                crossVectorTreeView.ItemsSource = crossItems;
+                Content = crossVectorTreeView;
+                Content.UpdateLayout();
+
+                int crossEventCount = 0;
+                object crossAddedItem = null;
+                crossVectorTreeView.SelectionChanged += (s, e) =>
+                {
+                    crossEventCount++;
+                    crossAddedItem = e.AddedItems.Count > 0 ? e.AddedItems[0] : null;
+                };
+
+                bool redirectCross = true;
+                ((IObservableVector<TreeViewNode>)crossVectorTreeView.SelectedNodes).VectorChanged += (s, e) =>
+                {
+                    if (redirectCross &&
+                        e.CollectionChange == CollectionChange.ItemInserted &&
+                        ReferenceEquals(crossVectorTreeView.SelectedNode, crossVectorTreeView.RootNodes[0]))
+                    {
+                        redirectCross = false;
+                        crossVectorTreeView.SelectedItem = crossItems[1];
+                    }
+                };
+
+                var crossTvi0 = (TreeViewItem)crossVectorTreeView.ContainerFromNode(crossVectorTreeView.RootNodes[0]);
+                var crossTvi1 = (TreeViewItem)crossVectorTreeView.ContainerFromNode(crossVectorTreeView.RootNodes[1]);
+                crossTvi0.IsSelected = true;
+                Verify.AreEqual(1, crossEventCount);
+                Verify.AreEqual(crossItems[1], crossAddedItem);
+                Verify.AreEqual(crossVectorTreeView.RootNodes[1], crossVectorTreeView.SelectedNode);
+                Verify.AreEqual(crossItems[1], crossVectorTreeView.SelectedItem);
+                Verify.IsFalse(crossTvi0.IsSelected);
+                Verify.IsTrue(crossTvi1.IsSelected);
+
+                // Cyclic SelectedItemProperty callback bouncing SelectedNode between A and B must terminate cleanly
+                // and still leave SelectedNode and SelectedItem synchronized when SelectionChanged fires.
+                var cyclicTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var cyclicItems = CreateTreeViewItemsSource();
+                cyclicTreeView.ItemsSource = cyclicItems;
+                Content = cyclicTreeView;
+                Content.UpdateLayout();
+
+                TreeViewNode cyclicObservedNode = null;
+                object cyclicObservedItem = null;
+                int cyclicEventCount = 0;
+                cyclicTreeView.SelectionChanged += (s, e) =>
+                {
+                    cyclicEventCount++;
+                    cyclicObservedNode = s.SelectedNode;
+                    cyclicObservedItem = s.SelectedItem;
+                };
+
+                long cyclicCallbackToken = cyclicTreeView.RegisterPropertyChangedCallback(
+                    TreeView.SelectedItemProperty,
+                    (sender, dp) =>
+                    {
+                        var tv = (TreeView)sender;
+                        if (ReferenceEquals(tv.SelectedItem, cyclicItems[0]))
+                        {
+                            tv.SelectedNode = tv.RootNodes[1];
+                        }
+                        else if (ReferenceEquals(tv.SelectedItem, cyclicItems[1]))
+                        {
+                            tv.SelectedNode = tv.RootNodes[0];
+                        }
+                    });
+
+                try
+                {
+                    var cyclicTvi0 = (TreeViewItem)cyclicTreeView.ContainerFromNode(cyclicTreeView.RootNodes[0]);
+                    cyclicTvi0.IsSelected = true;
+                    Verify.AreEqual(1, cyclicEventCount);
+                    Verify.IsNotNull(cyclicObservedNode);
+                    Verify.AreEqual(cyclicObservedNode.Content, cyclicObservedItem);
+                    Verify.AreEqual(cyclicObservedNode, cyclicTreeView.SelectedNode);
+                    Verify.AreEqual(cyclicObservedItem, cyclicTreeView.SelectedItem);
+                }
+                finally
+                {
+                    cyclicTreeView.UnregisterPropertyChangedCallback(TreeView.SelectedItemProperty, cyclicCallbackToken);
+                }
+
+                // Re-entrant ItemRemoved callback selecting a fallback node must remove the original item by identity
+                // rather than removing the fallback item via a stale positional index.
+                var fallbackTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var fallbackNode0 = new TreeViewNode { Content = "Fallback0" };
+                var fallbackNode1 = new TreeViewNode { Content = "Fallback1" };
+                fallbackTreeView.RootNodes.Add(fallbackNode0);
+                fallbackTreeView.RootNodes.Add(fallbackNode1);
+                Content = fallbackTreeView;
+                Content.UpdateLayout();
+
+                var fallbackTvi0 = (TreeViewItem)fallbackTreeView.ContainerFromNode(fallbackNode0);
+                fallbackTvi0.IsSelected = true;
+                bool selectFallbackOnRemove = true;
+                ((IObservableVector<TreeViewNode>)fallbackTreeView.SelectedNodes).VectorChanged += (s, e) =>
+                {
+                    if (selectFallbackOnRemove && e.CollectionChange == CollectionChange.ItemRemoved)
+                    {
+                        selectFallbackOnRemove = false;
+                        fallbackTreeView.SelectedNode = fallbackNode1;
+                    }
+                };
+                fallbackTvi0.IsSelected = false;
+                Verify.AreEqual(fallbackNode1, fallbackTreeView.SelectedNode);
+                Verify.AreEqual(1, fallbackTreeView.SelectedNodes.Count);
+                Verify.AreEqual(fallbackNode1, fallbackTreeView.SelectedItem);
+                Verify.AreEqual(1, fallbackTreeView.SelectedItems.Count);
+                Verify.AreEqual(fallbackNode1, fallbackTreeView.SelectedItems[0]);
+
+                // Multiple mode: SelectAll + single-item uncheck + Clear in Content mode (where m_originNode has null Content)
+                // and re-entrant ItemRemoved append followed by non-reentrant removal in Node mode must keep
+                // SelectedNodes and SelectedItems aligned without index-drift corruption.
+                var multiContentTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var multiContentItems = CreateTreeViewItemsSource();
+                multiContentTreeView.ItemsSource = multiContentItems;
+                Content = multiContentTreeView;
+                Content.UpdateLayout();
+
+                multiContentTreeView.SelectAll();
+                Verify.IsTrue(multiContentTreeView.SelectedItems.Contains(multiContentItems[0]));
+                Verify.IsTrue(multiContentTreeView.SelectedItems.Contains(multiContentItems[1]));
+                multiContentTreeView.SelectedItems.Remove(multiContentItems[0]);
+                Verify.IsFalse(multiContentTreeView.SelectedItems.Contains(multiContentItems[0]));
+                Verify.IsTrue(multiContentTreeView.SelectedItems.Contains(multiContentItems[1]));
+                multiContentTreeView.SelectedNodes.Clear();
+                Verify.AreEqual(0, multiContentTreeView.SelectedNodes.Count);
+                Verify.AreEqual(0, multiContentTreeView.SelectedItems.Count);
+
+                var multiDriftTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var driftN0 = new TreeViewNode { Content = "Drift0" };
+                var driftN1 = new TreeViewNode { Content = "Drift1" };
+                var driftN2 = new TreeViewNode { Content = "Drift2" };
+                multiDriftTreeView.RootNodes.Add(driftN0);
+                multiDriftTreeView.RootNodes.Add(driftN1);
+                multiDriftTreeView.RootNodes.Add(driftN2);
+                Content = multiDriftTreeView;
+                Content.UpdateLayout();
+
+                multiDriftTreeView.SelectedNodes.Add(driftN0);
+                multiDriftTreeView.SelectedNodes.Add(driftN1);
+                bool appendDriftN2 = true;
+                ((IObservableVector<TreeViewNode>)multiDriftTreeView.SelectedNodes).VectorChanged += (s, e) =>
+                {
+                    if (appendDriftN2 && e.CollectionChange == CollectionChange.ItemRemoved)
+                    {
+                        appendDriftN2 = false;
+                        multiDriftTreeView.SelectedNodes.Add(driftN2);
+                    }
+                };
+                multiDriftTreeView.SelectedNodes.Remove(driftN0);
+                // Now remove driftN1 non-reentrantly even if SelectedNodes and SelectedItems order drifted.
+                multiDriftTreeView.SelectedNodes.Remove(driftN1);
+                Verify.AreEqual(1, multiDriftTreeView.SelectedNodes.Count);
+                Verify.AreEqual(driftN2, multiDriftTreeView.SelectedNodes[0]);
+                Verify.AreEqual(1, multiDriftTreeView.SelectedItems.Count);
+                Verify.AreEqual(driftN2, multiDriftTreeView.SelectedItems[0]);
+                multiDriftTreeView.SelectedNodes.Clear();
+                Verify.AreEqual(0, multiDriftTreeView.SelectedNodes.Count);
+                Verify.AreEqual(0, multiDriftTreeView.SelectedItems.Count);
             });
         }
 
@@ -1605,6 +2109,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode (item template TreeViewItem with ItemsSource and Content bindings): Big(Big.0..Big.29)
+        //   collapsed, then Small(Small.0..Small.2) expanded. SelectedItem = a visible item (Small.1), an item inside
+        //   the collapsed Big (Big.20), a root item (Big), then null.
+        // Expected: each time SelectedNode is the node of that item and SelectedItems holds only it; null clears.
+        // Failure means: ViewModel::GetAssociatedNode (the item to node lookup of content mode, now visible rows first
+        //   and then the whole tree) returns a wrong node or none, for visible or for hidden items.
+        [TestMethod]
+        public void TreeViewSelectedItemFindsVisibleAndHiddenItemsInContentMode()
+        {
+            TreeView treeView = null;
+            TreeViewItemSource big = null, small = null;
+            RunOnUIThread.Execute(() =>
+            {
+                big = new TreeViewItemSource() { Content = "Big" };
+                for (int i = 0; i < 30; i++)
+                {
+                    big.Children.Add(new TreeViewItemSource() { Content = "Big." + i });
+                }
+                small = new TreeViewItemSource() { Content = "Small" };
+                for (int i = 0; i < 3; i++)
+                {
+                    small.Children.Add(new TreeViewItemSource() { Content = "Small." + i });
+                }
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = new ObservableCollection<TreeViewItemSource>() { big, small };
+                Content = treeView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.Expand(treeView.RootNodes[1]);
+                Content.UpdateLayout();
+                var listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.AreEqual(5, listControl.Items.Count, "Rows: Big, Small and Small's 3 children");
+                Verify.AreEqual(30, treeView.RootNodes[0].Children.Count, "Big's nodes exist while it is collapsed");
+
+                treeView.SelectedItem = small.Children[1];
+                Verify.AreEqual(treeView.RootNodes[1].Children[1], treeView.SelectedNode, "Visible item");
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(small.Children[1], treeView.SelectedItems[0]);
+
+                treeView.SelectedItem = big.Children[20];
+                Verify.AreEqual(treeView.RootNodes[0].Children[20], treeView.SelectedNode, "Item inside a collapsed node");
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+
+                treeView.SelectedItem = big;
+                Verify.AreEqual(treeView.RootNodes[0], treeView.SelectedNode, "Root item");
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+
+                treeView.SelectedItem = null;
+                Verify.IsNull(treeView.SelectedNode);
+                Verify.AreEqual(0, treeView.SelectedItems.Count);
+            });
+        }
+
+        // Scenario: Content mode: Hidden(shared) collapsed, then Shown(shared) expanded, where both children are the same
+        //   item object. SelectedItem = shared.
+        // Expected: SelectedNode is the visible node under Shown, not the hidden node under Hidden that comes first in
+        //   tree order.
+        // Failure means: the item to node lookup of content mode (ViewModel::GetAssociatedNode) searched the whole tree
+        //   first instead of the visible rows. That search walks every collapsed node before a visible item, which makes
+        //   selecting by item slow in large trees, and selects a row the user cannot see.
+        [TestMethod]
+        public void TreeViewSelectedItemPrefersTheVisibleNodeOfAnItemInContentMode()
+        {
+            TreeView treeView = null;
+            TreeViewItemSource shared = null;
+            RunOnUIThread.Execute(() =>
+            {
+                shared = new TreeViewItemSource() { Content = "Shared" };
+                var hidden = new TreeViewItemSource() { Content = "Hidden" };
+                hidden.Children.Add(shared);
+                var shown = new TreeViewItemSource() { Content = "Shown" };
+                shown.Children.Add(shared);
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = new ObservableCollection<TreeViewItemSource>() { hidden, shown };
+                Content = treeView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.Expand(treeView.RootNodes[1]);
+                Content.UpdateLayout();
+                Verify.IsFalse(treeView.RootNodes[0].IsExpanded, "Hidden stays collapsed");
+                Verify.AreEqual(1, treeView.RootNodes[0].Children.Count, "Hidden's node for the shared item exists");
+
+                treeView.SelectedItem = shared;
+                Verify.AreEqual(treeView.RootNodes[1].Children[0], treeView.SelectedNode, "The visible node is selected");
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(shared, treeView.SelectedItems[0]);
+            });
+        }
+
         // Scenario: ICustomPropertyProvider (and IStringable) on nodes with string, null, int, nested-node, Uri
         //   and SolidColorBrush Content.
         // Expected: Content string/"42"/inner node's string/Uri text; null and brush fall back to the full type
@@ -2163,6 +2782,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("TreeViewMultiSelectEnabledSelected", GetMultiSelectState(containerB));
                 Verify.AreEqual(Visibility.Visible, GetMultiSelectCheckBox(containerA).Visibility);
                 Verify.AreEqual(Visibility.Visible, GetMultiSelectCheckBox(containerB).Visibility);
+            });
+        }
+
+        // Scenario: Node mode P(c0,c1,c2) expanded and Q, Multiple selection. SelectedNodes.Add(P) from code; then the
+        //   user unchecks c1's check box (IsChecked set from outside, as a click does); then SelectedNodes.Clear().
+        // Expected: after Add: P,c0,c1,c2 selected, their check boxes checked and rows EnabledSelected, Q not;
+        //   after unchecking c1: c0,c2 selected, c1 EnabledUnselected, P partly selected (check box null);
+        //   after Clear: nothing selected, every check box unchecked and every row EnabledUnselected.
+        // Failure means: TreeViewItem::UpdateSelectionVisual/OnCheckToggle changed what is selected or shown. TreeView
+        //   setting a row's check box must not select the row again; a click on the check box must still select.
+        [TestMethod]
+        public void TreeViewMultiSelectCheckBoxesFollowSelectionFromCodeAndClicks()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var p = MakeNode("P", true, MakeNode("c0"), MakeNode("c1"), MakeNode("c2"));
+                var q = MakeNode("Q");
+                var treeView = ShowTreeView(p, q);
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                Content.UpdateLayout();
+
+                treeView.SelectedNodes.Add(p);
+                VerifySelectedNodeSet(treeView, p, p.Children[0], p.Children[1], p.Children[2]);
+                foreach (var node in new[] { p, p.Children[0], p.Children[1], p.Children[2] })
+                {
+                    var container = treeView.ContainerFromNode(node) as TreeViewItem;
+                    Verify.AreEqual((bool?)true, GetMultiSelectCheckBox(container).IsChecked, node.Content + " check box");
+                    Verify.AreEqual("TreeViewMultiSelectEnabledSelected", GetMultiSelectState(container), node.Content + " state");
+                }
+                var containerQ = treeView.ContainerFromNode(q) as TreeViewItem;
+                Verify.AreEqual((bool?)false, GetMultiSelectCheckBox(containerQ).IsChecked, "Q check box");
+                Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(containerQ), "Q state");
+
+                var containerC1 = treeView.ContainerFromNode(p.Children[1]) as TreeViewItem;
+                GetMultiSelectCheckBox(containerC1).IsChecked = false;
+                VerifySelectedNodeSet(treeView, p.Children[0], p.Children[2]);
+                Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(containerC1), "c1 state after the click");
+                Verify.IsNull(GetMultiSelectCheckBox(treeView.ContainerFromNode(p) as TreeViewItem).IsChecked, "P is partly selected");
+
+                treeView.SelectedNodes.Clear();
+                VerifySelectedNodeSet(treeView);
+                foreach (var node in new[] { p, p.Children[0], p.Children[1], p.Children[2], q })
+                {
+                    var container = treeView.ContainerFromNode(node) as TreeViewItem;
+                    Verify.AreEqual((bool?)false, GetMultiSelectCheckBox(container).IsChecked, node.Content + " check box after Clear");
+                    Verify.AreEqual("TreeViewMultiSelectEnabledUnselected", GetMultiSelectState(container), node.Content + " state after Clear");
+                }
             });
         }
 
@@ -2778,6 +3444,139 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode whose child collections the TreeView cannot write node moves back to
+        //   (IObservableVector<object> without IBindableVector, as in C++/WinRT apps). As drops do, move a0 from A to the
+        //   expanded B, and a1 from A to C, which has no child collection, and expand C; the empty A collapses. Then scroll
+        //   A, B and C out of view and back, so that containers that showed other rows are prepared for them during
+        //   layout. Then set a new collection on B's container.
+        // Expected: Scrolling adds no rows and changes no children: A stays empty, a0 stays under B and a1 under C, and
+        //   the rows match the nodes. The new collection replaces B's children.
+        // Failure means: Preparing a container made TreeViewNode::ItemsSource rebuild the node's children from the
+        //   collection (or null) that the node already had. That undoes the moves (duplicate or missing rows) and changes
+        //   the list's items during layout, which can crash the list.
+        [TestMethod]
+        public void TreeViewContentModeKeepsMovedNodesWhenContainersAreRecycled()
+        {
+            string fillerRows = String.Join(",", Enumerable.Range(0, 100).Select(i => "F" + i));
+            string expectedRows = "P,A,B,a0,b0,C,a1," + fillerRows;
+            TreeView treeView = null;
+            ScrollViewer scrollViewer = null;
+            TreeViewNode nodeA = null, nodeB = null, nodeC = null, nodeA0 = null, nodeA1 = null;
+            DependencyObject[] originalContainers = null;
+            FlatListRecorder recorder = null;
+
+            void ScrollTo(bool end)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollViewer.ChangeView(null, end ? scrollViewer.ScrollableHeight : 0, null, true);
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var a = new VectorOnlyItem("A", new VectorOnlyItem("a0"), new VectorOnlyItem("a1"));
+                    var b = new VectorOnlyItem("B", new VectorOnlyItem("b0"));
+                    var c = new VectorOnlyItem("C") { Children = null };
+                    // P comes first because the list can keep the first row's container. 100 rows after A, B and C in a
+                    // 200 px high TreeView, so that scrolling to the end reuses their containers.
+                    var items = new[] { new VectorOnlyItem("P"), a, b, c }.Concat(Enumerable.Range(0, 100).Select(i => new VectorOnlyItem("F" + i)));
+                    treeView = (TreeView)XamlReader.Load(@"
+                        <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='200'>
+                            <TreeView.ItemTemplate>
+                                <DataTemplate>
+                                    <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                                </DataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>");
+                    treeView.ItemsSource = new VectorOnlyCollection(items);
+                    // Focus stays out of the TreeView, because the list keeps the focused item's container.
+                    var focusTarget = new Button() { Content = "Focus" };
+                    Content = new StackPanel() { Children = { focusTarget, treeView } };
+                    Content.UpdateLayout();
+                    Verify.IsTrue(focusTarget.Focus(FocusState.Programmatic), "The button outside the TreeView takes focus");
+                    scrollViewer = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl").FindVisualChildByType<ScrollViewer>();
+                    nodeA = treeView.RootNodes[1];
+                    nodeB = treeView.RootNodes[2];
+                    nodeC = treeView.RootNodes[3];
+                    nodeA0 = nodeA.Children[0];
+                    nodeA1 = nodeA.Children[1];
+                    recorder = new FlatListRecorder(treeView);
+
+                    recorder.VerifyEdit("Expand A and B", () => { treeView.Expand(nodeA); treeView.Expand(nodeB); }, "+2,+3,+5", "P,A,a0,a1,B,b0,C," + fillerRows);
+                    recorder.VerifyEdit("Move a0 from A to B", () =>
+                    {
+                        nodeA.Children.RemoveAt(0);
+                        nodeB.Children.Insert(0, nodeA0);
+                    }, "-2,+4", "P,A,a1,B,a0,b0,C," + fillerRows);
+                    recorder.VerifyEdit("Move a1 from A to C, and expand C", () =>
+                    {
+                        nodeA.Children.RemoveAt(0);
+                        nodeC.Children.Insert(0, nodeA1);
+                        treeView.Expand(nodeC);
+                    }, "-2,+6", expectedRows);
+                    Verify.IsFalse(nodeA.IsExpanded, "Removing its last child collapses A");
+                    Verify.AreEqual("a0,a1", DescribeItems(a.Children), "Precondition: the moves are not written back to A's children");
+                    Verify.AreEqual("b0", DescribeItems(b.Children), "Precondition: the move is not written back to B's children");
+                    originalContainers = new[] { nodeA, nodeB, nodeC }.Select(node => treeView.ContainerFromNode(node)).ToArray();
+                });
+                IdleSynchronizer.Wait();
+
+                ScrollTo(end: true);
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var node in new[] { nodeA, nodeB, nodeC })
+                    {
+                        Verify.IsNull(treeView.ContainerFromNode(node), DescribeItem(node) + " has no container");
+                    }
+                    Verify.IsTrue(originalContainers.Any(container => DescribeItem(treeView.NodeFromContainer(container)).StartsWith("F")),
+                        "A container that showed A, B or C now shows another row");
+                });
+
+                ScrollTo(end: false);
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var node in new[] { nodeA, nodeB, nodeC })
+                    {
+                        Verify.IsNotNull(treeView.ContainerFromNode(node), DescribeItem(node) + " is shown again");
+                    }
+                    Verify.IsFalse(recorder.Events.Any(e => e.StartsWith("+") || e == "reset"),
+                        "Scrolling adds no rows, row events: " + String.Join(",", recorder.Events));
+                    recorder.VerifyRowsMatchTree("Scroll A, B and C out of view and back");
+                    Verify.AreEqual(0, nodeA.Children.Count, "A has no children");
+                    Verify.AreEqual("a0,b0", DescribeItems(nodeB.Children), "B's children");
+                    Verify.AreSame(nodeA0, nodeB.Children[0], "a0 is the moved node");
+                    Verify.AreEqual("a1", DescribeItems(nodeC.Children), "C's children");
+                    Verify.AreSame(nodeA1, nodeC.Children[0], "a1 is the moved node");
+
+                    // Containers created during the scroll can collapse B and C, so expand them again before checking the rows.
+                    recorder.Dispose();
+                    recorder = null;
+                    treeView.Expand(nodeB);
+                    treeView.Expand(nodeC);
+                    Content.UpdateLayout();
+                    recorder = new FlatListRecorder(treeView);
+                    Verify.AreEqual(expectedRows, recorder.Rows, "Rows with B and C expanded");
+
+                    ((TreeViewItem)treeView.ContainerFromNode(nodeB)).ItemsSource = new VectorOnlyCollection(new[] { new VectorOnlyItem("b1") });
+                    Content.UpdateLayout();
+                    recorder.VerifyRowsMatchTree("Set a new collection on B's container");
+                    Verify.AreEqual("b1", DescribeItems(nodeB.Children), "B's children are the new collection's items");
+                    Verify.IsNull(nodeA0.Parent, "a0 is no longer under B");
+                    Verify.AreEqual("P,A,B,b1,C,a1," + fillerRows, recorder.Rows, "Rows after the new collection");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => recorder?.Dispose());
+                IdleSynchronizer.Wait();
+            }
+        }
+
         // Collapsing R while A1 has focus moves focus through B to Q, the first row after the collapsed rows.
         [TestMethod]
         public void TreeViewCollapseMovesFocusToTheRowAfterTheCollapsedRows()
@@ -3063,6 +3862,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return String.Join(",", items.Select(DescribeItem));
         }
 
+        // A content mode data item whose children are in a VectorOnlyCollection.
+        public sealed class VectorOnlyItem
+        {
+            public VectorOnlyItem(string content, params VectorOnlyItem[] children)
+            {
+                Content = content;
+                Children = new VectorOnlyCollection(children);
+            }
+
+            public string Content { get; }
+            public VectorOnlyCollection Children { get; set; }
+
+            public override string ToString() => Content;
+        }
+
+        // An IObservableVector<object> that is not a System.Collections.IList, so it is not an IBindableVector, like the
+        // collections of C++/WinRT apps. The TreeView writes node edits back only to an IBindableVector. It never changes.
+        public sealed partial class VectorOnlyCollection : IObservableVector<object>
+        {
+            private readonly List<object> m_items;
+
+            public VectorOnlyCollection(IEnumerable<object> items)
+            {
+                m_items = new List<object>(items);
+            }
+
+            // Never raised, because the collection never changes.
+            public event VectorChangedEventHandler<object> VectorChanged { add { } remove { } }
+
+            public object this[int index] { get => m_items[index]; set => throw new NotSupportedException(); }
+            public int Count => m_items.Count;
+            public bool IsReadOnly => true;
+            public void Add(object item) => throw new NotSupportedException();
+            public void Clear() => throw new NotSupportedException();
+            public bool Contains(object item) => m_items.Contains(item);
+            public void CopyTo(object[] array, int arrayIndex) => m_items.CopyTo(array, arrayIndex);
+            public IEnumerator<object> GetEnumerator() => m_items.GetEnumerator();
+            global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => m_items.GetEnumerator();
+            public int IndexOf(object item) => m_items.IndexOf(item);
+            public void Insert(int index, object item) => throw new NotSupportedException();
+            public bool Remove(object item) => throw new NotSupportedException();
+            public void RemoveAt(int index) => throw new NotSupportedException();
+        }
+
         // Records the flat list's row events as "+i", "-i", "=i" or "reset", and replays each one on a copy. The list
         // control applies each event when it is raised, so the copy must match the rows after every event.
         private sealed class FlatListRecorder : IDisposable
@@ -3083,6 +3926,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             public string Rows => DescribeItems(ReadList());
+
+            // The row events since the last VerifyEdit.
+            public IReadOnlyList<string> Events => m_events;
 
             public void Dispose()
             {

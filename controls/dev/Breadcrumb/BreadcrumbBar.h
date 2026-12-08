@@ -37,7 +37,6 @@ private:
     void OnElementIndexChangedEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementIndexChangedEventArgs&);
     void OnElementClearingEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementClearingEventArgs&);
     void OnBreadcrumbBarItemsSourceCollectionChanged(const winrt::IInspectable&, const winrt::IInspectable&);
-    void OnFlowDirectionChanged(winrt::DependencyObject const&, winrt::DependencyProperty const&);
 
     // Keyboard navigation
     void OnGettingFocus(const winrt::IInspectable&, const winrt::GettingFocusEventArgs& args);
@@ -53,7 +52,6 @@ private:
     void UpdateItemsRepeaterItemsSource();
     void UpdateItemTemplate();
     void UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate();
-    void UpdateBreadcrumbBarItemsFlowDirection();
 
     void ResetLastBreadcrumbBarItem();
     void ForceUpdateLastElement();
