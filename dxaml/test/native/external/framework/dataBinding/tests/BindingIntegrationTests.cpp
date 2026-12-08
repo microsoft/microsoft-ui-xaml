@@ -4207,6 +4207,243 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::CollectionViewSourceCopyPassLimit()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            using namespace ::Windows::Foundation::Collections;
+
+            auto cvs = ref new CollectionViewSource();
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+
+            // Each copy clears the view's SortDescriptions first; the handler then changes the CollectionViewSource's sort
+            // again, before the copy reads it.
+            int copies = 0;
+            auto token = shaping->SortDescriptions->VectorChanged += ref new VectorChangedEventHandler<SortDescription^>(
+                [cvs, &copies](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^ e)
+                {
+                    if (e->CollectionChange == CollectionChange::Reset)
+                    {
+                        ++copies;
+                        cvs->SortDescriptions->Clear();
+                        cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty",
+                            (copies % 2 != 0) ? CollectionViewSortDirection::Descending : CollectionViewSortDirection::Ascending));
+                    }
+                });
+
+            LOG_OUTPUT(L"A handler that changes the rules on every copy stops the copying after 8 passes, with an error.");
+            HRESULT hr = S_OK;
+            try
+            {
+                cvs->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            shaping->SortDescriptions->VectorChanged -= token;
+            VERIFY_ARE_EQUAL(E_ILLEGAL_METHOD_CALL, hr);
+            VERIFY_ARE_EQUAL(8, copies);
+
+            LOG_OUTPUT(L"The view holds the last copy, and its rows follow it.");
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
+            const auto direction = shaping->SortDescriptions->GetAt(0)->Direction;
+            const wchar_t* expected = (direction == CollectionViewSortDirection::Ascending) ? L"abcd" : L"dcba";
+            VERIFY_ARE_STRINGS_EQUAL(expected, ShapingNamesOf(view)->Data());
+
+            LOG_OUTPUT(L"With the handler gone, the next change copies without an error.");
+            cvs->Culture = L"en-US";
+            VERIFY_ARE_STRINGS_EQUAL(L"en-US", shaping->Culture->Data());
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
+            VERIFY_ARE_STRINGS_EQUAL(expected, ShapingNamesOf(view)->Data());
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceCopyFailsPartway()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            using namespace ::Windows::Foundation::Collections;
+
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+            VERIFY_ARE_STRINGS_EQUAL(L"bdac", ShapingNamesOf(view)->Data());
+
+            // During the sort copy, the handler changes the groups (recorded for after the copy), then fails the copy.
+            auto byValueGroup = ref new PropertyGroupDescription(L"Int32Property");
+            bool isArmed = true;
+            auto token = shaping->SortDescriptions->VectorChanged += ref new VectorChangedEventHandler<SortDescription^>(
+                [cvs, byValueGroup, &isArmed](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^)
+                {
+                    if (isArmed)
+                    {
+                        isArmed = false;
+                        cvs->GroupDescriptions->Append(byValueGroup);
+                        throw ref new Platform::InvalidArgumentException();
+                    }
+                });
+
+            LOG_OUTPUT(L"The failure propagates to the change that started the copy.");
+            HRESULT hr = S_OK;
+            try
+            {
+                cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            shaping->SortDescriptions->VectorChanged -= token;
+            VERIFY_IS_FALSE(isArmed);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
+
+            LOG_OUTPUT(L"The CollectionViewSource keeps its rules, and the groups were not copied.");
+            VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_ARE_EQUAL(1u, cvs->GroupDescriptions->Size);
+            VERIFY_ARE_EQUAL(0u, shaping->GroupDescriptions->Size);
+            VERIFY_IS_NULL(view->CollectionGroups);
+
+            LOG_OUTPUT(L"The next change copies the sort and the groups that are still pending.");
+            cvs->Culture = L"en-US";
+            VERIFY_ARE_STRINGS_EQUAL(L"en-US", shaping->Culture->Data());
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
+            VERIFY_ARE_EQUAL(1u, shaping->GroupDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->GroupDescriptions->GetAt(0) == byValueGroup);
+            VERIFY_IS_NOT_NULL(view->CollectionGroups);
+            VERIFY_ARE_EQUAL(3u, view->CollectionGroups->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceRefreshCopiesPendingRules()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            using namespace ::Windows::Foundation::Collections;
+
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto view = cvs->View;
+            auto shaping = safe_cast<ICollectionViewShaping^>(view);
+
+            // During the sort copy, the handler changes the groups (recorded for after the copy), then fails the copy.
+            auto byValueGroup = ref new PropertyGroupDescription(L"Int32Property");
+            bool isArmed = true;
+            auto token = shaping->SortDescriptions->VectorChanged += ref new VectorChangedEventHandler<SortDescription^>(
+                [cvs, byValueGroup, &isArmed](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^)
+                {
+                    if (isArmed)
+                    {
+                        isArmed = false;
+                        cvs->GroupDescriptions->Append(byValueGroup);
+                        throw ref new Platform::InvalidArgumentException();
+                    }
+                });
+
+            HRESULT hr = S_OK;
+            try
+            {
+                cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            shaping->SortDescriptions->VectorChanged -= token;
+            VERIFY_IS_FALSE(isArmed);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
+            VERIFY_ARE_EQUAL(0u, shaping->GroupDescriptions->Size);
+            VERIFY_IS_NULL(view->CollectionGroups);
+
+            LOG_OUTPUT(L"Refresh on the CollectionViewSource copies the sort and the groups that are still pending.");
+            cvs->Refresh();
+            VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
+            VERIFY_ARE_EQUAL(1u, shaping->GroupDescriptions->Size);
+            VERIFY_IS_TRUE(shaping->GroupDescriptions->GetAt(0) == byValueGroup);
+            VERIFY_IS_NOT_NULL(view->CollectionGroups);
+            VERIFY_ARE_EQUAL(3u, view->CollectionGroups->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceSharedRulesDoNotLeakViews()
+    {
+        TestCleanupWrapper cleanup;
+        PropertyGroupDescription^ shared = nullptr;
+        CollectionViewSource^ kept = nullptr;
+        Platform::WeakReference replacedViewRef;
+        Platform::WeakReference releasedCvsRef;
+        Platform::WeakReference releasedViewRef;
+        Platform::WeakReference releasedCaptureRef;
+
+        RunOnUIThread([&]()
+        {
+            auto byValue = [](Object^ x, Object^ y)
+            {
+                return safe_cast<InpcDataSource^>(x)->Int32Property - safe_cast<InpcDataSource^>(y)->Int32Property;
+            };
+            shared = ref new PropertyGroupDescription(L"Int32Property");
+
+            kept = ref new CollectionViewSource();
+            kept->CustomSort = ref new CollectionViewComparer(byValue);
+            kept->GroupDescriptions->Append(shared);
+            kept->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto replacedView = kept->View;
+            VERIFY_ARE_EQUAL(3u, replacedView->CollectionGroups->Size);
+            replacedViewRef = replacedView;
+
+            auto released = ref new CollectionViewSource();
+            // An object the comparer captures, destroyed with it.
+            auto captured = MakeShapingItem(L"captured", 0);
+            released->CustomSort = ref new CollectionViewComparer([captured, byValue](Object^ x, Object^ y)
+            {
+                (void)captured;
+                return byValue(x, y);
+            });
+            released->GroupDescriptions->Append(shared);
+            released->Source = MakeShapingSource();
+            VERIFY_ARE_EQUAL(3u, released->View->CollectionGroups->Size);
+            releasedCvsRef = released;
+            releasedViewRef = released->View;
+            releasedCaptureRef = captured;
+
+            LOG_OUTPUT(L"A new Source replaces the view that holds the shared rules.");
+            kept->Source = MakeShapingSource();
+            VERIFY_IS_FALSE(kept->View == replacedView);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The replaced view, and the released CollectionViewSource with its view and comparer, are destroyed while the group description lives.");
+            VERIFY_IS_NULL(replacedViewRef.Resolve<Object>());
+            VERIFY_IS_NULL(releasedCvsRef.Resolve<CollectionViewSource>());
+            VERIFY_IS_NULL(releasedViewRef.Resolve<Object>());
+            VERIFY_IS_NULL(releasedCaptureRef.Resolve<InpcDataSource>());
+
+            LOG_OUTPUT(L"The shared description still regroups the view that holds it.");
+            VERIFY_ARE_EQUAL(3u, kept->View->CollectionGroups->Size);
+            shared->PropertyName = L"StringProperty";
+            VERIFY_ARE_EQUAL(4u, kept->View->CollectionGroups->Size);
+            kept = nullptr;
+            shared = nullptr;
+        });
+    }
+
     ref class ParityGroupKeyConverter sealed : public IValueConverter
     {
     public:

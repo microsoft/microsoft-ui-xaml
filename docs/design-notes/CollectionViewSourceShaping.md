@@ -184,7 +184,7 @@ contract, or put one consumer's state into a view other consumers share.
 | `ApplyPropertiesToView` copies the rules into the view (not shared) | The same (`CollectionViewSource::ApplyPropertiesToView`) | Match | The view owns its rules; a change on the view stays on it, and a new view starts from the CVS's rules (see "Architecture"). |
 | `OnForwardedCollectionChanged` / `OnForwardedPropertyChanged` re-apply **every** rule on any change | A CVS change copies only the changed kind of rule | Deviate | WPF wipes a sort set on the view when a group or `Filter` handler changes on the CVS. A CVS sort change still replaces a sort set on the view, as in WPF (see "Architecture"). |
 | `ApplyPropertiesToView` returns while the CVS is deferred, and applies once its `DeferRefresh` ends | A view created while the CVS is deferred gets the CVS's rules at once, under a view deferral that closes with the CVS's; rule changes made while deferred are recorded and copied when it closes | Deviate | `View` is published before the deferral ends, so a consumer that writes its own sort to the new view would have it replaced by the copy at the close. The view still recomputes once, when the deferral closes. |
-| `ApplyPropertiesToView` applies the rules to any view (a factory's too) by its `CanSort` / `CanFilter` / `CanGroup`, and throws only when one says no | A rule on a CVS over an `ICollectionViewFactory` source throws, even for a view that could shape itself | Deviate (for now) | The CVS forwards into the framework view's engine, which a factory's view does not have (see "Precedence"). Planned: apply through `ICollectionViewShaping` per `Can*` (see "Out of scope / future"). |
+| `ApplyPropertiesToView` applies the rules to any view (a factory's too) by its `CanSort` / `CanFilter` / `CanGroup`, and throws only when one says no | A rule on a CVS over an `ICollectionViewFactory` source throws, even for a view that could shape itself | Deviate | The CVS copies sort, group, `CustomSort` and `Culture` through `ICollectionViewShaping`; a factory's view would also need the `Filter` event (as a `view.Filter` wrapper) and `ICollectionViewLiveShaping` (see "Precedence"). |
 | `CannotSortView` / `CannotGroupView` / `CannotFilterView` for a view that cannot apply a rule | A rule on an `IsSourceGrouped` CVS throws `InvalidOperationException` | Match | That view cannot shape; the rule is an error rather than ignored. |
 | `ApplyPropertiesToView` applies `Culture` only when it is not null | `Culture` is always copied | Deviate | `Culture` is a `String`, and empty is a value (the user's locale), not "unset": copying it always is what lets a CVS clear a culture it applied earlier. A `Culture` set on the view directly stays the view's until the CVS's changes. |
 | — (WPF's CVS has no `CustomSort`; it is set on the `ListCollectionView`) | `CollectionViewSource.CustomSort`, copied into the view | WinUI-only | So a CVS in code can sort with a comparer without reaching for its view. `cvs.CustomSort` is the CVS's own value; setting it to null clears only a comparer the CVS copied, not one set on the view. As on the view, it and `SortDescriptions` replace each other. |
@@ -202,7 +202,7 @@ contract, or put one consumer's state into a view other consumers share.
 | `GroupDescription.OnPropertyChanged` / `PropertyChanged` | `protected void OnPropertyChanged(PropertyChangedEventArgs)` regroups the views that use the description; no public event | Match (method), Skip (event) | A subclass whose own state changes its grouping announces it, as in WPF. Views are told internally, so no public event is added (WPF's is protected too). Consequence for a port: a third-party `ICollectionViewShaping` view sees changes to the `GroupDescriptions` collection but not to a description in it (`PropertyName`, `Converter`, a subclass's `OnPropertyChanged`), since the properties have no public `DependencyProperty` identifiers either; only the framework's views regroup for those, and a third-party view has to be told another way (for example its own `Refresh()`). |
 | `GroupDescription.GroupNames` (`ObservableCollection<object>`) | `GroupDescription.GroupNames` (`IObservableVector<Object>`), a read-only `DependencyProperty` | Match | Explicit groups exist when empty and stay when they empty; a change regroups; markup fills it (`<PropertyGroupDescription.GroupNames><x:Int32>3</x:Int32>...`). |
 | With a group comparer, a new group is placed among the explicit `GroupNames` groups too | Explicit groups stay first at their level, in `GroupNames` order; a group order (`SortDescriptions` or `CustomSort`) places only the other groups after them | Deviate | Explicit groups are the app's fixed order. |
-| `GroupDescription.SortDescriptions` / `CustomSort` (WPF 4.5 group sorting) | `GroupDescription.SortDescriptions` and `CustomSort` | Match | Orders the groups at that level: `SortDescriptions` by a group property (`Name`/`Key`, `ItemCount`), `CustomSort` by comparing **two groups**, as WPF passes `CollectionViewGroup`s: each answers `ICollectionViewGroup2` (`ItemCount`, `IsBottomLevel`) and, through `ICustomPropertyProvider`, `Name`/`Key` (its `ICollectionViewGroup.Group` is the group itself, not the name), so a WPF comparer ports by casting to `ICollectionViewGroup2`. They replace each other, a change regroups the views that use the description, and without a group order groups follow their first item. A group `CustomSort` places a new group once, when it is created (empty, `ItemCount` 0, on load and on a source change; WPF's `FindIndex`, a linear scan with the comparer); group `SortDescriptions` on its name or key place the group once it is built (next row). Either way it does not move when its items change. |
+| `GroupDescription.SortDescriptions` / `CustomSort` (WPF 4.5 group sorting) | `GroupDescription.SortDescriptions` and `CustomSort` | Match | Orders the groups at that level: `SortDescriptions` by a group property (`Name`/`Key`, `ItemCount`), `CustomSort` by comparing **two of the view's group objects**, as WPF passes `CollectionViewGroup`s: each answers `ICollectionViewGroup` (`GroupItems`), `ICollectionViewGroup2` (`ItemCount`, `IsBottomLevel`) and, through `ICustomPropertyProvider`, `Name`/`Key` (its `ICollectionViewGroup.Group` is the group itself, not the name), so a WPF comparer ports by casting to `ICollectionViewGroup2`. A top-level group is the object behind `CollectionGroups[i].Group`. They replace each other, a change regroups the views that use the description, and without a group order groups follow their first item. A group `CustomSort` compares a new group once, when it is created and still empty (`ItemCount` 0, on load and on a source change), as WPF's `FindIndex` does with its linear scan; group `SortDescriptions` on its name or key place the group once it is built (next row). Either way it does not move when its items change. |
 | `FindIndex` places a group by a linear scan | Group `SortDescriptions` on the fixed keys (`Name`/`Key`) place a new group by binary search on keys read once | Match (result) | Same position, fewer compares (see "Performance"). A group order on a property that changes with the items (`ItemCount`) through `SortDescriptions` is kept: groups are ordered once their items are known, a group a source change starts is placed with its item counted (where a `Refresh()` places it, ties included), and a change that leaves them out of order recomputes the view (one `Reset`; WPF places a group when it is created and does not move it). |
 | `CollectionViewGroup.ItemCount` of an upper-level group counts its items as they are added while loading | It reports 0 until its leaves are collected at the end of the recompute | Deviate | A group `CustomSort` (or a group `SortDescription` on `ItemCount`, ordered once the items are known) that compares upper-level groups by `ItemCount` sees 0 for the earlier groups during a recompute; a source change after it sees the counts. Kept for the single leaf-collection pass. |
 | `CollectionViewGroup` (abstract class: `Name`, `Items`, `ItemCount`, `IsBottomLevel`, `PropertyChanged`) | `ICollectionViewGroup2` (`ItemCount`, `IsBottomLevel`; `requires ICollectionViewGroup`) on every group, plus `INotifyPropertyChanged` on computed groups; `Name` and `Items` via `ICollectionViewGroup.Group` and `GroupItems` | Deviate | Groups are created by views; a public composable class would add a framework type and an ABI hop per member for no app use, and the name `CollectionViewGroup` is the framework's internal `IsSourceGrouped` group class. A "2" interface adds only what v1 lacks; `GetIids` lists it on every group that answers it. |
@@ -255,7 +255,6 @@ contract, or put one consumer's state into a view other consumers share.
 | `CollectionView.Comparer`, `NeedsRefresh`, `IsInUse`, `DetachFromSourceCollection`, `IItemProperties` | — | Skip | Members of WPF's public view class; WinUI has no public view class, and none has a consumer. |
 | `ListCollectionView` as a public, composable class (`RefreshOverride`, `PassesFilter`, `Compare` overrides) | `GroupDescription` subclasses, the `Filter` delegate or event, and `CustomSort` | Skip | See "Extensibility" and "Out of scope / future". |
 | `ItemCollection` shaping (`ItemsControl.Items.SortDescriptions`) | — | Skip | A separate proposal (see "Out of scope / future"). |
-| `DataGrid` clears its sort (`Items.SortDescriptions` and the columns' `SortDirection`) on any `ItemsSource` change | TableView re-applies its header sort to a new view of the same `SourceCollection` (a rebuilt CVS view, `IsSourceGrouped` off again, `ItemsSource` set to null and back to the same list); new data drops it, as in WPF | Deviate (TableView) | A view rebuilt under the user with the same rows keeps the order the user chose instead of silently losing it. It is re-applied only while the new view has no sort of its own and the column is still in `Columns` (see "TableView" under "Consumers"). |
 | `IEditableCollectionView`, `IEditableCollectionViewAddNewItem`, `NewItemPlaceholder`, `IEditableObject` | — | Skip | Editing is not supported; it can be added later as a separate optional interface on the view (as WPF's is separate from `ICollectionView`) without breaking changes (see "Out of scope / future"). |
 | Internal class and method names (`ListCollectionView`, `LiveShapingList`, ...) | WPF's names where the structure matches; `ProcessGroupedCollectionChanged`, `Plan`/`ApplyGroupedInsertion`, `LiveShapingState` where it does not | Deviate (keep) | The code is shaped differently (plan before raising, for exception safety; no `LiveShapingList` swapped in); WPF's names would claim a parity the structure lacks. "Internal names follow WPF" maps them. |
 
@@ -265,7 +264,7 @@ set in code; `SortDescription` has no value equality; descriptors are UI-thread 
 over `view.Filter` while it has handlers; a group `CustomSort` casts its arguments to `ICollectionViewGroup2`;
 explicit `GroupNames` groups stay first under a group order; upper-level `ItemCount` is 0 while a recompute loads;
 a third-party view is not told when a description in its `GroupDescriptions` changes; and a CVS over an
-`ICollectionViewFactory` source cannot have rules yet.
+`ICollectionViewFactory` source cannot have rules.
 
 ## Usage
 
@@ -339,9 +338,10 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
   is added or when the view is created with it. CVSs without rules are unaffected. For `IsSourceGrouped` this is as
   in WPF (`CannotSortView` / `CannotGroupView` / `CannotFilterView`): that view cannot shape. For a factory's view it
   is a WinUI deviation: WPF applies the rules to any view according to its `CanSort` / `CanFilter` / `CanGroup` and
-  throws only when one of them says no, but here the CVS forwards its rules into the framework view's engine, which
-  a factory's view does not have, so it is rejected even when it implements `ICollectionViewShaping`. Planned: apply
-  the rules through `ICollectionViewShaping` per `Can*` (see "Extensibility").
+  throws only when one of them says no. The CVS copies sort, group, `CustomSort` and `Culture` through
+  `ICollectionViewShaping`; a factory's view would also need the `Filter` event (as a `view.Filter` wrapper) and
+  `ICollectionViewLiveShaping`. A rule on a factory source therefore throws, even when its view implements
+  `ICollectionViewShaping` (see "Extensibility").
 - **Pipeline.** Filter, then stable multi-key sort, then group, level by level. Without a group order
   (`GroupDescription.SortDescriptions` / `CustomSort`), groups appear in first-appearance order of the sorted
   items (WPF behavior).
@@ -576,12 +576,11 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
   Consumers use only the interfaces: a control can sort any `ItemsSource` that answers `ICollectionViewShaping` by
   writing its `SortDescriptions` (or `CustomSort`) under one `DeferRefresh`, and `ItemsControl` regroups when such a
   view raises `PropertyChanged("CollectionGroups")` (see "Consumers").
-- **A CVS does not drive a factory's view yet.** A source that implements `ICollectionViewFactory` can return such a
-  view, and a consumer given it directly can shape it, but a CVS over that source rejects its own rules ("Precedence")
-  because it forwards them into the framework view's engine. Planned: the CVS copies its rules into a factory's view
-  through `ICollectionViewShaping` / `ICollectionViewLiveShaping` according to `CanSort` / `CanFilter` / `CanGroup`,
-  throwing only when one says no (WPF `ApplyPropertiesToView`); see "Out of scope / future".
-  `VerifyRuleOnCollectionViewFactorySourceThrows` pins today's behavior (see "Test").
+- **A CVS does not drive a factory's view.** A source that implements `ICollectionViewFactory` can return such a
+  view, and a consumer given it directly can shape it, but a CVS over that source rejects its own rules
+  ("Precedence"). The CVS copies sort, group, `CustomSort` and `Culture` through `ICollectionViewShaping`; a factory's
+  view would also need the `Filter` event (as a `view.Filter` wrapper) and `ICollectionViewLiveShaping`.
+  `VerifyRuleOnCollectionViewFactorySourceThrows` pins this behavior (see "Test").
 - **The contract a third-party view follows**: changes as `IObservableVector` changes (a move is a remove and an
   insert, a recompute a `Reset`); `CollectionGroups` null while flat, and `PropertyChanged("CollectionGroups")` then a
   `Reset` when grouping starts or stops; nested groups as `ICollectionViewGroup`s whose `GroupItems` are subgroups
@@ -633,7 +632,8 @@ As in WPF, the view does the shaping and `CollectionViewSource` is a proxy over 
   replaced, and a change to it regroups every view that still holds it. Nothing set on the view reaches the CVS: a
   sort added on the view stays on that view, and the next view (a new `Source`) starts from the CVS's rules.
   `cvs.CustomSort` is the CVS's own value: it is copied to the view, and setting it to null clears only a comparer
-  the CVS copied there, not one set on the view. `cvs.Refresh()` forwards to the view. `cvs.Culture` is the CVS's own
+  the CVS copied there, not one set on the view. `cvs.Refresh()` first copies the kinds of rule a failed copy left
+  pending, then forwards to the view. `cvs.Culture` is the CVS's own
   `DependencyProperty`, applied to each view and to `View` when it changes (WPF). The view's `Filter` delegate is the
   view's own (WPF's `ICollectionView.Filter`); unlike WPF, the CVS never sets it: it filters through its `Filter`
   event (see "WPF baseline and parity").
@@ -648,7 +648,7 @@ As in WPF, the view does the shaping and `CollectionViewSource` is a proxy over 
 - **Copies are batched and re-entrancy-safe.** A copy runs under one view `DeferRefresh`, so the view recomputes once.
   While a CVS deferral is open the changed kinds are recorded and copied when the last one closes; a view created
   meanwhile gets every rule at once, under the view deferral that closes with the CVS's (it is published before
-  then). A copy that fails records the kinds it did not reach, and they are copied with the next change. A CVS change made
+  then). A copy that fails records the kinds it did not reach, and they are copied with the next change or `cvs.Refresh()`. A CVS change made
   by app code during a copy (a `VectorChanged` handler on the view's collections) is recorded and copied after it;
   a handler that changes the CVS on every copy stops after 8 passes with an error, as the view's own pending
   recomputes do.
@@ -710,6 +710,7 @@ group, k = items a live tick changed.
 | Full recompute (sort) | O(n·f) reads + O(m log m) compares, each re-decoding both keys (2 QIs, 2 `HSTRING` copies, `CompareStringEx`) | O(n·f) reads, each decoded once into a typed key (`LCMAP_SORTKEY` bytes for a string, exact integer, double, ticks) + O(m log m) `memcmp` or integer compares |
 | Full recompute (grouping) | O(m·L·G) `NamesMatch` + every ancestor inserts each leaf mid-vector | O(m·L) hashed group lookups (a key per `StringComparison`: ordinal, invariant uppercase or the culture's sort key; a scalar's value; an object's identity), leaves appended to bottom groups, then each ancestor collects its leaves once |
 | New group with group `SortDescriptions` on `Key`/`Name` | O(G) compares, 2 property reads each | O(log G) compares on keys read when the group was created (other paths, such as `ItemCount`, are still read at each compare, as in WPF) |
+| New group with a group `CustomSort` | O(G) comparer calls (WPF's linear `FindIndex`); O(G²) for the G groups a `Refresh` creates | unchanged, as in WPF: the comparer is app code, so groups are placed by a linear scan of the siblings |
 | Flat `Add` / `Remove` / `Replace` | O(n) scans + O(log m) compares reading the other item's keys + the vector shifts | the same scans, O(log m) compares on cached keys, no comparer rebuilt per change, no scan for an `Add`; the presented list shifts 4-byte slot numbers, not tracker pointers (see below) |
 | Grouped `Add` / `Remove` / `Replace` | O(n) leaf search + O(L·G) `NamesMatch` | O(1) bottom group by source index + O(g) in it, O(L) hashed lookups; O(n) source-index shift |
 | Group lookup, custom `GroupDescription` | O(G) `NamesMatch` calls per item and level (the ABI hop each time) | the name hashed as the default `NamesMatch` compares it (ordinal) and one `NamesMatch` call to confirm; a miss (a new group, or an override that matches more names than the default) scans the subgroups with `NamesMatch`, as WPF always does: O(m + G²) calls for a load instead of O(m·G) |
@@ -843,263 +844,7 @@ section is what each control does with it.
   more (see "Incremental loading").
 - **Reorder** is off while `ItemsSource` is a sorted or filtered view (see "Reorder" under "Known risks").
 
-### TableView
-
-TableView shows every `ItemsSource` through a view and never sorts, filters or groups rows itself; its header sort
-writes to the view, and it renders every group level. Its own shaping engine is retired (see "One engine" below);
-live shaping and grouped incremental updates live in the CVS view itself.
-
-#### End to end: TableView on a shaped CollectionViewSource
-
-The app gives TableView `cvs.View` as `ItemsSource`:
-
-```csharp
-var cvs = new CollectionViewSource { Source = processes };
-cvs.GroupDescriptions.Add(new PropertyGroupDescription("Category"));
-table.ItemsSource = cvs.View;                       // grouped, shapeable view
-
-cvs.Filter += (s, e) => e.Accepted = ((ProcessItem)e.Item).Name.Contains(query);   // rows follow the view
-cvs.Refresh();                                                                    // after edits or a new query
-```
-
-- **Rows and groups.** TableView projects the view read-only. `CollectionGroups` become group rows, read directly
-  from each `ICollectionViewGroup` (`Group`, `GroupItems`) by `TableViewRowFlattener`, in the view's order. TableView
-  never reorders, filters or groups the rows itself.
-- **Header sort.** When `ItemsSource` implements `ICollectionViewShaping`, a header click, `SortByColumn`,
-  `ToggleSortDirection` and `ClearSort` write the column's `SortMemberPath` to the view's `SortDescriptions` (the
-  column's sort replaces the previous one), and `Sorting` / `Sorted` are raised. A `CustomSortComparer` column
-  (with or without a `SortMemberPath`; the comparer wins, as in the control's own sort) sorts the view through its
-  `CustomSort` instead: TableView wraps the column's comparer, negated for descending, and installs it under one
-  `DeferRefresh`, which also clears `SortDescriptions`. If the comparer throws, TableView puts the view's previous
-  `SortDescriptions` / `CustomSort` back, so the previous order and arrow stay.
-- **Sort-key changes.** Changing the key of the column TableView sorted the view by (`CustomSortComparer`,
-  `SortMemberPath`, `DisplayMemberBinding`) is reconciled against the key that sort was written with (TableView's
-  sort-key reconcile, kept on the view): outside a sort it re-writes the view's sort in place with one
-  `Sorting`/`Sorted` pair, or clears it when the column has no key left; a change made from a `Sorting` or `Sorted`
-  handler, or while the column was out of `Columns`, is applied on the next dispatcher turn; a key a cancelled
-  `Sorting` declined is not applied until it changes again. A sort the app wrote to the view itself is not keyed on
-  a column and is left alone. The retired engine's source-reclaim re-rank has no counterpart: the view, not the table, owns the
-  sort and keeps applying it while the table is unloaded, and there is no owning table to hand it back to. See the
-  API spec's "Sort keys".
-- **Sort arrow.** The arrow follows the view's primary `SortDescription`, including a sort the app or another
-  consumer applies to the view directly (`TableView` listens to `SortDescriptions.VectorChanged`). While the view
-  still sorts with the `CustomSort` TableView installed, the comparer column stays lit. A `CustomSort` the app
-  sets directly is not reflected by an arrow (there is no change event for it); when one (the app's, or a CVS's
-  copied into the view) replaces the comparer TableView installed, the view's `Reset` turns that column's arrow off.
-- **Header sort and a new view.** The header sort is on the view; the CVS never sees it. When the table gets
-  a new view of the same `SourceCollection` (for example `IsSourceGrouped` turned on and off again through a
-  binding, or `ItemsSource` set to null and back to the same list), TableView writes its header sort to that view
-  again, raising no `Sorting` or `Sorted`, if the view has no sort of its own. This deliberately deviates from WPF,
-  whose `DataGrid` clears its sort on any `ItemsSource` change: a view rebuilt under the user with the same rows
-  keeps the order the user chose. An `IsSourceGrouped` view of the same data in between cannot be sorted, so no
-  arrow is lit there; any other view that cannot be sorted drops the sort. New data (another `SourceCollection`)
-  drops the sort, as WPF's `DataGrid` does on an `ItemsSource` change. A CVS sort rule is copied into the view and replaces the header sort
-  (the arrow follows it); a CVS group or filter change copies only that kind of rule, so the header sort stays.
-- **Row updates.** A source add, remove or replace on a flat shaped view reaches TableView as a fine-grained vector
-  change, so selection and realized rows follow the item (Task Manager's periodic edits no longer tear the table
-  down). Grouped views still `Reset`; TableView keeps expansion and selection across it by key and identity.
-- **Live shaping.** TableView never turns live shaping on; the app does, on its CVS (`IsLiveSortingRequested`, ...)
-  or on the view (`ICollectionViewLiveShaping`). With empty `LiveSortingProperties` the view observes whatever the
-  header sort wrote, so a header-sorted column stays sorted as its values change. A `CustomSortComparer` column sorts
-  through `CustomSort`, which names no property: list the column's properties in `LiveSortingProperties` to keep it
-  live. A live move arrives as a remove and an insert of the row; when the selected row moves, TableView re-selects it
-  at its new index without raising `SelectionChanged` (the item is still in the view's `SourceCollection`, so it was
-  moved, not deleted). Keyboard focus follows the item too: when the focused row is removed and its item is still in
-  the source, or the view raises a `Reset` on its own (a mass live restore, an app's rule change), focus is put back
-  on the item's new row at the end of the turn. The focused row is found where it is when the change arrives (rows
-  inserted, removed or moved above it shift it), and a removal of several rows counts if it contains it. Focus does
-  not follow when the row was scrolled out of view before the change (the viewport is not moved for it), or when the
-  app or user moved focus elsewhere in the same turn (ItemsRepeater's own move of focus off the recycled row does not
-  count). When the focused row was in view and the change moves it out of view, the viewport follows it (the row is
-  realized and focused, which brings it into view); restoring focus without moving the viewport is not done (see "TableView: remaining work" below). TableView's own header sort keeps focus at the same row index, as before.
-- **Plain collection.** TableView wraps it in an internal `CollectionViewSource` and shows that `View` (see "One
-  engine" below), so a header click on a plain collection takes exactly the path above.
-- **`ICollectionView` without `ICollectionViewShaping`.** An app's own view (for example the Toolkit's
-  `AdvancedCollectionView`) or an `IsSourceGrouped` CVS view is not wrapped. The header click raises `Sorting` only,
-  and the app sorts the view; TableView neither reorders the rows nor lights the arrow, as WPF's `DataGrid` sorts only
-  a view that `CanSort`. A descriptor-less CVS `View` over a vector is not such a view: it is shapeable, so
-  `table.ItemsSource = new CollectionViewSource { Source = items }.View` header-sorts with no opt-in, and the table
-  keeps that `View` when the sort starts.
-- **Group identity.** A CVS recomputes its group objects on every `Refresh` or source change, so TableView keys a
-  group by its key **value** (the group's `Key` property, else `ICollectionViewGroup.Group`; scalars compare by type
-  and value, losslessly: floating-point keys at round-trip precision, strings length-prefixed, so distinct keys and subgroup paths never share an identity), not by the group object's address. Expansion state therefore survives a recompute: a collapsed group
-  stays collapsed after a source change or `Refresh()`.
-- **Sample.** `Samples\TableViewSampleApp`, page "CollectionViewSource shaping" (`CollectionViewShapingPage`):
-  Task Manager-style flat data; the `CollectionViewSource`, its `PropertyGroupDescription` and its `Filter` handler
-  are declared in the page's markup, the filter box calls `Refresh()`, and a header click sorts through the view. The "Task Manager" page (`TaskManagerPage`) sets
-  `IsLiveSortingRequested`, `IsLiveGroupingRequested` and `IsLiveFilteringRequested` (with `LiveFilteringProperties`
-  for the searched properties) instead, so its timer only writes values and the sorted rows move by themselves.
-
-#### Sort direction type
-
-- **TableView's `SortDirection`** (`None`, `Ascending`, `Descending`; `MUX_PREVIEW`) stays separate. It is a column's
-  sort *state*, which needs a "not sorted" value; a `SortDescription` always has a direction. WPF models the state as
-  `ListSortDirection?`; the WinRT equivalent, an `IReference<CollectionViewSortDirection>` dependency property, has
-  no precedent in the controls, whose metadata provider would have to parse a nullable enum from markup, and
-  `TableViewColumn.SortDirection` is set in markup today. TableView maps between the two in one place
-  (`TableView_Sort.cpp`).
-
-#### No tree rows
-
-TableView shows no tree rows; hierarchy is a separate change (see "Out of scope / future").
-
-#### TableViewSource removed
-
-The public `TableViewSource` (and its `TableViewPredicate`, `TableViewKeySelector` and
-`TableViewGroupIdentitySelector` delegates) is removed. Apps shape data with `CollectionViewSource` and hand
-TableView its `View`. A plain collection is wrapped in a `CollectionViewSource` of TableView's own, so it is sorted by
-the same view code on a header click (see "One engine").
-
-#### One engine: every ItemsSource goes through a view
-
-TableView has one data-shaping engine: the framework `CollectionViewSource` view. Like WPF, where every
-`ItemsControl` shows its `ItemsSource` through a view, TableView routes every `ItemsSource` through an
-`ICollectionView`, and only the view sorts, filters and groups.
-
-| `ItemsSource` | View TableView shows | Header sort |
-|---|---|---|
-| Plain collection (`IVector`, `IBindableVector`, `ObservableCollection<T>`, `List<T>`) | An internal `CollectionViewSource { Source = list }.View`. An enumerable-only source is read once into a vector first. | Writes the view's `SortDescriptions`, or its `CustomSort` for a `CustomSortComparer` column, under one `DeferRefresh`. |
-| `cvs.View` (answers `ICollectionViewShaping`) | That view, unwrapped. | The same, on the app's view: the sort is the view's (`((ICollectionViewShaping)cvs.View).SortDescriptions`); `cvs.SortDescriptions` holds only the app's rules. |
-| `ICollectionView` without `ICollectionViewShaping` (an app's own view, an `IsSourceGrouped` view) | That view, unwrapped. | Raises `Sorting` only. The app sorts the view; TableView does not reorder the rows or light the arrow. |
-
-The rows come from the view as follows (`TableViewRowFlattener`, TableView's one row flattener, in the role of WPF's
-`ItemContainerGenerator`: it turns the view into the flat row list of the single `ItemsRepeater` and never sorts,
-filters or groups; the view never flattens, because expansion state is per control and header rows are not items):
-
-- **Flat view:** the repeater is bound to the view itself, so a flat view's fine-grained `Add` / `Remove` / `Replace`
-  reach the rows unchanged. After a header sort on a plain `ObservableCollection`, an `Add` arrives as one `Add` at
-  its sorted position, not a `Reset`.
-- **Grouped view** (`CollectionGroups` is not null): the flattener reads each view group's `GroupItems` as they are
-  and emits a header row (`GroupedEntry`) plus the group's data rows. A shaping view's regroup (one `Reset` of
-  complete groups) is read at once; a group added or removed one at a time, and any other view's group changes
-  (an `IsSourceGrouped` view clears and refills its groups), are read one dispatcher turn later, once the view has
-  finished. When the view starts or stops grouping (`PropertyChanged("CollectionGroups")`), the same flattener
-  switches between flat and grouped rows; `ItemsSource` is not reassigned. Expansion is keyed by the group's key
-  value, so a collapsed group stays collapsed across a regroup and across grouping off and on.
-
-Row identity is the item's COM identity. A header sort keeps the selection on its item (the selected item is found
-again after the view reorders) and restores body focus; `Sorting` / `Sorted`, the arrow reconcile and
-`TableViewGroupInfo` / `ExpandGroup` / `CollapseGroup` work as before. A `GroupExpanding` handler that changes the
-source runs inside the view's `DeferRefresh`, so the view regroups once, after the expansion.
-
-##### Internal components
-
-None of these are in public IDL or the XAML metadata provider.
-
-| Component | Role |
-|---|---|
-| `CollectionViewSource` view / `ICollectionViewShaping` (framework) | The one engine, owned by the view (`VectorCollectionView`; the CVS is a proxy over it): sort, filter, group, `CustomSort`, `DeferRefresh`, incremental flat updates. |
-| `TableViewRowFlattener` | The one row flattener (WPF `ItemContainerGenerator`'s role): turns the view's items and `CollectionGroups` into flat or grouped rows, and owns group expansion state. No shaping. |
-| `GroupedEntry` | A group header row: the group's identity, key, counts and expansion. |
-| `RowMetadataProvider` | Per-row kind, level, identity and expansion for grouped rows. |
-
-Retired: `ShapedItemsSource` (TableView's own sort, filter, group and live-shaping engine, with `RowIdentity`,
-`LiveShapingTracker` and `ShapingPipeline`), the `TableViewShapingSource` facade over it, and the comparer rank
-adapter TableView used to sort a `CustomSortComparer` column. Later, `GroupedSourceAdapter`,
-`HierarchicalSourceAdapter`, the `TableViewCollectionViewGroups` bridge and `ShapedGroup` were merged into
-`TableViewRowFlattener`, which reads the view's groups directly.
-
-##### Behavior changes from the retired engine
-
-- A list that holds one object twice, or a `null` item, now sorts (a `null` item has a `null` key, which sorts first).
-  The engine refused such a sort.
-- Values compare as the view compares them (`CompareStringEx` with the user locale; numbers, `DateTime`, `TimeSpan`
-  and `Boolean` by value; anything else equal). The engine's comparer also ordered enums and fell back to `ToString`.
-- An edit to a sorted row's sort key moves the row only when the app turns live sorting on
-  (`IsLiveSortingRequested`); otherwise the row moves on `Refresh()` (or a source `Reset`), as with any CVS view. The
-  engine always marked such a row and re-placed it on the next collection change.
-- An item of an app's grouped view that no group holds is not shown (the engine showed it in an unnamed group).
-
-#### Dependency on the experimental CVS shaping API
-
-TableView V1 requires the CVS shaping API. Its own header sort on a plain collection works only because the internal
-view answers `ICollectionViewShaping`. That API is `Feature_ExperimentalApi`, which is compiled in for prerelease
-builds (`MUX_PRERELEASE`, the default for dev and test builds, so every test configuration has it) and compiled out
-of final-release builds. Only the CVS members are gated (`ICollectionViewSourceFeature_ExperimentalApi`); a
-CVS's `View` answers `ICollectionViewShaping` in every configuration, so TableView sorts either way. If the view
-interface is gated too, or the API does not ship, a header click on a plain collection degrades to raising `Sorting`
-only. TableView and the CVS shaping API therefore have to leave experimental together.
-
-#### TableView: known risks
-
-- **App groups are app objects.** TableView reads an app view's nested groups (`GroupItems` that are
-  groups) with an explicit stack: a group seen before (a group that contains itself, or a cycle) is skipped, and
-  levels below 64 are shown as leaves, so a malformed group graph cannot overflow the stack.
-- **TableView reads app groups while app code can change them.** Reading an app view's groups calls
-  app code (`GroupItems`, `Group`, a group's enumerator), which can swap the view's `CollectionGroups` and raise
-  `PropertyChanged("CollectionGroups")`. The walks over the read groups iterate a copy, and the re-attach that event
-  asks for is deferred while the groups are being attached, read or published or the rows updated, and runs once they
-  unwind (then the rows update for the new groups). Group cycle detection holds each visited group for the walk, so
-  a vector that hands out a new group object per `GetAt` cannot reuse a freed group's address.
-- **Sort containment.** Only a column `CustomSortComparer` that throws is contained when TableView
-  sorts through a view (logged; the previous sort and arrow stay). Any other failure of the view, whatever its
-  `HRESULT` (an app view's `DeferRefresh`, `CustomSort` setter or `Refresh`, a `Filter` or group converter that throws
-  `ArgumentException`), propagates as before: the platform view no longer fails an inconsistent comparer, so no
-  `E_INVALIDARG` is attributed to the comparer.
-- **Direction flipped on the view.** A sort TableView wrote is keyed on its column only while the
-  view still holds what it wrote, including its direction: an app that flips the description's `Direction` in place
-  makes the sort the app's, and a later key change on the column does not re-sort. A direction written to the
-  column itself (by the app, a style or a binding) already makes the sort display-only (`m_sortDisplaySetByApp`), so
-  key changes do not re-sort it either.
-
-#### TableView: tests
-
-`TableView_DataBinding_APITests` (`controls\dev\TableView\APITests`) covers the end-to-end story:
-
-- `VerifyHeaderSortOnShapingCollectionViewSortsTheView`: header click, `ToggleSortDirection`, `SortByColumn` and
-  `ClearSort` write `SortDescriptions`; the arrow follows a sort applied to the view; `Sorting` / `Sorted` are raised.
-- `VerifyFilterAndRefreshOnShapingCollectionViewUpdateRows`: `Filter`, `Refresh()` after an edit, source add.
-- `VerifyGroupDescriptionsOnShapingCollectionViewRenderGroups`: group rows keyed by value, sort within groups.
-- `VerifyCollapsedCollectionViewGroupSurvivesRecompute`: a collapsed group stays collapsed after a source change and
-  after `Refresh()`.
-- `VerifyNestedCollectionViewGroupsRenderSubgroupHeaders`: two descriptions render a header per level (`Level` 0 and
-  1); collapsing a group hides its subgroups; an add starts a subgroup.
-- `VerifyCustomSortComparerColumnSortsShapingCollectionView`: a `CustomSortComparer` column sorts the view through
-  `CustomSort` in both directions; a path column's sort replaces it; a throwing comparer leaves the previous sort,
-  rows and arrow; `ClearSort` clears both.
-- `VerifyHeaderSortOnDescriptorlessCollectionViewSourceView`: a header click on a plain CVS `View` writes
-  `SortDescriptions` and the `View` stays the same object.
-- `VerifyHeaderSortSurvivesIsSourceGroupedRebuild`, `VerifyCustomComparerHeaderSortRestoredSilently`: with
-  `ItemsSource` bound to the CVS, `IsSourceGrouped` on (no throw, no arrow) and off again re-applies a path or
-  comparer header sort to the new view of the same data, with no `Sorting` / `Sorted`, across the dispatcher turn.
-- `VerifyHeaderSortClearedForNewSourceCollection`: a new `Source` drops the header sort silently.
-- `VerifyCollectionViewSourceSortChangeReplacesHeaderSort`, `VerifyCollectionViewSourceGroupChangeKeepsHeaderSort`: a
-  CVS sort rule replaces the header sort (the arrow follows it, and a later rebuild does not bring it back), also a
-  CVS `CustomSort` over a comparer column's sort (the arrow goes off); a CVS group change keeps it.
-- `VerifyHeaderSortSurvivesIsSourceGroupedRebuildUnderDeferral`: `IsSourceGrouped` turned off under a CVS
-  `DeferRefresh` gives the new view the CVS's rules at once, so the header sort re-applied to it survives the close.
-- `VerifyHeaderSortOfRemovedColumnNotRestored`: a header sort whose column left (dormant over an `IsSourceGrouped`
-  view, or on the view) is not re-applied to a rebuilt view of the same data.
-- `VerifySortToNoneDropsDormantHeaderSort`: `SortByColumn(column, None)` over an `IsSourceGrouped` view drops that
-  column's dormant sort.
-- `VerifyHeaderSortSurvivesItemsSourceNullAndBack`, `VerifyHeaderSortNotRestoredAfterOtherUnsortableView`: `ItemsSource`
-  set to null and back to the same list keeps the header sort; a view of other data that cannot be sorted in between
-  drops it.
-- `VerifyIncrementalShapingCollectionViewChangesUpdateRows`: add, remove and replace on a sorted, filtered view reach
-  the rows with no `Reset`, and the selection stays on its item.
-- `VerifyLiveSortingCollectionViewMovesRow`: with `IsLiveSortingRequested`, a header-sorted row whose sort value
-  changes moves with one remove and one insert, no `Reset`, keeps its selection without `SelectionChanged`, and the
-  arrow stays.
-- `VerifyHeaderSortOnPlainCollectionSortsThroughInternalView`: a header click on a plain `ObservableCollection`
-  sorts the rows, leaves the collection's order alone, and a later add and remove arrive as one `Add` and one
-  `Remove` at their sorted positions.
-- `VerifyHeaderSortOnAppCollectionViewRaisesSortingWithoutReordering`: an app's own `ICollectionView` gets `Sorting`
-  and keeps its order and an unlit arrow.
-- `VerifySelectionFollowsItemAcrossHeaderSort`: the selection follows its item through a sort and a clear.
-- `VerifyHeaderSortOnAppShapingViewWritesItsSortDescriptions`: TableView over a C# view that sorts itself (see
-  "Extensibility").
-- `VerifyCollectionViewGroupingToggleKeepsView` (see "Grouping keeps the view"): TableView keeps the view as
-  `ItemsSource`, shows group rows after grouping on, shows a regroup before the dispatcher runs with a collapsed group
-  kept collapsed, shows flat rows after grouping off and groups again with the expansion kept.
-- `TableView_ViewEngine_APITests` also runs TableView over live sort, filter and group, and a large live tick that
-  keeps its rows and selection.
-
-#### TableView: remaining work
-
-- Restoring focus on a row a live change moved out of view without moving the viewport (see "End to end" above).
-- An auto-load throttle once TableView supports incremental loading (see "Out of scope / future").
-- TableView and the CVS shaping API leave experimental together (see "Dependency on the experimental CVS shaping
-  API" above).
+TableView: see its [dev spec](TabularControls/TableView-dev-spec.md#collectionviewsource-views).
 
 ## Out of scope / future
 
@@ -1107,10 +852,11 @@ only. TableView and the CVS shaping API therefore have to leave experimental tog
 - `GroupNames` in markup is supported; nested groups in ListView / GridView (they show the first level) are not.
 - **Hierarchy** (tree items) in the CVS view: a separate change. No API is committed; a
   `CollectionViewSource.HierarchyDescription` was only floated as one direction.
-- **Factory views** (the planned follow-up): a CVS over an `ICollectionViewFactory` source copies its rules into the
-  factory's view through `ICollectionViewShaping` / `ICollectionViewLiveShaping` according to `CanSort` / `CanFilter` /
-  `CanGroup`, throwing only when one says no (WPF `ApplyPropertiesToView`). A factory's view cannot hold the CVS's
-  `Filter` handlers, so the event would reach it as a wrapper set as `view.Filter`, as in WPF. Until then such a CVS rejects its rules (see "Precedence").
+- **Factory views**: a CVS over an `ICollectionViewFactory` source applying its rules to the factory's view according
+  to `CanSort` / `CanFilter` / `CanGroup`, throwing only when one says no (WPF `ApplyPropertiesToView`). The CVS copies
+  sort, group, `CustomSort` and `Culture` through `ICollectionViewShaping`; a factory's view would also need the
+  `Filter` event (as a `view.Filter` wrapper; a factory's view cannot hold the CVS's handlers, and WPF wraps them the
+  same way) and `ICollectionViewLiveShaping`. Such a CVS rejects its rules (see "Precedence").
 - **`ItemCollection` shaping** (`ItemsControl.Items.SortDescriptions` and friends, as WPF's `ItemCollection`): a separate
   proposal.
 - **Editing** (`IEditableCollectionView`, `NewItemPlaceholder`): not supported; a separate optional interface on the
@@ -1162,7 +908,8 @@ only. TableView and the CVS shaping API therefore have to leave experimental tog
   and grouped views.
 - **Group objects.** A group is an internal `CollectionViewGroupInternal` that implements `ICollectionViewGroup`,
   `ICollectionViewGroup2` (`ItemCount`, `IsBottomLevel`) and `ICustomPropertyProvider` (so bindings see `Key`,
-  `Name`, `Items`, `ItemCount` and `IsBottomLevel`). A group `CustomSort` gets these groups, as WPF's does.
+  `Name`, `Items`, `ItemCount` and `IsBottomLevel`). A group `CustomSort` gets these groups, as WPF's does; a top-level
+  group is the object behind `CollectionGroups[i].Group`.
 - **Items in several groups.** Once any item has a collection-valued group name, every later source change and live
   restore of that view is a full recompute (O(n log n) a change, one `Reset`) until a recompute builds a group tree
   without such items. The group tree marks such an item with its own marker, not the null that means "filtered
@@ -1301,6 +1048,13 @@ Each further capability has a test in the same class:
   a CVS deferral gets the rules at once, keeps a sort written to it then, and recomputes once at the close.
 - `CollectionViewSourceNewViewDuringCopy`: a view created while rules are copied into the old one (a `Filter`
   handler sets `Source`) is published with every rule, and the copy that was running leaves a consumer's sort on it.
+- `CollectionViewSourceCopyPassLimit`: a view `SortDescriptions` handler that changes the CVS's sort on every copy
+  stops after 8 passes with `E_ILLEGAL_METHOD_CALL`, and the view holds and shows the last copy.
+- `CollectionViewSourceCopyFailsPartway`: a copy that fails partway propagates the failure, the CVS keeps its rules,
+  and the kinds not copied are copied with the next change.
+- `CollectionViewSourceRefreshCopiesPendingRules`: `cvs.Refresh()` copies the kinds a failed copy left pending.
+- `CollectionViewSourceSharedRulesDoNotLeakViews`: a view replaced by a new `Source`, and a released CVS with its view
+  and `CustomSort`, are destroyed while a `GroupDescription` they shared lives on.
 - `CollectionViewSourceGroupConverter`: `Converter` maps values to group keys and gets the level as its parameter and
   the view's `Culture` as its language; a default-constructed `PropertyGroupDescription` (`Ordinal`) regroups when
   its `PropertyName` or `Converter` is set.

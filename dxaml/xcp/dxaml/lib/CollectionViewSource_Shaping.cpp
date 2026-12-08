@@ -1197,6 +1197,9 @@ _Check_return_ HRESULT CollectionViewSource::OnShapingDescriptionsChanged()
 
 _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
 {
+    // Rules a failed copy left pending.
+    IFC_RETURN(FlushPendingRules());
+
     // Held: app code (a Filter) can clear Source, which releases View. Likewise in the other forwards to View.
     if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
@@ -1269,8 +1272,8 @@ _Check_return_ HRESULT CollectionViewSource::HasShapingRules(_Out_ bool* pHasRul
     return S_OK;
 }
 
-// IsSourceGrouped views and ICollectionViewFactory views are not shaped, even a factory view that could shape itself
-// (WPF would ask its CanSort/CanFilter/CanGroup).
+// IsSourceGrouped views and factory views are not shaped. A factory's view would also need the Filter event (as a
+// view.Filter wrapper) and ICollectionViewLiveShaping.
 _Check_return_ HRESULT CollectionViewSource::IsShapeableSource(_In_ IInspectable* pSource, _Out_ bool* pIsShapeable)
 {
     BOOLEAN isSourceGrouped = FALSE;

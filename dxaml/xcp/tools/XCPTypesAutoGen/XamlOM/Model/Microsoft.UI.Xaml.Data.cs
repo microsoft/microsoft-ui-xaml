@@ -937,7 +937,9 @@ namespace Microsoft.UI.Xaml.Data
             get;
         }
 
-        // WPF's GroupDescription.CustomSort; compares two groups of the view (ICollectionViewGroup, ICollectionViewGroup2).
+        // WPF's GroupDescription.CustomSort. Compares two of the view's group objects: ICollectionViewGroup (GroupItems),
+        // ICollectionViewGroup2 (ItemCount, IsBottomLevel), and the name as the ICustomPropertyProvider property "Name". A
+        // top-level group is the object behind CollectionGroups[i].Group. A new group is compared once, while empty (WPF).
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [PropertyKind(PropertyKind.PropertyOnly)]
         public Microsoft.UI.Xaml.Data.CollectionViewComparer CustomSort

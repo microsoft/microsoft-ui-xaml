@@ -473,7 +473,8 @@ bool TableView::SortByColumnInternal(
             }
         }
 
-        if (RaiseSortingAndCheckCanceled(column, direction, resort))
+        const auto sorting = RaiseSorting(column, direction, resort);
+        if (sorting == SortingOutcome::Canceled)
         {
             return false;
         }
@@ -482,6 +483,10 @@ bool TableView::SortByColumnInternal(
         // is where the app sorts it.
         if (m_rowFlattener && !CanSortThroughCollectionView(column, direction))
         {
+            if (sorting == SortingOutcome::Handled)
+            {
+                ForgetDormantSortIntentForHandledSort();
+            }
             return false;
         }
 
@@ -545,13 +550,18 @@ bool TableView::ToggleSortDirectionCore(const winrt::TableViewColumn& column)
         next = opening;
     }
 
-    if (RaiseSortingAndCheckCanceled(column, next))
+    const auto sorting = RaiseSorting(column, next);
+    if (sorting == SortingOutcome::Canceled)
     {
         return false;
     }
 
     if (m_rowFlattener && !CanSortThroughCollectionView(column, next))
     {
+        if (sorting == SortingOutcome::Handled)
+        {
+            ForgetDormantSortIntentForHandledSort();
+        }
         return false;
     }
 
@@ -596,7 +606,7 @@ bool TableView::ClearSortCore(bool measureTip, bool explicitClear)
         return false;
     }
 
-    if (RaiseSortingAndCheckCanceled(nullptr, winrt::SortDirection::None))
+    if (RaiseSorting(nullptr, winrt::SortDirection::None) == SortingOutcome::Canceled)
     {
         return false;
     }
@@ -768,14 +778,14 @@ void TableView::ApplySingleColumnSortState(const winrt::TableViewColumn& column,
     winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(direction);
 }
 
-bool TableView::RaiseSortingAndCheckCanceled(
+TableView::SortingOutcome TableView::RaiseSorting(
     const winrt::TableViewColumn& trigger,
     winrt::SortDirection direction,
     bool offersKey)
 {
     if (!m_sortingEventSource)
     {
-        return false;
+        return SortingOutcome::NotRaised;
     }
 
     // The keys this Sorting is about, to tell a key the handler changed from one deferred earlier.
@@ -810,7 +820,15 @@ bool TableView::RaiseSortingAndCheckCanceled(
             }
         }
     }
-    return canceled;
+    return canceled ? SortingOutcome::Canceled : SortingOutcome::Handled;
+}
+
+void TableView::ForgetDormantSortIntentForHandledSort()
+{
+    if (m_tableSortIntent && m_tableSortIntent->Dormant)
+    {
+        m_tableSortIntent.reset();
+    }
 }
 
 bool TableView::CanSortThroughCollectionView(const winrt::TableViewColumn& column, winrt::SortDirection direction) const

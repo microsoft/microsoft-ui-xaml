@@ -1236,8 +1236,16 @@ private:
     bool ClearSortCore(bool measureTip, bool explicitClear);
     // The lit column's direction was set by the app through SortDirection, not applied by this table.
     bool IsSortLitOnlyByApp() const;
+    enum class SortingOutcome
+    {
+        // No Sorting handler was attached, so the event was not raised.
+        NotRaised,
+        // A handler ran and did not cancel.
+        Handled,
+        Canceled,
+    };
     // offersKey: the request re-sorts the trigger on its current key, so a cancel declines that key.
-    bool RaiseSortingAndCheckCanceled(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool offersKey = false);
+    SortingOutcome RaiseSorting(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool offersKey = false);
 
     // Sorting and Sorted handlers may change a column's sort key. A change made inside a transition
     // only marks the table dirty; once the outermost transition ends, a reconcile on the next
@@ -1281,6 +1289,10 @@ private:
     // The intent, if the current view still sorts with what this table wrote. Called before the sort state is reset
     // for a new ItemsSource.
     std::optional<TableSortIntent> TakeTableSortIntent();
+    // A header click, SortByColumn or ToggleSortDirection over a view this table cannot sort (IsSourceGrouped) raised
+    // Sorting, and a handler ran and did not cancel: the handler is taken to order the data, so the dormant header
+    // sort is dropped rather than written to a later view.
+    void ForgetDormantSortIntentForHandledSort();
     // Writes the intent to the newly adopted view and lights its column, raising no Sorting or Sorted.
     void RestoreTableSortIntent(const TableSortIntent& intent);
     // On the rows' Reset: drops the comparer column's sort, and its intent, once the view sorts with another CustomSort.

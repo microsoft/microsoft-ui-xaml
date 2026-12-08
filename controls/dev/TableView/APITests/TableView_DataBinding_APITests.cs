@@ -1755,6 +1755,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Key and Count columns over the CollectionViewSource's View, bound so a rebuilt View is adopted.
+        private static TableView CreateGroupKeyCountTable(CollectionViewSource cvs)
+        {
+            var tableView = CreateTableView(cvs.View, headers: new[] { "Key", "Count" }, width: 500, height: 700);
+            tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+            return tableView;
+        }
+
+        // Sorts Key ascending on the flat View, then groups it, so the header sort is dormant.
+        private static void SortKeyThenGroup(TableView tableView, CollectionViewSource cvs)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Key column sorts.");
+                cvs.IsSourceGrouped = true;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(cvs.View is ICollectionViewShaping, "Precondition: an IsSourceGrouped view cannot be sorted.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "Precondition: no arrow over the grouped view.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Sorting handler that orders the data itself over an IsSourceGrouped view drops the dormant header sort of another column, so the next flat view of the same data keeps the handler's order.")]
+        public void VerifySortingHandlerOverGroupedViewDropsDormantHeaderSort()
+        {
+            VerifySortingHandlerOverGroupedViewDropsDormantHeaderSortCore(
+                tableView => tableView.ToggleSortDirection(tableView.Columns[1]), unsubscribeInHandler: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Sorting handler raised by SortByColumn over an IsSourceGrouped view drops the dormant header sort of another column.")]
+        public void VerifySortingHandlerOverGroupedViewDropsDormantHeaderSortOnSortByColumn()
+        {
+            VerifySortingHandlerOverGroupedViewDropsDormantHeaderSortCore(
+                tableView => tableView.SortByColumn(tableView.Columns[1], SortDirection.Ascending), unsubscribeInHandler: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a one-shot Sorting handler that unsubscribes itself over an IsSourceGrouped view still drops the dormant header sort of another column.")]
+        public void VerifyOneShotSortingHandlerOverGroupedViewDropsDormantHeaderSort()
+        {
+            VerifySortingHandlerOverGroupedViewDropsDormantHeaderSortCore(
+                tableView => tableView.ToggleSortDirection(tableView.Columns[1]), unsubscribeInHandler: true);
+        }
+
+        private void VerifySortingHandlerOverGroupedViewDropsDormantHeaderSortCore(
+            Func<TableView, bool> requestSort, bool unsubscribeInHandler)
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+            ObservableCollection<PersonGroup> groups = null;
+            int sorting = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                groups = MakePersonGroups();
+                cvs = new CollectionViewSource { Source = groups };
+                tableView = CreateGroupKeyCountTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            SortKeyThenGroup(tableView, cvs);
+
+            RunOnUIThread.Execute(() =>
+            {
+                TypedEventHandler<TableView, TableViewSortingEventArgs> handler = null;
+                handler = (sender, args) =>
+                {
+                    sorting++;
+                    if (unsubscribeInHandler)
+                    {
+                        sender.Sorting -= handler;
+                    }
+                    // The app orders the data by Count, descending.
+                    var ordered = groups.OrderByDescending(g => g.Count).ToList();
+                    for (int i = 0; i < ordered.Count; i++)
+                    {
+                        groups.Move(groups.IndexOf(ordered[i]), i);
+                    }
+                };
+                tableView.Sorting += handler;
+                Verify.IsFalse(requestSort(tableView), "The grouped view takes no header sort.");
+                Verify.AreEqual(1, sorting, "Precondition: the handler ran.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => cvs.IsSourceGrouped = false);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new flat View.");
+                Verify.AreEqual(0, shaping.SortDescriptions.Count, "The dormant Key sort is not re-applied.");
+                Verify.IsNull(shaping.CustomSort, "No comparer sort is written either.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "No arrow on Key.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[1].SortDirection, "No arrow on Count.");
+                VerifySequence(new List<string> { "Platform", "Studio", "Research" }, RowKeys(tableView), "the handler's Count order");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a header click over an IsSourceGrouped view with no Sorting handler keeps another column's dormant header sort, so the next flat view of the same data is sorted by it again.")]
+        public void VerifyHeaderClickWithoutHandlerOverGroupedViewKeepsDormantHeaderSort()
+        {
+            TableView tableView = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakePersonGroups() };
+                tableView = CreateGroupKeyCountTable(cvs);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            SortKeyThenGroup(tableView, cvs);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(tableView.ToggleSortDirection(tableView.Columns[1]), "The grouped view takes no header sort.");
+                cvs.IsSourceGrouped = false;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var shaping = (ICollectionViewShaping)cvs.View;
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new flat View.");
+                Verify.AreEqual(1, shaping.SortDescriptions.Count, "The dormant Key sort is re-applied.");
+                Verify.AreEqual("Key", shaping.SortDescriptions[0].PropertyName);
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The Key arrow is back.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[1].SortDirection, "No arrow on Count.");
+                VerifySequence(new List<string> { "Platform", "Research", "Studio" }, RowKeys(tableView), "sorted by Key again");
+            });
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies a header sort on a plain collection survives ItemsSource set to null and back to the same collection, without Sorting or Sorted.")]
         public void VerifyHeaderSortSurvivesItemsSourceNullAndBack()

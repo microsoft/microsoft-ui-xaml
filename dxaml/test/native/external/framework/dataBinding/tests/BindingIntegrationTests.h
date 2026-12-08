@@ -321,6 +321,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify a view created while rules are copied into the old one (a Filter handler sets Source) is published with every rule, and the running copy leaves a consumer's sort on it")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyPassLimit)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that changes the CollectionViewSource's sort on every copy stops after the copy pass limit with an error, and leaves the view consistent")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyFailsPartway)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a copy that fails partway propagates the failure, the CollectionViewSource keeps its rules, and the kinds not copied are copied with the next change")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceRefreshCopiesPendingRules)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify Refresh on a CollectionViewSource copies the kinds of rule a failed copy left pending")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceSharedRulesDoNotLeakViews)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify views that hold a CustomSort and a GroupDescription shared with another CollectionViewSource are destroyed once their CollectionViewSource replaces its Source or is released")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(CollectionViewSourceGroupConverter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify PropertyGroupDescription.Converter maps property values to group keys")
             END_TEST_METHOD()
