@@ -21,8 +21,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // Class-level [TestProperty("Ignore", "True")] (added when MUXControlsTestApp became a desktop .NET app)
     // removed: a /runignoredtests trial of the 88 ignored tests passed 83/88 unmodified; the
     // 5 failures were test-side (stale check-box tap geometry, fixed in ToggleTreeViewItemCheckBox) or infra
-    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit; TestCleanup's RestartAppIfLongRunning schedules an
-    // app restart after 10 minutes). TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
+    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit, handled centrally in MUXTestInfra).
+    // TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
     [TestClass]
     public class TreeViewTests
     {
@@ -40,33 +40,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
-        }
-
-        // MUXTestInfra's AppWatcherThread fails the test host once one app instance has run for 15 minutes
-        // (Application.cs: "Test app process ran for an unexpectedly long time"). This class has ~90 tests that share
-        // one instance, so whichever test straddles that mark fails with 0xE0434352 before it starts. Once the
-        // instance is older than the threshold, ask the next TestSetupHelper to restart it. Same mitigation as the
-        // TableView interaction tests (TableViewInteractionTestHelpers.RestartAppIfLongRunning), which can't be
-        // called from here because that file is only compiled when FeatureTableViewEnabled is set.
-        private static readonly TimeSpan s_appRestartThreshold = TimeSpan.FromMinutes(10);
-
-        private static void RestartAppIfLongRunning()
-        {
-            try
-            {
-                var process = TestEnvironment.Application.Process;
-                if (process != null && !process.HasExited && DateTime.Now - process.StartTime > s_appRestartThreshold)
-                {
-                    Log.Comment("Test app has run for over {0} minutes; scheduling a restart before the AppWatcherThread limit.",
-                        s_appRestartThreshold.TotalMinutes);
-                    TestEnvironment.ShouldRestartApplication = true;
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
-            {
-                // The process could not be queried; leave the restart decision to the infra.
-            }
         }
 
         private bool IsPhoneDevice()

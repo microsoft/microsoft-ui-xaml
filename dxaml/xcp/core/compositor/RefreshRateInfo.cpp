@@ -147,7 +147,7 @@ RefreshRateInfo::WaitForRefreshInterval()
     //
     // The lifted compositor uses DCompositionWaitForCompositorClock to handle waiting, which deals with high refresh
     // rate monitors. If DCompositionWaitForCompositorClock doesn't exist or the display is off (returns
-    // STATUS_GRAPHICS_PRESENT_OCCLUDED), we fall back to simulated VBlanks via Sleep.
+    // STATUS_GRAPHICS_PRESENT_OCCLUDED), we fall back to simulated VBlanks.
     //
     // Note for Task 43816828: Consume lifted Compositor's WaitForCompositorClock function for throttling lifted Xaml.
     // Be careful around what the return value of the lifted function is. A failure to wait could return a failed HR, so
@@ -170,10 +170,10 @@ RefreshRateInfo::WaitForRefreshInterval()
     if (!waitForCompositorClockSucceeded)
     {
         float refreshIntervalInMilliseconds = GetRefreshIntervalInMilliseconds();
-        // If the wait failed then the display is turned off. Manually throttle via a Sleep.
+        // WaitForCompositorClock doesn't exist (before Windows 11), failed, or the display is off. Manually throttle to
+        // the refresh interval.
         // Note: we're slightly slower than the target frame rate, because we're waiting for the full frame time rather
-        // than the amount of time remaining in the frame. We don't care because the screen is turned off - we can run a
-        // bit under the target frame rate and that's fine.
+        // than the amount of time remaining in the frame.
         TraceRenderThreadSimulateVBlankBegin();
 
         TraceLoggingProviderWrite(
@@ -182,7 +182,23 @@ RefreshRateInfo::WaitForRefreshInterval()
             TraceLoggingFloat32(refreshIntervalInMilliseconds, "RefreshIntervalInMilliseconds"),
             TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-        Sleep(static_cast<uint32_t>(refreshIntervalInMilliseconds));
+        // Sleep rounds up to the system timer tick (15.6 ms by default), which caps frames at 32/s at 60 Hz and 64/s at
+        // 120-144 Hz. A high resolution timer waits for the refresh interval itself.
+        if (!m_refreshIntervalTimer)
+        {
+            m_refreshIntervalTimer.reset(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
+        }
+
+        LARGE_INTEGER dueTime;
+        dueTime.QuadPart = -static_cast<LONGLONG>(refreshIntervalInMilliseconds * 10000.0f); // Relative, in 100 ns units
+        if (m_refreshIntervalTimer && SetWaitableTimer(m_refreshIntervalTimer.get(), &dueTime, 0, nullptr, nullptr, FALSE))
+        {
+            WaitForSingleObject(m_refreshIntervalTimer.get(), INFINITE);
+        }
+        else
+        {
+            Sleep(static_cast<uint32_t>(refreshIntervalInMilliseconds));
+        }
         TraceRenderThreadSimulateVBlankEnd();
     }
 
