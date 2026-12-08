@@ -208,6 +208,7 @@
     <ClInclude Include="input\Pointer\PointerRegressionTests.h" />
     <ClInclude Include="input\Pointer\ReplayPointerUpdateTests.h" />
     <!--<ClInclude Include="printing\PrintingIntegrationTestSuite.h" />-->
+    <ClInclude Include="printing\PopupPrintPreviewCoverageIntegrationTests.h" />
     <ClInclude Include="printing\PrintDocumentLifetimeTests.h" />
     <ClInclude Include="printing\PrintPreviewRenderCoverageIntegrationTests.h" />
     <ClInclude Include="printing\PrintPreviewTestHarness.h" />
@@ -387,6 +388,7 @@
     <ClCompile Include="input\Pointer\PointerReentrancyTests.cpp" />
     <ClCompile Include="input\Pointer\PointerRegressionTests.cpp" />
     <!--<ClCompile Include="printing\PrintingIntegrationTestSuite.cpp" />-->
+    <ClCompile Include="printing\PopupPrintPreviewCoverageIntegrationTests.cpp" />
     <ClCompile Include="printing\PrintDocumentLifetimeTests.cpp" />
     <ClCompile Include="printing\PrintPreviewRenderCoverageIntegrationTests.cpp" />
     <ClCompile Include="shell\BlockingAppFocusTests.cpp" />
