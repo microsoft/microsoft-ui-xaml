@@ -209,6 +209,12 @@ Leave a stroke, fill, or marker brush null to use the chart palette. A null data
 instead falls back to `Chart.Foreground`; see [How brushes are used](#how-brushes-are-used) and
 [How the palette works](#how-the-palette-works).
 
+Default data markers draw at `6` DIP (`ChartsDataMarkerSize`, including `StrokeThickness == 0`),
+switching to `8` DIP (`ChartsDataMarkerSizeLarge`) for strokes at or above `3` DIP and in High
+Contrast (`ChartsDataMarkerSizeHighContrast`). Default data labels position `Above` on line and area
+series and `OutsideEnd` on bar series, and are hidden when a point's value lies outside explicit
+`LinearAxis.Minimum` or `Maximum` bounds (explicit `DataLabelOverrides` remain visible).
+
 ```xaml
 <charts:LineSeries Title="Profit"
                    XValues="{x:Bind Month, Mode=OneTime}"
@@ -236,7 +242,7 @@ different:
 | Property                                                                  | Null                                  | Non-`SolidColorBrush`                       |
 |---------------------------------------------------------------------------|---------------------------------------|----------------------------------------------|
 | `CartesianAxis.GridLineMajorBrush`, `GridLineMinorBrush`, `TickBrush`, `TickLabelBrush`, `AxisLineBrush` | Resolves the keyed theme resource. | Retains the value, writes a diagnostic, and resolves the keyed theme resource. |
-| `CartesianSeries.Stroke`, `DataMarkerBrush`, `AreaSeries.Fill`, `BarSeries.Fill` | Takes the series' palette color for that role. | Takes the series' palette color for that role. |
+| `CartesianSeries.Stroke`, `DataMarkerBrush`, `AreaSeries.Fill`, `BarSeries.Fill` | Takes the series' palette color for that role (except `BarSeries.Stroke`, which draws no outline in Light/Dark themes and a `1` DIP system-color border in High Contrast). | Takes the series' palette color for that role. |
 | `DataMarkerOverride.Brush`                                                 | Inherits `DataMarkerBrush`, then the marker palette color. | Inherits `DataMarkerBrush`, then the marker palette color. |
 | `CartesianSeries.DataLabelBrush`                                           | Falls back to `Chart.Foreground`.      | Falls back to `Chart.Foreground`.             |
 | `DataLabelOverride.Brush`                                                  | Inherits `DataLabelBrush`, then `Chart.Foreground`. | Inherits `DataLabelBrush`, then `Chart.Foreground`. |
@@ -261,20 +267,27 @@ The axis resource keys are:
 labels. Tick labels are the exception: they use `CartesianAxis.TickLabelBrush`, then
 `ChartsTickLabelBrush`. Set both when one color must cover all chart text.
 
-Series and per-point override brushes stay live after assignment: changing the `Color` of a
-`SolidColorBrush` updates the rendered elements that reference it. Axis brush properties are
-re-applied when the property value changes; changing the `Color` inside an already assigned axis
-brush does not itself notify the axis.
+Series, axis, and per-point override brushes stay live after assignment: changing the `Color` of an
+effective `SolidColorBrush` updates the rendered elements that reference it, and fallback axis
+brushes refresh automatically when `Chart.ActualTheme` changes. Explicit solid axis brushes remain
+pinned across theme changes.
 
 ## How the palette works
 
-Leave a brush null to let the chart assign a palette slot. A series takes at most three slots —
-one for its stroke, one for its fill, and one for its data markers. Each slot is taken only once
-the series is connected to a chart, that role is actually needed for what is drawn, and no
-supported explicit brush supplies a color. The slot index stays with the series object for its
-lifetime, including across brush changes and across removal from and re-addition to a chart. Its
-resolved color is refreshed from the active palette bank on theme or system-palette changes.
-Arbitrary runtime edits to palette resources are not observed by themselves.
+Leave a brush null to let the chart assign a palette slot. Each series takes at most **one** sticky
+palette slot shared across its stroke, fill, and data markers so the series reads as one color. The
+slot is taken once the series is connected to a chart, any role needs a palette color, and no
+supported explicit brush supplies it. The slot index stays with the series object for its lifetime,
+including across brush changes and across removal from and re-addition to a chart. Its resolved
+color refreshes from the active `ChartColorLight1`-`40` / `ChartColorDark1`-`40` bank on theme or
+system-palette changes (all 40 slots meet WCAG 1.4.11 >= 3:1 contrast against Light and Dark
+surfaces). Arbitrary runtime edits to palette resources are not observed by themselves.
+
+In High Contrast themes, the Light/Dark palette and explicit app series brushes (including
+per-point brush overrides) are ignored: series cycle through distinct system contrast colors by
+their position in `Chart.Series` without consuming Light/Dark palette slots, and line and area
+series automatically display 8 DIP per-slot distinct marker shapes. Leaving High Contrast restores
+the prior app settings.
 
 Data labels never take a palette color; their fallback is `Chart.Foreground`.
 
@@ -318,9 +331,20 @@ changing the `Color` of a `SolidColorBrush` updates every point that references 
 `Background` renders transparent, and a non-solid text foreground leaves that role at the
 renderer's default color.
 
-Set `Chart.FontFamily` and `Chart.FontSize` to change renderer-generated chart text. Font weight
-and style are not chart-wide presentation properties. Applications compose their own chart title
-and subtitle around the control.
+Set `Chart.FontFamily` to change the typeface across tick labels, axis titles, legend text, data
+labels, and empty-state text. Chart text scales with the Windows **Text size** accessibility
+setting unless `Chart.IsTextScaleFactorEnabled` is set to `false`. Tick labels and data labels use
+keyed font-size resources (`ChartsTickLabelFontSize` and `ChartsDataLabelFontSize`, both `12` DIP
+by default); `Chart.FontSize` does not override those per-element sizes. Font weight and style are
+not chart-wide presentation properties. Applications compose their own chart title and subtitle
+around the control.
+
+When `Chart.IsEnabled` is `false`, chart text and disabled chrome use
+`ChartsControlDisabledForegroundBrush`, and series dim by `ChartsDisabledSeriesOpacity` (`0.4`) in
+Light and Dark themes (or system disabled gray in High Contrast). When `Chart.Series` is non-empty but every series has `IsVisible="False"`, the chart
+renders a centered empty-state message ("No series selected" / "Choose at least one series to show
+the chart.") sized by `ChartsEmptyStateTitleFontSize` (`14` DIP),
+`ChartsEmptyStateSubtitleFontSize` (`12` DIP), and `ChartsEmptyStateTextSpacing` (`8` DIP).
 
 Set `Chart.Foreground` for legend text, legend titles, axis titles, and data labels. Set
 `CartesianAxis.TickLabelBrush` for one axis, or override `ChartsTickLabelBrush` for the
@@ -739,8 +763,8 @@ This is the content property of `Chart`, so in markup series can be written as d
 
 Gets or sets whether the chart displays a legend. The default is **false**.
 
-The legend identifies series by their `CartesianSeries.Title`. Set `LegendTitle` to give the
-legend a heading.
+When shown, the legend is positioned bottom-centered by default and identifies series by their
+`CartesianSeries.Title`. Set `LegendTitle` to give the legend a heading.
 
 ```xaml
 <charts:Chart ShowLegend="True" LegendTitle="Regions">
@@ -953,9 +977,10 @@ This differs from the series brushes. `CartesianSeries.Stroke`, `AreaSeries.Fill
 If neither the property nor the theme resource supplies a color, the local renderer color is
 cleared and the renderer's own default applies.
 
-Axis brush colors are re-applied when the brush property changes or the axis reconnects. They are
-not currently refreshed when `ActualTheme` changes, and changing `SolidColorBrush.Color` in place
-does not notify the axis.
+Axis brush colors are re-applied when the brush property changes, when the axis reconnects, or when
+`Chart.ActualTheme` changes (which re-resolves fallback theme brushes while keeping explicit solid
+brushes pinned). Changing `SolidColorBrush.Color` in place on an effective brush updates the axis
+and schedules a redraw.
 
 `CartesianAxis` derives from `DependencyObject`, not `FrameworkElement`, so implicit styles do not
 apply to it. Set the brushes per instance, or redefine the keyed resources application-wide.
@@ -1029,11 +1054,17 @@ axis.Maximum(nullptr);   // Back to automatic.
 `Minimum`, `Maximum`, and `Spacing` are validated when set. An invalid value throws
 `E_INVALIDARG` and leaves the axis unchanged:
 
-- `Minimum` and `Maximum`, when not null, must be finite.
+- `Minimum` and `Maximum`, when not null, must be finite and within `+/- double.MaxValue / 64`.
 - `Minimum` must be less than `Maximum` when both are set. An inverted range is rejected, not
   reordered.
-- `Spacing`, when not null, must be finite and greater than zero.
+- `Spacing`, when not null, must be finite, greater than zero, and produce at most 1,000 major
+  intervals across the effective range.
 - `Spacing` must not be greater than `Maximum - Minimum` when all three are set.
+
+When tick labels at a valid explicit `Spacing` do not fit in the available axis length, the chart
+temporarily steps the displayed interval by whole multiples (`2`, `5`, `10`, `20`, `50`, ...) until
+labels fit, returning to `Spacing` when space increases; `LinearAxis.Spacing` retains the app's
+value.
 
 These three properties are ordinary WinRT properties, not dependency properties, so they support
 `{x:Bind}`, XAML attribute syntax, and code assignment, but not `{Binding}`, `Style` setters, or
@@ -1079,8 +1110,14 @@ keep the order of the source collection.
 ### Remarks
 
 `SortKey` decides *what* is sorted on and `SortOrder` decides the direction. With
-`CategorySortKey.Value`, sorting is by the category value itself — ordinal and case-sensitive for
-strings, and numeric for numeric categories.
+`CategorySortKey.Value`, sorting is by the category value itself: ordinal and case-sensitive for
+strings, and numeric for numeric or date categories.
+
+Category tick labels always remain horizontal (no rotated or staggered labels). When a label does
+not fit on one line, the chart wraps up to two lines within the axis slot budget, then applies
+cluster-safe end ellipsis (with RTL awareness) or automatic middle ellipsis when two or more
+distinct category names would otherwise end-trim identically. Full unmodified category names remain
+preserved in series data.
 
 ## Other CategoryAxis members
 
@@ -1149,7 +1186,9 @@ properties.
 Gets or sets the interval used for major ticks. The default is `DateTimeIntervalType.Auto`.
 
 `Auto` selects the interval from the axis range and the length available along the physical axis,
-and re-selects it as either changes. Any other value fixes the interval.
+re-selecting it as either changes and restoring default plotting when returning from an explicit
+interval. An explicit interval (`Day`, `Week`, `Month`, or `Year`) fixes the unit and steps by
+whole multiples of that unit if labels do not fit in the available length.
 
 ```csharp
 axis.IntervalType = DateTimeIntervalType.Week;
@@ -1448,10 +1487,13 @@ public class AreaSeries : CartesianSeries
 ## AreaSeries.Fill property
 
 Gets or sets the brush from which the area fill color is resolved. The default is **null**, in
-which case the series takes a color from the chart palette.
+which case the series draws a flat soft fill in its palette color using `ChartsAreaFillOpacity`
+(`0.24` in Light, `0.32` in Dark, and `0` in High Contrast). An explicit `SolidColorBrush` paints
+as a solid fill in Light and Dark. In High Contrast, the area fill is transparent and the series
+outline draws at a minimum thickness of `1` DIP.
 
 `Fill` is independent of `Stroke`: an area series can outline and fill in different colors, and
-setting one while leaving the other null is supported. Only the brush's color is used — see
+setting one while leaving the other null is supported. Only the brush's color is used; see
 [How brushes are used](#how-brushes-are-used).
 
 ## Other AreaSeries members
@@ -1515,6 +1557,10 @@ and back, or remove and re-add the series so it reconnects using the requested o
 
 Gets or sets the brush from which each bar's fill color is resolved. The default is **null**, in
 which case the series takes a color from the chart palette.
+
+When `CartesianSeries.Stroke` is **null** on a `BarSeries`, bars draw without an outline in Light
+and Dark themes (`StrokeThickness` is ignored) and with a `1` DIP system-color border in High
+Contrast. Setting an explicit `Stroke` draws a bar outline at `StrokeThickness`.
 
 ## Other BarSeries members
 
@@ -1623,18 +1669,22 @@ into scope where your own resources can override them.
 </Application.Resources>
 ```
 
-The control and axis brushes are defined in `Default`, `Light`, and `HighContrast` theme
-dictionaries. The palette colors are root-level keys, not theme-dictionary entries.
+The control, axis, and area-opacity resources are defined in `Dark`, `Light`, and `HighContrast`
+theme dictionaries. The palette brushes and typography/sizing style values are root-level keys, not
+theme-dictionary entries.
 
 `XamlChartsResources` sets its `Source` to the packaged `Themes/ThemeResources.xaml` in the
-Charts component. It carries the keys listed above; it is not the source of the `Chart` control
+Charts component. It carries the keys listed below; it is not the source of the `Chart` control
 template, which comes from the control's own default style.
 
-| Key group | Keys                                                                                          |
-|-----------|-------------------------------------------------------------------------------------------------|
-| Control   | `ChartsControlBackgroundBrush`, `ChartsControlForegroundBrush`, `ChartsControlBorderBrush`        |
-| Axis      | `ChartsGridLineMajorBrush`, `ChartsGridLineMinorBrush`, `ChartsTickBrush`, `ChartsTickLabelBrush`, `ChartsAxisLineBrush` |
-| Palette   | `ChartColorLight1`–`ChartColorLight40`, `ChartColorDark1`–`ChartColorDark40`                      |
+| Key group | Scope | Keys |
+|---|---|---|
+| Control | ThemeDictionary (`Dark`, `Light`, `HighContrast`) | `ChartsControlBackgroundBrush`, `ChartsControlForegroundBrush`, `ChartsControlDisabledForegroundBrush` |
+| Axis | ThemeDictionary (`Dark`, `Light`, `HighContrast`) | `ChartsGridLineMajorBrush`, `ChartsGridLineMinorBrush`, `ChartsTickBrush`, `ChartsTickLabelBrush`, `ChartsAxisLineBrush` |
+| Area fill | ThemeDictionary (`Dark`, `Light`, `HighContrast`) | `ChartsAreaFillOpacity` (`0.24` Light, `0.32` Dark, `0` HighContrast) |
+| Typography & spacing | Root (`x:Double`) | `ChartsTickLabelFontSize` (`12`), `ChartsDataLabelFontSize` (`12`), `ChartsEmptyStateTitleFontSize` (`14`), `ChartsEmptyStateSubtitleFontSize` (`12`), `ChartsEmptyStateTextSpacing` (`8`) |
+| Markers & state | Root (`x:Double`) | `ChartsDataMarkerSize` (`6`), `ChartsDataMarkerSizeLarge` (`8`), `ChartsDataMarkerSizeHighContrast` (`8`), `ChartsDisabledSeriesOpacity` (`0.4`) |
+| Palette | Root (`SolidColorBrush`) | `ChartColorLight1`-`ChartColorLight40`, `ChartColorDark1`-`ChartColorDark40` |
 
 ## Other XamlChartsResources members
 
