@@ -2930,8 +2930,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
 
     // An app's own view that implements ICollectionViewShaping (like a toolkit view): it sorts and filters a fixed list
-    // itself, by reflection, and announces each recompute as a Reset. No groups.
-    internal sealed partial class AppShapingView : ICollectionView, ICollectionViewShaping
+    // itself, by reflection, and announces each recompute as a Reset. It does not group, even when CanGroup is set.
+    internal partial class AppShapingView : ICollectionView, ICollectionViewShaping
     {
         private readonly List<object> m_source;
         private List<object> m_items;
@@ -2965,8 +2965,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public string Culture { get; set; } = string.Empty;
         public bool CanSortValue { get; set; } = true;
         public bool CanSort => CanSortValue;
-        public bool CanFilter => true;
-        public bool CanGroup => false;
+        public bool CanFilterValue { get; set; } = true;
+        public bool CanFilter => CanFilterValue;
+        public bool CanGroupValue { get; set; }
+        public bool CanGroup => CanGroupValue;
 
         public void Refresh()
         {

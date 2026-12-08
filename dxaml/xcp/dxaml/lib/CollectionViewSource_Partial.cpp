@@ -177,6 +177,8 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     BOOLEAN valid = false;
     bool isShapingRequested = false;
     bool isShapeable = false;
+    bool isPublished = false;
+    bool isFactorySource = false;
     // App code run here (a Filter or CurrentChanging handler) may re-enter EnsureView; the newest call publishes.
     const UINT generation = ++m_viewGeneration;
     auto isSuperseded = [&]() { return generation != m_viewGeneration; };
@@ -192,8 +194,13 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     if (pNewSource != NULL)
     {
 #ifdef MUX_PRERELEASE
-        IFC(CheckShapingSupported(pNewSource));
-        IFC(IsShapingRequested(pNewSource, &isShapingRequested));
+        // A factory's view is checked once it exists.
+        isFactorySource = ctl::is<ICollectionViewFactory>(pNewSource);
+        if (!isFactorySource)
+        {
+            IFC(CheckShapingSupported(pNewSource));
+            IFC(IsShapingRequested(pNewSource, &isShapingRequested));
+        }
 #endif
         IFC(CollectionViewManager::GetViewRecord(pNewSource, this, isShapingRequested, &pView, &isShapeable));
 
@@ -204,12 +211,27 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
 #ifdef MUX_PRERELEASE
         if (isShapeable)
         {
-            auto pShapingView = static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView));
-            pShapingView->SetSourceCollection(pNewSource);
-            IFC(ApplyPropertiesToView(pShapingView));
+            static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView))->SetSourceCollection(pNewSource);
+            IFC(ApplyPropertiesToView(pView, ShapingTargetKind::Framework));
             if (isSuperseded())
             {
                 goto Cleanup;
+            }
+        }
+        else if (isFactorySource)
+        {
+            // As in GetViewRecord, IsSourceGrouped does not apply to a factory's view.
+            if (ctl::is<ICollectionViewShaping>(pView))
+            {
+                IFC(ApplyPropertiesToView(pView, ShapingTargetKind::App));
+                if (isSuperseded())
+                {
+                    goto Cleanup;
+                }
+            }
+            else
+            {
+                IFC(CheckShapingSupported(pNewSource));
             }
         }
 #endif
@@ -231,6 +253,7 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
         MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::CollectionViewSource_View),
         pView,
         TRUE /*fAllowReadOnly*/));
+    isPublished = true;
 
     // Notify of the changes
     if (m_pCVSViewChangedEventSource != NULL)
@@ -239,6 +262,15 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     }
 
 Cleanup:
+    if (!isSuperseded())
+    {
+        // A view that is not published must not be shaped through this.
+        if (FAILED(hr) && !isPublished && pView && m_tpShapingView.Get() == pView)
+        {
+            IGNOREHR(DetachShapingView());
+        }
+        m_isFactoryViewPending = !isPublished && isFactorySource;
+    }
     ReleaseInterface(pView);
     RRETURN(hr);
 }

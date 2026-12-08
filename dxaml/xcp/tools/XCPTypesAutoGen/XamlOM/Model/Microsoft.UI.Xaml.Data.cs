@@ -752,8 +752,8 @@ namespace Microsoft.UI.Xaml.Data
         OrdinalIgnoreCase = 5,
     }
 
-    // Shaping capability of an ICollectionView, which it requires: a view a CollectionViewSource shapes forwards
-    // these to the owning CollectionViewSource.
+    // Shaping capability of an ICollectionView, which it requires. A CollectionViewSource copies its rules into the
+    // view's; changes made on the view do not flow back to the CollectionViewSource.
     [Implements(typeof(Microsoft.UI.Xaml.Data.ICollectionView))]
     [DXamlIdlGroup("coretypes2")]
     [HideFromOldCodeGen]

@@ -793,7 +793,7 @@ Each starts at 1, the first release.
 
 # Appendix
 
-## API notes not yet in the API spec
+## API notes not in the API spec
 
 These contracts are documented only here; they belong in the [API spec](../../api-specs/TableView/TableView-spec.md).
 
@@ -814,7 +814,7 @@ These contracts are documented only here; they belong in the [API spec](../../ap
 
 ## Non-goals and deferred work
 
-- **Not yet implemented:** trailing frozen columns, multi-select, `RowStyle`/`CellStyle`.
+- **Not implemented:** trailing frozen columns, multi-select, `RowStyle`/`CellStyle`.
 - **Deferred:** `Auto` shrink, multi-column sort, clipboard, incremental loading.
 - **Deferred to V2 / future DataGrid:** cell editing (see [Editing](#editing)).
 - **Non-goals:** column virtualization, row headers, marquee selection, spreadsheet-style interaction.

@@ -2287,25 +2287,377 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a rule on a CollectionViewSource over an ICollectionViewFactory throws even when the factory's view can shape itself. WPF would apply it per CanSort/CanFilter; this pins the documented WinUI deviation until the CollectionViewSource drives such views through ICollectionViewShaping.")]
-        public void VerifyRuleOnCollectionViewFactorySourceThrows()
+        [TestProperty("Description", "Verifies a CollectionViewSource over an ICollectionViewFactory copies its sort, group, CustomSort, Culture and Filter event into the factory's view through ICollectionViewShaping, under one DeferRefresh, as WPF's ApplyPropertiesToView does.")]
+        public void VerifyFactoryViewReceivesRules()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc", "dddd" });
+                var view = factory.ShapingView;
+                view.CanGroupValue = true;
+                var cvs = new CollectionViewSource { Culture = "fr-FR" };
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Length"));
+                cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                cvs.Source = factory;
+
+                Verify.AreSame(view, cvs.View, "The View is the one the factory created.");
+                Verify.AreEqual(1, view.DeferredRefreshCount, "The rules were copied under one DeferRefresh.");
+                Verify.AreEqual(1, view.SortDescriptions.Count, "The sort reached the view.");
+                Verify.AreEqual("Length", view.SortDescriptions[0].PropertyName, "It is the CollectionViewSource's sort.");
+                Verify.AreEqual(CollectionViewSortDirection.Descending, view.SortDescriptions[0].Direction, "With its direction.");
+                Verify.AreEqual(1, view.GroupDescriptions.Count, "The group reached the view.");
+                Verify.AreEqual("Length", ((PropertyGroupDescription)view.GroupDescriptions[0]).PropertyName, "It is the CollectionViewSource's group.");
+                Verify.AreEqual("fr-FR", view.Culture, "The Culture reached the view.");
+                Verify.IsNotNull(view.Filter, "The Filter event reached the view as its Filter.");
+                Verify.AreEqual("dddd ccc bb", string.Join(" ", view), "The view filters through the event and sorts by the copied sort.");
+
+                cvs.CustomSort = (left, right) => string.CompareOrdinal((string)left, (string)right);
+                Verify.IsNotNull(view.CustomSort, "The CustomSort reached the view.");
+                Verify.AreEqual(0, view.SortDescriptions.Count, "It replaced the sort there too.");
+                cvs.CustomSort = null;
+                Verify.IsNull(view.CustomSort, "Clearing it clears the one copied into the view.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies IsSourceGrouped does not apply to an ICollectionViewFactory source, as its View is the factory's view either way: a factory's view that implements ICollectionViewShaping gets the rules.")]
+        public void VerifySourceGroupedFactoryViewReceivesRules()
         {
             RunOnUIThread.Execute(() =>
             {
                 var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
-                var cvs = new CollectionViewSource { Source = factory };
+                var view = factory.ShapingView;
+                var cvs = new CollectionViewSource { IsSourceGrouped = true };
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.Source = factory), "A sort set before the Source is accepted.");
 
-                Verify.AreSame(factory.View, cvs.View, "The View is the one the factory created.");
-                Verify.IsTrue(factory.View.CanSort && factory.View.CanFilter, "The factory's view could sort and filter itself.");
+                Verify.AreSame(view, cvs.View, "The View is the one the factory created.");
+                Verify.AreEqual("ccc bb a", string.Join(" ", view), "The view sorts by the copied sort.");
+                cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                Verify.AreEqual("ccc bb", string.Join(" ", view), "A filter added later reaches the view.");
+            });
+        }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a rule a factory's view cannot apply (CanSort, CanGroup or CanFilter false) throws, as WPF's CannotSortView, CannotGroupView and CannotFilterView do, that the view's other rules still apply, and that a view not published for such a rule is published once the rule is removed.")]
+        public void VerifyFactoryViewCannotShapeThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new object[] { "bb", "a", "ccc" };
+
+                var cannotSort = new AppShapingViewFactory(items);
+                cannotSort.ShapingView.CanSortValue = false;
+                var cvs = new CollectionViewSource { Source = cannotSort };
                 Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending))),
-                    "A sort on the CollectionViewSource throws for a factory's view.");
+                    "A sort the view cannot apply throws.");
+                Verify.AreEqual(0, cannotSort.ShapingView.SortDescriptions.Count, "Nothing reached the view.");
+                cvs.SortDescriptions.Clear();
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.CustomSort = (left, right) => 0),
+                    "A CustomSort needs CanSort too.");
+                Verify.IsNull(cannotSort.ShapingView.CustomSort, "It did not reach the view.");
+                cvs.CustomSort = null;
+                cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                Verify.AreEqual(2, cannotSort.ShapingView.Count, "A filter the view can apply still applies.");
+
+                var cannotGroup = new AppShapingViewFactory(items);
+                Verify.IsFalse(cannotGroup.ShapingView.CanGroup, "Precondition: the view cannot group.");
+                cvs = new CollectionViewSource { Source = cannotGroup };
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.GroupDescriptions.Add(new PropertyGroupDescription("Length"))),
+                    "A group the view cannot apply throws.");
+                Verify.AreEqual(0, cannotGroup.ShapingView.GroupDescriptions.Count, "Nothing reached the view.");
+
+                var cannotFilter = new AppShapingViewFactory(items);
+                cannotFilter.ShapingView.CanFilterValue = false;
+                cvs = new CollectionViewSource { Source = cannotFilter };
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Filter += (sender, args) => { }),
+                    "A filter the view cannot apply throws.");
+                Verify.IsNull(cannotFilter.ShapingView.Filter, "Nothing reached the view.");
+
+                var sortFirst = new AppShapingViewFactory(items);
+                sortFirst.ShapingView.CanSortValue = false;
+                cvs = new CollectionViewSource();
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending));
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Source = sortFirst),
+                    "A sort set before the Source throws when the view cannot apply it.");
+                Verify.IsNull(cvs.View, "It was not published.");
+                Verify.AreEqual(0, sortFirst.ShapingView.SortDescriptions.Count, "No sort reached it.");
+                Verify.IsTrue(ThrownMessage(() => cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending))).Contains("CanSort"),
+                    "Another rule change asks the factory for its view again, which still cannot sort.");
+                Verify.IsNull(cvs.View, "It is still not published.");
+                cvs.SortDescriptions.Clear();
+                Verify.AreSame(sortFirst.View, cvs.View, "Removing the sort it cannot apply publishes the factory's view.");
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1),
+                    "A filter the factory's view can apply is accepted.");
+                Verify.IsNotNull(sortFirst.ShapingView.Filter, "The filter reached it.");
+                Verify.AreEqual(2, sortFirst.ShapingView.Count, "It filters.");
+
+                // View keeps the previous Source's view while the factory's is not published (as in WPF).
+                var replacing = new AppShapingViewFactory(items);
+                replacing.ShapingView.CanSortValue = false;
+                cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                var listView = cvs.View;
+                Verify.IsTrue(ThrownMessage(() => cvs.Source = replacing).Contains("CanSort"), "The factory's view cannot sort.");
+                Verify.AreSame(listView, cvs.View, "View is unchanged.");
+                Verify.IsTrue(ThrownMessage(() => cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending))).Contains("CanSort"),
+                    "A rule change reports what the factory's view cannot do.");
+                cvs.SortDescriptions.Clear();
+                Verify.AreSame(replacing.View, cvs.View, "Removing the sort it cannot apply publishes the factory's view.");
+                var valid = new AppShapingViewFactory(items);
+                cvs.Source = valid;
+                Verify.AreSame(valid.View, cvs.View, "A valid factory's view is published.");
+            });
+        }
+
+        private static string ThrownMessage(Action action)
+        {
+            try
+            {
+                action();
+                return "no exception";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a factory's view with its own sort, wrapped by a CollectionViewSource without rules, takes the CollectionViewSource's empty sort, as WPF's ApplyPropertiesToView does.")]
+        public void VerifyFactoryViewStartsFromEmptyRules()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                var view = factory.ShapingView;
+                view.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending));
+                Verify.AreEqual("a bb ccc", string.Join(" ", view), "Precondition: the view sorts itself.");
+
+                var cvs = new CollectionViewSource { Source = factory };
+                Verify.AreSame(view, cvs.View, "The View is the one the factory created.");
+                Verify.AreEqual(0, view.SortDescriptions.Count, "Its own sort was replaced.");
+                Verify.AreEqual("bb a ccc", string.Join(" ", view), "It no longer sorts.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a rule on a CollectionViewSource over an ICollectionViewFactory whose view does not implement ICollectionViewShaping throws, whether it is set before or after the Source.")]
+        public void VerifyFactoryViewWithoutShapingInterfaceThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new object[] { "bb", "a", "ccc" };
+                var plainView = new CollectionViewSource { Source = Iterate(items) }.View;
+                Verify.IsFalse(plainView is ICollectionViewShaping, "Precondition: the factory's view cannot shape.");
+                var factory = new AppShapingViewFactory(plainView);
+
+                var cvs = new CollectionViewSource { Source = factory };
+                Verify.AreSame(plainView, cvs.View, "Without rules, the factory's view is the View.");
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending))),
+                    "A sort set after the Source throws.");
                 cvs.SortDescriptions.Clear();
                 Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Filter += (sender, args) => { }),
-                    "A filter on the CollectionViewSource throws for a factory's view.");
-                Verify.AreEqual(0, factory.View.SortDescriptions.Count, "Nothing reached the factory's view.");
-                Verify.IsNull(factory.View.Filter, "Nor its Filter.");
+                    "A filter set after the Source throws.");
+
+                cvs = new CollectionViewSource();
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Length"));
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Source = factory),
+                    "A group set before the Source throws.");
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies later rule changes on the CollectionViewSource reach a factory's view per kind of rule, and wait for the CollectionViewSource's DeferRefresh.")]
+        public void VerifyFactoryViewForwardsLaterRuleChanges()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                var view = factory.ShapingView;
+                view.CanGroupValue = true;
+                var cvs = new CollectionViewSource { Source = factory };
+
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
+                Verify.AreEqual(1, view.SortDescriptions.Count, "A sort added later reaches the view.");
+                Verify.AreEqual("ccc bb a", string.Join(" ", view), "The view sorts by it.");
+
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Length"));
+                Verify.AreEqual(1, view.GroupDescriptions.Count, "A group added later reaches the view.");
+                Verify.AreEqual(1, view.SortDescriptions.Count, "The sort stays.");
+
+                FilterEventHandler handler = (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                cvs.Filter += handler;
+                Verify.AreEqual("ccc bb", string.Join(" ", view), "A Filter handler added later filters the view.");
+                cvs.Filter -= handler;
+                Verify.IsNull(view.Filter, "Removing the last handler clears the Filter set on the view.");
+                Verify.AreEqual(3, view.Count, "The view no longer filters.");
+
+                cvs.Culture = "de-DE";
+                Verify.AreEqual("de-DE", view.Culture, "A Culture set later reaches the view.");
+
+                using (cvs.DeferRefresh())
+                {
+                    cvs.SortDescriptions.Clear();
+                    Verify.AreEqual(1, view.SortDescriptions.Count, "A change under DeferRefresh waits.");
+                }
+                Verify.AreEqual(0, view.SortDescriptions.Count, "It reaches the view when the deferral closes.");
+
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Ascending));
+                view.DeferRefreshException = new ArgumentException("The app's view rejects the change.");
+                Verify.AreEqual("ArgumentException", ThrownTypeName(() => cvs.GroupDescriptions.Clear()), "The view's failure is reported.");
+                view.DeferRefreshException = null;
+                var resets = 0;
+                view.VectorChanged += (sender, args) => resets++;
+                cvs.Refresh();
+                Verify.AreEqual(0, view.GroupDescriptions.Count, "Refresh copies the rule the failed copy left pending.");
+                Verify.AreEqual(1, resets, "The copy recomputes the view once; Refresh does not recompute it again.");
+                Verify.AreEqual("a bb ccc", string.Join(" ", view), "The sort stays.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies rules changed on a factory's view do not flow back to the CollectionViewSource, and a later change of another kind on the CollectionViewSource keeps them.")]
+        public void VerifyFactoryViewEditsDoNotFlowBack()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                var view = factory.ShapingView;
+                view.CanGroupValue = true;
+                var cvs = new CollectionViewSource();
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
+                cvs.Source = factory;
+
+                view.SortDescriptions.Clear();
+                view.GroupDescriptions.Add(new PropertyGroupDescription("Length"));
+                view.Culture = "de-DE";
+                Verify.AreEqual(1, cvs.SortDescriptions.Count, "The CollectionViewSource keeps its sort.");
+                Verify.AreEqual(0, cvs.GroupDescriptions.Count, "A group added to the view is not added to the CollectionViewSource.");
+                Verify.AreEqual(string.Empty, cvs.Culture, "Nor its Culture.");
+
+                cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                Verify.AreEqual(0, view.SortDescriptions.Count, "A filter change keeps the view's own sort.");
+                Verify.AreEqual(1, view.GroupDescriptions.Count, "And its own group.");
+                Verify.AreEqual("de-DE", view.Culture, "And its own Culture.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies live shaping reaches a factory's view through ICollectionViewLiveShaping only where its CanChangeLive* is true, and is skipped without error elsewhere and for a view without that interface, as in WPF.")]
+        public void VerifyFactoryViewLiveShapingAppliedWhenSupported()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new object[] { "bb", "a", "ccc" };
+                var view = new AppLiveShapingView(items, canChangeLiveSorting: true, canChangeLiveFiltering: false, canChangeLiveGrouping: true);
+                var cvs = new CollectionViewSource { IsLiveSortingRequested = true, IsLiveFilteringRequested = true };
+                cvs.LiveSortingProperties.Add("Length");
+                cvs.LiveFilteringProperties.Add("Length");
+                cvs.LiveGroupingProperties.Add("Length");
+                cvs.Source = new AppShapingViewFactory(view);
+
+                Verify.AreEqual(true, view.IsLiveSorting, "Live sorting reached the view.");
+                Verify.AreEqual("Length", string.Join(" ", view.LiveSortingProperties), "With its properties.");
+                Verify.IsNull(view.IsLiveFiltering, "Live filtering, which the view cannot change, was skipped.");
+                Verify.AreEqual(0, view.LiveFilteringProperties.Count, "With its properties.");
+                Verify.AreEqual(false, view.IsLiveGrouping, "Live grouping, not requested, was turned off.");
+                Verify.AreEqual(0, view.LiveGroupingProperties.Count, "Its properties are copied only when requested.");
+
+                cvs.LiveSortingProperties.Add("Chars");
+                Verify.AreEqual("Length Chars", string.Join(" ", view.LiveSortingProperties), "A property added later reaches the view.");
+                cvs.IsLiveSortingRequested = false;
+                Verify.AreEqual(false, view.IsLiveSorting, "Turning it off later reaches the view.");
+                Verify.AreEqual(0, view.LiveSortingProperties.Count, "And clears its properties.");
+
+                var plain = new AppShapingViewFactory(items);
+                cvs = new CollectionViewSource { IsLiveSortingRequested = true };
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.Source = plain),
+                    "A view without ICollectionViewLiveShaping is used without live shaping.");
+                Verify.AreSame(plain.View, cvs.View, "It is the View.");
+                var deferredRefreshCount = plain.ShapingView.DeferredRefreshCount;
+                cvs.IsLiveSortingRequested = false;
+                Verify.AreEqual(deferredRefreshCount, plain.ShapingView.DeferredRefreshCount, "A live change it cannot take does not defer and recompute it.");
+
+                var fixedLive = new AppLiveShapingView(items, canChangeLiveSorting: false, canChangeLiveFiltering: false, canChangeLiveGrouping: false);
+                cvs = new CollectionViewSource { Source = new AppShapingViewFactory(fixedLive) };
+                deferredRefreshCount = fixedLive.DeferredRefreshCount;
+                cvs.IsLiveSortingRequested = true;
+                Verify.AreEqual(deferredRefreshCount, fixedLive.DeferredRefreshCount, "Nor for a view whose CanChangeLive* are all false.");
+                Verify.IsNull(fixedLive.IsLiveSorting, "Which is left alone.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a factory's view the CollectionViewSource replaced loses the Filter set on it, keeps its sort and a Filter of its own, and the new view gets the rules.")]
+        public void VerifyReplacedFactoryViewDropsForwardedFilter()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new object[] { "bb", "a", "ccc" };
+                var first = new AppShapingViewFactory(items);
+                var second = new AppShapingViewFactory(items);
+                var cvs = new CollectionViewSource();
+                cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
+                cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+                cvs.Source = first;
+                Verify.IsNotNull(first.ShapingView.Filter, "Precondition: the first view filters through the event.");
+
+                cvs.Source = second;
+                Verify.IsNull(first.ShapingView.Filter, "The replaced view loses the Filter set on it.");
+                Verify.AreEqual(3, first.ShapingView.Count, "It no longer filters.");
+                Verify.AreEqual(1, first.ShapingView.SortDescriptions.Count, "It keeps its sort, as in WPF.");
+                Verify.IsNotNull(second.ShapingView.Filter, "The new view filters through the event.");
+                Verify.AreEqual("ccc bb", string.Join(" ", second.ShapingView), "And sorts.");
+
+                CollectionViewFilter ownFilter = item => true;
+                second.ShapingView.Filter = ownFilter;
+                cvs.Source = first;
+                Verify.IsNotNull(second.ShapingView.Filter, "A Filter the app set on the view is kept.");
+                Verify.AreEqual(3, second.ShapingView.Count, "It is the app's.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the Filter set on a factory's view refers to the CollectionViewSource weakly: the view does not keep it alive, and once it is gone the Filter accepts every item.")]
+        public void VerifyFactoryViewFilterWrapperDoesNotLeakCvs()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+            AppShapingView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                view = CreateFactoryViewWithFilterEvent(tracked);
+                Verify.AreEqual(2, view.Count, "Precondition: the view filters through the event.");
+            });
+
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(view.Filter, "The view keeps its Filter.");
+                view.Refresh();
+                Verify.AreEqual(3, view.Count, "Without the CollectionViewSource, it accepts every item.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AppShapingView CreateFactoryViewWithFilterEvent(Dictionary<string, WeakReference> tracked)
+        {
+            var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+            var cvs = new CollectionViewSource();
+            cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
+            cvs.Source = factory;
+            tracked["CollectionViewSource"] = new WeakReference(cvs);
+            return factory.ShapingView;
+        }
+
+        private static IEnumerable<object> Iterate(IEnumerable<object> items)
+        {
+            foreach (var item in items)
+            {
+                yield return item;
+            }
         }
 
         [TestMethod]
@@ -3078,21 +3430,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
     }
 
-    // A source that creates its own view: an app view that sorts and filters itself (AppShapingView). Enumerable, as a
-    // CollectionViewSource Source must be, through that view's items.
+    // A source that creates its own view: by default an app view that sorts and filters itself (AppShapingView).
+    // Enumerable, as a CollectionViewSource Source must be, through that view's items.
     internal sealed partial class AppShapingViewFactory : ICollectionViewFactory, IEnumerable<object>
     {
         public AppShapingViewFactory(IEnumerable<object> items)
+            : this(new AppShapingView(items))
         {
-            View = new AppShapingView(items);
         }
 
-        public AppShapingView View { get; }
+        public AppShapingViewFactory(ICollectionView view)
+        {
+            View = view;
+        }
+
+        public ICollectionView View { get; }
+
+        public AppShapingView ShapingView => (AppShapingView)View;
 
         public ICollectionView CreateView() => View;
 
         public IEnumerator<object> GetEnumerator() => View.GetEnumerator();
 
         global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    // An AppShapingView that also implements ICollectionViewLiveShaping, with fixed CanChangeLive* values. It records
+    // the live settings it is given; it does not observe the items.
+    internal sealed partial class AppLiveShapingView : AppShapingView, ICollectionViewLiveShaping
+    {
+        public AppLiveShapingView(IEnumerable<object> items, bool canChangeLiveSorting, bool canChangeLiveFiltering, bool canChangeLiveGrouping)
+            : base(items)
+        {
+            CanChangeLiveSorting = canChangeLiveSorting;
+            CanChangeLiveFiltering = canChangeLiveFiltering;
+            CanChangeLiveGrouping = canChangeLiveGrouping;
+        }
+
+        public bool CanChangeLiveSorting { get; }
+        public bool CanChangeLiveFiltering { get; }
+        public bool CanChangeLiveGrouping { get; }
+        public bool? IsLiveSorting { get; set; }
+        public bool? IsLiveFiltering { get; set; }
+        public bool? IsLiveGrouping { get; set; }
+        public global::Windows.Foundation.Collections.IObservableVector<string> LiveSortingProperties { get; } = new AppObservableVector<string>();
+        public global::Windows.Foundation.Collections.IObservableVector<string> LiveFilteringProperties { get; } = new AppObservableVector<string>();
+        public global::Windows.Foundation.Collections.IObservableVector<string> LiveGroupingProperties { get; } = new AppObservableVector<string>();
     }
 }

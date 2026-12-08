@@ -58,7 +58,8 @@ namespace DirectUI
         _Check_return_ HRESULT get_LiveFilteringPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
         _Check_return_ HRESULT get_LiveGroupingPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
 
-        // While the Filter event has handlers, the view filters through them instead of its Filter delegate.
+        // While the Filter event has handlers, a VectorCollectionView filters through them instead of its Filter
+        // delegate; an app view's Filter is set to a delegate that raises them.
         _Check_return_ HRESULT AddFilterEventHandler(_In_ xaml_data::IFilterEventHandler* pHandler, _Out_ EventRegistrationToken* pToken);
         _Check_return_ HRESULT RemoveFilterEventHandler(EventRegistrationToken token);
         bool HasFilterEventHandlers() const;
@@ -88,12 +89,21 @@ namespace DirectUI
         _Check_return_ HRESULT CheckShapingSupported(_In_ IInspectable *pSource);
         _Check_return_ HRESULT OnFilterEventHandlersChanged();
         _Check_return_ HRESULT EnsureShapingDescriptions();
-        _Check_return_ HRESULT ApplyPropertiesToView(_In_ VectorCollectionView* pView);
+
+        // Framework: a VectorCollectionView this created. App: an ICollectionViewFactory's view that implements
+        // ICollectionViewShaping, reached only through its public interfaces.
+        enum class ShapingTargetKind { None, Framework, App };
+
+        _Check_return_ HRESULT ApplyPropertiesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind);
         _Check_return_ HRESULT DetachShapingView();
         _Check_return_ HRESULT OnRulesChanged(UINT rules);
         _Check_return_ HRESULT ForwardRulesToView(UINT rules);
-        _Check_return_ HRESULT FlushPendingRules(bool isNewView = false);
-        _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, UINT rules, _Out_ UINT* pCopiedRules);
+        _Check_return_ HRESULT FlushPendingRules(bool isNewView = false, _Out_opt_ bool* pIsRecomputed = nullptr);
+        _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, UINT rules, _Out_ UINT* pCopiedRules, _Out_ bool* pIsRuleWritten);
+        _Check_return_ HRESULT CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange);
+        _Check_return_ HRESULT CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView);
+        _Check_return_ HRESULT EnsureFilterWrapper();
+        _Check_return_ HRESULT IsForwardedFilter(_In_ xaml_data::ICollectionViewShaping* pShaping, _Out_ bool* pIsForwarded);
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
         _Check_return_ HRESULT OnCultureChanged(_In_ const PropertyChangedParams& args);
@@ -115,13 +125,14 @@ namespace DirectUI
         static constexpr UINT c_liveRules = 0x10;
         static constexpr UINT c_allRules = c_sortRules | c_groupRules | c_filterRules | c_cultureRules | c_liveRules;
 
-        // Copied into each shaping view this creates, and into View when they change. A view keeps its own Filter
-        // delegate.
+        // Copied into each shaping view, and into View when they change.
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<xaml_data::GroupDescription*>> m_tpGroupDescriptions;
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;
         // So clearing CustomSort here clears only the one this copied into View.
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpForwardedCustomSort;
+        // So an empty Culture is copied only into a view that still has the one from here.
+        wrl_wrappers::HString m_forwardedCulture;
         bool m_isApplyingCustomSort = false;
         bool m_isRestoringCulture = false;
         // Changed while deferred or while a copy runs, or not reached by a failed copy.
@@ -129,11 +140,17 @@ namespace DirectUI
         bool m_isApplyingToView = false;
 
         ctl::ComPtr<FilterEventSource> m_spFilterEventSource;
+        // An app view's Filter while the Filter event has handlers. It refers to this weakly and reads the handlers on
+        // each call.
+        ctl::ComPtr<xaml_data::ICollectionViewFilter> m_spFilterWrapper;
 
-        // View, when it is a VectorCollectionView that shapes.
+        // View, when it can be shaped.
         TrackerPtr<xaml_data::ICollectionView> m_tpShapingView;
+        ShapingTargetKind m_shapingTargetKind = ShapingTargetKind::None;
         // So an EnsureView superseded by a re-entrant one publishes nothing.
         UINT m_viewGeneration = 0;
+        // The last EnsureView failed for a factory source before publishing its view; View is unchanged.
+        bool m_isFactoryViewPending = false;
 
         // While any deferral is open, the shaping view holds one of its own (m_spViewDeferral).
         UINT m_deferRefreshLevel = 0;

@@ -3,7 +3,8 @@
 
 //  Abstract:
 //      Experimental shaping (sort, filter, group) for CollectionViewSource: its rules are copied into View, a
-//      VectorCollectionView that owns the engine (VectorCollectionView_Shaping.cpp).
+//      VectorCollectionView that owns the engine (VectorCollectionView_Shaping.cpp), or an ICollectionViewFactory's
+//      view that implements ICollectionViewShaping.
 //      See docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
@@ -203,9 +204,75 @@ namespace
         return S_OK;
     }
 
-    VectorCollectionView* AsShapingView(_In_ xaml_data::ICollectionView* pView)
+    // Only for a ShapingTargetKind::Framework view.
+    VectorCollectionView* AsFrameworkView(_In_ xaml_data::ICollectionView* pView)
     {
         return static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView));
+    }
+
+    // COM identity: an app view may return a delegate through another interface pointer.
+    _Check_return_ HRESULT IsSameObject(_In_opt_ IUnknown* pLeft, _In_opt_ IUnknown* pRight, _Out_ bool* pIsSame)
+    {
+        ctl::ComPtr<IUnknown> spLeft;
+        ctl::ComPtr<IUnknown> spRight;
+
+        *pIsSame = pLeft == pRight;
+        if (*pIsSame || !pLeft || !pRight)
+        {
+            return S_OK;
+        }
+
+        IFC_RETURN(pLeft->QueryInterface(__uuidof(IUnknown), reinterpret_cast<void**>(spLeft.ReleaseAndGetAddressOf())));
+        IFC_RETURN(pRight->QueryInterface(__uuidof(IUnknown), reinterpret_cast<void**>(spRight.ReleaseAndGetAddressOf())));
+        *pIsSame = spLeft.Get() == spRight.Get();
+        return S_OK;
+    }
+
+    // WPF: the live shaping part of CollectionViewSource.ApplyPropertiesToView, for one feature.
+    template <typename TCanChange, typename TPutIsLive, typename TGetProperties>
+    _Check_return_ HRESULT CopyLiveFeature(
+        _In_ xaml_data::ICollectionViewLiveShaping* pLive,
+        TCanChange canChange,
+        TPutIsLive putIsLive,
+        TGetProperties getProperties,
+        bool isRequested,
+        _In_opt_ wfc::IObservableVector<HSTRING>* pFrom)
+    {
+        BOOLEAN canChangeLive = FALSE;
+        ctl::ComPtr<IInspectable> spBoxed;
+        ctl::ComPtr<wf::IReference<bool>> spIsLive;
+        ctl::ComPtr<wfc::IObservableVector<HSTRING>> spProperties;
+        ctl::ComPtr<wfc::IVector<HSTRING>> spPropertyList;
+        UINT count = 0;
+
+        IFC_RETURN((pLive->*canChange)(&canChangeLive));
+        if (!canChangeLive)
+        {
+            return S_OK;
+        }
+
+        IFC_RETURN(PropertyValue::CreateFromBoolean(isRequested, &spBoxed));
+        IFC_RETURN(spBoxed.As(&spIsLive));
+        IFC_RETURN((pLive->*putIsLive)(spIsLive.Get()));
+
+        IFC_RETURN((pLive->*getProperties)(spProperties.ReleaseAndGetAddressOf()));
+        IFCEXPECT_RETURN(spProperties);
+        IFC_RETURN(spProperties.As(&spPropertyList));
+        IFC_RETURN(spPropertyList->Clear());
+
+        if (isRequested && pFrom)
+        {
+            ctl::ComPtr<wfc::IVector<HSTRING>> spFromList;
+            IFC_RETURN(ctl::do_query_interface(spFromList, pFrom));
+            IFC_RETURN(spFromList->get_Size(&count));
+            for (UINT i = 0; i < count; ++i)
+            {
+                wrl_wrappers::HString path;
+                IFC_RETURN(spFromList->GetAt(i, path.GetAddressOf()));
+                IFC_RETURN(spPropertyList->Append(path.Get()));
+            }
+        }
+        return S_OK;
     }
 }
 
@@ -653,21 +720,30 @@ _Check_return_ HRESULT CollectionViewSource::GetLiveShapingRequests(_Out_ bool* 
 }
 
 // WPF: ApplyPropertiesToView. The rules are copied into the view's own collections, and again whenever they change
-// here; changes made on the view do not flow back.
-_Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ VectorCollectionView* pView)
+// here; changes made on the view do not flow back. An app view is reached through ICollectionViewShaping and
+// ICollectionViewLiveShaping only.
+_Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind)
 {
+    ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
+
     IFC_RETURN(EnsureShapingDescriptions());
-    SetPtrValue(m_tpShapingView, static_cast<xaml_data::ICollectionView*>(pView));
+    SetPtrValue(m_tpShapingView, pView);
+    m_shapingTargetKind = kind;
     m_tpForwardedCustomSort.Clear();
+    m_forwardedCulture.Release();
     m_isRefreshPending = false;
 
-    IFC_RETURN(pView->EnableShaping(this));
+    if (kind == ShapingTargetKind::Framework)
+    {
+        IFC_RETURN(AsFrameworkView(pView)->EnableShaping(this));
+    }
 
     // Copied even under an open DeferRefresh: View is published first, and a sort a consumer writes to it must not be
     // replaced by a copy at the close.
     if (m_deferRefreshLevel > 0)
     {
-        IFC_RETURN(pView->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
+        IFC_RETURN(ctl::do_query_interface(spShaping, pView));
+        IFC_RETURN(spShaping->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
     }
 
     // A copy still running into a replaced view must not hold this one back.
@@ -678,7 +754,8 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ VectorCo
     return S_OK;
 }
 
-// A replaced view keeps its own rules and filter.
+// A replaced view keeps its own rules. A replaced app view loses only the Filter this set on it, which would raise the
+// Filter event here (WPF leaves it).
 _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
 {
     if (!m_tpShapingView)
@@ -686,16 +763,93 @@ _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
         return S_OK;
     }
 
+    ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get();
+    const bool isAppView = m_shapingTargetKind == ShapingTargetKind::App;
     m_tpShapingView.Clear();
+    m_shapingTargetKind = ShapingTargetKind::None;
     m_tpForwardedCustomSort.Clear();
+    m_forwardedCulture.Release();
     m_pendingRules = 0;
+    // Taken first: the Filter cleanup runs app code, which may open a deferral on a new view.
+    auto spViewDeferral = std::move(m_spViewDeferral);
 
-    if (m_spViewDeferral)
+    // Before the deferral closes, so the view recomputes once.
+    HRESULT hr = S_OK;
+    if (isAppView)
     {
-        auto spViewDeferral = std::move(m_spViewDeferral);
-        IFC_RETURN(spViewDeferral->Close());
+        hr = [&]() -> HRESULT
+        {
+            ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
+            bool isForwarded = false;
+            IFC_RETURN(ctl::do_query_interface(spShaping, spView.Get()));
+            IFC_RETURN(IsForwardedFilter(spShaping.Get(), &isForwarded));
+            if (isForwarded)
+            {
+                IFC_RETURN(spShaping->put_Filter(nullptr));
+            }
+            return S_OK;
+        }();
     }
 
+    if (spViewDeferral)
+    {
+        const HRESULT hrClose = spViewDeferral->Close();
+        hr = FAILED(hr) ? hr : hrClose;
+    }
+
+    IFC_RETURN(hr);
+    return S_OK;
+}
+
+_Check_return_ HRESULT CollectionViewSource::IsForwardedFilter(_In_ xaml_data::ICollectionViewShaping* pShaping, _Out_ bool* pIsForwarded)
+{
+    ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
+
+    *pIsForwarded = false;
+    if (!m_spFilterWrapper)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(pShaping->get_Filter(spFilter.ReleaseAndGetAddressOf()));
+    IFC_RETURN(IsSameObject(spFilter.Get(), m_spFilterWrapper.Get(), pIsForwarded));
+    return S_OK;
+}
+
+// Raises the Filter event of the CollectionViewSource, while it lives and has handlers; otherwise accepts the item.
+_Check_return_ HRESULT CollectionViewSource::EnsureFilterWrapper()
+{
+    if (m_spFilterWrapper)
+    {
+        return S_OK;
+    }
+
+    ctl::WeakRefPtr weakThis;
+    IFC_RETURN(ctl::AsWeak(this, &weakThis));
+    auto spWrapper = wrl::Callback<wrl::Implements<wrl::RuntimeClassFlags<wrl::ClassicCom>, xaml_data::ICollectionViewFilter, wrl::FtmBase>>(
+        [weakThis](_In_opt_ IInspectable* pItem, _Out_ boolean* pIsAccepted) mutable -> HRESULT
+        {
+            *pIsAccepted = TRUE;
+            ctl::ComPtr<xaml_data::ICollectionViewSource> spThis;
+            IFC_RETURN(weakThis.As(&spThis));
+            if (!spThis)
+            {
+                return S_OK;
+            }
+
+            auto pThis = spThis.Cast<CollectionViewSource>();
+            IFC_RETURN(pThis->CheckThread());
+            if (IFilterEventSource* pEvents = pThis->GetFilterEventsIfHandled())
+            {
+                ctl::ComPtr<IFilterEventSource> spEvents(pEvents);
+                bool isAccepted = true;
+                IFC_RETURN(RaiseFilterEvent(spEvents.Get(), ctl::as_iinspectable(pThis), pItem, &isAccepted));
+                *pIsAccepted = isAccepted;
+            }
+            return S_OK;
+        });
+    IFCOOMFAILFAST(spWrapper.Get());
+    IFC_RETURN(spWrapper.CopyTo(m_spFilterWrapper.ReleaseAndGetAddressOf()));
     return S_OK;
 }
 
@@ -731,6 +885,14 @@ _Check_return_ HRESULT CollectionViewSource::OnRulesChanged(UINT rules)
         return S_OK;
     }
 
+    // A factory's view that was not published (a rule it cannot apply, or its creation failed) is created again, and
+    // the view's own Can* decide the rules; with no rule left it is published.
+    if (m_isFactoryViewPending && ctl::is<xaml_data::ICollectionViewFactory>(spSource.Get()))
+    {
+        IFC_RETURN(EnsureView(spSource.Get()));
+        return S_OK;
+    }
+
     IFC_RETURN(CheckShapingSupported(spSource.Get()));
     IFC_RETURN(IsShapingRequested(spSource.Get(), &isShapingRequested));
     if (!isShapingRequested)
@@ -759,10 +921,16 @@ _Check_return_ HRESULT CollectionViewSource::ForwardRulesToView(UINT rules)
     return S_OK;
 }
 
-_Check_return_ HRESULT CollectionViewSource::FlushPendingRules(bool isNewView)
+// pIsRecomputed: a copy wrote a rule into an app view under its deferral, whose close recomputed it.
+_Check_return_ HRESULT CollectionViewSource::FlushPendingRules(bool isNewView, _Out_opt_ bool* pIsRecomputed)
 {
     // Bounds a handler that changes the rules on every copy.
     constexpr UINT c_maxPasses = 8;
+
+    if (pIsRecomputed)
+    {
+        *pIsRecomputed = false;
+    }
 
     if (m_isApplyingToView)
     {
@@ -774,6 +942,7 @@ _Check_return_ HRESULT CollectionViewSource::FlushPendingRules(bool isNewView)
     for (UINT pass = 0; m_pendingRules != 0 && (m_deferRefreshLevel == 0 || isNewView); ++pass)
     {
         ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get();
+        const ShapingTargetKind kind = m_shapingTargetKind;
         const UINT rules = std::exchange(m_pendingRules, 0u);
         if (!spView)
         {
@@ -788,108 +957,272 @@ _Check_return_ HRESULT CollectionViewSource::FlushPendingRules(bool isNewView)
         }
 
         UINT copiedRules = 0;
-        const HRESULT hr = CopyRulesToView(spView.Get(), rules, &copiedRules);
+        bool isRuleWritten = false;
+        const HRESULT hr = CopyRulesToView(spView.Get(), kind, rules, &copiedRules, &isRuleWritten);
         // Kinds a failed copy did not reach stay pending, unless a newer view already got every rule.
         if (FAILED(hr) && m_tpShapingView.Get() == spView.Get())
         {
             m_pendingRules |= rules & ~copiedRules;
         }
         IFC_RETURN(hr);
+        if (pIsRecomputed && isRuleWritten && kind == ShapingTargetKind::App)
+        {
+            *pIsRecomputed = true;
+        }
     }
     return S_OK;
 }
 
-// Under one deferral of the view, so it recomputes once. Live shaping alone skips the deferral, which would force a
-// full recompute and Reset. pCopiedRules: the kinds copied, even if the copy then fails.
-_Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICollectionView* pView, UINT rules, _Out_ UINT* pCopiedRules)
+// Under one deferral of the view, so it recomputes once. Live shaping alone skips a VectorCollectionView's deferral,
+// which would force a full recompute and Reset, and an app view's deferral when the view cannot change any live
+// feature. A rule the view cannot apply is an error (WPF: CannotSortView, CannotGroupView, CannotFilterView); a live
+// feature it cannot change is skipped. pCopiedRules: the kinds copied, even if the copy then fails. pIsRuleWritten: a
+// culture, sort, group or Filter was written into the view under its deferral.
+_Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, UINT rules, _Out_ UINT* pCopiedRules, _Out_ bool* pIsRuleWritten)
 {
     ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
     ctl::ComPtr<wf::IClosable> spDeferral;
-    auto pShapingView = AsShapingView(pView);
+    const bool isFrameworkView = kind == ShapingTargetKind::Framework;
 
     auto copyLiveRules = [&]() -> HRESULT
     {
         if (rules & c_liveRules)
         {
-            bool isLiveSorting = false;
-            bool isLiveFiltering = false;
-            bool isLiveGrouping = false;
-            IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
-            IFC_RETURN(pShapingView->ApplyLiveShaping(isLiveSorting, isLiveFiltering, isLiveGrouping,
-                m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get()));
+            if (isFrameworkView)
+            {
+                bool isLiveSorting = false;
+                bool isLiveFiltering = false;
+                bool isLiveGrouping = false;
+                IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
+                IFC_RETURN(AsFrameworkView(pView)->ApplyLiveShaping(isLiveSorting, isLiveFiltering, isLiveGrouping,
+                    m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get()));
+            }
+            else
+            {
+                IFC_RETURN(CopyLiveShapingToAppView(pView));
+            }
             *pCopiedRules |= c_liveRules;
         }
         return S_OK;
     };
 
     *pCopiedRules = 0;
+    *pIsRuleWritten = false;
     if ((rules & ~c_liveRules) == 0)
     {
-        IFC_RETURN(copyLiveRules());
-        return S_OK;
+        if (isFrameworkView)
+        {
+            IFC_RETURN(copyLiveRules());
+            return S_OK;
+        }
+
+        bool canChangeLive = false;
+        IFC_RETURN(CanChangeAnyLiveShaping(pView, &canChangeLive));
+        if (!canChangeLive)
+        {
+            *pCopiedRules |= rules;
+            return S_OK;
+        }
     }
 
     IFC_RETURN(ctl::do_query_interface(spShaping, pView));
     IFC_RETURN(spShaping->DeferRefresh(spDeferral.ReleaseAndGetAddressOf()));
+    IFCPTR_RETURN(spDeferral);
 
     const HRESULT hr = [&]() -> HRESULT
     {
+        // App code run here may replace View, which then has every rule; the rest of this copy is dropped.
+        auto isReplaced = [&]() { return m_tpShapingView.Get() != pView; };
+
+        if (isReplaced())
+        {
+            return S_OK;
+        }
+
         if (rules & c_cultureRules)
         {
             wrl_wrappers::HString culture;
             IFC_RETURN(get_Culture(culture.GetAddressOf()));
-            IFC_RETURN(spShaping->put_Culture(culture.Get()));
+            // As in WPF, an unset Culture leaves the view's own, unless the view still has the one from here.
+            if (!WindowsIsStringEmpty(culture.Get()))
+            {
+                IFC_RETURN(spShaping->put_Culture(culture.Get()));
+                *pIsRuleWritten = true;
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+                IFC_RETURN(m_forwardedCulture.Set(culture.Get()));
+            }
+            else if (!WindowsIsStringEmpty(m_forwardedCulture.Get()))
+            {
+                wrl_wrappers::HString viewCulture;
+                INT32 comparison = 0;
+                IFC_RETURN(spShaping->get_Culture(viewCulture.GetAddressOf()));
+                IFC_RETURN(WindowsCompareStringOrdinal(viewCulture.Get(), m_forwardedCulture.Get(), &comparison));
+                if (comparison == 0 && !isReplaced())
+                {
+                    IFC_RETURN(spShaping->put_Culture(nullptr));
+                    *pIsRuleWritten = true;
+                }
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+                m_forwardedCulture.Release();
+            }
             *pCopiedRules |= c_cultureRules;
         }
 
         if (rules & c_sortRules)
         {
-            ctl::ComPtr<wfc::IObservableVector<xaml_data::SortDescription*>> spViewSorts;
-            ctl::ComPtr<wfc::IVector<xaml_data::SortDescription*>> spViewSortList;
-            IFC_RETURN(spShaping->get_SortDescriptions(spViewSorts.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spViewSorts.As(&spViewSortList));
-            // A sealed SortDescription cannot change, so the view holds the same instances.
-            IFC_RETURN((CopyDescriptions<xaml_data::ISortDescription>(m_tpSortDescriptions.Get(), spViewSortList.Get())));
-
-            // Clearing CustomSort here clears the view's only if it came from here.
-            ctl::ComPtr<xaml_data::ICollectionViewComparer> spCustomSort = m_tpCustomSort.Get();
-            ctl::ComPtr<xaml_data::ICollectionViewComparer> spForwarded = m_tpForwardedCustomSort.Get();
-            if (spCustomSort)
+            BOOLEAN canSort = FALSE;
+            IFC_RETURN(spShaping->get_CanSort(&canSort));
+            if (isReplaced())
             {
-                IFC_RETURN(spShaping->put_CustomSort(spCustomSort.Get()));
+                return S_OK;
             }
-            else if (spForwarded)
+            if (canSort)
             {
-                ctl::ComPtr<xaml_data::ICollectionViewComparer> spViewCustomSort;
-                IFC_RETURN(spShaping->get_CustomSort(spViewCustomSort.ReleaseAndGetAddressOf()));
-                if (spViewCustomSort.Get() == spForwarded.Get())
+                ctl::ComPtr<wfc::IObservableVector<xaml_data::SortDescription*>> spViewSorts;
+                ctl::ComPtr<wfc::IVector<xaml_data::SortDescription*>> spViewSortList;
+                IFC_RETURN(spShaping->get_SortDescriptions(spViewSorts.ReleaseAndGetAddressOf()));
+                IFC_RETURN(spViewSorts.As(&spViewSortList));
+                if (isReplaced())
                 {
-                    IFC_RETURN(spShaping->put_CustomSort(nullptr));
+                    return S_OK;
                 }
+                // A sealed SortDescription cannot change, so the view holds the same instances.
+                IFC_RETURN((CopyDescriptions<xaml_data::ISortDescription>(m_tpSortDescriptions.Get(), spViewSortList.Get())));
+                *pIsRuleWritten = true;
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+
+                // Clearing CustomSort here clears the view's only if it came from here.
+                ctl::ComPtr<xaml_data::ICollectionViewComparer> spCustomSort = m_tpCustomSort.Get();
+                ctl::ComPtr<xaml_data::ICollectionViewComparer> spForwarded = m_tpForwardedCustomSort.Get();
+                if (spCustomSort)
+                {
+                    IFC_RETURN(spShaping->put_CustomSort(spCustomSort.Get()));
+                    *pIsRuleWritten = true;
+                }
+                else if (spForwarded)
+                {
+                    ctl::ComPtr<xaml_data::ICollectionViewComparer> spViewCustomSort;
+                    bool isForwarded = false;
+                    IFC_RETURN(spShaping->get_CustomSort(spViewCustomSort.ReleaseAndGetAddressOf()));
+                    IFC_RETURN(IsSameObject(spViewCustomSort.Get(), spForwarded.Get(), &isForwarded));
+                    if (isForwarded && !isReplaced())
+                    {
+                        IFC_RETURN(spShaping->put_CustomSort(nullptr));
+                        *pIsRuleWritten = true;
+                    }
+                }
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+                SetPtrValue(m_tpForwardedCustomSort, spCustomSort.Get());
             }
-            SetPtrValue(m_tpForwardedCustomSort, spCustomSort.Get());
+            else
+            {
+                UINT sortCount = 0;
+                IFC_RETURN(m_tpSortDescriptions->get_Size(&sortCount));
+                if (sortCount > 0 || m_tpCustomSort)
+                {
+                    static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot sort (CanSort is false), so its SortDescriptions must be empty and its CustomSort null.";
+                    IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+                }
+                m_tpForwardedCustomSort.Clear();
+            }
             *pCopiedRules |= c_sortRules;
         }
 
         if (rules & c_groupRules)
         {
-            ctl::ComPtr<wfc::IObservableVector<xaml_data::GroupDescription*>> spViewGroups;
-            ctl::ComPtr<wfc::IVector<xaml_data::GroupDescription*>> spViewGroupList;
-            IFC_RETURN(spShaping->get_GroupDescriptions(spViewGroups.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spViewGroups.As(&spViewGroupList));
-            IFC_RETURN((CopyDescriptions<xaml_data::IGroupDescription>(m_tpGroupDescriptions.Get(), spViewGroupList.Get())));
+            BOOLEAN canGroup = FALSE;
+            IFC_RETURN(spShaping->get_CanGroup(&canGroup));
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+            if (canGroup)
+            {
+                ctl::ComPtr<wfc::IObservableVector<xaml_data::GroupDescription*>> spViewGroups;
+                ctl::ComPtr<wfc::IVector<xaml_data::GroupDescription*>> spViewGroupList;
+                IFC_RETURN(spShaping->get_GroupDescriptions(spViewGroups.ReleaseAndGetAddressOf()));
+                IFC_RETURN(spViewGroups.As(&spViewGroupList));
+                IFC_RETURN((CopyDescriptions<xaml_data::IGroupDescription>(m_tpGroupDescriptions.Get(), spViewGroupList.Get())));
+                *pIsRuleWritten = true;
+            }
+            else
+            {
+                UINT groupCount = 0;
+                IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
+                if (groupCount > 0)
+                {
+                    static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot group (CanGroup is false), so its GroupDescriptions must be empty.";
+                    IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+                }
+            }
             *pCopiedRules |= c_groupRules;
         }
 
-        // The view's own Filter delegate is left alone (WPF wraps the event in it).
         if (rules & c_filterRules)
         {
-            pShapingView->SetFilterEvents(GetFilterEventsIfHandled());
-            IFC_RETURN(pShapingView->OnShapingRulesChanged());
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+            if (isFrameworkView)
+            {
+                // The view's own Filter delegate is left alone (WPF wraps the event in it).
+                auto pFrameworkView = AsFrameworkView(pView);
+                pFrameworkView->SetFilterEvents(GetFilterEventsIfHandled());
+                IFC_RETURN(pFrameworkView->OnShapingRulesChanged());
+            }
+            else
+            {
+                BOOLEAN canFilter = FALSE;
+                const bool hasHandlers = HasFilterEventHandlers();
+                IFC_RETURN(spShaping->get_CanFilter(&canFilter));
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+                if (canFilter && hasHandlers)
+                {
+                    IFC_RETURN(EnsureFilterWrapper());
+                    IFC_RETURN(spShaping->put_Filter(m_spFilterWrapper.Get()));
+                    *pIsRuleWritten = true;
+                }
+                else if (canFilter)
+                {
+                    // Only a Filter set here is cleared; WPF clears any.
+                    bool isForwarded = false;
+                    IFC_RETURN(IsForwardedFilter(spShaping.Get(), &isForwarded));
+                    if (isForwarded && !isReplaced())
+                    {
+                        IFC_RETURN(spShaping->put_Filter(nullptr));
+                        *pIsRuleWritten = true;
+                    }
+                }
+                else if (hasHandlers)
+                {
+                    static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot filter (CanFilter is false), so its Filter event must have no handlers.";
+                    IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+                }
+            }
             *pCopiedRules |= c_filterRules;
         }
 
         // The recompute at the close covers the live catch-up as well.
+        if (isReplaced())
+        {
+            return S_OK;
+        }
         IFC_RETURN(copyLiveRules());
         return S_OK;
     }();
@@ -897,6 +1230,51 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
     const HRESULT hrClose = spDeferral->Close();
     IFC_RETURN(hr);
     IFC_RETURN(hrClose);
+    return S_OK;
+}
+
+_Check_return_ HRESULT CollectionViewSource::CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange)
+{
+    BOOLEAN canChangeSorting = FALSE;
+    BOOLEAN canChangeFiltering = FALSE;
+    BOOLEAN canChangeGrouping = FALSE;
+
+    *pCanChange = false;
+    auto spLive = ctl::query_interface_cast<xaml_data::ICollectionViewLiveShaping>(pView);
+    if (!spLive)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(spLive->get_CanChangeLiveSorting(&canChangeSorting));
+    IFC_RETURN(spLive->get_CanChangeLiveFiltering(&canChangeFiltering));
+    IFC_RETURN(spLive->get_CanChangeLiveGrouping(&canChangeGrouping));
+    *pCanChange = canChangeSorting || canChangeFiltering || canChangeGrouping;
+    return S_OK;
+}
+
+// WPF: each live feature is copied only where CanChangeLive* is true; a view without ICollectionViewLiveShaping is
+// left alone.
+_Check_return_ HRESULT CollectionViewSource::CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView)
+{
+    using ILive = xaml_data::ICollectionViewLiveShaping;
+    bool isLiveSorting = false;
+    bool isLiveFiltering = false;
+    bool isLiveGrouping = false;
+
+    auto spLive = ctl::query_interface_cast<ILive>(pView);
+    if (!spLive)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
+    IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveSorting, &ILive::put_IsLiveSorting, &ILive::get_LiveSortingProperties,
+        isLiveSorting, m_spLiveSortingProperties.Get()));
+    IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveFiltering, &ILive::put_IsLiveFiltering, &ILive::get_LiveFilteringProperties,
+        isLiveFiltering, m_spLiveFilteringProperties.Get()));
+    IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveGrouping, &ILive::put_IsLiveGrouping, &ILive::get_LiveGroupingProperties,
+        isLiveGrouping, m_spLiveGroupingProperties.Get()));
     return S_OK;
 }
 
@@ -1107,8 +1485,9 @@ _Check_return_ HRESULT CollectionViewSource::RemoveFilterEventHandler(EventRegis
     return S_OK;
 }
 
-// The view holds the handlers, so an app that keeps only View keeps filtering; it refers to this weakly, so the two
-// form no cycle.
+// A VectorCollectionView holds the handlers, so an app that keeps only View keeps filtering; it refers to this weakly,
+// so the two form no cycle. An app view's Filter wrapper refers to this weakly too, and accepts every item once this
+// is gone.
 _Check_return_ HRESULT CollectionViewSource::OnFilterEventHandlersChanged()
 {
     IFC_RETURN(OnRulesChanged(c_filterRules));
@@ -1197,13 +1576,21 @@ _Check_return_ HRESULT CollectionViewSource::OnShapingDescriptionsChanged()
 
 _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
 {
-    // Rules a failed copy left pending.
-    IFC_RETURN(FlushPendingRules());
+    // Rules a failed copy left pending. An app view that got a rule recomputed when the copy's deferral closed; a
+    // VectorCollectionView is refreshed regardless, which also re-reads its source.
+    bool isRecomputed = false;
+    IFC_RETURN(FlushPendingRules(false /* isNewView */, &isRecomputed));
+    if (isRecomputed)
+    {
+        return S_OK;
+    }
 
     // Held: app code (a Filter) can clear Source, which releases View. Likewise in the other forwards to View.
     if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
-        IFC_RETURN(AsShapingView(spView.Get())->Refresh());
+        ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
+        IFC_RETURN(ctl::do_query_interface(spShaping, spView.Get()));
+        IFC_RETURN(spShaping->Refresh());
     }
 
     return S_OK;
@@ -1217,7 +1604,9 @@ _Check_return_ HRESULT CollectionViewSource::DeferRefreshImpl(_Outptr_ wf::IClos
 
     if (m_deferRefreshLevel == 0 && m_tpShapingView)
     {
-        IFC_RETURN(AsShapingView(m_tpShapingView.Get())->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
+        ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
+        IFC_RETURN(ctl::do_query_interface(spShaping, m_tpShapingView.Get()));
+        IFC_RETURN(spShaping->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
     }
 
     ++m_deferRefreshLevel;
@@ -1272,13 +1661,21 @@ _Check_return_ HRESULT CollectionViewSource::HasShapingRules(_Out_ bool* pHasRul
     return S_OK;
 }
 
-// IsSourceGrouped views and factory views are not shaped. A factory's view would also need the Filter event (as a
-// view.Filter wrapper) and ICollectionViewLiveShaping.
+// A factory's view that implements ICollectionViewShaping is shaped from its creation (EnsureView), through that
+// interface and its CanSort, CanFilter and CanGroup (WPF: ApplyPropertiesToView), whatever IsSourceGrouped, as in
+// GetViewRecord; so while there is no shaping view, a factory source is not shapeable here. Another source is not
+// shapeable with IsSourceGrouped.
 _Check_return_ HRESULT CollectionViewSource::IsShapeableSource(_In_ IInspectable* pSource, _Out_ bool* pIsShapeable)
 {
     BOOLEAN isSourceGrouped = FALSE;
+    *pIsShapeable = false;
+    if (ctl::is<xaml_data::ICollectionViewFactory>(pSource))
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(get_IsSourceGrouped(&isSourceGrouped));
-    *pIsShapeable = !isSourceGrouped && !ctl::is<xaml_data::ICollectionViewFactory>(pSource);
+    *pIsShapeable = !isSourceGrouped;
     return S_OK;
 }
 
@@ -1309,7 +1706,12 @@ _Check_return_ HRESULT CollectionViewSource::CheckShapingSupported(_In_ IInspect
 
     if (!isShapeable)
     {
-        static constexpr WCHAR c_message[] = L"A CollectionViewSource with IsSourceGrouped set, or over an ICollectionViewFactory, cannot sort, filter or group its View.";
+        if (ctl::is<xaml_data::ICollectionViewFactory>(pSource))
+        {
+            static constexpr WCHAR c_factoryMessage[] = L"A CollectionViewSource over an ICollectionViewFactory whose view does not implement ICollectionViewShaping cannot sort, filter or group its View.";
+            IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_factoryMessage) - 1, c_factoryMessage));
+        }
+        static constexpr WCHAR c_message[] = L"A CollectionViewSource with IsSourceGrouped set cannot sort, filter or group its View.";
         IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
     }
     return S_OK;
