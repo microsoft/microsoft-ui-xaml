@@ -5194,21 +5194,24 @@ void LinedFlowLayout::InvalidateMeasureAsync()
     // refcounting problem where in some scenarios the outer object gets
     // an extra Release() in this process.
     auto weakThis {winrt::make_weak(static_cast<winrt::LinedFlowLayout>(*this))};
-    m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
-        [weakThis]()
+    if (m_dispatcherQueue)
     {
-        if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+        m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
+            [weakThis]()
         {
-            // Exit early if Xaml core has already shut down.
-            return;
-        }
+            if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+            {
+                // Exit early if Xaml core has already shut down.
+                return;
+            }
 
-        if(auto strongThis = weakThis.get())
-        {
-            LinedFlowLayout* rawThis = winrt::get_self<LinedFlowLayout>(strongThis);
-            rawThis->InvalidateLayout(false /*forceRelayout*/, false /*resetItemsInfo*/, true /*invalidateMeasure*/);
-        }
-    }));
+            if (auto strongThis = weakThis.get())
+            {
+                LinedFlowLayout* rawThis = winrt::get_self<LinedFlowLayout>(strongThis);
+                rawThis->InvalidateLayout(false /*forceRelayout*/, false /*resetItemsInfo*/, true /*invalidateMeasure*/);
+            }
+        }));
+    }
 }
 
 // Starts the timer used to trigger an asynchronous measure pass when no items info was provided by the ItemsInfoRequested
@@ -5235,7 +5238,16 @@ void LinedFlowLayout::InvalidateMeasureTimerStart(
     {
         m_invalidateMeasureTimer = winrt::DispatcherTimer();
 
-        m_invalidateMeasureTimer.Tick({ this, &LinedFlowLayout::InvalidateMeasureTimerTick });
+        auto weakThis{ winrt::make_weak(static_cast<winrt::LinedFlowLayout>(*this)) };
+        m_invalidateMeasureTimerTickRevoker = m_invalidateMeasureTimer.Tick(
+            winrt::auto_revoke,
+            [weakThis](winrt::IInspectable const& sender, winrt::IInspectable const& args)
+            {
+                if (auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<LinedFlowLayout>(strongThis)->InvalidateMeasureTimerTick(sender, args);
+                }
+            });
     }
 
     m_invalidateMeasureTimerTickCount = tickCount;
@@ -5265,9 +5277,17 @@ void LinedFlowLayout::InvalidateMeasureTimerStop(bool isForDestructor)
         LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
     }
 
-    if (m_invalidateMeasureTimer && m_invalidateMeasureTimer.IsEnabled())
+    if (m_invalidateMeasureTimer)
     {
-        m_invalidateMeasureTimer.Stop();
+        if (m_invalidateMeasureTimer.IsEnabled())
+        {
+            m_invalidateMeasureTimer.Stop();
+        }
+
+        if (isForDestructor)
+        {
+            m_invalidateMeasureTimerTickRevoker.revoke();
+        }
     }
 }
 
