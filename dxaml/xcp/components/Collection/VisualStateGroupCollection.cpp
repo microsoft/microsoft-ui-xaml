@@ -59,6 +59,7 @@ CVisualStateGroupCollection::CVisualStateGroupCollection(_In_ CCoreServices *pCo
     , m_pDeferredSetters(nullptr)
     , m_faultedInChildren(false)
     , m_vsmActivitySinceLastLeave(false)
+    , m_refreshAppliedSettersOnEnter(false)
 {}
 
 CVisualStateGroupCollection::~CVisualStateGroupCollection()
@@ -177,11 +178,11 @@ CVisualStateGroupCollection::EnterImpl(_In_ CDependencyObject* namescopeOwner, _
 {
     IFC_RETURN(CDOCollection::EnterImpl(namescopeOwner, params));
 
-    if (params.fIsLive && m_vsmActivitySinceLastLeave)
+    if (params.fIsLive && (m_vsmActivitySinceLastLeave || m_refreshAppliedSettersOnEnter))
     {
-        // If a group has been modified while it is outside of the tree, then the setters may not have
-        // the correct themed value, so when we re-enter, if there has been activity refresh the theme
-        // resources.
+        // If a group has been modified, or the theme has changed, while it is outside of the tree, then the
+        // setters may not have the correct themed value, so when we re-enter refresh the theme resources.
+        m_refreshAppliedSettersOnEnter = false;
         IFC_RETURN(NotifyThemeChanged(GetTheme(), true /* forceRefresh */));
     }
     return S_OK;
@@ -246,7 +247,19 @@ _Check_return_ HRESULT CVisualStateGroupCollection::NotifyThemeChangedCore(
     _In_ bool fForceRefresh)
 {
     IFC_RETURN(CDOCollection::NotifyThemeChangedCore(theme, fForceRefresh));
-    IFC_RETURN(CVisualStateManager2::OnVisualStateGroupCollectionNotifyThemeChanged(const_cast<CVisualStateGroupCollection*>(this)));
+
+    if (IsActive())
+    {
+        IFC_RETURN(CVisualStateManager2::OnVisualStateGroupCollectionNotifyThemeChanged(const_cast<CVisualStateGroupCollection*>(this)));
+    }
+    else if (std::any_of(m_groupContext.begin(), m_groupContext.end(),
+        [](const VisualStateGroupContext& context) { return context.CurrentState() == VisualStateGroupContext::State::StateApplied; }))
+    {
+        // Re-applying the setters of the current visual states resolves their values again. Outside of the live tree
+        // a setter value such as {Binding RelativeSource={RelativeSource TemplatedParent}} can't reach its source and
+        // resolves to its FallbackValue (or null), so wait until we enter the live tree to refresh the setters.
+        m_refreshAppliedSettersOnEnter = true;
+    }
 
     return S_OK;
 }
