@@ -168,36 +168,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             {
                 foreach (Type type in types)
                 {
-                    // Unions are classes or structs, so rule out everything else with cheap checks before
-                    // looking at the interfaces of each type, which can need to resolve type references.
-                    if (type.IsInterface || (type.IsAbstract && type.IsSealed) || type.IsEnum || type.GetInterfaceLmr(KnownTypes.IUnion) == null)
+                    // Unions are classes or structs, so rule out everything else with cheap checks before looking at the
+                    // interfaces of each type, which can need to resolve type references. Abstract types can't be created, and
+                    // the types deriving from them are inspected on their own, as they implement the same interfaces.
+                    if (type.IsInterface || type.IsAbstract || type.IsEnum || type.GetInterfaceLmr(KnownTypes.IUnion) == null)
                     {
                         continue;
                     }
 
-                    // The case types of a union are the parameter types of its single parameter constructors.
-                    foreach (ConstructorInfo constructor in type.GetConstructorsLmr())
+                    // The runtime unwrapping works for any IUnion, so if the cases of one can't be determined
+                    // (eg. because it creates its values in a way other than the union creation members), then
+                    // no template can be ruled out.
+                    if (!TryAddCaseTypes(type, caseTypes))
                     {
-                        ParameterInfo[] parameters = constructor.GetParameters();
-
-                        if (parameters.Length == 1)
-                        {
-                            Type caseType = parameters[0].ParameterType;
-
-                            // Creation members can take their value by 'in', which is reported as a by-ref type
-                            if (caseType.IsByRef)
-                            {
-                                caseType = caseType.GetElementType();
-                            }
-
-                            // An unexpected parameter type means the cases can't be determined, which is always safe
-                            if (caseType == null || caseType.IsByRef || caseType.IsPointer)
-                            {
-                                return null;
-                            }
-
-                            caseTypes.Add(caseType);
-                        }
+                        return null;
                     }
                 }
             }
@@ -208,6 +192,90 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
 
             return caseTypes;
+        }
+
+        // Adds the case types of a union type, or returns false if there aren't any (or they can't be determined).
+        private static bool TryAddCaseTypes(Type union, HashSet<Type> caseTypes)
+        {
+            var unionCaseTypes = new List<Type>();
+
+            // The cases of a union are the parameter types of its single parameter constructors. If the union has a union
+            // member provider (a nested IUnionMembers interface), they are the ones of the static 'Create' methods declared
+            // there (or inherited by the provider) instead. The unwrapping works for any IUnion, though, so for a union that
+            // doesn't follow this exactly, take both into account. The return types of the 'Create' methods aren't checked
+            // either, as taking extra members into account is always safe.
+            foreach (ConstructorInfo constructor in union.GetConstructorsLmr())
+            {
+                if (!TryAddCaseType(constructor.GetParameters(), unionCaseTypes))
+                {
+                    return false;
+                }
+            }
+
+            Type provider = union.GetNestedTypeLmr("IUnionMembers", BindingFlags.Public | BindingFlags.NonPublic);
+
+            if (provider != null && provider.IsInterface)
+            {
+                if (!TryAddCreateMethodCaseTypes(provider, unionCaseTypes))
+                {
+                    return false;
+                }
+
+                foreach (Type baseInterface in provider.GetInterfacesLmr())
+                {
+                    if (!TryAddCreateMethodCaseTypes(baseInterface, unionCaseTypes))
+                    {
+                        return false;
+                    }
+                }
+            }
+            // A union always has at least one case
+            if (unionCaseTypes.Count == 0)
+            {
+                return false;
+            }
+
+            caseTypes.UnionWith(unionCaseTypes);
+
+            return true;
+        }
+
+        private static bool TryAddCreateMethodCaseTypes(Type provider, List<Type> unionCaseTypes)
+        {
+            foreach (MethodInfo method in provider.GetMethodsLmr(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                if (method.Name == "Create" && !TryAddCaseType(method.GetParameters(), unionCaseTypes))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Adds the case type of a creation member, which are the ones with a single parameter. Returns false if
+        // the type isn't what a creation member can take, in which case the cases can't be determined.
+        private static bool TryAddCaseType(ParameterInfo[] parameters, List<Type> unionCaseTypes)
+        {
+            if (parameters.Length == 1)
+            {
+                Type caseType = parameters[0].ParameterType;
+
+                // Creation members can take their value by 'in', which is reported as a by-ref type
+                if (caseType.IsByRef)
+                {
+                    caseType = caseType.GetElementType();
+                }
+
+                if (caseType == null || caseType.IsByRef || caseType.IsPointer)
+                {
+                    return false;
+                }
+
+                unionCaseTypes.Add(caseType);
+            }
+
+            return true;
         }
 
         // Whether an assembly could define union types. Projects reference hundreds of assemblies, nearly all of

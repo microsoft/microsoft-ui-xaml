@@ -548,6 +548,47 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingReadsCaseTypesFromUnionMemberProviders()
+        {
+            // The cases of this union are the 'Create' methods of its provider (one taking its value by 'in', and one inherited), and its constructor
+            string code = GenerateUnionBindings(true, $@"
+    <StackPanel>
+        {Template("UnionProvidedCat")}
+        {Template("UnionProvidedBird")}
+        {Template("UnionProvidedBase")}
+        {Template("UnionProvidedConstructed")}
+        {Template("UnionDog")}
+    </StackPanel>", scannedUnionTypes: new[] { "LibManagedDll.UnionWithProvider" });
+
+            Assert.AreEqual(4, CountOccurrences(code, "private static global::System.Object UnwrapUnion("), code);
+            StringAssert.Contains(code, "!(value is global::LibManagedDll.UnionProvidedCat) &&");
+            StringAssert.Contains(code, "!(value is global::LibManagedDll.UnionProvidedBird) &&");
+            StringAssert.Contains(code, "!(value is global::LibManagedDll.UnionProvidedBase) &&");
+            StringAssert.Contains(code, "!(value is global::LibManagedDll.UnionProvidedConstructed) &&");
+            Assert.IsFalse(code.Contains("!(value is global::LibManagedDll.UnionDog) &&"), code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpUnionUnwrappingIsEmittedWhenUnionCasesAreUnknown()
+        {
+            // There is nothing to read the cases of this union from, so no template can be ruled out
+            string code = GenerateUnionBindings(true, TwoUnionTemplates, scannedUnionTypes: new[] { "LibManagedDll.UnionWithoutKnownCases" });
+
+            Assert.AreEqual(2, CountOccurrences(code, "private static global::System.Object UnwrapUnion("), code);
+        }
+
+        private static string Template(string dataType)
+        {
+            return $@"<ContentControl>
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType='dll:{dataType}'>
+                    <TextBlock Text='{{x:Bind Name}}'/>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>";
+        }
+
+        [TestMethod]
         public void CodeGenerator_CSharpUnionUnwrappingSkipsPageRoots()
         {
             string code = GenerateUnionBindings(true, "<TextBlock Text='{x:Bind StringProperty}'/>");
