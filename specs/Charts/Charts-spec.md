@@ -2046,15 +2046,6 @@ namespace Microsoft.UI.Xaml.Controls.Charts
         static Microsoft.UI.Xaml.DependencyProperty LegendTitleProperty{ get; };
     }
 
-    /// Exposes a Chart to Microsoft UI Automation.
-    [contract(WinUIChartingContract, 3)]
-    [webhosthidden]
-    unsealed runtimeclass ChartAutomationPeer : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer
-    {
-        /// Initializes a new instance of the ChartAutomationPeer class.
-        ChartAutomationPeer(Chart owner);
-    }
-
     /// Provides the common data, axis, stroke, label, and marker properties for Cartesian series.
     [contract(WinUIChartingContract, 3)]
     [webhosthidden]
