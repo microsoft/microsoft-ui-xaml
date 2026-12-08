@@ -321,6 +321,14 @@ namespace
         }
     }
 
+    // SetWindowSizeOverride alone keeps the host rasterization scale. The chrome rounds its lengths to physical pixels
+    // whenever the scale is not 1, and the pixel tests sample DIP offsets, so pin the scale to 1. TestCleanupWrapper
+    // removes the override.
+    void SetWindowSizeAtScaleOne()
+    {
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(500, 560), 1.0f);
+    }
+
     void ParkMouse(const Scene& scene)
     {
         TestServices::InputHelper->MoveMouse(scene.away);
@@ -339,6 +347,8 @@ namespace
             DeleteResourceDictionaryCaches();
         }
 
+        // Each step has its own guard, so a failure in one still runs the others; in particular the resource dictionary
+        // caches are always deleted, so the cached square chrome cannot leak into later tests.
         ~SquareChromeScope()
         {
             try
@@ -347,13 +357,37 @@ namespace
                 {
                     TestServices::WindowHelper->WindowContent = nullptr;
                 });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Removing the window content failed.");
+            }
+
+            try
+            {
                 TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Waiting for idle before restoring the rounded day item chrome failed.");
+            }
+
+            try
+            {
                 m_override.reset();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Restoring the rounded day item chrome feature failed.");
+            }
+
+            try
+            {
                 DeleteResourceDictionaryCaches();
             }
             catch (...)
             {
-                LOG_OUTPUT(L"Restoring the rounded day item chrome failed.");
+                LOG_OUTPUT(L"Deleting the resource dictionary caches failed.");
             }
         }
 
@@ -763,7 +797,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const auto days = PickOtherDaysOfThisMonth(today, 3);
@@ -929,7 +963,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const DateTime outOfScopeDate = FirstDayOfNextMonth(today);
@@ -1018,20 +1052,44 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(IsSameEnUsGregorianDay(outOfScopeDate, scene.calendarView->SelectedDates->GetAt(0)));
         });
         ParkMouse(scene);
+
+        LOG_OUTPUT(L"Pressing the selected item: the selected pressed foreground and border, the pressed background.");
+        {
+            MousePress press(outOfScopeItem);
+            WaitForUICondition([&]()
+            {
+                return AreSameObject(GetChromeParts(outOfScopeItem).dayText->Foreground, brushes.SelectedPressedForeground);
+            });
+            RunOnUIThread([&]()
+            {
+                auto parts = GetChromeParts(outOfScopeItem);
+                VERIFY_IS_NOT_NULL(parts.outerBorder);
+                brushes.VerifyBrush(parts.dayText->Foreground, brushes.SelectedPressedForeground, L"selected+pressed foreground");
+                brushes.VerifyBrush(parts.outerBorder->Background, brushes.CalendarItemPressedBackground, L"selected+pressed background");
+                brushes.VerifyBrush(parts.outerBorder->BorderBrush, brushes.SelectedPressedBorderBrush, L"selected+pressed border");
+                VERIFY_ARE_EQUAL(1u, scene.calendarView->SelectedDates->Size);
+            });
+
+            press.Release();
+        }
+        ParkMouse(scene);
     }
 
     void CalendarViewChromeCoverageIntegrationTests::VerifyRoundedChromeTodayItemDecorations()
     {
         TestCleanupWrapper cleanup;
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
-        const DateTime blackoutDate = PickOtherDaysOfThisMonth(today, 1)[0];
+        const auto otherDays = PickOtherDaysOfThisMonth(today, 2);
+        const DateTime blackoutDate = otherDays[0];
+        const DateTime selectedDate = otherDays[1];
 
         Scene scene;
         ChromeBrushes brushes;
         xaml_controls::CalendarViewDayItem^ todayItem = nullptr;
         xaml_controls::CalendarViewDayItem^ blackoutItem = nullptr;
+        xaml_controls::CalendarViewDayItem^ selectedItem = nullptr;
         RunOnUIThread([&]()
         {
             scene = CreateScene(today);
@@ -1047,8 +1105,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             todayItem = FindDayItem(scene.calendarView, today);
             blackoutItem = FindDayItem(scene.calendarView, blackoutDate);
+            selectedItem = FindDayItem(scene.calendarView, selectedDate);
             VERIFY_IS_NOT_NULL(todayItem);
             VERIFY_IS_NOT_NULL(blackoutItem);
+            VERIFY_IS_NOT_NULL(selectedItem);
 
             auto parts = GetChromeParts(todayItem);
             LOG_OUTPUT(L"Unselected today: only the outer border, with the CalendarItemCornerRadius.");
@@ -1059,6 +1119,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_IS_NOT_NULL(todayItem);
         VERIFY_IS_NOT_NULL(blackoutItem);
+        VERIFY_IS_NOT_NULL(selectedItem);
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -1102,6 +1163,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyCornerRadius(parts.outerBorder->CornerRadius, 10, 10, 10, 10, L"outer corner radius");
 
             scene.calendarView->SelectedDates->Clear();
+            scene.calendarView->SelectedDates->Append(selectedDate);
             todayItem->IsBlackout = true;
             blackoutItem->IsBlackout = true;
         });
@@ -1116,6 +1178,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NOT_NULL(blackoutParts.strikethrough);
             brushes.VerifyBrush(todayParts.strikethrough->Stroke, brushes.TodayForeground, L"today strikethrough");
             brushes.VerifyBrush(blackoutParts.strikethrough->Stroke, brushes.BlackoutStrikethroughBrush, L"blackout strikethrough");
+            LOG_OUTPUT(L"The blacked-out today's day number uses the today blackout foreground.");
+            brushes.VerifyBrush(todayParts.dayText->Foreground, brushes.TodayBlackoutForeground, L"today+blackout foreground");
+            brushes.VerifyBrush(blackoutParts.dayText->Foreground, brushes.BlackoutForeground, L"blackout foreground");
+            brushes.VerifyBrush(GetChromeParts(selectedItem).dayText->Foreground, brushes.SelectedForeground, L"selected foreground");
 
             scene.calendarView->IsEnabled = false;
         });
@@ -1131,13 +1197,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             brushes.VerifyBrush(blackoutParts.strikethrough->Stroke, brushes.DisabledForeground, L"disabled blackout strikethrough");
             brushes.VerifyBrush(todayParts.outerBorder->Background, brushes.TodayDisabledBackground, L"disabled today background");
             brushes.VerifyBrush(todayParts.dayText->Foreground, brushes.TodayForeground, L"disabled today foreground");
+            LOG_OUTPUT(L"A disabled today has the selected disabled border; other disabled items have the disabled item background.");
+            brushes.VerifyBrush(todayParts.outerBorder->BorderBrush, brushes.SelectedDisabledBorderBrush, L"disabled today border");
+            VERIFY_IS_NOT_NULL(blackoutParts.outerBorder);
+            brushes.VerifyBrush(blackoutParts.outerBorder->Background, brushes.CalendarItemDisabledBackground, L"disabled blackout background");
+            brushes.VerifyBrush(blackoutParts.dayText->Foreground, brushes.DisabledForeground, L"disabled blackout foreground");
+
+            LOG_OUTPUT(L"A disabled selected item uses the selected disabled foreground and border over the disabled item background.");
+            auto selectedParts = GetChromeParts(selectedItem);
+            VERIFY_IS_NOT_NULL(selectedParts.outerBorder);
+            brushes.VerifyBrush(selectedParts.dayText->Foreground, brushes.SelectedDisabledForeground, L"disabled selected foreground");
+            brushes.VerifyBrush(selectedParts.outerBorder->BorderBrush, brushes.SelectedDisabledBorderBrush, L"disabled selected border");
+            brushes.VerifyBrush(selectedParts.outerBorder->Background, brushes.CalendarItemDisabledBackground, L"disabled selected background");
         });
     }
 
     void CalendarViewChromeCoverageIntegrationTests::VerifyGroupLabelFollowsFirstOfMonthLabelProperties()
     {
         TestCleanupWrapper cleanup;
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const DateTime firstOfMonth = DayOfMonth(today, 1);
@@ -1294,7 +1372,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         SquareChromeScope squareChrome;
         EnsureForegroundWindow();
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const auto days = PickOtherDaysOfThisMonth(today, 4);
@@ -1462,6 +1540,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
+        // A blackout date cannot be selected: making a selected item blackout removes its date from SelectedDates, and
+        // selecting a blackout date fails. So blackout wins over selected on the same item.
+        LOG_OUTPUT(L"A selected item that becomes blackout loses its selection and uses the blackout foreground.");
+        RunOnUIThread([&]()
+        {
+            scene.calendarView->SelectedDates->Clear();
+            scene.calendarView->SelectedDates->Append(normalDate);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            brushes.VerifyBrush(GetChromeParts(normalItem).dayText->Foreground, brushes.SelectedForeground, L"selected before blackout");
+            normalItem->IsBlackout = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT selectBlackoutResult = S_OK;
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, scene.calendarView->SelectedDates->Size);
+            brushes.VerifyBrush(GetChromeParts(normalItem).dayText->Foreground, brushes.BlackoutForeground, L"selected item after blackout");
+
+            try
+            {
+                scene.calendarView->SelectedDates->Append(normalDate);
+            }
+            catch (Platform::Exception^ e)
+            {
+                selectBlackoutResult = e->HResult;
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Selecting the blackout date fails (0x%08X) and the item keeps the blackout foreground.", selectBlackoutResult);
+            VERIFY_ARE_EQUAL(0u, scene.calendarView->SelectedDates->Size);
+            brushes.VerifyBrush(GetChromeParts(normalItem).dayText->Foreground, brushes.BlackoutForeground, L"blackout after a rejected selection");
+        });
+        VERIFY_ARE_EQUAL(E_FAIL, selectBlackoutResult);
+
         LOG_OUTPUT(L"Pressing an out-of-scope item uses the pressed foreground (pressed wins over out-of-scope).");
         {
             MousePress press(outOfScopeItem);
@@ -1482,7 +1602,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
         SquareChromeScope squareChrome;
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const auto days = PickOtherDaysOfThisMonth(today, 4);
@@ -1674,7 +1794,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         SquareChromeScope squareChrome;
         EnsureForegroundWindow();
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         Scene scene;
@@ -1795,7 +1915,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         SquareChromeScope squareChrome;
         FocusVisualKindScope focusVisualKind(xaml::FocusVisualKind::DottedLine);
         EnsureForegroundWindow();
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 560));
+        SetWindowSizeAtScaleOne();
 
         const DateTime today = GetToday();
         const auto days = PickFocusDaysOfThisMonth(today, 3);

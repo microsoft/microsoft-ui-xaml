@@ -23,11 +23,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRoundedChromePressedBrushesForTodayAndOutOfScopeItems)
-            TEST_METHOD_PROPERTY(L"Description", L"Verify that holding the mouse button down on the today item and on an out-of-scope item applies the pressed background and foreground brushes, and that releasing it selects the item and removes the pressed brushes.")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that holding the mouse button down on the today item and on an out-of-scope item applies the pressed background and foreground brushes, that releasing it selects the item and removes the pressed brushes, and that pressing the selected item applies the selected pressed foreground and border brushes over the pressed background.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRoundedChromeTodayItemDecorations)
-            TEST_METHOD_PROPERTY(L"Description", L"Verify the rounded today item decorations: the inner border created when today is selected (brush, margin and corner radius reduced by the item border thickness, clamped to 0 on the side whose border is thicker than the radius), its removal on deselection, and the blackout strikethrough brush of a disabled today item.")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify the rounded today item decorations: the inner border created when today is selected (brush, margin and corner radius reduced by the item border thickness, clamped to 0 on the side whose border is thicker than the radius), its removal on deselection, the today blackout foreground and the blackout strikethrough brushes, and the disabled brushes: today foreground and selected disabled border of a disabled today, disabled item background of other days, and selected disabled foreground and border of a disabled selected day.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyGroupLabelFollowsFirstOfMonthLabelProperties)
@@ -39,7 +39,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySquareChromeTextForegroundAndOpacityByState)
-            TEST_METHOD_PROPERTY(L"Description", L"Verify the day number foreground brush priority (disabled, today, blackout, selected, pressed, out-of-scope, normal) and the dimmed today+blackout text of the square (non-rounded) item chrome, and that a brush the app cleared stays cleared.")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify the day number foreground brush priority (disabled, today, blackout, selected, pressed, out-of-scope, normal) and the dimmed today+blackout text of the square (non-rounded) item chrome, that a selected item that becomes blackout loses its selection and uses the blackout foreground and a blackout date cannot be selected (so blackout and selected never apply together), and that a brush the app cleared stays cleared.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySquareChromeRendersBackgroundsAndBorders)
