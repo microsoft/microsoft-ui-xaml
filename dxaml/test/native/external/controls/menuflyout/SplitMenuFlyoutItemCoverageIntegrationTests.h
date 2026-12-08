@@ -32,6 +32,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifySplitMenuFlyoutItemMouseSubMenuToggleCloseTreeAndPrimaryPress)
             TEST_METHOD_PROPERTY(L"Description", L"Clicking the secondary part toggles the sub menu, CloseSubMenuTree closes the nested sub menus while the menu stays open, and pressing the primary part shows PrimaryPressed before invoking the item.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySplitMenuFlyoutItemLoneEnterKeyUpOnPointerFocusedItemDoesNotInvoke)
+            TEST_METHOD_PROPERTY(L"Description", L"Pointer focus on the item itself is not redirected to a part; a lone Enter key-up on the focused item (no matching key-down, so the item is not pressed) reaches the tree but neither invokes the item nor opens its sub menu; the menu stays open and the item keeps focus.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

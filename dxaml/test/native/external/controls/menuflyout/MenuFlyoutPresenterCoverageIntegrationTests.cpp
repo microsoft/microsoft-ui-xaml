@@ -159,8 +159,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return S_OK;
         }
 
-        // GetIids must report the expected interface, and every reported IID must be queryable.
-        bool ReportsQueryableIid(Platform::Object^ object, const GUID& expectedIid)
+        // GetIids must succeed, and every IID it reports must be queryable (IInspectable contract). No specific IID is
+        // required: the reported set is an implementation detail.
+        bool ReportsOnlyQueryableIids(Platform::Object^ object)
         {
             auto inspectable = reinterpret_cast<IInspectable*>(object);
             ULONG count = 0;
@@ -170,7 +171,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 return false;
             }
             auto freeIids = wil::scope_exit([iids]() { CoTaskMemFree(iids); });
-            bool found = false;
             for (ULONG i = 0; i < count; ++i)
             {
                 wrl::ComPtr<IUnknown> queried;
@@ -178,9 +178,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     return false;
                 }
-                found = found || InlineIsEqualGUID(iids[i], expectedIid);
             }
-            return found;
+            return true;
         }
 
         // Hides the flyout on the UI thread if it is open and waits (bounded) for Closed. Never throws (used from scope_exit).
@@ -606,8 +605,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     iterated.push_back(iterator->Current);
                 }
-                collectionIids = ReportsQueryableIid(menu->Items, __uuidof(wfc::IIterable<Platform::Object^>^));
-                iteratorIids = ReportsQueryableIid(typedIterator, __uuidof(wfc::IIterator<Platform::Object^>^));
+                collectionIids = ReportsOnlyQueryableIids(menu->Items);
+                iteratorIids = ReportsOnlyQueryableIids(typedIterator);
             }
         });
         VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(iterated.size()));

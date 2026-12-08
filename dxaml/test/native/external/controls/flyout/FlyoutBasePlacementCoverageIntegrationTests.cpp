@@ -11,6 +11,7 @@
 #include <TreeHelper.h>
 #include <ControlHelper.h>
 #include <FlyoutHelper.h>
+#include <DisableErrorReportingScopeGuard.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -1065,6 +1066,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Target (230, 70, 90, 30): presenter centered below it with the 4 px flyout margin.
         VerifyBounds(ReadPresenterState(xamlRoot), 195, 104, 160, 60);
         FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Once the flyout has a XamlRoot, assigning the same XamlRoot is accepted but clearing it fails and keeps the root.");
+        bool hadRootAfterShow = false;
+        bool setSameSucceeded = false;
+        HRESULT clearHr = S_OK;
+        bool rootKept = false;
+        RunOnUIThread([&]()
+        {
+            hadRootAfterShow = flyout->XamlRoot != nullptr;
+            try
+            {
+                if (!hadRootAfterShow)
+                {
+                    flyout->XamlRoot = xamlRoot;
+                }
+                flyout->XamlRoot = xamlRoot;
+                setSameSucceeded = true;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Assigning the flyout's own XamlRoot threw 0x%08x", e->HResult);
+            }
+            try
+            {
+                DisableErrorReportingScopeGuard disableErrorReporting;
+                flyout->XamlRoot = nullptr;
+            }
+            catch (Platform::Exception^ e)
+            {
+                clearHr = e->HResult;
+            }
+            rootKept = ControlHelper::AreSameObject(flyout->XamlRoot, xamlRoot);
+        });
+        LOG_OUTPUT(L"Flyout had a XamlRoot after ShowAt: %d, clearing it: 0x%08x", hadRootAfterShow, clearHr);
+        VERIFY_IS_TRUE(setSameSucceeded);
+        VERIFY_IS_TRUE(FAILED(clearHr));
+        VERIFY_IS_TRUE(rootKept);
     }
 
     void FlyoutBasePlacementCoverageIntegrationTests::VerifySimulatedInputPaneRepositionsOpenFlyout()

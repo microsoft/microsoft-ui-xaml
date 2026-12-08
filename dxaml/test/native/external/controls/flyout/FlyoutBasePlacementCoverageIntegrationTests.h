@@ -46,7 +46,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyShowAtArgumentAndDetachedTargetContracts)
-            TEST_METHOD_PROPERTY(L"Description", L"ShowAt without target or position and ShowAttachedFlyout without an attached flyout fail with E_INVALIDARG; ShowAt on a target outside the live tree is silently dropped (adding the target does not open it) and a later ShowAt opens below it.")
+            TEST_METHOD_PROPERTY(L"Description", L"ShowAt without target or position and ShowAttachedFlyout without an attached flyout fail with E_INVALIDARG; ShowAt on a target outside the live tree is silently dropped (adding the target does not open it) and a later ShowAt opens below it; once the flyout has a XamlRoot, re-assigning the same XamlRoot is accepted but clearing it fails and keeps the root.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySimulatedInputPaneRepositionsOpenFlyout)

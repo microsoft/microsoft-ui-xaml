@@ -467,6 +467,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
         }, cursor);
 
+        // Besides the calls the test makes itself, the expected steps deliberately include the internal calls that the
+        // product routes through the generated, traced ISubMenuOwner/presenter wrappers (PrepareSubMenu, ClosePeerSubMenus,
+        // PositionSubMenu, SetSubMenuDirection, RaiseAutomationPeerExpandCollapse, CloseSubMenu): those wrappers' PublicApiCall
+        // lines in MenuFlyoutSubItem.g.cpp / SplitMenuFlyoutItem.g.cpp / MenuFlyoutPresenter.g.cpp are coverage targets of this
+        // test. A refactor that calls the *Impl methods directly would legitimately need these expectations updated.
         const auto open = [](const std::string& owner) -> CallStep
         {
             return { { owner + "_PrepareSubMenu", S_OK }, { owner + "_ClosePeerSubMenus", S_OK }, { owner + "_OpenSubMenu", S_OK },
@@ -666,6 +671,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
         }, cursor);
 
+        // FlyoutBase_CreatePresenter and FlyoutBase_OnProcessKeyboardAccelerators are internal calls the product makes through
+        // the generated, traced FlyoutBase wrappers; they are expected deliberately because those wrappers' PublicApiCall lines
+        // in FlyoutBase.g.cpp are coverage targets of this test.
         VerifyCallSteps(calls, cursor, {
             { { "FlyoutBase_ShowAt", S_OK }, { "FlyoutBase_CreatePresenter", S_OK } },
             { { "FlyoutBase_PlaceFlyoutForDateTimePicker", S_OK } },

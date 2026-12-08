@@ -714,4 +714,120 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(1, clicks);
     }
 
+    void SplitMenuFlyoutItemCoverageIntegrationTests::VerifySplitMenuFlyoutItemLoneEnterKeyUpOnPointerFocusedItemDoesNotInvoke()
+    {
+        TestCleanupWrapper cleanup;
+
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        SplitScene scene;
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::SplitMenuFlyoutItem, Click);
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+        LoadScene(scene, L"<SplitMenuFlyoutItem Text='Split'><MenuFlyoutItem Text='Sub1'/><MenuFlyoutItem Text='Sub2'/></SplitMenuFlyoutItem>",
+            clickRegistration, openedRegistration, closedRegistration);
+        auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
+        // Keep the mouse far from the menu so no hover opens the sub menu or moves focus.
+        xaml_controls::Border^ park = nullptr;
+        RunOnUIThread([&]() { park = safe_cast<xaml_controls::Border^>(scene.root->Children->GetAt(1)); });
+        TestServices::InputHelper->MoveMouse(park);
+        ShowMenu(scene);
+
+        LOG_OUTPUT(L"Pointer focus on the item stays on the item; neither part is focused.");
+        xaml_controls::Button^ primary = nullptr;
+        xaml_controls::Button^ secondary = nullptr;
+        xaml_controls::ISubMenuOwner^ owner = nullptr;
+        bool focusAccepted = false;
+        RunOnUIThread([&]()
+        {
+            primary = GetPart(scene.split, L"PrimaryButton");
+            secondary = GetPart(scene.split, L"SecondaryButton");
+            owner = dynamic_cast<xaml_controls::ISubMenuOwner^>(scene.split);
+            focusAccepted = scene.split->Focus(xaml::FocusState::Pointer);
+        });
+        auto releaseOnExit = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { primary = secondary = nullptr; owner = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the parts failed.");
+            }
+        });
+        VERIFY_IS_TRUE(primary && secondary && owner);
+        if (!primary || !secondary || !owner)
+        {
+            return;
+        }
+        VERIFY_IS_TRUE(focusAccepted);
+        TestServices::WindowHelper->WaitForIdle();
+        bool itemFocused = false;
+        bool partFocused = true;
+        xaml::FocusState itemFocusState = xaml::FocusState::Unfocused;
+        RunOnUIThread([&]()
+        {
+            itemFocused = IsFocused(scene, scene.split);
+            partFocused = IsFocused(scene, primary) || IsFocused(scene, secondary);
+            itemFocusState = scene.split->FocusState;
+        });
+        VERIFY_IS_TRUE(itemFocused);
+        VERIFY_IS_FALSE(partFocused);
+        VERIFY_ARE_EQUAL(xaml::FocusState::Pointer, itemFocusState);
+        VERIFY_IS_FALSE(scene.closed->HasFired());
+
+        // A full Enter/Space/GamepadA press on the item opens its sub menu on key-down (cascading menu key handling), so the
+        // item's own key-up fallback is observed with a lone Enter key-up: without the matching key-down the item is not
+        // pressed, so the key-up must neither invoke the item nor open its sub menu.
+        LOG_OUTPUT(L"A lone Enter key-up on the pointer-focused item neither invokes the item nor opens its sub menu.");
+        auto keyUps = std::make_shared<int>(0);
+        auto rootKeyUpHandler = ref new xaml_input::KeyEventHandler([keyUps](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+        {
+            if (args->Key == VK::Enter)
+            {
+                ++*keyUps;
+            }
+        });
+        RunOnUIThread([&]() { scene.root->AddHandler(xaml::UIElement::KeyUpEvent, rootKeyUpHandler, true); });
+        auto removeRootHandler = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { scene.root->RemoveHandler(xaml::UIElement::KeyUpEvent, rootKeyUpHandler); });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: removing the key-up handler failed.");
+            }
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$u$_enter");
+        // Positive control: the key-up reached the tree (handledEventsToo observer on the root).
+        VERIFY_IS_TRUE(WaitUntil([&]() { return *keyUps > 0; }));
+        TestServices::WindowHelper->WaitForIdle();
+        int keyUpsSeen = -1;
+        int clicks = -1;
+        bool subMenuOpen = true;
+        bool menuOpen = false;
+        bool itemStillFocused = false;
+        RunOnUIThread([&]()
+        {
+            keyUpsSeen = *keyUps;
+            clicks = scene.log->clicks;
+            subMenuOpen = owner->IsSubMenuOpen;
+            menuOpen = scene.flyout->IsOpen;
+            itemStillFocused = IsFocused(scene, scene.split);
+        });
+        VERIFY_ARE_EQUAL(1, keyUpsSeen);
+        VERIFY_ARE_EQUAL(0, clicks);
+        VERIFY_IS_FALSE(subMenuOpen);
+        VERIFY_IS_TRUE(menuOpen);
+        VERIFY_IS_TRUE(itemStillFocused);
+        VERIFY_IS_FALSE(scene.closed->HasFired());
+    }
+
 } } } } } }
