@@ -2474,7 +2474,7 @@ class XamlGlobalState
             var enabledChanges = this.OptionalChanges;
             if (enabledChanges == 0)
             {
-                str += "No enabled optional changes.";
+                str += "No opt-ins enabled.";
             }
             else
             {
