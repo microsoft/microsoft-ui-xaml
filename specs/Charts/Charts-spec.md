@@ -352,19 +352,71 @@ axis only, set the brush property on that axis instead.
 
 ## Accessibility
 
-`Chart` does not create a chart-specific automation peer. The plotted series, axes, legend, and
-data labels are not exposed as individual automation elements. Provide an accessible summary on
-the control and expose the underlying data elsewhere in the page when users must inspect exact
-values.
+`Chart` exposes a `ChartAutomationPeer` that supplies UI Automation metadata for the chart and
+exposes plotted chart parts as child automation elements once the chart is loaded.
+
+### Chart properties and generated summary
+
+Set `AutomationProperties.Name`, `AutomationProperties.LabeledBy`, or
+`AutomationProperties.FullDescription` to supply domain-specific phrasing. When left unset,
+`ChartAutomationPeer` composes defaults from the visible series and axes:
+
+| UIA property | Behavior |
+|---|---|
+| `Name` | `AutomationProperties.Name` or `LabeledBy` when set; otherwise the visible series count (for example `"2 series"`), `"No series selected"` when all series have `IsVisible="False"`, or `"no data"` when the chart has no series. |
+| `LocalizedControlType` | `"line chart"`, `"area chart"`, or `"bar chart"` when visible series share one kind; `"chart"` for mixed or empty charts. |
+| `ControlType` | `Custom`. |
+| `FullDescription` | `AutomationProperties.FullDescription` when set; otherwise a generated summary of series kind, counts, up to three visible series names (followed by `"and N more"`), and visible axis titles or numeric ranges; `"Choose at least one series to show the chart."` when all series are hidden; `"Chart with no data."` when the chart has no series. |
+| `IsKeyboardFocusable` | `true` when `IsEnabled` and `IsTabStop` are `true`; `false` when disabled. |
+| `IsOffscreen` | `true` when the chart or part is unloaded, collapsed, hidden, or clipped outside the viewport (such as inside a `ScrollViewer`). |
 
 ```xaml
 <charts:Chart
     AutomationProperties.Name="Monthly revenue chart"
-    AutomationProperties.HelpText="Revenue rose from 18 in January to 52 in June." />
+    AutomationProperties.FullDescription="Revenue rose from 18 in January to 52 in June." />
 ```
 
-The control has no chart-specific keyboard interaction. Do not rely on color alone to distinguish
-series; combine color with titles, dash styles, marker shapes, or adjacent text.
+### UI Automation tree
+
+In the Control and Content views, the chart exposes visible series, their plotted data points (with
+`Value` pattern, `PositionInSet`, and `SizeOfSet`), data labels, visible axis titles (`X-axis title`
+and `Y-axis title`), and the legend title. Hidden series (`IsVisible="False"`), hidden axes
+(`Axis.IsVisible="False"`), and unnamed parts are omitted. Data points on date axes read full
+calendar dates independent of `DateTimeAxis.LabelFormat`, and truncated category tick labels retain
+their full unmodified category text for UI Automation. All `Value` patterns are read-only
+(`SetValue` fails with `UIA_E_INVALIDOPERATION`, or `UIA_E_ELEMENTNOTENABLED` when disabled).
+
+### Keyboard navigation and focus
+
+When `Chart` is enabled and `IsTabStop` is `true`, Tab moves focus to the chart as one tab stop,
+and the next Tab enters the first visible series at its first point in drawn order:
+
+| Key | Behavior from a focused data point |
+|---|---|
+| `Left`, `Right` | Moves to the previous or next point of the series in drawn order (following descending axes, right-to-left layout, and top-to-bottom horizontal bars). |
+| `Home`, `End` | Moves to the first or last point of the series in drawn order. |
+| `Up`, `Down` | Moves to the same data position in the previous or next visible series (clamped to the last point if the target series is shorter). |
+| `Tab` | Moves focus to the next tab stop after the chart. |
+| `Shift+Tab`, `Escape` | Returns focus to the chart. |
+
+Keys combined with Ctrl, Alt, or Windows modifiers keep their standard meaning. The focused data
+point reports `HasKeyboardFocus`, draws using the chart's focus visual brushes (hiding the outer
+chart focus rectangle while a point is focused), scrolls into view when focused, and supports UIA
+`SetFocus`. When `Chart.IsEnabled` is `false`, the chart and all child parts report `IsEnabled` as
+`false`, point focus is cleared, and `SetFocus` returns `UIA_E_ELEMENTNOTENABLED`.
+
+### Dynamic updates
+
+Structural changes (adding or removing points, series, or axes; rebinding data; sorting categories;
+or hiding a series or axis) invalidate previously acquired child UIA elements
+(`UIA_E_ELEMENTNOTAVAILABLE`), so clients re-query the updated tree. In-place value edits preserve
+element identity. When a data or visibility change moves or replaces the focused data point, the
+chart raises a UIA focus-changed event for the newly focused point or returns focus to the chart if
+no points remain.
+
+Do not rely on color alone to distinguish series; combine color with titles, dash styles, marker
+shapes, or data labels. In High Contrast themes, the chart automatically uses distinct system
+contrast colors and marker shapes.
 
 # Examples
 
@@ -763,6 +815,33 @@ legend without a heading. Setting `LegendTitle` has no visible effect while `Sho
 | `Chart()`             | Initializes a new instance of the Chart class.          |
 | `ShowLegendProperty`  | Identifies the ShowLegend dependency property.          |
 | `LegendTitleProperty` | Identifies the LegendTitle dependency property.         |
+
+## ChartAutomationPeer class
+
+Exposes a `Chart` to Microsoft UI Automation.
+
+```csharp
+public class ChartAutomationPeer : FrameworkElementAutomationPeer
+{
+    public ChartAutomationPeer(Chart owner);
+}
+```
+
+`Chart` creates a `ChartAutomationPeer` from `OnCreateAutomationPeer`. Apps do not normally
+instantiate it directly unless deriving a custom automation peer from a `Chart` subclass.
+
+### Remarks
+
+The peer exposes the chart's summary properties (`Name`, `LocalizedControlType`,
+`FullDescription`), child UI Automation fragments for visible series, plotted data points, data
+labels, axis titles, and legend title once loaded, and keyboard focus tracking for data points. See
+[Accessibility](#accessibility) for the full UI Automation tree and keyboard contract.
+
+## Other ChartAutomationPeer members
+
+| Name                         | Description                                                    |
+|------------------------------|----------------------------------------------------------------|
+| `ChartAutomationPeer(Chart)` | Initializes a new instance of the ChartAutomationPeer class.    |
 
 ## Samples class
 
@@ -2042,6 +2121,15 @@ namespace Microsoft.UI.Xaml.Controls.Charts
         static Microsoft.UI.Xaml.DependencyProperty ShowLegendProperty{ get; };
         /// Identifies the LegendTitle dependency property.
         static Microsoft.UI.Xaml.DependencyProperty LegendTitleProperty{ get; };
+    }
+
+    /// Exposes a Chart to Microsoft UI Automation.
+    [contract(WinUIChartingContract, 3)]
+    [webhosthidden]
+    unsealed runtimeclass ChartAutomationPeer : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer
+    {
+        /// Initializes a new instance of the ChartAutomationPeer class.
+        ChartAutomationPeer(Chart owner);
     }
 
     /// Provides the common data, axis, stroke, label, and marker properties for Cartesian series.
