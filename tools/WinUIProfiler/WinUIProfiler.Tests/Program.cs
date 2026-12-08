@@ -15,6 +15,12 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--animation-tests"])
+{
+    AnimationTests.Run();
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
@@ -128,6 +134,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 LatencyTests.Run();
+AnimationTests.Run();
 
 const long element = 0x1234;
 GpuViewTests.Run();

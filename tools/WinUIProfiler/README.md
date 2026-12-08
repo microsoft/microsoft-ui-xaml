@@ -64,6 +64,48 @@ dependency in the app yet. The profiler UI uses its pinned SDK runtime. It
 replaces the target's WinUI runtime only when it launches the target with
 private WinUI DLLs (see "Profile an app with private WinUI DLLs").
 
+## Animation observations (managed reader)
+
+`SessionFile.ReadAnimationActivities(path)` returns typed observations from
+self-describing `AnimationActivity` events on `Microsoft-Windows-XAML-Profiler`.
+For live/incremental reads, use
+`SessionFile.OpenSnapshot(path).ReadAnimationActivities(afterSeq, sink)` and
+dispose the snapshot. Its returned cursor and `Info.CompleteFromSeq` have the
+same retention contract as `Snapshot.ReadEvents`. No additional persistent
+index or animation UI is required; the original fields remain in generic events.
+
+`CurrentAttempt` describes current root/local Begin generations.
+`SuccessfulStart` uses **only** that row's `StartedRootTimelineId`,
+`StartedRunGeneration`, and `StartedTimelineRunGeneration`, gated by
+`IsStartKnown`. A late capture can therefore report current run 4 with successful
+start run 3 without having captured `WucStarted`. Failed restarts never rewrite
+that start; inactive/released handoffs may retain its historical identity.
+Missing/zero start fields remain unknown, never inferred from current or later
+events. Raw optional fields remain nullable, except the optional `SourceName`
+and `DestinationName` strings, which default to empty for older events; unsigned
+IDs retain all 64 bits. For connected animations, `Name` is the animation key,
+`SourceName` and `DestinationName` label the endpoints, `PropertyPath` identifies
+the property, and `TargetName` remains the effective target (source during
+prepare, destination at accepted start and afterward).
+
+Parent/root/base keys include recording path, PID and recorded process creation
+time when available. They are recording-local, not global lifetime guarantees;
+do not combine recordings or infer pointer ownership from `ObjectAddress`.
+Legacy `StoryboardActivity`, other providers and manifest events remain generic.
+`RequestedDelay` is milliseconds; `SourceLocation` packs line in the high 32
+bits and column in the low 32 bits. `OmittedEvents` counts cumulatively suppressed
+physical records per object across Begin attempts, not row deltas or animations;
+`Flags` retains history-unknown (1), source-unavailable (2), truncation (4) and
+downstream-unverified (8) bits. Missing/trimmed events and unavailable creation
+identity limit correlation. There is no full rundown; observed WUC operations
+do not prove downstream execution or completion.
+
+Run the focused managed regressions from this directory:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
+```
+
 ## Build and run
 
 Requires Windows 11, Visual Studio 2022 or 2026 (any edition, including Build

@@ -10,6 +10,7 @@
 #include <UIThreadScheduler.h>
 #include <CompHelper/CompositionAnimationHelper.h>
 #include "TimeSpan.h"
+#include <XamlProfilerTracing.h>
 
 using namespace DirectUI;
 
@@ -60,12 +61,130 @@ CTimeline::~CTimeline()
         // could keep the WUC animation alive and playing until someone else sets a different value on the target property.
         // This can lead to infinite animations looping forever even after they've been released by Xaml.
         CompositionAnimationHelper helper;
-        IGNOREHR(helper.Stop(m_wucAnimator.Get()));
+        const HRESULT result = helper.Stop(m_wucAnimator.Get());
+        if (SUCCEEDED(result))
+        {
+            XamlProfilerTracing::EndAnimationHandoff(this);
+        }
+        TraceAnimationActivity(XamlAnimationOperation::WucStopped, result);
+        IGNOREHR(result);
     }
 
     ReleaseTarget();
 
     ReleaseInterface(m_pDynamicTimelineParent);
+    TraceAnimationActivity(XamlAnimationOperation::Destroyed);
+    XamlProfilerTracing::ForgetStoryboard(this);
+}
+
+void CTimeline::StartProfilerAnimationHandoff()
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled() && !XamlProfilerTracing::HasAnimationState(this))
+    {
+        return;
+    }
+
+    auto parent = GetTimingParent();
+    const auto manager = GetTimeManager();
+    if (manager && parent == manager->GetRootTimeline())
+    {
+        parent = nullptr;
+    }
+    XamlProfilerTracing::StartAnimationHandoff(this, parent, GetRootTimingParent());
+}
+
+bool CTimeline::TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result, uint32_t eventCost)
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled())
+    {
+        return false;
+    }
+
+    if (operation == XamlAnimationOperation::ObservedActive && m_wucAnimator)
+    {
+        XamlProfilerTracing::ObserveAnimationHandoff(this);
+    }
+
+    // Teardown uses only cached scalar ownership and labels; peers and timing parents may be gone.
+    const bool teardown = operation == XamlAnimationOperation::Destroyed || operation == XamlAnimationOperation::WucStopped;
+    const bool resolveSource = operation == XamlAnimationOperation::BeginRequested
+        || operation == XamlAnimationOperation::Begin
+        || operation == XamlAnimationOperation::BeginFailed
+        || operation == XamlAnimationOperation::Observed
+        || operation == XamlAnimationOperation::ObservedActive;
+    CTimeline* parent = nullptr;
+    CTimeline* root = nullptr;
+    if (!teardown)
+    {
+        parent = GetTimingParent();
+        const auto manager = GetTimeManager();
+        if (manager && parent == manager->GetRootTimeline())
+        {
+            parent = nullptr;
+        }
+        root = GetRootTimingParent();
+    }
+    XamlAnimationTraceState state;
+    if (!XamlProfilerTracing::TryGetAnimationTraceState(this, parent, root, operation, state, eventCost))
+    {
+        return false;
+    }
+
+    wchar_t name[257]{};
+    wchar_t targetName[257]{};
+    wchar_t property[257]{};
+    wchar_t source[257]{};
+    uint32_t flags = 1 | 2 | 8;
+    uint64_t location = 0;
+    if (operation == XamlAnimationOperation::BeginRequested)
+    {
+        XamlProfilerTracing::CacheAnimationTarget(
+            this, m_strTargetName.GetBuffer(), m_strTargetName.GetCount(), m_strTargetProperty.GetBuffer(), m_strTargetProperty.GetCount());
+    }
+    bool truncated = XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
+    if (!teardown)
+    {
+        truncated |= XamlProfilerTracing::CopyAnimationLabel(m_strName.GetBuffer(), m_strName.GetCount(), name);
+        // A collector can attach after resolution. Read the current resolved target without resolving names again.
+        if (operation != XamlAnimationOperation::BeginRequested && targetName[0] == L'\0' && property[0] == L'\0')
+        {
+            xstring_ptr traceTargetName;
+            xstring_ptr traceProperty;
+            if (const auto target = GetTargetObjectWeakRef().lock())
+            {
+                traceTargetName = target->m_strName;
+            }
+            if (m_pTargetDependencyProperty)
+            {
+                traceProperty = m_pTargetDependencyProperty->GetName();
+            }
+            XamlProfilerTracing::CacheAnimationTarget(
+                this, traceTargetName.GetBuffer(), traceTargetName.GetCount(), traceProperty.GetBuffer(), traceProperty.GetCount());
+            truncated |= XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
+        }
+    }
+    const auto type = static_cast<uint32_t>(GetTypeIndex());
+    if (resolveSource)
+    {
+        xstring_ptr uri;
+        xstring_ptr hash;
+        uint32_t line = 0;
+        uint32_t column = 0;
+        if (TryGetSourceInfoFromPeer(&line, &column, &uri, &hash))
+        {
+            flags &= ~2u;
+            location = (static_cast<uint64_t>(line) << 32) | column;
+            truncated |= XamlProfilerTracing::CopyAnimationLabel(uri.GetBuffer(), uri.GetCount(), source);
+        }
+    }
+    if (truncated)
+    {
+        flags |= 4;
+    }
+    XamlProfilerTracing::AnimationActivity(
+        state, operation, result, reinterpret_cast<uint64_t>(this), name, targetName, property,
+        source, location, type, flags);
+    return true;
 }
 
 KnownTypeIndex CTimeline::GetTypeIndex() const
@@ -466,6 +585,23 @@ _Check_return_ HRESULT CTimeline::ResolveLocalTarget(
         }
     }
 
+
+    // Keep the requested target even when name or property resolution fails. Never reuse a previous run's labels.
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        xstring_ptr traceTargetName = strTargetName;
+        xstring_ptr traceProperty = strTargetProperty;
+        if (const auto manualTarget = targetObjectWeakRef.lock())
+        {
+            traceTargetName = manualTarget->m_strName;
+        }
+        if (pTargetDependencyProperty)
+        {
+            traceProperty = pTargetDependencyProperty->GetName();
+        }
+        XamlProfilerTracing::CacheAnimationTarget(
+            this, traceTargetName.GetBuffer(), traceTargetName.GetCount(), traceProperty.GetBuffer(), traceProperty.GetCount());
+    }
 
     // If we don't have a target object yet, try to resolve it using name
     if ( targetObjectWeakRef.expired())
@@ -1040,6 +1176,7 @@ void CTimeline::GetNaturalDuration(
 HRESULT CTimeline::FireCompletedEvent()
 {
     ASSERT(!IsCompletedEventFired());
+    TraceAnimationActivity(XamlAnimationOperation::Completed);
 
     HRESULT hr = S_OK;
     // See if we have an event handler for "Completed"

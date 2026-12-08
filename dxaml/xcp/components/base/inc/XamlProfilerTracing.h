@@ -43,6 +43,87 @@ class CDependencyObject;
 
 uint64_t XamlProfilerGetPeerHandle(_In_opt_ const CDependencyObject* obj) noexcept;
 
+enum class XamlAnimationOperation : uint32_t
+{
+    BeginRequested,
+    Begin,
+    BeginFailed,
+    PauseRequested,
+    ResumeRequested,
+    StopRequested,
+    SeekRequested,
+    Registered,
+    Unregistered,
+    Observed,
+    Destroyed,
+    WucCreated,
+    WucStarted,
+    WucPaused,
+    WucResumed,
+    WucSeek,
+    WucCompleted,
+    WucDetached,
+    WucResourcesReleased,
+    WucReplaced,
+    Completed,
+    Prepared,
+    StartRequested,
+    Canceled,
+    ResetRequested,
+    TimeoutCandidate,
+    PropertyStart,
+    ObservedActive,
+    CompletionTrackingDetached,
+    WucStopped,
+    Suspended,
+    ResumedFromSuspend,
+};
+
+struct XamlAnimationTraceState
+{
+    uint64_t id = 0;
+    uint64_t parentId = 0;
+    uint64_t rootId = 0;
+    uint64_t rootRun = 0;
+    uint64_t run = 0;
+    uint64_t handoffId = 0;
+    uint64_t startedRootId = 0;
+    uint64_t startedRootRun = 0;
+    uint64_t startedRun = 0;
+    uint64_t serviceId = 0;
+    uint64_t baseId = 0;
+    uint32_t omittedEvents = 0;
+    bool handoffActive = false;
+    bool startKnown = false;
+};
+
+// Used under the animation-state lock. A fixed window can burst at its boundary.
+class XamlAnimationEventBudget
+{
+public:
+    static constexpr uint32_t MaxEventsPerSecond = 512;
+    static constexpr uint32_t MaxLifecycleEventsPerRun = 64;
+
+    bool TryAcquire(uint64_t second, uint32_t cost = 1) noexcept
+    {
+        if (second > m_second)
+        {
+            m_second = second;
+            m_count = 0;
+        }
+        if (cost > MaxEventsPerSecond - m_count)
+        {
+            return false;
+        }
+        m_count += cost;
+        return true;
+    }
+
+private:
+    uint64_t m_second = 0;
+    uint32_t m_count = 0;
+};
+
 class XamlProfilerTracing final : public TelemetryBase
 {
     #pragma warning (suppress : 6387)
@@ -58,6 +139,33 @@ public:
         _In_ const void* storyboard, uint32_t stateKey, bool observation, bool destroyed,
         _Out_ uint64_t& storyboardId, _Out_ uint64_t& runId);
     static void ForgetStoryboard(_In_ const void* storyboard);
+
+    static bool HasAnimationState(_In_ const void* animation);
+    static PCWSTR GetAnimationOperationName(XamlAnimationOperation operation);
+    static bool TryGetAnimationTraceState(
+        _In_ const void* animation, _In_opt_ const void* parent, _In_opt_ const void* root,
+        XamlAnimationOperation operation, _Out_ XamlAnimationTraceState& state, uint32_t eventCost = 1);
+    // Called at the successful native start, even while disabled for an already-tracked lifetime.
+    static void StartAnimationHandoff(
+        _In_ const void* animation, _In_opt_ const void* parent, _In_opt_ const void* root);
+    static void ObserveAnimationHandoff(_In_ const void* animation);
+    static void EndAnimationHandoff(_In_ const void* animation);
+    static void SetConnectedAnimationContext(
+        _In_ const void* animation, uint64_t serviceId, _In_opt_ const void* baseAnimation);
+    static uint64_t AllocateAnimationServiceId();
+    static void CacheAnimationTarget(
+        _In_ const void* animation, _In_reads_opt_(nameLength) const wchar_t* name, uint32_t nameLength,
+        _In_reads_opt_(propertyLength) const wchar_t* property, uint32_t propertyLength);
+    static bool GetAnimationTarget(
+        _In_ const void* animation, _Out_ wchar_t (&name)[257], _Out_ wchar_t (&property)[257]);
+    static bool CopyAnimationLabel(
+        _In_reads_opt_(length) const wchar_t* source, uint32_t length, _Out_ wchar_t (&output)[257]);
+    static void AnimationActivity(
+        const XamlAnimationTraceState& state, XamlAnimationOperation operation, int32_t result, uint64_t objectAddress,
+        _In_z_ const wchar_t* name, _In_z_ const wchar_t* targetName, _In_z_ const wchar_t* propertyPath,
+        _In_z_ const wchar_t* sourceUri, uint64_t sourceLocation, uint32_t type, uint32_t flags,
+        _In_z_ const wchar_t* kind = L"Timeline", uint64_t requestedDelay = 0,
+        _In_z_ const wchar_t* sourceName = L"", _In_z_ const wchar_t* destinationName = L"");
 
     // XAML bookkeeping only: neither an active clock nor an independent animation proves presentation.
     DEFINE_TRACELOGGING_EVENT_PARAM10(StoryboardActivity,

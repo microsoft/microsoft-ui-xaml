@@ -17,6 +17,16 @@ CTimeline::~CTimeline()
 {
 }
 
+// This isolated harness does not execute the native timeline attribution hooks.
+bool CTimeline::TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result, uint32_t eventCost)
+{
+    return false;
+}
+
+void CTimeline::StartProfilerAnimationHandoff()
+{
+}
+
 KnownTypeIndex CTimeline::GetTypeIndex() const
 {
     return KnownTypeIndex::Timeline;
