@@ -199,6 +199,7 @@ void TeachingTip::OnPropertyChanged(const winrt::DependencyPropertyChangedEventA
     }
     else if (property == s_SubtitleProperty)
     {
+        SetPopupAutomationProperties();
         if (ToggleVisibilityForEmptyContent(c_SubtitleTextBlockVisibleStateName, c_SubtitleTextBlockCollapsedStateName, Subtitle()))
         {
 #ifdef DBG
@@ -266,6 +267,10 @@ void TeachingTip::SetPopupAutomationProperties()
         if (name.empty())
         {
             name = Title();
+        }
+        if (name.empty())
+        {
+            name = Subtitle();
         }
         winrt::AutomationProperties::SetName(popup, name);
 
@@ -1090,6 +1095,11 @@ void TeachingTip::OnIsLightDismissEnabledChanged()
         }
         m_lightDismissIndicatorPopupClosedRevoker.revoke();
         m_lightDismissIndicatorPopupPreviewKeyDownForF6Revoker.revoke();
+        if (auto&& contentRootGrid = m_contentRootGrid.get())
+        {
+            // Only a light-dismiss tip makes its content root a tab stop (see GetLightDismissFocusTarget).
+            contentRootGrid.IsTabStop(false);
+        }
     }
     UpdateButtonsState();
 }
@@ -1231,8 +1241,7 @@ bool TeachingTip::HandleF6Clicked(bool fromPopup)
     {
         if (IsLightDismissEnabled())
         {
-            auto focusable = winrt::FocusManager::FindFirstFocusableElement(m_rootElement.get());
-            if (focusable)
+            if (auto const focusable = GetLightDismissFocusTarget())
             {
                 SetFocus(focusable, winrt::FocusState::Keyboard);
                 return true;
@@ -1269,6 +1278,30 @@ bool TeachingTip::HandleF6Clicked(bool fromPopup)
         }
     }
     return false;
+}
+
+// A light-dismiss tip takes focus. When nothing in the tip can take focus (no buttons and no focusable content), focus
+// would otherwise stay on the empty light-dismiss indicator popup, outside the tip, where screen readers cannot reach
+// the tip's text. In that case make the tip's content root a tab stop so focus can go inside the tip.
+winrt::DependencyObject TeachingTip::GetLightDismissFocusTarget()
+{
+    auto const contentRootGrid = m_contentRootGrid.get();
+    if (contentRootGrid)
+    {
+        // Reset first so that a focusable element added since the last time is preferred over the content root.
+        contentRootGrid.IsTabStop(false);
+    }
+
+    if (auto const focusable = winrt::FocusManager::FindFirstFocusableElement(m_rootElement.get()))
+    {
+        return focusable;
+    }
+
+    if (contentRootGrid)
+    {
+        contentRootGrid.IsTabStop(true);
+    }
+    return contentRootGrid;
 }
 
 void TeachingTip::OnAutomationNameChanged(const winrt::IInspectable&, const winrt::IInspectable&)
@@ -1348,8 +1381,7 @@ void TeachingTip::OnPopupOpened(const winrt::IInspectable&, const winrt::IInspec
 
     if(IsLightDismissEnabled())
     {
-        auto focusable = winrt::FocusManager::FindFirstFocusableElement(m_rootElement.get());
-        if (focusable)
+        if (auto const focusable = GetLightDismissFocusTarget())
         {
             SetFocus(focusable, winrt::FocusState::Programmatic);
         }
