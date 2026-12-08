@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<!--
+  The TreeView performance pilot's WPR capture profile: the minimal providers Run-Pilot.ps1 needs to
+  record one scenario process's lifetime, its real XAML framework events and this app's own ActionStart/
+  ActionStop/ScenarioStart/ScenarioStop boundary events. File mode, so each scenario gets its own raw
+  .etl. No stack walking or allocation tracing: minimal overhead, enabled only for the measured process's
+  lifetime.
+-->
+<WindowsPerformanceRecorder Version="1.0" Author="Microsoft Corporation" Copyright="Microsoft Corporation" Company="Microsoft Corporation">
+  <Profiles>
+    <SystemCollector Id="SystemCollector_Pilot" Name="NT Kernel Logger" Realtime="false">
+      <BufferSize Value="1024" />
+      <Buffers Value="64" />
+    </SystemCollector>
+
+    <EventCollector Id="EventCollector_Pilot" Name="EventCollector_Pilot" Realtime="false">
+      <BufferSize Value="1024" />
+      <Buffers Value="64" />
+    </EventCollector>
+
+    <SystemProvider Id="SystemProvider_Pilot">
+      <Keywords>
+        <Keyword Value="Loader" />
+        <Keyword Value="ProcessThread" />
+      </Keywords>
+    </SystemProvider>
+
+    <EventProvider Id="EventProvider_XAML" Name="Microsoft-Windows-XAML" NonPagedMemory="true" Strict="true" Level="5" />
+
+    <!-- TreeViewPerfApp's own TraceLogging provider (Telemetry.cpp): ActionStart/ActionStop and
+         ScenarioStart/ScenarioStop, each carrying RunId/Scenario/ActionId/ActionName fields. -->
+    <EventProvider Id="EventProvider_TreeViewPerfApp" Name="C6F6A4F0-6E53-4B6B-9B61-9B9F6B6C8E21" NonPagedMemory="true" />
+
+    <Profile Id="TreeViewPerf.Verbose.File" Name="TreeViewPerf" Description="TreeView performance pilot capture" DetailLevel="Verbose" LoggingMode="File">
+      <Collectors>
+        <SystemCollectorId Value="SystemCollector_Pilot">
+          <SystemProviderId Value="SystemProvider_Pilot" />
+        </SystemCollectorId>
+        <EventCollectorId Value="EventCollector_Pilot">
+          <EventProviders>
+            <EventProviderId Value="EventProvider_XAML" />
+            <EventProviderId Value="EventProvider_TreeViewPerfApp" />
+          </EventProviders>
+        </EventCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>
