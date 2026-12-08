@@ -140,39 +140,35 @@ namespace Private.Infrastructure.Hosting.WPF
             finally
             {
                 dispatcher.UnhandledException -= this.OnDispatcherUnhandledException;
-                try
-                {
-                    if (dqc != null)
-                    {
-                        try
-                        {
-                            dqc.ShutdownQueue();
-                        }
-                        catch (Exception e)
-                        {
-                            AppDomainExceptionHandler.LogException(e);
-                        }
-                    }
 
-                    // Shut down the UI thread's WPF Dispatcher before the thread exits so WPF tears down
-                    // its MediaContext, wpfgfx MIL channel/D3D resources, and HwndWrapper message window.
-                    if (!dispatcher.HasShutdownStarted)
+                if (dqc != null)
+                {
+                    try
                     {
-                        try
-                        {
-                            dispatcher.InvokeShutdown();
-                        }
-                        catch (Exception e)
-                        {
-                            AppDomainExceptionHandler.LogException(e);
-                        }
+                        dqc.ShutdownQueue();
+                    }
+                    catch (Exception e)
+                    {
+                        AppDomainExceptionHandler.LogException(e);
                     }
                 }
-                finally
+
+                // Shut down the UI thread's WPF Dispatcher before the thread exits so WPF tears down
+                // its MediaContext, wpfgfx MIL channel/D3D resources, and HwndWrapper message window.
+                if (!dispatcher.HasShutdownStarted)
                 {
-                    this.dispatcherQueue.TrySetResult(null);
-                    this.currentWindow.TrySetResult(null);
+                    try
+                    {
+                        dispatcher.InvokeShutdown();
+                    }
+                    catch (Exception e)
+                    {
+                        AppDomainExceptionHandler.LogException(e);
+                    }
                 }
+
+                this.dispatcherQueue.TrySetResult(null);
+                this.currentWindow.TrySetResult(null);
             }
         }
 

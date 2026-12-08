@@ -173,23 +173,33 @@ namespace Private.Infrastructure.Hosting.WPF
         [DllImport("user32.dll")]
         private static extern int GetGuiResources(IntPtr hProcess, int uiFlags);
 
-        private static int Main(string[] args)
+        private static void Main(string[] args)
         {
             string scenario = args.Length > 0 ? args[0] : string.Empty;
+            int exitCode;
             switch (scenario)
             {
                 case "dispose-shuts-down-dispatcher":
-                    return RunDisposeShutsDownDispatcher();
+                    exitCode = RunDisposeShutsDownDispatcher();
+                    break;
                 case "reset-preserves-dispatcher-until-dispose":
-                    return RunResetPreservesDispatcherUntilDispose();
+                    exitCode = RunResetPreservesDispatcherUntilDispose();
+                    break;
                 case "exception-still-shuts-down-dispatcher-and-dqc":
-                    return RunExceptionStillShutsDown();
+                    exitCode = RunExceptionStillShutsDown();
+                    break;
                 case "repeated-cycles-no-leak":
-                    return RunRepeatedCyclesNoLeak();
+                    exitCode = RunRepeatedCyclesNoLeak();
+                    break;
                 default:
                     Console.Error.WriteLine($"Unknown scenario: {scenario}");
-                    return 2;
+                    exitCode = 2;
+                    break;
             }
+
+            // WPFHost creates a foreground UI thread; exit explicitly so any failure path
+            // terminates promptly instead of blocking the test runner indefinitely.
+            Environment.Exit(exitCode);
         }
 
         private static WPFHost CreateStartedHost(bool initXamlManager = true)
