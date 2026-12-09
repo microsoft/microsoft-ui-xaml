@@ -1,0 +1,40 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace PropertySystem {
+
+    class CoreImportsCoverageIntegrationTests : public WEX::TestClass<CoreImportsCoverageIntegrationTests>
+    {
+    public:
+        BEGIN_TEST_CLASS(CoreImportsCoverageIntegrationTests)
+            TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+            TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+            TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        END_TEST_CLASS()
+
+        TEST_CLASS_SETUP(ClassSetup)
+        TEST_METHOD_SETUP(TestSetup)
+        TEST_METHOD_CLEANUP(TestCleanup)
+
+        BEGIN_TEST_METHOD(VerifyConvertValueParsesPointAndRectFromString)
+            TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue parses Point and Rect text into exact field values (whitespace tolerated, zero size accepted) and rejects malformed text and negative widths or heights with E_INVALIDARG.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClearValueRejectsReadOnlyDependencyProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"ClearValue on a read-only dependency property fails with E_INVALIDARG and leaves the element's values unchanged, while ClearValue on a writable property removes its local value.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPageWithSwapChainBackgroundPanelRejectsUnsupportedProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"A Page whose content is a SwapChainBackgroundPanel clears and rejects unsupported rendering and layout properties, keeps supported ones, and refuses a non-root parent: each of the 13 unsupported properties (rendering, size, Margin, Background) set before the panel becomes content makes that assignment fail and is cleared; a Page with ordinary content accepts the same Opacity and Margin values and a non-root parent.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyBaseUriAndRelativeUriPropertyResolution)
+            TEST_METHOD_PROPERTY(L"Description", L"An element loaded with Application.LoadComponent reports the component URI as BaseUri, a code-created element reports none, and a relative Uri property value is resolved against the application base URI when read.")
+        END_TEST_METHOD()
+    };
+
+} } } } } }

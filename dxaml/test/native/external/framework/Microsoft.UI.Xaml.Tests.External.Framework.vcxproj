@@ -180,6 +180,7 @@
     <ClInclude Include="layout\PanelIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHandleIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHelperBase.h" />
+    <ClInclude Include="lifetime\abi_tests\ReferenceTrackerManagerIntegrationTests.h" />
     <ClInclude Include="lifetime\tests\CoreShutdownTests.h" />
     <ClInclude Include="lifetime\tests\LoadUnloadTests.h" />
     <ClInclude Include="markupExtensions\tests\CustomMarkupExtensionsTests.h" />
@@ -203,6 +204,7 @@
     <ClInclude Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\SizeHelperIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\FrameworkElementApiIntegrationTests.h" />
+    <ClInclude Include="propertySystem\Tests\CoreImportsCoverageIntegrationTests.h" />
     <ClInclude Include="resourceDictionary\MergedDictionariesTests.h" />
     <ClInclude Include="resourceDictionary\ResourceDictionaryBasicTests.h" />
     <ClInclude Include="resourceDictionary\ScopedResourcesTests.h" />
@@ -279,6 +281,7 @@
     <ClCompile Include="layout\LayoutTests.cpp" />
     <ClCompile Include="layout\PanelIntegrationTests.cpp" />
     <ClCompile Include="lifetime\abi_tests\TrackerHandleIntegrationTests.cpp" />
+    <ClCompile Include="lifetime\abi_tests\ReferenceTrackerManagerIntegrationTests.cpp" />
     <ClCompile Include="lifetime\tests\CoreShutdownTests.cpp" />
     <ClCompile Include="lifetime\tests\LoadUnloadTests.cpp" />
     <ClCompile Include="markupExtensions\Tests\CustomMarkupExtensionsTests.cpp" />
@@ -300,6 +303,7 @@
     <ClCompile Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\SizeHelperIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\FrameworkElementApiIntegrationTests.cpp" />
+    <ClCompile Include="propertySystem\Tests\CoreImportsCoverageIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Notification\BasicNotificationTests.cpp" />
     <ClCompile Include="resourceDictionary\ResourceDictionaryBasicTests.cpp" />
     <ClCompile Include="resourceDictionary\MergedDictionariesTests.cpp" />
