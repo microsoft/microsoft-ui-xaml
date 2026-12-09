@@ -182,8 +182,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 widthTrigger = safe_cast<AdaptiveTrigger^>(root->FindName("WidthTrigger"));
                 heightTrigger = safe_cast<AdaptiveTrigger^>(root->FindName("HeightTrigger"));
 
-                VERIFY_ARE_EQUAL(Orientation::Horizontal, stack->Orientation);
-                VERIFY_IS_TRUE(heightTarget->Text == "Default");
+                VERIFY_ARE_EQUAL(Orientation::Vertical, stack->Orientation);
+                VERIFY_IS_TRUE(heightTarget->Text == "Tall");
                 widthTrigger->MinWindowWidth = 1000000;
                 heightTrigger->MinWindowHeight = 1000000;
                 TestServices::WindowHelper->WindowContent = root;

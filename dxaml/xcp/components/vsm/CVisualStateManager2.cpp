@@ -489,8 +489,29 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
     }
 
     auto& groupCollectionMap = groupCollection->GetStateTriggerVariantMaps();
+    std::vector<VisualStateToken> previousSelections;
     if (forceUpdate)
     {
+        auto previousDataSource = CreateVisualStateManagerDataSource(groupCollection);
+        for (const auto& map : previousDataSource->GetStateTriggerVariantMaps())
+        {
+            map->DisableEvaluations();
+            if (auto selection = map->SelectedItem())
+            {
+                int stateIndex = -1;
+                int groupIndex = -1;
+                if (previousDataSource->TryGetVisualState(*selection, &stateIndex, &groupIndex))
+                {
+                    int currentStateIndex = previousDataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
+                    if (currentStateIndex == stateIndex ||
+                        (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+                    {
+                        previousSelections.push_back(*selection);
+                    }
+                }
+            }
+        }
+
         // Forcing an update, clear the map
         groupCollectionMap.clear();
 
@@ -535,6 +556,26 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
     VisualStateManagerActuator actuator(
                 static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
     IFC_RETURN(actuator.InitializeStateTriggers(pControl));
+
+    for (auto selection : previousSelections)
+    {
+        int stateIndex = -1;
+        int groupIndex = -1;
+        if (dataSource->TryGetVisualState(selection, &stateIndex, &groupIndex))
+        {
+            int currentStateIndex = dataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
+            if (currentStateIndex == stateIndex ||
+                (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+            {
+                std::shared_ptr<StateTriggerVariantMap> map;
+                IFC_RETURN(dataSource->TryGetOrCreateStateTriggerVariantMap(stateIndex, &map));
+                if (!map->SelectedItem())
+                {
+                    IFC_RETURN(OnStateTriggerSelectionChanged(pControl, VisualStateToken(), selection, false));
+                }
+            }
+        }
+    }
 
     return S_OK;
 }
@@ -753,57 +794,67 @@ void CVisualStateManager2::AssignStateTriggerChangedCallback(_In_ CControl* pCon
         auto pControl = control.lock();
         if(!pControl) return S_OK;
 
-        bool succeeded = false;
-        auto customVSM = CVisualStateManager2::GetCustomVisualStateManager(pControl);
-        if (customVSM)
-        {
-            auto implementationRoot = pControl->GetImplementationRoot();
-            if (implementationRoot)
-            {
-                // Fault-in, get VisualStateToken (may be NULL) and VisualStateGroup index (must be valid)
-                auto groupCollection = static_cast<const CFrameworkElement*>(implementationRoot.get())->GetVisualStateGroupsNoCreate();
-                IFC_RETURN(groupCollection->EnsureFaultedIn());
-                auto token = (!selection.IsEmpty() ? selection : previousSelection);
-                auto groupIndex = CVisualStateManager2::GetGroupIndexFromVisualState(pControl, token);
-
-                // Reverse p-invoke into CustomVisualStateManager.GoToStateCore then return
-                auto hr = FxCallbacks::VisualStateManager_CustomVSMGoToState(pControl, selection, groupIndex, !isInitialEvaluation, &succeeded);
-                if (!succeeded)
-                {
-                    VSMLOG(L"[VSM]: StateTrigger-initiated GoToState on CustomVisualStateManager failed to transition: %d", hr);
-                }
-
-                IFC_RETURN(hr);
-                return S_OK;
-            }
-        }
-        else if (selection.IsEmpty())
-        {
-            int groupIndex = CVisualStateManager2::GetGroupIndexFromVisualState(pControl, previousSelection);
-
-            // The first child element of a control that contains the control's triggers may be removed from the control,
-            // but not destroyed. The control's triggers will remain active but cannot act on the parent control until
-            // the first child element is re-parented to the control.  If the first child element has been removed from
-            // its parent, 'GetGroupIndexFromVisualState' will always fail, returning -1.  Here we protect against calling
-            // 'ResetVisualStateGroupToNullState' with an invalid VisualStateGroup index.  The triggers will
-            // begin working again when the orphaned element is added back to its parent control.
-            if(groupIndex != -1)
-            {
-                IFC_RETURN(CVisualStateManager2::ResetVisualStateGroupToNullState(pControl, groupIndex));
-            }
-        }
-        else
-        {
-            auto hr = CVisualStateManager2::GoToStateOptimized(pControl, selection, !isInitialEvaluation, &succeeded);
-            if (!succeeded)
-            {
-                VSMLOG(L"[VSM]: StateTrigger-initiated GoToState failed to transition: %d", hr);
-            }
-            IFC_RETURN(hr);
-        }
-
+        IFC_RETURN(OnStateTriggerSelectionChanged(pControl, selection, previousSelection, isInitialEvaluation));
         return S_OK;
     });
+}
+
+_Check_return_ HRESULT CVisualStateManager2::OnStateTriggerSelectionChanged(
+    _In_ CControl* pControl,
+    VisualStateToken selection,
+    VisualStateToken previousSelection,
+    bool isInitialEvaluation)
+{
+    bool succeeded = false;
+    auto customVSM = CVisualStateManager2::GetCustomVisualStateManager(pControl);
+    if (customVSM)
+    {
+        auto implementationRoot = pControl->GetImplementationRoot();
+        if (implementationRoot)
+        {
+            // Fault-in, get VisualStateToken (may be NULL) and VisualStateGroup index (must be valid)
+            auto groupCollection = static_cast<const CFrameworkElement*>(implementationRoot.get())->GetVisualStateGroupsNoCreate();
+            IFC_RETURN(groupCollection->EnsureFaultedIn());
+            auto token = (!selection.IsEmpty() ? selection : previousSelection);
+            auto groupIndex = CVisualStateManager2::GetGroupIndexFromVisualState(pControl, token);
+
+            // Reverse p-invoke into CustomVisualStateManager.GoToStateCore then return
+            auto hr = FxCallbacks::VisualStateManager_CustomVSMGoToState(pControl, selection, groupIndex, !isInitialEvaluation, &succeeded);
+            if (!succeeded)
+            {
+                VSMLOG(L"[VSM]: StateTrigger-initiated GoToState on CustomVisualStateManager failed to transition: %d", hr);
+            }
+
+            IFC_RETURN(hr);
+            return S_OK;
+        }
+    }
+    else if (selection.IsEmpty())
+    {
+        int groupIndex = CVisualStateManager2::GetGroupIndexFromVisualState(pControl, previousSelection);
+
+        // The first child element of a control that contains the control's triggers may be removed from the control,
+        // but not destroyed. The control's triggers will remain active but cannot act on the parent control until
+        // the first child element is re-parented to the control.  If the first child element has been removed from
+        // its parent, 'GetGroupIndexFromVisualState' will always fail, returning -1.  Here we protect against calling
+        // 'ResetVisualStateGroupToNullState' with an invalid VisualStateGroup index.  The triggers will
+        // begin working again when the orphaned element is added back to its parent control.
+        if(groupIndex != -1)
+        {
+            IFC_RETURN(CVisualStateManager2::ResetVisualStateGroupToNullState(pControl, groupIndex));
+        }
+    }
+    else
+    {
+        auto hr = CVisualStateManager2::GoToStateOptimized(pControl, selection, !isInitialEvaluation, &succeeded);
+        if (!succeeded)
+        {
+            VSMLOG(L"[VSM]: StateTrigger-initiated GoToState failed to transition: %d", hr);
+        }
+        IFC_RETURN(hr);
+    }
+
+    return S_OK;
 }
 
 HRESULT CVisualStateManager2::TryRemoveStoryboardFromState(_In_ CVisualState* state, _In_ const xref_ptr<CStoryboard>&  storyboard)
