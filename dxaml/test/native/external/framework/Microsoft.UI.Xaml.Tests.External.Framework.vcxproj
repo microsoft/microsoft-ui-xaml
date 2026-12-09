@@ -66,6 +66,8 @@
     <ClInclude Include="collections\ValueCollectionsCoverageIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
     <ClInclude Include="collections\CoreCollectionIntegrationTests.h" />
+    <ClInclude Include="collections\RuntimeCollectionsIntegrationTests.h" />
+    <ClInclude Include="collections\VisualTreeHelperApiIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\ComponentConnectorTests.h" />
     <ClInclude Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\CustomPages.h" />
@@ -158,6 +160,7 @@
     </ClInclude>
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
+    <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
     <ClInclude Include="flyweight\FlyweightTests.h" />
     <ClInclude Include="layering\Layering.CustomTypes.h" />
@@ -220,6 +223,8 @@
     <ClCompile Include="collections\ValueCollectionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
     <ClCompile Include="collections\CoreCollectionIntegrationTests.cpp" />
+    <ClCompile Include="collections\RuntimeCollectionsIntegrationTests.cpp" />
+    <ClCompile Include="collections\VisualTreeHelperApiIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\ComponentConnectorTests.cpp" />
     <ClCompile Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\CustomPages.cpp" />
@@ -251,6 +256,7 @@
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
+    <ClCompile Include="dataBinding\tests\DefaultValueConverterIntegrationTests.cpp" />
     <ClCompile Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.cpp" />
     <ClCompile Include="flyweight\FlyweightTests.cpp" />
     <ClCompile Include="layering\FrameworkElementExTests.cpp" />
