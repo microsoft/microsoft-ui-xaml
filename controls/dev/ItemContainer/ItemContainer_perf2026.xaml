@@ -30,8 +30,10 @@
                     <Setter Target="PART_CommonVisual.Fill" Value="{ThemeResource ItemContainerSelectedBackground}" />
                     <Setter Target="PART_CommonVisual.Stroke" Value="{ThemeResource ItemContainerSelectedInnerBorderBrush}" />
                     <Setter Target="PART_CommonVisual.Margin" Value="{ThemeResource ItemContainerSelectedInnerMargin}" />
-                    <Setter Target="PART_SelectionVisual.Opacity" Value="1" />
                   </VisualState.Setters>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="PART_SelectionVisual" Storyboard.TargetProperty="Opacity" Duration="0" To="1" />
+                  </Storyboard>
                 </VisualState>
                 <VisualState x:Name="SelectedPointerOver">
                   <VisualState.Setters>

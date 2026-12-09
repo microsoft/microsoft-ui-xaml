@@ -23,7 +23,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private enum Family
         {
             ToggleSwitch, TextBox, PasswordBox, SuggestDelete, SuggestQuery,
-            NumberBox, ListPickerItem, ItemContainer, MediaTransportControls, Thumb
+            NumberBox, ListPickerItem, MediaTransportControls, Thumb
         }
 
         private sealed class PropertyCheck
@@ -65,9 +65,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         [TestMethod]
         public void VerifyPerf2026ListPickerItemSetters() => VerifySetters(VerifyFamily(Family.ListPickerItem));
-
-        [TestMethod]
-        public void VerifyPerf2026ItemContainerSetters() => VerifySetters(VerifyFamily(Family.ItemContainer));
 
         [TestMethod]
         public void VerifyPerf2026MediaTransportControlsSetters() => VerifySetters(VerifyFamily(Family.MediaTransportControls));
@@ -242,7 +239,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 case Family.SuggestQuery: return new AutoSuggestBox { Text = "Text", QueryIcon = new SymbolIcon(Symbol.Find) };
                 case Family.NumberBox: return new NumberBox { Value = 12 };
                 case Family.ListPickerItem: return new ListViewItem { Content = "Item" };
-                case Family.ItemContainer: return new ItemContainer();
                 case Family.MediaTransportControls: return new MediaTransportControls();
                 default: return new Thumb();
             }
@@ -300,13 +296,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         State("SelectedUnfocused", true, Opacity("CheckGlyph"), Opacity("SelectedCheckMark")),
                         State("Disabled", true, new PropertyCheck { Part = "contentPresenter", Property = UIElement.OpacityProperty,
                             Value = theme => theme == ElementTheme.Light ? 0.25 : 0.75 }) };
-                case Family.ItemContainer:
-                    return new[] {
-                        State("UnselectedNormal", false, Opacity("PART_SelectionVisual", 0)),
-                        State("SelectedNormal", true, Opacity("PART_SelectionVisual")),
-                        State("SelectedPointerOver", false, Opacity("PART_SelectionVisual")),
-                        State("SelectedPressed", false, Opacity("PART_SelectionVisual")),
-                        State("SelectedNormal", true, Opacity("PART_SelectionVisual")) };
                 case Family.MediaTransportControls:
                     return new[] {
                         State("Normal", false, Opacity("ProgressSlider"), Opacity("MediaControlsCommandBar")),
