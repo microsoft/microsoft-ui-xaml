@@ -208,7 +208,10 @@ namespace DirectUI
         _Check_return_ HRESULT SetIsLive(bool* pIsLive, _In_opt_ wf::IReference<bool>* pValue);
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT OnLiveShapingChanged();
-        _Check_return_ HRESULT RebuildLiveShapingItems(UINT64 evaluatedChangeSerial = static_cast<UINT64>(-1));
+        // isBeforeEvaluation: called before a recompute reads the items, so a change app code makes to an item it read
+        // marks the item; observers that can be kept are kept, and the marks are acknowledged after the recompute.
+        // isSourceReread: that recompute reads the source again (Refresh), so the kept observers are checked first.
+        _Check_return_ HRESULT RebuildLiveShapingItems(UINT64 evaluatedChangeSerial = static_cast<UINT64>(-1), bool isBeforeEvaluation = false, bool isSourceReread = false);
         _Check_return_ HRESULT CreateLiveShapingItem(_In_ const LiveShapingState& state, UINT sourceIndex, _Out_ std::unique_ptr<LiveShapingItem>* pItem);
         _Check_return_ HRESULT UpdateLiveShapingItems(wfc::CollectionChange change, UINT index);
         static void DisconnectLiveShapingItems(_In_ LiveShapingState& state);

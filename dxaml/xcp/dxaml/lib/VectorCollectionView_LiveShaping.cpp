@@ -601,7 +601,7 @@ _Check_return_ HRESULT VectorCollectionView::OnLiveShapingChanged()
 
 // The properties to observe (WPF: LiveShapingList.SetLiveShapingProperties). Sorting and grouping default to
 // the SortDescriptions' and GroupDescriptions' properties; filtering observes only what it is told to.
-_Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 evaluatedChangeSerial)
+_Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 evaluatedChangeSerial, bool isBeforeEvaluation, bool isSourceReread)
 {
     std::vector<LivePath> paths;
     UINT size = 0;
@@ -665,11 +665,10 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
 
     IFC_RETURN(m_tpSourceList->get_Size(&size));
 
-    auto canReuse = [&](_Out_ bool* pIsReused) -> HRESULT
+    auto haveSamePaths = [&](const LiveShapingState& state, _Out_ bool* pIsSame) -> HRESULT
     {
-        *pIsReused = false;
-        auto spState = m_spLiveShaping;
-        if (!spState || spState->items.size() != size || spState->paths.size() != paths.size())
+        *pIsSame = false;
+        if (state.paths.size() != paths.size())
         {
             return S_OK;
         }
@@ -677,11 +676,44 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
         for (size_t i = 0; i < paths.size(); ++i)
         {
             INT32 result = 1;
-            IFC_RETURN(WindowsCompareStringOrdinal(spState->paths[i].path.Get(), paths[i].path.Get(), &result));
-            if (result != 0 || spState->paths[i].flags != paths[i].flags)
+            IFC_RETURN(WindowsCompareStringOrdinal(state.paths[i].path.Get(), paths[i].path.Get(), &result));
+            if (result != 0 || state.paths[i].flags != paths[i].flags)
             {
                 return S_OK;
             }
+        }
+        *pIsSame = true;
+        return S_OK;
+    };
+
+    // Before a recompute: observers over as many items with the same paths are kept, and checked against the items
+    // once it ran (below). Others are replaced now, so the recompute's app code is observed. A source read again, or
+    // one whose changes the view did not follow, can hold other items at the same indices: its items are checked now.
+    const bool isItemCheckNeeded = isSourceReread || !m_areSourceIndicesValid;
+    if (isBeforeEvaluation && !isItemCheckNeeded && m_spLiveShaping && m_spLiveShaping->items.size() == size)
+    {
+        bool isSame = false;
+        IFC_RETURN(haveSamePaths(*m_spLiveShaping, &isSame));
+        if (isSame)
+        {
+            return S_OK;
+        }
+    }
+
+    auto canReuse = [&](_Out_ bool* pIsReused) -> HRESULT
+    {
+        *pIsReused = false;
+        auto spState = m_spLiveShaping;
+        if ((isBeforeEvaluation && !isItemCheckNeeded) || !spState || spState->items.size() != size)
+        {
+            return S_OK;
+        }
+
+        bool isSame = false;
+        IFC_RETURN(haveSamePaths(*spState, &isSame));
+        if (!isSame)
+        {
+            return S_OK;
         }
 
         for (UINT i = 0; i < size; ++i)
@@ -708,6 +740,10 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
     // Filter) changed after the refresh read them; they stay dirty.
     bool isReused = false;
     IFC_RETURN(canReuse(&isReused));
+    if (isReused && isBeforeEvaluation)
+    {
+        return S_OK;
+    }
     if (isReused)
     {
         m_spLiveShaping->sortDirtyCount = 0;

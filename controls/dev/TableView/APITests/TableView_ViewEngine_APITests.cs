@@ -2672,6 +2672,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies turning live sorting on observes the rows before its recompute reads them: a Filter that edits a row already read marks it, and the next dispatcher turn places it.")]
+        public void VerifyTurningLiveOnObservesEditsDuringItsRecompute()
+        {
+            ICollectionView view = null;
+            ObservableCollection<EngineRow> rows = null;
+            var isArmed = false;
+            RunOnUIThread.Execute(() =>
+            {
+                rows = MakeEngineRows();
+                var cvs = new CollectionViewSource { Source = rows };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var ada = rows[1];
+                var bo = rows[3];
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (isArmed && item == bo)
+                    {
+                        isArmed = false;
+                        ada.Score = 50;
+                    }
+                    return true;
+                };
+
+                isArmed = true;
+                ((ICollectionViewLiveShaping)view).IsLiveSorting = true;
+                Verify.IsFalse(isArmed, "Precondition: the Filter edited Ada after the recompute read her.");
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Lin Eve Kai Bo Ada", EngineNames(view), "The edit is placed.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies Refresh() with live sorting on observes a row replaced without a change notification before it reads it: a Filter that edits that row after it was read marks it, and the next dispatcher turn places it.")]
+        public void VerifyRefreshObservesSilentlyReplacedRowBeforeReadingIt()
+        {
+            ICollectionView view = null;
+            var isArmed = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = new ResettableEngineRows();
+                foreach (var row in MakeEngineRows())
+                {
+                    rows.Add(row);
+                }
+                var cvs = new CollectionViewSource { Source = rows, IsLiveSortingRequested = true };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var bo = rows[3];
+                var max = new EngineRow(6, "Max", 15, "X");
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (isArmed && item == bo)
+                    {
+                        isArmed = false;
+                        max.Score = 60;
+                    }
+                    return true;
+                };
+
+                rows.ReplaceSilently(1, max);
+                isArmed = true;
+                ((ICollectionViewShaping)view).Refresh();
+                Verify.IsFalse(isArmed, "Precondition: the Filter edited Max after the refresh read him.");
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Lin Eve Kai Bo Max", EngineNames(view), "The edit is placed.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a View the CollectionViewSource replaced keeps its own rules and its source: changing them does not reach the new View.")]
         public void VerifyReplacedViewDoesNotForwardToNewView()
         {
@@ -3818,6 +3894,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal sealed class ResettableEngineRows : ObservableCollection<EngineRow>
     {
+        // Replaces a row without raising a change, as a collection that does not report every change would.
+        public void ReplaceSilently(int index, EngineRow row) => Items[index] = row;
+
         public void ReplaceAll(IEnumerable<EngineRow> rows)
         {
             Items.Clear();

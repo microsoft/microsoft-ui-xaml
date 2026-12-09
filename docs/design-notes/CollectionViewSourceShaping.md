@@ -499,7 +499,10 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
     changed (`LiveSortingDensityThreshold`) and insertion-sorts below.
   - Turning a live feature on, or changing what it observes, catches up on the changes made while they were not
     observed (WPF `RebuildLocalArray`): the view recomputes and raises a `Reset` only if its order changed. Changing
-    `IsLiveSorting`, `IsLiveFiltering` or `IsLiveGrouping` raises `PropertyChanged` for it.
+    `IsLiveSorting`, `IsLiveFiltering` or `IsLiveGrouping` raises `PropertyChanged` for it. The items are observed
+    before that recompute reads them, so a change its app code makes to an item it already read (a `Filter` that
+    edits another row) marks that item, and a restore at the next dispatcher turn places it. A `Refresh()` checks the
+    observed items against the source first, as one may have been replaced without a change notification.
   - As for `{Binding}`, a live property must change on the view's thread: a `PropertyChanged` raised on another
     thread fails (`RPC_E_WRONG_THREAD`, an exception at the app's raise) rather than being silently missed.
   - The listeners are walked by the view's reference tracker walk, so items whose objects point back at the owner

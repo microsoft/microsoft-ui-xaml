@@ -529,6 +529,9 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     spSort->keys.Reset(spSort->comparer.FieldCount());
     IFC_RETURN(m_tpSourceList->get_Size(&size));
 
+    // Observed before the items are read, so a change app code makes to an item already read marks it.
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial, true /* isBeforeEvaluation */, isSourceReread));
+
     if (m_isGrouping)
     {
         IFC_RETURN(ctl::ComObject<CollectionViewGroupRoot>::CreateInstance(spRoot.ReleaseAndGetAddressOf()));
