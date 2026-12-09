@@ -211,7 +211,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"StartTrace for the private session returned %u.", status);
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"StartTrace");
 
-            status = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE, ~0ULL, 0, 10000 /* wait for the provider enable callback */, nullptr);
+            status = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE, ~0ULL, 0, c_providerCallbackTimeoutMs, nullptr);
             LOG_OUTPUT(L"EnableTraceEx2 for the XAML profiler provider returned %u.", status);
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"EnableTraceEx2");
         }
@@ -219,7 +219,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Stops the session and returns the matching events that the test process logged while it ran.
         std::vector<ProfilerEvent> StopAndCollect()
         {
-            StopSession();
+            VERIFY_ARE_NOT_EQUAL(static_cast<TRACEHANDLE>(0), m_session, L"The session was started.");
+            const StopStatus stopStatus = StopSession();
+            const auto stopped = Properties();
+            LOG_OUTPUT(L"Disabling the XAML profiler provider returned %u; stopping the private session returned %u (events lost %u, log buffers lost %u, buffers written %u).",
+                stopStatus.disable, stopStatus.stop, stopped->EventsLost, stopped->LogBuffersLost, stopped->BuffersWritten);
+            VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), stopStatus.disable, L"EnableTraceEx2 (disable) returns after the provider's disable callback ran.");
+            VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), stopStatus.stop, L"ControlTrace (stop)");
+            VERIFY_ARE_EQUAL(0UL, stopped->EventsLost, L"The session lost no events.");
+            VERIFY_ARE_EQUAL(0UL, stopped->LogBuffersLost, L"The session lost no buffers.");
 
             auto state = std::make_shared<ProfilerTraceDetails::TraceState>();
             state->namePrefix = m_eventNamePrefix;
@@ -240,16 +248,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     private:
-        // Disables the provider and stops the session. It doesn't throw, so it is safe in destructors and failure paths.
-        void StopSession() noexcept
+        // The product's profiler state (XamlProfilerTracing::IsProfilerEnabled) only changes in the provider callback,
+        // so enabling and disabling wait for it.
+        static constexpr ULONG c_providerCallbackTimeoutMs = 10000;
+
+        struct StopStatus
         {
+            ULONG disable = ERROR_SUCCESS;
+            ULONG stop = ERROR_SUCCESS;
+        };
+
+        // Disables the provider, waiting for its disable callback, and stops the session; the stopped session's
+        // statistics are left in Properties(). It doesn't throw, so it is safe in destructors and failure paths.
+        StopStatus StopSession() noexcept
+        {
+            StopStatus status;
             if (m_session != 0)
             {
-                EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, 0, nullptr);
+                status.disable = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, c_providerCallbackTimeoutMs, nullptr);
                 ResetProperties();
-                ControlTraceW(m_session, nullptr, Properties(), EVENT_TRACE_CONTROL_STOP);
+                status.stop = ControlTraceW(m_session, nullptr, Properties(), EVENT_TRACE_CONTROL_STOP);
                 m_session = 0;
             }
+            return status;
         }
 
         EVENT_TRACE_PROPERTIES* Properties()
