@@ -159,7 +159,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         storyboard.Completed += onCompleted;
                         tabView.SelectedIndex = 1;
                     });
-                    IdleSynchronizer.Wait();
+                    RunOnUIThread.WaitForTick();
                     Verify.IsFalse(completed.WaitOne(0), "Entering the state starts its one-hour storyboard.");
                     RunOnUIThread.Execute(() => tabView.SelectedIndex = 2);
                     Verify.IsTrue(completed.WaitOne(DefaultWaitTimeInMS), "The repeated non-animated request must complete the running storyboard.");
