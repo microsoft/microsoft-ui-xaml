@@ -10,6 +10,9 @@
 #include "Duration.h"
 #include "RepeatBehavior.h"
 #include "DCompAnimationConversionContext.h"
+#include <cstdint>
+
+enum class XamlAnimationOperation : uint32_t;
 
 #ifndef NTDDI_WIN11_GE
 #define NTDDI_WIN11_GE 0x0A000010
@@ -153,6 +156,8 @@ public:
     CTimeline* GetTimingParent() const;
 
     CTimeline* GetRootTimingParent() const;
+    bool TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result = S_OK, uint32_t eventCost = 1);
+    void StartProfilerAnimationHandoff();
     _Check_return_ HRESULT CheckCanBeModified();
     bool CanBeModified() const;
 
@@ -262,7 +267,7 @@ public:
     void MarkIsDCompAnimationDirtyInSubtree();
     void MarkForceDCompAnimationDirtyInSubtree();
 
-    void OnDCompAnimationCompleted();
+    void OnDCompAnimationCompleted(_In_opt_ WUComp::ICompositionScopedBatch* completedBatch = nullptr);
 
     virtual void DetachDCompCompletedHandlerOnStop();
 

@@ -25,6 +25,7 @@
 #include <KeySpline.h>
 #include <XamlProfilerTracing.h>
 #include <thread>
+#include <string>
 
 namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Animation {
 
@@ -110,6 +111,152 @@ void StoryboardUnitTests::ProfilerBookkeepingAcrossThreads()
         VERIFY_ARE_NOT_EQUAL(0ull, ids[index]);
         for (size_t other = 0; other < index; ++other) VERIFY_ARE_NOT_EQUAL(ids[index], ids[other]);
     }
+}
+
+void StoryboardUnitTests::ProfilerPreservesSuccessfulStartOwnership()
+{
+    int root, parent, child, untracked;
+    const bool enabled = XamlProfilerTracing::IsProfilerEnabled();
+    auto cleanup = wil::scope_exit([&]
+    {
+        for (auto identity : {&root, &parent, &child, &untracked})
+        {
+            XamlProfilerTracing::ForgetStoryboard(identity);
+        }
+        XamlProfilerTracing::SetProfilerEnabled(enabled);
+    });
+    XamlProfilerTracing::SetProfilerEnabled(true);
+    XamlProfilerTracing::BeginStoryboard(&root);
+    XamlProfilerTracing::BeginStoryboard(&parent);
+    XamlProfilerTracing::BeginStoryboard(&child);
+    XamlAnimationTraceState rootState, parentState, state;
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &root, nullptr, &root, XamlAnimationOperation::Begin, rootState));
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &parent, &root, &root, XamlAnimationOperation::Begin, parentState));
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::Observed, state));
+    VERIFY_ARE_EQUAL(parentState.id, state.parentId);
+    VERIFY_ARE_EQUAL(rootState.id, state.rootId);
+    VERIFY_IS_FALSE(state.startKnown);
+    VERIFY_ARE_EQUAL(0ull, state.handoffId);
+
+    XamlProfilerTracing::ObserveAnimationHandoff(&child);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::Observed, state));
+    const auto unknownHandoff = state.handoffId;
+    VERIFY_ARE_NOT_EQUAL(0ull, unknownHandoff);
+    VERIFY_IS_TRUE(state.handoffActive);
+    VERIFY_IS_FALSE(state.startKnown);
+    VERIFY_ARE_EQUAL(0ull, state.startedRootId);
+    VERIFY_ARE_EQUAL(0ull, state.startedRootRun);
+    VERIFY_ARE_EQUAL(0ull, state.startedRun);
+
+    XamlProfilerTracing::StartAnimationHandoff(&child, &parent, &root);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::WucStarted, state));
+    const auto firstHandoff = state.handoffId;
+    VERIFY_ARE_NOT_EQUAL(0ull, firstHandoff);
+    VERIFY_ARE_NOT_EQUAL(unknownHandoff, firstHandoff);
+
+    XamlProfilerTracing::BeginStoryboard(&root);
+    XamlProfilerTracing::BeginStoryboard(&child);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::BeginFailed, state));
+    VERIFY_ARE_EQUAL(2ull, state.rootRun);
+    VERIFY_ARE_EQUAL(2ull, state.run);
+    VERIFY_ARE_EQUAL(firstHandoff, state.handoffId);
+    VERIFY_ARE_EQUAL(rootState.id, state.startedRootId);
+    VERIFY_ARE_EQUAL(1ull, state.startedRootRun);
+    VERIFY_ARE_EQUAL(1ull, state.startedRun);
+    VERIFY_IS_TRUE(state.startKnown);
+    VERIFY_IS_TRUE(state.handoffActive);
+
+    XamlProfilerTracing::SetProfilerEnabled(false);
+    XamlProfilerTracing::BeginStoryboard(&root);
+    XamlProfilerTracing::BeginStoryboard(&child);
+    XamlProfilerTracing::StartAnimationHandoff(&untracked, nullptr, &root);
+    VERIFY_IS_FALSE(XamlProfilerTracing::HasAnimationState(&untracked));
+    XamlProfilerTracing::StartAnimationHandoff(&child, &parent, &root);
+    XamlProfilerTracing::SetProfilerEnabled(true);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::ObservedActive, state));
+    VERIFY_ARE_NOT_EQUAL(firstHandoff, state.handoffId);
+    VERIFY_ARE_EQUAL(3ull, state.startedRootRun);
+    VERIFY_ARE_EQUAL(3ull, state.startedRun);
+    XamlProfilerTracing::EndAnimationHandoff(&child);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &child, &parent, &root, XamlAnimationOperation::WucResourcesReleased, state));
+    VERIFY_IS_FALSE(state.handoffActive);
+    VERIFY_IS_TRUE(state.startKnown);
+    VERIFY_ARE_EQUAL(3ull, state.startedRootRun);
+}
+
+void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
+{
+    XamlAnimationEventBudget budget;
+    VERIFY_IS_TRUE(budget.TryAcquire(10, 511));
+    VERIFY_IS_FALSE(budget.TryAcquire(10, 2));
+    VERIFY_IS_TRUE(budget.TryAcquire(10));
+    VERIFY_IS_FALSE(budget.TryAcquire(9));
+    VERIFY_IS_TRUE(budget.TryAcquire(11));
+
+    int identity;
+    const bool enabled = XamlProfilerTracing::IsProfilerEnabled();
+    auto cleanup = wil::scope_exit([&]
+    {
+        XamlProfilerTracing::ForgetStoryboard(&identity);
+        XamlProfilerTracing::SetProfilerEnabled(enabled);
+    });
+    XamlProfilerTracing::SetProfilerEnabled(true);
+    XamlProfilerTracing::BeginStoryboard(&identity);
+    XamlAnimationTraceState state;
+    for (uint32_t count = 0; count < XamlAnimationEventBudget::MaxLifecycleEventsPerRun; ++count)
+    {
+        VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+            &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state));
+    }
+    VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+    // Admission loss must not prevent successful-start bookkeeping or a later active observation.
+    XamlProfilerTracing::StartAnimationHandoff(&identity, nullptr, &identity);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::ObservedActive, state));
+    VERIFY_ARE_EQUAL(2u, state.omittedEvents);
+    VERIFY_IS_TRUE(state.startKnown);
+    VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::ObservedActive, state));
+    XamlProfilerTracing::BeginStoryboard(&identity);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::BeginRequested, state));
+    VERIFY_ARE_EQUAL(2u, state.omittedEvents);
+    VERIFY_ARE_EQUAL(1ull, state.startedRun);
+}
+
+void StoryboardUnitTests::ProfilerBoundsAndReplacesTargetMetadata()
+{
+    int identity;
+    const bool enabled = XamlProfilerTracing::IsProfilerEnabled();
+    auto cleanup = wil::scope_exit([&]
+    {
+        XamlProfilerTracing::ForgetStoryboard(&identity);
+        XamlProfilerTracing::SetProfilerEnabled(enabled);
+    });
+    std::wstring name(255, L'N');
+    name += L"\xD83D\xDE00";
+    XamlProfilerTracing::SetProfilerEnabled(false);
+    XamlProfilerTracing::CacheAnimationTarget(&identity, name.data(), static_cast<uint32_t>(name.size()), L"Opacity", 7);
+    VERIFY_IS_FALSE(XamlProfilerTracing::HasAnimationState(&identity));
+    XamlProfilerTracing::SetProfilerEnabled(true);
+    XamlProfilerTracing::CacheAnimationTarget(&identity, name.data(), static_cast<uint32_t>(name.size()), L"Opacity", 7);
+    wchar_t target[257]{}, property[257]{};
+    VERIFY_IS_TRUE(XamlProfilerTracing::GetAnimationTarget(&identity, target, property));
+    VERIFY_ARE_EQUAL(size_t{255}, wcslen(target));
+    VERIFY_ARE_EQUAL(0, wcscmp(L"Opacity", property));
+    XamlProfilerTracing::CacheAnimationTarget(&identity, nullptr, 0, nullptr, 0);
+    VERIFY_IS_FALSE(XamlProfilerTracing::GetAnimationTarget(&identity, target, property));
+    VERIFY_ARE_EQUAL(size_t{0}, wcslen(target));
+    VERIFY_ARE_EQUAL(size_t{0}, wcslen(property));
 }
 
 void StoryboardUnitTests::SimpleStoryboards()

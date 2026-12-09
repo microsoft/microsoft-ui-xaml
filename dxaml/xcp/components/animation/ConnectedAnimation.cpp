@@ -6,6 +6,7 @@
 #include <XamlProfilerTracing.h>
 
 #include "ConnectedAnimation.h"
+#include "ConnectedAnimationService.h"
 #include "ConnectedAnimationRoot.h"
 #include <CDependencyObject.h>
 #include <UIElement.h>
@@ -52,6 +53,11 @@ CConnectedAnimation::CConnectedAnimation(_In_ xstring_ptr & key, _In_ CCoreServi
     m_connectedAnimationServiceNoRef(service),
     m_state(ConnectedAnimationState::Idle)
 {
+    // The service is alive here. Late capture may have no service ID; diagnostics never dereference the raw service later.
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        CacheProfilerContext(service->GetProfilerServiceId());
+    }
 }
 
 CConnectedAnimation::CConnectedAnimation(_In_ CCoreServices *pCore, _In_ CConnectedAnimation * baseAnimation, _In_ CConnectedAnimationService* service) :
@@ -60,11 +66,116 @@ CConnectedAnimation::CConnectedAnimation(_In_ CCoreServices *pCore, _In_ CConnec
     m_state(ConnectedAnimationState::Prepared),
     m_baseAnimation(baseAnimation)
 {
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        CacheProfilerContext(service->GetProfilerServiceId());
+    }
+    XamlProfilerTracing::BeginStoryboard(this);
+    TraceAnimationActivity(XamlAnimationOperation::Prepared);
 }
 
 CConnectedAnimation::~CConnectedAnimation()
 {
-    VERIFYHR(Reset());
+    VERIFYHR(Reset(false));
+    TraceAnimationActivity(XamlAnimationOperation::Destroyed);
+    XamlProfilerTracing::ForgetStoryboard(this);
+}
+
+void CConnectedAnimation::CacheProfilerContext(uint64_t serviceId)
+{
+    XamlProfilerTracing::SetConnectedAnimationContext(this, serviceId, m_baseAnimation.get());
+}
+
+void CConnectedAnimation::TraceAnimationActivity(
+    XamlAnimationOperation operation, HRESULT result, const wchar_t* propertyName, uint64_t requestedDelay)
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled())
+    {
+        return;
+    }
+    // Running follows successful sprite startup, including an actual opacity/crossfade StartAnimation call.
+    if (operation == XamlAnimationOperation::ObservedActive && m_state == ConnectedAnimationState::Running && m_scopedAnimationBatch)
+    {
+        XamlProfilerTracing::ObserveAnimationHandoff(this);
+    }
+
+    XamlAnimationTraceState state;
+    const bool destroying = operation == XamlAnimationOperation::Destroyed;
+    if (!XamlProfilerTracing::TryGetAnimationTraceState(this, nullptr, destroying ? nullptr : this, operation, state))
+    {
+        return;
+    }
+
+    wchar_t name[257]{};
+    wchar_t targetName[257]{};
+    wchar_t property[257]{};
+    wchar_t source[257]{};
+    wchar_t sourceName[257]{};
+    wchar_t destinationName[257]{};
+    uint32_t flags = 1 | 2 | 8;
+    uint64_t location = 0;
+    bool truncated = XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
+    if (!destroying && targetName[0] == L'\0')
+    {
+        const auto& target = m_destination.element ? m_destination.element : m_source.element;
+        if (target)
+        {
+            XamlProfilerTracing::CacheAnimationTarget(this, target->m_strName.GetBuffer(), target->m_strName.GetCount(), nullptr, 0);
+            truncated |= XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
+        }
+    }
+    truncated |= XamlProfilerTracing::CopyAnimationLabel(m_key.GetBuffer(), m_key.GetCount(), name);
+    if (propertyName)
+    {
+        truncated |= XamlProfilerTracing::CopyAnimationLabel(propertyName, static_cast<uint32_t>(wcslen(propertyName)), property);
+    }
+    if (!destroying)
+    {
+        if (m_source.element)
+        {
+            truncated |= XamlProfilerTracing::CopyAnimationLabel(
+                m_source.element->m_strName.GetBuffer(), m_source.element->m_strName.GetCount(), sourceName);
+        }
+        if (m_destination.element)
+        {
+            truncated |= XamlProfilerTracing::CopyAnimationLabel(
+                m_destination.element->m_strName.GetBuffer(), m_destination.element->m_strName.GetCount(), destinationName);
+        }
+    }
+
+    // Only the observational path calls into a peer. Native property starts and teardown must not reenter their callers.
+    if (operation == XamlAnimationOperation::ObservedActive || operation == XamlAnimationOperation::Observed || operation == XamlAnimationOperation::Begin)
+    {
+        xstring_ptr uri;
+        xstring_ptr hash;
+        uint32_t line = 0;
+        uint32_t column = 0;
+        if (TryGetSourceInfoFromPeer(&line, &column, &uri, &hash))
+        {
+            flags &= ~2u;
+            location = (static_cast<uint64_t>(line) << 32) | column;
+            truncated |= XamlProfilerTracing::CopyAnimationLabel(uri.GetBuffer(), uri.GetCount(), source);
+        }
+    }
+    if (truncated)
+    {
+        flags |= 4;
+    }
+    XamlProfilerTracing::AnimationActivity(
+        state, operation, result, reinterpret_cast<uint64_t>(this), name, targetName, property,
+        source, location, static_cast<uint32_t>(KnownTypeIndex::ConnectedAnimation), flags, L"ConnectedAnimation", requestedDelay,
+        sourceName, destinationName);
+}
+
+void CConnectedAnimation::TraceCompositionStart(HRESULT result, const wchar_t* propertyName, bool& nativeStarted)
+{
+    if (SUCCEEDED(result) && !nativeStarted)
+    {
+        XamlProfilerTracing::StartAnimationHandoff(this, nullptr, this);
+        nativeStarted = true;
+        TraceAnimationActivity(XamlAnimationOperation::WucStarted, result);
+    }
+    TraceAnimationActivity(XamlAnimationOperation::PropertyStart, result, propertyName);
 }
 
 KnownTypeIndex CConnectedAnimation::GetTypeIndex() const
@@ -74,6 +185,12 @@ KnownTypeIndex CConnectedAnimation::GetTypeIndex() const
 
 _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
 {
+    XamlProfilerTracing::BeginStoryboard(this);
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        XamlProfilerTracing::CacheAnimationTarget(this, source->m_strName.GetBuffer(), source->m_strName.GetCount(), nullptr, 0);
+    }
+    TraceAnimationActivity(XamlAnimationOperation::BeginRequested);
     m_preparedTimestamp = gps->GetCPUMilliseconds();
 
     IFC_RETURN(Reset());
@@ -84,6 +201,7 @@ _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
     // We throw an error here so the application can catch.
     if (!source->IsActive())
     {
+        TraceAnimationActivity(XamlAnimationOperation::BeginFailed, E_INVALIDARG);
         ::RoOriginateError(E_INVALIDARG, wrl_wrappers::HStringReference(L"Cannot start animation - the source element is not in the element tree.").Get());
         IFC_RETURN(E_INVALIDARG);
     }
@@ -111,7 +229,9 @@ _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
 
    // Get the transform info now since the user may modify the tree.
 
-    IFC_RETURN(GetSnapshotTransformInfo(m_source));
+    const HRESULT result = GetSnapshotTransformInfo(m_source);
+    TraceAnimationActivity(SUCCEEDED(result) ? XamlAnimationOperation::Begin : XamlAnimationOperation::BeginFailed, result);
+    IFC_RETURN(result);
 
     return S_OK;
 }
@@ -147,7 +267,12 @@ _Check_return_ HRESULT CConnectedAnimation::TryStart(_In_ CUIElement* destinatio
     IFC_RETURN(destination->SetRequiresComposition(CompositionRequirement::HasConnectedAnimation, IndependentAnimationType::None));
     CUIElement::NWSetContentDirty(destination, DirtyFlags::Render); // Force dirty the render to make sure the comp node is created.
     m_destination.element = destination;
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        XamlProfilerTracing::CacheAnimationTarget(this, destination->m_strName.GetBuffer(), destination->m_strName.GetCount(), nullptr, 0);
+    }
     m_state = ConnectedAnimationState::Started;
+    TraceAnimationActivity(XamlAnimationOperation::StartRequested);
 
     // isAnimationEnabled is used to check if the animation is enabled to make a distinction between
     // zero and non-zero length animation
@@ -191,6 +316,7 @@ _Check_return_ HRESULT CConnectedAnimation::AnimateCoordinatedEntrance(_In_ CUIE
 
 _Check_return_ HRESULT CConnectedAnimation::Cancel()
 {
+    TraceAnimationActivity(XamlAnimationOperation::Canceled);
     IFC_RETURN(Reset());
     m_state = ConnectedAnimationState::Canceled;
     return S_OK;
@@ -236,8 +362,12 @@ void CConnectedAnimation::PutConfiguration(_In_ IConnectedAnimationCoreConfigura
 }
 
 
-_Check_return_ HRESULT CConnectedAnimation::Reset()
+_Check_return_ HRESULT CConnectedAnimation::Reset(bool traceActivity)
 {
+    if (traceActivity)
+    {
+        TraceAnimationActivity(XamlAnimationOperation::ResetRequested);
+    }
     // TODO: Stop any animations that are running
 
     // Clean up any element based data
@@ -261,12 +391,20 @@ _Check_return_ HRESULT CConnectedAnimation::Reset()
 
         IFC_RETURN(connectedAnimationRoot->RemoveConnectedAnimationVisual(m_hostVisual.Get()));
         m_hostVisual = nullptr;
+        if (traceActivity)
+        {
+            TraceAnimationActivity(XamlAnimationOperation::WucDetached);
+        }
     }
 
     if (m_scopedAnimationBatch != nullptr)
     {
         IFC_RETURN(m_scopedAnimationBatch->remove_Completed(m_scopedAnimationBatchCompletedToken));
         m_scopedAnimationBatch.Reset();
+        if (traceActivity)
+        {
+            TraceAnimationActivity(XamlAnimationOperation::CompletionTrackingDetached);
+        }
     }
 
     return S_OK;
@@ -301,12 +439,14 @@ _Check_return_ HRESULT CConnectedAnimation::TimeoutIfNecessary(_Out_ UINT64* req
         auto currentTime = gps->GetCPUMilliseconds();
         if(currentTime - m_preparedTimestamp >= s_timeout)
         {
+             TraceAnimationActivity(XamlAnimationOperation::TimeoutCandidate);
              IFC_RETURN(Cancel());
         }
         else
         {
             // request for another tick later.
             *requestTickInverval = m_preparedTimestamp + s_timeout - currentTime;
+            TraceAnimationActivity(XamlAnimationOperation::TimeoutCandidate, S_OK, nullptr, *requestTickInverval);
         }
     }
     return S_OK;
@@ -388,6 +528,7 @@ _Check_return_ HRESULT CConnectedAnimation::UpdatePreCommit(_Out_ bool * remove,
         {
             // This is all we need to do unless we have started the animation
             m_state = ConnectedAnimationState::Prepared;
+            TraceAnimationActivity(XamlAnimationOperation::Prepared);
             return S_OK;
         }
     }
@@ -497,6 +638,7 @@ _Check_return_ HRESULT CConnectedAnimation::UpdatePreCommit(_Out_ bool * remove,
 
 _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
 {
+    bool nativeStarted = false;
     wf::TimeSpan duration;
     Microsoft::WRL::ComPtr<WUComp::ICompositionEasingFunction> easingFunction;
     Microsoft::WRL::ComPtr<IConnectedAnimationCoreConfiguration> configuration = m_configuration;
@@ -568,7 +710,9 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
                 IFC_RETURN(expressionAnimation.As(&compositionAnimation));
                 IFC_RETURN(compositionAnimation->SetReferenceParameter(wrl_wrappers::HStringReference(L"PrimaryPS").Get(), primaryPSObject.Get()));
                 IFC_RETURN(compositionAnimation->SetReferenceParameter(wrl_wrappers::HStringReference(L"EffectPS").Get(), effectPSObject.Get()));
-                IFC_RETURN(hostVisualObject->StartAnimation(wrl_wrappers::HStringReference(L"Offset").Get(), compositionAnimation.Get()));
+                const HRESULT result = hostVisualObject->StartAnimation(wrl_wrappers::HStringReference(L"Offset").Get(), compositionAnimation.Get());
+                TraceCompositionStart(result, L"Offset", nativeStarted);
+                IFC_RETURN(result);
                 offsetAnimationObjectNoRef = primaryPSObject.Get();
             }
             IFC_RETURN(m_effectPropertySet->TryGetVector3(wrl_wrappers::HStringReference(L"Scale").Get(), &vector, &getValueStatus));
@@ -584,7 +728,9 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
                 IFC_RETURN(expressionAnimation.As(&compositionAnimation));
                 IFC_RETURN(compositionAnimation->SetReferenceParameter(wrl_wrappers::HStringReference(L"PrimaryPS").Get(), primaryPSObject.Get()));
                 IFC_RETURN(compositionAnimation->SetReferenceParameter(wrl_wrappers::HStringReference(L"EffectPS").Get(), effectPSObject.Get()));
-                IFC_RETURN(hostVisualObject->StartAnimation(wrl_wrappers::HStringReference(L"Scale").Get(), compositionAnimation.Get()));
+                const HRESULT result = hostVisualObject->StartAnimation(wrl_wrappers::HStringReference(L"Scale").Get(), compositionAnimation.Get());
+                TraceCompositionStart(result, L"Scale", nativeStarted);
+                IFC_RETURN(result);
                 scaleAnimationObjectNoRef = primaryPSObject.Get();
             }
         }
@@ -594,12 +740,12 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
     {
         if (m_componentAnimation[ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetX] == nullptr && m_componentAnimation[ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetY] == nullptr)
         {
-            IFC_RETURN(StartVector3Animation(offsetAnimationObjectNoRef, L"Offset", sourceOffset, destOffset, duration, easingFunction.Get(), compositorNoRef));
+            IFC_RETURN(StartVector3Animation(offsetAnimationObjectNoRef, L"Offset", sourceOffset, destOffset, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
         }
         else
         {
-            IFC_RETURN(StartCustomAnimation(offsetAnimationObjectNoRef, L"Offset.x", ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetX, sourceOffset.X, destOffset.X, duration, easingFunction.Get(), compositorNoRef));
-            IFC_RETURN(StartCustomAnimation(offsetAnimationObjectNoRef, L"Offset.y", ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetY, sourceOffset.Y, destOffset.Y, duration, easingFunction.Get(), compositorNoRef));
+            IFC_RETURN(StartCustomAnimation(offsetAnimationObjectNoRef, L"Offset.x", ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetX, sourceOffset.X, destOffset.X, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
+            IFC_RETURN(StartCustomAnimation(offsetAnimationObjectNoRef, L"Offset.y", ConnectedAnimationComponent::ConnectedAnimationComponent_OffsetY, sourceOffset.Y, destOffset.Y, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
         }
     }
 
@@ -609,12 +755,12 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
         if (m_componentAnimation[ConnectedAnimationComponent::ConnectedAnimationComponent_Scale] == nullptr)
         {
             wfn::Vector3 naturalScale = { 1, 1, 1 };
-            IFC_RETURN(StartVector3Animation(scaleAnimationObjectNoRef, L"Scale", naturalScale, scale, duration, easingFunction.Get(), compositorNoRef));
+            IFC_RETURN(StartVector3Animation(scaleAnimationObjectNoRef, L"Scale", naturalScale, scale, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
         }
         else
         {
-            IFC_RETURN(StartCustomAnimation(scaleAnimationObjectNoRef, L"Scale.x", ConnectedAnimationComponent::ConnectedAnimationComponent_Scale, 1, scale.X, duration, easingFunction.Get(), compositorNoRef));
-            IFC_RETURN(StartCustomAnimation(scaleAnimationObjectNoRef, L"Scale.y", ConnectedAnimationComponent::ConnectedAnimationComponent_Scale, 1, scale.Y, duration, easingFunction.Get(), compositorNoRef));
+            IFC_RETURN(StartCustomAnimation(scaleAnimationObjectNoRef, L"Scale.x", ConnectedAnimationComponent::ConnectedAnimationComponent_Scale, 1, scale.X, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
+            IFC_RETURN(StartCustomAnimation(scaleAnimationObjectNoRef, L"Scale.y", ConnectedAnimationComponent::ConnectedAnimationComponent_Scale, 1, scale.Y, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
         }
     }
 
@@ -639,10 +785,10 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
         Microsoft::WRL::ComPtr<WUComp::ICompositionObject> clipObject;
         IFC_RETURN(m_insetClip.As(&clipObject));
 
-        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"LeftInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.left, destinationClip.left, duration, easingFunction.Get(), compositorNoRef));
-        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"TopInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.top, destinationClip.top, duration, easingFunction.Get(), compositorNoRef));
-        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"RightInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.right, destinationClip.right, duration, easingFunction.Get(), compositorNoRef));
-        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"BottomInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.bottom, destinationClip.bottom, duration, easingFunction.Get(), compositorNoRef));
+        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"LeftInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.left, destinationClip.left, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
+        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"TopInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.top, destinationClip.top, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
+        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"RightInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.right, destinationClip.right, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
+        IFC_RETURN(StartCustomAnimation(clipObject.Get(), L"BottomInset", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, sourceClip.bottom, destinationClip.bottom, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
     }
 
     // Our opacity animation is different depending on what brush/brushes we have
@@ -665,13 +811,13 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
         IFC_RETURN(compositionBrush.As(&compositionObject));
         IFC_RETURN(compositionObject->get_Properties(&propertySet));
         IFC_RETURN(propertySet.As(&targetObject));
-        IFC_RETURN(StartCustomAnimation(targetObject.Get(), L"Crossfade.Weight", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, 0, 1, duration, easingFunction.Get(), compositorNoRef));
+        IFC_RETURN(StartCustomAnimation(targetObject.Get(), L"Crossfade.Weight", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, 0, 1, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
     }
     else
     {
         float startValue;
         IFC_RETURN(m_hostVisual->get_Opacity(&startValue));
-        IFC_RETURN(StartCustomAnimation(hostVisualObject.Get(), L"Opacity", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, startValue, startValue == 0 ? 1.0f : 0.0f, duration, easingFunction.Get(), compositorNoRef));
+        IFC_RETURN(StartCustomAnimation(hostVisualObject.Get(), L"Opacity", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, startValue, startValue == 0 ? 1.0f : 0.0f, duration, easingFunction.Get(), compositorNoRef, nativeStarted));
     }
 
     // The ThemeShadow feature doesn't do the runtime check and we don't want to
@@ -1351,6 +1497,7 @@ _Check_return_ HRESULT CConnectedAnimation::ClearElementInfo(_In_ ConnectedAnima
 
 void CConnectedAnimation::FireCompletedEvent()
 {
+    TraceAnimationActivity(XamlAnimationOperation::Completed);
     if (m_eventList)
     {
         CEventManager *pEventManager = GetContext()->GetEventManager();
@@ -1386,7 +1533,8 @@ _Check_return_ HRESULT CConnectedAnimation::StartCustomAnimation(
     _In_ float to,
     _In_ wf::TimeSpan ts,
     _In_ WUComp::ICompositionEasingFunction * easingFunction,
-    _In_ WUComp::ICompositor * compositor)
+    _In_ WUComp::ICompositor * compositor,
+    bool& nativeStarted)
 {
     int i = (int)animationComponent;
     if (i < 0 || i >= ARRAYSIZE(m_componentAnimation))
@@ -1398,18 +1546,20 @@ _Check_return_ HRESULT CConnectedAnimation::StartCustomAnimation(
     if (animation == nullptr)
     {
         // It wasn't really a custom animation at all.  Probably one part of a property (e.g. offset.x) was custom.
-        return StartScalarAnimation(compositionObject, propertyName, from, to, ts, easingFunction, compositor);
+        IFC_RETURN(StartScalarAnimation(compositionObject, propertyName, from, to, ts, easingFunction, compositor, nativeStarted));
+        return S_OK;
     }
 
     IFC_RETURN(animation->SetScalarParameter(wrl_wrappers::HStringReference(L"StartingValue").Get(), from));
     IFC_RETURN(animation->SetScalarParameter(wrl_wrappers::HStringReference(L"FinalValue").Get(), to));
     HRESULT hr = compositionObject->StartAnimation(wrl_wrappers::HStringReference(propertyName).Get(), animation.Get());
+    TraceCompositionStart(hr, propertyName, nativeStarted);
     if (FAILED(hr))
     {
         WCHAR errorText[256];
         swprintf_s(errorText, _countof(errorText), L"Cannot start animation - the custom animation for %s:%s failed.", m_key.GetBuffer(), propertyName);
         ::RoOriginateError(hr, wrl_wrappers::HStringReference(errorText).Get());
-        return hr;
+        IFC_RETURN(hr);
     }
 
     return S_OK;
@@ -1422,7 +1572,8 @@ _Check_return_ HRESULT CConnectedAnimation::StartScalarAnimation(
     _In_ float to,
     _In_ wf::TimeSpan ts,
     _In_ WUComp::ICompositionEasingFunction * easingFunction,
-    _In_ WUComp::ICompositor * compositor)
+    _In_ WUComp::ICompositor * compositor,
+    bool& nativeStarted)
 {
     // Since we use a simple easing function, we can skip this if the values aren't different
     if (from == to) return S_OK;
@@ -1441,7 +1592,9 @@ _Check_return_ HRESULT CConnectedAnimation::StartScalarAnimation(
     IFC_RETURN(scalarAnimation->InsertKeyFrameWithEasingFunction(1.0f, to, easingFunction));
 
     IFC_RETURN(scalarAnimation.Get()->QueryInterface(IID_PPV_ARGS(&animation)));
-    IFC_RETURN(compositionObject->StartAnimation(wrl_wrappers::HStringReference(propertyName).Get(), animation.Get()));
+    const HRESULT result = compositionObject->StartAnimation(wrl_wrappers::HStringReference(propertyName).Get(), animation.Get());
+    TraceCompositionStart(result, propertyName, nativeStarted);
+    IFC_RETURN(result);
     return S_OK;
 }
 
@@ -1452,7 +1605,8 @@ _Check_return_ HRESULT CConnectedAnimation::StartVector3Animation(
     _In_ wfn::Vector3 to,
     _In_ wf::TimeSpan ts,
     _In_ WUComp::ICompositionEasingFunction * easingFunction,
-    _In_ WUComp::ICompositor * compositor)
+    _In_ WUComp::ICompositor * compositor,
+    bool& nativeStarted)
 {
     // Since we use a simple easing function, we can skip this if the values aren't different
     if (from.X == to.X && from.Y == to.Y) return S_OK;
@@ -1471,7 +1625,9 @@ _Check_return_ HRESULT CConnectedAnimation::StartVector3Animation(
     IFC_RETURN(vector3Animation->InsertKeyFrameWithEasingFunction(1.0f, to, easingFunction));
 
     IFC_RETURN(vector3Animation.Get()->QueryInterface(IID_PPV_ARGS(&animation)));
-    IFC_RETURN(compositionObject->StartAnimation(wrl_wrappers::HStringReference(propertyName).Get(), animation.Get()));
+    const HRESULT result = compositionObject->StartAnimation(wrl_wrappers::HStringReference(propertyName).Get(), animation.Get());
+    TraceCompositionStart(result, propertyName, nativeStarted);
+    IFC_RETURN(result);
     return S_OK;
 }
 
@@ -1479,7 +1635,21 @@ _Check_return_ HRESULT CConnectedAnimation::OnAnimationCompleted(
     _In_ IInspectable* sender,
     _In_ WUComp::ICompositionBatchCompletedEventArgs* args)
 {
-    return TryToCompleteAnimation();
+    if (sender && m_scopedAnimationBatch
+        && (XamlProfilerTracing::IsProfilerEnabled() || XamlProfilerTracing::HasAnimationState(this)))
+    {
+        wrl::ComPtr<IUnknown> completedIdentity;
+        wrl::ComPtr<IUnknown> currentIdentity;
+        if (SUCCEEDED(sender->QueryInterface(IID_PPV_ARGS(&completedIdentity)))
+            && SUCCEEDED(m_scopedAnimationBatch.As(&currentIdentity))
+            && completedIdentity.Get() == currentIdentity.Get())
+        {
+            XamlProfilerTracing::EndAnimationHandoff(this);
+            TraceAnimationActivity(XamlAnimationOperation::WucCompleted);
+        }
+    }
+    IFC_RETURN(TryToCompleteAnimation());
+    return S_OK;
 }
 
 _Check_return_ HRESULT CConnectedAnimation::TryToCompleteAnimation()
