@@ -322,7 +322,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceCopyPassLimit)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that changes the CollectionViewSource's sort on every copy stops after the copy pass limit with an error, and leaves the view consistent")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that replaces the CollectionViewSource's sort after every copy stops after the copy pass limit with an error, leaves the view with the last completed copy, and the next change copies the rest")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceCopyFailsPartway)

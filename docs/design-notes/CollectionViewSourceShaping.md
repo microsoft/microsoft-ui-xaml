@@ -697,9 +697,10 @@ view do not flow back.
   write, so the view recomputes once. While a CVS deferral is open a change is recorded and the rules are copied when
   the last one closes; a new view asked for meanwhile (a new `Source`, `IsSourceGrouped`, `ItemsPath`) is created at
   that close, with every rule, and published once (WPF `EnsureView`), and until then `View` is the previous view. A copy that fails is made again with the next change or `cvs.Refresh()`. A CVS change made
-  by app code during a copy (a `VectorChanged` handler on the view's collections) is recorded and copied after it;
-  a handler that changes the CVS on every copy stops after 8 passes with an error, as the view's own pending
-  recomputes do.
+  by app code during a copy (a `VectorChanged` handler on the view's collections) is picked up by that copy if it has
+  not read that rule yet, and otherwise recorded and copied in another pass after it; a handler that changes the CVS
+  after every copy stops after 8 passes with `E_ILLEGAL_METHOD_CALL`, as the view's own pending recomputes do. The view
+  then holds the last completed copy, and the next CVS change copies the rest.
 - **Lifetime.** The CVS holds its view (`View`); the view holds the CVS only weakly, through its `Filter` wrapper
   (WPF's `FilterStub`), so the two never form a reference cycle the GC cannot see. A consumer that holds only
   `cvs.View` (for example a control's `ItemsSource`) keeps a working, shapeable view after the app drops the CVS,
@@ -1093,8 +1094,9 @@ Each further capability has a test in the same class:
   a CVS deferral gets the rules at once, keeps a sort written to it then, and recomputes once at the close.
 - `CollectionViewSourceNewViewDuringCopy`: a view created while rules are copied into the old one (a `Filter`
   handler sets `Source`) is published with every rule, and the copy that was running leaves a consumer's sort on it.
-- `CollectionViewSourceCopyPassLimit`: a view `SortDescriptions` handler that changes the CVS's sort on every copy
-  stops after 8 passes with `E_ILLEGAL_METHOD_CALL`, and the view holds and shows the last copy.
+- `CollectionViewSourceCopyPassLimit`: a view `SortDescriptions` handler that replaces the CVS's sort after every copy
+  stops the copying after 8 passes with `E_ILLEGAL_METHOD_CALL`; the view holds and shows the last completed copy, one
+  change behind the CVS, and the next CVS change copies the pending sort without an error.
 - `CollectionViewSourceCopyFailsPartway`: a copy that fails partway propagates the failure, the CVS keeps its rules,
   and the kinds not copied are copied with the next change.
 - `CollectionViewSourceRefreshCopiesPendingRules`: `cvs.Refresh()` copies the kinds a failed copy left pending.

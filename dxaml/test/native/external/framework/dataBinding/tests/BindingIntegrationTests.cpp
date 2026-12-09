@@ -4263,26 +4263,27 @@ namespace Framework { namespace DataBinding {
             auto shaping = safe_cast<ICollectionViewShaping^>(view);
             VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
 
-            // Each copy clears the view's SortDescriptions first; the handler then changes the CollectionViewSource's sort
-            // again, before the copy reads it.
-            int copies = 0;
+            // Once a copy has written the CollectionViewSource's sort into the view, the handler replaces that sort with a
+            // new SortDescription in the other direction, so every copy is followed by another one.
+            std::vector<SortDescription^> replacements;
             auto token = shaping->SortDescriptions->VectorChanged += ref new VectorChangedEventHandler<SortDescription^>(
-                [cvs, &copies](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^ e)
+                [cvs, &replacements](IObservableVector<SortDescription^>^, IVectorChangedEventArgs^ e)
                 {
-                    if (e->CollectionChange == CollectionChange::Reset)
+                    if (e->CollectionChange == CollectionChange::ItemInserted)
                     {
-                        ++copies;
-                        cvs->SortDescriptions->Clear();
-                        cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty",
-                            (copies % 2 != 0) ? CollectionViewSortDirection::Descending : CollectionViewSortDirection::Ascending));
+                        const auto direction = (replacements.size() % 2 == 0)
+                            ? CollectionViewSortDirection::Ascending
+                            : CollectionViewSortDirection::Descending;
+                        replacements.push_back(ref new SortDescription(L"StringProperty", direction));
+                        cvs->SortDescriptions->SetAt(0, replacements.back());
                     }
                 });
 
-            LOG_OUTPUT(L"A handler that changes the rules on every copy stops the copying after 8 passes, with an error.");
+            LOG_OUTPUT(L"A handler that changes the rules after every copy stops the copying after 8 passes, with an error.");
             HRESULT hr = S_OK;
             try
             {
-                cvs->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+                cvs->SortDescriptions->SetAt(0, ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Descending));
             }
             catch (Platform::Exception^ e)
             {
@@ -4290,22 +4291,21 @@ namespace Framework { namespace DataBinding {
             }
             shaping->SortDescriptions->VectorChanged -= token;
             VERIFY_ARE_EQUAL(E_ILLEGAL_METHOD_CALL, hr);
-            VERIFY_ARE_EQUAL(8, copies);
+            VERIFY_ARE_EQUAL(8u, static_cast<unsigned int>(replacements.size()));
 
-            LOG_OUTPUT(L"The view holds the last copy, and its rows follow it.");
+            LOG_OUTPUT(L"The view holds the last completed copy, one change behind the CollectionViewSource, and its rows follow it.");
             VERIFY_ARE_EQUAL(1u, cvs->SortDescriptions->Size);
+            VERIFY_IS_TRUE(cvs->SortDescriptions->GetAt(0) == replacements[7]);
             VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
-            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
-            const auto direction = shaping->SortDescriptions->GetAt(0)->Direction;
-            const wchar_t* expected = (direction == CollectionViewSortDirection::Ascending) ? L"abcd" : L"dcba";
-            VERIFY_ARE_STRINGS_EQUAL(expected, ShapingNamesOf(view)->Data());
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == replacements[6]);
+            VERIFY_ARE_STRINGS_EQUAL(L"abcd", ShapingNamesOf(view)->Data());
 
-            LOG_OUTPUT(L"With the handler gone, the next change copies without an error.");
+            LOG_OUTPUT(L"With the handler gone, the next change copies the pending sort without an error.");
             cvs->Culture = L"en-US";
             VERIFY_ARE_STRINGS_EQUAL(L"en-US", shaping->Culture->Data());
             VERIFY_ARE_EQUAL(1u, shaping->SortDescriptions->Size);
-            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
-            VERIFY_ARE_STRINGS_EQUAL(expected, ShapingNamesOf(view)->Data());
+            VERIFY_IS_TRUE(shaping->SortDescriptions->GetAt(0) == replacements[7]);
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(view)->Data());
         });
     }
 
