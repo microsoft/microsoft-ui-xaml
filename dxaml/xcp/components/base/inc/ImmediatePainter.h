@@ -210,6 +210,8 @@ namespace RenderingBackend
         uint32_t primitiveCount = 0;   // fills, strokes, and text runs issued this frame
         uint32_t damageRectCount = 0;
         uint64_t layerPixels = 0;      // ---- scrollgaps ---- CPU painters: layer pixels masked and composited this frame
+        uint32_t endDrawUs = 0;        // D2D: time in EndDraw (flushing draw commands to the GPU)
+        uint32_t presentUs = 0;        // D2D: time in IDXGISwapChain1::Present1
     };
 
     struct ResourceInventory

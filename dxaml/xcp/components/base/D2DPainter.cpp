@@ -1652,7 +1652,19 @@ namespace RenderingBackend
                 UnwindStack();
                 PopDamageClip();
                 m_frameActive = false;
+                const auto qpcUs = []() noexcept
+                {
+                    LARGE_INTEGER now{};
+                    LARGE_INTEGER frequency{};
+                    QueryPerformanceCounter(&now);
+                    QueryPerformanceFrequency(&frequency);
+                    return now.QuadPart * 1000000 / frequency.QuadPart;
+                };
+                const int64_t endDrawStart = qpcUs();
                 HRESULT hr = m_context->EndDraw();
+                const int64_t endDrawEnd = qpcUs();
+                m_stats.endDrawUs = static_cast<uint32_t>(endDrawEnd - endDrawStart);
+                m_stats.presentUs = 0;
                 // ---- clips3d ----
                 if (SUCCEEDED(hr) && FAILED(m_perspectiveHr) && IsDeviceLoss(m_perspectiveHr))
                 {
@@ -1661,7 +1673,9 @@ namespace RenderingBackend
                 ReleaseUnusedPerspectiveSlots();
                 if (SUCCEEDED(hr) && m_swapChain)
                 {
+                    const int64_t presentStart = qpcUs();
                     hr = PresentDamage();
+                    m_stats.presentUs = static_cast<uint32_t>(qpcUs() - presentStart);
                 }
                 if (m_profileGpu)
                 {

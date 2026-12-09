@@ -164,7 +164,7 @@ namespace
             FILE* file = nullptr;
             if (length > 0 && length < ARRAYSIZE(buffer) && (file = _wfsopen(buffer, L"w", _SH_DENYNO)) != nullptr)
             {
-                fprintf(file, "frame island elements visited painted culled commands blits blitdx blitdy damagerects damagepx full walkus paintus reused scrollrepaint\n");
+                fprintf(file, "frame island elements visited painted culled commands blits blitdx blitdy damagerects damagepx full walkus paintus reused scrollrepaint retainedhits retainedrebuilds retainedbails retainedfallbacks enddrawus presentus startus\n");
                 return file;
             }
             return nullptr;
@@ -5433,8 +5433,9 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     }
 
     const int64_t paintStart = statsFile ? QpcMicroseconds() : 0;
+    FrameStats paintStats{};
     hr = PaintTracedFrame(*state.painter, frameNumber, surfaceId,
-        fullDamage ? nullptr : damage.data(), fullDamage ? 0 : static_cast<uint32_t>(damage.size()), paint);
+        fullDamage ? nullptr : damage.data(), fullDamage ? 0 : static_cast<uint32_t>(damage.size()), paint, &paintStats);
     hr = ApplyDeviceLostSimulation(hr, frameNumber);
     if (statsFile)
     {
@@ -5451,13 +5452,13 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 damagePixels += static_cast<double>(d.right - d.left) * (d.bottom - d.top);
             }
         }
-        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u %u %u %u %u\n", frameNumber, reinterpret_cast<void*>(surfaceId),
+        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u %u %u %u %u %u %u %lld\n", frameNumber, reinterpret_cast<void*>(surfaceId),
             list.records.size(), m_elementsVisited - visitedBefore, m_elementsRendered - renderedBefore,
             m_elementsCulled - culledBefore, list.commands.size(), blits.size(), blits.empty() ? 0 : blits[0].dx,
             blits.empty() ? 0 : blits[0].dy, fullDamage ? 0 : damage.size(), damagePixels, fullDamage ? 1 : 0,
             static_cast<long long>(paintStart - walkStart), static_cast<long long>(paintEnd - paintStart),
             m_subtreesReused - reusedBefore, scrollRepaints, state.retained.hits, state.retained.rebuilds, state.retained.bails,
-            state.retained.fallbacks);
+            state.retained.fallbacks, paintStats.endDrawUs, paintStats.presentUs, static_cast<long long>(walkStart));
         if (state.retained.bails != 0 && frameNumber % 60 == 0)
         {
             const uint32_t* r = state.retained.bailReasons;
