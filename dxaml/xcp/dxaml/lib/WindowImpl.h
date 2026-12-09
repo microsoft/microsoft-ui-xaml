@@ -34,6 +34,9 @@ namespace DirectUI
             virtual _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) = 0;
             virtual _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) = 0;
             virtual _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) = 0;
+            virtual _Check_return_ HRESULT get_PlacementModeImpl(_Out_ xaml::WindowPlacementMode* value) = 0;
+            virtual _Check_return_ HRESULT put_PlacementModeImpl(xaml::WindowPlacementMode value) = 0;
+            virtual _Check_return_ HRESULT SavePlacementDetailsImpl() = 0;
             IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)  = 0;
             IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) = 0;
             IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) = 0;
@@ -43,6 +46,11 @@ namespace DirectUI
             IFACEMETHOD(add_VisibilityChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)  = 0;
             IFACEMETHOD(remove_VisibilityChanged)(EventRegistrationToken tToken) = 0;
             virtual _Check_return_ HRESULT ActivateImpl() = 0;
+            virtual _Check_return_ HRESULT ActivateWithReasonImpl(ixp::PlacementReason)
+            {
+                IFC_RETURN(ActivateImpl());
+                return S_OK;
+            }
             virtual _Check_return_ HRESULT CloseImpl() = 0;
 
             virtual _Check_return_ HRESULT get_ExtendsContentIntoTitleBarImpl(_Out_ BOOLEAN* pValue) = 0;

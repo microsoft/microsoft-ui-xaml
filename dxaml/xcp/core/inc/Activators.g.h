@@ -683,6 +683,7 @@ HRESULT OnCoreCreatePatternInterface(_Outptr_ CDependencyObject **ppObject, _In_
 HRESULT OnCoreCreatePenLineCap(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreatePenLineJoin(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreatePlacementMode(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreatePlacementReason(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreatePointerDeviceType(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreatePointerDirection(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreatePopupPlacementMode(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);

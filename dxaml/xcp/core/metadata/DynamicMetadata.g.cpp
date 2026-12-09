@@ -6185,6 +6185,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreatePlacementMode, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Windowing.PlacementReason
+    {
+        &OnCoreCreatePlacementReason, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Input.PointerDeviceType
     {
         &OnCoreCreatePointerDeviceType, // Core constructor

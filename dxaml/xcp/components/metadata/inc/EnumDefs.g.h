@@ -1447,6 +1447,15 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(PatternInterface);
 
+    enum class PlacementReason : uint8_t
+    {
+        Normal = 0,
+        AppLaunch = 1,
+        AppRestart = 2,
+        NoReasonAdjustment = 3,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(PlacementReason);
+
     enum class PointerDeviceType : uint8_t
     {
         Touch = 0,
@@ -2196,6 +2205,14 @@ namespace DirectUI
         NotResponding = 4,
     };
     DEFINE_ENUM_FLAG_OPERATORS(WindowInteractionState);
+
+    enum class WindowPlacementMode : uint8_t
+    {
+        RestoreAndSave = 0,
+        SaveOnClose = 1,
+        Manual = 2,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(WindowPlacementMode);
 
     enum class WindowVisualState : uint8_t
     {

@@ -137,6 +137,7 @@ REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Automation::Peers::Pattern
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Media::PenLineCap, L"Microsoft.UI.Xaml.Media.PenLineCap");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Media::PenLineJoin, L"Microsoft.UI.Xaml.Media.PenLineJoin");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode, L"Microsoft.UI.Xaml.Controls.Primitives.PlacementMode");
+REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Windowing::PlacementReason, L"Microsoft.UI.Windowing.PlacementReason");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Input::PointerDeviceType, L"Microsoft.UI.Input.PointerDeviceType");
 REFERENCE_ELEMENT_NAME_IMPL(DirectUI::PointerDirection, L"");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode, L"Microsoft.UI.Xaml.Controls.Primitives.PopupPlacementMode");
@@ -1840,6 +1841,19 @@ Cleanup:
     return hr;
 }
 
+__declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_PlacementReason(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
+{
+    HRESULT hr = S_OK;
+    ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Windowing::PlacementReason>* ptr = nullptr;
+    IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
+    ABI::Microsoft::UI::Windowing::PlacementReason value;
+    IFC(ptr->get_Value(&value));
+    *pnValue = static_cast<uint32_t>(value);
+Cleanup:
+    ReleaseInterfaceNoNULL(ptr);
+    return hr;
+}
+
 __declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_PointerDeviceType(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
 {
     HRESULT hr = S_OK;
@@ -2840,6 +2854,8 @@ _Check_return_ HRESULT GetEnumValueFromKnownWinRTBox(_In_ IInspectable* pBox, _I
             return GetValueFor_KnownTypeIndex_PenLineJoin(pBox, typeGuid, pnValue);
         case KnownTypeIndex::PlacementMode:
             return GetValueFor_KnownTypeIndex_PlacementMode(pBox, typeGuid, pnValue);
+        case KnownTypeIndex::PlacementReason:
+            return GetValueFor_KnownTypeIndex_PlacementReason(pBox, typeGuid, pnValue);
         case KnownTypeIndex::PointerDeviceType:
             return GetValueFor_KnownTypeIndex_PointerDeviceType(pBox, typeGuid, pnValue);
         case KnownTypeIndex::PointerDirection:
@@ -3219,6 +3235,8 @@ _Check_return_ HRESULT GetKnownWinRTBoxFromEnumValue(_In_ UINT nValue, _In_ cons
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Media::PenLineJoin>(static_cast<ABI::Microsoft::UI::Xaml::Media::PenLineJoin>(nValue), ppBox);
         case KnownTypeIndex::PlacementMode:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode>(static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode>(nValue), ppBox);
+        case KnownTypeIndex::PlacementReason:
+            return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Windowing::PlacementReason>(static_cast<ABI::Microsoft::UI::Windowing::PlacementReason>(nValue), ppBox);
         case KnownTypeIndex::PointerDeviceType:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Input::PointerDeviceType>(static_cast<ABI::Microsoft::UI::Input::PointerDeviceType>(nValue), ppBox);
         case KnownTypeIndex::PointerDirection:
