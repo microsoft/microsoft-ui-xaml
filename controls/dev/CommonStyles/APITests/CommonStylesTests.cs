@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using MUXControls.TestAppUtils;
 using PlatformConfiguration = Common.PlatformConfiguration;
@@ -39,6 +40,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ToggleSwitch toggleSwitch = null;
             var normalColor = Microsoft.UI.Colors.Orange;
             var hoverColor = Microsoft.UI.Colors.Purple;
+            SolidColorBrush trackBrush = null;
 
             RunOnUIThread.Execute(() =>
             {
@@ -46,8 +48,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 toggleSwitch = new ToggleSwitch();
                 radioButton.Resources["RadioButtonOuterEllipseFill"] = new SolidColorBrush(normalColor);
                 radioButton.Resources["RadioButtonOuterEllipseFillPointerOver"] = new SolidColorBrush(hoverColor);
+                radioButton.Resources["RadioButtonCheckGlyphStroke"] = new SolidColorBrush(normalColor);
+                radioButton.Resources["RadioButtonCheckGlyphStrokeChecked"] = new SolidColorBrush(hoverColor);
                 toggleSwitch.Resources["ToggleSwitchKnobFillOff"] = new SolidColorBrush(normalColor);
                 toggleSwitch.Resources["ToggleSwitchKnobFillOffPointerOver"] = new SolidColorBrush(hoverColor);
+                trackBrush = new SolidColorBrush(normalColor);
+                toggleSwitch.Resources["ToggleSwitchFillOff"] = trackBrush;
+                toggleSwitch.Resources.ThemeDictionaries["Light"] = new ResourceDictionary { ["ToggleSwitchStrokeOff"] = new SolidColorBrush(normalColor) };
+                toggleSwitch.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary { ["ToggleSwitchStrokeOff"] = new SolidColorBrush(hoverColor) };
+                toggleSwitch.RequestedTheme = ElementTheme.Light;
                 var panel = new StackPanel();
                 panel.Children.Add(radioButton);
                 panel.Children.Add(toggleSwitch);
@@ -63,7 +72,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var group = VisualStateManager.GetVisualStateGroups(root).Single(g => g.Name == "CommonStates");
                     Verify.AreEqual("Normal", group.CurrentState.Name);
                     Verify.IsNull(group.CurrentState.Storyboard, "Creating a control must not start a Normal storyboard.");
-                    Verify.AreEqual(0, group.CurrentState.Setters.Count);
                 }
                 VerifyFills(normalColor);
                 Verify.IsTrue(VisualStateManager.GoToState(radioButton, "PointerOver", false));
@@ -80,7 +88,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(12.0, knob.Height);
             });
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyFills(normalColor));
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyFills(normalColor);
+                var track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
+                Verify.AreEqual(normalColor, ((SolidColorBrush)track.Stroke).Color);
+                trackBrush.Color = hoverColor;
+                toggleSwitch.RequestedTheme = ElementTheme.Dark;
+                radioButton.IsEnabled = false;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
+                Verify.AreEqual(hoverColor, ((SolidColorBrush)track.Fill).Color, "Normal must restore the live brush after a color animation.");
+                Verify.AreEqual(hoverColor, ((SolidColorBrush)track.Stroke).Color, "Normal must continue to follow the theme.");
+                radioButton.IsChecked = true;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => radioButton.IsEnabled = true);
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
+                Verify.AreEqual(normalColor, ((SolidColorBrush)glyph.Stroke).Color, "Re-enabling a checked radio must restore the Normal stroke.");
+            });
 
             void VerifyFills(global::Windows.UI.Color expected)
             {
@@ -99,6 +131,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VisualStateGroup group = null;
             Shape track = null;
             global::Windows.UI.Color normalFill = default;
+            bool animationsEnabled = false;
             RunOnUIThread.Execute(() =>
             {
                 toggleSwitch = new ToggleSwitch();
@@ -108,36 +141,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     .Single(g => g.Name == "CommonStates");
                 track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
                 normalFill = ((SolidColorBrush)track.Fill).Color;
+                animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
             });
 
             foreach (bool isOn in new[] { false, true })
             {
-                foreach (var state in new[] { "PointerOver", "Pressed" })
+                foreach (var state in new[] { "PointerOver", "Pressed", "Disabled" })
                 {
                     using var completed = new ManualResetEvent(false);
                     EventHandler<object> handler = (s, e) => completed.Set();
-                    Microsoft.UI.Xaml.Media.Animation.Storyboard storyboard = null;
+                    Storyboard storyboard = null;
                     try
                     {
                         RunOnUIThread.Execute(() =>
                         {
                             toggleSwitch.IsOn = isOn;
-                            Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, state, false));
+                            Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, state == "Disabled" ? "Pressed" : state, false));
                         });
                         IdleSynchronizer.Wait();
                         RunOnUIThread.Execute(() =>
                         {
-                            foreach (var name in new[] { "SwitchKnobOn", "SwitchKnobOff" })
+                            var knobs = new[] { GetVisualChildByName(toggleSwitch, "SwitchKnobOn"), GetVisualChildByName(toggleSwitch, "SwitchKnobOff") };
+                            foreach (var knob in knobs)
                             {
-                                var knob = GetVisualChildByName(toggleSwitch, name);
-                                Verify.AreEqual(state == "Pressed" ? 17.0 : 14.0, knob.Width);
+                                Verify.AreEqual(state == "PointerOver" ? 14.0 : 17.0, knob.Width);
                                 Verify.AreEqual(14.0, knob.Height);
                             }
 
-                            storyboard = group.Transitions.Single(t => t.From == state && t.To == "Normal").Storyboard;
+                            if (state == "Disabled")
+                            {
+                                Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, "Disabled", true));
+                                if (animationsEnabled)
+                                {
+                                    // Interrupt the Disabled shrink before either knob reaches its resting size.
+                                    group.States.Single(s => s.Name == "Disabled").Storyboard.SeekAlignedToLastTick(TimeSpan.FromMilliseconds(1));
+                                }
+                            }
+                            var startSizes = knobs.Select(k => (k.Width, k.Height)).ToArray();
+                            storyboard = group.Transitions.Single(t => t.To == "Normal").Storyboard;
                             storyboard.Completed += handler;
                             Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, "Normal", true));
                             Verify.AreEqual(normalFill, ((SolidColorBrush)track.Fill).Color, "Only the knob size should animate on return.");
+                            if (animationsEnabled)
+                            {
+                                var sizeAnimation = (DoubleAnimationUsingKeyFrames)storyboard.Children[0];
+                                storyboard.SeekAlignedToLastTick(TimeSpan.FromTicks(sizeAnimation.KeyFrames[0].KeyTime.TimeSpan.Ticks / 2));
+                            }
+                            for (int i = 0; i < knobs.Length; i++)
+                            {
+                                if (animationsEnabled)
+                                {
+                                    Verify.IsTrue(knobs[i].Width > 12 && knobs[i].Width < startSizes[i].Width, knobs[i].Name + " should be shrinking in width.");
+                                    Verify.IsTrue(knobs[i].Height > 12 && knobs[i].Height < startSizes[i].Height, knobs[i].Name + " should be shrinking in height.");
+                                }
+                                else
+                                {
+                                    Verify.AreEqual(12.0, knobs[i].Width);
+                                    Verify.AreEqual(12.0, knobs[i].Height);
+                                }
+                            }
                         });
                         Verify.IsTrue(completed.WaitOne(TimeSpan.FromSeconds(10)), "The return transition should run to completion.");
                         IdleSynchronizer.Wait();
