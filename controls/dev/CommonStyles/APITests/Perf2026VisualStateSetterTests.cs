@@ -119,24 +119,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 target.ApplyTemplate();
                 states = GetStates(family);
                 heldState = family == Family.ListPickerItem ? states.Last() : null;
-                var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(target, 0);
-                var groups = VisualStateManager.GetVisualStateGroups(templateRoot);
-                foreach (var check in states.Where(s => s.Converted))
-                {
-                    var state = groups.SelectMany(group => group.States).Single(s => s.Name == check.Name);
-                    // Do not resolve targets on inactive setters. GoToState verifies each named part below.
-                    bool hasSetters = state.Setters.Count >= check.Properties.Count(property => property.RequiresSetter);
-                    foreach (var property in check.Properties.Where(property => property.RequiresSetter))
-                    {
-                        var part = FindPart(target, property.Part);
-                        Verify.IsNotNull(part, property.Part);
-                        bool hasAnimation = state.Storyboard?.Children.OfType<DoubleAnimation>().Any(animation =>
-                            Storyboard.GetTargetName(animation) == property.Part &&
-                            Storyboard.GetTargetProperty(animation) == "Opacity") ?? false;
-                        if (!hasSetters || hasAnimation)
-                            missingSetters.Add($"{family}/{check.Name}/{property.Part}");
-                    }
-                }
             });
             IdleSynchronizer.Wait();
             try
@@ -176,6 +158,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                     stateApplied = true;
                 }
+                // Inspect groups after behavior checks because enumeration materializes the optimized visual states.
+                RunOnUIThread.Execute(() =>
+                {
+                    var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(target, 0);
+                    var groups = VisualStateManager.GetVisualStateGroups(templateRoot);
+                    foreach (var check in states.Where(s => s.Converted))
+                    {
+                        var state = groups.SelectMany(group => group.States).Single(s => s.Name == check.Name);
+                        // Do not resolve targets on inactive setters. GoToState verified each named part above.
+                        bool hasSetters = state.Setters.Count >= check.Properties.Count(property => property.RequiresSetter);
+                        foreach (var property in check.Properties.Where(property => property.RequiresSetter))
+                        {
+                            var part = FindPart(target, property.Part);
+                            Verify.IsNotNull(part, property.Part);
+                            bool hasAnimation = state.Storyboard?.Children.OfType<DoubleAnimation>().Any(animation =>
+                                Storyboard.GetTargetName(animation) == property.Part &&
+                                Storyboard.GetTargetProperty(animation) == "Opacity") ?? false;
+                            if (!hasSetters || hasAnimation)
+                                missingSetters.Add($"{family}/{check.Name}/{property.Part}");
+                        }
+                    }
+                });
             }
             finally
             {
