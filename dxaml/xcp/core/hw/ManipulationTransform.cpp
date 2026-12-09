@@ -169,9 +169,6 @@ _Check_return_ HRESULT CreateManipulationTransformPropertySet(
 
 // Sets the legacy DComp transform as an expression animation to the manipulation transform property set.
 // Pass NULL source to disconnect the previously connected transform.
-// With overpan suppression the content is drawn with secondaryTransform * transform (DManipDataWinRT::EnsureOverallContentPropertySet).
-// The secondary carries the pan and zoom and the primary only holds DManip's scaling/center-point correction, so the
-// exposed values follow the secondary and Matrix combines both.
 _Check_return_ HRESULT ConnectManipulationPropertySetToTransform(
     _In_ WUComp::ICompositionPropertySet *manipulationPropertySet,
     _In_ IUnknown* transform,
@@ -189,6 +186,7 @@ _Check_return_ HRESULT ConnectManipulationPropertySetToTransform(
         IFC_RETURN(transform->QueryInterface(IID_PPV_ARGS(legacyTransformCO.ReleaseAndGetAddressOf())));
     }
 
+    // With overpan suppression the content is drawn with secondary * primary (DManipDataWinRT::EnsureOverallContentPropertySet) and the secondary carries the pan and zoom.
     Microsoft::WRL::ComPtr<WUComp::ICompositionObject> secondaryTransformCO;
     if (secondaryTransform)
     {
