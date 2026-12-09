@@ -41,6 +41,10 @@ HRESULT DirectUI::GroupDescriptionGenerated::QueryInterfaceImpl(_In_ REFIID iid,
     {
         *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionOverrides>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged*>(this);
+    }
 #endif
     else
     {
@@ -94,6 +98,61 @@ Cleanup:
 }
 
 // Events.
+_Check_return_ HRESULT DirectUI::GroupDescriptionGenerated::GetPropertyChangedEventSourceNoRef(_Outptr_ PropertyChangedEventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::GroupDescription_PropertyChanged, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<PropertyChangedEventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::GroupDescription_PropertyChanged, this, /* bUseEventManager */ false);
+        IFC(StoreEventSource(KnownEventIndex::GroupDescription_PropertyChanged, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::GroupDescriptionGenerated::add_PropertyChanged(_In_ ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    PropertyChangedEventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetPropertyChangedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::GroupDescriptionGenerated::remove_PropertyChanged(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    PropertyChangedEventSourceType* pEventSource = nullptr;
+    ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetPropertyChangedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::GroupDescription_PropertyChanged));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
 
 // Methods.
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::GroupDescriptionGenerated::GroupNameFromItem(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult)

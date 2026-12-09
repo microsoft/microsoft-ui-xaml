@@ -4404,6 +4404,7 @@ enum class KnownEventIndex: UINT16
     CollectionView_CurrentChanging,
     CollectionView_PropertyChanged,
     CollectionViewSource_Filter,
+    GroupDescription_PropertyChanged,
     PrintDocument_BeginPrint,
     PrintDocument_EndPrint,
     PrintDocument_Paginate,

@@ -2154,6 +2154,9 @@ namespace Microsoft.UI.Xaml.Data
     [constructor_name("Microsoft.UI.Xaml.Data.IGroupDescriptionFactory")]
     unsealed runtimeclass GroupDescription
         : Microsoft.UI.Xaml.DependencyObject
+        , [feature(Feature_ExperimentalApi)]
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     {
         [method_name("CreateInstance")] protected GroupDescription();
         Windows.Foundation.Collections.IObservableVector<Object> GroupNames{ get; };

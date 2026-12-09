@@ -616,7 +616,7 @@ The view stays in charge of its shape: TableView renders the rows and groups the
 
 | Member | Description |
 |---|---|
-| `SortDescriptions` | Ordered `SortDescription(propertyName, direction)` levels. A column-header click writes the column's `SortMemberPath` to the **view's** `SortDescriptions` as the single level, and the column arrow follows the view's primary level, including one set by code. The header sort stays on the view: `CollectionViewSource.SortDescriptions` holds only the app's rules. |
+| `SortDescriptions` | Ordered `SortDescription(propertyName, direction)` levels. A column-header click writes the column's `SortMemberPath` to the **view's** `SortDescriptions` as the single level, and the column arrow follows the view's primary level, including one set by code. The header sort is the view's: `CollectionViewSource.SortDescriptions` holds only the app's rules, and the `CollectionViewSource`'s next rule change replaces it. |
 | `Filter` | A `CollectionViewFilter` predicate; `null` shows every row. |
 | `GroupDescriptions` | `PropertyGroupDescription(propertyName)` levels. |
 | `Refresh()` | Re-runs the filter, sort and grouping. A property edit is not a collection change, so call it after changing a sorted, filtered or grouped value, unless live shaping is on (`IsLiveSortingRequested`, `IsLiveFilteringRequested`, `IsLiveGroupingRequested`). |
@@ -627,7 +627,7 @@ When `ItemsSource` changes, a header sort follows the data:
 
 - A new view of the **same data** (the same `SourceCollection`, for example after `IsSourceGrouped` is turned off again, a binding to a `CollectionViewSource` that rebuilt its view, or `ItemsSource` set to null and back to the same list) gets the header sort back, without `Sorting` or `Sorted`, when the new view has no sort of its own and the column is still in `Columns` with a sort key. While there is no `ItemsSource`, or the view is an `IsSourceGrouped` view of the same data (which cannot be sorted), the sort is kept for the next view with no arrow lit; any other view that cannot be sorted clears it, so a later return to the first data does not bring it back. This is a deliberate difference from WPF's `DataGrid`, which clears its sort on any `ItemsSource` change: a view rebuilt under the user, with the same rows, keeps the order the user chose instead of silently losing it.
 - **New data** (a different `SourceCollection`) clears the sort, as WPF's `DataGrid` does.
-- A sort rule added to the `CollectionViewSource` is copied into its view and replaces the header sort; the arrow follows that rule. A group or filter change on the `CollectionViewSource` keeps the header sort.
+- A rule change of any kind on the `CollectionViewSource` (a sort, group or filter change, `Culture` or live shaping) copies all its rules into its view, as WPF's `CollectionViewSource` does, so it replaces a header sort with the `CollectionViewSource`'s own sort (none, if it has none); the arrow follows the view. A `CustomSortComparer` column's sort is the view's `CustomSort`, which, as in WPF, is replaced only when the `CollectionViewSource` has a sort or `CustomSort` of its own. `Refresh()` copies no rule, so filtering again with it keeps a header sort.
 
 > `TableViewSource`, the table-specific shaping source of earlier previews, has been removed; `CollectionViewSource` replaces it.
 

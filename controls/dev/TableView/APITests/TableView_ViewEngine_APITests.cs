@@ -427,6 +427,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies GroupDescription raises PropertyChanged, as WPF's does through INotifyPropertyChanged: PropertyName, Converter and StringComparison on a PropertyGroupDescription, and CustomSort, SortDescriptions and GroupNames on any GroupDescription.")]
+        public void VerifyGroupDescriptionRaisesPropertyChanged()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var description = new PropertyGroupDescription("Department");
+                var raised = new List<string>();
+                description.PropertyChanged += (sender, args) => raised.Add(args.PropertyName);
+
+                description.PropertyName = "City";
+                Verify.AreEqual("PropertyName", string.Join(",", raised), "Changing PropertyName from Department to City raises PropertyName.");
+                Verify.AreEqual("City", description.PropertyName);
+
+                raised.Clear();
+                description.Converter = new OwnerConverter();
+                description.StringComparison = CollectionViewStringComparison.OrdinalIgnoreCase;
+                description.GroupNames.Add("Paris");
+                Verify.AreEqual("Converter,StringComparison,GroupNames", string.Join(",", raised));
+
+                raised.Clear();
+                description.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                description.CustomSort = (left, right) => 0;
+                Verify.AreEqual("SortDescriptions,SortDescriptions,CustomSort", string.Join(",", raised),
+                    "A CustomSort replaces the SortDescriptions, and both are raised.");
+
+                raised.Clear();
+                description.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Descending));
+                Verify.IsNull(description.CustomSort);
+                Verify.AreEqual("CustomSort,SortDescriptions", string.Join(",", raised), "Adding a SortDescription drops the CustomSort, and both are raised.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app's own view can follow a GroupDescription it holds through INotifyPropertyChanged, as a WPF view does, and recompute when it changes.")]
+        public void VerifyFactoryViewFollowsGroupDescriptionChanges()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = new AppGroupFollowingView(new object[] { "bb", "a", "ccc" }) { CanGroupValue = true };
+                var cvs = new CollectionViewSource { Source = new AppShapingViewFactory(view) };
+                var byLength = new PropertyGroupDescription("Length");
+                cvs.GroupDescriptions.Add(byLength);
+                Verify.AreEqual(1, view.GroupDescriptions.Count, "Precondition: the view holds the CollectionViewSource's group description.");
+                var resets = 0;
+                view.VectorChanged += (sender, args) => resets++;
+
+                byLength.PropertyName = "Chars";
+                Verify.AreEqual("PropertyName=Chars", string.Join(" ", view.Changes), "The view heard the change and reads the new value.");
+                Verify.AreEqual(1, resets, "And recomputed.");
+
+                cvs.GroupDescriptions.Clear();
+                byLength.PropertyName = "Length";
+                Verify.AreEqual(1, view.Changes.Count, "A description the view no longer holds is not followed.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a refresh keeps currency before the first or after the last item, as WPF does, instead of moving it to the first item.")]
         public void VerifyRefreshKeepsCurrencyBeforeFirstAndAfterLast()
         {
@@ -2469,7 +2526,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies later rule changes on the CollectionViewSource reach a factory's view per kind of rule, and wait for the CollectionViewSource's DeferRefresh.")]
+        [TestProperty("Description", "Verifies later rule changes on the CollectionViewSource reach a factory's view, and wait for the CollectionViewSource's DeferRefresh.")]
         public void VerifyFactoryViewForwardsLaterRuleChanges()
         {
             RunOnUIThread.Execute(() =>
@@ -2518,7 +2575,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies rules changed on a factory's view do not flow back to the CollectionViewSource, and a later change of another kind on the CollectionViewSource keeps them.")]
+        [TestProperty("Description", "Verifies rules changed on a factory's view do not flow back to the CollectionViewSource, and, as in WPF, a later change of any kind on the CollectionViewSource copies every rule over them; an unset Culture leaves the view's own.")]
         public void VerifyFactoryViewEditsDoNotFlowBack()
         {
             RunOnUIThread.Execute(() =>
@@ -2538,9 +2595,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(string.Empty, cvs.Culture, "Nor its Culture.");
 
                 cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
-                Verify.AreEqual(0, view.SortDescriptions.Count, "A filter change keeps the view's own sort.");
-                Verify.AreEqual(1, view.GroupDescriptions.Count, "And its own group.");
-                Verify.AreEqual("de-DE", view.Culture, "And its own Culture.");
+                Verify.AreEqual(1, view.SortDescriptions.Count, "A filter change copies the CollectionViewSource's sort over the view's edit.");
+                Verify.AreEqual(0, view.GroupDescriptions.Count, "And its groups.");
+                Verify.AreEqual("de-DE", view.Culture, "An unset Culture leaves the view's own.");
+                Verify.AreEqual("ccc bb", string.Join(" ", view), "The view sorts and filters by the CollectionViewSource's rules.");
             });
         }
 
@@ -2590,8 +2648,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a factory's view the CollectionViewSource replaced loses the Filter set on it, keeps its sort and a Filter of its own, and the new view gets the rules.")]
-        public void VerifyReplacedFactoryViewDropsForwardedFilter()
+        [TestProperty("Description", "Verifies a factory's view the CollectionViewSource replaced keeps its rules, including the Filter set on it, which keeps raising the CollectionViewSource's current Filter handlers as WPF's FilterWrapper does; copies into the new view leave it alone.")]
+        public void VerifyReplacedFactoryViewKeepsForwardedFilter()
         {
             RunOnUIThread.Execute(() =>
             {
@@ -2602,14 +2660,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending));
                 cvs.Filter += (sender, args) => args.Accepted = ((string)args.Item).Length > 1;
                 cvs.Source = first;
-                Verify.IsNotNull(first.ShapingView.Filter, "Precondition: the first view filters through the event.");
+                var forwardedFilter = first.ShapingView.Filter;
+                Verify.IsNotNull(forwardedFilter, "Precondition: the first view filters through the event.");
 
                 cvs.Source = second;
-                Verify.IsNull(first.ShapingView.Filter, "The replaced view loses the Filter set on it.");
-                Verify.AreEqual(3, first.ShapingView.Count, "It no longer filters.");
-                Verify.AreEqual(1, first.ShapingView.SortDescriptions.Count, "It keeps its sort, as in WPF.");
+                Verify.IsNotNull(first.ShapingView.Filter, "The replaced view keeps the Filter set on it, as in WPF.");
+                Verify.AreEqual("ccc bb", string.Join(" ", first.ShapingView), "It still filters and sorts.");
+                Verify.AreEqual(1, first.ShapingView.SortDescriptions.Count, "It keeps its sort.");
                 Verify.IsNotNull(second.ShapingView.Filter, "The new view filters through the event.");
                 Verify.AreEqual("ccc bb", string.Join(" ", second.ShapingView), "And sorts.");
+
+                var firstDeferrals = first.ShapingView.DeferredRefreshCount;
+                cvs.Filter += (sender, args) => args.Accepted = args.Accepted && (string)args.Item != "ccc";
+                Verify.AreEqual("bb", string.Join(" ", second.ShapingView), "A handler added later filters the new view.");
+                Verify.AreEqual(firstDeferrals, first.ShapingView.DeferredRefreshCount, "The copy leaves the replaced view alone.");
+                Verify.IsNotNull(first.ShapingView.Filter, "Which keeps its Filter.");
+                first.ShapingView.Refresh();
+                Verify.AreEqual("bb", string.Join(" ", first.ShapingView), "Refreshed, it filters through the current handlers.");
 
                 CollectionViewFilter ownFilter = item => true;
                 second.ShapingView.Filter = ownFilter;
@@ -3476,5 +3543,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public global::Windows.Foundation.Collections.IObservableVector<string> LiveSortingProperties { get; } = new AppObservableVector<string>();
         public global::Windows.Foundation.Collections.IObservableVector<string> LiveFilteringProperties { get; } = new AppObservableVector<string>();
         public global::Windows.Foundation.Collections.IObservableVector<string> LiveGroupingProperties { get; } = new AppObservableVector<string>();
+    }
+
+    // An AppShapingView that follows the GroupDescriptions it holds through INotifyPropertyChanged, as a WPF view does,
+    // and recomputes when one changes. Each change is recorded as "Property=PropertyName".
+    internal sealed partial class AppGroupFollowingView : AppShapingView
+    {
+        private readonly List<GroupDescription> m_followed = new List<GroupDescription>();
+
+        public AppGroupFollowingView(IEnumerable<object> items)
+            : base(items)
+        {
+            GroupDescriptions.VectorChanged += (sender, args) => Follow();
+        }
+
+        public List<string> Changes { get; } = new List<string>();
+
+        private void Follow()
+        {
+            foreach (var description in m_followed)
+            {
+                description.PropertyChanged -= OnGroupDescriptionChanged;
+            }
+            m_followed.Clear();
+            m_followed.AddRange(GroupDescriptions);
+            foreach (var description in m_followed)
+            {
+                description.PropertyChanged += OnGroupDescriptionChanged;
+            }
+        }
+
+        private void OnGroupDescriptionChanged(object sender, PropertyChangedEventArgs args)
+        {
+            Changes.Add(args.PropertyName + "=" + (sender as PropertyGroupDescription)?.PropertyName);
+            Refresh();
+        }
     }
 }

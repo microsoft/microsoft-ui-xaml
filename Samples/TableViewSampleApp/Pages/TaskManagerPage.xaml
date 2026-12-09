@@ -178,7 +178,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="TaskManager"
-                    Description="Grouping bands the processes by category, as Task Manager does, or by status. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and keeps its sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
+                    Description="Grouping bands the processes by category, as Task Manager does, or by status. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and, as any change to its rules does in WPF, replaces a header sort with its own sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
                     <ComboBoxItem Content="Category" Tag="Category"/>
                     <ComboBoxItem Content="Status" Tag="StatusText"/>
                 </controls:ShapingOptions>

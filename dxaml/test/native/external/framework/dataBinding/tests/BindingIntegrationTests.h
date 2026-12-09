@@ -310,7 +310,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceCopiesRulesToView)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource copies its rules into its view, as WPF does: view edits stay on the view, a new Source gets the CollectionViewSource's rules, a CollectionViewSource change replaces only the changed kind of rule, and a shared group description regroups every view holding it")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource copies its rules into its view, as WPF does: view edits stay on the view, a new Source gets the CollectionViewSource's rules, any CollectionViewSource change copies every rule (so adding a Filter handler restores its sort over a view edit), and a shared group description regroups every view holding it")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceCustomSortHandover)

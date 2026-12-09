@@ -1978,14 +1978,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies grouping and ungrouping through the CollectionViewSource keeps a header sort on its view: the rows stay sorted within the groups, the arrow stays, and no Sorting or Sorted is raised.")]
-        public void VerifyCollectionViewSourceGroupChangeKeepsHeaderSort()
+        [TestProperty("Description", "Verifies grouping through the CollectionViewSource replaces a header sort on its view, as WPF's ApplyPropertiesToView replaces a DataGrid's: the view takes the CollectionViewSource's empty sort, the arrow goes off with one Sorted and no Sorting, and ungrouping does not bring the sort back.")]
+        public void VerifyCollectionViewSourceGroupChangeReplacesHeaderSort()
         {
             TableView tableView = null;
             CollectionViewSource cvs = null;
             ICollectionView view = null;
             int sorting = 0;
             int sorted = 0;
+            TableViewColumn sortedColumn = null;
+            SortDirection sortedDirection = SortDirection.Ascending;
 
             RunOnUIThread.Execute(() =>
             {
@@ -2000,7 +2002,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending));
                 tableView.Sorting += (sender, args) => sorting++;
-                tableView.Sorted += (sender, args) => sorted++;
+                tableView.Sorted += (sender, args) =>
+                {
+                    sorted++;
+                    sortedColumn = args.Column;
+                    sortedDirection = args.Direction;
+                };
             });
             SettleLayout(tableView);
 
@@ -2010,21 +2017,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreSame(view, tableView.ItemsSource, "Grouping keeps the View.");
-                Verify.AreEqual(1, ((ICollectionViewShaping)view).SortDescriptions.Count, "A group rule does not touch the view's sort.");
-                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
+                Verify.AreEqual(0, ((ICollectionViewShaping)view).SortDescriptions.Count, "The group change copied the CollectionViewSource's empty sort over the header sort.");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection, "The arrow follows the view.");
+                Verify.AreEqual(0, sorting);
+                Verify.AreEqual(1, sorted, "Sorted reports the cleared sort.");
+                Verify.IsNull(sortedColumn);
+                Verify.AreEqual(SortDirection.None, sortedDirection);
                 VerifyProjection(tableView,
-                    new List<string> { "#Studio(2)", "Asha", "Ines", "#Platform(3)", "Diego", "Owen", "Rafa", "#Research(1)", "Mei" },
-                    "grouped, sorted by Name within the groups");
+                    new List<string> { "#Studio(2)", "Asha", "Ines", "#Platform(3)", "Diego", "Rafa", "Owen", "#Research(1)", "Mei" },
+                    "grouped, in source order within the groups");
                 cvs.GroupDescriptions.Clear();
             });
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection);
-                VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Ines", "Mei", "Owen", "Rafa" }, "flat again, still sorted");
+                Verify.AreEqual(SortDirection.None, tableView.Columns[0].SortDirection);
+                VerifyProjection(tableView, new List<string> { "Asha", "Diego", "Mei", "Rafa", "Ines", "Owen" }, "flat again, in source order");
                 Verify.AreEqual(0, sorting);
-                Verify.AreEqual(0, sorted);
+                Verify.AreEqual(1, sorted);
+            });
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Descending), "The column sorts again.");
+                Verify.AreEqual(SortDirection.Descending, tableView.Columns[0].SortDirection);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyProjection(tableView, new List<string> { "Rafa", "Owen", "Mei", "Ines", "Diego", "Asha" }, "sorted by Name, descending");
             });
         }
 

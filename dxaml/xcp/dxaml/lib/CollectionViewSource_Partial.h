@@ -97,9 +97,9 @@ namespace DirectUI
         _Check_return_ HRESULT ApplyPropertiesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind);
         _Check_return_ HRESULT DetachShapingView();
         _Check_return_ HRESULT OnRulesChanged(UINT rules);
-        _Check_return_ HRESULT ForwardRulesToView(UINT rules);
+        _Check_return_ HRESULT ForwardRulesToView();
         _Check_return_ HRESULT FlushPendingRules(bool isNewView = false, _Out_opt_ bool* pIsRecomputed = nullptr);
-        _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, UINT rules, _Out_ UINT* pCopiedRules, _Out_ bool* pIsRuleWritten);
+        _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, _Out_ bool* pIsRuleWritten);
         _Check_return_ HRESULT CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange);
         _Check_return_ HRESULT CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView);
         _Check_return_ HRESULT EnsureFilterWrapper();
@@ -117,13 +117,12 @@ namespace DirectUI
 
         CVSViewChangedEventSource *m_pCVSViewChangedEventSource;
 
-        // Kinds of rule copied into View (CopyRulesToView).
+        // Kinds of rule change (OnRulesChanged). Any of them copies every rule into View.
         static constexpr UINT c_sortRules = 0x1; // SortDescriptions and CustomSort
         static constexpr UINT c_groupRules = 0x2;
         static constexpr UINT c_filterRules = 0x4; // the Filter event
         static constexpr UINT c_cultureRules = 0x8;
         static constexpr UINT c_liveRules = 0x10;
-        static constexpr UINT c_allRules = c_sortRules | c_groupRules | c_filterRules | c_cultureRules | c_liveRules;
 
         // Copied into each shaping view, and into View when they change.
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
@@ -135,13 +134,15 @@ namespace DirectUI
         wrl_wrappers::HString m_forwardedCulture;
         bool m_isApplyingCustomSort = false;
         bool m_isRestoringCulture = false;
-        // Changed while deferred or while a copy runs, or not reached by a failed copy.
-        UINT m_pendingRules = 0;
+        // A rule changed while deferred or while a copy ran, or a copy failed.
+        bool m_isCopyPending = false;
+        // The Filter event's handlers changed since they were last copied, so View filters again.
+        bool m_isFilterStale = false;
         bool m_isApplyingToView = false;
 
         ctl::ComPtr<FilterEventSource> m_spFilterEventSource;
         // An app view's Filter while the Filter event has handlers. It refers to this weakly and reads the handlers on
-        // each call.
+        // each call, so a replaced view that keeps it filters with the current handlers while this lives.
         ctl::ComPtr<xaml_data::ICollectionViewFilter> m_spFilterWrapper;
 
         // View, when it can be shaped.

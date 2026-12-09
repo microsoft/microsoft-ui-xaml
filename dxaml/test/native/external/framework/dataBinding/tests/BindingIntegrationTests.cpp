@@ -3957,14 +3957,15 @@ namespace Framework { namespace DataBinding {
             VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(newView)->Data());
             VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(view)->Data());
 
-            LOG_OUTPUT(L"Only the kind of rule that changed is copied: a group change keeps a sort set on the view.");
+            LOG_OUTPUT(L"As in WPF, any change on the CollectionViewSource copies every rule: a group change replaces a sort set on the view.");
             newShaping->SortDescriptions->Clear();
             newShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
             auto byValueGroup = ref new PropertyGroupDescription(L"Int32Property");
             cvs->GroupDescriptions->Append(byValueGroup);
-            VERIFY_ARE_STRINGS_EQUAL(L"Int32Property", newShaping->SortDescriptions->GetAt(0)->PropertyName->Data());
+            VERIFY_ARE_EQUAL(1u, newShaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(newShaping->SortDescriptions->GetAt(0) == cvs->SortDescriptions->GetAt(0));
             VERIFY_ARE_EQUAL(3u, groupCountOf(newView));
-            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(newView)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"dcba", ShapingNamesOf(newView)->Data());
 
             LOG_OUTPUT(L"A group change on the CollectionViewSource replaces the view's group edits.");
             newShaping->GroupDescriptions->Clear();
@@ -4021,6 +4022,42 @@ namespace Framework { namespace DataBinding {
             shared->PropertyName = L"Int32Property";
             VERIFY_IS_NULL(oldView->CollectionGroups);
             VERIFY_ARE_EQUAL(3u, groupCountOf(currentView));
+
+            LOG_OUTPUT(L"Adding a Filter handler copies the sort as well: a view changed from the name sort to a value sort sorts by name again, recomputing once.");
+            auto byNameSource = ref new CollectionViewSource();
+            byNameSource->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            byNameSource->Source = MakeShapingSource(); // b1 d2 a1 c0
+            auto byNameView = byNameSource->View;
+            auto byNameShaping = safe_cast<ICollectionViewShaping^>(byNameView);
+            byNameShaping->SortDescriptions->Clear();
+            byNameShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            VERIFY_ARE_STRINGS_EQUAL(L"cbad", ShapingNamesOf(byNameView)->Data());
+            auto counts = std::make_shared<VectorChangeCounts>();
+            auto countsToken = CountVectorChanges(byNameView, counts);
+            byNameSource->Filter += ref new FilterEventHandler([](Object^, FilterEventArgs^ e)
+            {
+                e->Accepted = safe_cast<InpcDataSource^>(e->Item)->Int32Property != 0;
+            });
+            byNameView->VectorChanged -= countsToken;
+            VERIFY_ARE_EQUAL(1u, byNameShaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(byNameShaping->SortDescriptions->GetAt(0) == byNameSource->SortDescriptions->GetAt(0));
+            VERIFY_ARE_STRINGS_EQUAL(L"abd", ShapingNamesOf(byNameView)->Data());
+            VERIFY_ARE_EQUAL(1, counts->resets);
+            VERIFY_ARE_EQUAL(1, counts->Total());
+
+            LOG_OUTPUT(L"Removing a Filter handler that is not there copies the rules too, so the name sort comes back; the filter is kept.");
+            byNameShaping->SortDescriptions->Clear();
+            byNameShaping->SortDescriptions->Append(ref new SortDescription(L"Int32Property", CollectionViewSortDirection::Ascending));
+            VERIFY_ARE_STRINGS_EQUAL(L"bad", ShapingNamesOf(byNameView)->Data());
+            auto noOpCounts = std::make_shared<VectorChangeCounts>();
+            auto noOpCountsToken = CountVectorChanges(byNameView, noOpCounts);
+            byNameSource->Filter -= ::Windows::Foundation::EventRegistrationToken{};
+            byNameView->VectorChanged -= noOpCountsToken;
+            VERIFY_ARE_EQUAL(1u, byNameShaping->SortDescriptions->Size);
+            VERIFY_IS_TRUE(byNameShaping->SortDescriptions->GetAt(0) == byNameSource->SortDescriptions->GetAt(0));
+            VERIFY_ARE_STRINGS_EQUAL(L"abd", ShapingNamesOf(byNameView)->Data());
+            VERIFY_ARE_EQUAL(1, noOpCounts->resets);
+            VERIFY_ARE_EQUAL(1, noOpCounts->Total());
         });
     }
 

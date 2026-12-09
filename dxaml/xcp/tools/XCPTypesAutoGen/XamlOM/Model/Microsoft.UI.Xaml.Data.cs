@@ -908,6 +908,7 @@ namespace Microsoft.UI.Xaml.Data
     [FrameworkTypePattern]
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [VelocityFeature("Feature_ExperimentalApi")]
+    [Implements(typeof(Microsoft.UI.Xaml.Data.INotifyPropertyChanged))]
     [Guids(ClassGuid = "5a0f4f7e-2a41-4f3e-9b8d-6c1e7d2f9a43")]
     public abstract class GroupDescription
         : Microsoft.UI.Xaml.DependencyObject
@@ -973,7 +974,7 @@ namespace Microsoft.UI.Xaml.Data
             return default(Windows.Foundation.Boolean);
         }
 
-        // WPF's GroupDescription.OnPropertyChanged: a derived class whose grouping changed regroups the views that use it.
+        // WPF's GroupDescription.OnPropertyChanged: raises PropertyChanged; a view that groups by this regroups.
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         protected void OnPropertyChanged([Optional] Microsoft.UI.Xaml.Data.PropertyChangedEventArgs e)
         {

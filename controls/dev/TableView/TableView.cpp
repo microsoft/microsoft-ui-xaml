@@ -2233,8 +2233,9 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
             {
                 if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())
                 {
-                    // A CollectionViewSource's sort rule or the app's own sort replaces the header sort, and the arrow
-                    // follows it. A forwarded rule clears and then appends: each step is not the table's.
+                    // A CollectionViewSource rule change of any kind, which copies its sort into the view, or the app's
+                    // own sort replaces the header sort, and the arrow follows it. A copy clears and then appends: each
+                    // step is not the table's.
                     strongThis->m_collectionViewSortByTable = false;
                     strongThis->m_tableSortIntent.reset();
                     strongThis->QueueReconcileSortStateWithSource();

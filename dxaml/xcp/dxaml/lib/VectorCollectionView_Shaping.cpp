@@ -71,6 +71,11 @@ void VectorCollectionView::SetFilterEvents(_In_opt_ IFilterEventSource* pEvents)
     }
 }
 
+IFilterEventSource* VectorCollectionView::GetFilterEvents() const
+{
+    return m_spFilterEvents.Get();
+}
+
 void VectorCollectionView::SetSourceCollection(_In_opt_ IInspectable* pSource)
 {
     SetPtrValue(m_tpSourceCollection, pSource);

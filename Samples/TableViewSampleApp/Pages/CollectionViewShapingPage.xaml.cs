@@ -86,7 +86,8 @@ public sealed partial class CollectionViewShapingPage : SamplePageBase
             return; // snippet:skip
         } // snippet:skip
 
-        // Grouping keeps the CollectionViewSource's View, so the table keeps its rows and its header sort.
+        // Grouping keeps the CollectionViewSource's View. Like any rule change, it copies all the CollectionViewSource's
+        // rules into the view, so it replaces a header sort and the arrow goes off, as in WPF.
         if (GroupToggle.IsOn)
         {
             Shaped.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.Category)));

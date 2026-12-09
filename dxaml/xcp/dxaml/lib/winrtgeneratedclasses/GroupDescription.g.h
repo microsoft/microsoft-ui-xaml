@@ -65,6 +65,7 @@ namespace DirectUI
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Data::IGroupDescription, GroupDescriptionGenerated >
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionProtected, GroupDescriptionGenerated >
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionOverrides, GroupDescriptionGenerated >
+        , public ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged
 #endif
     {
         friend class DirectUI::GroupDescription;
@@ -76,6 +77,7 @@ namespace DirectUI
             INTERFACE_ENTRY(GroupDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::IGroupDescription)
             INTERFACE_ENTRY(GroupDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionProtected)
             INTERFACE_ENTRY(GroupDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionOverrides)
+            INTERFACE_ENTRY(GroupDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged)
 #else
             INTERFACE_ENTRY(DUMMYINTERFACE, IUnknown)
 #endif
@@ -86,6 +88,7 @@ namespace DirectUI
         ~GroupDescriptionGenerated() override;
 
         // Event source typedefs.
+        typedef CEventSource<ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventArgs> PropertyChangedEventSourceType;
 
         KnownTypeIndex GetTypeIndex() const override
         {
@@ -104,6 +107,9 @@ namespace DirectUI
         _Check_return_ HRESULT STDMETHODCALLTYPE get_SortDescriptions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>** ppValue);
 
         // Events.
+        _Check_return_ HRESULT GetPropertyChangedEventSourceNoRef(_Outptr_ PropertyChangedEventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_PropertyChanged(_In_ ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_PropertyChanged(EventRegistrationToken token);
 
         // Methods.
         _Check_return_ HRESULT STDMETHODCALLTYPE GroupNameFromItem(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult);

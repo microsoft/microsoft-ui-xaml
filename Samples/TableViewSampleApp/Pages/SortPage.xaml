@@ -257,7 +257,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="Sort"
-                    Description="Group the standings, then sort: the rows reorder within each group, and the groups follow their first rows, so the sort can reorder the groups too. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and keeps its sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
+                    Description="Group the standings, then sort: the rows reorder within each group, and the groups follow their first rows, so the sort can reorder the groups too. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and, as any change to its rules does in WPF, replaces a header sort with its own sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
                     <ComboBoxItem Content="Group" Tag="Group"/>
                     <ComboBoxItem Content="Standing" Tag="Standing"/>
                     <ComboBoxItem Content="Country" Tag="Country"/>

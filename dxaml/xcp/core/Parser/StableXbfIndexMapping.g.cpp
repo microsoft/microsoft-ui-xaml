@@ -6837,6 +6837,7 @@ namespace Parser
         KnownEventIndex::FrameworkApplication_ResourceManagerRequested,
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
+        KnownEventIndex::GroupDescription_PropertyChanged,
     };
 
     // Map known event indexes to stable event indexes
@@ -7120,6 +7121,7 @@ namespace Parser
         StableEventIndex::CollectionView_CurrentChanging,
         StableEventIndex::CollectionView_PropertyChanged,
         StableEventIndex::CollectionViewSource_Filter,
+        StableEventIndex::GroupDescription_PropertyChanged,
         StableEventIndex::UnknownType_UnknownEvent,
         StableEventIndex::UnknownType_UnknownEvent,
         StableEventIndex::PrintDocument_Paginate,

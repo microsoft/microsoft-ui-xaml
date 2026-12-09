@@ -44,9 +44,15 @@ namespace DirectUI
         // A view grouping by this description regroups when it changes.
         _Check_return_ HRESULT AddOwner(_In_ VectorCollectionView* pView);
         _Check_return_ HRESULT OnSortDescriptionsChanged();
-        _Check_return_ HRESULT NotifyOwners();
+        _Check_return_ HRESULT OnGroupNamesChanged();
+
+        // WPF: OnPropertyChanged(nameof(...)). Regroups the owners, then raises PropertyChanged for each name.
+        _Check_return_ HRESULT OnPropertiesChanged(std::initializer_list<const WCHAR*> names);
 
     private:
+        _Check_return_ HRESULT NotifyOwners();
+        _Check_return_ HRESULT RaisePropertyChangedEvent(_In_opt_ xaml_data::IPropertyChangedEventArgs* pArgs);
+
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<IInspectable*>> m_tpGroupNames;
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;

@@ -130,6 +130,7 @@ namespace DirectUI
         // The view holds the host's handlers and the host only weakly, so the two form no cycle. A replaced view keeps
         // them.
         void SetFilterEvents(_In_opt_ IFilterEventSource* pEvents);
+        IFilterEventSource* GetFilterEvents() const;
 
         _Check_return_ HRESULT OnSortDescriptionsChanged();
         _Check_return_ HRESULT OnShapingRulesChanged();

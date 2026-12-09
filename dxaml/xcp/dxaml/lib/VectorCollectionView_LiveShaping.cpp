@@ -94,6 +94,19 @@ namespace
         IFC_RETURN(static_cast<LiveShapingPropertyCollection*>(pTo)->SetPaths(paths));
         return S_OK;
     }
+
+    // Whether CopyLivePaths would leave pTo as it is.
+    bool AreLivePathsCopied(_In_opt_ wfc::IObservableVector<HSTRING>* pFrom, bool isCopied, _In_opt_ wfc::IObservableVector<HSTRING>* pTo)
+    {
+        LiveShapingPropertyCollection::Strings empty;
+        const auto& from = (isCopied && pFrom) ? static_cast<LiveShapingPropertyCollection*>(pFrom)->Paths() : empty;
+        const auto& to = pTo ? static_cast<LiveShapingPropertyCollection*>(pTo)->Paths() : empty;
+        return std::equal(from.begin(), from.end(), to.begin(), to.end(), [](const wrl_wrappers::HString& left, const wrl_wrappers::HString& right)
+        {
+            INT32 comparison = 0;
+            return SUCCEEDED(WindowsCompareStringOrdinal(left.Get(), right.Get(), &comparison)) && comparison == 0;
+        });
+    }
 }
 
 // Follows one live property of one source item through a PropertyPathListener, so INotifyPropertyChanged,
@@ -542,6 +555,15 @@ _Check_return_ HRESULT VectorCollectionView::ApplyLiveShaping(
     HRESULT hr = S_OK;
     const UINT before = (m_isLiveSorting ? LiveShapingFlag_Sorting : 0) | (m_isLiveFiltering ? LiveShapingFlag_Filtering : 0) | (m_isLiveGrouping ? LiveShapingFlag_Grouping : 0);
     const UINT after = (isLiveSorting ? LiveShapingFlag_Sorting : 0) | (isLiveFiltering ? LiveShapingFlag_Filtering : 0) | (isLiveGrouping ? LiveShapingFlag_Grouping : 0);
+
+    // Unchanged: nothing to observe again or catch up on.
+    if (before == after && m_spLiveSortingProperties &&
+        AreLivePathsCopied(pSortingProperties, isLiveSorting, m_spLiveSortingProperties.Get()) &&
+        AreLivePathsCopied(pFilteringProperties, isLiveFiltering, m_spLiveFilteringProperties.Get()) &&
+        AreLivePathsCopied(pGroupingProperties, isLiveGrouping, m_spLiveGroupingProperties.Get()))
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(EnsureLiveShapingProperties());
 
