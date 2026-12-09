@@ -43,7 +43,9 @@ else in this repository turns that switch on. It:
 4. Merges every slice's `.coverage` file for every module in one pass
    (`WinUI-MergeCodeCoverage-Job.yml` + `Merge-CodeCoverage.ps1`), corrects the merged data
    (`Repair-CodeCoverage.ps1`, see [Why the numbers are corrected](#why-the-numbers-are-corrected)),
-   and publishes Combined / MUX / MUXC results - see [Viewing the results](#viewing-the-results).
+   keeps only source files tracked in git (see [Which source files count](#which-source-files-count)),
+   publishes Combined / MUX / MUXC line coverage and a function coverage report - see
+   [Viewing the results](#viewing-the-results).
 
 ## Session ids: independent, auto-generated, auto-discovered
 
@@ -71,10 +73,9 @@ Every run reports three views: **Combined** (all instrumented DLLs together), **
 
 - **Code Coverage tab** - the **Files** view has one top-level folder per DLL:
   `MUX - Microsoft.ui.xaml.dll` and `MUXC - Microsoft.UI.Xaml.Controls.dll`. Each folder shows
-  that DLL's own coverage (expand it for its `dxaml\`, `controls\`, `BuildOutput\`, ... tree), and
-  the **Overview** at the top is all DLLs together. Files outside the build's sources root (OS/SDK
-  sources, intermediate directories) sit under `<DLL folder>\_outside-sources\` instead of being
-  dropped by the tab.
+  that DLL's own coverage (expand it for its `dxaml\`, `controls\`, ... tree), and the
+  **Overview** at the top is all DLLs together. Only source files tracked in git are shown - see
+  [Which source files count](#which-source-files-count).
 - **`coverage-report.html`** in the `MergeCodeCoverage_<attempt>` artifact - a single
   self-contained page with a **Module drop-down** (Combined / MUX / MUXC), a comparison table,
   and a collapsible, searchable folder tree for the selected view. Append `#view=<ModuleStem>`
@@ -86,12 +87,20 @@ Every run reports three views: **Combined** (all instrumented DLLs together), **
   (the date replaces `build <BuildId>` when `Merge-CodeCoverage.ps1` runs outside a pipeline).
   Each is a single offline page with KPI cards and a collapsible, searchable folder tree, so it
   can be shared or opened without downloading and re-merging the slice artifacts.
-- The merge job's log (`Merge and correct code coverage`) prints all three numbers.
+- **`Function coverage - Microsoft.ui.xaml.dll + Microsoft.UI.Xaml.Controls.dll (build <BuildId>).html`** -
+  function-level coverage per DLL (see [Function coverage](#function-coverage)): a summary table
+  and a folder / file / function tree with filters for uncovered functions and partially covered
+  templates. Expand a template function to see its instantiations.
+- The merge job's log (`Merge and correct code coverage`) prints all the numbers, and what the
+  file filter excluded.
 
 The same artifact (`out\CodeCoverage\`) also contains, per view, `corrected-per-file.csv` and
 `corrected-summary.json` (under `Combined\` and `<ModuleStem>\`), a per-DLL
 `corrected.cobertura.xml` with real source paths (for `reportgenerator` or other Cobertura
-tools), `coverage-summary.csv`, and `merged.coverage` (binary, opens in Visual Studio).
+tools), `coverage-summary.csv`, `excluded-files.csv` (every source file left out, with the
+reason), `function-coverage.csv`, `function-instantiations.csv`,
+`function-coverage-summary.json`, and `merged.coverage` (binary, unfiltered, opens in Visual
+Studio).
 
 A source file compiled into more than one DLL (typically a shared header) is counted **once** in
 Combined but once **per DLL** in the per-DLL views, so the per-DLL totals need not add up to the
@@ -132,6 +141,42 @@ instantiations create many classes per file) and keeps the highest hit count. It
 DLL (Cobertura package) and globally for Combined. Only corrected numbers are logged and
 published.
 
+## Which source files count
+
+Every report and the Code Coverage tab count **only source files tracked in git** at
+the built commit (`git ls-files` in the merge job). Left out, and listed in `excluded-files.csv`
+with the reason:
+
+- build output - `BuildOutput\`, `obj\` (C++/WinRT `.g.h`/`.g.cpp` stubs and projection headers,
+  MIDL public headers, the ETW manifest header, WPP `.tmh` files). In MUXC this was ~54K lines,
+  ~40% of its coverable lines;
+- restored NuGet packages (Windows SDK, WIL, TestInProduction, ...);
+- files outside the build's sources root (OS sources, intermediate directories) and anything else
+  not tracked in git.
+
+Generated files that are checked in (for example `controls\dev\Generated\*.properties.cpp`)
+count. If `git ls-files` fails, the merge logs a warning and excludes only build output, NuGet
+packages and files outside the sources root.
+
+## Function coverage
+
+`Build-FunctionCoverage.ps1` reads the raw merged Cobertura, which keeps one `<method>` per
+compiled function, and applies the same file filter. Then:
+
+- **Lambdas are dropped** (name contains `<lambda`), as the ES `IsProduct` filter does.
+- **Duplicate entries are merged.** The merge engine repeats a method once per contributing
+  slice; copies of the same function whose lines overlap are combined (max hits per line).
+  Copies with disjoint lines are overloads (signatures are empty) and stay separate.
+- **Template instantiations are merged into one function per definition** (same file, same name
+  without template arguments, overlapping lines). A line counts as covered if any instantiation
+  hit it. Most instantiations come from a few shared headers (`ComObject.h`, `ComPtr.h`,
+  `ValueBoxer\Value.h`, `errorcontext.h`, ...), so counting each one separately would measure how
+  widely those templates are used rather than how well the code is tested. The report keeps
+  "x / y instantiations hit" and the instantiation list as a drill-down.
+- A function is covered when at least one of its lines was hit.
+
+The union of the functions' lines (lambdas included) equals the file-level line coverage.
+
 ## Wiring into the existing shared templates
 
 Unlike a dedicated coverage-only copy of the RunTests stage, this pass reuses the **same**
@@ -154,10 +199,13 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 | `Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1` | `-CollectCodeCoverage` auto-discovers every module's session from the payload and stands up one independent collector per module around the slice's `te.exe` runs |
 | `Helix\common\pipeline\coverage\Set-CoveragePipeAcl.ps1` | Opens each collector's pipe (NULL DACL) so low-integrity `te.processhost` can connect; retries for ~15s if the pipe can't be opened yet |
 | `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModuleStems` |
-| `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, and publishes to the Code Coverage tab (one folder per DLL by default) |
-| `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, and per-DLL Cobertura files |
+| `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, and publishes to the Code Coverage tab (one folder per DLL by default) |
+| `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files and `excluded-files.csv` |
 | `Helix\common\pipeline\coverage\New-CoverageHtmlReport.ps1` | Renders `coverage-report.html` (Combined / per-DLL drop-down, folder tree) from `Repair-CodeCoverage.ps1`'s output |
 | `Helix\common\pipeline\coverage\Build-CoverageTreeReport.ps1` | Renders one standalone folder-tree page per view (`<DLL> (build <BuildId>).html`) from that view's `corrected-per-file.csv` |
+| `Helix\common\pipeline\coverage\Build-FunctionCoverage.ps1` | Function coverage from the raw merge: the HTML report, `function-coverage.csv`, and `function-instantiations.csv` |
+| `Helix\common\pipeline\coverage\CoverageTools.cs` + `CoverageTools.ps1` | Shared helpers: the file filter, C++ name handling and the function coverage core (C#, compiled with `Add-Type`), and `Get-CoverageTrackedFile` (`git ls-files`) |
+| `Helix\common\pipeline\coverage\CoverageReports.Tests.ps1` | Pester tests for the file filter and function coverage |
 
 ## Known limitations / follow-ups
 

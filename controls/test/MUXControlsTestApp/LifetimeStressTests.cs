@@ -1657,46 +1657,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunNativeStress("StressOffThreadPeerFinalReleaseNative", (iteration) =>
             {
                 var objects = new Dictionary<string, WeakReference>();
-                int peers = AggressiveNativeReproEnabled ? 64 : 6;
+                // Batch the 64 aggressive NavigationView peers into 8 waves of 8 so total churn stays
+                // unchanged while each off-thread release wave drains within IdleSynchronizer's
+                // 10-second dispatcher idle timeout on debug builds.
+                int batches = AggressiveNativeReproEnabled ? 8 : 1;
+                int peersPerBatch = AggressiveNativeReproEnabled ? 8 : 6;
 
-                SafeUI(() =>
+                for (int b = 0; b < batches; b++)
                 {
-                    var host = new Grid();
-                    Content = host;
-                    host.UpdateLayout();
-
-                    for (int p = 0; p < peers; p++)
+                    SafeUI(() =>
                     {
-                        // Leave cross-boundary fields populated at release time.
-                        var child = new NavigationView() { PaneTitle = "peer", IsPaneOpen = true };
-                        child.MenuItems.Add(new NavigationViewItem() { Content = "a" });
-                        child.MenuItems.Add(new NavigationViewItem() { Content = "b" });
-                        if (p == 0)
+                        var host = new Grid();
+                        try
                         {
-                            objects["FirstPeer"] = new WeakReference(child);
+                            Content = host;
+                            host.UpdateLayout();
+
+                            for (int p = 0; p < peersPerBatch; p++)
+                            {
+                                // Leave cross-boundary fields populated at release time.
+                                var child = new NavigationView() { PaneTitle = "peer", IsPaneOpen = true };
+                                child.MenuItems.Add(new NavigationViewItem() { Content = "a" });
+                                child.MenuItems.Add(new NavigationViewItem() { Content = "b" });
+                                if (b == 0 && p == 0)
+                                {
+                                    objects["FirstPeer"] = new WeakReference(child);
+                                }
+
+                                // Mutate the pane during Unloaded to touch fields mid-unlink.
+                                bool reentered = false;
+                                child.Unloaded += (s, e) =>
+                                {
+                                    if (reentered) { return; }
+                                    reentered = true;
+                                    child.IsPaneOpen = !child.IsPaneOpen;
+                                };
+
+                                host.Children.Add(child);
+                                host.UpdateLayout();
+
+                                // Unparent without quiescing menu/pane fields first.
+                                host.Children.Clear();
+                                host.UpdateLayout();
+                            }
                         }
-
-                        // Mutate the pane during Unloaded to touch fields mid-unlink.
-                        bool reentered = false;
-                        child.Unloaded += (s, e) =>
+                        finally
                         {
-                            if (reentered) { return; }
-                            reentered = true;
-                            child.IsPaneOpen = !child.IsPaneOpen;
-                        };
+                            Content = null;
+                        }
+                    });
 
-                        host.Children.Add(child);
-                        host.UpdateLayout();
+                    FinalizeOffThread();
+                }
 
-                        // Unparent without quiescing menu/pane fields first.
-                        host.Children.Clear();
-                        host.UpdateLayout();
-                    }
-
-                    Content = null;
-                });
-
-                FinalizeOffThread();
                 SafeUI(() => VerifyCollected(objects, failOnLeak: false));
                 IdleSynchronizer.Wait();
             });
@@ -1948,42 +1961,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunNativeStress("StressDeepVisualTreePeerChurnNative", (iteration) =>
             {
                 var objects = new Dictionary<string, WeakReference>();
-                int depth = AggressiveNativeReproEnabled ? 400 : 30;
+                // Stay within CLayoutManager::MaxLayoutDepth (250, minus host ancestors) and debug x64 stack
+                // limits so UpdateLayout actually measures, arranges, and tears down the full chain.
+                int depth = AggressiveNativeReproEnabled ? 150 : 30;
 
                 SafeUI(() =>
                 {
                     var root = new Border();
-                    Content = root;
-                    objects["Root"] = new WeakReference(root);
-
-                    Border cursor = root;
-                    Border midpoint = root;
-                    for (int d = 0; d < depth; d++)
+                    try
                     {
-                        var next = new Border();
-                        cursor.Child = next;
-                        cursor = next;
-                        if (d == depth / 2) { midpoint = next; }
+                        Content = root;
+                        objects["Root"] = new WeakReference(root);
+
+                        Border cursor = root;
+                        Border midpoint = root;
+                        for (int d = 0; d < depth; d++)
+                        {
+                            var next = new Border();
+                            cursor.Child = next;
+                            cursor = next;
+                            if (d == depth / 2) { midpoint = next; }
+                        }
+                        var leaf = new TextBlock() { Text = "leaf" };
+                        cursor.Child = leaf;
+
+                        // Sever the midpoint during Unloaded to re-enter recursive teardown.
+                        bool reentered = false;
+                        midpoint.Unloaded += (s, e) =>
+                        {
+                            if (reentered) { return; }
+                            reentered = true;
+                            midpoint.Child = null;
+                        };
+
+                        root.UpdateLayout();
+
+                        // Drop the populated chain at once, then finalize off-thread.
+                        Content = null;
+
+                        leaf.UpdateLayout();
+                        _ = leaf.ActualWidth;
                     }
-                    var leaf = new TextBlock() { Text = "leaf" };
-                    cursor.Child = leaf;
-
-                    // Sever the midpoint during Unloaded to re-enter recursive teardown.
-                    bool reentered = false;
-                    midpoint.Unloaded += (s, e) =>
+                    finally
                     {
-                        if (reentered) { return; }
-                        reentered = true;
-                        midpoint.Child = null;
-                    };
-
-                    root.UpdateLayout();
-
-                    // Drop the populated chain at once, then finalize off-thread.
-                    Content = null;
-
-                    leaf.UpdateLayout();
-                    _ = leaf.ActualWidth;
+                        Content = null;
+                    }
                 });
 
                 FinalizeOffThread();

@@ -2460,6 +2460,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var navView = SetupDataBoundNavigationView(items);
             bool inRemove = false;
             bool raisedDuringRemove = false;
+            int countAfterNormalTick = -1;
             var selectedItems = new List<object>();
 
             RunOnUIThread.Execute(() =>
@@ -2492,12 +2493,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     inRemove = false;
                 }
+
+                // Same-priority callbacks execute FIFO, so a Normal-priority probe enqueued right
+                // after RemoveAt runs after a Normal-priority clear but before a Low-priority one.
+                navView.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () =>
+                {
+                    countAfterNormalTick = selectedItems.Count;
+                });
             });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.IsFalse(raisedDuringRemove, "SelectionChanged(null) must not re-enter synchronously during CollectionChanged.");
+                Verify.AreEqual(2, countAfterNormalTick, "Removing the selected item must dispatch SelectionChanged(null) and complete the fallback reselection at Normal priority.");
                 Verify.AreEqual(items[0], navView.SelectedItem);
                 Verify.AreEqual(2, selectedItems.Count);
                 if (selectedItems.Count >= 2)

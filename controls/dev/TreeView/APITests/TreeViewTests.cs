@@ -2361,6 +2361,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Node mode R (no children, HasUnrealizedChildren); a TreeView.Expanding handler fills the node it
+        //   expands with Children.ReplaceAll (through the native IVector; C#'s IList has no ReplaceAll), as lazy loading
+        //   does. The test expands R.
+        // Expected: the handler runs once; R stays expanded with children a,b; rows R,a,b.
+        // Failure means: TreeViewNodeVector::ReplaceAll again drops the children of a node without children, or it
+        //   replaces the inner vector of an expanded node, whose Reset makes TreeView collapse and expand the node again
+        //   and call the handler again while the node is still empty.
+        [TestMethod]
+        public void TreeViewNodeChildrenReplaceAllFillsNodeInExpanding()
+        {
+            TreeView treeView = null;
+            TreeViewNode root = null;
+            int expandingCount = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                root = new TreeViewNode() { Content = "R", HasUnrealizedChildren = true };
+                treeView = ShowTreeView(root);
+                treeView.Expanding += (sender, args) =>
+                {
+                    // Stop after a few calls, so that a handler called again and again fails the test instead of
+                    // overflowing the stack.
+                    if (++expandingCount < 5 && args.Node.Children.Count == 0)
+                    {
+                        Verify.AreEqual(0, NativeTreeViewNodeVector.ReplaceAll(args.Node.Children, MakeNode("a"), MakeNode("b")),
+                            "ReplaceAll HRESULT");
+                        args.Node.HasUnrealizedChildren = false;
+                    }
+                };
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => root.IsExpanded = true);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, expandingCount, "Expanding is raised once");
+                Verify.IsTrue(root.IsExpanded);
+                Verify.AreEqual("a,b", String.Join(",", root.Children.Select(n => n.Content as string)));
+                var listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.AreEqual("R,a,b", GetFlattenedContent(listControl));
+            });
+        }
         // Scenario: Detached nodes: mid(leaf) is added under root, then removed from root.
         // Expected: leaf Depth 0 -> 1 when mid is attached and back to 0 when detached; mid Depth -1 and Parent
         //   null; leaf.Parent stays mid.
@@ -3209,6 +3252,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode (item template TreeViewItem with ItemsSource and Content bindings, no IsExpanded
+        //   binding), items 0(0.0,0.1,0.2) and 1; the app expands RootNodes[0] in TreeView.Loaded, after the rows'
+        //   templates were applied.
+        // Expected: after the dispatcher runs, RootNodes[0] is still expanded and the list shows 5 rows.
+        // Failure means: TreeViewItem::OnApplyTemplate again queues a copy of the row's IsExpanded (false, equal to the
+        //   node's at that time) to the node; it runs after Loaded and collapses the node that the app expanded.
+        [TestMethod]
+        public void TreeViewContentModeNodeExpandedInLoadedStaysExpanded()
+        {
+            TreeView treeView = null;
+            bool expandedInLoaded = false;
+            bool rowExistedInLoaded = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var item0 = new TreeViewItemSource() { Content = "0" };
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.0" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.1" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.2" });
+                var data = new ObservableCollection<TreeViewItemSource>() { item0, new TreeViewItemSource() { Content = "1" } };
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = data;
+                treeView.Loaded += (sender, args) =>
+                {
+                    rowExistedInLoaded = treeView.ContainerFromNode(treeView.RootNodes[0]) != null;
+                    treeView.RootNodes[0].IsExpanded = true;
+                    expandedInLoaded = true;
+                };
+                // No UpdateLayout here: as in an app, the rows' templates are applied and TreeView.Loaded is raised
+                // in the same frame, before the dispatcher runs work that was queued during that layout.
+                Content = treeView;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(expandedInLoaded, "Loaded was raised");
+                Verify.IsTrue(rowExistedInLoaded, "Precondition: the first row exists when Loaded is raised");
+                var listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.IsTrue(treeView.RootNodes[0].IsExpanded, "The node expanded in Loaded stays expanded");
+                Verify.IsFalse(treeView.RootNodes[1].IsExpanded);
+                Verify.AreEqual(5, listControl.Items.Count);
+            });
+        }
+
         // Scenario: Node mode A(A0,A1),B; DropTarget pattern from the list peer with no drag in progress.
         // Expected: DropEffect is ""; DropEffects throws E_NOTIMPL (0x80004001), a documented product gap.
         // Failure means: TreeViewListAutomationPeer::DropEffect/DropEffects changed; if DropEffects is now
@@ -3823,6 +3919,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
         }
 
+        // Calls Windows.Foundation.Collections.IVector<TreeViewNode>.ReplaceAll, which C#'s IList<T> projection does not
+        // expose, on a TreeViewNode.Children vector, and returns its HRESULT.
+        private static class NativeTreeViewNodeVector
+        {
+            // IVector<T> vtable slots after IInspectable's 6: GetAt 6, Size 7, GetView 8, IndexOf 9, SetAt 10,
+            // InsertAt 11, RemoveAt 12, Append 13, RemoveAtEnd 14, Clear 15, GetMany 16, ReplaceAll 17.
+            private const int GetManySlot = 16;
+            private const int ReplaceAllSlot = 17;
+
+            // The values must not be in any Children vector yet.
+            public static unsafe int ReplaceAll(IList<TreeViewNode> children, params TreeViewNode[] values)
+            {
+                // The values' ABI pointers, in the element type of IVector<TreeViewNode>, come from a native vector
+                // that holds them for a moment and is emptied again, so that the values have no parent.
+                var holder = new TreeViewNode();
+                foreach (var value in values)
+                {
+                    holder.Children.Add(value);
+                }
+                var items = new IntPtr[values.Length];
+                IntPtr holderVector = QueryVector(holder.Children);
+                IntPtr vector = QueryVector(children);
+                try
+                {
+                    fixed (IntPtr* itemsPointer = items)
+                    {
+                        uint actual = 0;
+                        int hr = ((delegate* unmanaged<IntPtr, uint, uint, IntPtr*, uint*, int>)(*(IntPtr**)holderVector)[GetManySlot])(
+                            holderVector, 0, (uint)items.Length, itemsPointer, &actual);
+                        Verify.AreEqual(0, hr, "GetMany HRESULT");
+                        Verify.AreEqual((uint)items.Length, actual, "GetMany count");
+                        holder.Children.Clear();
+                        return ((delegate* unmanaged<IntPtr, uint, IntPtr*, int>)(*(IntPtr**)vector)[ReplaceAllSlot])(
+                            vector, (uint)items.Length, itemsPointer);
+                    }
+                }
+                finally
+                {
+                    foreach (var item in items.Where(item => item != IntPtr.Zero))
+                    {
+                        global::System.Runtime.InteropServices.Marshal.Release(item);
+                    }
+                    global::System.Runtime.InteropServices.Marshal.Release(holderVector);
+                    global::System.Runtime.InteropServices.Marshal.Release(vector);
+                }
+            }
+
+            private static unsafe IntPtr QueryVector(IList<TreeViewNode> children)
+            {
+#if CSWINRT3_0
+                IntPtr vector = (IntPtr)global::WindowsRuntime.InteropServices.WindowsRuntimeMarshal.ConvertToUnmanaged(
+                    children, global::WindowsRuntime.InteropServices.WindowsRuntimeMarshal.GetIid<IList<TreeViewNode>>());
+                int hr = 0;
+#else
+                var iid = WinRT.GuidGenerator.CreateIID(typeof(IList<TreeViewNode>));
+                int hr = ((WinRT.IWinRTObject)children).NativeObject.TryAs(iid, out IntPtr vector);
+#endif
+                Verify.IsTrue(hr >= 0 && vector != IntPtr.Zero, "Children must be a native IVector<TreeViewNode>");
+                return vector;
+            }
+        }
         private static TreeViewNode MakeNode(string content, bool isExpanded = false, params TreeViewNode[] children)
         {
             var node = new TreeViewNode() { Content = content, IsExpanded = isExpanded };
