@@ -196,12 +196,26 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
             if (sec != _fpsSecond)
             {
                 _fpsLines.Add($"second {_fpsSecond} frames {_fpsSecondFrames}");
+                FpsLogMemory();
                 _fpsSecond = sec;
                 _fpsSecondFrames = 0;
             }
             ++_fpsSecondFrames;
         };
         CompositionTarget.Rendering += _fpsHandler;
+    }
+
+    // Same counters as SampleMemory (app private/working set, per-process GPU memory, dwm.exe), once per second.
+    void FpsLogMemory()
+    {
+        const double MB = 1024 * 1024;
+        lock (_sampleLock)
+        {
+            var s = _sampler.Take();
+            var dwm = _dwmSampler.Take();
+            _fpsLines.Add($"mem private {s.PrivateBytes / MB:F1} ws {s.WorkingSetBytes / MB:F1} gpulocal {s.GpuLocalBytes / MB:F1} " +
+                $"gpunonlocal {s.GpuNonLocalBytes / MB:F1} dwmprivate {dwm.PrivateBytes / MB:F1}");
+        }
     }
 
     void FpsMark(string name)
