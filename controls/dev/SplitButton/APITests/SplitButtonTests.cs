@@ -9,6 +9,7 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Common;
 
@@ -82,6 +83,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var resources = new XamlControlsResources();
+                Verify.IsTrue(resources.ContainsKey("AccentSplitButtonStyle"),
+                    "XamlControlsResources should contain 'AccentSplitButtonStyle'.");
+                Verify.IsTrue(resources["AccentSplitButtonStyle"] is Style,
+                    "Resource 'AccentSplitButtonStyle' should resolve to a Style.");
+
                 string[] themeKeys = { "Default", "Light", "HighContrast" };
                 string[] brushKeys =
                 {
@@ -107,7 +113,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [Description("Verifies AccentSplitButtonStyle Disabled, PointerOver, and Checked visual states.")]
+        [Description("Verifies AccentSplitButtonStyle resolves via StaticResource and handles Disabled, PointerOver, and Checked visual states.")]
         public void VerifyAccentSplitButtonStyleVisualStates()
         {
             ToggleSplitButton toggleSplitButton = null;
@@ -119,17 +125,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                toggleSplitButton = new ToggleSplitButton { Content = "Accent" };
-                var genericResources = new ResourceDictionary
-                {
-                    Source = toggleSplitButton.DefaultStyleResourceUri
-                };
-                var accentStyle = genericResources["AccentSplitButtonStyle"] as Style;
-                Verify.IsNotNull(accentStyle, "AccentSplitButtonStyle should exist in generic resources.");
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                          <SplitButton x:Name='AccentSplitButton' Content='Accent' Style='{StaticResource AccentSplitButtonStyle}' />
+                          <ToggleSplitButton x:Name='AccentToggleSplitButton' Content='Accent' Style='{StaticResource AccentSplitButtonStyle}' />
+                      </StackPanel>");
 
-                toggleSplitButton.Style = accentStyle;
-                Content = toggleSplitButton;
+                var splitButton = (SplitButton)root.FindName("AccentSplitButton");
+                toggleSplitButton = (ToggleSplitButton)root.FindName("AccentToggleSplitButton");
+                Verify.IsNotNull(splitButton.Style, "AccentSplitButtonStyle should resolve via StaticResource on SplitButton.");
+                Verify.IsNotNull(toggleSplitButton.Style, "AccentSplitButtonStyle should resolve via StaticResource on ToggleSplitButton.");
+
+                Content = root;
                 Content.UpdateLayout();
+
+                Verify.IsNotNull(VisualTreeUtils.FindVisualChildByName(splitButton, "PrimaryBackgroundGrid") as Grid);
 
                 primaryBackgroundGrid = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "PrimaryBackgroundGrid") as Grid;
                 secondaryBackgroundGrid = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "SecondaryBackgroundGrid") as Grid;
