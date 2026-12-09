@@ -157,6 +157,22 @@
                 <TextBlock Text="{x:Bind Model.StringPropertyDP, Mode=OneWay}"></TextBlock>
                 <TextBlock Text="{x:Bind test4.Diameter.Width, Mode=OneWay}" x:Name="testText4"/>
 
+                <TextBlock Text="x:Load with x:Bind to properties that reject the default value" Style="{StaticResource Section}"/>
+                <TextBlock Style="{StaticResource Note}">Each item below should show its name, in a 16 pt font, when realized through x:Load</TextBlock>
+                <ListView Width="200" ItemsSource="{x:Bind Model.Employees}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="model:IEmployee">
+                            <Grid>
+                                <TextBlock x:Name="LoadedWithInvalidDefaults"
+                                           x:Load="{x:Bind local:LoadAndCreateFromStringTests.ShouldLoad(Name), Mode=OneWay}"
+                                           Text="{x:Bind Name, Mode=OneWay}"
+                                           FontFamily="{x:Bind local:LoadAndCreateFromStringTests.GetFontFamily(Name), Mode=OneWay}"
+                                           FontSize="{x:Bind local:LoadAndCreateFromStringTests.GetFontSize(Name), Mode=OneWay}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
                 <StackPanel Orientation="Horizontal" Margin="10">
                     <Button Click="UpdateValuesClick" >Update Values</Button>
                     <Button Click="ResetValuesClick" >Reset Values</Button>

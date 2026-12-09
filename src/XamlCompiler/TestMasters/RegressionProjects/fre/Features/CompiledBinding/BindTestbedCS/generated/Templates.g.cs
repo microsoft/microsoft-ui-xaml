@@ -75,6 +75,7 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj6;
             private global::System.String obj6TextDeferredValue;
+            private global::System.Boolean obj6TextDeferredValueIsSet;
             private global::System.Boolean obj6LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.Grid obj5;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -105,7 +106,7 @@ namespace BindTestbed
                     case 6: // Templates.xaml line 62
                         this.obj6 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // Templates.xaml line 62
-                        if (this.obj6 != null)
+                        if (this.obj6 != null && this.obj6TextDeferredValueIsSet)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, this.obj6TextDeferredValue, null);
                         }
@@ -164,6 +165,7 @@ namespace BindTestbed
                         if (this.obj6 != null)
                         {
                             this.obj6TextDeferredValue = this.obj6.Text;
+                            this.obj6TextDeferredValueIsSet = true;
                             this.obj6 = null;
                         }
                         break;
@@ -248,6 +250,7 @@ namespace BindTestbed
                     else
                     {
                         this.obj6TextDeferredValue = (global::System.String)obj;
+                        this.obj6TextDeferredValueIsSet = true;
                     }
                 }
             }
@@ -371,6 +374,7 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj11;
             private global::System.String obj11TextDeferredValue;
+            private global::System.Boolean obj11TextDeferredValueIsSet;
             private global::System.Boolean obj11LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj9;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -410,7 +414,7 @@ namespace BindTestbed
                     case 11: // Templates.xaml line 55
                         this.obj11 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // Templates.xaml line 55
-                        if (this.obj11 != null)
+                        if (this.obj11 != null && this.obj11TextDeferredValueIsSet)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, this.obj11TextDeferredValue, null);
                         }
@@ -469,6 +473,7 @@ namespace BindTestbed
                         if (this.obj11 != null)
                         {
                             this.obj11TextDeferredValue = this.obj11.Text;
+                            this.obj11TextDeferredValueIsSet = true;
                             this.obj11 = null;
                         }
                         break;
@@ -576,6 +581,7 @@ namespace BindTestbed
                     else
                     {
                         this.obj11TextDeferredValue = (global::System.String)obj;
+                        this.obj11TextDeferredValueIsSet = true;
                     }
                 }
             }

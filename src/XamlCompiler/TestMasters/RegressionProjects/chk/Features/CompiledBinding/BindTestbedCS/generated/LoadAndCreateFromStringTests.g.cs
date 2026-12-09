@@ -58,11 +58,23 @@ namespace BindTestbed
                 }
                 obj.Text = value ?? global::System.String.Empty;
             }
+            public static void Set_Microsoft_UI_Xaml_Controls_TextBlock_FontFamily(global::Microsoft.UI.Xaml.Controls.TextBlock obj, global::Microsoft.UI.Xaml.Media.FontFamily value, string targetNullValue)
+            {
+                if (value == null && targetNullValue != null)
+                {
+                    value = (global::Microsoft.UI.Xaml.Media.FontFamily) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::Microsoft.UI.Xaml.Media.FontFamily), targetNullValue);
+                }
+                obj.FontFamily = value;
+            }
+            public static void Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(global::Microsoft.UI.Xaml.Controls.TextBlock obj, global::System.Double value)
+            {
+                obj.FontSize = value;
+            }
         };
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class LoadAndCreateFromStringTests_obj23_Bindings :
+        private partial class LoadAndCreateFromStringTests_obj24_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -76,32 +88,47 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj23;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj24;
-            private global::System.Boolean obj24LoadDeferredValue;
+            private global::System.WeakReference obj24;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj25;
+            private global::System.Boolean obj25LoadDeferredValue;
+            private global::System.String obj25TextDeferredValue;
+            private global::System.Boolean obj25TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Media.FontFamily obj25FontFamilyDeferredValue;
+            private global::System.Boolean obj25FontFamilyDeferredValueIsSet;
+            private global::System.Double obj25FontSizeDeferredValue;
+            private global::System.Boolean obj25FontSizeDeferredValueIsSet;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj24LoadDisabled = false;
+            private static bool isobj25LoadDisabled = false;
             private static bool isobj25TextDisabled = false;
+            private static bool isobj25FontFamilyDisabled = false;
+            private static bool isobj25FontSizeDisabled = false;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
-            private LoadAndCreateFromStringTests_obj23_BindingsTracking bindingsTracking;
+            private LoadAndCreateFromStringTests_obj24_BindingsTracking bindingsTracking;
 
-            public LoadAndCreateFromStringTests_obj23_Bindings()
+            public LoadAndCreateFromStringTests_obj24_Bindings()
             {
-                this.bindingsTracking = new LoadAndCreateFromStringTests_obj23_BindingsTracking(this);
+                this.bindingsTracking = new LoadAndCreateFromStringTests_obj24_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 135 && columnNumber == 54)
+                if (lineNumber == 167 && columnNumber == 44)
                 {
-                    isobj24LoadDisabled = true;
+                    isobj25LoadDisabled = true;
                 }
-                else if (lineNumber == 136 && columnNumber == 44)
+                else if (lineNumber == 168 && columnNumber == 44)
                 {
                     isobj25TextDisabled = true;
+                }
+                else if (lineNumber == 169 && columnNumber == 44)
+                {
+                    isobj25FontFamilyDisabled = true;
+                }
+                else if (lineNumber == 170 && columnNumber == 44)
+                {
+                    isobj25FontSizeDisabled = true;
                 }
             }
 
@@ -111,14 +138,35 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 23: // LoadAndCreateFromStringTests.xaml line 134
-                        this.obj23 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                    case 24: // LoadAndCreateFromStringTests.xaml line 165
+                        this.obj24 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target));
                         break;
-                    case 24: // LoadAndCreateFromStringTests.xaml line 135
-                        this.obj24 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    case 25: // LoadAndCreateFromStringTests.xaml line 136
+                    case 25: // LoadAndCreateFromStringTests.xaml line 166
                         this.obj25 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 166
+                        if (!isobj25TextDisabled)
+                        {
+                            if (this.obj25 != null && this.obj25TextDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj25, this.obj25TextDeferredValue, null);
+                            }
+                        }
+                        // LoadAndCreateFromStringTests.xaml line 166
+                        if (!isobj25FontFamilyDisabled)
+                        {
+                            if (this.obj25 != null && this.obj25FontFamilyDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontFamily(this.obj25, this.obj25FontFamilyDeferredValue, null);
+                            }
+                        }
+                        // LoadAndCreateFromStringTests.xaml line 166
+                        if (!isobj25FontSizeDisabled)
+                        {
+                            if (this.obj25 != null && this.obj25FontSizeDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj25, this.obj25FontSizeDeferredValue);
+                            }
+                        }
                         break;
                     default:
                         break;
@@ -171,7 +219,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj23.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj24.Target as global::Microsoft.UI.Xaml.Controls.Grid);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -214,11 +262,17 @@ namespace BindTestbed
             {
                 switch (connectionId)
                 {
-                    case 24: // LoadAndCreateFromStringTests.xaml line 135
+                    case 25: // LoadAndCreateFromStringTests.xaml line 166
                     {
-                        if (this.obj24 != null)
+                        if (this.obj25 != null)
                         {
-                            this.obj24 = null;
+                            this.obj25TextDeferredValue = this.obj25.Text;
+                            this.obj25TextDeferredValueIsSet = true;
+                            this.obj25FontFamilyDeferredValue = this.obj25.FontFamily;
+                            this.obj25FontFamilyDeferredValueIsSet = true;
+                            this.obj25FontSizeDeferredValue = this.obj25.FontSize;
+                            this.obj25FontSizeDeferredValueIsSet = true;
+                            this.obj25 = null;
                         }
                         break;
                     }
@@ -233,22 +287,497 @@ namespace BindTestbed
             {
                 switch (connectionId)
                 {
-                    case 24: // LoadAndCreateFromStringTests.xaml line 135
+                    case 25: // LoadAndCreateFromStringTests.xaml line 166
                     {
-                        // LoadAndCreateFromStringTests.xaml line 135
-                        if (!isobj24LoadDisabled)
+                        // LoadAndCreateFromStringTests.xaml line 166
+                        if (!isobj25LoadDisabled)
                         {
-                            if (this.obj24LoadDeferredValue)
+                            if (this.obj25LoadDeferredValue)
                             {
-                                (this.obj23.Target as global::Microsoft.UI.Xaml.Controls.StackPanel).FindName("IsEOM");
+                                (this.obj24.Target as global::Microsoft.UI.Xaml.Controls.Grid).FindName("LoadedWithInvalidDefaults");
                             }
                             else
                             {
-                                if (this.obj24 != null) 
+                                if (this.obj25 != null) 
                                 {
-                                    global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj24);
+                                    global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj25);
                                 }
-                                this.DisconnectUnloadedObject(24);
+                                this.DisconnectUnloadedObject(25);
+                            }
+                        }
+                        break;
+                    }
+                    default:
+                    {
+                        throw new global::System.ArgumentException("Invalid connectionId.");
+                    }
+                }
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.IEmployee>(newDataRoot);
+                    return true;
+                }
+                return false;
+            }
+
+            private bool TryGet_Name(out global::System.String val)
+            {
+                global::BindTestbedModel.IEmployee obj;
+                if (TryGet_(out obj) && obj != null)
+                {
+                    val = obj.Name;
+                    return true;
+                }
+                else
+                {
+                    val = default(global::System.String);
+                    return false;
+                }
+            }
+
+            private bool TryGet_(out global::BindTestbedModel.IEmployee val)
+            {
+                val = this.dataRoot;
+                return true;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947(int phase)
+            {
+                global::System.String p0;
+                if (!TryGet_Name(out p0)) { return; }
+                global::System.Boolean result = global::BindTestbed.LoadAndCreateFromStringTests.ShouldLoad(p0);
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // LoadAndCreateFromStringTests.xaml line 166
+                    if (!isobj25LoadDisabled)
+                    {
+                        this.obj25LoadDeferredValue = result;
+        
+                        if (result)
+                        {
+                            (this.obj24.Target as global::Microsoft.UI.Xaml.Controls.Grid).FindName("LoadedWithInvalidDefaults");
+                        }
+                        else
+                        {
+                            if (this.obj25 != null) 
+                            {
+                                global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj25);
+                            }
+                            this.DisconnectUnloadedObject(25);
+                        }
+                    }
+                }
+            }
+
+            private void Invoke_BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947(int phase)
+            {
+                global::System.String p0;
+                if (!TryGet_Name(out p0)) { return; }
+                global::Microsoft.UI.Xaml.Media.FontFamily result = global::BindTestbed.LoadAndCreateFromStringTests.GetFontFamily(p0);
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // LoadAndCreateFromStringTests.xaml line 166
+                    if (!isobj25FontFamilyDisabled)
+                    {
+                        if (this.obj25 != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontFamily(this.obj25, result, null);
+                        }
+                        else
+                        {
+                            this.obj25FontFamilyDeferredValue = result;
+                            this.obj25FontFamilyDeferredValueIsSet = true;
+                        }
+                    }
+                }
+            }
+
+            private void Invoke_BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947(int phase)
+            {
+                global::System.String p0;
+                if (!TryGet_Name(out p0)) { return; }
+                global::System.Double result = global::BindTestbed.LoadAndCreateFromStringTests.GetFontSize(p0);
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // LoadAndCreateFromStringTests.xaml line 166
+                    if (!isobj25FontSizeDisabled)
+                    {
+                        if (this.obj25 != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj25, result);
+                        }
+                        else
+                        {
+                            this.obj25FontSizeDeferredValue = result;
+                            this.obj25FontSizeDeferredValueIsSet = true;
+                        }
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+                while (this.UnloadedElementsToUpdate.Count > 0)
+                {
+                    this.UpdateUnloadedElement(this.UnloadedElementsToUpdate.Dequeue());
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void Update_(global::BindTestbedModel.IEmployee obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_Name(obj.Name, phase);
+                    }
+                }
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947(phase);
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947(phase);
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947(phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_Name(global::System.String obj, int phase)
+            {
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947(phase);
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947(phase);
+                this.Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947(phase);
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // LoadAndCreateFromStringTests.xaml line 166
+                    if (!isobj25TextDisabled)
+                    {
+                        if (this.obj25 != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj25, obj, null);
+                        }
+                        else
+                        {
+                            this.obj25TextDeferredValue = obj;
+                            this.obj25TextDeferredValueIsSet = true;
+                        }
+                    }
+                }
+            }
+            private void Update_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    if (!isobj25LoadDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947"] = new InvokeFunctionDelegate(this.Invoke_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947); 
+                    }
+                }
+            }
+            private void Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    if (!isobj25FontFamilyDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947"] = new InvokeFunctionDelegate(this.Invoke_BindTestbed_LoadAndCreateFromStringTests_M_GetFontFamily_2328219947); 
+                    }
+                }
+            }
+            private void Update_BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    if (!isobj25FontSizeDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947"] = new InvokeFunctionDelegate(this.Invoke_BindTestbed_LoadAndCreateFromStringTests_M_GetFontSize_2328219947); 
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class LoadAndCreateFromStringTests_obj24_BindingsTracking
+            {
+                private global::System.WeakReference<LoadAndCreateFromStringTests_obj24_Bindings> weakRefToBindingObj; 
+
+                public LoadAndCreateFromStringTests_obj24_BindingsTracking(LoadAndCreateFromStringTests_obj24_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<LoadAndCreateFromStringTests_obj24_Bindings>(obj);
+                }
+
+                public LoadAndCreateFromStringTests_obj24_Bindings TryGetBindingObject()
+                {
+                    LoadAndCreateFromStringTests_obj24_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_(null);
+                }
+
+                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    LoadAndCreateFromStringTests_obj24_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.IEmployee obj = sender as global::BindTestbedModel.IEmployee;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_Name(obj.Name, DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "Name":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_Name(obj.Name, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                public void UpdateChildListeners_(global::BindTestbedModel.IEmployee obj)
+                {
+                    LoadAndCreateFromStringTests_obj24_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        if (bindings.dataRoot != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                        }
+                        if (obj != null)
+                        {
+                            bindings.dataRoot = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                        }
+                    }
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class LoadAndCreateFromStringTests_obj27_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            ILoadAndCreateFromStringTests_Bindings
+        {
+            private global::BindTestbedModel.IEmployee dataRoot;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj27;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj28;
+            private global::System.Boolean obj28LoadDeferredValue;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj29;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj28LoadDisabled = false;
+            private static bool isobj29TextDisabled = false;
+            private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
+
+            private LoadAndCreateFromStringTests_obj27_BindingsTracking bindingsTracking;
+
+            public LoadAndCreateFromStringTests_obj27_Bindings()
+            {
+                this.bindingsTracking = new LoadAndCreateFromStringTests_obj27_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 135 && columnNumber == 54)
+                {
+                    isobj28LoadDisabled = true;
+                }
+                else if (lineNumber == 136 && columnNumber == 44)
+                {
+                    isobj29TextDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 27: // LoadAndCreateFromStringTests.xaml line 134
+                        this.obj27 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 28: // LoadAndCreateFromStringTests.xaml line 135
+                        this.obj28 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 29: // LoadAndCreateFromStringTests.xaml line 136
+                        this.obj29 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj27.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.IEmployee>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // ILoadAndCreateFromStringTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                switch (connectionId)
+                {
+                    case 28: // LoadAndCreateFromStringTests.xaml line 135
+                    {
+                        if (this.obj28 != null)
+                        {
+                            this.obj28 = null;
+                        }
+                        break;
+                    }
+                    default:
+                    {
+                        throw new global::System.ArgumentException("Invalid connectionId.");
+                    }
+                }
+            }
+
+            private void UpdateUnloadedElement(int connectionId)
+            {
+                switch (connectionId)
+                {
+                    case 28: // LoadAndCreateFromStringTests.xaml line 135
+                    {
+                        // LoadAndCreateFromStringTests.xaml line 135
+                        if (!isobj28LoadDisabled)
+                        {
+                            if (this.obj28LoadDeferredValue)
+                            {
+                                (this.obj27.Target as global::Microsoft.UI.Xaml.Controls.StackPanel).FindName("IsEOM");
+                            }
+                            else
+                            {
+                                if (this.obj28 != null) 
+                                {
+                                    global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj28);
+                                }
+                                this.DisconnectUnloadedObject(28);
                             }
                         }
                         break;
@@ -301,21 +830,21 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 135
-                    if (!isobj24LoadDisabled)
+                    if (!isobj28LoadDisabled)
                     {
-                        this.obj24LoadDeferredValue = obj;
+                        this.obj28LoadDeferredValue = obj;
         
                         if (obj)
                         {
-                            (this.obj23.Target as global::Microsoft.UI.Xaml.Controls.StackPanel).FindName("IsEOM");
+                            (this.obj27.Target as global::Microsoft.UI.Xaml.Controls.StackPanel).FindName("IsEOM");
                         }
                         else
                         {
-                            if (this.obj24 != null) 
+                            if (this.obj28 != null) 
                             {
-                                global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj24);
+                                global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(this.obj28);
                             }
-                            this.DisconnectUnloadedObject(24);
+                            this.DisconnectUnloadedObject(28);
                         }
                     }
                 }
@@ -325,27 +854,27 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 136
-                    if (!isobj25TextDisabled)
+                    if (!isobj29TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj25, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj29, obj, null);
                     }
                 }
             }
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class LoadAndCreateFromStringTests_obj23_BindingsTracking
+            private class LoadAndCreateFromStringTests_obj27_BindingsTracking
             {
-                private global::System.WeakReference<LoadAndCreateFromStringTests_obj23_Bindings> weakRefToBindingObj; 
+                private global::System.WeakReference<LoadAndCreateFromStringTests_obj27_Bindings> weakRefToBindingObj; 
 
-                public LoadAndCreateFromStringTests_obj23_BindingsTracking(LoadAndCreateFromStringTests_obj23_Bindings obj)
+                public LoadAndCreateFromStringTests_obj27_BindingsTracking(LoadAndCreateFromStringTests_obj27_Bindings obj)
                 {
-                    weakRefToBindingObj = new global::System.WeakReference<LoadAndCreateFromStringTests_obj23_Bindings>(obj);
+                    weakRefToBindingObj = new global::System.WeakReference<LoadAndCreateFromStringTests_obj27_Bindings>(obj);
                 }
 
-                public LoadAndCreateFromStringTests_obj23_Bindings TryGetBindingObject()
+                public LoadAndCreateFromStringTests_obj27_Bindings TryGetBindingObject()
                 {
-                    LoadAndCreateFromStringTests_obj23_Bindings bindingObject = null;
+                    LoadAndCreateFromStringTests_obj27_Bindings bindingObject = null;
                     if (weakRefToBindingObj != null)
                     {
                         weakRefToBindingObj.TryGetTarget(out bindingObject);
@@ -365,7 +894,7 @@ namespace BindTestbed
 
                 public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
                 {
-                    LoadAndCreateFromStringTests_obj23_Bindings bindings = TryGetBindingObject();
+                    LoadAndCreateFromStringTests_obj27_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         string propName = e.PropertyName;
@@ -398,7 +927,7 @@ namespace BindTestbed
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.IEmployee obj)
                 {
-                    LoadAndCreateFromStringTests_obj23_Bindings bindings = TryGetBindingObject();
+                    LoadAndCreateFromStringTests_obj27_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         if (bindings.dataRoot != null)
@@ -437,6 +966,7 @@ namespace BindTestbed
             private global::System.Boolean obj8LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.StackPanel obj9;
             private global::Microsoft.UI.Xaml.Media.Brush obj9BorderBrushDeferredValue;
+            private global::System.Boolean obj9BorderBrushDeferredValueIsSet;
             private global::System.Boolean obj9LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
             private global::System.Boolean obj10LoadDeferredValue;
@@ -448,39 +978,50 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj17;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj18;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj19;
-            private global::Microsoft.UI.Xaml.Controls.StackPanel obj26;
-            private global::Microsoft.UI.Xaml.Media.Brush obj26BorderBrushDeferredValue;
-            private global::System.Boolean obj26LoadDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj27;
-            private global::System.String obj27TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj28;
-            private global::System.String obj28TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj29;
-            private global::System.String obj29TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.StackPanel obj31;
-            private global::Microsoft.UI.Xaml.Media.Brush obj31BorderBrushDeferredValue;
-            private global::System.Boolean obj31LoadDeferredValue;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj20;
+            private global::Microsoft.UI.Xaml.Controls.StackPanel obj30;
+            private global::Microsoft.UI.Xaml.Media.Brush obj30BorderBrushDeferredValue;
+            private global::System.Boolean obj30BorderBrushDeferredValueIsSet;
+            private global::System.Boolean obj30LoadDeferredValue;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj31;
+            private global::System.String obj31TextDeferredValue;
+            private global::System.Boolean obj31TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj32;
+            private global::System.String obj32TextDeferredValue;
+            private global::System.Boolean obj32TextDeferredValueIsSet;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj33;
             private global::System.String obj33TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.Button obj35;
+            private global::System.Boolean obj33TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.StackPanel obj35;
+            private global::Microsoft.UI.Xaml.Media.Brush obj35BorderBrushDeferredValue;
+            private global::System.Boolean obj35BorderBrushDeferredValueIsSet;
             private global::System.Boolean obj35LoadDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.Button obj36;
-            private global::Microsoft.UI.Xaml.Controls.Button obj37;
-            private global::Microsoft.UI.Xaml.Controls.Button obj38;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj43;
-            private global::System.String obj43TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj44;
-            private global::System.String obj44TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj45;
-            private global::System.String obj45TextDeferredValue;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj46;
-            private global::System.String obj46TextDeferredValue;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj37;
+            private global::System.String obj37TextDeferredValue;
+            private global::System.Boolean obj37TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.Button obj39;
+            private global::System.Boolean obj39LoadDeferredValue;
+            private global::Microsoft.UI.Xaml.Controls.Button obj40;
+            private global::Microsoft.UI.Xaml.Controls.Button obj41;
+            private global::Microsoft.UI.Xaml.Controls.Button obj42;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj47;
+            private global::System.String obj47TextDeferredValue;
+            private global::System.Boolean obj47TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj48;
+            private global::System.String obj48TextDeferredValue;
+            private global::System.Boolean obj48TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj49;
+            private global::System.String obj49TextDeferredValue;
+            private global::System.Boolean obj49TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj50;
+            private global::System.String obj50TextDeferredValue;
+            private global::System.Boolean obj50TextDeferredValueIsSet;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj51;
 
             // Fields for each event bindings event handler.
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj36Click;
+            private global::Microsoft.UI.Xaml.RoutedEventHandler obj40Click;
 
-            private void obj36ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
+            private void obj40ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
             {
                 if (this.dataRoot != null)
                 {
@@ -494,7 +1035,7 @@ namespace BindTestbed
                 }
             }
 
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj36Click()
+            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj40Click()
             {
                 var weakBindings = new global::System.WeakReference<LoadAndCreateFromStringTests_obj1_Bindings>(this);
                 return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
@@ -502,13 +1043,13 @@ namespace BindTestbed
                     LoadAndCreateFromStringTests_obj1_Bindings bindings;
                     if (weakBindings.TryGetTarget(out bindings))
                     {
-                        bindings.obj36ClickHandler(p0, p1);
+                        bindings.obj40ClickHandler(p0, p1);
                     }
                 };
             }
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj37Click;
+            private global::Microsoft.UI.Xaml.RoutedEventHandler obj41Click;
 
-            private void obj37ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
+            private void obj41ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
             {
                 if (this.dataRoot != null)
                 {
@@ -522,7 +1063,7 @@ namespace BindTestbed
                 }
             }
 
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj37Click()
+            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj41Click()
             {
                 var weakBindings = new global::System.WeakReference<LoadAndCreateFromStringTests_obj1_Bindings>(this);
                 return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
@@ -530,13 +1071,13 @@ namespace BindTestbed
                     LoadAndCreateFromStringTests_obj1_Bindings bindings;
                     if (weakBindings.TryGetTarget(out bindings))
                     {
-                        bindings.obj37ClickHandler(p0, p1);
+                        bindings.obj41ClickHandler(p0, p1);
                     }
                 };
             }
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj38Click;
+            private global::Microsoft.UI.Xaml.RoutedEventHandler obj42Click;
 
-            private void obj38ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
+            private void obj42ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
             {
                 if (this.dataRoot != null)
                 {
@@ -550,7 +1091,7 @@ namespace BindTestbed
                 }
             }
 
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj38Click()
+            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj42Click()
             {
                 var weakBindings = new global::System.WeakReference<LoadAndCreateFromStringTests_obj1_Bindings>(this);
                 return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
@@ -558,7 +1099,7 @@ namespace BindTestbed
                     LoadAndCreateFromStringTests_obj1_Bindings bindings;
                     if (weakBindings.TryGetTarget(out bindings))
                     {
-                        bindings.obj38ClickHandler(p0, p1);
+                        bindings.obj42ClickHandler(p0, p1);
                     }
                 };
             }
@@ -578,23 +1119,24 @@ namespace BindTestbed
             private static bool isobj17TextDisabled = false;
             private static bool isobj18TextDisabled = false;
             private static bool isobj19TextDisabled = false;
-            private static bool isobj26BorderBrushDisabled = false;
-            private static bool isobj26LoadDisabled = false;
-            private static bool isobj27TextDisabled = false;
-            private static bool isobj28TextDisabled = false;
-            private static bool isobj29TextDisabled = false;
-            private static bool isobj31BorderBrushDisabled = false;
-            private static bool isobj31LoadDisabled = false;
+            private static bool isobj20ItemsSourceDisabled = false;
+            private static bool isobj30BorderBrushDisabled = false;
+            private static bool isobj30LoadDisabled = false;
+            private static bool isobj31TextDisabled = false;
+            private static bool isobj32TextDisabled = false;
             private static bool isobj33TextDisabled = false;
+            private static bool isobj35BorderBrushDisabled = false;
             private static bool isobj35LoadDisabled = false;
-            private static bool isobj36BackgroundDisabled = false;
-            private static bool isobj37BackgroundDisabled = false;
-            private static bool isobj38BackgroundDisabled = false;
-            private static bool isobj43TextDisabled = false;
-            private static bool isobj44TextDisabled = false;
-            private static bool isobj45TextDisabled = false;
-            private static bool isobj46TextDisabled = false;
+            private static bool isobj37TextDisabled = false;
+            private static bool isobj39LoadDisabled = false;
+            private static bool isobj40BackgroundDisabled = false;
+            private static bool isobj41BackgroundDisabled = false;
+            private static bool isobj42BackgroundDisabled = false;
             private static bool isobj47TextDisabled = false;
+            private static bool isobj48TextDisabled = false;
+            private static bool isobj49TextDisabled = false;
+            private static bool isobj50TextDisabled = false;
+            private static bool isobj51TextDisabled = false;
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
@@ -663,85 +1205,89 @@ namespace BindTestbed
                 {
                     isobj19TextDisabled = true;
                 }
+                else if (lineNumber == 162 && columnNumber == 39)
+                {
+                    isobj20ItemsSourceDisabled = true;
+                }
                 else if (lineNumber == 100 && columnNumber == 33)
                 {
-                    isobj26BorderBrushDisabled = true;
+                    isobj30BorderBrushDisabled = true;
                 }
                 else if (lineNumber == 101 && columnNumber == 25)
                 {
-                    isobj26LoadDisabled = true;
+                    isobj30LoadDisabled = true;
                 }
                 else if (lineNumber == 118 && columnNumber == 32)
                 {
-                    isobj27TextDisabled = true;
+                    isobj31TextDisabled = true;
                 }
                 else if (lineNumber == 119 && columnNumber == 32)
                 {
-                    isobj28TextDisabled = true;
+                    isobj32TextDisabled = true;
                 }
                 else if (lineNumber == 104 && columnNumber == 40)
                 {
-                    isobj29TextDisabled = true;
+                    isobj33TextDisabled = true;
                 }
                 else if (lineNumber == 106 && columnNumber == 45)
                 {
-                    isobj31BorderBrushDisabled = true;
+                    isobj35BorderBrushDisabled = true;
                 }
                 else if (lineNumber == 107 && columnNumber == 33)
                 {
-                    isobj31LoadDisabled = true;
+                    isobj35LoadDisabled = true;
                 }
                 else if (lineNumber == 109 && columnNumber == 48)
                 {
-                    isobj33TextDisabled = true;
+                    isobj37TextDisabled = true;
                 }
                 else if (lineNumber == 111 && columnNumber == 76)
                 {
-                    isobj35LoadDisabled = true;
+                    isobj39LoadDisabled = true;
                 }
                 else if (lineNumber == 93 && columnNumber == 76)
                 {
-                    isobj36BackgroundDisabled = true;
+                    isobj40BackgroundDisabled = true;
                 }
                 else if (lineNumber == 93 && columnNumber == 29)
                 {
-                    this.obj36.Click -= obj36Click;
+                    this.obj40.Click -= obj40Click;
                 }
                 else if (lineNumber == 94 && columnNumber == 76)
                 {
-                    isobj37BackgroundDisabled = true;
+                    isobj41BackgroundDisabled = true;
                 }
                 else if (lineNumber == 94 && columnNumber == 29)
                 {
-                    this.obj37.Click -= obj37Click;
+                    this.obj41.Click -= obj41Click;
                 }
                 else if (lineNumber == 95 && columnNumber == 76)
                 {
-                    isobj38BackgroundDisabled = true;
+                    isobj42BackgroundDisabled = true;
                 }
                 else if (lineNumber == 95 && columnNumber == 29)
                 {
-                    this.obj38.Click -= obj38Click;
+                    this.obj42.Click -= obj42Click;
                 }
                 else if (lineNumber == 73 && columnNumber == 40)
                 {
-                    isobj43TextDisabled = true;
+                    isobj47TextDisabled = true;
                 }
                 else if (lineNumber == 69 && columnNumber == 40)
                 {
-                    isobj44TextDisabled = true;
+                    isobj48TextDisabled = true;
                 }
                 else if (lineNumber == 64 && columnNumber == 36)
                 {
-                    isobj45TextDisabled = true;
+                    isobj49TextDisabled = true;
                 }
                 else if (lineNumber == 60 && columnNumber == 36)
                 {
-                    isobj46TextDisabled = true;
+                    isobj50TextDisabled = true;
                 }
                 else if (lineNumber == 53 && columnNumber == 32)
                 {
-                    isobj47TextDisabled = true;
+                    isobj51TextDisabled = true;
                 }
             }
 
@@ -765,14 +1311,14 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 97
                         if (!isobj9BorderBrushDisabled)
                         {
-                            if (this.obj9 != null)
+                            if (this.obj9 != null && this.obj9BorderBrushDeferredValueIsSet)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj9, this.obj9BorderBrushDeferredValue, null);
                             }
                         }
-                        if (!this.UnloadedElementsToUpdate.Contains(26))
+                        if (!this.UnloadedElementsToUpdate.Contains(30))
                         {
-                            this.UnloadedElementsToUpdate.Enqueue(26);
+                            this.UnloadedElementsToUpdate.Enqueue(30);
                         }
                         break;
                     case 10: // LoadAndCreateFromStringTests.xaml line 126
@@ -802,154 +1348,157 @@ namespace BindTestbed
                     case 19: // LoadAndCreateFromStringTests.xaml line 158
                         this.obj19 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
-                    case 26: // LoadAndCreateFromStringTests.xaml line 100
-                        this.obj26 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
+                    case 20: // LoadAndCreateFromStringTests.xaml line 162
+                        this.obj20 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                        break;
+                    case 30: // LoadAndCreateFromStringTests.xaml line 100
+                        this.obj30 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
                         // LoadAndCreateFromStringTests.xaml line 100
-                        if (!isobj26BorderBrushDisabled)
+                        if (!isobj30BorderBrushDisabled)
                         {
-                            if (this.obj26 != null)
+                            if (this.obj30 != null && this.obj30BorderBrushDeferredValueIsSet)
                             {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj26, this.obj26BorderBrushDeferredValue, null);
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj30, this.obj30BorderBrushDeferredValue, null);
                             }
                         }
                         break;
-                    case 27: // LoadAndCreateFromStringTests.xaml line 118
-                        this.obj27 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 31: // LoadAndCreateFromStringTests.xaml line 118
+                        this.obj31 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // LoadAndCreateFromStringTests.xaml line 118
-                        if (!isobj27TextDisabled)
+                        if (!isobj31TextDisabled)
                         {
-                            if (this.obj27 != null)
+                            if (this.obj31 != null && this.obj31TextDeferredValueIsSet)
                             {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj27, this.obj27TextDeferredValue, null);
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj31, this.obj31TextDeferredValue, null);
                             }
                         }
                         break;
-                    case 28: // LoadAndCreateFromStringTests.xaml line 119
-                        this.obj28 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 32: // LoadAndCreateFromStringTests.xaml line 119
+                        this.obj32 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // LoadAndCreateFromStringTests.xaml line 119
-                        if (!isobj28TextDisabled)
+                        if (!isobj32TextDisabled)
                         {
-                            if (this.obj28 != null)
+                            if (this.obj32 != null && this.obj32TextDeferredValueIsSet)
                             {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj28, this.obj28TextDeferredValue, null);
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj32, this.obj32TextDeferredValue, null);
                             }
                         }
                         break;
-                    case 29: // LoadAndCreateFromStringTests.xaml line 104
-                        this.obj29 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 104
-                        if (!isobj29TextDisabled)
-                        {
-                            if (this.obj29 != null)
-                            {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj29, this.obj29TextDeferredValue, null);
-                            }
-                        }
-                        break;
-                    case 30: // LoadAndCreateFromStringTests.xaml line 105
-                        if (!this.UnloadedElementsToUpdate.Contains(31))
-                        {
-                            this.UnloadedElementsToUpdate.Enqueue(31);
-                        }
-                        break;
-                    case 31: // LoadAndCreateFromStringTests.xaml line 106
-                        this.obj31 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
-                        // LoadAndCreateFromStringTests.xaml line 106
-                        if (!isobj31BorderBrushDisabled)
-                        {
-                            if (this.obj31 != null)
-                            {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj31, this.obj31BorderBrushDeferredValue, null);
-                            }
-                        }
-                        break;
-                    case 32: // LoadAndCreateFromStringTests.xaml line 108
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
-                        {
-                            this.Update_innerMostNestedPanelStaticText(this.dataRoot.innerMostNestedPanelStaticText, NOT_PHASED);
-                        }));
-                        break;
-                    case 33: // LoadAndCreateFromStringTests.xaml line 109
+                    case 33: // LoadAndCreateFromStringTests.xaml line 104
                         this.obj33 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 109
+                        // LoadAndCreateFromStringTests.xaml line 104
                         if (!isobj33TextDisabled)
                         {
-                            if (this.obj33 != null)
+                            if (this.obj33 != null && this.obj33TextDeferredValueIsSet)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj33, this.obj33TextDeferredValue, null);
                             }
                         }
                         break;
-                    case 34: // LoadAndCreateFromStringTests.xaml line 110
+                    case 34: // LoadAndCreateFromStringTests.xaml line 105
                         if (!this.UnloadedElementsToUpdate.Contains(35))
                         {
                             this.UnloadedElementsToUpdate.Enqueue(35);
                         }
                         break;
-                    case 35: // LoadAndCreateFromStringTests.xaml line 111
-                        this.obj35 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                        break;
-                    case 36: // LoadAndCreateFromStringTests.xaml line 93
-                        this.obj36 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                        this.obj36Click = this.Create_obj36Click();
-                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj36Click;
-                        break;
-                    case 37: // LoadAndCreateFromStringTests.xaml line 94
-                        this.obj37 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                        this.obj37Click = this.Create_obj37Click();
-                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj37Click;
-                        break;
-                    case 38: // LoadAndCreateFromStringTests.xaml line 95
-                        this.obj38 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                        this.obj38Click = this.Create_obj38Click();
-                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj38Click;
-                        break;
-                    case 43: // LoadAndCreateFromStringTests.xaml line 73
-                        this.obj43 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 73
-                        if (!isobj43TextDisabled)
+                    case 35: // LoadAndCreateFromStringTests.xaml line 106
+                        this.obj35 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
+                        // LoadAndCreateFromStringTests.xaml line 106
+                        if (!isobj35BorderBrushDisabled)
                         {
-                            if (this.obj43 != null)
+                            if (this.obj35 != null && this.obj35BorderBrushDeferredValueIsSet)
                             {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj43, this.obj43TextDeferredValue, null);
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj35, this.obj35BorderBrushDeferredValue, null);
                             }
                         }
                         break;
-                    case 44: // LoadAndCreateFromStringTests.xaml line 69
-                        this.obj44 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 69
-                        if (!isobj44TextDisabled)
+                    case 36: // LoadAndCreateFromStringTests.xaml line 108
+                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
-                            if (this.obj44 != null)
+                            this.Update_innerMostNestedPanelStaticText(this.dataRoot.innerMostNestedPanelStaticText, NOT_PHASED);
+                        }));
+                        break;
+                    case 37: // LoadAndCreateFromStringTests.xaml line 109
+                        this.obj37 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 109
+                        if (!isobj37TextDisabled)
+                        {
+                            if (this.obj37 != null && this.obj37TextDeferredValueIsSet)
                             {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj44, this.obj44TextDeferredValue, null);
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj37, this.obj37TextDeferredValue, null);
                             }
                         }
                         break;
-                    case 45: // LoadAndCreateFromStringTests.xaml line 64
-                        this.obj45 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 64
-                        if (!isobj45TextDisabled)
+                    case 38: // LoadAndCreateFromStringTests.xaml line 110
+                        if (!this.UnloadedElementsToUpdate.Contains(39))
                         {
-                            if (this.obj45 != null)
-                            {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj45, this.obj45TextDeferredValue, null);
-                            }
+                            this.UnloadedElementsToUpdate.Enqueue(39);
                         }
                         break;
-                    case 46: // LoadAndCreateFromStringTests.xaml line 60
-                        this.obj46 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        // LoadAndCreateFromStringTests.xaml line 60
-                        if (!isobj46TextDisabled)
-                        {
-                            if (this.obj46 != null)
-                            {
-                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj46, this.obj46TextDeferredValue, null);
-                            }
-                        }
+                    case 39: // LoadAndCreateFromStringTests.xaml line 111
+                        this.obj39 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                         break;
-                    case 47: // LoadAndCreateFromStringTests.xaml line 53
+                    case 40: // LoadAndCreateFromStringTests.xaml line 93
+                        this.obj40 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                        this.obj40Click = this.Create_obj40Click();
+                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj40Click;
+                        break;
+                    case 41: // LoadAndCreateFromStringTests.xaml line 94
+                        this.obj41 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                        this.obj41Click = this.Create_obj41Click();
+                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj41Click;
+                        break;
+                    case 42: // LoadAndCreateFromStringTests.xaml line 95
+                        this.obj42 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                        this.obj42Click = this.Create_obj42Click();
+                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj42Click;
+                        break;
+                    case 47: // LoadAndCreateFromStringTests.xaml line 73
                         this.obj47 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 73
+                        if (!isobj47TextDisabled)
+                        {
+                            if (this.obj47 != null && this.obj47TextDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, this.obj47TextDeferredValue, null);
+                            }
+                        }
+                        break;
+                    case 48: // LoadAndCreateFromStringTests.xaml line 69
+                        this.obj48 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 69
+                        if (!isobj48TextDisabled)
+                        {
+                            if (this.obj48 != null && this.obj48TextDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj48, this.obj48TextDeferredValue, null);
+                            }
+                        }
+                        break;
+                    case 49: // LoadAndCreateFromStringTests.xaml line 64
+                        this.obj49 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 64
+                        if (!isobj49TextDisabled)
+                        {
+                            if (this.obj49 != null && this.obj49TextDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj49, this.obj49TextDeferredValue, null);
+                            }
+                        }
+                        break;
+                    case 50: // LoadAndCreateFromStringTests.xaml line 60
+                        this.obj50 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        // LoadAndCreateFromStringTests.xaml line 60
+                        if (!isobj50TextDisabled)
+                        {
+                            if (this.obj50 != null && this.obj50TextDeferredValueIsSet)
+                            {
+                                XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj50, this.obj50TextDeferredValue, null);
+                            }
+                        }
+                        break;
+                    case 51: // LoadAndCreateFromStringTests.xaml line 53
+                        this.obj51 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -1029,11 +1578,12 @@ namespace BindTestbed
                         if (this.obj9 != null)
                         {
                             this.obj9BorderBrushDeferredValue = this.obj9.BorderBrush;
+                            this.obj9BorderBrushDeferredValueIsSet = true;
                             this.obj9 = null;
                         }
-                        this.DisconnectUnloadedObject(26);
-                        this.DisconnectUnloadedObject(27);
-                        this.DisconnectUnloadedObject(28);
+                        this.DisconnectUnloadedObject(30);
+                        this.DisconnectUnloadedObject(31);
+                        this.DisconnectUnloadedObject(32);
                         break;
                     }
                     case 10: // LoadAndCreateFromStringTests.xaml line 126
@@ -1044,61 +1594,66 @@ namespace BindTestbed
                         }
                         break;
                     }
-                    case 26: // LoadAndCreateFromStringTests.xaml line 100
+                    case 30: // LoadAndCreateFromStringTests.xaml line 100
                     {
-                        if (this.obj26 != null)
+                        if (this.obj30 != null)
                         {
-                            this.obj26BorderBrushDeferredValue = this.obj26.BorderBrush;
-                            this.obj26 = null;
+                            this.obj30BorderBrushDeferredValue = this.obj30.BorderBrush;
+                            this.obj30BorderBrushDeferredValueIsSet = true;
+                            this.obj30 = null;
                         }
-                        this.DisconnectUnloadedObject(29);
-                        this.DisconnectUnloadedObject(30);
-                        break;
-                    }
-                    case 27: // LoadAndCreateFromStringTests.xaml line 118
-                    {
-                        if (this.obj27 != null)
-                        {
-                            this.obj27TextDeferredValue = this.obj27.Text;
-                            this.obj27 = null;
-                        }
-                        break;
-                    }
-                    case 28: // LoadAndCreateFromStringTests.xaml line 119
-                    {
-                        if (this.obj28 != null)
-                        {
-                            this.obj28TextDeferredValue = this.obj28.Text;
-                            this.obj28 = null;
-                        }
-                        break;
-                    }
-                    case 29: // LoadAndCreateFromStringTests.xaml line 104
-                    {
-                        if (this.obj29 != null)
-                        {
-                            this.obj29TextDeferredValue = this.obj29.Text;
-                            this.obj29 = null;
-                        }
-                        break;
-                    }
-                    case 30: // LoadAndCreateFromStringTests.xaml line 105
-                    {
-                        break;
-                    }
-                    case 31: // LoadAndCreateFromStringTests.xaml line 106
-                    {
-                        if (this.obj31 != null)
-                        {
-                            this.obj31BorderBrushDeferredValue = this.obj31.BorderBrush;
-                            this.obj31 = null;
-                        }
-                        this.DisconnectUnloadedObject(32);
                         this.DisconnectUnloadedObject(33);
                         this.DisconnectUnloadedObject(34);
                         break;
                     }
-                    case 32: // LoadAndCreateFromStringTests.xaml line 108
+                    case 31: // LoadAndCreateFromStringTests.xaml line 118
+                    {
+                        if (this.obj31 != null)
+                        {
+                            this.obj31TextDeferredValue = this.obj31.Text;
+                            this.obj31TextDeferredValueIsSet = true;
+                            this.obj31 = null;
+                        }
+                        break;
+                    }
+                    case 32: // LoadAndCreateFromStringTests.xaml line 119
+                    {
+                        if (this.obj32 != null)
+                        {
+                            this.obj32TextDeferredValue = this.obj32.Text;
+                            this.obj32TextDeferredValueIsSet = true;
+                            this.obj32 = null;
+                        }
+                        break;
+                    }
+                    case 33: // LoadAndCreateFromStringTests.xaml line 104
+                    {
+                        if (this.obj33 != null)
+                        {
+                            this.obj33TextDeferredValue = this.obj33.Text;
+                            this.obj33TextDeferredValueIsSet = true;
+                            this.obj33 = null;
+                        }
+                        break;
+                    }
+                    case 34: // LoadAndCreateFromStringTests.xaml line 105
+                    {
+                        break;
+                    }
+                    case 35: // LoadAndCreateFromStringTests.xaml line 106
+                    {
+                        if (this.obj35 != null)
+                        {
+                            this.obj35BorderBrushDeferredValue = this.obj35.BorderBrush;
+                            this.obj35BorderBrushDeferredValueIsSet = true;
+                            this.obj35 = null;
+                        }
+                        this.DisconnectUnloadedObject(36);
+                        this.DisconnectUnloadedObject(37);
+                        this.DisconnectUnloadedObject(38);
+                        break;
+                    }
+                    case 36: // LoadAndCreateFromStringTests.xaml line 108
                     {
                         this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
@@ -1106,60 +1661,65 @@ namespace BindTestbed
                         }));
                         break;
                     }
-                    case 33: // LoadAndCreateFromStringTests.xaml line 109
+                    case 37: // LoadAndCreateFromStringTests.xaml line 109
                     {
-                        if (this.obj33 != null)
+                        if (this.obj37 != null)
                         {
-                            this.obj33TextDeferredValue = this.obj33.Text;
-                            this.obj33 = null;
+                            this.obj37TextDeferredValue = this.obj37.Text;
+                            this.obj37TextDeferredValueIsSet = true;
+                            this.obj37 = null;
                         }
                         break;
                     }
-                    case 34: // LoadAndCreateFromStringTests.xaml line 110
+                    case 38: // LoadAndCreateFromStringTests.xaml line 110
                     {
                         break;
                     }
-                    case 35: // LoadAndCreateFromStringTests.xaml line 111
+                    case 39: // LoadAndCreateFromStringTests.xaml line 111
                     {
-                        if (this.obj35 != null)
+                        if (this.obj39 != null)
                         {
-                            this.obj35 = null;
+                            this.obj39 = null;
                         }
                         break;
                     }
-                    case 43: // LoadAndCreateFromStringTests.xaml line 73
+                    case 47: // LoadAndCreateFromStringTests.xaml line 73
                     {
-                        if (this.obj43 != null)
+                        if (this.obj47 != null)
                         {
-                            this.obj43TextDeferredValue = this.obj43.Text;
-                            this.obj43 = null;
+                            this.obj47TextDeferredValue = this.obj47.Text;
+                            this.obj47TextDeferredValueIsSet = true;
+                            this.obj47 = null;
                         }
                         break;
                     }
-                    case 44: // LoadAndCreateFromStringTests.xaml line 69
+                    case 48: // LoadAndCreateFromStringTests.xaml line 69
                     {
-                        if (this.obj44 != null)
+                        if (this.obj48 != null)
                         {
-                            this.obj44TextDeferredValue = this.obj44.Text;
-                            this.obj44 = null;
+                            this.obj48TextDeferredValue = this.obj48.Text;
+                            this.obj48TextDeferredValueIsSet = true;
+                            this.obj48 = null;
                         }
                         break;
                     }
-                    case 45: // LoadAndCreateFromStringTests.xaml line 64
+                    case 49: // LoadAndCreateFromStringTests.xaml line 64
                     {
-                        if (this.obj45 != null)
+                        if (this.obj49 != null)
                         {
-                            this.obj45TextDeferredValue = this.obj45.Text;
-                            this.obj45 = null;
+                            this.obj49TextDeferredValue = this.obj49.Text;
+                            this.obj49TextDeferredValueIsSet = true;
+                            this.obj49 = null;
                         }
                         break;
                     }
-                    case 46: // LoadAndCreateFromStringTests.xaml line 60
+                    case 50: // LoadAndCreateFromStringTests.xaml line 60
                     {
-                        if (this.obj46 != null)
+                        if (this.obj50 != null)
                         {
-                            this.obj46TextDeferredValue = this.obj46.Text;
-                            this.obj46 = null;
+                            this.obj50TextDeferredValue = this.obj50.Text;
+                            this.obj50TextDeferredValueIsSet = true;
+                            this.obj50 = null;
                         }
                         break;
                     }
@@ -1254,50 +1814,50 @@ namespace BindTestbed
                         }
                         break;
                     }
-                    case 26: // LoadAndCreateFromStringTests.xaml line 100
+                    case 30: // LoadAndCreateFromStringTests.xaml line 100
                     {
                         // LoadAndCreateFromStringTests.xaml line 100
-                        if (!isobj26LoadDisabled)
+                        if (!isobj30LoadDisabled)
                         {
-                            if (this.obj26LoadDeferredValue)
+                            if (this.obj30LoadDeferredValue)
                             {
                                 dataRoot.FindName("nestedInnerPanel");
                             }
                             else
                             {
-                                dataRoot.UnloadObject(this.obj26);
+                                dataRoot.UnloadObject(this.obj30);
                             }
                         }
                         break;
                     }
-                    case 31: // LoadAndCreateFromStringTests.xaml line 106
+                    case 35: // LoadAndCreateFromStringTests.xaml line 106
                     {
                         // LoadAndCreateFromStringTests.xaml line 106
-                        if (!isobj31LoadDisabled)
+                        if (!isobj35LoadDisabled)
                         {
-                            if (this.obj31LoadDeferredValue)
+                            if (this.obj35LoadDeferredValue)
                             {
                                 dataRoot.FindName("innerMostNestedPanel");
                             }
                             else
                             {
-                                dataRoot.UnloadObject(this.obj31);
+                                dataRoot.UnloadObject(this.obj35);
                             }
                         }
                         break;
                     }
-                    case 35: // LoadAndCreateFromStringTests.xaml line 111
+                    case 39: // LoadAndCreateFromStringTests.xaml line 111
                     {
                         // LoadAndCreateFromStringTests.xaml line 111
-                        if (!isobj35LoadDisabled)
+                        if (!isobj39LoadDisabled)
                         {
-                            if (this.obj35LoadDeferredValue)
+                            if (this.obj39LoadDeferredValue)
                             {
                                 dataRoot.FindName("ButtonWithXLoadOn");
                             }
                             else
                             {
-                                dataRoot.UnloadObject(this.obj35);
+                                dataRoot.UnloadObject(this.obj39);
                             }
                         }
                         break;
@@ -1431,12 +1991,13 @@ namespace BindTestbed
                         else
                         {
                             this.obj9BorderBrushDeferredValue = result;
+                            this.obj9BorderBrushDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 94
-                    if (!isobj37BackgroundDisabled)
+                    if (!isobj41BackgroundDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj37, result, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj41, result, null);
                     }
                 }
             }
@@ -1473,33 +2034,35 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 100
-                    if (!isobj26BorderBrushDisabled)
+                    if (!isobj30BorderBrushDisabled)
                     {
-                        if (this.obj26 != null)
+                        if (this.obj30 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj26, result, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj30, result, null);
                         }
                         else
                         {
-                            this.obj26BorderBrushDeferredValue = result;
+                            this.obj30BorderBrushDeferredValue = result;
+                            this.obj30BorderBrushDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 106
-                    if (!isobj31BorderBrushDisabled)
+                    if (!isobj35BorderBrushDisabled)
                     {
-                        if (this.obj31 != null)
+                        if (this.obj35 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj31, result, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj35, result, null);
                         }
                         else
                         {
-                            this.obj31BorderBrushDeferredValue = result;
+                            this.obj35BorderBrushDeferredValue = result;
+                            this.obj35BorderBrushDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 95
-                    if (!isobj38BackgroundDisabled)
+                    if (!isobj42BackgroundDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj38, result, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj42, result, null);
                     }
                 }
             }
@@ -1512,9 +2075,9 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 100
-                    if (!isobj26LoadDisabled)
+                    if (!isobj30LoadDisabled)
                     {
-                        this.obj26LoadDeferredValue = result;
+                        this.obj30LoadDeferredValue = result;
         
                         if (result)
                         {
@@ -1522,7 +2085,7 @@ namespace BindTestbed
                         }
                         else
                         {
-                            dataRoot.UnloadObject(this.obj26);
+                            dataRoot.UnloadObject(this.obj30);
                         }
                     }
                 }
@@ -1536,9 +2099,9 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 106
-                    if (!isobj31LoadDisabled)
+                    if (!isobj35LoadDisabled)
                     {
-                        this.obj31LoadDeferredValue = result;
+                        this.obj35LoadDeferredValue = result;
         
                         if (result)
                         {
@@ -1546,7 +2109,7 @@ namespace BindTestbed
                         }
                         else
                         {
-                            dataRoot.UnloadObject(this.obj31);
+                            dataRoot.UnloadObject(this.obj35);
                         }
                     }
                 }
@@ -1560,9 +2123,9 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 93
-                    if (!isobj36BackgroundDisabled)
+                    if (!isobj40BackgroundDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj36, result, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj40, result, null);
                     }
                 }
             }
@@ -1721,9 +2284,9 @@ namespace BindTestbed
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 111
-                    if (!isobj35LoadDisabled)
+                    if (!isobj39LoadDisabled)
                     {
-                        this.obj35LoadDeferredValue = obj;
+                        this.obj39LoadDeferredValue = obj;
         
                         if (obj)
                         {
@@ -1731,7 +2294,7 @@ namespace BindTestbed
                         }
                         else
                         {
-                            dataRoot.UnloadObject(this.obj35);
+                            dataRoot.UnloadObject(this.obj39);
                         }
                     }
                 }
@@ -1762,7 +2325,7 @@ namespace BindTestbed
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_2958337247"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_2958337247); 
                     }
-                    if (!isobj37BackgroundDisabled)
+                    if (!isobj41BackgroundDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_2958337247"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_2958337247); 
                     }
@@ -1828,6 +2391,11 @@ namespace BindTestbed
                     if (!isobj11ItemsSourceDisabled)
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj11, obj, null);
+                    }
+                    // LoadAndCreateFromStringTests.xaml line 162
+                    if (!isobj20ItemsSourceDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj20, obj, null);
                     }
                 }
             }
@@ -1896,18 +2464,6 @@ namespace BindTestbed
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj18, obj, null);
                     }
                     // LoadAndCreateFromStringTests.xaml line 104
-                    if (!isobj29TextDisabled)
-                    {
-                        if (this.obj29 != null)
-                        {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj29, obj, null);
-                        }
-                        else
-                        {
-                            this.obj29TextDeferredValue = obj;
-                        }
-                    }
-                    // LoadAndCreateFromStringTests.xaml line 109
                     if (!isobj33TextDisabled)
                     {
                         if (this.obj33 != null)
@@ -1917,60 +2473,78 @@ namespace BindTestbed
                         else
                         {
                             this.obj33TextDeferredValue = obj;
+                            this.obj33TextDeferredValueIsSet = true;
+                        }
+                    }
+                    // LoadAndCreateFromStringTests.xaml line 109
+                    if (!isobj37TextDisabled)
+                    {
+                        if (this.obj37 != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj37, obj, null);
+                        }
+                        else
+                        {
+                            this.obj37TextDeferredValue = obj;
+                            this.obj37TextDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 73
-                    if (!isobj43TextDisabled)
+                    if (!isobj47TextDisabled)
                     {
-                        if (this.obj43 != null)
+                        if (this.obj47 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj43, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj, null);
                         }
                         else
                         {
-                            this.obj43TextDeferredValue = obj;
+                            this.obj47TextDeferredValue = obj;
+                            this.obj47TextDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 69
-                    if (!isobj44TextDisabled)
+                    if (!isobj48TextDisabled)
                     {
-                        if (this.obj44 != null)
+                        if (this.obj48 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj44, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj48, obj, null);
                         }
                         else
                         {
-                            this.obj44TextDeferredValue = obj;
+                            this.obj48TextDeferredValue = obj;
+                            this.obj48TextDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 64
-                    if (!isobj45TextDisabled)
+                    if (!isobj49TextDisabled)
                     {
-                        if (this.obj45 != null)
+                        if (this.obj49 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj45, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj49, obj, null);
                         }
                         else
                         {
-                            this.obj45TextDeferredValue = obj;
+                            this.obj49TextDeferredValue = obj;
+                            this.obj49TextDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 60
-                    if (!isobj46TextDisabled)
+                    if (!isobj50TextDisabled)
                     {
-                        if (this.obj46 != null)
+                        if (this.obj50 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj46, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj50, obj, null);
                         }
                         else
                         {
-                            this.obj46TextDeferredValue = obj;
+                            this.obj50TextDeferredValue = obj;
+                            this.obj50TextDeferredValueIsSet = true;
                         }
                     }
                     // LoadAndCreateFromStringTests.xaml line 53
-                    if (!isobj47TextDisabled)
+                    if (!isobj51TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj51, obj, null);
                     }
                 }
             }
@@ -2068,15 +2642,15 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj26BorderBrushDisabled)
+                    if (!isobj30BorderBrushDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994); 
                     }
-                    if (!isobj31BorderBrushDisabled)
+                    if (!isobj35BorderBrushDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994); 
                     }
-                    if (!isobj38BackgroundDisabled)
+                    if (!isobj42BackgroundDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_868331994); 
                     }
@@ -2086,7 +2660,7 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj26LoadDisabled)
+                    if (!isobj30LoadDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_IsGreen_2958337247"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_IsGreen_2958337247); 
                     }
@@ -2115,30 +2689,32 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 119
-                    if (!isobj28TextDisabled)
+                    if (!isobj32TextDisabled)
                     {
-                        if (this.obj28 != null)
+                        if (this.obj32 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj28, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj32, obj, null);
                         }
                         else
                         {
-                            this.obj28TextDeferredValue = obj;
+                            this.obj32TextDeferredValue = obj;
+                            this.obj32TextDeferredValueIsSet = true;
                         }
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 118
-                    if (!isobj27TextDisabled)
+                    if (!isobj31TextDisabled)
                     {
-                        if (this.obj27 != null)
+                        if (this.obj31 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj27, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj31, obj, null);
                         }
                         else
                         {
-                            this.obj27TextDeferredValue = obj;
+                            this.obj31TextDeferredValue = obj;
+                            this.obj31TextDeferredValueIsSet = true;
                         }
                     }
                 }
@@ -2147,7 +2723,7 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj31LoadDisabled)
+                    if (!isobj35LoadDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_IsGreen_868331994"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_IsGreen_868331994); 
                     }
@@ -2157,7 +2733,7 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj36BackgroundDisabled)
+                    if (!isobj40BackgroundDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_NestedLoadModel_M_ColorToBrush_4250874340"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_NestedLoadModel_M_ColorToBrush_4250874340); 
                     }
@@ -2222,30 +2798,32 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 119
-                    if (!isobj28TextDisabled)
+                    if (!isobj32TextDisabled)
                     {
-                        if (this.obj28 != null)
+                        if (this.obj32 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj28, "Unloaded OneWay", null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj32, "Unloaded OneWay", null);
                         }
                         else
                         {
-                            this.obj28TextDeferredValue = "Unloaded OneWay";
+                            this.obj32TextDeferredValue = "Unloaded OneWay";
+                            this.obj32TextDeferredValueIsSet = true;
                         }
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 118
-                    if (!isobj27TextDisabled)
+                    if (!isobj31TextDisabled)
                     {
-                        if (this.obj27 != null)
+                        if (this.obj31 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj27, "Unloaded OneTime", null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj31, "Unloaded OneTime", null);
                         }
                         else
                         {
-                            this.obj27TextDeferredValue = "Unloaded OneTime";
+                            this.obj31TextDeferredValue = "Unloaded OneTime";
+                            this.obj31TextDeferredValueIsSet = true;
                         }
                     }
                 }
@@ -2637,113 +3215,113 @@ namespace BindTestbed
                     this.testText4 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 20: // LoadAndCreateFromStringTests.xaml line 161
-                {
-                    global::Microsoft.UI.Xaml.Controls.Button element20 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element20).Click += this.UpdateValuesClick;
-                }
-                break;
-            case 21: // LoadAndCreateFromStringTests.xaml line 162
+            case 21: // LoadAndCreateFromStringTests.xaml line 177
                 {
                     global::Microsoft.UI.Xaml.Controls.Button element21 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element21).Click += this.ResetValuesClick;
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element21).Click += this.UpdateValuesClick;
                 }
                 break;
-            case 26: // LoadAndCreateFromStringTests.xaml line 100
+            case 22: // LoadAndCreateFromStringTests.xaml line 178
+                {
+                    global::Microsoft.UI.Xaml.Controls.Button element22 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element22).Click += this.ResetValuesClick;
+                }
+                break;
+            case 30: // LoadAndCreateFromStringTests.xaml line 100
                 {
                     this.nestedInnerPanel = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
                 }
                 break;
-            case 30: // LoadAndCreateFromStringTests.xaml line 105
+            case 34: // LoadAndCreateFromStringTests.xaml line 105
                 {
                     this.NamedElementBetweenXLoads = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target);
                 }
                 break;
-            case 31: // LoadAndCreateFromStringTests.xaml line 106
+            case 35: // LoadAndCreateFromStringTests.xaml line 106
                 {
                     this.innerMostNestedPanel = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
                 }
                 break;
-            case 32: // LoadAndCreateFromStringTests.xaml line 108
+            case 36: // LoadAndCreateFromStringTests.xaml line 108
                 {
                     this.innerMostNestedPanelStaticText = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 34: // LoadAndCreateFromStringTests.xaml line 110
+            case 38: // LoadAndCreateFromStringTests.xaml line 110
                 {
                     this.AnotherNamedElementBetweenXLoads = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target);
                 }
                 break;
-            case 35: // LoadAndCreateFromStringTests.xaml line 111
+            case 39: // LoadAndCreateFromStringTests.xaml line 111
                 {
                     this.ButtonWithXLoadOn = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                 }
                 break;
-            case 39: // LoadAndCreateFromStringTests.xaml line 85
+            case 43: // LoadAndCreateFromStringTests.xaml line 85
                 {
                     this.ANamedTextBlock = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 40: // LoadAndCreateFromStringTests.xaml line 86
+            case 44: // LoadAndCreateFromStringTests.xaml line 86
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element40 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element40).Click += this.Button_Click;
+                    global::Microsoft.UI.Xaml.Controls.Button element44 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element44).Click += this.Button_Click;
                 }
                 break;
-            case 41: // LoadAndCreateFromStringTests.xaml line 87
+            case 45: // LoadAndCreateFromStringTests.xaml line 87
                 {
                     this.AnUnloadedTextBlock = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 42: // LoadAndCreateFromStringTests.xaml line 66
+            case 46: // LoadAndCreateFromStringTests.xaml line 66
                 {
                     this.InnerPanel = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target);
                 }
                 break;
-            case 43: // LoadAndCreateFromStringTests.xaml line 73
+            case 47: // LoadAndCreateFromStringTests.xaml line 73
                 {
                     this.TextBox2 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 45: // LoadAndCreateFromStringTests.xaml line 64
+            case 49: // LoadAndCreateFromStringTests.xaml line 64
                 {
                     this.TextBox1 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 48: // LoadAndCreateFromStringTests.xaml line 45
+            case 52: // LoadAndCreateFromStringTests.xaml line 45
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element48 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element48).Click += this.LoadOuterPanel_Click;
+                    global::Microsoft.UI.Xaml.Controls.Button element52 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element52).Click += this.LoadOuterPanel_Click;
                 }
                 break;
-            case 49: // LoadAndCreateFromStringTests.xaml line 46
+            case 53: // LoadAndCreateFromStringTests.xaml line 46
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element49 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element49).Click += this.UnloadOuterPanel_Click;
+                    global::Microsoft.UI.Xaml.Controls.Button element53 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element53).Click += this.UnloadOuterPanel_Click;
                 }
                 break;
-            case 50: // LoadAndCreateFromStringTests.xaml line 47
+            case 54: // LoadAndCreateFromStringTests.xaml line 47
                 {
                     this.LoadInnerPanel = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                     ((global::Microsoft.UI.Xaml.Controls.Button)this.LoadInnerPanel).Click += this.LoadInnerPanel_Click;
                 }
                 break;
-            case 51: // LoadAndCreateFromStringTests.xaml line 48
+            case 55: // LoadAndCreateFromStringTests.xaml line 48
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element51 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element51).Click += this.UnloadInnerPanel_Click;
+                    global::Microsoft.UI.Xaml.Controls.Button element55 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element55).Click += this.UnloadInnerPanel_Click;
                 }
                 break;
-            case 52: // LoadAndCreateFromStringTests.xaml line 38
+            case 56: // LoadAndCreateFromStringTests.xaml line 38
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element52 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element52).Click += this.UpdateValuesClick;
+                    global::Microsoft.UI.Xaml.Controls.Button element56 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element56).Click += this.UpdateValuesClick;
                 }
                 break;
-            case 53: // LoadAndCreateFromStringTests.xaml line 39
+            case 57: // LoadAndCreateFromStringTests.xaml line 39
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element53 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element53).Click += this.ResetValuesClick;
+                    global::Microsoft.UI.Xaml.Controls.Button element57 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element57).Click += this.ResetValuesClick;
                 }
                 break;
             default:
@@ -2794,27 +3372,27 @@ namespace BindTestbed
                 // LoadAndCreateFromStringTests.xaml line 100
                 if (unloadableObject == this.nestedInnerPanel)
                 { 
-                    this.DisconnectUnloadedObject(26);
+                    this.DisconnectUnloadedObject(30);
                 }
                 // LoadAndCreateFromStringTests.xaml line 106
                 if (unloadableObject == this.innerMostNestedPanel)
                 { 
-                    this.DisconnectUnloadedObject(31);
+                    this.DisconnectUnloadedObject(35);
                 }
                 // LoadAndCreateFromStringTests.xaml line 111
                 if (unloadableObject == this.ButtonWithXLoadOn)
                 { 
-                    this.DisconnectUnloadedObject(35);
+                    this.DisconnectUnloadedObject(39);
                 }
                 // LoadAndCreateFromStringTests.xaml line 87
                 if (unloadableObject == this.AnUnloadedTextBlock)
                 { 
-                    this.DisconnectUnloadedObject(41);
+                    this.DisconnectUnloadedObject(45);
                 }
                 // LoadAndCreateFromStringTests.xaml line 66
                 if (unloadableObject == this.InnerPanel)
                 { 
-                    this.DisconnectUnloadedObject(42);
+                    this.DisconnectUnloadedObject(46);
                 }
                 global::Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(unloadableObject);
             }
@@ -2831,10 +3409,10 @@ namespace BindTestbed
             {
                 case 5: // LoadAndCreateFromStringTests.xaml line 56
                 {
-                    this.DisconnectUnloadedObject(42);
-                    this.DisconnectUnloadedObject(45);
-                    this.Bindings.DisconnectUnloadedObject(45);
-                    this.Bindings.DisconnectUnloadedObject(46);
+                    this.DisconnectUnloadedObject(46);
+                    this.DisconnectUnloadedObject(49);
+                    this.Bindings.DisconnectUnloadedObject(49);
+                    this.Bindings.DisconnectUnloadedObject(50);
                     this.OuterPanel = null;
                     break;
                 }
@@ -2852,18 +3430,18 @@ namespace BindTestbed
                 }
                 case 8: // LoadAndCreateFromStringTests.xaml line 83
                 {
-                    this.DisconnectUnloadedObject(39);
-                    this.DisconnectUnloadedObject(41);
+                    this.DisconnectUnloadedObject(43);
+                    this.DisconnectUnloadedObject(45);
                     this.Bindings.DisconnectUnloadedObject(8);
                     this.UberStackPanel = null;
                     break;
                 }
                 case 9: // LoadAndCreateFromStringTests.xaml line 97
                 {
-                    this.DisconnectUnloadedObject(26);
-                    this.Bindings.DisconnectUnloadedObject(26);
-                    this.Bindings.DisconnectUnloadedObject(27);
-                    this.Bindings.DisconnectUnloadedObject(28);
+                    this.DisconnectUnloadedObject(30);
+                    this.Bindings.DisconnectUnloadedObject(30);
+                    this.Bindings.DisconnectUnloadedObject(31);
+                    this.Bindings.DisconnectUnloadedObject(32);
                     this.Bindings.DisconnectUnloadedObject(9);
                     this.nestedOuterPanel = null;
                     break;
@@ -2874,80 +3452,80 @@ namespace BindTestbed
                     this.FallbackValueLoad = null;
                     break;
                 }
-                case 26: // LoadAndCreateFromStringTests.xaml line 100
+                case 30: // LoadAndCreateFromStringTests.xaml line 100
                 {
-                    this.Bindings.DisconnectUnloadedObject(29);
-                    this.DisconnectUnloadedObject(30);
-                    this.Bindings.DisconnectUnloadedObject(26);
+                    this.Bindings.DisconnectUnloadedObject(33);
+                    this.DisconnectUnloadedObject(34);
+                    this.Bindings.DisconnectUnloadedObject(30);
                     this.nestedInnerPanel = null;
                     break;
                 }
-                case 30: // LoadAndCreateFromStringTests.xaml line 105
-                {
-                    this.DisconnectUnloadedObject(31);
-                    this.Bindings.DisconnectUnloadedObject(31);
-                    this.NamedElementBetweenXLoads = null;
-                    break;
-                }
-                case 31: // LoadAndCreateFromStringTests.xaml line 106
-                {
-                    this.DisconnectUnloadedObject(32);
-                    this.Bindings.DisconnectUnloadedObject(33);
-                    this.DisconnectUnloadedObject(34);
-                    this.Bindings.DisconnectUnloadedObject(31);
-                    this.innerMostNestedPanel = null;
-                    break;
-                }
-                case 32: // LoadAndCreateFromStringTests.xaml line 108
-                {
-                    this.Bindings.DisconnectUnloadedObject(32);
-                    this.innerMostNestedPanelStaticText = null;
-                    break;
-                }
-                case 34: // LoadAndCreateFromStringTests.xaml line 110
+                case 34: // LoadAndCreateFromStringTests.xaml line 105
                 {
                     this.DisconnectUnloadedObject(35);
                     this.Bindings.DisconnectUnloadedObject(35);
+                    this.NamedElementBetweenXLoads = null;
+                    break;
+                }
+                case 35: // LoadAndCreateFromStringTests.xaml line 106
+                {
+                    this.DisconnectUnloadedObject(36);
+                    this.Bindings.DisconnectUnloadedObject(37);
+                    this.DisconnectUnloadedObject(38);
+                    this.Bindings.DisconnectUnloadedObject(35);
+                    this.innerMostNestedPanel = null;
+                    break;
+                }
+                case 36: // LoadAndCreateFromStringTests.xaml line 108
+                {
+                    this.Bindings.DisconnectUnloadedObject(36);
+                    this.innerMostNestedPanelStaticText = null;
+                    break;
+                }
+                case 38: // LoadAndCreateFromStringTests.xaml line 110
+                {
+                    this.DisconnectUnloadedObject(39);
+                    this.Bindings.DisconnectUnloadedObject(39);
                     this.AnotherNamedElementBetweenXLoads = null;
                     break;
                 }
-                case 35: // LoadAndCreateFromStringTests.xaml line 111
+                case 39: // LoadAndCreateFromStringTests.xaml line 111
                 {
-                    this.Bindings.DisconnectUnloadedObject(35);
+                    this.Bindings.DisconnectUnloadedObject(39);
                     this.ButtonWithXLoadOn = null;
                     break;
                 }
-                case 39: // LoadAndCreateFromStringTests.xaml line 85
+                case 43: // LoadAndCreateFromStringTests.xaml line 85
                 {
                     this.ANamedTextBlock = null;
                     break;
                 }
-                case 40: // LoadAndCreateFromStringTests.xaml line 86
+                case 44: // LoadAndCreateFromStringTests.xaml line 86
                 {
                     break;
                 }
-                case 41: // LoadAndCreateFromStringTests.xaml line 87
+                case 45: // LoadAndCreateFromStringTests.xaml line 87
                 {
                     this.AnUnloadedTextBlock = null;
                     break;
                 }
-                case 42: // LoadAndCreateFromStringTests.xaml line 66
+                case 46: // LoadAndCreateFromStringTests.xaml line 66
                 {
-                    this.DisconnectUnloadedObject(43);
-                    this.Bindings.DisconnectUnloadedObject(43);
-                    this.Bindings.DisconnectUnloadedObject(44);
+                    this.DisconnectUnloadedObject(47);
+                    this.Bindings.DisconnectUnloadedObject(47);
+                    this.Bindings.DisconnectUnloadedObject(48);
                     this.InnerPanel = null;
                     break;
                 }
-                case 43: // LoadAndCreateFromStringTests.xaml line 73
+                case 47: // LoadAndCreateFromStringTests.xaml line 73
                 {
-                    this.Bindings.DisconnectUnloadedObject(43);
+                    this.Bindings.DisconnectUnloadedObject(47);
                     this.TextBox2 = null;
                     break;
                 }
-                case 45: // LoadAndCreateFromStringTests.xaml line 64
+                case 49: // LoadAndCreateFromStringTests.xaml line 64
                 {
-                    this.Bindings.DisconnectUnloadedObject(45);
+                    this.Bindings.DisconnectUnloadedObject(49);
                     this.TextBox1 = null;
                     break;
                 }
@@ -2980,15 +3558,26 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element1, bindings);
                 }
                 break;
-            case 23: // LoadAndCreateFromStringTests.xaml line 134
+            case 24: // LoadAndCreateFromStringTests.xaml line 165
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element23 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    LoadAndCreateFromStringTests_obj23_Bindings bindings = new LoadAndCreateFromStringTests_obj23_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.Grid element24 = (global::Microsoft.UI.Xaml.Controls.Grid)target;
+                    LoadAndCreateFromStringTests_obj24_Bindings bindings = new LoadAndCreateFromStringTests_obj24_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element23.DataContext);
-                    element23.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element23, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element23, bindings);
+                    bindings.SetDataRoot(element24.DataContext);
+                    element24.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element24, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element24, bindings);
+                }
+                break;
+            case 27: // LoadAndCreateFromStringTests.xaml line 134
+                {                    
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element27 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    LoadAndCreateFromStringTests_obj27_Bindings bindings = new LoadAndCreateFromStringTests_obj27_Bindings();
+                    returnValue = bindings;
+                    bindings.SetDataRoot(element27.DataContext);
+                    element27.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element27, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element27, bindings);
                 }
                 break;
             }

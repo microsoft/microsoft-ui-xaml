@@ -516,7 +516,7 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj35 = targetElement;
                     // TestsPage2.xaml line 152
-                    if (obj35)
+                    if (obj35 && obj35TextDeferredValueIsSet)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj35, obj35TextDeferredValue);
                     }
@@ -612,6 +612,7 @@ namespace winrt::BindTestbed::implementation
                         if (obj35)
                         {
                             obj35TextDeferredValue = obj35.Text();
+                            obj35TextDeferredValueIsSet = true;
                             obj35 = nullptr;
                         }
                 }
@@ -663,6 +664,7 @@ namespace winrt::BindTestbed::implementation
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj34 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj35 { nullptr };
         ::winrt::hstring obj35TextDeferredValue {};
+        bool obj35TextDeferredValueIsSet { false };
         ::winrt::Microsoft::UI::Xaml::Controls::Image obj36 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Media::RotateTransform obj37 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Media::TranslateTransform obj38 { nullptr };
@@ -1252,6 +1254,7 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj35TextDeferredValue = obj;
+                    obj35TextDeferredValueIsSet = true;
                 }
             }
         }
@@ -1436,6 +1439,7 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj35TextDeferredValue = L"Bobby";
+                    obj35TextDeferredValueIsSet = true;
                 }
             }
         }

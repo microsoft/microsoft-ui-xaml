@@ -200,7 +200,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj8 = targetElement;
                     // MainPage.xaml line 27
-                    if (obj8)
+                    if (obj8 && obj8TextDeferredValueIsSet)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
                     }
@@ -218,6 +218,7 @@ namespace winrt::CppWinRT::implementation
                         if (obj8)
                         {
                             obj8TextDeferredValue = obj8.Text();
+                            obj8TextDeferredValueIsSet = true;
                             obj8 = nullptr;
                         }
                 }
@@ -262,6 +263,7 @@ namespace winrt::CppWinRT::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj5;
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj8 { nullptr };
         ::winrt::hstring obj8TextDeferredValue {};
+        bool obj8TextDeferredValueIsSet { false };
 
         // Update methods for each path node used in binding steps.
 
@@ -288,6 +290,7 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj8TextDeferredValue = ::winrt::to_hstring(obj);
+                    obj8TextDeferredValueIsSet = true;
                 }
             }
         }
@@ -316,7 +319,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
                     obj2 = targetElement;
                     // MainPage.xaml line 15
-                    if (obj2)
+                    if (obj2 && obj2TagDeferredValueIsSet)
                     {
                         Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj2TagDeferredValue, std::nullopt);
                     }
@@ -327,7 +330,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                     obj9 = targetElement;
                     // MainPage.xaml line 16
-                    if (obj9)
+                    if (obj9 && obj9ContentDeferredValueIsSet)
                     {
                         Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj9ContentDeferredValue, std::nullopt);
                     }
@@ -345,6 +348,7 @@ namespace winrt::CppWinRT::implementation
                         if (obj2)
                         {
                             obj2TagDeferredValue = obj2.Tag();
+                            obj2TagDeferredValueIsSet = true;
                             obj2 = nullptr;
                         }
                         DisconnectUnloadedObject(9);
@@ -355,6 +359,7 @@ namespace winrt::CppWinRT::implementation
                         if (obj9)
                         {
                             obj9ContentDeferredValue = obj9.Content();
+                            obj9ContentDeferredValueIsSet = true;
                             obj9 = nullptr;
                         }
                 }
@@ -369,8 +374,10 @@ namespace winrt::CppWinRT::implementation
         // Fields for each control that has bindings.
         ::winrt::Microsoft::UI::Xaml::Controls::Grid obj2 { nullptr };
         ::winrt::Windows::Foundation::IInspectable obj2TagDeferredValue {nullptr};
+        bool obj2TagDeferredValueIsSet { false };
         ::winrt::Microsoft::UI::Xaml::Controls::Button obj9 { nullptr };
         ::winrt::Windows::Foundation::IInspectable obj9ContentDeferredValue {nullptr};
+        bool obj9ContentDeferredValueIsSet { false };
 
         // Update methods for each path node used in binding steps.
 
@@ -397,6 +404,7 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj2TagDeferredValue = obj;
+                    obj2TagDeferredValueIsSet = true;
                 }
                 // MainPage.xaml line 16
                 if (obj9)
@@ -406,6 +414,7 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj9ContentDeferredValue = obj;
+                    obj9ContentDeferredValueIsSet = true;
                 }
             }
         }
