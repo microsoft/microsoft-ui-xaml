@@ -102,24 +102,34 @@ struct ImmediateAnimationAccess
         return spec.speedRatio > 0 && std::isfinite(spec.naturalDuration) && std::isfinite(spec.progressDuration);
     }
 
+    static bool IsTrackCacheEnabled()
+    {
+        static const bool s_enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_TRACK_CACHE", nullptr, 0) != 0;
+        return s_enabled;
+    }
+
     // Snapshots a running From/To/By DoubleAnimation in a top-level Storyboard. Key frame animations are not snapshotted.
-    static bool Track(_In_ CDoubleAnimation* animation, _Out_ II::AnimationTrack& track)
+    static bool Track(
+        _In_ CDoubleAnimation* animation,
+        _Out_ II::AnimationTrack& track,
+        _Inout_opt_ std::unordered_map<const CDoubleAnimation*, ImmediateRenderingDetail::IndependentState::CachedTrack>* cache = nullptr)
     {
         track = {};
         if (animation->m_fUsesKeyFrames)
         {
             return false;
         }
-        std::vector<CTimeline*> chain;
+        CTimeline* chain[17];
+        size_t chainCount = 0;
         for (CTimeline* timeline = animation; timeline != nullptr; timeline = timeline->GetTimingParent())
         {
-            chain.push_back(timeline);
-            if (timeline->IsTopLevelTimeline() || chain.size() > 16)
+            chain[chainCount++] = timeline;
+            if (timeline->IsTopLevelTimeline() || chainCount > 16)
             {
                 break;
             }
         }
-        CTimeline* top = chain.back();
+        CTimeline* top = chain[chainCount - 1];
         if (!top->IsTopLevelTimeline() || top->GetTypeIndex() != KnownTypeIndex::Storyboard)
         {
             return false;
@@ -130,29 +140,74 @@ struct ImmediateAnimationAccess
         {
             return false;
         }
-        for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+
+        const void* easing = animation->m_pEasingFunction;
+        bool cached = false;
+        if (cache != nullptr)
         {
-            II::TimingSpec spec;
-            if (!Spec(*it, spec))
+            const auto found = cache->find(animation);
+            if (found != cache->end())
             {
-                return false;
+                const auto& entry = found->second;
+                if (entry.easing == easing && entry.from == animation->m_vFrom && entry.to == animation->m_vTo
+                    && entry.base == animation->m_vBaseValue && entry.track.chain.size() == chainCount)
+                {
+                    track = entry.track;
+                    cached = true;
+                    ++g_probePhase[5];
+                }
+                else
+                {
+                    ++g_probePhase[6];
+                    cache->erase(found);
+                }
             }
-            track.chain.push_back(spec);
+            else
+            {
+                ++g_probePhase[6];
+            }
+        }
+        if (!cached)
+        {
+            for (size_t i = chainCount; i-- > 0;)
+            {
+                II::TimingSpec spec;
+                if (!Spec(chain[i], spec))
+                {
+                    return false;
+                }
+                track.chain.push_back(spec);
+            }
+            track.curve.samples.resize(c_curveSamples + 1);
+            for (uint32_t i = 0; i <= c_curveSamples; ++i)
+            {
+                const float eased = CEasingFunctionBase::EaseValue(animation->m_pEasingFunction, static_cast<float>(i) / c_curveSamples);
+                track.curve.samples[i] = animation->m_vFrom * (1.0f - eased) + eased * animation->m_vTo;
+            }
+            track.curve.baseValue = animation->m_vBaseValue;
         }
         track.rootParentTime0 = storyboard->m_lastParentTime + storyboard->m_rTimeDelta;
-
-        track.curve.samples.resize(c_curveSamples + 1);
-        for (uint32_t i = 0; i <= c_curveSamples; ++i)
-        {
-            const float eased = CEasingFunctionBase::EaseValue(animation->m_pEasingFunction, static_cast<float>(i) / c_curveSamples);
-            track.curve.samples[i] = animation->m_vFrom * (1.0f - eased) + eased * animation->m_vTo;
-        }
-        track.curve.baseValue = animation->m_vBaseValue;
 
         // The snapshot must reproduce the value the UI thread just computed; otherwise the clock model does not match.
         const float now = II::EvaluateTrack(track, 0);
         const float tolerance = std::max(0.5f, std::fabs(animation->m_vTo - animation->m_vFrom) * 0.05f);
-        return std::isfinite(now) && std::fabs(now - animation->m_vCurrentValue) <= tolerance;
+        const bool matches = std::isfinite(now) && std::fabs(now - animation->m_vCurrentValue) <= tolerance;
+        if (cached && !matches)
+        {
+            // Timing changed under the same animation (e.g. SpeedRatio): rebuild once from the live timeline.
+            cache->erase(animation);
+            return Track(animation, track, cache);
+        }
+        if (cache != nullptr && !cached && matches)
+        {
+            auto& entry = (*cache)[animation];
+            entry.easing = easing;
+            entry.from = animation->m_vFrom;
+            entry.to = animation->m_vTo;
+            entry.base = animation->m_vBaseValue;
+            entry.track = track;
+        }
+        return matches;
     }
 };
 
@@ -182,6 +237,7 @@ namespace
     {
         const std::unordered_map<const CDependencyObject*, std::vector<AnimationBinding>>& animations;
         IndependentLayer& layer;
+        std::unordered_map<const CDoubleAnimation*, IndependentState::CachedTrack>* cache = nullptr;
         bool animated = false;
 
         void Param(II::TransformOp& op, size_t index, float value, _In_ const CDependencyObject* target, KnownPropertyIndex property)
@@ -190,7 +246,15 @@ namespace
             if (const AnimationBinding* binding = FindBinding(animations, target, property))
             {
                 II::AnimationTrack track;
-                if (ImmediateAnimationAccess::Track(binding->animation, track))
+                const bool profile = IsWalkProfileEnabled();
+                const uint64_t t0 = profile ? WalkPhaseTimer::Now() : 0;
+                const bool tracked = ImmediateAnimationAccess::Track(binding->animation, track, cache);
+                if (profile)
+                {
+                    g_probePhase[4] += WalkPhaseTimer::Now() - t0;
+                    ++g_probePhase[7];
+                }
+                if (tracked)
                 {
                     op.track[index] = static_cast<int8_t>(layer.tracks.size());
                     layer.tracks.push_back(std::move(track));
@@ -333,6 +397,11 @@ void ImmediateRenderer::BuildAnimationIndex(_In_ CXamlIslandRoot* island)
     {
         ImmediateAnimationAccess::Index(timeManager, m_independent->animations);
     }
+    // Bound the cache to live animations (entries of stopped/freed animations are dropped wholesale).
+    if (m_independent->trackCache.size() > 2 * m_independent->animations.size() + 64)
+    {
+        m_independent->trackCache.clear();
+    }
 }
 
 void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ IndependentProbe& probe)
@@ -340,6 +409,18 @@ void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ Indepen
     probe = {};
     IndependentLayer& layer = probe.layer;
     const auto& animations = m_independent->animations;
+    auto* trackCache = ImmediateAnimationAccess::IsTrackCacheEnabled() ? &m_independent->trackCache : nullptr;
+    const bool profile = IsWalkProfileEnabled();
+    uint64_t t0 = profile ? WalkPhaseTimer::Now() : 0;
+    auto mark = [&](int index)
+    {
+        if (profile)
+        {
+            const uint64_t now = WalkPhaseTimer::Now();
+            g_probePhase[index] += now - t0;
+            t0 = now;
+        }
+    };
     if (!animations.empty())
     {
         // Non-UIElement.Opacity factor (TransitionTarget.Opacity); the opacity track replaces only UIElement.Opacity.
@@ -348,20 +429,23 @@ void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ Indepen
         if (const AnimationBinding* binding = FindBinding(animations, element, KnownPropertyIndex::UIElement_Opacity))
         {
             II::AnimationTrack track;
-            if (ImmediateAnimationAccess::Track(binding->animation, track))
+            if (ImmediateAnimationAccess::Track(binding->animation, track, trackCache))
             {
                 layer.opacityTrack = static_cast<int>(layer.tracks.size());
                 layer.tracks.push_back(std::move(track));
             }
         }
+        mark(0);
 
         // Only facades are applied before the RenderTransform in the local transform; skip those elements.
         CTransform* renderTransform = element->GetRenderTransformLocal();
         if (renderTransform != nullptr && !element->AreFacadesInUse())
         {
             const size_t tracksBefore = layer.tracks.size();
-            ModelBuilder builder{ animations, layer };
-            if (builder.Add(renderTransform, 0) && builder.animated)
+            ModelBuilder builder{ animations, layer, trackCache };
+            const bool built = builder.Add(renderTransform, 0);
+            mark(1);
+            if (built && builder.animated)
             {
                 layer.hasTransform = true;
                 std::vector<float> values(layer.tracks.size());
@@ -384,6 +468,7 @@ void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ Indepen
             }
         }
     }
+    mark(2);
 
     if (layer.opacityTrack < 0 && !layer.hasTransform && IsActiveProgressRing(element))
     {
@@ -407,6 +492,7 @@ void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ Indepen
         layer.render0 = II::RotationMatrix(angle0, width / 2, height / 2);
     }
     probe.active = layer.opacityTrack >= 0 || layer.hasTransform;
+    mark(3);
 }
 
 void ImmediateRenderer::FinishIndependentLayer(

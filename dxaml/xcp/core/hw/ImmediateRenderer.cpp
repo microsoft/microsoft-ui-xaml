@@ -147,9 +147,114 @@ namespace
         return s_enabled;
     }
 
+    // WINUI_IMMEDIATE_REUSE_CLIPGROUPS (with REUSE_TRANSFORMED): a moved leaf may contain its own geometry clip groups
+    // (e.g. a TextBlock layout clip under a rotated ancestor); the clips are re-transformed with the leaf.
+    bool IsReuseClipGroupsEnabled()
+    {
+        static const bool s_enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_REUSE_CLIPGROUPS", nullptr, 0) != 0;
+        return s_enabled;
+    }
+
     // Diagnostics (WINUI_IMMEDIATE_STATS): why ReuseSubtree declined. 0 dirty, 1 no span, 2 3d/layer, 3 key, 4 world flag/leaf,
     // 5 cmd check, 6 group, 7 folded, 8 reused-same, 9 reused-moved.
-    uint32_t g_reuseReasons[11] = {};
+    uint32_t g_reuseReasons[18] = {};
+    // WINUI_IMMEDIATE_WALK_PROFILE: reuse failures keyed by (reason << 16) | KnownTypeIndex.
+    std::unordered_map<uint32_t, uint32_t> g_reuseByType;
+
+    // Diagnostics (WINUI_IMMEDIATE_WALK_PROFILE=1, printed with WINUI_IMMEDIATE_STATS): exclusive Walk() time per element
+    // type; reused subtrees are tallied under type 0xFFFF.
+    bool IsWalkProfileEnabled()
+    {
+        static const bool s_enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_WALK_PROFILE", nullptr, 0) != 0;
+        return s_enabled;
+    }
+    struct WalkProfileEntry
+    {
+        uint64_t ticks = 0;
+        uint32_t count = 0;
+    };
+    std::unordered_map<uint32_t, WalkProfileEntry> g_walkProfile;
+    // Exclusive phase times inside Walk() for Border elements (children excluded).
+    uint64_t g_walkPhase[10] = {};
+    // Sub-phases of ProbeIndependent (all elements): 0 opacity, 1 transform model + tracks, 2 render0 eval, 3 progress ring,
+    // 4 ticks inside Track(), 5 track-cache hits, 6 track-cache misses, 7 Track() calls.
+    uint64_t g_probePhase[8] = {};
+    struct WalkPhaseTimer
+    {
+        bool active = false;
+        uint64_t last = 0;
+        static uint64_t Now() noexcept
+        {
+            LARGE_INTEGER now;
+            QueryPerformanceCounter(&now);
+            return static_cast<uint64_t>(now.QuadPart);
+        }
+        void Start(bool enable) noexcept
+        {
+            active = enable && IsWalkProfileEnabled();
+            if (active)
+            {
+                last = Now();
+            }
+        }
+        void Mark(int phase) noexcept
+        {
+            if (active)
+            {
+                const uint64_t now = Now();
+                g_walkPhase[phase] += now - last;
+                last = now;
+            }
+        }
+        void Skip() noexcept
+        {
+            if (active)
+            {
+                last = Now();
+            }
+        }
+    };
+    struct WalkProfileScope
+    {
+        static inline WalkProfileScope* s_current = nullptr;
+        WalkProfileScope* outer = nullptr;
+        uint64_t start = 0;
+        uint64_t childTicks = 0;
+        uint32_t type = 0;
+        bool active = false;
+        void Begin(uint32_t elementType) noexcept
+        {
+            if (!IsWalkProfileEnabled())
+            {
+                return;
+            }
+            active = true;
+            type = elementType;
+            outer = s_current;
+            s_current = this;
+            LARGE_INTEGER now;
+            QueryPerformanceCounter(&now);
+            start = static_cast<uint64_t>(now.QuadPart);
+        }
+        ~WalkProfileScope()
+        {
+            if (!active)
+            {
+                return;
+            }
+            LARGE_INTEGER now;
+            QueryPerformanceCounter(&now);
+            const uint64_t total = static_cast<uint64_t>(now.QuadPart) - start;
+            WalkProfileEntry& e = g_walkProfile[type];
+            e.ticks += total - (std::min)(childTicks, total);
+            ++e.count;
+            s_current = outer;
+            if (outer != nullptr)
+            {
+                outer->childTicks += total;
+            }
+        }
+    };
 
     bool IsRetainedLayersEnabled()
     {
@@ -3158,6 +3263,10 @@ void ImmediateRenderer::Walk(
     _Inout_ DisplayList& list)
 {
     ++m_elementsVisited;
+    WalkProfileScope profileScope;
+    profileScope.Begin(static_cast<uint32_t>(element->GetTypeIndex()));
+    WalkPhaseTimer phase;
+    phase.Start(element->GetTypeIndex() == KnownTypeIndex::Border);
 
     if (!element->IsVisible() || element->NWSkipRendering())
     {
@@ -3258,9 +3367,34 @@ void ImmediateRenderer::Walk(
     else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan && element->NWNeedsRendering())
     {
         ++g_reuseReasons[0];
+        if (IsWalkProfileEnabled())
+        {
+            ++g_reuseByType[static_cast<uint32_t>(element->GetTypeIndex())];
+        }
     }
-    else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan && ReuseSubtree(element, parent, list))
+    else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan
+        && [&] {
+            uint32_t before[18];
+            const bool profile = IsWalkProfileEnabled();
+            if (profile)
+            {
+                memcpy(before, g_reuseReasons, sizeof(before));
+            }
+            const bool reused = ReuseSubtree(element, parent, list);
+            if (profile)
+            {
+                for (uint32_t r = 1; r < 18; ++r)
+                {
+                    if (r != 15 && g_reuseReasons[r] != before[r])
+                    {
+                        ++g_reuseByType[(r << 16) | static_cast<uint32_t>(element->GetTypeIndex())];
+                    }
+                }
+            }
+            return reused;
+        }())
     {
+        profileScope.type = 0xFFFF;
         return;
     }
     const uint32_t cmdBegin = static_cast<uint32_t>(list.commands.size());
@@ -3272,6 +3406,7 @@ void ImmediateRenderer::Walk(
     const uint32_t spanBegin = static_cast<uint32_t>(list.spans.size());
     const uint32_t uncacheableBefore = list.uncacheable;
     const uint32_t clippedDropsBefore = list.clippedDrops;
+    phase.Mark(0);
 
     // ---- clips3d ---- Static properties of the element's hand-off visual (ElementCompositionPreview.GetElementVisual):
     // opacity, transform and clip are painted here; running app animations make the window fall back (CheckFallback).
@@ -3310,7 +3445,9 @@ void ImmediateRenderer::Walk(
         return;
     }
     IndependentProbe probe;
+    phase.Mark(1);
     ProbeIndependent(element, probe);
+    phase.Mark(2);
 
     WalkContext ctx = parent;
     ctx.scrollerContent = false;
@@ -3517,6 +3654,7 @@ void ImmediateRenderer::Walk(
     }
 
     // Render-thread (independent) layers rewrite 2D island transforms: not under 3D or hand-off visual transforms.
+    phase.Mark(3);
     if (ctx.has3D || hasHandOffTransform)
     {
         probe.active = false;
@@ -3724,8 +3862,10 @@ void ImmediateRenderer::Walk(
     // CornerRadius on a Border/Panel/ContentPresenter with children clips the children to the rounded outer edge and
     // draws the border over them (CFrameworkElement::RequiresCompNodeForRoundedCorners in Composition mode).
     const bool roundedClip = element->RequiresCompNodeForRoundedCorners() && IsBorderLike(element);
+    phase.Mark(4);
 
     EmitContent(element, ctx, roundedClip, list);
+    phase.Mark(5);
 
     // Composition content parented to the element (ElementCompositionPreview.SetElementChildVisual) has no XAML
     // primitives to paint; ProgressRing's built-in Lottie is drawn natively (S12). Other hand-in content makes the
@@ -3809,6 +3949,7 @@ void ImmediateRenderer::Walk(
     const size_t offThreadLayerBegin = list.layers.size();
 
     XUINT32 childCount = 0;
+    phase.Mark(6);
     if (!IsEmptyRect(childCtx.clip))
     {
         if (element->OfTypeByIndex<KnownTypeIndex::CalendarViewBaseItem>()) // ---- imaging ----
@@ -3837,6 +3978,7 @@ void ImmediateRenderer::Walk(
     {
         FinishOffThreadScroller(static_cast<uint32_t>(offThreadIndex), offThreadCmdBegin, offThreadRecordBegin, offThreadLayerBegin, ctx.scale, list);
     }
+    phase.Skip();
 
     if (!CFocusRectManager::AreHighVisibilityFocusRectsEnabled())
     {
@@ -3854,6 +3996,7 @@ void ImmediateRenderer::Walk(
     }
     if (layerIndex != SIZE_MAX)
     {
+        phase.Mark(7);
         if (probe.active && std::any_of(list.commands.begin() + layerIndex + 1, list.commands.end(),
             [](const Command& c) { return c.type == CommandType::PushPerspective; }))
         {
@@ -3873,6 +4016,7 @@ void ImmediateRenderer::Walk(
         }
     }
     closeOuter();
+    phase.Mark(8);
 
     // Leaves are cheap to re-emit; record spans for subtrees only (and leaves under WINUI_IMMEDIATE_REUSE_TRANSFORMED,
     // where a leaf whose ancestors moved is re-transformed instead of re-emitted).
@@ -3904,6 +4048,7 @@ void ImmediateRenderer::Walk(
         span.clipDropped = list.clippedDrops != clippedDropsBefore;
         list.spanIndex[element] = static_cast<uint32_t>(list.spans.size());
         list.spans.push_back(span);
+        phase.Mark(9);
     }
 }
 
@@ -4075,7 +4220,7 @@ bool ImmediateRenderer::ReuseSubtree(
         }
         return out;
     };
-    Matrix3x2F delta;
+    Matrix3x2F delta{ 1, 0, 0, 1, 0, 0 };
     if (worldChanged || clipChanged)
     {
         Matrix3x2F inverse;
@@ -4090,28 +4235,79 @@ bool ImmediateRenderer::ReuseSubtree(
             delta = ImmediateIndependent::Multiply(inverse, world);
         }
         const RectF newClip = IntersectRect(parent.clip, parent.contentClip);
+        // Open geometry clip groups (old pop index, clip outside the group). Commands inside carry the clip narrowed by
+        // the group's bounds, which the push recorded as its own clip.
+        std::vector<std::pair<uint32_t, RectF>> clipGroups;
+        // Per open group: its clip rect lies inside the old and new outer clips, so whatever it encloses does too.
+        std::vector<bool> groupContained;
+        RectF expectedClip = span.clip;
+        auto nearRect = [](const RectF& a, const RectF& b)
+        {
+            const float tolerance = 0.01f;
+            return std::fabs(a.left - b.left) <= tolerance && std::fabs(a.top - b.top) <= tolerance
+                && std::fabs(a.right - b.right) <= tolerance && std::fabs(a.bottom - b.bottom) <= tolerance;
+        };
         for (uint32_t i = span.cmdBegin; i < span.cmdEnd; ++i)
         {
             const Command& c = previous.commands[i];
+            if (c.type == CommandType::Nop)
+            {
+                ++g_reuseReasons[15];
+                continue;
+            }
+            if (!clipGroups.empty() && i == clipGroups.back().first)
+            {
+                if (c.type != CommandType::PopGeometryClip)
+                {
+                    ++g_reuseReasons[5];
+                    ++g_reuseReasons[11];
+                    return false;
+                }
+                expectedClip = clipGroups.back().second;
+                clipGroups.pop_back();
+                groupContained.pop_back();
+                continue;
+            }
+            if (c.type == CommandType::PushGeometryClip && IsReuseClipGroupsEnabled() && c.index > i && c.index < span.cmdEnd
+                && nearRect(c.clip, IntersectRect(expectedClip, bounds(c.transform, c.rect))))
+            {
+                const bool contained = (!groupContained.empty() && groupContained.back())
+                    || (Contains(IntersectRect(span.clip, span.contentClip), bounds(c.transform, c.rect))
+                        && Contains(newClip, bounds(ImmediateIndependent::Multiply(c.transform, delta), c.rect)));
+                clipGroups.emplace_back(c.index, expectedClip);
+                groupContained.push_back(contained);
+                expectedClip = c.clip;
+                continue;
+            }
             switch (c.type)
             {
-                case CommandType::Nop:
                 case CommandType::PushLayer:
+                    ++g_reuseReasons[5];
+                    ++g_reuseReasons[16];
+                    return false;
                 case CommandType::PushRoundedClip:
                 case CommandType::PushGeometryClip:
                 case CommandType::PushPerspective:
                     ++g_reuseReasons[5];
+                    ++g_reuseReasons[17];
                     return false;
                 default:
                     break;
             }
-            if (IsPop(c.type) || IsEmptyRect(c.ink) || memcmp(&c.clip, &span.clip, sizeof(RectF)) != 0
-                || IsEmptyRect(IntersectRect(bounds(ImmediateIndependent::Multiply(c.transform, delta), c.ink), c.clip)))
+            const int cmdFail = IsPop(c.type) ? 11
+                : IsEmptyRect(c.ink) ? 12
+                : memcmp(&c.clip, &expectedClip, sizeof(RectF)) != 0 ? 13
+                : IsEmptyRect(IntersectRect(bounds(ImmediateIndependent::Multiply(c.transform, delta), c.ink), c.clip)) ? 14 : 0;
+            if (cmdFail != 0)
             {
                 ++g_reuseReasons[5];
+                ++g_reuseReasons[cmdFail];
                 return false;
             }
-            if (clipChanged
+            // A leaf whose commands were all emitted (none dropped by its clip) holds its full ink, so re-clipping to a
+            // changed clip is exact; the copy recomputes bounds for it.
+            const bool reclipLeaf = IsReuseClipGroupsEnabled() && span.leaf && !span.clipDropped;
+            if (clipChanged && !reclipLeaf && (groupContained.empty() || !groupContained.back())
                 && (!Contains(IntersectRect(span.clip, span.contentClip), bounds(c.transform, c.ink))
                     || !Contains(newClip, bounds(ImmediateIndependent::Multiply(c.transform, delta), c.ink))))
             {
@@ -4119,7 +4315,13 @@ bool ImmediateRenderer::ReuseSubtree(
                 return false;
             }
         }
-        for (uint32_t i = span.recordBegin; i < span.recordEnd; ++i)
+        if (!clipGroups.empty())
+        {
+            ++g_reuseReasons[5];
+            ++g_reuseReasons[11];
+            return false;
+        }
+        for (uint32_t i = span.recordBegin; i < span.recordEnd && !IsReuseClipGroupsEnabled(); ++i)
         {
             const auto record = previous.records.find(previous.recordOrder[i]);
             if (record != previous.records.end() && record->second.hasGroup)
@@ -4167,9 +4369,23 @@ bool ImmediateRenderer::ReuseSubtree(
     {
         list.bitmaps.push_back(std::move(previous.bitmaps[i]));
     }
+    // Geometry clip groups (old pop index, clip outside the group) in the reused range; commands inside are clipped by
+    // the group's re-transformed bounds.
+    std::vector<std::pair<uint32_t, RectF>> copyGroups;
+    RectF groupClip = parent.clip;
+    bool anyClipGroup = false;
+    // Bounds, cover and signatures follow the re-transformed or re-clipped commands.
+    const bool rebound = worldChanged || (clipChanged && IsReuseClipGroupsEnabled());
     for (uint32_t i = span.cmdBegin; i < span.cmdEnd; ++i)
     {
         Command c = previous.commands[i];
+        const bool isGroupPop = !copyGroups.empty() && i == copyGroups.back().first;
+        if (isGroupPop)
+        {
+            groupClip = copyGroups.back().second;
+            copyGroups.pop_back();
+        }
+        const uint32_t oldPopIndex = c.index;
         switch (c.type)
         {
             case CommandType::Text: shift(c.index, strDelta); break;
@@ -4195,16 +4411,59 @@ bool ImmediateRenderer::ReuseSubtree(
         {
             shift(c.foldedFrom, cmdDelta);
         }
-        if (clipChanged)
-        {
-            c.clip = parent.clip;
-        }
-        if (worldChanged)
+        if (worldChanged && !isGroupPop)
         {
             c.transform = ImmediateIndependent::Multiply(c.transform, delta);
+        }
+        if (c.type == CommandType::PushGeometryClip)
+        {
+            anyClipGroup = true;
+            copyGroups.emplace_back(oldPopIndex, groupClip);
+            groupClip = IntersectRect(groupClip, bounds(c.transform, c.rect));
+            if (clipChanged || worldChanged)
+            {
+                c.clip = groupClip;
+            }
+            list.commands.push_back(c);
+            continue;
+        }
+        if (isGroupPop)
+        {
+            list.commands.push_back(c);
+            continue;
+        }
+        if (clipChanged || worldChanged)
+        {
+            c.clip = groupClip;
+        }
+        if (rebound)
+        {
             c.deviceBounds = ToDevice(IntersectRect(bounds(c.transform, c.ink), c.clip), parent.scale);
         }
         list.commands.push_back(c);
+    }
+    // Same as CloseGroup: a group's push/pop bounds are the union of its commands (inner groups are fixed first).
+    if (anyClipGroup && rebound)
+    {
+        const size_t first = list.commands.size() - (span.cmdEnd - span.cmdBegin);
+        for (size_t j = list.commands.size(); j-- > first;)
+        {
+            Command& push = list.commands[j];
+            if (push.type != CommandType::PushGeometryClip)
+            {
+                continue;
+            }
+            RectF groupBounds{};
+            for (size_t k = j + 1; k < push.index; ++k)
+            {
+                if (list.commands[k].type != CommandType::Nop)
+                {
+                    groupBounds = UnionRect(groupBounds, list.commands[k].deviceBounds);
+                }
+            }
+            push.deviceBounds = groupBounds;
+            list.commands[push.index].deviceBounds = groupBounds;
+        }
     }
     for (uint32_t i = span.recordBegin; i < span.recordEnd; ++i)
     {
@@ -4213,7 +4472,7 @@ bool ImmediateRenderer::ReuseSubtree(
         if (record != previous.records.end())
         {
             ElementRecord moved = std::move(record->second);
-            if (worldChanged)
+            if (rebound)
             {
                 // Same as Emitter::Push, for the re-transformed commands; the signature is changed so damage covers the
                 // old and new bounds.
@@ -4238,6 +4497,30 @@ bool ImmediateRenderer::ReuseSubtree(
                 fnv.hash = moved.signature;
                 HashRelative(fnv, parent.world, parent);
                 moved.signature = fnv.hash;
+                if (moved.hasGroup)
+                {
+                    // Only geometry clips (or folded/empty layers) reach here; a superset of the old group bounds is
+                    // fine for damage, and the changed signature damages the old and new bounds.
+                    moved.groupBounds = moved.bounds;
+                    for (size_t ci = list.commands.size() - (span.cmdEnd - span.cmdBegin); ci < list.commands.size(); ++ci)
+                    {
+                        const Command& c = list.commands[ci];
+                        if (c.owner == owner && c.type == CommandType::PushGeometryClip)
+                        {
+                            moved.groupBounds = UnionRect(moved.groupBounds, c.deviceBounds);
+                        }
+                    }
+                    if (!IsEmptyRect(moved.roundedClip))
+                    {
+                        moved.roundedClip = moved.groupBounds;
+                        moved.roundedRadius = std::max(moved.groupBounds.right - moved.groupBounds.left,
+                            moved.groupBounds.bottom - moved.groupBounds.top);
+                    }
+                    Fnv group;
+                    group.hash = moved.groupSignature;
+                    HashRelative(group, parent.world, parent);
+                    moved.groupSignature = group.hash;
+                }
             }
             list.records.emplace(owner, std::move(moved));
             list.recordOrder.push_back(owner);
@@ -5744,8 +6027,51 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
         if (frameNumber % 60 == 0)
         {
             const uint32_t* r = g_reuseReasons;
-            fprintf(statsFile, "# reuse-reasons %u %u %u %u %u %u %u %u %u %u %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]);
+            fprintf(statsFile, "# reuse-reasons %u %u %u %u %u %u %u %u %u %u %u | cmd: pop %u ink %u clip %u offscreen %u | nopSkipped %u layer %u clip3d %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10],
+                r[11], r[12], r[13], r[14], r[15], r[16], r[17]);
             std::fill(std::begin(g_reuseReasons), std::end(g_reuseReasons), 0u);
+            if (!g_reuseByType.empty())
+            {
+                fprintf(statsFile, "# reuse-by-type (reason:type:count):");
+                for (const auto& [k, n] : g_reuseByType)
+                {
+                    fprintf(statsFile, " %u:%u:%u", k >> 16, k & 0xFFFF, n);
+                }
+                fprintf(statsFile, "\n");
+                g_reuseByType.clear();
+            }
+            if (!g_walkProfile.empty())
+            {
+                LARGE_INTEGER freq;
+                QueryPerformanceFrequency(&freq);
+                fprintf(statsFile, "# walk-profile (type count us) per 60 frames:");
+                for (const auto& [t, e] : g_walkProfile)
+                {
+                    fprintf(statsFile, " %u:%u:%.0f", t, e.count, e.ticks * 1e6 / static_cast<double>(freq.QuadPart));
+                }
+                fprintf(statsFile, "\n");
+                g_walkProfile.clear();
+                fprintf(statsFile, "# walk-phases-border (us per 60 frames):");
+                for (uint64_t& p : g_walkPhase)
+                {
+                    fprintf(statsFile, " %.0f", p * 1e6 / static_cast<double>(freq.QuadPart));
+                    p = 0;
+                }
+                fprintf(statsFile, "\n");
+                fprintf(statsFile, "# probe-phases (us per 60 frames):");
+                for (int i = 0; i < 5; ++i)
+                {
+                    fprintf(statsFile, " %.0f", g_probePhase[i] * 1e6 / static_cast<double>(freq.QuadPart));
+                }
+                fprintf(statsFile, " | hit %llu miss %llu calls %llu", g_probePhase[5], g_probePhase[6], g_probePhase[7]);
+                std::fill(std::begin(g_probePhase), std::end(g_probePhase), 0ull);
+                const uint64_t q0 = WalkPhaseTimer::Now();
+                for (int i = 0; i < 1000; ++i)
+                {
+                    (void)WalkPhaseTimer::Now();
+                }
+                fprintf(statsFile, " | qpc ns %.1f\n", (WalkPhaseTimer::Now() - q0) * 1e6 / static_cast<double>(freq.QuadPart));
+            }
         }
         if (state.retained.bails != 0 && frameNumber % 60 == 0)
         {

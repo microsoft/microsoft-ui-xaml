@@ -78,6 +78,16 @@ namespace ImmediateRenderingDetail
         // UI thread only: active double animations by resolved target (rebuilt per frame from the time manager).
         std::unordered_map<const CDependencyObject*, std::vector<AnimationBinding>> animations;
 
+        // WINUI_IMMEDIATE_TRACK_CACHE: per-animation snapshot (timing chain + sampled curve) reused across frames; only
+        // rootParentTime0 is refreshed. Keyed inputs guard pointer reuse; the value check in Track rejects stale entries.
+        struct CachedTrack
+        {
+            const void* easing = nullptr;
+            float from = 0, to = 0, base = 0;
+            ImmediateIndependent::AnimationTrack track;
+        };
+        std::unordered_map<const CDoubleAnimation*, CachedTrack> trackCache;
+
         // Device-lost simulation and recovery (UI thread).
         ImmediateIndependent::DeviceLostSimulation simulation;
         bool simulationParsed = false;
