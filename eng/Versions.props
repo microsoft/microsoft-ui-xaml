@@ -108,7 +108,6 @@
     <SamplesTargetFrameworkMoniker>net8.0-windows$(WindowsAppSdkTargetPlatformVersion)</SamplesTargetFrameworkMoniker>
     <MicrosoftCsWinRTPackageVersion>2.1.1</MicrosoftCsWinRTPackageVersion>
     <MicrosoftCsWinRTv3PackageVersion>3.0.0-preview.261204.1</MicrosoftCsWinRTv3PackageVersion>
-    <TaefCsWinRT3NugetPackageVersion>11.0.261015001-cswinrt3Attributes</TaefCsWinRT3NugetPackageVersion>
     <WindowsAppSdkWindowsSdkPackageVersionSuffix_v3>88-preview</WindowsAppSdkWindowsSdkPackageVersionSuffix_v3>
     <WindowsAppSdkWindowsSdkPackageVersion_v3>10.0.17763.$(WindowsAppSdkWindowsSdkPackageVersionSuffix_v3)</WindowsAppSdkWindowsSdkPackageVersion_v3>
     <MicrosoftWindowsSDKNetRefPackVersionSuffixOverride>38</MicrosoftWindowsSDKNetRefPackVersionSuffixOverride>
@@ -142,7 +141,6 @@
     <WinUIProjectionConsumerTFM Condition="'$(WinUIProjectionConsumerTFM)' == ''">$(WindowsAppSdkTargetFrameworkMoniker)</WinUIProjectionConsumerTFM>
     <WinUIConsumerCsWinRTPackageVersion Condition="'$(UseCsWinRT3)' == 'true' or $(_IsCsWinRTv3)">$(MicrosoftCsWinRTv3PackageVersion)</WinUIConsumerCsWinRTPackageVersion>
     <WinUIConsumerCsWinRTPackageVersion Condition="'$(WinUIConsumerCsWinRTPackageVersion)' == ''">$(MicrosoftCsWinRTPackageVersion)</WinUIConsumerCsWinRTPackageVersion>
-    <TaefNugetPackageVersion Condition="'$(UseCsWinRT3)' == 'true' or $(_IsCsWinRTv3)">$(TaefCsWinRT3NugetPackageVersion)</TaefNugetPackageVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(UseCsWinRT3)' == 'true'">
     <DotNetCoreTargetFrameworkMoniker>$(CsWinRT3TestTargetFramework)</DotNetCoreTargetFrameworkMoniker>
