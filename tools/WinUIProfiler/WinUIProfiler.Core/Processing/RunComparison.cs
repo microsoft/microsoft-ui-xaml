@@ -102,7 +102,8 @@ public static class RunComparison
                 if (!seen.Add(id))
                     throw new InvalidDataException($"The same saved session was selected more than once: '{path}'.");
                 var observations = new List<RecordedScopeObservation>();
-                var ticks = scope == ComparisonScope.Tick ? SessionFile.ReadFrames(path).ToDictionary(tick => tick.FrameId) : null;
+                var frames = SessionFile.ReadFrames(path);
+                var ticks = scope == ComparisonScope.Tick ? frames.ToDictionary(tick => tick.FrameId) : null;
                 var regions = scope == ComparisonScope.Region
                     ? SessionFile.ReadInterestingRows(path).Where(row => row.Type == InterestingRowType.Region)
                         .ToDictionary(row => row.RegionId!.Value)
@@ -127,6 +128,10 @@ public static class RunComparison
                         if (!ValidInterval(region.StartMilliseconds, region.StopMilliseconds) ||
                             info.CompleteFromSeq is { } cutoff && region.StartSeq <= cutoff)
                             throw new InvalidDataException($"Region {selectedId} in '{path}' has missing or trimmed timing endpoints.");
+                        if (frames.Any(tick => tick.ThreadId == region.ThreadId && tick.EndMilliseconds is not null &&
+                            tick.LastSeq >= region.StartSeq && tick.LastSeq <= region.StopSeq &&
+                            !HasTickEndpoints(path, tick, token)))
+                            throw new InvalidDataException($"Region {selectedId} in '{path}' crosses a tick with missing or trimmed timing endpoints.");
                         long Count(string? bucket) => SessionFile.CountSpanEvents(path, region.ThreadId,
                             region.StartSeq, region.StopSeq, bucket, null);
                         observations.Add(new(selectedId, null, region, region.DurationMilliseconds,

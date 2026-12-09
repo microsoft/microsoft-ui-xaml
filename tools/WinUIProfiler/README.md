@@ -1625,8 +1625,10 @@ variation. Selecting the same saved session twice, including a copied file, is
 an error.
 
 Missing IDs, empty selections, incomplete ticks and selected boundaries affected
-by trimming are errors, never zero-duration successes. Only completed regions
-are listed. Capture loss, unknown loss and size-limit trimming remain explicit;
+by trimming are errors, never zero-duration successes. Listed regions come from
+the existing region view; selected regions are also checked for partially
+trimmed ticks that could extend a region past its original end.
+Capture loss, unknown loss and size-limit trimming remain explicit;
 retained scopes can still show observed differences, not complete-work claims.
 The optional sampled-CPU sidecar is not needed or read by this command.
 

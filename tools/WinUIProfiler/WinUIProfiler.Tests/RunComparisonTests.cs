@@ -113,6 +113,14 @@ internal static class RunComparisonTests
                 "A later tick with retained endpoints must remain selectable after trimming.");
             Check(Invoke(["compare-runs", trimmed.Path, "--list"], 0).Contains("trimmed to its size limit"),
                 "Discovery must expose retained capture limits too.");
+            var partialNavigation = WriteTrimmed(directory, navigationInsideTick: true);
+            var reconstructed = SessionFile.ReadInterestingRows(partialNavigation.Path)
+                .Single(row => row.Type == InterestingRowType.Region);
+            Check(reconstructed.StartSeq > SessionFile.ReadInfo(partialNavigation.Path).CompleteFromSeq &&
+                reconstructed.DurationMilliseconds == 108,
+                "The region fixture must start after the trim boundary and cross an unmatched stop to the following complete tick.");
+            Invoke(["compare-runs", before1.Path, partialNavigation.Path, "--before-region", Ids(before1.Regions),
+                "--after-region", reconstructed.RegionId!.Value.ToString()], 3);
             var boundary = Copy(directory, before1.Path, "trimmed-boundary");
             Update(boundary, $"UPDATE SessionInfo SET CompleteFromSeq = {before1.Regions[0]}, CompleteFromQpc = 100");
             ExpectFailure(() => RunComparison.Compare([Select(after1)], [new(boundary, ComparisonScope.Region, [before1.Regions[0]])]));
@@ -229,9 +237,9 @@ internal static class RunComparisonTests
         return new(path, regions.ToArray(), ticks.ToArray());
     }
 
-    private static Recording WriteTrimmed(string directory)
+    private static Recording WriteTrimmed(string directory, bool navigationInsideTick = false)
     {
-        var path = Path.Combine(directory, "trimmed.sqlite");
+        var path = Path.Combine(directory, navigationInsideTick ? "trimmed-navigation.sqlite" : "trimmed.sqlite");
         using var writer = SessionWriter.Create(path, new(42, "ComparisonTests", null, 1000, 0, SessionCoverage.Trace), 1024 * 1024);
         long sequence = 0;
         void Store(long time, string name, params EventField[] fields) =>
@@ -246,8 +254,14 @@ internal static class RunComparisonTests
                     SessionFile.ReadFrames(path).Any(tick => tick.LastSeq == sequence), TimeSpan.FromSeconds(10)),
                     "The size-limited fixture must commit batches before more events are added.");
         }
+        long? navigation = null;
+        if (navigationInsideTick)
+        {
+            navigation = sequence + 1;
+            Store(202, "FrameNavigating");
+        }
         Store(203, "CoreServices_Frame", new("FrameNumber", 1U), new("IsStart", false));
-        var region = sequence + 1;
+        var region = navigation ?? sequence + 1;
         Store(300, "FrameNavigating");
         Store(302, "CoreServices_Frame", new("FrameNumber", 2U), new("IsStart", true));
         Store(310, "CoreServices_Frame", new("FrameNumber", 2U), new("IsStart", false));

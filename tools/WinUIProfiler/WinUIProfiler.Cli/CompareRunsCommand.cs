@@ -47,7 +47,7 @@ internal static class CompareRunsCommand
                 {
                     output.WriteLine($"Session: {catalog.Path} ({catalog.SessionId})");
                     foreach (var warning in catalog.Warnings) output.WriteLine($"Warning: {warning}");
-                    output.WriteLine($"Regions ({catalog.Regions.Count}; only completed regions are listed):");
+                    output.WriteLine($"Regions ({catalog.Regions.Count}; reconstructed from retained events, validated when selected):");
                     foreach (var region in catalog.Regions)
                         output.WriteLine($"  region {region.RegionId}, thread {region.ThreadId}, trigger={region.Trigger}: " +
                             $"{Number(region.StartMilliseconds)}..{Number(region.StopMilliseconds)} ms, " +
