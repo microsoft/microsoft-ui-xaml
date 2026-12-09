@@ -850,7 +850,8 @@ _Check_return_ HRESULT CTextBlock::GetBaselineOffset(_Out_ float *pBaselineOffse
                 {
                     std::vector<DWRITE_LINE_METRICS> lineInformation(m.lineCount);
                     IFC_RETURN(m_pTextLayout->GetLineMetrics(lineInformation.data(), m.lineCount, &actualLineCount));
-                    *pBaselineOffset = lineInformation[0].baseline;
+                    // The baseline is measured from the top of the element, so it includes the top padding, as in the Normal mode.
+                    *pBaselineOffset = m_padding.top + lineInformation[0].baseline;
                 }
             }
         }
@@ -862,7 +863,7 @@ _Check_return_ HRESULT CTextBlock::GetBaselineOffset(_Out_ float *pBaselineOffse
                 float baseline;
                 float lineAdvance;
                 IFC_RETURN(GetLineHeight(&baseline, &lineAdvance));
-                *pBaselineOffset = baseline;
+                *pBaselineOffset = m_padding.top + baseline;
             }
         }
     }

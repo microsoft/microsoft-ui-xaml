@@ -404,6 +404,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: verify that BaselineOffset includes the top Padding, as the
+        // Normal (slow path) layout reports it.
+        //------------------------------------------------------------------------
+        void TextBlockTests::BaselineOffsetIncludesPadding()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='text' Text='Ag'/>"
+                    L"  <TextBlock x:Name='paddedText' Padding='3,20,0,5' Text='Ag'/>"
+                    L"  <TextBlock x:Name='paddedRun' Padding='3,20,0,5'><Run Text='Ag'/></TextBlock>"
+                    L"  <TextBlock x:Name='emptyText'/>"
+                    L"  <TextBlock x:Name='paddedEmptyText' Padding='5,7,11,13'/>"
+                    L"  <TextBlock x:Name='paddedEmptyRun' Padding='5,7,11,13'><Run Text=''/></TextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto getBaselineOffset = [&](Platform::String^ name)
+                {
+                    return static_cast<float>(safe_cast<TextBlock^>(rootPanel->FindName(name))->BaselineOffset);
+                };
+
+                const float text = getBaselineOffset(L"text");
+                const float paddedText = getBaselineOffset(L"paddedText");
+                const float paddedRun = getBaselineOffset(L"paddedRun");
+                LOG_OUTPUT(L"BaselineOffset: Text %f, padded Text %f, padded Run %f", text, paddedText, paddedRun);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(text + 20.0f - paddedText), tolerance, L"Top padding moves the baseline down");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(paddedRun - paddedText), tolerance, L"Text and Run report the same baseline");
+
+                const float emptyText = getBaselineOffset(L"emptyText");
+                const float paddedEmptyText = getBaselineOffset(L"paddedEmptyText");
+                const float paddedEmptyRun = getBaselineOffset(L"paddedEmptyRun");
+                LOG_OUTPUT(L"BaselineOffset: empty Text %f, padded empty Text %f, padded empty Run %f", emptyText, paddedEmptyText, paddedEmptyRun);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyText + 7.0f - paddedEmptyText), tolerance, L"Top padding moves the baseline of an empty TextBlock down");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(paddedEmptyRun - paddedEmptyText), tolerance, L"Empty Text and empty Run report the same baseline");
+            });
+        }
+
+        //------------------------------------------------------------------------
         // Test case: verify empty TextBlock layout.
         //------------------------------------------------------------------------
         void TextBlockTests::EmptyTextBlockMeasure()
