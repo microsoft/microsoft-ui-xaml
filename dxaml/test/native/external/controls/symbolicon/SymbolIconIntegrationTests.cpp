@@ -9,6 +9,7 @@
 #include <generic\DependencyObjectTests.h>
 #include <generic\FrameworkElementTests.h>
 #include <FileLoader.h>
+#include <TreeHelper.h>
 #include <WUCRenderingScopeGuard.h>
 #include "SymbolIconIntegrationTests.h"
 
@@ -84,6 +85,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::SymbolIcon^ symbolIcon;
+        xaml_controls::TextBlock^ textBlock = nullptr;
+        WEX::Common::String perfOptIn;
+        VERIFY_SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"PerfOptIn", perfOptIn));
+        const bool noGrid = perfOptIn.CompareNoCase(L"true") == 0 ||
+            xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::IconNoGridOptimization);
 
         RunOnUIThread([&]()
         {
@@ -100,11 +106,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]
         {
-            auto grid = safe_cast<xaml_controls::Grid^>(xaml_media::VisualTreeHelper::GetChild(symbolIcon, 0));
-            VERIFY_IS_NOT_NULL(grid);
+            VERIFY_ARE_EQUAL(1, xaml_media::VisualTreeHelper::GetChildrenCount(symbolIcon));
+            auto child = xaml_media::VisualTreeHelper::GetChild(symbolIcon, 0);
+            if (noGrid)
+            {
+                textBlock = dynamic_cast<xaml_controls::TextBlock^>(child);
+            }
+            else
+            {
+                auto grid = safe_cast<xaml_controls::Grid^>(child);
+                VERIFY_ARE_EQUAL(1u, grid->Children->Size);
+                VERIFY_ARE_EQUAL(0, safe_cast<xaml_media::SolidColorBrush^>(grid->Background)->Color.A);
+                textBlock = safe_cast<xaml_controls::TextBlock^>(grid->Children->GetAt(0));
+            }
 
-            auto textBlock = safe_cast<xaml_controls::TextBlock^>(xaml_media::VisualTreeHelper::GetChild(grid, 0));
             VERIFY_IS_NOT_NULL(textBlock);
+            if (!textBlock)
+            {
+                return;
+            }
             
             auto actualGlyph = textBlock->Text;
             auto expectedGlyph = ref new Platform::String(L"\uE8FB");
@@ -113,6 +133,125 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Actual glyph: %s", actualGlyph->Data());
 
             VERIFY_ARE_EQUAL(textBlock->Text, expectedGlyph);
+
+            symbolIcon->Symbol = xaml_controls::Symbol::Cancel;
+        });
+        if (!textBlock)
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\uE711"), textBlock->Text);
+            symbolIcon->Width = 80;
+            symbolIcon->Height = 80;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(textBlock, TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(symbolIcon));
+            VERIFY_ARE_EQUAL(1, xaml_media::VisualTreeHelper::GetChildrenCount(symbolIcon));
+
+            // Only the legacy transparent Grid hits the blank area above the centered text.
+            wf::Point blankPoint = { 1, 1 };
+            auto hostPoint = symbolIcon->TransformToVisual(nullptr)->TransformPoint(blankPoint);
+            auto hits = xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(hostPoint, symbolIcon)->First();
+            VERIFY_ARE_EQUAL(!noGrid, hits->HasCurrent);
+        });
+    }
+
+    void SymbolIconIntegrationTests::VerifyInheritedProperties()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ parent;
+        xaml_controls::SymbolIcon^ symbolIcon;
+        xaml_controls::TextBlock^ textBlock;
+
+        RunOnUIThread([&]
+        {
+            parent = safe_cast<xaml_controls::Button^>(xaml_markup::XamlReader::Load(
+                LR"(<Button xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                            Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                            FontSize="32" FontFamily="Arial" FontStyle="Italic" FontWeight="Bold"
+                            FlowDirection="RightToLeft" Language="ar-SA" RequestedTheme="Light">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <SymbolIcon Symbol="Accept" />
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>)"));
+            TestServices::WindowHelper->WindowContent = parent;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            symbolIcon = TreeHelper::GetVisualChildByType<xaml_controls::SymbolIcon>(parent);
+            VERIFY_IS_NOT_NULL(symbolIcon);
+            textBlock = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(symbolIcon);
+            VERIFY_IS_NOT_NULL(textBlock);
+            VERIFY_ARE_EQUAL(parent->Foreground, symbolIcon->Foreground);
+            VERIFY_ARE_EQUAL(parent->Foreground, textBlock->Foreground);
+            VERIFY_ARE_EQUAL(xaml::FlowDirection::RightToLeft, textBlock->FlowDirection);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"ar-SA"), textBlock->Language);
+            VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
+            VERIFY_ARE_EQUAL(wut::FontStyle::Normal, textBlock->FontStyle);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::FontWeights::Normal.Weight, textBlock->FontWeight.Weight);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Segoe Fluent Icons,Segoe MDL2 Assets"), textBlock->FontFamily->Source);
+            VERIFY_IS_FALSE(textBlock->IsTextScaleFactorEnabled);
+
+            parent->RequestedTheme = xaml::ElementTheme::Dark;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(parent->Foreground, symbolIcon->Foreground);
+            VERIFY_ARE_EQUAL(parent->Foreground, textBlock->Foreground);
+            parent->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+            parent->FlowDirection = xaml::FlowDirection::LeftToRight;
+            parent->FontSize = 48;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(parent->Foreground, symbolIcon->Foreground);
+            VERIFY_ARE_EQUAL(parent->Foreground, textBlock->Foreground);
+            VERIFY_ARE_EQUAL(xaml::FlowDirection::LeftToRight, textBlock->FlowDirection);
+            VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
+        });
+    }
+
+    void SymbolIconIntegrationTests::VerifyAutoSuggestBoxFontSizeInheritance()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::AutoSuggestBox^ autoSuggestBox;
+
+        RunOnUIThread([&]
+        {
+            autoSuggestBox = safe_cast<xaml_controls::AutoSuggestBox^>(xaml_markup::XamlReader::Load(
+                LR"(<AutoSuggestBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                    QueryIcon="Find">
+                        <AutoSuggestBox.Resources>
+                            <x:Double x:Key="AutoSuggestBoxIconFontSize">28</x:Double>
+                        </AutoSuggestBox.Resources>
+                    </AutoSuggestBox>)"));
+            TestServices::WindowHelper->WindowContent = autoSuggestBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto symbolIcon = safe_cast<xaml_controls::SymbolIcon^>(autoSuggestBox->QueryIcon);
+            auto textBlock = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(symbolIcon);
+            VERIFY_IS_NOT_NULL(textBlock);
+            VERIFY_ARE_EQUAL(28.0, textBlock->FontSize);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\uE721"), textBlock->Text);
         });
     }
 
