@@ -110,8 +110,10 @@ internal static class RunComparisonTests
                 "A successful-looking summary must not hide lost profiling events.");
             Check(!RunComparison.Compare([old[0]], [current[0]], "navigate").Comparable,
                 "Repeated actions in one invocation do not establish between-run variation.");
-            Check(RunComparison.Compare(old, current, "missing-action").Before.Runs.All(run => run.Successful == 0),
-                "A missing action must remain absent, not a measured zero.");
+            error.GetStringBuilder().Clear();
+            Check(CliApplication.Run(["compare-runs", before, after, "--action", "missing-action"], output, error, default) == 2 &&
+                error.ToString().Contains("Recorded actions: navigate"),
+                "A misspelled action must report the recorded choices, not return an empty successful comparison.");
             Throws(() => RunComparison.Compare(old, [old[0]], "navigate"));
 
             var forged = Path.Combine(directory, "invalid-work.ndjson");

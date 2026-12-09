@@ -32,6 +32,10 @@ public static class RunComparison
         var before = ReadSide(beforePaths);
         var after = ReadSide(afterPaths);
         var all = before.Runs.Concat(after.Runs).Select(run => run.Recording).ToArray();
+        var names = all.SelectMany(run => run.Plan.GetProperty("steps").EnumerateArray())
+            .Select(step => step.GetProperty("name").GetString()!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        if (!names.Contains(action, StringComparer.Ordinal))
+            throw new ArgumentException($"No recorded plan contains action '{action}'. Recorded actions: {string.Join(", ", names)}.");
         if (all.Select(run => run.RunId).Distinct().Count() != all.Length)
             throw new InvalidDataException("The same recorded run cannot be counted twice or appear on both sides.");
         var warnings = new List<string>();
