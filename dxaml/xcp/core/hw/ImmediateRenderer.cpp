@@ -179,6 +179,9 @@ namespace
     // Sub-phases of ProbeIndependent (all elements): 0 opacity, 1 transform model + tracks, 2 render0 eval, 3 progress ring,
     // 4 ticks inside Track(), 5 track-cache hits, 6 track-cache misses, 7 Track() calls.
     uint64_t g_probePhase[8] = {};
+    // ReplayCommands (ticks; glyphs inside rebuilds are also counted in 2): 0 top-level replay, 1 retained layers incl.
+    // rebuilds, 2 rebuilds, 3 glyph runs, 4 geometry clip push/pop, 5 other draws, 6 sprite flush; 7 glyph run count.
+    uint64_t g_drawPhase[8] = {};
     struct WalkPhaseTimer
     {
         bool active = false;
@@ -4825,6 +4828,16 @@ static void ReplayCommands(
     {
         return fullDamage || std::any_of(damage.begin(), damage.end(), [&](const RectF& d) { return RectsIntersect(d, bounds); });
     };
+    struct DrawTimer
+    {
+        bool on;
+        uint64_t& slot;
+        uint64_t start;
+        DrawTimer(bool enable, uint64_t& s) noexcept : on(enable), slot(s), start(enable ? WalkPhaseTimer::Now() : 0) {}
+        ~DrawTimer() { if (on) { slot += WalkPhaseTimer::Now() - start; } }
+    };
+    const bool profile = IsWalkProfileEnabled();
+    DrawTimer totalTimer(profile && retained != nullptr, g_drawPhase[0]);
     std::vector<bool> layerPushed;
     std::vector<bool> perspectiveClipped; // clips3d
     painter.Clear({ 0, 0, 0, 0 });
@@ -4849,6 +4862,7 @@ static void ReplayCommands(
     {
         if (!pendingSprites.empty())
         {
+            DrawTimer flushTimer(profile, g_drawPhase[6]);
             painter.DrawCachedLayerBatch(pendingSprites.data(), static_cast<uint32_t>(pendingSprites.size()));
             pendingSprites.clear();
         }
@@ -5001,6 +5015,7 @@ static void ReplayCommands(
                     break;
                 }
                 const std::vector<RectF> none;
+                DrawTimer rebuildTimer(profile, g_drawPhase[2]);
                 ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
                 painter.EndCachedLayer();
                 entry.signature = info->signature;
@@ -5066,10 +5081,14 @@ static void ReplayCommands(
                 i = c.index; // skip the whole group, including its pop
                 continue;
             }
-            if (retained != nullptr && c.type == CommandType::PushLayer && c.pinned && drawRetained(i, c))
+            if (retained != nullptr && c.type == CommandType::PushLayer && c.pinned)
             {
-                i = c.index;
-                continue;
+                DrawTimer retainedTimer(profile, g_drawPhase[1]);
+                if (drawRetained(i, c))
+                {
+                    i = c.index;
+                    continue;
+                }
             }
             flushSprites();
             popClip();
@@ -5103,6 +5122,7 @@ static void ReplayCommands(
                 path.pointCount = static_cast<uint32_t>(data.points.size());
                 path.nonZeroFill = data.nonZero;
                 setTransform(c.transform);
+                DrawTimer clipTimer(profile, g_drawPhase[4]);
                 painter.PushGeometryClip(path);
             }
             else if (c.type == CommandType::PushPerspective)
@@ -5141,6 +5161,7 @@ static void ReplayCommands(
             }
             else if (c.type == CommandType::PopGeometryClip)
             {
+                DrawTimer clipTimer(profile, g_drawPhase[4]);
                 painter.PopGeometryClip();
             }
             else if (c.type == CommandType::PopPerspective)
@@ -5188,6 +5209,9 @@ static void ReplayCommands(
             currentClip = c.clip;
         }
         setTransform(c.transform);
+        const bool glyph = c.type == CommandType::GlyphRun || c.type == CommandType::BrushGlyphRun;
+        g_drawPhase[7] += profile && glyph ? 1 : 0;
+        DrawTimer drawTimer(profile, g_drawPhase[glyph ? 3 : 5]);
         switch (c.type)
         {
             case CommandType::FillRect:
@@ -6065,6 +6089,13 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 }
                 fprintf(statsFile, " | hit %llu miss %llu calls %llu", g_probePhase[5], g_probePhase[6], g_probePhase[7]);
                 std::fill(std::begin(g_probePhase), std::end(g_probePhase), 0ull);
+                fprintf(statsFile, " | draw-phases (top retained rebuild glyph geoclip other flush us; glyphruns):");
+                for (int i = 0; i < 7; ++i)
+                {
+                    fprintf(statsFile, " %.0f", g_drawPhase[i] * 1e6 / static_cast<double>(freq.QuadPart));
+                }
+                fprintf(statsFile, " %llu", g_drawPhase[7]);
+                std::fill(std::begin(g_drawPhase), std::end(g_drawPhase), 0ull);
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
                 {
