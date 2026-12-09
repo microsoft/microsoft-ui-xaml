@@ -96,6 +96,10 @@
     <ClInclude Include="graphics\image\SVGImageSourceTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\EventHelpers.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaHelperMPE.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\MediaPresenterLayoutAndPowerTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\SyntheticVideoTestHelpers.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\ThumbnailRequestedArgsIdentityTests.h" />
+    <ClInclude Include="graphics\MediaPlayerElement\TimedTextTrackChangeTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementTests.h" />
@@ -125,6 +129,7 @@
     <ClInclude Include="graphics\rendering\RenderTargetBitmapTests.h" />
     <ClInclude Include="graphics\rendering\RenderWalkTests.h" />
     <ClInclude Include="graphics\rendering\RichTextBlockTests.h" />
+    <ClInclude Include="graphics\rendering\RenderingBackgroundTaskStaticsTests.h" />
     <ClInclude Include="graphics\rendering\ShapeTests.h" />
     <ClInclude Include="graphics\rendering\ShutdownTests.h" />
     <ClInclude Include="graphics\rendering\SISTests.h" />
@@ -246,6 +251,9 @@
     <ClCompile Include="graphics\image\LoadedImageSurfaceTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaHelperMPE.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\MediaPresenterLayoutAndPowerTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\ThumbnailRequestedArgsIdentityTests.cpp" />
+    <ClCompile Include="graphics\MediaPlayerElement\TimedTextTrackChangeTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementTests.cpp" />
     <ClCompile Include="graphics\motion\MotionTests.cpp" />
@@ -262,6 +270,7 @@
     <ClCompile Include="graphics\rendering\TextBlockClippingTests.cpp" />
     <ClCompile Include="graphics\rendering\TextBlockTests.cpp" />
     <ClCompile Include="graphics\rendering\RichTextBlockTests.cpp" />
+    <ClCompile Include="graphics\rendering\RenderingBackgroundTaskStaticsTests.cpp" />
     <ClCompile Include="graphics\rendering\ChromeFocusRectangleTests.cpp" />
     <ClCompile Include="graphics\rendering\Transform3DCompNodeTests.cpp" />
     <ClCompile Include="graphics\rendering\TransformTests.cpp" />

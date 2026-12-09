@@ -1,0 +1,450 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include "MediaPresenterLayoutAndPowerTests.h"
+#include <XamlTailored.h>
+#include <TestEvent.h>
+#include "TestCleanupWrapper.h"
+#include <SafeEventRegistration.h>
+#include <TreeHelper.h>
+#include "SyntheticVideoTestHelpers.h"
+#include <DisableErrorReportingScopeGuard.h>
+#include <limits>
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
+    namespace Foundation { namespace Graphics { namespace Media {
+
+        namespace
+        {
+            namespace wmpb = ::Windows::Media::Playback;
+            using namespace SyntheticVideo;
+
+            // Natural size of the synthetic video: a 2:1 aspect ratio, so a swapped width/height computation is visible.
+            const unsigned int c_videoWidth = 128;
+            const unsigned int c_videoHeight = 64;
+
+            // Releases the XAML and media objects of a test on the UI thread (also on failure paths).
+            struct PresenterScene
+            {
+                xaml_controls::Grid^ root = nullptr;
+                xaml_controls::StackPanel^ panel = nullptr;
+                xaml_controls::MediaPlayerElement^ mpe = nullptr;
+                xaml_controls::MediaPlayerPresenter^ presenter = nullptr;
+                wmpb::MediaPlayer^ player = nullptr;
+
+                ~PresenterScene()
+                {
+                    try
+                    {
+                        RunOnUIThread([this]()
+                        {
+                            if (presenter != nullptr)
+                            {
+                                presenter->IsFullWindow = false;
+                            }
+                            if (player != nullptr)
+                            {
+                                try
+                                {
+                                    player->Pause();
+                                }
+                                catch (Platform::Exception^)
+                                {
+                                    WEX::Logging::Log::Warning(L"Failed to pause the player");
+                                }
+                            }
+                            presenter = nullptr;
+                            mpe = nullptr;
+                            panel = nullptr;
+                            root = nullptr;
+                            player = nullptr;
+                        });
+                    }
+                    catch (...)
+                    {
+                        WEX::Logging::Log::Warning(L"Failed to release the media presenter scene on the UI thread");
+                    }
+                }
+            };
+
+            void VerifyDesiredSize(xaml::UIElement^ element, float expectedWidth, float expectedHeight, const wchar_t* what)
+            {
+                const wf::Size desired = element->DesiredSize;
+                VERIFY_IS_TRUE(desired.Width == expectedWidth && desired.Height == expectedHeight,
+                    WEX::Common::String().Format(L"%s: expected desired size %.1fx%.1f, actual %.1fx%.1f", what, expectedWidth, expectedHeight, desired.Width, desired.Height));
+            }
+
+            // The system execution state (CallNtPowerInformation(SystemExecutionState)) reflects the display and system
+            // power requests of all processes; it does not need an elevated process.
+            ULONG ReadSystemExecutionState()
+            {
+                using CallNtPowerInformationFunction = LONG (WINAPI*)(int, PVOID, ULONG, PVOID, ULONG);
+                static const HMODULE powrprof = ::LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+                VERIFY_IS_NOT_NULL(powrprof, L"powrprof.dll loads");
+                const auto callNtPowerInformation = reinterpret_cast<CallNtPowerInformationFunction>(::GetProcAddress(powrprof, "CallNtPowerInformation"));
+                VERIFY_IS_NOT_NULL(callNtPowerInformation, L"CallNtPowerInformation is exported");
+                const int systemExecutionState = 16; // POWER_INFORMATION_LEVEL::SystemExecutionState
+                ULONG state = 0;
+                VERIFY_ARE_EQUAL(0L /*STATUS_SUCCESS*/, callNtPowerInformation(systemExecutionState, nullptr, 0, &state, sizeof(state)), L"The system execution state can be read");
+                return state;
+            }
+
+            const ULONG c_displayAndSystemRequired = ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED;
+
+            const std::chrono::milliseconds c_powerRequestTimeout(5000);
+
+            // Verifies the flags of 'observedFlags' (those not already held by other processes at the start): all set or
+            // all clear. The presenter updates its request from playback state notifications that reach the UI thread
+            // asynchronously, and other processes (system services) can hold a flag briefly, so the expected state is
+            // awaited (bounded) before the final read. A presenter that wrongly holds (or fails to take) its request keeps
+            // that state, so it still fails at the timeout. (No WaitForIdle: some checks run while XAML is suspended.)
+            void VerifyPowerFlags(ULONG observedFlags, bool expected, const wchar_t* what)
+            {
+                const ULONG expectedFlags = expected ? observedFlags : 0UL;
+                RunOnUIThread([]() {});
+                WaitForCondition([&]() { return (ReadSystemExecutionState() & observedFlags) == expectedFlags; }, c_powerRequestTimeout);
+                const ULONG state = ReadSystemExecutionState();
+                VERIFY_ARE_EQUAL(expectedFlags, state & observedFlags,
+                    WEX::Common::String().Format(L"%s: observed required flags 0x%08X (execution state 0x%08X)", what, observedFlags, state));
+            }
+
+            // A looping 128x64 video in a standalone MediaPlayerPresenter (top-left aligned, no explicit size), opened and paused.
+            void CreateStandalonePresenter(PresenterScene& scene)
+            {
+                TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+                RunOnUIThread([&]()
+                {
+                    scene.root = ref new xaml_controls::Grid();
+                    scene.player = ref new wmpb::MediaPlayer();
+                    scene.player->AutoPlay = false;
+                    scene.player->IsLoopingEnabled = true;
+                    scene.presenter = ref new xaml_controls::MediaPlayerPresenter();
+                    scene.presenter->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                    scene.presenter->VerticalAlignment = xaml::VerticalAlignment::Top;
+                    scene.presenter->MediaPlayer = scene.player;
+                    scene.root->Children->Append(scene.presenter);
+                    TestServices::WindowHelper->WindowContent = scene.root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+                RunOnUIThread([&]()
+                {
+                    VERIFY_ARE_EQUAL(c_videoWidth, scene.player->PlaybackSession->NaturalVideoWidth, L"Precondition: natural video width");
+                    VERIFY_ARE_EQUAL(c_videoHeight, scene.player->PlaybackSession->NaturalVideoHeight, L"Precondition: natural video height");
+                });
+            }
+        }
+
+        bool MediaPresenterLayoutAndPowerTests::ClassSetup()
+        {
+            CommonTestSetupHelper::CommonTestClassSetup();
+            return true;
+        }
+
+        bool MediaPresenterLayoutAndPowerTests::TestSetup()
+        {
+            TestServices::WindowHelper->InitializeXaml();
+            return true;
+        }
+
+        bool MediaPresenterLayoutAndPowerTests::TestCleanup()
+        {
+            TestServices::WindowHelper->ShutdownXaml();
+            TestServices::WindowHelper->VerifyTestCleanup();
+            return true;
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: the presenter infers a missing dimension from the natural video size
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::PresenterMeasureInfersMissingDimensionFromVideo()
+        {
+            TestCleanupWrapper cleanup;
+            PresenterScene scene;
+            // Scale 1 so that the layout-rounded sizes are exact in DIPs.
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+            RunOnUIThread([&]()
+            {
+                // Grid -> vertical StackPanel (infinite available height) -> 'panel' -> element.
+                scene.root = ref new xaml_controls::Grid();
+                auto outerPanel = ref new xaml_controls::StackPanel();
+                outerPanel->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                outerPanel->VerticalAlignment = xaml::VerticalAlignment::Top;
+                scene.panel = ref new xaml_controls::StackPanel();
+                scene.panel->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                scene.panel->VerticalAlignment = xaml::VerticalAlignment::Top;
+                scene.player = ref new wmpb::MediaPlayer();
+                scene.player->AutoPlay = false;
+                scene.mpe = ref new xaml_controls::MediaPlayerElement();
+                scene.mpe->AreTransportControlsEnabled = false;
+                scene.mpe->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                scene.mpe->VerticalAlignment = xaml::VerticalAlignment::Top;
+                scene.mpe->SetMediaPlayer(scene.player);
+                scene.mpe->Width = 200;
+                scene.panel->Children->Append(scene.mpe);
+                outerPanel->Children->Append(scene.panel);
+                scene.root->Children->Append(outerPanel);
+                TestServices::WindowHelper->WindowContent = scene.root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                scene.presenter = TreeHelper::GetVisualChildByType<xaml_controls::MediaPlayerPresenter>(scene.mpe);
+                VERIFY_IS_NOT_NULL(scene.presenter, L"Precondition: the element template has a MediaPlayerPresenter");
+                LOG_OUTPUT(L"Only Width=200, no media yet: the inferred height is 0.");
+                VerifyDesiredSize(scene.presenter, 200.0f, 0.0f, L"Width only, natural size 0x0");
+            });
+
+            OpenAndWait(scene.player, [&]() { scene.mpe->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+            // The presenter learns the natural video size from a media notification that reaches the UI thread
+            // asynchronously; wait (bounded) until it has re-measured with a non-zero height, then check exact sizes.
+            VERIFY_IS_TRUE(WaitForUICondition([&]() { return scene.presenter->DesiredSize.Height != 0.0f; }, c_mediaTimeout),
+                L"Precondition: the presenter re-measures after the media opened");
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(c_videoWidth, scene.player->PlaybackSession->NaturalVideoWidth, L"Precondition: natural video width");
+                VERIFY_ARE_EQUAL(c_videoHeight, scene.player->PlaybackSession->NaturalVideoHeight, L"Precondition: natural video height");
+
+                LOG_OUTPUT(L"Only Width=200 with a 128x64 video: height = 200 * 64 / 128.");
+                VerifyDesiredSize(scene.presenter, 200.0f, 100.0f, L"Width only");
+                VERIFY_ARE_EQUAL(200.0, scene.mpe->ActualWidth, L"Element width");
+                VERIFY_ARE_EQUAL(100.0, scene.mpe->ActualHeight, L"Element height follows the inferred presenter height");
+
+                LOG_OUTPUT(L"Only Height=50: width = 50 * 128 / 64.");
+                scene.mpe->ClearValue(xaml::FrameworkElement::WidthProperty);
+                scene.mpe->Height = 50;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 100.0f, 50.0f, L"Height only");
+                VERIFY_ARE_EQUAL(100.0, scene.mpe->ActualWidth, L"Element width follows the inferred presenter width");
+
+                LOG_OUTPUT(L"No explicit size and Stretch=None: the natural video size.");
+                scene.mpe->ClearValue(xaml::FrameworkElement::HeightProperty);
+                scene.mpe->Stretch = xaml_media::Stretch::None;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(xaml_media::Stretch::None, scene.presenter->Stretch, L"Precondition: the element forwards Stretch to its presenter");
+                VerifyDesiredSize(scene.presenter, 128.0f, 64.0f, L"Stretch None, no explicit size");
+
+                LOG_OUTPUT(L"Stretch=Uniform, no explicit size, in a vertical StackPanel of width 200 (infinite height): height = 200 * 64 / 128.");
+                scene.mpe->Stretch = xaml_media::Stretch::Uniform;
+                scene.panel->Width = 200;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 200.0f, 100.0f, L"Finite width, infinite height");
+                VERIFY_ARE_EQUAL(200.0, scene.mpe->ActualWidth, L"Element width is the available width");
+                VERIFY_ARE_EQUAL(100.0, scene.mpe->ActualHeight, L"Element height follows the inferred presenter height");
+
+                LOG_OUTPUT(L"A horizontal StackPanel without a size inside the vertical one (both dimensions infinite): the natural video size.");
+                scene.panel->ClearValue(xaml::FrameworkElement::WidthProperty);
+                scene.panel->Orientation = xaml_controls::Orientation::Horizontal;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 128.0f, 64.0f, L"Both dimensions infinite");
+
+                LOG_OUTPUT(L"The horizontal StackPanel with height 80 (infinite width): width = 80 * 128 / 64.");
+                scene.panel->Height = 80;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 160.0f, 80.0f, L"Infinite width, finite height");
+                VERIFY_ARE_EQUAL(160.0, scene.mpe->ActualWidth, L"Element width follows the inferred presenter width");
+                VERIFY_ARE_EQUAL(80.0, scene.mpe->ActualHeight, L"Element height is the available height");
+
+                // An explicit 0 is an explicit size: the element constrains its presenter to 0 x 80 (finite in both
+                // dimensions), and the presenter uses width 0 and infers the height 0 instead of filling the 80.
+                LOG_OUTPUT(L"Only Width=0, in the horizontal StackPanel of height 80: 0x0.");
+                scene.mpe->Width = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 0.0f, 0.0f, L"Width 0 only");
+
+                LOG_OUTPUT(L"Only Height=0, in a vertical StackPanel of width 300: 0x0.");
+                scene.mpe->ClearValue(xaml::FrameworkElement::WidthProperty);
+                scene.mpe->Height = 0;
+                scene.panel->ClearValue(xaml::FrameworkElement::HeightProperty);
+                scene.panel->Orientation = xaml_controls::Orientation::Vertical;
+                scene.panel->Width = 300;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                // The element constrains its presenter to 300 x 0; the presenter uses height 0 and infers the width 0
+                // instead of filling the 300.
+                VerifyDesiredSize(scene.presenter, 0.0f, 0.0f, L"Height 0 only");
+
+                LOG_OUTPUT(L"Height=0 cleared again: the presenter fills the width 300 and infers the height 150.");
+                scene.mpe->ClearValue(xaml::FrameworkElement::HeightProperty);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VerifyDesiredSize(scene.presenter, 300.0f, 150.0f, L"Finite width 300, infinite height, after the explicit 0 was cleared");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: measuring a standalone presenter with one or both available dimensions infinite
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::StandalonePresenterMeasureFillsFiniteDimensionAndInfersOther()
+        {
+            TestCleanupWrapper cleanup;
+            // A desired size that is not finite makes Measure fail (E_UNEXPECTED); keep such a failure assertable.
+            DisableErrorReportingScopeGuard disableErrorReporting;
+            auto clearLayoutException = wil::scope_exit([]()
+            {
+                try
+                {
+                    TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to clear the last layout exception element");
+                }
+            });
+            PresenterScene scene;
+            // In the window the presenter gets a finite 600x400 constraint; the cases below measure it directly.
+            CreateStandalonePresenter(scene);
+
+            xaml_media::Stretch stretch = xaml_media::Stretch::None;
+            RunOnUIThread([&]() { stretch = scene.presenter->Stretch; });
+            VERIFY_ARE_EQUAL(xaml_media::Stretch::Uniform, stretch, L"Precondition: a presenter stretches Uniform by default");
+
+            const float infinity = std::numeric_limits<float>::infinity();
+            struct Case
+            {
+                float availableWidth;
+                float availableHeight;
+                float expectedWidth;
+                float expectedHeight;
+                const wchar_t* what;
+            };
+            const Case cases[] =
+            {
+                { 200.0f, infinity, 200.0f, 100.0f, L"Finite width 200, infinite height: fills the width, height = 200 * 64 / 128" },
+                { infinity, 80.0f, 160.0f, 80.0f, L"Infinite width, finite height 80: fills the height, width = 80 * 128 / 64" },
+                { infinity, infinity, 128.0f, 64.0f, L"Both infinite: the natural video size" },
+                { 300.0f, 100.0f, 300.0f, 100.0f, L"Both finite: the available size" },
+            };
+            for (const auto& testCase : cases)
+            {
+                LOG_OUTPUT(L"%s", testCase.what);
+                HRESULT measureHr = E_FAIL;
+                wf::Size desired = {};
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        scene.presenter->Measure(wf::Size(testCase.availableWidth, testCase.availableHeight));
+                        measureHr = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        measureHr = e->HResult;
+                    }
+                    desired = scene.presenter->DesiredSize;
+                });
+                VERIFY_ARE_EQUAL(S_OK, measureHr, WEX::Common::String().Format(L"%s: Measure succeeds (the desired size is finite)", testCase.what));
+                VERIFY_IS_TRUE(desired.Width == testCase.expectedWidth && desired.Height == testCase.expectedHeight,
+                    WEX::Common::String().Format(L"%s: expected desired size %.1fx%.1f, actual %.1fx%.1f", testCase.what, testCase.expectedWidth, testCase.expectedHeight, desired.Width, desired.Height));
+            }
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: full-window playback power request across suspend and resume
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::FullWindowPlaybackPowerRequestFollowsSuspendAndResume()
+        {
+            TestCleanupWrapper cleanup;
+
+            // Flags already held by another process cannot show the presenter's request; observe only the others.
+            const ULONG baseline = ReadSystemExecutionState();
+            const ULONG observedFlags = c_displayAndSystemRequired & ~baseline;
+            LOG_OUTPUT(L"Baseline execution state 0x%08X: display required %s, system required %s before the test",
+                baseline, (baseline & ES_DISPLAY_REQUIRED) ? L"already held" : L"clear", (baseline & ES_SYSTEM_REQUIRED) ? L"already held" : L"clear");
+            if (observedFlags == 0)
+            {
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Other processes already hold both the display and the system required flags; the presenter's request cannot be observed.");
+                return;
+            }
+
+            PresenterScene scene;
+            CreateStandalonePresenter(scene);
+
+            bool suspended = false;
+            auto resumeOnExit = wil::scope_exit([&]()
+            {
+                if (suspended)
+                {
+                    try
+                    {
+                        TestServices::WindowHelper->TriggerResume();
+                    }
+                    catch (...)
+                    {
+                        WEX::Logging::Log::Warning(L"Failed to resume XAML");
+                    }
+                }
+            });
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Playing, [&]() { scene.player->Play(); });
+            VerifyPowerFlags(observedFlags, false, L"Playing, not full window");
+
+            RunOnUIThread([&]() { scene.presenter->IsFullWindow = true; });
+            VerifyPowerFlags(observedFlags, true, L"Playing in full window");
+
+            LOG_OUTPUT(L"Suspend: the presenter releases the request.");
+            TestServices::WindowHelper->TriggerSuspend(false /*isTriggeredByResourceTimer*/, true /*allowOfferResources*/);
+            suspended = true;
+            VerifyPowerFlags(observedFlags, false, L"Suspended");
+
+            LOG_OUTPUT(L"Low memory does not change it.");
+            TestServices::WindowHelper->TriggerLowMemory();
+            VerifyPowerFlags(observedFlags, false, L"Suspended after a low memory notification");
+
+            LOG_OUTPUT(L"Resume: the presenter takes the request again.");
+            TestServices::WindowHelper->TriggerResume();
+            suspended = false;
+            VerifyPowerFlags(observedFlags, true, L"Resumed");
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
+            VerifyPowerFlags(observedFlags, false, L"Paused in full window");
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Playing, [&]() { scene.player->Play(); });
+            VerifyPowerFlags(observedFlags, true, L"Playing again in full window");
+
+            RunOnUIThread([&]() { scene.presenter->IsFullWindow = false; });
+            VerifyPowerFlags(observedFlags, false, L"Left full window");
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
+        }
+
+    } } }
+} } } }
