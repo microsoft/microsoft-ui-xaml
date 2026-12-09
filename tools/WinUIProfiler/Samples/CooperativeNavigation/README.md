@@ -27,7 +27,16 @@ Run the profiled command from an elevated interactive shell (or an account
 permitted to record ETW). Keep the whole sample output folder together. It is
 also possible to launch the EXE normally without protocol arguments; it stays
 open with ordinary navigation buttons until closed. `--items` accepts 1–10,000
-and defaults to 100. No keyboard/mouse injection is used.
+and defaults to 100. A missing, nonnumeric or out-of-range value exits with code
+2 before the protocol handshake, even when the runner's pipe switch follows
+`--items`. No keyboard/mouse injection is used.
+
+After building the sample, its actual-process argument regressions can be run
+from the same directory:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --scenario-sample-tests $sample
+```
 
 ## What runs
 

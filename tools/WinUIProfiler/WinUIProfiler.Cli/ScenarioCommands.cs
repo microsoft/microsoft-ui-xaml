@@ -187,6 +187,7 @@ internal static class ScenarioCommands
                     executableSha256 = HashFile(options.Executable),
                     argumentsSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(options.Arguments))),
                     entryAssemblySha256 = EntryAssemblyHash(options.Executable),
+                    providerConfigSha256 = ProviderConfigHash(options),
                     runtimeIdentity = (string?)null, markersPath = options.Markers?.FilePath
                 } }).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
@@ -339,6 +340,21 @@ internal static class ScenarioCommands
         {
             using var input = File.OpenRead(path);
             return Convert.ToHexString(SHA256.HashData(input));
+        }
+
+        static string ProviderConfigHash(Options settings)
+        {
+            // Version the policy tag if TargetConnection's fixed attach provider policy changes.
+            var configuration = new
+            {
+                policy = settings.Baseline ? "no-etw-v1" : "target-connection-attach-defaults-v1",
+                providers = settings.Markers?.Providers.OrderBy(provider => provider.Provider.Id).Select(provider => new
+                {
+                    id = provider.Provider.Id.ToString("D"), level = provider.Level,
+                    keywords = provider.Keywords.ToString("X16", CultureInfo.InvariantCulture), launcher = provider.Launcher
+                }).ToArray() ?? []
+            };
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(configuration, JsonOptions)));
         }
 
         static string? EntryAssemblyHash(string executable)

@@ -488,7 +488,8 @@ The version-1 ledger is the producer contract for repeated scenario comparisons:
 every line is `{ "type": "...", "data": { ... } }`. `start.data` contains
 `schemaVersion`, `runId`, `mode`, `executable`, `workingDirectory`,
 `plan` and `qpcFrequency`. Its `provenance` contains automatic `machine`, `os`,
-`architecture`, `executableSha256`, `entryAssemblySha256`, `argumentsSha256`, `runtimeIdentity` and
+`architecture`, `executableSha256`, `entryAssemblySha256`, `argumentsSha256`,
+`providerConfigSha256`, `runtimeIdentity` and
 `markersPath`. At start the loaded target runtime is not established, so
 `runtimeIdentity` is null, not an inferred SDK version. For a connected
 profiled target, `summary.data.runtimeIdentity` is `WinUI-SHA256:<digest>` for
@@ -499,6 +500,14 @@ and best-effort file version; baseline has null runtime/identity.
 runner's appended pipe arguments. The command line itself is not logged.
 Scenario plan step arguments are still part of the explicit workload plan:
 do not put credentials in the plan.
+`providerConfigSha256` fingerprints the loaded effective marker provider
+GUID/level/keywords/launcher settings in deterministic GUID order, not provider
+aliases, file paths, JSON formatting or input order. It includes a versioned
+`target-connection-attach-defaults-v1` policy tag for the fixed built-in capture
+policy. Baseline fingerprints the explicit `no-etw-v1` policy with no providers;
+its hash is present, not unknown/null. This identifies capture configuration,
+not whether every best-effort system provider was available. Compare this hash
+as well as capture mode and workload conditions.
 
 Each `action.data` retains `id`, `repetition`, `iteration`, `stepIndex`, `step`,
 `outcome`, `process`, `sentQpc`, `receivedQpc`, `roundTripQpc`, `qpcFrequency`,

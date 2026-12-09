@@ -24,8 +24,12 @@ public partial class App : Application
         {
             for (var i = 0; i < arguments.Length; i++)
             {
-                if (arguments[i] == "--items" && ++i < arguments.Length &&
-                    int.TryParse(arguments[i], out var count) && count is >= 1 and <= 10000) ItemCount = count;
+                if (arguments[i] == "--items")
+                {
+                    if (++i >= arguments.Length || !int.TryParse(arguments[i], out var count) || count is < 1 or > 10000)
+                        throw new ArgumentException("--items requires an integer from 1 to 10000.");
+                    ItemCount = count;
+                }
                 else if (arguments[i] == "--winui-profiler-scenario" && i + 2 < arguments.Length)
                 {
                     pipe = arguments[++i];

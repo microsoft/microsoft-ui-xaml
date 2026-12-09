@@ -5,10 +5,12 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Security.Cryptography;
 using WinUIProfiler.Cli;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Metrics;
+using WinUIProfiler.Engine.Launch;
 using WinUIProfiler.Engine.Storage;
 using WinUIProfiler.Engine.Target;
 
@@ -187,6 +189,7 @@ internal static class ScenarioTests
                     "Unrepresentable action totals must not overflow into a valid plan.");
             }
             Console.WriteLine("Passed scenario: profiling consent, unsupported input and action count validation.");
+            await RunProviderProvenanceAsync();
             await RunReviewAsync();
         }
         finally
@@ -197,6 +200,112 @@ internal static class ScenarioTests
                 catch (IOException) when (attempt < 20) { await Task.Delay(100); }
             }
         }
+    }
+
+    internal static async Task RunSampleAsync(string executable)
+    {
+        var directory = Path.Combine(Environment.CurrentDirectory, ".scenario-sample-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var plan = new ScenarioCommands.Plan(1, "sample argument regression", "home", "cooperative", 1, 1,
+                [new("out", "detail"), new("back", "home")], [], 30000, 60000);
+            var planPath = Path.Combine(directory, "plan.json");
+            await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, JsonOptions));
+            foreach (var (name, arguments, valid) in new[]
+            {
+                ("missing-value", "--items", false), ("nonnumeric", "--items nope", false),
+                ("below-range", "--items 0", false), ("above-range", "--items 10001", false),
+                ("valid", "--items 1", true)
+            })
+            {
+                var path = Path.Combine(directory, name + ".ndjson");
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                var code = await ScenarioCommands.RunAsync(["scenario", "run", "--exe", executable, "--arguments", arguments,
+                    "--plan", planPath, "--out", path, "--baseline"], output, error, default);
+                using var rows = ReadResults(path);
+                var summary = rows.Summary;
+                Require(code == (valid ? 0 : 3) && summary.GetProperty("completed").GetInt32() == (valid ? 2 : 0),
+                    $"The real sample must {(valid ? "accept" : "reject")} {name} with the runner's appended protocol arguments: {summary}");
+                if (!valid)
+                    Require(summary.GetProperty("error").GetString()!.Contains("exited with code 2 before", StringComparison.Ordinal),
+                        "Invalid sample options must exit 2 before handshake, not silently use the default item count.");
+                AssertChildExited(summary.GetProperty("process"));
+                Console.WriteLine("Passed scenario sample process: " + name + ".");
+            }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    private static async Task RunProviderProvenanceAsync()
+    {
+        var directory = Path.Combine(Environment.CurrentDirectory, ".scenario-provider-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var planPath = Path.Combine(directory, "plan.json");
+            await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(new ScenarioCommands.Plan(1, "provider provenance",
+                "home", "cooperative", 1, 1, [new("out", "detail")], []), JsonOptions));
+            var configPath = Path.Combine(directory, "markers.json");
+            await File.WriteAllTextAsync(configPath, MarkerConfig.DefaultText);
+            var first = await Fingerprint("default", configPath);
+            var effectiveDefault = CliApplication.LoadMarkers(null, TextWriter.Null);
+            Require(await Fingerprint("implicit", null) ==
+                await Fingerprint("effective-explicit", effectiveDefault.FilePath ?? configPath),
+                "Implicit user/default markers and the same effective explicit configuration must have equal fingerprints.");
+            var config = JsonNode.Parse(MarkerConfig.DefaultText, documentOptions:
+                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
+            var providers = config["providers"]!.AsArray();
+            var reversed = providers.Select(provider => provider!.DeepClone()).Reverse().ToArray();
+            providers.Clear();
+            foreach (var provider in reversed)
+            {
+                provider["level"] ??= 5;
+                provider["keywords"] ??= "0xFFFFFFFFFFFFFFFF";
+                providers.Add(provider);
+            }
+            await File.WriteAllTextAsync(configPath, config.ToJsonString());
+            Require(await Fingerprint("reordered", configPath) == first,
+                "Provider ordering, JSON formatting and explicit defaults must not change an effective-config fingerprint.");
+            var original = config.ToJsonString();
+            foreach (var field in new[] { "guid", "level", "keywords" })
+            {
+                var changed = JsonNode.Parse(original)!;
+                changed["providers"]![0]![field] = field switch
+                {
+                    "guid" => JsonValue.Create("2c7156ab-f447-5ea7-9560-52beca9a7165"),
+                    "level" => JsonValue.Create(3),
+                    _ => JsonValue.Create("0x1")
+                };
+                await File.WriteAllTextAsync(configPath, changed.ToJsonString());
+                Require(await Fingerprint(field, configPath) != first, $"A changed provider {field} must change provenance.");
+            }
+            var baseline = await Fingerprint("baseline", null, baseline: true);
+            Require(baseline == await Fingerprint("baseline-again", null, baseline: true) && baseline != first,
+                "Baseline must identify the known no-ETW configuration with a stable, non-null fingerprint.");
+            Console.WriteLine("Passed scenario: effective provider configuration fingerprints, default equivalence, changed GUID/level/keywords and no-ETW baseline.");
+
+            async Task<string> Fingerprint(string name, string? markers, bool baseline = false)
+            {
+                var path = Path.Combine(directory, name + ".ndjson");
+                using var canceled = new CancellationTokenSource();
+                canceled.Cancel();
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                var code = await ScenarioCommands.RunAsync(["scenario", "run", "--exe",
+                    Path.Combine(AppContext.BaseDirectory, "WinUIProfiler.Tests.exe"), "--plan", planPath, "--out", path,
+                    baseline ? "--baseline" : "--profiled", .. baseline ? Array.Empty<string>() :
+                        new[] { "--trust-local-binaries" }, .. markers is null ? Array.Empty<string>() : new[] { "--markers", markers }],
+                    output, error, canceled.Token);
+                Require(code == 4, "Provenance must be written before canceled startup without launching a target: " + error);
+                using var rows = ReadResults(path);
+                var value = rows.OfType("start").Single().GetProperty("provenance").GetProperty("providerConfigSha256").GetString()!;
+                Require(value.Length == 64, "Every mode must record a provider configuration SHA256.");
+                return value;
+            }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     internal static async Task RunReviewAsync()
