@@ -25,7 +25,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(SetScalePercentageRequiresUIThreadAndLeavesIslandScale)
-                TEST_METHOD_PROPERTY(L"Description", L"The private XamlRenderingBackgroundTask.SetScalePercentage static fails with RPC_E_WRONG_THREAD on a thread without XAML; on the UI thread it accepts 0 and 150 percent without changing the rasterization scale or rendered size of island content.")
+                TEST_METHOD_PROPERTY(L"Description", L"The private XamlRenderingBackgroundTask.SetScalePercentage static fails with RPC_E_WRONG_THREAD on a thread without XAML; on the UI thread, without a test scale override, it accepts 0 and 150 percent (200 if the island is already at 1.5) without changing the island's rasterization scale, raising XamlRoot.Changed or changing the rendered pixel size of island content.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 

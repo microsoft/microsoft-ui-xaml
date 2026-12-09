@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include "..\XamlApiTestHelpers.h"
 
 // Shared helpers for the media presenter, timed text and thumbnail tests: an in-memory video-only MediaStreamSource
 // (the test VMs have no audio endpoint, so the source must carry video to open), media open/seek waits and
@@ -35,21 +36,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return value;
         }
 
-        inline Microsoft::WRL::ComPtr<IUnknown> GetIdentity(Platform::Object^ object)
-        {
-            Microsoft::WRL::ComPtr<IUnknown> identity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(object)->QueryInterface(IID_PPV_ARGS(&identity)));
-            return identity;
-        }
-
-        inline bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return first == second;
-            }
-            return GetIdentity(first).Get() == GetIdentity(second).Get();
-        }
+        using XamlApiTesting::GetIdentity;
+        using XamlApiTesting::IsSameObject;
 
         // Polls (on the calling thread) until 'condition' holds or the timeout elapses; true if it held.
         inline bool WaitForCondition(std::function<bool()> condition, std::chrono::milliseconds timeout)

@@ -97,6 +97,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             const std::chrono::milliseconds c_powerRequestTimeout(5000);
 
+            // Time given to the presenter to react to a playback state notification before a check that expects the request
+            // to stay unchanged (the notification reaches the UI thread asynchronously, so the flags would still match a
+            // request that is about to be released).
+            const std::chrono::milliseconds c_powerSettleTime(1000);
+
+            void SettleBeforeUnchangedPowerCheck()
+            {
+                std::this_thread::sleep_for(c_powerSettleTime);
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
             // Verifies the flags of 'observedFlags' (those not already held by other processes at the start): all set or
             // all clear. The presenter updates its request from playback state notifications that reach the UI thread
             // asynchronously, and other processes (system services) can hold a flag briefly, so the expected state is
@@ -522,6 +533,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_TRUE(WaitForCondition([&]() { return buffering->started.load() > 0; }, c_mediaTimeout), L"Precondition: the playback session raised BufferingStarted");
             // Still buffering here, so every BufferingEnded counted so far belongs to an earlier buffering phase.
             const int endedBeforeRelease = buffering->ended.load();
+            SettleBeforeUnchangedPowerCheck();
             VerifyPowerFlags(observedFlags, true, L"Buffering in full window (a stall keeps the request)");
 
             LOG_OUTPUT(L"Provide the sample: buffering ends and playback continues past the stall.");
@@ -532,6 +544,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Playing &&
                     scene.player->PlaybackSession->Position.Duration > (stallAtMs + 200) * c_hnsPerMs;
             }, c_mediaTimeout), L"Playback continues past the stall position");
+            SettleBeforeUnchangedPowerCheck();
             VerifyPowerFlags(observedFlags, true, L"Playing in full window after the stall");
 
             DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });

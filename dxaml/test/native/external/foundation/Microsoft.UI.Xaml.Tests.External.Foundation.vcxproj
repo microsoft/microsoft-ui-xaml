@@ -100,7 +100,7 @@
     <ClInclude Include="graphics\MediaPlayerElement\SyntheticVideoTestHelpers.h" />
     <ClInclude Include="graphics\MediaPlayerElement\ThumbnailRequestedArgsIdentityTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\TimedTextTrackChangeTests.h" />
-    <ClInclude Include="graphics\PublicApiCallTraceWaiter.h" />
+    <ClInclude Include="graphics\XamlApiTestHelpers.h" />
     <ClInclude Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.h" />
     <ClInclude Include="graphics\MediaPlayerElement\MediaPlayerElementTests.h" />

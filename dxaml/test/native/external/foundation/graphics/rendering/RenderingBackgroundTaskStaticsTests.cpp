@@ -10,7 +10,7 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <FileLoader.h>
 #include <Microsoft.UI.Xaml.h>
-#include "..\PublicApiCallTraceWaiter.h"
+#include "..\XamlApiTestHelpers.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -100,27 +100,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 return statics;
             }
 
-            bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-            {
-                if (first == nullptr || second == nullptr)
-                {
-                    return first == second;
-                }
-                Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
-                Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
-                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-                return firstIdentity.Get() == secondIdentity.Get();
-            }
-
-            using PublicApiTracing::CallAndGetHResult;
-
-            std::wstring ToString(const GUID& guid)
-            {
-                wchar_t buffer[64] = {};
-                ::StringFromGUID2(guid, buffer, ARRAYSIZE(buffer));
-                return buffer;
-            }
+            using XamlApiTesting::CallAndGetHResult;
+            using XamlApiTesting::IsSameObject;
+            using XamlApiTesting::ToString;
 
             // App outer object that composes XamlRenderingBackgroundTask through its factory and keeps only the
             // non-delegating inner object (the delegating interface returned by CreateInstance would reference the outer).
@@ -270,8 +252,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     WEX::Logging::Log::Warning(L"Failed to release the scene on the UI thread");
                 }
             });
-            // Island scale 1, so the rendered pixel size is exact (SetScalePercentage(150) on the island would make it 1.5).
-            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+            // No test override scale: an override pins the effective scale of every content root (the island's too), so a
+            // SetScalePercentage that wrongly scaled the island would not show. The island keeps the host's scale.
+            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 300));
             RunOnUIThread([&]()
             {
                 root = ref new xaml_controls::Grid();
@@ -286,6 +269,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
             TestServices::WindowHelper->WaitForIdle();
 
+            // Renders the border and returns the bitmap's pixel size. The bitmap is kept in shared state until the
+            // render completes and is released on the UI thread.
+            const auto renderBorder = [&](const wchar_t* what)
+            {
+                struct RenderResult
+                {
+                    Event done;
+                    std::atomic<bool> failed{ false };
+                    xaml_media::Imaging::RenderTargetBitmap^ bitmap = nullptr;
+                };
+                auto rendered = std::make_shared<RenderResult>();
+                auto releaseBitmap = wil::scope_exit([rendered]()
+                {
+                    try
+                    {
+                        RunOnUIThread([rendered]() { rendered->bitmap = nullptr; });
+                    }
+                    catch (...)
+                    {
+                        WEX::Logging::Log::Warning(L"Failed to release the RenderTargetBitmap on the UI thread");
+                    }
+                });
+                RunOnUIThread([&]()
+                {
+                    rendered->bitmap = ref new xaml_media::Imaging::RenderTargetBitmap();
+                    concurrency::create_task(rendered->bitmap->RenderAsync(border)).then([rendered](concurrency::task<void> render)
+                    {
+                        try
+                        {
+                            render.get();
+                        }
+                        catch (...)
+                        {
+                            rendered->failed.store(true);
+                        }
+                        rendered->done.Set();
+                    });
+                });
+                VERIFY_IS_TRUE(rendered->done.WaitForNoThrow(std::chrono::milliseconds(10000)), WEX::Common::String().Format(L"%s: RenderAsync completes", what));
+                VERIFY_IS_FALSE(rendered->failed.load(), WEX::Common::String().Format(L"%s: RenderAsync succeeds", what));
+                wf::Size pixelSize = {};
+                RunOnUIThread([&]()
+                {
+                    pixelSize.Width = static_cast<float>(rendered->bitmap->PixelWidth);
+                    pixelSize.Height = static_cast<float>(rendered->bitmap->PixelHeight);
+                });
+                LOG_OUTPUT(L"%s: rendered %.0fx%.0f pixels", what, pixelSize.Width, pixelSize.Height);
+                return pixelSize;
+            };
+
             auto xamlRootChanges = std::make_shared<std::atomic<int>>(0);
             auto xamlRootChanged = CreateSafeEventRegistration(xaml::XamlRoot, Changed);
             double scaleBefore = 0.0;
@@ -299,12 +332,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     ++(*xamlRootChanges);
                 }));
             });
-            VERIFY_ARE_EQUAL(1.0, scaleBefore, L"Precondition: the island rasterization scale is pinned to 1");
+            LOG_OUTPUT(L"Island rasterization scale before: %.3f", scaleBefore);
+            VERIFY_IS_TRUE(scaleBefore > 0.0, L"Precondition: the island has a rasterization scale");
+            // A percentage that differs from the island's own scale, so scaling the island would change it.
+            const unsigned int percentage = (scaleBefore == 1.5) ? 200 : 150;
+            const wf::Size sizeBefore = renderBorder(L"Before SetScalePercentage");
+            VERIFY_IS_TRUE(sizeBefore.Width > 0 && sizeBefore.Height > 0, L"Precondition: the border renders");
 
             // The guard restores 100 percent: the CoreWindow content root that SetScalePercentage scales has no content
             // island in this host, so its original system scale is RootScale::GetSystemScale's default 1.0 (measured by
-            // SetScalePercentageScalesCoreWindowRootImageNaturalSize through LoadedImageSurface.NaturalSize). Here the
-            // test override scale pins every root's effective scale to 1, so that root's system scale is not observable.
+            // SetScalePercentageScalesCoreWindowRootImageNaturalSize through LoadedImageSurface.NaturalSize).
             bool scaled = false;
             auto restoreScale = wil::scope_exit([&]()
             {
@@ -327,70 +364,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 zeroHr = CallAndGetHResult([&]() { statics->SetScalePercentage(0); });
                 scaled = true;
-                scaleHr = CallAndGetHResult([&]() { statics->SetScalePercentage(150); });
+                scaleHr = CallAndGetHResult([&]() { statics->SetScalePercentage(percentage); });
             });
             TestServices::WindowHelper->WaitForIdle();
             VERIFY_ARE_EQUAL(S_OK, zeroHr, L"SetScalePercentage(0) on the UI thread");
-            VERIFY_ARE_EQUAL(S_OK, scaleHr, L"SetScalePercentage(150) on the UI thread");
+            VERIFY_ARE_EQUAL(S_OK, scaleHr, WEX::Common::String().Format(L"SetScalePercentage(%u) on the UI thread", percentage));
 
             double scaleAfter = 0.0;
             RunOnUIThread([&]() { scaleAfter = border->XamlRoot->RasterizationScale; });
             VERIFY_ARE_EQUAL(scaleBefore, scaleAfter, L"The island's rasterization scale is unchanged");
             VERIFY_ARE_EQUAL(0, xamlRootChanges->load(), L"The island's XamlRoot does not report a change");
 
-            struct RenderResult
-            {
-                Event done;
-                std::atomic<bool> failed{ false };
-            };
-            auto rendered = std::make_shared<RenderResult>();
-            xaml_media::Imaging::RenderTargetBitmap^ bitmap = nullptr;
-            auto releaseBitmap = wil::scope_exit([&]()
-            {
-                try
-                {
-                    RunOnUIThread([&]() { bitmap = nullptr; });
-                }
-                catch (...)
-                {
-                    WEX::Logging::Log::Warning(L"Failed to release the RenderTargetBitmap on the UI thread");
-                }
-            });
-            RunOnUIThread([&]()
-            {
-                bitmap = ref new xaml_media::Imaging::RenderTargetBitmap();
-                concurrency::create_task(bitmap->RenderAsync(border)).then([rendered](concurrency::task<void> render)
-                {
-                    try
-                    {
-                        render.get();
-                    }
-                    catch (...)
-                    {
-                        rendered->failed.store(true);
-                    }
-                    rendered->done.Set();
-                });
-            });
-            VERIFY_IS_TRUE(rendered->done.WaitForNoThrow(std::chrono::milliseconds(10000)), L"RenderAsync completes");
-            VERIFY_IS_FALSE(rendered->failed.load(), L"RenderAsync succeeds");
-
-            int pixelWidth = 0;
-            int pixelHeight = 0;
+            const wf::Size sizeAfter = renderBorder(L"After SetScalePercentage");
+            VERIFY_IS_TRUE(sizeAfter.Width == sizeBefore.Width && sizeAfter.Height == sizeBefore.Height, L"The border renders at the same pixel size as before");
             double scaleAfterRender = 0.0;
-            RunOnUIThread([&]()
-            {
-                pixelWidth = bitmap->PixelWidth;
-                pixelHeight = bitmap->PixelHeight;
-                scaleAfterRender = border->XamlRoot->RasterizationScale;
-            });
-            VERIFY_ARE_EQUAL(100, pixelWidth, L"Rendered width uses the unchanged island scale 1");
-            VERIFY_ARE_EQUAL(50, pixelHeight, L"Rendered height uses the unchanged island scale 1");
+            RunOnUIThread([&]() { scaleAfterRender = border->XamlRoot->RasterizationScale; });
             LOG_OUTPUT(L"After a later frame was rendered, the island still has not changed.");
             VERIFY_ARE_EQUAL(scaleBefore, scaleAfterRender, L"The island's rasterization scale is unchanged after rendering");
             VERIFY_ARE_EQUAL(0, xamlRootChanges->load(), L"The island's XamlRoot has not reported a change after rendering");
         }
-
         //------------------------------------------------------------------------
         // Test case: the private SetScalePercentage static scales the CoreWindow content root
         //------------------------------------------------------------------------
@@ -550,7 +542,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             TestCleanupWrapper cleanup;
             DisableErrorReportingScopeGuard disableErrorReporting;
-            using PublicApiTracing::CallAndWaitForPublicApiCallStop;
+            using XamlApiTesting::CallAndWaitForPublicApiCallStop;
             auto statics = GetPrivateStatics();
 
             LOG_OUTPUT(L"SetScalePercentage on the test thread (no XAML core) fails; the stop event carries the failure.");
