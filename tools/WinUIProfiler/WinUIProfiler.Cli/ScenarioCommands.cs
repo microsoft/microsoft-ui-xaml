@@ -4,12 +4,15 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
+using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WinUIProfiler.Contracts;
+using WinUIProfiler.Engine.Launch;
 using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Cli;
@@ -27,7 +30,7 @@ internal static class ScenarioCommands
         int Repetitions, int Iterations, Step[] Steps, int[] SnapshotPositions, int TimeoutMilliseconds = 5000,
         int StartupTimeoutMilliseconds = 15000);
     private sealed record Options(string Executable, string Arguments, string? WorkingDirectory, string Output,
-        bool Baseline, Plan Plan, string? PayloadDirectory, int Endpoint);
+        bool Baseline, Plan Plan, string? PayloadDirectory, int Endpoint, MarkerConfig? Markers);
     private sealed record Reply(int Version, Guid RunId, long Id, string Kind, string Status, int ProcessId,
         long CreationTimeFileTime, string? Nonce = null, string? StartingState = null, string? Error = null,
         long? WorkStartQpc = null, long? WorkEndQpc = null, long? QpcFrequency = null);
@@ -42,7 +45,7 @@ internal static class ScenarioCommands
                 await output.WriteLineAsync("""
                     scenario run --exe FULLPATH --plan PLAN.json --out NEW.ndjson (--baseline | --profiled)
                       [--arguments TEXT] [--working-directory PATH]
-                      Profiled: --trust-local-binaries [--payload-directory PATH] [--endpoint NUMBER]
+                      Profiled: --trust-local-binaries [--payload-directory PATH] [--endpoint NUMBER] [--markers JSON]
                     Launches only a cooperative EXE implementing the version-1 named-pipe protocol.
                     The plan specifies starting state, cooperative input, repetitions, iterations, ordered steps,
                     snapshot positions and a per-operation timeout. Baseline never connects TAP or ETW.
@@ -52,7 +55,7 @@ internal static class ScenarioCommands
                     """).ConfigureAwait(false);
                 return 0;
             }
-            var options = Parse(args);
+            var options = Parse(args, error);
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Scenario execution requires Windows.");
             return await ExecuteAsync(options, output, token, connect).ConfigureAwait(false);
         }
@@ -73,7 +76,7 @@ internal static class ScenarioCommands
         }
     }
 
-    private static Options Parse(string[] args)
+    private static Options Parse(string[] args, TextWriter error)
     {
         if (args.Length < 2 || args[1] != "run") throw new ArgumentException("Use scenario run or scenario --help.");
         // As in live, an application's command line can itself start with '--'.
@@ -89,14 +92,15 @@ internal static class ScenarioCommands
             else tokens.Add(args[i]);
         }
         var values = CommandArguments.Parse(tokens,
-            ["--exe", "--plan", "--out", "--working-directory", "--payload-directory", "--endpoint"],
+            ["--exe", "--plan", "--out", "--working-directory", "--payload-directory", "--endpoint", "--markers"],
             ["--baseline", "--profiled", "--trust-local-binaries"]);
         values.RequirePositionals(0);
         var baseline = values.Has("--baseline");
         if (baseline == values.Has("--profiled")) throw new ArgumentException("Select exactly one of --baseline or --profiled.");
         if (!baseline && !values.Has("--trust-local-binaries"))
             throw new ArgumentException("Profiled mode requires explicit --trust-local-binaries consent.");
-        if (baseline && (values.Has("--trust-local-binaries") || values.Has("--payload-directory") || values.Has("--endpoint")))
+        if (baseline && (values.Has("--trust-local-binaries") || values.Has("--payload-directory") || values.Has("--endpoint") ||
+            values.Has("--markers")))
             throw new ArgumentException("Baseline does not accept profiling options.");
         var executable = values.Required("--exe");
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable) ||
@@ -118,7 +122,8 @@ internal static class ScenarioCommands
         return new(Path.GetFullPath(executable), arguments ?? "", directory, path, baseline, plan,
             baseline ? null : Path.GetFullPath(values.Get("--payload-directory") ??
                 Path.Combine(AppContext.BaseDirectory, "ConnectionPayloads")),
-            values.Integer("--endpoint", 1, 1, ushort.MaxValue));
+            values.Integer("--endpoint", 1, 1, ushort.MaxValue),
+            baseline ? null : CliApplication.LoadMarkers(values.Get("--markers"), error));
     }
 
     private static void Validate(Plan plan)
@@ -163,6 +168,7 @@ internal static class ScenarioCommands
         var canceled = 0;
         var checkpoints = 0;
         var targetTerminated = false;
+        string? runtimeIdentity = null;
         Exception? failure = null;
         string? failureOutcome = null;
         var cleanupErrors = new List<string>();
@@ -173,7 +179,16 @@ internal static class ScenarioCommands
         try
         {
             await Emit("start", new { schemaVersion = 1, runId, mode = options.Baseline ? "baseline" : "profiled",
-                executable = options.Executable, plan, qpcFrequency = Stopwatch.Frequency }).ConfigureAwait(false);
+                executable = options.Executable, workingDirectory = options.WorkingDirectory,
+                plan, qpcFrequency = Stopwatch.Frequency, provenance = new
+                {
+                    machine = Environment.MachineName, os = RuntimeInformation.OSDescription,
+                    architecture = RuntimeInformation.OSArchitecture.ToString(),
+                    executableSha256 = HashFile(options.Executable),
+                    argumentsSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(options.Arguments))),
+                    entryAssemblySha256 = EntryAssemblyHash(options.Executable),
+                    runtimeIdentity = (string?)null, markersPath = options.Markers?.FilePath
+                } }).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             child = TargetLauncher.LaunchUnpackaged(options.Executable,
                 options.Arguments + $" --winui-profiler-scenario {pipeName} {nonce}", options.WorkingDirectory,
@@ -183,14 +198,32 @@ internal static class ScenarioCommands
             await Emit("process", identity.Value).ConfigureAwait(false);
             using (var deadline = Deadline(plan.StartupTimeoutMilliseconds))
             {
-                await pipe.WaitForConnectionAsync(deadline.Token).ConfigureAwait(false);
-                if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var clientPid) || clientPid != identity.Value.ProcessId)
-                    throw new InvalidDataException("The scenario pipe client is not the launched process.");
-                var hello = await ReadReply(deadline.Token).ConfigureAwait(false);
-                CheckIdentity(hello);
-                if (hello.Kind != "hello" || hello.Status != "ready" || hello.Id != 0 ||
-                    hello.Nonce != nonce || hello.RunId != runId)
-                    throw new InvalidDataException("Invalid scenario hello.");
+                var hello = ReceiveHelloAsync();
+                var exited = child.WaitForExitAsync();
+                if (await Task.WhenAny(hello, exited).ConfigureAwait(false) == exited)
+                {
+                    await deadline.CancelAsync().ConfigureAwait(false);
+                    try { await hello.ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { }
+                    throw new IOException($"Cooperative target exited with code {child.ExitCode} before its protocol hello.");
+                }
+                try { await hello.ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
+                {
+                    throw new TimeoutException("The cooperative target did not send its hello before the startup deadline.");
+                }
+
+                async Task ReceiveHelloAsync()
+                {
+                    await pipe.WaitForConnectionAsync(deadline.Token).ConfigureAwait(false);
+                    if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var clientPid) || clientPid != identity.Value.ProcessId)
+                        throw new InvalidDataException("The scenario pipe client is not the launched process.");
+                    var reply = await ReadReply(deadline.Token).ConfigureAwait(false);
+                    CheckIdentity(reply);
+                    if (reply.Kind != "hello" || reply.Status != "ready" || reply.Id != 0 ||
+                        reply.Nonce != nonce || reply.RunId != runId)
+                        throw new InvalidDataException("Invalid scenario hello.");
+                }
             }
             if (!options.Baseline)
             {
@@ -199,7 +232,12 @@ internal static class ScenarioCommands
                 connection = await connect(new(TargetLaunchKind.Attach,
                     child.Id.ToString(CultureInfo.InvariantCulture), "", null, options.PayloadDirectory!, true,
                     checked((ushort)options.Endpoint), identity.Value.CreationTimeFileTime,
-                    options.Output + ".artifacts"), token).ConfigureAwait(false);
+                    options.Output + ".artifacts", options.Markers!.Providers), token).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(connection.RuntimePath))
+                {
+                    try { runtimeIdentity = "WinUI-SHA256:" + HashFile(connection.RuntimePath); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
             }
             for (var repetition = 1; repetition <= plan.Repetitions; repetition++)
             {
@@ -221,7 +259,14 @@ internal static class ScenarioCommands
                 CheckRecording();
             }
             await Command("finish", 0, 0, 0, null).ConfigureAwait(false);
-            using (var deadline = Deadline()) await child.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            using (var deadline = Deadline())
+            {
+                try { await child.WaitForExitAsync(deadline.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
+                {
+                    throw new TimeoutException("The cooperative target did not exit before the finish deadline.");
+                }
+            }
             if (child.ExitCode != 0) throw new IOException($"Cooperative target exited with code {child.ExitCode}.");
             token.ThrowIfCancellationRequested();
             finished = true;
@@ -277,6 +322,11 @@ internal static class ScenarioCommands
             attempted, completed, failed, timedOut, canceled, checkpoints,
             unattempted = (long)plan.Repetitions * plan.Iterations * plan.Steps.Length - attempted,
             baseline = options.Baseline, recording = connection?.Recording, etw = connection?.Etw,
+            runtimeIdentity,
+            runtime = string.IsNullOrEmpty(connection?.RuntimePath) ? null : new
+            {
+                path = connection.RuntimePath, fileVersion = RuntimeVersion(connection.RuntimePath)
+            },
             error = failure?.Message, failureOutcome, cleanupErrors, targetTerminated
         };
         await Emit("summary", summary).ConfigureAwait(false);
@@ -285,17 +335,45 @@ internal static class ScenarioCommands
             JsonOptions)).ConfigureAwait(false);
         return exitCode;
 
-        string Outcome(Exception exception)
+        static string HashFile(string path)
+        {
+            using var input = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(input));
+        }
+
+        static string? EntryAssemblyHash(string executable)
+        {
+            var path = Path.ChangeExtension(executable, ".dll");
+            if (!File.Exists(path)) return null;
+            using var input = File.OpenRead(path);
+            try
+            {
+                using var pe = new PEReader(input, PEStreamOptions.LeaveOpen);
+                if (!pe.HasMetadata) return null;
+            }
+            catch (BadImageFormatException) { return null; }
+            input.Position = 0;
+            return Convert.ToHexString(SHA256.HashData(input));
+        }
+
+        static string? RuntimeVersion(string path)
+        {
+            try { return FileVersionInfo.GetVersionInfo(path).FileVersion; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+                System.ComponentModel.Win32Exception) { return null; }
+        }
+
+        string Outcome(Exception exception, bool deadlineExpired = false)
         {
             // ConnectAsync can aggregate its primary failure with an additional cleanup failure.
             while (exception is AggregateException aggregate && aggregate.InnerExceptions.Count > 0)
                 exception = aggregate.InnerExceptions[0];
-            return exception is TimeoutException ? "timedOut" : exception is OperationCanceledException
-                ? token.IsCancellationRequested ? "canceled" : "timedOut" : "failed";
+            return token.IsCancellationRequested ? "canceled" : deadlineExpired || exception is TimeoutException ? "timedOut" : "failed";
         }
 
         void RecordCleanupError(Exception exception)
         {
+            if (ReferenceEquals(exception, failure)) return;
             cleanupErrors.Add(exception.Message);
             if (failure is null)
             {
@@ -351,9 +429,9 @@ internal static class ScenarioCommands
             Reply? reply = null;
             string outcome;
             Exception? commandError = null;
+            using var deadline = Deadline();
             try
             {
-                using var deadline = Deadline();
                 await pipe.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
                 {
                     version = 1, runId, id, kind, repetition, iteration, stepIndex,
@@ -384,7 +462,7 @@ internal static class ScenarioCommands
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 commandError = ex;
-                outcome = Outcome(ex);
+                outcome = Outcome(ex, deadline.IsCancellationRequested);
                 failureOutcome ??= outcome;
                 if (kind == "step")
                 {
@@ -411,6 +489,8 @@ internal static class ScenarioCommands
             Exception? checkpointError = null;
             SavedTreeSnapshot? snapshot = null;
             object? metrics = null;
+            using var deadline = Deadline();
+            CancellationTokenRegistration registration = default;
             try
             {
                 child!.Refresh();
@@ -420,22 +500,28 @@ internal static class ScenarioCommands
                     privateBytes = child.PrivateMemorySize64, workingSetBytes = child.WorkingSet64, handles = child.HandleCount };
                 if (connection is not null)
                 {
-                    using var deadline = Deadline();
-                    // Stop the whole connection on cancellation before releasing a queued TAP heartbeat.
-                    using var registration = deadline.Token.Register(() => { _ = DisconnectAsync(); });
-                    snapshot = await connection.TakeSnapshotAsync(options.Output + ".artifacts", CancellationToken.None).ConfigureAwait(false);
                     deadline.Token.ThrowIfCancellationRequested();
+                    // Enter capture before a cancellation callback can disconnect its TAP.
+                    var capture = connection.TakeSnapshotAsync(options.Output + ".artifacts", CancellationToken.None);
+                    // Stop the whole connection on cancellation before releasing a queued TAP heartbeat.
+                    registration = deadline.Token.Register(() => { _ = DisconnectAsync(); });
+                    snapshot = await capture.ConfigureAwait(false);
+                    await registration.DisposeAsync().ConfigureAwait(false);
                     CheckRecording();
+                    if (connection.Completion.IsCompleted) throw new IOException("The profiler connection ended during the checkpoint.");
                 }
+                deadline.CancelAfter(Timeout.InfiniteTimeSpan);
+                deadline.Token.ThrowIfCancellationRequested();
                 token.ThrowIfCancellationRequested();
                 checkpoints++;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 checkpointError = ex;
-                outcome = Outcome(ex);
+                outcome = Outcome(ex, deadline.IsCancellationRequested);
                 failureOutcome ??= outcome;
             }
+            finally { await registration.DisposeAsync().ConfigureAwait(false); }
             await Emit("checkpoint", new
             {
                 repetition, afterStep, outcome, process = identity, startQpc, endQpc = Stopwatch.GetTimestamp(),

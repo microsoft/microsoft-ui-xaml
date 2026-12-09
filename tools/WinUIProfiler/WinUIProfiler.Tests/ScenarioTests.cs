@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Security.Cryptography;
 using WinUIProfiler.Cli;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Metrics;
@@ -38,6 +39,21 @@ internal static class ScenarioTests
             using (var rows = ReadResults(Path.Combine(directory, "success.ndjson")))
             {
                 var summary = rows.Summary;
+                var start = rows.OfType("start").Single();
+                var provenance = start.GetProperty("provenance");
+                using (var image = File.OpenRead(executable))
+                    Require(provenance.GetProperty("executableSha256").GetString() == Convert.ToHexString(SHA256.HashData(image)) &&
+                        provenance.GetProperty("machine").GetString() == Environment.MachineName &&
+                        provenance.GetProperty("argumentsSha256").GetString() ==
+                            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("--scenario-probe success"))) &&
+                        !provenance.TryGetProperty("arguments", out _) && !start.TryGetProperty("arguments", out _) &&
+                        provenance.GetProperty("runtimeIdentity").ValueKind == JsonValueKind.Null &&
+                        provenance.GetProperty("architecture").GetString() is { Length: > 0 } &&
+                        provenance.GetProperty("os").GetString() is { Length: > 0 },
+                        "A durable ledger must identify the actual executable and capture conditions without inventing target runtime.");
+                using (var assembly = File.OpenRead(Path.ChangeExtension(executable, ".dll")))
+                    Require(provenance.GetProperty("entryAssemblySha256").GetString() == Convert.ToHexString(SHA256.HashData(assembly)),
+                        "A managed apphost's provenance must also hash its entry assembly, not pretend the host EXE identifies the app code.");
                 Require(summary.GetProperty("attempted").GetInt32() == 500 && summary.GetProperty("completed").GetInt32() == 500 &&
                     summary.GetProperty("planned").GetInt32() == 500 && summary.GetProperty("failed").GetInt32() == 0 &&
                     summary.GetProperty("unattempted").GetInt32() == 0 && summary.GetProperty("checkpoints").GetInt32() == 10,
@@ -191,17 +207,22 @@ internal static class ScenarioTests
         var failures = new List<Exception>();
         var executable = Path.Combine(AppContext.BaseDirectory, "WinUIProfiler.Tests.exe");
         var planPath = Path.Combine(directory, "plan.json");
+        var markersPath = Path.Combine(directory, "markers.json");
+        await File.WriteAllTextAsync(markersPath, """
+            {"version":1,"providers":[{"name":"WinUIProfiler-CooperativeSample","guid":"2c7156ab-f447-5ea7-9560-52beca9a7165"}],"milestones":[]}
+            """);
         var plan = new ScenarioCommands.Plan(1, "profiled roundtrip", "home", "cooperative", 1, 1,
             [new("out", "detail"), new("back", "home")], [0, 2], 500, 60000);
         string[] Arguments(string name, string target, string mode, bool baseline = false) =>
             ["scenario", "run", "--exe", target, "--arguments", "--scenario-probe " + mode,
                 "--plan", planPath, "--out", Path.Combine(directory, name + ".ndjson"), baseline ? "--baseline" : "--profiled",
-                .. baseline ? Array.Empty<string>() : new[] { "--trust-local-binaries" }];
+                .. baseline ? Array.Empty<string>() : new[] { "--trust-local-binaries", "--markers", markersPath }];
         try
         {
             foreach (var mode in new[] { "success", "connect-timeout", "connect-aggregate-timeout", "capture-timeout",
                 "capture-deadline", "capture-cancel", "timeout-cleanup", "timeout-late-cancel", "bad-etw", "bad-recording",
-                "etw-after-setup", "capture-failure" })
+                "etw-after-setup", "capture-failure", "capture-internal-cancel", "capture-entry-cancel",
+                "capture-health-deadline", "dispose-failure" })
             {
                 await Check(mode, async () =>
                 {
@@ -213,6 +234,7 @@ internal static class ScenarioTests
                     using var stop = new CancellationTokenSource();
                     using var connection = new ProfileConnection(mode);
                     if (mode == "timeout-late-cancel") connection.OnDispose = stop.Cancel;
+                    if (mode == "capture-entry-cancel") connection.OnCapture = stop.Cancel;
                     using var output = new StringWriter();
                     using var error = new StringWriter();
                     var run = ScenarioCommands.RunAsync(Arguments(mode, executable, "success"), output, error, stop.Token,
@@ -222,7 +244,9 @@ internal static class ScenarioTests
                             using var child = Process.GetProcessById(int.Parse(settings.Target, System.Globalization.CultureInfo.InvariantCulture));
                             Require(settings.Kind == TargetLaunchKind.Attach && settings.TrustLocalBinaries &&
                                 settings.ExpectedCreationTimeFileTime == child.StartTime.ToFileTimeUtc() &&
-                                settings.SessionDirectory == path + ".artifacts",
+                                settings.SessionDirectory == path + ".artifacts" &&
+                                settings.MarkerProviders is { Count: 1 } &&
+                                settings.MarkerProviders[0].Provider.Id == Guid.Parse("2c7156ab-f447-5ea7-9560-52beca9a7165"),
                                 "The profiled path must attach to the real owned child with exact creation identity and consent.");
                             if (mode == "connect-timeout") throw new TimeoutException("Actual connect deadline.");
                             if (mode == "connect-aggregate-timeout")
@@ -238,7 +262,7 @@ internal static class ScenarioTests
                             stop.Cancel();
                         }
                         var code = await run.WaitAsync(TimeSpan.FromSeconds(70));
-                        Require(code == (mode == "success" ? 0 : mode == "capture-cancel" ? 4 : 3),
+                        Require(code == (mode == "success" ? 0 : mode is "capture-cancel" or "capture-entry-cancel" ? 4 : 3),
                             "Profiled exit must preserve its real outcome: " + output + error);
                         using var rows = ReadResults(path);
                         var summary = rows.Summary;
@@ -250,10 +274,17 @@ internal static class ScenarioTests
                                 connection.Captures == 2 && connection.DisposeCalls == 1,
                                 "Profiled success must attach, capture, disconnect and finish its real child protocol.");
                         }
+                        else if (mode == "dispose-failure")
+                        {
+                            Require(summary.GetProperty("error").GetString() == "Cleanup failed." &&
+                                summary.GetProperty("cleanupErrors").GetArrayLength() == 0 &&
+                                summary.GetProperty("completed").GetInt32() == 2 && connection.DisposeCalls == 1,
+                                "An already-observed disconnect failure must not be repeated as an additional cleanup error.");
+                        }
                         else
                         {
-                            var outcome = mode == "capture-cancel" ? "canceled" :
-                                mode.Contains("timeout", StringComparison.Ordinal) || mode == "capture-deadline" ? "timedOut" : "failed";
+                            var outcome = mode is "capture-cancel" or "capture-entry-cancel" ? "canceled" :
+                                mode.Contains("timeout", StringComparison.Ordinal) || mode.Contains("deadline", StringComparison.Ordinal) ? "timedOut" : "failed";
                             Require(summary.GetProperty("failureOutcome").GetString() == outcome &&
                                 summary.GetProperty("attempted").GetInt32() == 0 &&
                                 summary.GetProperty("targetTerminated").GetBoolean(),
@@ -271,6 +302,9 @@ internal static class ScenarioTests
                                 Require(summary.GetProperty("cleanupErrors").GetArrayLength() > 0 &&
                                     summary.GetProperty("error").GetString() == "Actual snapshot deadline.",
                                     "Cleanup errors must be reported separately without replacing the primary timeout.");
+                            if (mode == "capture-health-deadline")
+                                Require(summary.GetProperty("checkpoints").GetInt32() == 0,
+                                    "A deadline expiring during recording health checks must not complete the checkpoint or run later actions.");
                         }
                         AssertChildExited(summary.GetProperty("process"));
                     }
@@ -282,6 +316,29 @@ internal static class ScenarioTests
                     }
                 });
             }
+
+            await Check("exit-before-hello", async () =>
+            {
+                var path = Path.Combine(directory, "early-exit.ndjson");
+                await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, JsonOptions));
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                Require(await ScenarioCommands.RunAsync(Arguments("early-exit", executable, "exit-before-hello", baseline: true),
+                    output, error, default) == 3, "A child exiting before hello must fail.");
+                using var rows = ReadResults(path);
+                Require(rows.Summary.GetProperty("failureOutcome").GetString() == "failed" &&
+                    rows.Summary.GetProperty("error").GetString()!.Contains("exited with code 17 before", StringComparison.Ordinal),
+                    "Report the owned child's real exit code, not an expired startup deadline.");
+            });
+            await Check("invalid-explicit-markers", async () =>
+            {
+                var path = Path.Combine(directory, "bad-markers.ndjson");
+                await File.WriteAllTextAsync(markersPath, "{invalid");
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                Require(await ScenarioCommands.RunAsync(Arguments("bad-markers", executable, "success"), output, error, default) == 3 &&
+                    !File.Exists(path), "An invalid explicit marker configuration must fail before launch or results creation.");
+            });
 
             var alias = Path.Combine(directory, "alias");
             var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"))
@@ -381,7 +438,15 @@ internal static class ScenarioTests
         public MetricHistory? History => null;
         public EtwStatus? Etw => new(false, 1, 1, 0, 0, 0);
         private int healthReads;
-        public string? EtwError => mode == "bad-etw" || mode == "etw-after-setup" && ++healthReads > 1 ? "ETW unavailable" : null;
+        public string? EtwError
+        {
+            get
+            {
+                healthReads++;
+                if (mode == "capture-health-deadline" && healthReads == 2) Thread.Sleep(650);
+                return mode == "bad-etw" || mode == "etw-after-setup" && healthReads > 1 ? "ETW unavailable" : null;
+            }
+        }
         public RecordingStatus? Recording => mode == "bad-recording" ? null : new("test.sqlite", 1, 1, 1, null);
         public string? RecordingError => null;
         private TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -393,6 +458,13 @@ internal static class ScenarioTests
         {
             Captures++;
             Capturing.TrySetResult();
+            OnCapture?.Invoke();
+            if (mode == "capture-entry-cancel") throw new InvalidOperationException("Disconnected before capture entry.");
+            if (mode == "capture-internal-cancel")
+            {
+                Ended.TrySetResult();
+                throw new OperationCanceledException("Sampler or target stopped before the checkpoint deadline.");
+            }
             if (mode is "capture-timeout" or "timeout-cleanup" or "timeout-late-cancel")
                 throw new TimeoutException("Actual snapshot deadline.");
             if (mode == "capture-failure") throw new IOException("Capture failed.");
@@ -410,10 +482,13 @@ internal static class ScenarioTests
             OnDispose?.Invoke();
             Stopped.Cancel();
             Ended.TrySetResult();
-            return mode == "timeout-cleanup" ? ValueTask.FromException(new IOException("Cleanup failed.")) : ValueTask.CompletedTask;
+            return mode is "timeout-cleanup" or "dispose-failure"
+                ? ValueTask.FromException(disposeError) : ValueTask.CompletedTask;
         }
         public void Dispose() => Stopped.Dispose();
         internal Action? OnDispose { get; set; }
+        internal Action? OnCapture { get; set; }
+        private readonly IOException disposeError = new("Cleanup failed.");
     }
 
     private static async Task<(int Code, string Output, string Error)> RunCliAsync(string[] args)
@@ -450,6 +525,7 @@ internal static class ScenarioTests
     // A WinUI app implements the same protocol and replies only after its own UI-thread work has completed.
     internal static async Task<int> RunProbeAsync(string mode, string pipeName, string nonce)
     {
+        if (mode == "exit-before-hello") return 17;
         var runId = Guid.ParseExact(pipeName["WinUIProfiler-Scenario-".Length..], "N");
         using var process = Process.GetCurrentProcess();
         var created = process.StartTime.ToFileTimeUtc();

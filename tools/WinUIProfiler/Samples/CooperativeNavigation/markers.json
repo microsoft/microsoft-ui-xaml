@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "providers": [
+    { "name": "WinUIProfiler-CooperativeSample", "guid": "2c7156ab-f447-5ea7-9560-52beca9a7165" }
+  ],
+  "milestones": []
+}

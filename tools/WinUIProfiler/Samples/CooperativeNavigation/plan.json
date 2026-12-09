@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "WinUI Frame navigation roundtrips",
+  "startingState": "home",
+  "inputMethod": "cooperative",
+  "repetitions": 5,
+  "iterations": 50,
+  "steps": [
+    { "name": "out", "argument": "detail" },
+    { "name": "back", "argument": "home" }
+  ],
+  "snapshotPositions": [0, 100],
+  "timeoutMilliseconds": 30000,
+  "startupTimeoutMilliseconds": 60000
+}

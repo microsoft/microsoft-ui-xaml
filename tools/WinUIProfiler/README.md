@@ -351,6 +351,12 @@ the protocol below. There is no input injection or Computer Use dependency.
 One run owns only the process it creates; it never terminates pre-existing
 targets or other processes with the same executable name.
 
+For a ready-to-run **real WinUI** workload, build and run
+[`Samples\CooperativeNavigation`](Samples/CooperativeNavigation/README.md).
+It navigates between actual pages and acknowledges their layout completion,
+not presentation; its plan and marker-provider configuration are checked in.
+You do not need to implement the protocol to try this workload.
+
 ```powershell
 dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --scenario-tests
 
@@ -402,7 +408,7 @@ working-set bytes and handle count. They explicitly say
 `snapshotState: "notRequestedBaseline"`; no tree or profiler measurements are
 invented. Run a separate invocation with a new output path for comparisons.
 
-For a compatible cooperative WinUI EXE, replace `--baseline` with
+For a compatible cooperative WinUI EXE (including that sample), replace `--baseline` with
 `--profiled --trust-local-binaries --payload-directory <ConnectionPayloads>`.
 The runner launches the app itself, verifies its protocol hello, then uses the
 existing `TargetConnection` attach path with the exact PID and creation
@@ -413,7 +419,9 @@ separately from actions. Missing/failed/trimmed recordings, lost/dropped ETW
 events, failed captures or a failed connection make the run incomplete.
 Recording health is checked before setup and every action, even when the plan
 has no checkpoints; a known recording failure stops the workload immediately.
-The console probe cannot pass this profiled path because it is not WinUI.
+Use `--markers <file>` to record the sample's action events; absent an explicit
+file, the same user/default marker configuration and warning fallback as `live`
+is used. The console probe cannot pass this profiled path because it is not WinUI.
 The focused tests also exercise this runner's profiled lifecycle with the
 existing live-connection test interface and a real cooperative child. Those
 connection stubs are not a healthy WinUI/TAP integration smoke.
@@ -425,6 +433,10 @@ then appends `--winui-profiler-scenario <pipe-name> <nonce>` to the EXE's
 configured command line. The app connects with `NamedPipeClientStream` and
 sends/reads UTF-8 newline-delimited JSON (no other output on this pipe).
 `runId` is the GUID in the suffix of `WinUIProfiler-Scenario-<runId:N>`.
+JSON GUID values use the standard hyphenated **D** form; only the pipe-name
+suffix uses **N**. Property names are exactly camelCase and case-sensitive.
+The reply schema below plus the documented optional reply fields is strict:
+unknown/extra properties are rejected. Optional fields may be omitted or null.
 Both the actual pipe-client PID and every reply's PID/creation FILETIME must
 match the newly launched process. Replies use these fields:
 
@@ -471,6 +483,39 @@ planned/attempted/completed/failed/timedOut/canceled/unattempted actions.
 additional disposal errors appear in `cleanupErrors` without changing it.
 If the runner itself crashes, an output without a final summary is incomplete.
 Stdout prints one JSON summary referencing the durable file.
+
+The version-1 ledger is the producer contract for repeated scenario comparisons:
+every line is `{ "type": "...", "data": { ... } }`. `start.data` contains
+`schemaVersion`, `runId`, `mode`, `executable`, `workingDirectory`,
+`plan` and `qpcFrequency`. Its `provenance` contains automatic `machine`, `os`,
+`architecture`, `executableSha256`, `entryAssemblySha256`, `argumentsSha256`, `runtimeIdentity` and
+`markersPath`. At start the loaded target runtime is not established, so
+`runtimeIdentity` is null, not an inferred SDK version. For a connected
+profiled target, `summary.data.runtimeIdentity` is `WinUI-SHA256:<digest>` for
+the observed loaded WinUI DLL when readable, otherwise null. This is not the
+host CLR version. `summary.data.runtime` separately reports its observed path
+and best-effort file version; baseline has null runtime/identity.
+`argumentsSha256` hashes the exact UTF-8 supplied app command line, excluding the
+runner's appended pipe arguments. The command line itself is not logged.
+Scenario plan step arguments are still part of the explicit workload plan:
+do not put credentials in the plan.
+
+Each `action.data` retains `id`, `repetition`, `iteration`, `stepIndex`, `step`,
+`outcome`, `process`, `sentQpc`, `receivedQpc`, `roundTripQpc`, `qpcFrequency`,
+the correlated `reply` (including `workStartQpc`/`workEndQpc`/`qpcFrequency`)
+and `error`. `summary.data` is authoritative only when exitCode is 0, state is
+`completed`, every planned action was explicitly completed, and counts/identity
+match the actions. A comparison reader must reject missing/duplicate actions,
+incomplete runs and mismatched run/process identities, not treat them as zero
+work. Preserve the plan, input arguments, checkpoint policy and capture mode
+when collecting repeated before/after ledgers. Build hashes may intentionally
+differ between sides but must be consistent within a side. Missing runtime
+identity remains unverified. No manually authored measurement JSON is needed.
+The SHA256 covers the selected EXE, not its entire dependency graph.
+`entryAssemblySha256` hashes a managed same-basename DLL when present; native
+or absent entry assemblies are null. For managed apphosts, compare both hashes:
+the host EXE can be unchanged when the app assembly changes. These fields are
+not proof that every dependency is identical.
 
 Exit codes are 0 completed, 2 invalid usage/plan, 3 failed/incomplete/timed out,
 4 external cancellation. Cleanup disconnects profiling first and uses the
