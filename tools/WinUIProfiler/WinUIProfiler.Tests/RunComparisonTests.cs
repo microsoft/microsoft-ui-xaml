@@ -21,6 +21,23 @@ internal static class RunComparisonTests
                 "Read target work from actual producer-shaped records and compare per-run medians, not pooled actions.");
             Check(comparison.Before.Runs[0].Recording.Actions.All(action => action.WorkMilliseconds != action.RoundTripMilliseconds),
                 "Protocol waits must remain separate from recorded target work.");
+            string[] control = [WriteRun(directory, "control-one", [5, 15], "old"),
+                WriteRun(directory, "control-two", [20, 30], "old")];
+            var sameBuild = RunComparison.Compare(old, control, "navigate");
+            Check(sameBuild.SameBuild is true && sameBuild.Note.Contains("same-build control") &&
+                sameBuild.Note.Contains("not evidence of a code-change improvement"),
+                "Different times with the same recorded build identities must be labeled as a control, not a fix gain.");
+            var observedRuntime = Path.Combine(directory, "observed-runtime.ndjson");
+            var runtimeLines = File.ReadAllLines(current[0]);
+            var runtimeStart = JsonNode.Parse(runtimeLines[0])!;
+            runtimeStart["data"]!["provenance"]!["runtimeIdentity"] = null;
+            runtimeLines[0] = runtimeStart.ToJsonString();
+            var runtimeEnd = JsonNode.Parse(runtimeLines[^1])!;
+            runtimeEnd["data"]!["runtimeIdentity"] = "Runtime1";
+            runtimeLines[^1] = runtimeEnd.ToJsonString();
+            File.WriteAllLines(observedRuntime, runtimeLines);
+            Check(RunComparison.Compare(old, [observedRuntime, current[1]], "navigate").Comparable,
+                "Use the target runtime observed after connection and written in the final producer summary.");
             using var output = new StringWriter();
             using var error = new StringWriter();
             Check(CliApplication.Run(["compare-runs", before, after, "--action", "navigate", "--json"], output, error, default) == 0,

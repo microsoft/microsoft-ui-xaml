@@ -17,7 +17,10 @@ public sealed record RecordedRunSummary(RecordedScenarioRun Recording, int Succe
 public sealed record RecordedRunSide(IReadOnlyList<RecordedRunSummary> Runs, MeasurementDistribution RunMedians);
 public sealed record RunComparisonResult(int SchemaVersion, string Action, bool Comparable,
     IReadOnlyList<string> Warnings, RecordedRunSide Before, RecordedRunSide After, decimal? MedianChangeMilliseconds,
-    string Note);
+    string Note)
+{
+    public bool? SameBuild { get; init; }
+}
 
 public static class RunComparison
 {
@@ -56,7 +59,9 @@ public static class RunComparison
                 warnings.Add($"{name} contains incomplete runs or runs without the selected action; these are excluded from the run-median distribution.");
             foreach (var field in new[] { "executableSha256", "runtimeIdentity" })
             {
-                var values = included.Select(run => Property(run.Recording.Provenance, field)).ToArray();
+                var values = included.Select(run => field == "runtimeIdentity"
+                    ? RuntimeIdentity(run.Recording)
+                    : Property(run.Recording.Provenance, field)).ToArray();
                 if (values.Any(value => string.IsNullOrWhiteSpace(value)))
                     warnings.Add($"{name} has unknown {field}; build consistency is unverified.");
                 else if (values.Distinct(StringComparer.Ordinal).Skip(1).Any())
@@ -73,9 +78,17 @@ public static class RunComparison
         if (before.Runs.Count != after.Runs.Count) warnings.Add("Before and after contain different numbers of recorded runs.");
         token.ThrowIfCancellationRequested();
         var comparable = warnings.Count == 0;
+        var oldBuild = before.Runs[0].Recording;
+        var newBuild = after.Runs[0].Recording;
+        bool? sameBuild = comparable ? Property(oldBuild.Provenance, "executableSha256") ==
+            Property(newBuild.Provenance, "executableSha256") &&
+            Property(oldBuild.Provenance, "entryAssemblySha256") == Property(newBuild.Provenance, "entryAssemblySha256") &&
+            RuntimeIdentity(oldBuild) == RuntimeIdentity(newBuild) : null;
         return new(1, action, comparable, warnings, before, after,
             comparable ? after.RunMedians.Median - before.RunMedians.Median : null,
-            "All timings come from scenario-runner action records, not user-entered measurements. Work time is the target's validated work interval, not protocol round-trip time or presentation. Runs remain separate; P95 uses nearest rank. Metadata matches do not establish statistical significance. Different before/after build identities are intentional; each side must be internally consistent.");
+            "All timings come from scenario-runner action records, not user-entered measurements. Work time is the target's validated work interval, not protocol round-trip time or presentation. Runs remain separate; P95 uses nearest rank. Metadata matches do not establish statistical significance. Different before/after build identities are intentional; each side must be internally consistent." +
+            (sameBuild == true ? " This is a same-build control: recorded app/runtime identities match across both sides, so the timing difference is not evidence of a code-change improvement." : ""))
+            { SameBuild = sameBuild };
 
         RecordedRunSide ReadSide(IReadOnlyList<string> paths)
         {
@@ -249,6 +262,9 @@ public static class RunComparison
     private static string? Property(JsonElement? element, string name) =>
         element is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty(name, out var property) &&
         property.ValueKind == JsonValueKind.String ? property.GetString() : null;
+
+    private static string? RuntimeIdentity(RecordedScenarioRun run) =>
+        Property(run.Summary, "runtimeIdentity") ?? Property(run.Provenance, "runtimeIdentity");
 
     private static MeasurementDistribution Distribution(IReadOnlyList<decimal> values)
     {

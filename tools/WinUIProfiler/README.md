@@ -1552,7 +1552,9 @@ presentation. Plan, mode or captured-condition differences withhold the delta;
 missing provenance remains unverified. Executable and runtime identities may
 intentionally differ between before and after, but must be known and consistent
 within each side. A match of recorded conditions does not prove statistical
-significance. Existing recordings without the required provenance still show
+significance. Matching app/runtime identities across both sides are explicitly
+labeled a same-build control, not evidence that a code change improved timing.
+Existing recordings without the required provenance still show
 their observations, but do not acquire invented metadata or a claimed improvement.
 
 ## Launch timeline
