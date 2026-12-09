@@ -66,7 +66,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="Virtualization"
-                    Description="Grouping the large set adds header rows, and Visible rows should still follow the viewport rather than the group count. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and, as any change to its rules does in WPF, replaces a header sort with its own sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
+                    Description="Grouping the large set adds header rows, and Visible rows should still follow the viewport rather than the group count. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows in the same View and, as any change to its rules does in WPF, replaces a header sort with its own sort.">
                     <ComboBoxItem Content="Department" Tag="Department"/>
                     <ComboBoxItem Content="Office" Tag="Office"/>
                     <ComboBoxItem Content="Role" Tag="Role"/>

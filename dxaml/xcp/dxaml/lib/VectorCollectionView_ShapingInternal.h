@@ -3253,6 +3253,7 @@ namespace DirectUI::ShapingEngine
                 pParent = spNewGroup.Get();
             }
 
+            // The new group is not in the view yet, so a reorder inside it has nothing to raise.
             bool isReordered = false;
             IFC_RETURN(pRoot->SortVariableLevels(pInsertion->spNewGroup.Get(), level + 1, &isReordered));
 

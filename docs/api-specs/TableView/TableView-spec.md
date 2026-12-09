@@ -629,6 +629,8 @@ When `ItemsSource` changes, a header sort follows the data:
 - **New data** (a different `SourceCollection`) clears the sort, as WPF's `DataGrid` does.
 - A rule change of any kind on the `CollectionViewSource` (a sort, group or `Filter` handler change, `Culture` or live shaping; in C#, a `Filter` handler change counts only for the first handler added or the last removed) copies all its rules into its view, as WPF's `CollectionViewSource` does, so it replaces a header sort with the `CollectionViewSource`'s own sort (none, if it has none), and a `Filter` set on the view with its `Filter` event (none, if it has no handlers); the arrow follows the view. A `CustomSortComparer` column's sort is the view's `CustomSort`, which is replaced only when the `CollectionViewSource` has a sort (as in WPF) or a `CustomSort` (WinUI only) of its own. `Refresh()` copies no rule (other than one a failed copy left pending), so filtering again with it keeps a header sort.
 
+To filter, attach one `Filter` handler that reads the current filter input, and call `Refresh()` on the `CollectionViewSource` or its view when the input changes. Adding or removing a handler re-applies all the `CollectionViewSource`'s rules, which replaces a header sort. In C#, a `Filter` handler added after the first does not reach the native event, so after adding or removing one while another is attached, call `Refresh()`.
+
 > `TableViewSource`, the table-specific shaping source of earlier previews, has been removed; `CollectionViewSource` replaces it.
 
 ### Hierarchical rows

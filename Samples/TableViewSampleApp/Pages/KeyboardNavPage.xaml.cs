@@ -266,8 +266,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
             _fixtureSource.GroupDescriptions.Clear();
         }
 
-        // Turning grouping on or off gives the CollectionViewSource a new View.
-        AssessmentTable.ItemsSource = _fixtureSource.View;
         SetLastAction(GroupingToggle.IsOn
             ? "Fixture grouped by Department on the same CollectionViewSource."
             : "Fixture grouping cleared on the same CollectionViewSource.");

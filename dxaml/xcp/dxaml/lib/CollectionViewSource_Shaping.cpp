@@ -630,7 +630,9 @@ _Check_return_ HRESULT GroupDescription::put_CustomSortImpl(_In_opt_ xaml_data::
     }
 
     // Setting the same CustomSort with no SortDescriptions to clear is not a change.
-    if (pValue == m_tpCustomSort.Get() && sortCount == 0)
+    bool isSame = false;
+    IFC_RETURN(IsSameObject(pValue, m_tpCustomSort.Get(), &isSame));
+    if (isSame && sortCount == 0)
     {
         return S_OK;
     }
@@ -1457,7 +1459,9 @@ _Check_return_ HRESULT CollectionViewSource::put_CustomSortImpl(_In_opt_ xaml_da
     }
 
     // Setting the same CustomSort is not a change, as for a dependency property.
-    if (pValue == m_tpCustomSort.Get() && sortCount == 0)
+    bool isSame = false;
+    IFC_RETURN(IsSameObject(pValue, m_tpCustomSort.Get(), &isSame));
+    if (isSame && sortCount == 0)
     {
         return S_OK;
     }

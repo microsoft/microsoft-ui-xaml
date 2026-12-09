@@ -129,7 +129,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="Showcase"
-                    Description="Grouped, a header sort orders the rows within each group and the groups follow their first rows, and live updates keep running. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and, as any change to its rules does in WPF, replaces a header sort with its own sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
+                    Description="Grouped, a header sort orders the rows within each group and the groups follow their first rows, and live updates keep running. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows in the same View and, as any change to its rules does in WPF, replaces a header sort with its own sort.">
                     <ComboBoxItem Content="Department" Tag="Department"/>
                     <ComboBoxItem Content="Role" Tag="Role"/>
                     <ComboBoxItem Content="Active" Tag="IsActive"/>

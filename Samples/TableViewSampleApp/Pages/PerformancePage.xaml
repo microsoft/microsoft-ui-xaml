@@ -57,7 +57,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="Performance"
-                    Description="Grouping is timed too: Last action reports how long grouping or ungrouping took on the current dataset. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows and, as any change to its rules does in WPF, replaces a header sort with its own sort; turning grouping on or off gives the CollectionViewSource a new View, which the page shows.">
+                    Description="Grouping is timed too: Last action reports how long grouping or ungrouping took on the current dataset. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows in the same View and, as any change to its rules does in WPF, replaces a header sort with its own sort.">
                     <ComboBoxItem Content="Department" Tag="Department"/>
                     <ComboBoxItem Content="Office" Tag="Office"/>
                     <ComboBoxItem Content="Active" Tag="IsActive"/>

@@ -218,7 +218,7 @@ public sealed partial class ShapingOptions : UserControl
         }
     }
 
-    // Turning grouping on or off gives the CollectionViewSource a new View, so show the current one.
+    // Grouping keeps the View; this shows the CollectionViewSource's View if the table shows another one.
     private static void ShowView(TableView table, CollectionViewSource source)
     {
         if (!ReferenceEquals(table.ItemsSource, source.View))

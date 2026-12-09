@@ -187,7 +187,7 @@ view other consumers share.
 | `ICollectionView.SortDescriptions` / `GroupDescriptions` / `Filter` | `ICollectionViewShaping` on the shaped `View` | Match | The view's own collections, reachable from `ItemsSource` alone: the CVS copies its descriptions into them, and an edit on the view stays on the view. |
 | `ApplyPropertiesToView` copies the rules into the view (not shared) | The same (`CollectionViewSource::ApplyPropertiesToView`) | Match | The view owns its rules; a change on the view stays on it, and a new view starts from the CVS's rules (see "Architecture"). |
 | `OnForwardedCollectionChanged` / `OnForwardedPropertyChanged` re-apply **every** rule on any change | Any CVS rule change (sort, `CustomSort`, group, `Filter` handlers, `Culture`, live shaping) copies every rule into the view, but raises no `Reset` when the view already has exactly the CVS's rules | Deviate (recompute) | The rules match WPF: a group or `Filter` handler change on the CVS replaces a sort set on the view. WPF also recomputes the view on every forwarded change (its copy always sets `view.Filter`, which refreshes); here a rule the view already has is not written again, and a change that leaves the view's rules as they are (or sets a CVS property to its current value) raises no `Reset`. Reason: in WinUI a `Reset` clears a synchronized `Selector`'s selection and the scroll position. `Refresh()` recomputes on request (see "Architecture"). |
-| `EnsureView` and `ApplyPropertiesToView` return while the CVS is deferred; `EndDefer` creates the view and applies the rules | The same: while a CVS deferral is open, a new `Source`, `IsSourceGrouped` or `ItemsPath` does not create a view, `View` keeps the previous one (or null), and the last deferral's close creates the new view, copies every rule into it and publishes it once; rule changes made while deferred are recorded and copied when it closes | Match | The new view is published fully shaped and recomputes once; the previous view is left as it was. |
+| `EnsureView` and `ApplyPropertiesToView` return while the CVS is deferred; `EndDefer` creates the view and applies the rules | The same: while a CVS deferral is open, a new `Source`, `IsSourceGrouped` or `ItemsPath` does not create a view, `View` keeps the previous one (or null), and the last deferral's close creates the new view, copies every rule into it and publishes it once; rule changes made while deferred are recorded and copied when it closes | Match | The new view is published fully shaped and recomputes once; the previous view keeps its rules. |
 | `ApplyPropertiesToView` applies the rules to any view (a factory's too) by its `CanSort` / `CanFilter` / `CanGroup`, and throws only when one says no | The same: a factory's view that implements `ICollectionViewShaping` gets the rules through that interface and `ICollectionViewLiveShaping`, by its `Can*` | Match | The `Filter` event becomes the view's `Filter` (a wrapper, as in WPF), and live shaping is copied only where `CanChangeLive*` is true (see "Extensibility"). |
 | `CannotSortView` / `CannotGroupView` / `CannotFilterView` for a view that cannot apply a rule | A rule throws `InvalidOperationException` when the view's `CanSort` / `CanGroup` / `CanFilter` is false (`CustomSort` needs `CanSort`), on an `IsSourceGrouped` CVS over a source that is not a factory, and over a factory whose view does not implement `ICollectionViewShaping` | Match | That view cannot shape; the rule is an error rather than ignored. |
 | `ApplyPropertiesToView` applies `Culture` only when it is not null | `Culture` is copied when it is not empty, or to clear one the CVS copied | Deviate | A WinRT `String` has no null, so empty is both "unset" and the user's locale; the CVS clears only a culture it copied itself (if the view still has it), so setting the CVS's `Culture` back to empty undoes its own copy without clearing a culture set on the view. A `Culture` set on the view directly stays the view's until the CVS's changes. |
@@ -279,7 +279,9 @@ empty (WPF: invariant); `SortDescription` has no value equality; descriptors are
 by `ItemCount` stay in that order as items change; a CVS change that leaves the view's rules as they were, or a
 same-value set on a `GroupDescription`, raises no `Reset` (call `Refresh()` to recompute); source changes made
 inside `DeferRefresh` are applied in one recompute; and setting the CVS's `Culture` to empty clears only a culture
-it copied. In C#, after adding or removing a `Filter` handler while another one is attached, call `View.Refresh()`.
+it copied. To filter, attach one `Filter` handler and call `View.Refresh()` when its inputs change: adding or removing a
+handler re-applies all the CVS's rules, which replaces a sort set on the view (a TableView header sort). In C#, after
+adding or removing a `Filter` handler while another one is attached, call `View.Refresh()`.
 As in WPF, keep the `CollectionViewSource` alive while its `Filter` event should filter.
 
 ## Usage
@@ -325,6 +327,10 @@ PeopleSource.GroupDescriptions.Add(new PropertyGroupDescription("Department"));
 people.Add(new Person { /* ... */ });   // View refreshes automatically
 person.LastName = "Adams";              // moves the item: live sorting is on (LastName is a sort property)
 ```
+
+To filter by an input that changes (a search box), keep one `Filter` handler attached that reads the input, and call
+`PeopleSource.Refresh()` (or `Refresh()` on its view) when the input changes. Adding or removing a handler re-applies
+all the CVS's rules, which replaces a sort set on the view, such as a TableView header sort.
 
 A custom grouping derives from `GroupDescription`, as in WPF:
 
@@ -542,7 +548,7 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
    `IUntypedVector`. `IsLive*Requested` are ordinary `DependencyProperty`s with public identifiers, as in WPF.
    `CustomSort` and `Culture` stay `PropertyOnly` (a delegate is not set in markup; see "Naming" for `Culture`). The
    XBF type, property and event tables are appended to by `runcodegen` (no reordering). `CollectionViewSource_Filter`
-   is event 340, an index no shipped event has, so nothing is tombstoned;
+   is event 340 and `GroupDescription_PropertyChanged` event 341, indexes no shipped event has, so nothing is tombstoned;
    `GroupDescription_GroupNames` is property 2490 (a compiled-XAML test page loads it from XBF). A `SortDescription`
    held by a collection is sealed in the property system too: a markup or binding change to it, or an invalid
    `Direction` or `StringComparison`, is undone. Only the effective value is restored, so the binding, style or
@@ -974,6 +980,9 @@ TableView: see its [dev spec](TabularControls/TableView-dev-spec.md#collectionvi
   join); otherwise the merge sort's n log n.
 - **Deferral lifetime.** A `DeferRefresh` deferral that is never closed keeps the view stale (WPF behaves the same).
   It holds the view (or, for a deferral taken on the CVS, the CVS) strongly until closed.
+- **View replaced under a deferral.** When the CVS's last deferral closes with a new `View` pending, the previous
+  view's deferral closes first, so it applies the changes deferred on it (one recompute and `Reset` to its listeners)
+  just before the new `View` is published.
 - **API shape.** The `GroupDescription` base, the CVS `Filter` event and the enum names were settled in API
   review (see "Appendix: API review history" and "Naming"). `SortDescription` shares its simple name with WPF and the
   Toolkit's `AdvancedCollectionView` (`Microsoft.Toolkit.Uwp.UI.SortDescription`), so an app that uses both
@@ -1035,7 +1044,7 @@ Generated outputs come from `dxaml\xcp\runcodegen.cmd`; rerun it after a model c
 | `dxaml/xcp/dxaml/lib/winrtgeneratedclasses/SortDescription.g.h/.g.cpp` (new) | Full class + factory | Yes |
 | `dxaml/xcp/dxaml/lib/winrtgeneratedclasses/PropertyGroupDescription.g.h/.g.cpp` (new) | Full class + factory | Yes |
 | `dxaml/xcp/dxaml/lib/winrtgeneratedclasses/FilterEventArgs.g.h/.g.cpp` (new) | Event args class | Yes |
-| `Indexes.g.h`, `StableXbfIndexes.g.h`, `StableXbfIndexMapping.g.cpp`, `StableEventIndexes.g.csv`, `EnumDefs.g.h` | `CollectionViewSource_Filter` event index (340), `GroupDescription_GroupNames` property index (2490), `CollectionViewSource_Culture` property index (2491), the enum | Yes (appended entries only) |
+| `Indexes.g.h`, `StableXbfIndexes.g.h`, `StableXbfIndexMapping.g.cpp`, `StableEventIndexes.g.csv`, `EnumDefs.g.h` | `CollectionViewSource_Filter` (340) and `GroupDescription_PropertyChanged` (341) event indexes, `GroupDescription_GroupNames` property index (2490), `CollectionViewSource_Culture` property index (2491), the enum | Yes (appended entries only) |
 | `dxaml/xcp/dxaml/lib/Factories.g.cpp` | 2 forward declarations + 2 activation entries | Yes (ordering) |
 | `dxaml/xcp/dxaml/lib/synonyms.g.h` | 5 typedefs (with `ICollectionViewShaping` and `ICollectionViewLiveShaping`) | Yes |
 | `dxaml/xcp/dxaml/lib/winrtgeneratedclasses/Aggregate.g.cpp` | 2 includes | Yes |

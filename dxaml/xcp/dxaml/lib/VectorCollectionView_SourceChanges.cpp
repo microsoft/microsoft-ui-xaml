@@ -358,8 +358,8 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
     }
     IFC_RETURN(hr);
 
-    // A handler changed the source while the change was raised, or groups ordered by ItemCount are out of order:
-    // recompute fully.
+    // A handler changed the source while the change was raised: recompute fully. Groups ordered by ItemCount that are
+    // out of order are moved back (one group) or recomputed.
     *pIsApplied = (sourceChangeCount == m_sourceListChangeCount);
     IFC_RETURN(CheckGroupOrderAfterChange(pIsApplied));
     return S_OK;
