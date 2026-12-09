@@ -40,7 +40,8 @@ internal static class CompareRunsCommand
                         var recording = run.Recording;
                         output.WriteLine($"  {recording.Path}: {recording.State}; mode={recording.Mode}; " +
                             $"selected successful={run.Successful}, excluded={run.Excluded}; " +
-                            $"all actions completed={recording.Completed}/{recording.Planned}; " +
+                            $"all actions completed={recording.Completed}/{recording.Planned}, " +
+                            $"unattempted={recording.Planned - recording.Attempted}; " +
                             $"median={Number(run.WorkMilliseconds.Median)}, p95={Number(run.WorkMilliseconds.P95)}, " +
                             $"range={Number(run.WorkMilliseconds.Minimum)}..{Number(run.WorkMilliseconds.Maximum)} ms");
                         output.WriteLine($"    Recorded plan: {recording.Plan.GetRawText()}");

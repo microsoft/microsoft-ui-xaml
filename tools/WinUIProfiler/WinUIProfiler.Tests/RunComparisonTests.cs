@@ -52,7 +52,8 @@ internal static class RunComparisonTests
             var failed = WriteRun(directory, "failed", [5, 15], "new", failLast: true);
             var failures = RunComparison.Compare(old, [failed, current[1]], "navigate");
             Check(failures.After.Runs[0] is { Successful: 1, Excluded: 1 } &&
-                failures.After.Runs[0].Recording.ExclusionReason is not null &&
+                failures.After.Runs[0].Recording.ExclusionReason!.Contains("Failed action") &&
+                failures.After.Runs[0].Recording.Summary!.Value.GetProperty("failed").GetInt32() == 1 &&
                 failures.After.RunMedians.Median == 25,
                 "An incomplete producer run must not enter the successful-run distribution.");
             var truncated = Path.Combine(directory, "truncated.ndjson");
@@ -125,7 +126,7 @@ internal static class RunComparisonTests
         {
             schemaVersion = 1, runId, mode, executable = "Sample.exe", plan, qpcFrequency = 1000L,
             provenance = provenance ? new { machine, os = "TestOS", architecture = "X64", executableSha256 = build,
-                arguments = "", runtimeIdentity = "Runtime1" } : null
+                entryAssemblySha256 = "assembly-" + build, argumentsSha256 = "same-arguments", runtimeIdentity = "Runtime1" } : null
         });
         Emit("process", process);
         for (var index = 0; index < milliseconds.Length; index++)

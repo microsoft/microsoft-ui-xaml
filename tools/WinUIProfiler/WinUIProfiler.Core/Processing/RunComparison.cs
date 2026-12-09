@@ -8,7 +8,10 @@ public sealed record RecordedActionTiming(long Id, int Repetition, int Iteration
     string Outcome, decimal? WorkMilliseconds, decimal RoundTripMilliseconds);
 public sealed record RecordedScenarioRun(string Path, Guid RunId, string Mode, string Executable,
     JsonElement Plan, JsonElement? Provenance, string State, long Planned, long Attempted, long Completed,
-    string? ExclusionReason, [property: JsonIgnore] IReadOnlyList<RecordedActionTiming> Actions);
+    string? ExclusionReason, [property: JsonIgnore] IReadOnlyList<RecordedActionTiming> Actions)
+{
+    public JsonElement? Summary { get; init; }
+}
 public sealed record RecordedRunSummary(RecordedScenarioRun Recording, int Successful, int Excluded,
     MeasurementDistribution WorkMilliseconds);
 public sealed record RecordedRunSide(IReadOnlyList<RecordedRunSummary> Runs, MeasurementDistribution RunMedians);
@@ -36,7 +39,7 @@ public static class RunComparison
         if (all.Any(run => !string.Equals(System.IO.Path.GetFileName(run.Executable),
             System.IO.Path.GetFileName(reference.Executable), StringComparison.OrdinalIgnoreCase)))
             warnings.Add("The recorded executable names differ.");
-        foreach (var field in new[] { "machine", "os", "architecture", "arguments" })
+        foreach (var field in new[] { "machine", "os", "architecture", "argumentsSha256" })
         {
             var values = all.Select(run => Property(run.Provenance, field)).ToArray();
             if (values.Any(value => value is null))
@@ -59,6 +62,13 @@ public static class RunComparison
                 else if (values.Distinct(StringComparer.Ordinal).Skip(1).Any())
                     warnings.Add($"{name} contains different {field} values; these are not repeats of one build.");
             }
+            var assemblies = included.Select(run => run.Recording.Provenance is { ValueKind: JsonValueKind.Object } provenance &&
+                provenance.TryGetProperty("entryAssemblySha256", out var assembly) &&
+                assembly.ValueKind is JsonValueKind.String or JsonValueKind.Null ? assembly.GetRawText() : null).ToArray();
+            if (assemblies.Any(value => value is null))
+                warnings.Add($"{name} did not record managed entry-assembly identity; build consistency is unverified.");
+            else if (assemblies.Distinct(StringComparer.Ordinal).Skip(1).Any())
+                warnings.Add($"{name} contains different entry-assembly identities; these are not repeats of one build.");
         }
         if (before.Runs.Count != after.Runs.Count) warnings.Add("Before and after contain different numbers of recorded runs.");
         token.ThrowIfCancellationRequested();
@@ -197,7 +207,9 @@ public static class RunComparison
             var completed = actions.LongCount(item => item.Outcome == "completed");
             string? exclusion = summary is null ? "The producer did not finish writing a summary." :
                 summary.Value.GetProperty("state").GetString() != "completed" ||
-                summary.Value.GetProperty("exitCode").GetInt32() != 0 ? "The recorded run did not complete successfully." : null;
+                summary.Value.GetProperty("exitCode").GetInt32() != 0
+                    ? $"The recorded run did not complete successfully: {Property(summary, "error") ?? "see its terminal outcomes"}."
+                    : null;
             if (exclusion is null && (summary!.Value.GetProperty("planned").GetInt64() != planned ||
                 process is null || !JsonElement.DeepEquals(summary.Value.GetProperty("process"), process.Value) ||
                 summary.Value.GetProperty("attempted").GetInt64() != actions.Count ||
@@ -224,7 +236,8 @@ public static class RunComparison
                 first.GetProperty("executable").GetString()!, first.GetProperty("plan").Clone(),
                 first.TryGetProperty("provenance", out var provenance) && provenance.ValueKind == JsonValueKind.Object
                     ? provenance.Clone() : null,
-                summary?.GetProperty("state").GetString() ?? "unfinished", planned, actions.Count, completed, exclusion, actions);
+                summary?.GetProperty("state").GetString() ?? "unfinished", planned, actions.Count, completed, exclusion, actions)
+                { Summary = summary };
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or
             FormatException or OverflowException)
