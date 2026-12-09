@@ -3087,6 +3087,84 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario (#9093): Multiple mode. A: A0, A1 | B: B0 | C: C0 (G0, G1); A, B, C, C0 expanded.
+        //   Move checked A1 from partial A to unselected B; move unchecked B0 out of B; remove C0 (C's last child)
+        //   while partial; move checked G0 onto unselected leaf A0 (like TreeViewItem::OnDrop).
+        // Expected: old and new parents and their ancestors follow their remaining children.
+        // Failure means: ViewModel::TreeViewNodeVectorChanged no longer calls UpdateParentSelectionOnChildrenChanged
+        //   for PartialSelected/UnSelected parents.
+        [TestMethod]
+        public void TreeViewMultiSelectParentStateFollowsMovedChildren()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var a = new TreeViewNode() { Content = "A", IsExpanded = true };
+                var a0 = new TreeViewNode() { Content = "A0" };
+                var a1 = new TreeViewNode() { Content = "A1" };
+                var b = new TreeViewNode() { Content = "B", IsExpanded = true };
+                var b0 = new TreeViewNode() { Content = "B0" };
+                var c = new TreeViewNode() { Content = "C", IsExpanded = true };
+                var c0 = new TreeViewNode() { Content = "C0", IsExpanded = true };
+                var g0 = new TreeViewNode() { Content = "G0" };
+                var g1 = new TreeViewNode() { Content = "G1" };
+                a.Children.Add(a0);
+                a.Children.Add(a1);
+                b.Children.Add(b0);
+                c0.Children.Add(g0);
+                c0.Children.Add(g1);
+                c.Children.Add(c0);
+
+                var treeView = new TreeView() { Width = 400, Height = 600, SelectionMode = TreeViewSelectionMode.Multiple };
+                treeView.RootNodes.Add(a);
+                treeView.RootNodes.Add(b);
+                treeView.RootNodes.Add(c);
+                Content = treeView;
+                Content.UpdateLayout();
+
+                bool? CheckState(TreeViewNode node) =>
+                    GetMultiSelectCheckBox(treeView.ContainerFromNode(node) as TreeViewItem).IsChecked;
+
+                // 1. The reported bug: a checked child moves from a partially selected parent to an unselected one.
+                treeView.SelectedNodes.Add(a1);
+                Verify.IsNull(CheckState(a));
+                a.Children.Remove(a1);
+                b.Children.Insert(1, a1);
+                Content.UpdateLayout();
+                Verify.AreEqual(false, CheckState(a), "A has no checked children left");
+                Verify.IsNull(CheckState(b), "B has one checked and one unchecked child");
+                Verify.AreEqual(true, CheckState(a1));
+                VerifySelectedNodeSet(treeView, a1);
+
+                // 2. An unchecked child leaves a parent whose remaining children are checked.
+                b.Children.Remove(b0);
+                Verify.AreEqual(true, CheckState(b), "B's only remaining child is checked");
+                VerifySelectedNodeSet(treeView, a1, b);
+                a.Children.Add(b0);
+                Content.UpdateLayout();
+                Verify.AreEqual(false, CheckState(a));
+
+                // 3. A partially selected parent loses its last child.
+                treeView.SelectedNodes.Add(g0);
+                Verify.IsNull(CheckState(c));
+                c.Children.Remove(c0);
+                Verify.AreEqual(false, CheckState(c), "C has no children and no selected descendants");
+                a.Children.Add(c0);
+                Content.UpdateLayout();
+                Verify.IsNull(CheckState(a), "A gained a partially selected child");
+                VerifySelectedNodeSet(treeView, a1, b, g0);
+
+                // 4. A checked node is dropped onto an unchecked leaf (TreeViewItem::OnDrop appends to its children).
+                c0.Children.Remove(g0);
+                Verify.AreEqual(false, CheckState(c0));
+                Verify.AreEqual(false, CheckState(a));
+                a0.Children.Add(g0);
+                Content.UpdateLayout();
+                Verify.AreEqual(true, CheckState(a0), "A0's only child is checked");
+                Verify.IsNull(CheckState(a));
+                VerifySelectedNodeSet(treeView, a1, b, g0, a0);
+            });
+        }
+
         // Scenario: Content mode, Multiple (ItemsSource a,b,c); SelectedItems[0] = c, items[1] = b2, then
         //   RootNodes Insert/RemoveAt/Clear.
         // Expected: SelectedNodes/check boxes follow SelectedItems SetAt; source Replace swaps node and container;

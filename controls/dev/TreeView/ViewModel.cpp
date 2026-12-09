@@ -1182,6 +1182,55 @@ TreeNodeSelectionState ViewModel::SelectionStateBasedOnChildren(winrt::TreeViewN
     return hasSelectedChildren ? TreeNodeSelectionState::Selected : TreeNodeSelectionState::UnSelected;
 }
 
+// Selected parents are kept in sync by SelectedNodeChildrenChanged (which also makes new children inherit the
+// selection). Partially selected and unselected parents have no such handler, so re-evaluate them here when a child
+// moves in or out, e.g. by drag and drop.
+void ViewModel::UpdateParentSelectionOnChildrenChanged(winrt::TreeViewNode const& parentNode, winrt::CollectionChange const& collectionChange, unsigned int index)
+{
+    if (IsInSingleSelectionMode() || parentNode == m_originNode.safe_get())
+    {
+        return;
+    }
+
+    const auto previousState = NodeSelectionState(parentNode);
+    switch (previousState)
+    {
+    case TreeNodeSelectionState::Selected:
+        return;
+
+    case TreeNodeSelectionState::UnSelected:
+        // Removing children can't select an unselected parent, and adding an unselected child changes nothing.
+        if (collectionChange == winrt::CollectionChange::ItemRemoved ||
+            collectionChange == winrt::CollectionChange::Reset ||
+            (collectionChange == winrt::CollectionChange::ItemInserted &&
+                NodeSelectionState(parentNode.Children().GetAt(index)) == TreeNodeSelectionState::UnSelected))
+        {
+            return;
+        }
+        break;
+
+    case TreeNodeSelectionState::PartialSelected:
+        // A partially selected parent stays partially selected when a child is added.
+        if (collectionChange == winrt::CollectionChange::ItemInserted)
+        {
+            return;
+        }
+        break;
+    }
+
+    // A partially selected parent that lost its last child has no selected descendants left.
+    const auto selectionState = parentNode.Children().Size() > 0 ?
+        SelectionStateBasedOnChildren(parentNode) :
+        TreeNodeSelectionState::UnSelected;
+
+    if (selectionState != previousState)
+    {
+        UpdateNodeSelection(parentNode, selectionState);
+        NotifyContainerOfSelectionChange(parentNode, selectionState);
+        UpdateSelectionStateOfAncestors(parentNode);
+    }
+}
+
 void ViewModel::NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState)
 {
     if (const auto listControl = m_TreeViewList.get())
@@ -1389,6 +1438,8 @@ void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, win
         break;
     }
     }
+
+    UpdateParentSelectionOnChildrenChanged(sender, collectionChange, index);
 }
 
 void ViewModel::RemoveDetachedSelectedNodes()
