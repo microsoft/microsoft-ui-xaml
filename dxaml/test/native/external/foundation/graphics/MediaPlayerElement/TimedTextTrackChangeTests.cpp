@@ -355,6 +355,90 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: removing the middle one of three external caption tracks
+        //------------------------------------------------------------------------
+        void TimedTextTrackChangeTests::RemovingMiddleCaptionTrackKeepsOuterTracksRendering()
+        {
+            TestCleanupWrapper cleanup;
+            CaptionScene scene;
+            CreateCaptionScene(scene);
+
+            wmcore::TimedMetadataTrack^ alphaTrack = nullptr;
+            wmcore::TimedMetadataTrack^ bravoTrack = nullptr;
+            wmcore::TimedMetadataTrack^ charlieTrack = nullptr;
+            auto releaseTracks = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]() { alphaTrack = nullptr; bravoTrack = nullptr; charlieTrack = nullptr; });
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to release the caption tracks on the UI thread");
+                }
+            });
+            RunOnUIThread([&]()
+            {
+                // One cue per track, all active at 1-2.5 s.
+                alphaTrack = CreateCaptionTrack(L"AlphaTrack", 1000, 1500, L"Alpha caption");
+                bravoTrack = CreateCaptionTrack(L"BravoTrack", 1000, 1500, L"Bravo caption");
+                charlieTrack = CreateCaptionTrack(L"CharlieTrack", 1000, 1500, L"Charlie caption");
+            });
+
+            auto changes = std::make_shared<TrackChanges>();
+            auto tracksChanged = CreateSafeEventRegistration(wmpb::MediaPlaybackItem, TimedMetadataTracksChanged);
+            AddPresentedTracks(scene, { alphaTrack, bravoTrack, charlieTrack }, changes, tracksChanged);
+
+            // Must be called on the UI thread.
+            const auto hasLines = [&](unsigned int alpha, unsigned int bravo, unsigned int charlie)
+            {
+                return CountCaptionLines(scene.mpe, L"Alpha caption") == alpha &&
+                    CountCaptionLines(scene.mpe, L"Bravo caption") == bravo &&
+                    CountCaptionLines(scene.mpe, L"Charlie caption") == charlie;
+            };
+
+            LOG_OUTPUT(L"Precondition: every track renders its cue.");
+            SeekAndWait(scene.player, 1500);
+            VERIFY_IS_TRUE(WaitForUICondition([&]() { return hasLines(1, 1, 1); }, c_renderTimeout), L"Precondition: at 1.5 s each of the three tracks renders its cue once");
+            SeekAndWait(scene.player, 3000);
+            VERIFY_IS_TRUE(WaitForUICondition([&]() { return hasLines(0, 0, 0); }, c_renderTimeout), L"Precondition: no cue is rendered after the cues ended");
+
+            LOG_OUTPUT(L"Remove the middle external track.");
+            RunOnUIThread([&]() { scene.item->Source->ExternalTimedMetadataTracks->RemoveAt(1); });
+            VERIFY_IS_TRUE(changes->anyRemoved.WaitForNoThrow(c_mediaTimeout), L"The playback item reports the removed track");
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(1u, changes->removed.load(), L"One track was removed");
+            VERIFY_ARE_EQUAL(1, changes->removedIndex.load(), L"The removed track was at index 1");
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(2u, scene.item->TimedMetadataTracks->Size, L"Two tracks are left");
+                VERIFY_IS_TRUE(IsSameObject(alphaTrack, scene.item->TimedMetadataTracks->GetAt(0)), L"The first track stays at index 0");
+                VERIFY_IS_TRUE(IsSameObject(charlieTrack, scene.item->TimedMetadataTracks->GetAt(1)), L"The third track moved to index 1");
+                VERIFY_ARE_EQUAL(wmpb::TimedMetadataTrackPresentationMode::PlatformPresented, scene.item->TimedMetadataTracks->GetPresentationMode(0), L"The first track is still presented");
+                VERIFY_ARE_EQUAL(wmpb::TimedMetadataTrackPresentationMode::PlatformPresented, scene.item->TimedMetadataTracks->GetPresentationMode(1), L"The third track is still presented");
+            });
+
+            LOG_OUTPUT(L"Back in the cue window: the outer tracks render their cues, the removed track's cue does not.");
+            SeekAndWait(scene.player, 1500);
+            VERIFY_IS_TRUE(WaitForUICondition([&]() { return CountCaptionLines(scene.mpe, L"Alpha caption") == 1 && CountCaptionLines(scene.mpe, L"Charlie caption") == 1; }, c_renderTimeout),
+                L"The cues at 1.5 s were evaluated: the first and the third track render their cue");
+            std::this_thread::sleep_for(c_settleTime);
+            TestServices::WindowHelper->WaitForIdle();
+            unsigned int alphaLines = 0;
+            unsigned int bravoLines = 1;
+            unsigned int charlieLines = 0;
+            RunOnUIThread([&]()
+            {
+                alphaLines = CountCaptionLines(scene.mpe, L"Alpha caption");
+                bravoLines = CountCaptionLines(scene.mpe, L"Bravo caption");
+                charlieLines = CountCaptionLines(scene.mpe, L"Charlie caption");
+            });
+            VERIFY_ARE_EQUAL(1u, alphaLines, L"The first track's cue is rendered once");
+            VERIFY_ARE_EQUAL(0u, bravoLines, L"The removed track's cue is not rendered");
+            VERIFY_ARE_EQUAL(1u, charlieLines, L"The third track's cue is rendered once");
+        }
+
+        //------------------------------------------------------------------------
         // Test case: an image cue whose bitmap alpha is not premultiplied is not rendered when it enters
         //------------------------------------------------------------------------
         void TimedTextTrackChangeTests::IgnoredAlphaImageCueIsNotRenderedWhenItEnters()

@@ -112,8 +112,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     WEX::Common::String().Format(L"%s: observed required flags 0x%08X (execution state 0x%08X)", what, observedFlags, state));
             }
 
-            // A looping 128x64 video in a standalone MediaPlayerPresenter (top-left aligned, no explicit size), opened and paused.
-            void CreateStandalonePresenter(PresenterScene& scene)
+            // Flags of c_displayAndSystemRequired that no other process holds at the start of a test (only those can show
+            // the presenter's request). Logs the baseline.
+            ULONG GetObservablePowerFlags()
+            {
+                const ULONG baseline = ReadSystemExecutionState();
+                LOG_OUTPUT(L"Baseline execution state 0x%08X: display required %s, system required %s before the test",
+                    baseline, (baseline & ES_DISPLAY_REQUIRED) ? L"already held" : L"clear", (baseline & ES_SYSTEM_REQUIRED) ? L"already held" : L"clear");
+                return c_displayAndSystemRequired & ~baseline;
+            }
+
+            // A looping 128x64 video in a standalone MediaPlayerPresenter (top-left aligned, no explicit size), opened and
+            // paused. With a 'stall', the video holds back one sample (see SampleStall).
+            void CreateStandalonePresenter(PresenterScene& scene, std::shared_ptr<SampleStall> stall = nullptr)
             {
                 TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
                 RunOnUIThread([&]()
@@ -130,7 +141,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     TestServices::WindowHelper->WindowContent = scene.root;
                 });
                 TestServices::WindowHelper->WaitForIdle();
-                OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+                OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond, stall); });
                 RunOnUIThread([&]()
                 {
                     VERIFY_ARE_EQUAL(c_videoWidth, scene.player->PlaybackSession->NaturalVideoWidth, L"Precondition: natural video width");
@@ -385,10 +396,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestCleanupWrapper cleanup;
 
             // Flags already held by another process cannot show the presenter's request; observe only the others.
-            const ULONG baseline = ReadSystemExecutionState();
-            const ULONG observedFlags = c_displayAndSystemRequired & ~baseline;
-            LOG_OUTPUT(L"Baseline execution state 0x%08X: display required %s, system required %s before the test",
-                baseline, (baseline & ES_DISPLAY_REQUIRED) ? L"already held" : L"clear", (baseline & ES_SYSTEM_REQUIRED) ? L"already held" : L"clear");
+            const ULONG observedFlags = GetObservablePowerFlags();
             if (observedFlags == 0)
             {
                 WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Other processes already hold both the display and the system required flags; the presenter's request cannot be observed.");
@@ -444,6 +452,90 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VerifyPowerFlags(observedFlags, false, L"Left full window");
 
             DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: full-window power request through a buffering stall
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::FullWindowPowerRequestIsHeldThroughBufferingStall()
+        {
+            TestCleanupWrapper cleanup;
+
+            const ULONG observedFlags = GetObservablePowerFlags();
+            if (observedFlags == 0)
+            {
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Other processes already hold both the display and the system required flags; the presenter's request cannot be observed.");
+                return;
+            }
+
+            // The source holds back the sample at 1 s until the test releases it.
+            const INT64 stallAtMs = 1000;
+            auto stall = std::make_shared<SampleStall>(stallAtMs * c_hnsPerMs);
+            struct BufferingEvents
+            {
+                std::atomic<int> started{ 0 };
+                std::atomic<int> ended{ 0 };
+            };
+            auto buffering = std::make_shared<BufferingEvents>();
+            PresenterScene scene;
+            auto bufferingStarted = CreateSafeEventRegistration(wmpb::MediaPlaybackSession, BufferingStarted);
+            auto bufferingEnded = CreateSafeEventRegistration(wmpb::MediaPlaybackSession, BufferingEnded);
+            // Declared after the scene and the registrations, so it runs first: the player is never released while the
+            // source still holds a sample request.
+            auto releaseStall = wil::scope_exit([stall]()
+            {
+                try
+                {
+                    stall->Release();
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to release the held sample");
+                }
+            });
+            CreateStandalonePresenter(scene, stall);
+
+            RunOnUIThread([&]()
+            {
+                scene.presenter->IsFullWindow = true;
+                bufferingStarted.Attach(
+                    scene.player->PlaybackSession,
+                    ref new wf::TypedEventHandler<wmpb::MediaPlaybackSession^, Platform::Object^>([buffering](wmpb::MediaPlaybackSession^, Platform::Object^)
+                {
+                    ++buffering->started;
+                }));
+                bufferingEnded.Attach(
+                    scene.player->PlaybackSession,
+                    ref new wf::TypedEventHandler<wmpb::MediaPlaybackSession^, Platform::Object^>([buffering](wmpb::MediaPlaybackSession^, Platform::Object^)
+                {
+                    ++buffering->ended;
+                }));
+            });
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Playing, [&]() { scene.player->Play(); });
+            VerifyPowerFlags(observedFlags, true, L"Playing in full window");
+
+            LOG_OUTPUT(L"The source holds back the sample at %lld ms: playback stalls in the buffering state.", stallAtMs);
+            VERIFY_IS_TRUE(stall->held.WaitForNoThrow(c_mediaTimeout), L"Precondition: the player requested the held-back sample");
+            VERIFY_IS_TRUE(WaitForUICondition([&]() { return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Buffering; }, c_mediaTimeout),
+                L"Precondition: the playback session is buffering");
+            VERIFY_IS_TRUE(WaitForCondition([&]() { return buffering->started.load() > 0; }, c_mediaTimeout), L"Precondition: the playback session raised BufferingStarted");
+            // Still buffering here, so every BufferingEnded counted so far belongs to an earlier buffering phase.
+            const int endedBeforeRelease = buffering->ended.load();
+            VerifyPowerFlags(observedFlags, true, L"Buffering in full window (a stall keeps the request)");
+
+            LOG_OUTPUT(L"Provide the sample: buffering ends and playback continues past the stall.");
+            stall->Release();
+            VERIFY_IS_TRUE(WaitForCondition([&]() { return buffering->ended.load() > endedBeforeRelease; }, c_mediaTimeout), L"The playback session raised BufferingEnded after the sample was provided");
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Playing &&
+                    scene.player->PlaybackSession->Position.Duration > (stallAtMs + 200) * c_hnsPerMs;
+            }, c_mediaTimeout), L"Playback continues past the stall position");
+            VerifyPowerFlags(observedFlags, true, L"Playing in full window after the stall");
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
+            VerifyPowerFlags(observedFlags, false, L"Paused in full window");
         }
 
     } } }

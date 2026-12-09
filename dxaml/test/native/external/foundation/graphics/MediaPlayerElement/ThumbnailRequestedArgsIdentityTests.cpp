@@ -11,6 +11,7 @@
 #include <MediaHelperMPE.h>
 #include <Microsoft.UI.Xaml.h>
 #include "SyntheticVideoTestHelpers.h"
+#include "..\PublicApiCallTraceWaiter.h"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -27,8 +28,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             namespace wmcore = ::Windows::Media::Core;
             using namespace SyntheticVideo;
 
-            // Only used on the UI thread. The args are kept together with their deferral: an app that answers the
-            // request later keeps both alive until it completes the deferral.
+            // Written and released on the UI thread. The args are kept together with their deferral: an app that answers
+            // the request later keeps both alive until it completes the deferral.
             struct ThumbnailRequestState
             {
                 int requests = 0;
@@ -79,6 +80,101 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 ::StringFromGUID2(guid, buffer, ARRAYSIZE(buffer));
                 return buffer;
             }
+
+            // Opens blueframe_video.mp4 in a MediaPlayerElement with transport controls, shows them and moves the seek
+            // bar once, which raises ThumbnailRequested synchronously; 'state' keeps the first args with their deferral.
+            // Returns the number of requests the move raised.
+            int RequestThumbnail(
+                TransportControlsScene& scene,
+                const std::shared_ptr<ThumbnailRequestState>& state,
+                SafeEventRegistrationType(xaml_controls::MediaTransportControls, ThumbnailRequested)& registration)
+            {
+                TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(1000, 500));
+                RunOnUIThread([&]()
+                {
+                    scene.root = ref new xaml_controls::Grid();
+                    scene.player = ref new wmpb::MediaPlayer();
+                    scene.player->AutoPlay = false;
+                    scene.mpe = ref new xaml_controls::MediaPlayerElement();
+                    scene.mpe->SetMediaPlayer(scene.player);
+                    scene.mpe->AreTransportControlsEnabled = true;
+                    scene.mtc = scene.mpe->TransportControls;
+                    scene.root->Children->Append(scene.mpe);
+                    TestServices::WindowHelper->WindowContent = scene.root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                OpenAndWait(scene.player, [&]()
+                {
+                    auto uri = ref new wf::Uri(MediaHelperMPE::GetDefaultResourcePath() + L"blueframe_video.mp4");
+                    scene.mpe->Source = ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromUri(uri));
+                });
+
+                RunOnUIThread([&]()
+                {
+                    registration.Attach(
+                        scene.mtc,
+                        ref new wf::TypedEventHandler<xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^>(
+                            [state](xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^ args)
+                    {
+                        ++state->requests;
+                        if (state->args == nullptr)
+                        {
+                            state->args = args;
+                            state->deferral = args->GetDeferral();
+                        }
+                    }));
+                    scene.mtc->Show();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                // The seek bar gets the media duration from a playback notification that reaches the UI thread asynchronously.
+                VERIFY_IS_TRUE(WaitForUICondition([&]()
+                {
+                    auto slider = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                    return slider->Maximum > slider->Minimum;
+                }, c_mediaTimeout), L"Precondition: the seek bar has a non-empty range");
+
+                int requests = 0;
+                bool hasArgs = false;
+                bool hasDeferral = false;
+                RunOnUIThread([&]()
+                {
+                    auto slider = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                    LOG_OUTPUT(L"Move the seek bar: the transport controls raise ThumbnailRequested synchronously.");
+                    slider->Value = slider->Minimum + (slider->Maximum - slider->Minimum) / 2;
+                    requests = state->requests;
+                    hasArgs = (state->args != nullptr);
+                    hasDeferral = (state->deferral != nullptr);
+                });
+                VERIFY_IS_TRUE(hasArgs, L"The handler received the event args");
+                VERIFY_IS_TRUE(hasDeferral, L"GetDeferral returns a deferral");
+                return requests;
+            }
+
+            // Completes the request's deferral and releases the args on the UI thread (also on failure paths).
+            auto CompleteRequestOnExit(const std::shared_ptr<ThumbnailRequestState>& state)
+            {
+                return wil::scope_exit([state]()
+                {
+                    try
+                    {
+                        RunOnUIThread([state]()
+                        {
+                            if (state->deferral != nullptr)
+                            {
+                                state->deferral->Complete();
+                            }
+                            state->deferral = nullptr;
+                            state->args = nullptr;
+                        });
+                    }
+                    catch (...)
+                    {
+                        WEX::Logging::Log::Warning(L"Failed to complete the thumbnail request");
+                    }
+                });
+            }
+
+            using PublicApiTracing::CallAndGetHResult;
         }
 
         bool ThumbnailRequestedArgsIdentityTests::ClassSetup()
@@ -107,48 +203,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             TestCleanupWrapper cleanup;
             TransportControlsScene scene;
-            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(1000, 500));
-            RunOnUIThread([&]()
-            {
-                scene.root = ref new xaml_controls::Grid();
-                scene.player = ref new wmpb::MediaPlayer();
-                scene.player->AutoPlay = false;
-                scene.mpe = ref new xaml_controls::MediaPlayerElement();
-                scene.mpe->SetMediaPlayer(scene.player);
-                scene.mpe->AreTransportControlsEnabled = true;
-                scene.mtc = scene.mpe->TransportControls;
-                scene.root->Children->Append(scene.mpe);
-                TestServices::WindowHelper->WindowContent = scene.root;
-            });
-            TestServices::WindowHelper->WaitForIdle();
-            OpenAndWait(scene.player, [&]()
-            {
-                auto uri = ref new wf::Uri(MediaHelperMPE::GetDefaultResourcePath() + L"blueframe_video.mp4");
-                scene.mpe->Source = ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromUri(uri));
-            });
-
             auto state = std::make_shared<ThumbnailRequestState>();
             auto thumbnailRegistration = CreateSafeEventRegistration(xaml_controls::MediaTransportControls, ThumbnailRequested);
-            // On failure paths too: complete the deferral before the args are released, on the UI thread.
-            auto completeRequest = wil::scope_exit([state]()
-            {
-                try
-                {
-                    RunOnUIThread([state]()
-                    {
-                        if (state->deferral != nullptr)
-                        {
-                            state->deferral->Complete();
-                        }
-                        state->deferral = nullptr;
-                        state->args = nullptr;
-                    });
-                }
-                catch (...)
-                {
-                    WEX::Logging::Log::Warning(L"Failed to complete the thumbnail request");
-                }
-            });
+            auto completeRequest = CompleteRequestOnExit(state);
+            const int requests = RequestThumbnail(scene, state, thumbnailRegistration);
 
             const GUID publicIid = __uuidof(ABI::Microsoft::UI::Xaml::Media::IMediaTransportControlsThumbnailRequestedEventArgs);
             std::wstring runtimeClassName;
@@ -158,41 +216,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             HRESULT publicQueryResult = E_FAIL;
             bool publicSameIdentity = false;
             HRESULT closableQueryResult = S_OK;
-            int requests = 0;
 
             RunOnUIThread([&]()
             {
-                thumbnailRegistration.Attach(
-                    scene.mtc,
-                    ref new wf::TypedEventHandler<xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^>(
-                        [state](xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^ args)
-                {
-                    ++state->requests;
-                    if (state->args == nullptr)
-                    {
-                        state->args = args;
-                        state->deferral = args->GetDeferral();
-                    }
-                }));
-                scene.mtc->Show();
-            });
-            TestServices::WindowHelper->WaitForIdle();
-            // The seek bar gets the media duration from a playback notification that reaches the UI thread asynchronously.
-            VERIFY_IS_TRUE(WaitForUICondition([&]()
-            {
-                auto slider = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
-                return slider->Maximum > slider->Minimum;
-            }, c_mediaTimeout), L"Precondition: the seek bar has a non-empty range");
-
-            RunOnUIThread([&]()
-            {
-                auto slider = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
-                LOG_OUTPUT(L"Move the seek bar: the transport controls raise ThumbnailRequested synchronously.");
-                slider->Value = slider->Minimum + (slider->Maximum - slider->Minimum) / 2;
-                requests = state->requests;
-                VERIFY_IS_NOT_NULL(state->args, L"The handler received the event args");
-                VERIFY_IS_NOT_NULL(state->deferral, L"GetDeferral returns a deferral");
-
                 IInspectable* inspectable = reinterpret_cast<IInspectable*>(state->args);
                 Microsoft::WRL::Wrappers::HString className;
                 VERIFY_SUCCEEDED(inspectable->GetRuntimeClassName(className.GetAddressOf()));
@@ -236,6 +262,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_SUCCEEDED(publicQueryResult, L"QueryInterface for IMediaTransportControlsThumbnailRequestedEventArgs");
             VERIFY_IS_TRUE(publicSameIdentity, L"The public interface has the args' IUnknown identity");
             VERIFY_ARE_EQUAL(E_NOINTERFACE, closableQueryResult, L"The args do not implement IClosable");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: the ThumbnailRequested args reject calls from another thread and trace them
+        //------------------------------------------------------------------------
+        void ThumbnailRequestedArgsIdentityTests::ThumbnailRequestedArgsRejectOtherThreadsAndTraceTheCalls()
+        {
+            TestCleanupWrapper cleanup;
+            using PublicApiTracing::CallAndWaitForPublicApiCallStop;
+            TransportControlsScene scene;
+            auto state = std::make_shared<ThumbnailRequestState>();
+            auto thumbnailRegistration = CreateSafeEventRegistration(xaml_controls::MediaTransportControls, ThumbnailRequested);
+            auto completeRequest = CompleteRequestOnExit(state);
+            VERIFY_ARE_EQUAL(1, RequestThumbnail(scene, state, thumbnailRegistration), L"Precondition: one seek bar move raises one ThumbnailRequested");
+
+            // The args stay alive (deferral pending) until completeRequest releases them on the UI thread. The calls below
+            // run on the test thread, where the args reject every method after validating its arguments.
+            auto stream = ref new ::Windows::Storage::Streams::InMemoryRandomAccessStream();
+            HRESULT setImageHr = S_OK;
+            const bool setImageTraced = CallAndWaitForPublicApiCallStop(L"MediaTransportControlsThumbnailRequestedEventArgs_SetThumbnailImage", RPC_E_WRONG_THREAD, [&]()
+            {
+                setImageHr = CallAndGetHResult([&]() { state->args->SetThumbnailImage(stream); });
+            });
+            HRESULT deferralHr = S_OK;
+            const bool deferralTraced = CallAndWaitForPublicApiCallStop(L"MediaTransportControlsThumbnailRequestedEventArgs_GetDeferral", RPC_E_WRONG_THREAD, [&]()
+            {
+                deferralHr = CallAndGetHResult([&]() { state->args->GetDeferral(); });
+            });
+
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, setImageHr, L"SetThumbnailImage off the UI thread");
+            VERIFY_IS_TRUE(setImageTraced, L"SetThumbnailImage wrote a stop event with RPC_E_WRONG_THREAD");
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, deferralHr, L"GetDeferral off the UI thread");
+            VERIFY_IS_TRUE(deferralTraced, L"GetDeferral wrote a stop event with RPC_E_WRONG_THREAD");
         }
 
     } } }

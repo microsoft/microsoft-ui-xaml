@@ -39,6 +39,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TracedStaticsAndBaseOnRunReportTheirResults)
+                TEST_METHOD_PROPERTY(L"Description", L"While the Microsoft-Windows-XAML ETW provider is enabled, the private XamlRenderingBackgroundTask statics SetScalePercentage (off the UI thread, RPC_E_WRONG_THREAD) and EnableStandaloneHosting (S_OK) and the base OnRun of a derived task (null instance, E_INVALIDARG) each write a PublicApiCall stop event with the result they return.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ComposedTaskInnerReportsRuntimeClassAndInterfaces)
                 TEST_METHOD_PROPERTY(L"Description", L"The inner object that XamlRenderingBackgroundTask's factory composes with an app outer reports its runtime class name and lists its public interfaces, each of which it answers through QueryInterface.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

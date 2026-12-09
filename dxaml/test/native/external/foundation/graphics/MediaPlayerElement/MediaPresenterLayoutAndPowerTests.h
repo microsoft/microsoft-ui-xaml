@@ -35,6 +35,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"A full-window MediaPlayerPresenter that plays local video keeps the display and system required (system execution state; flags another process already holds are not observed); suspending releases that, resuming restores it, and pausing or leaving full window releases it.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(FullWindowPowerRequestIsHeldThroughBufferingStall)
+                TEST_METHOD_PROPERTY(L"Description", L"A full-window MediaPlayerPresenter that plays local video keeps the display and system required (flags another process already holds are not observed) while playback stalls in the buffering state because the source holds back a sample, and after BufferingEnded when playback continues; pausing releases it.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
         };
 
     } } }

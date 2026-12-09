@@ -97,9 +97,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             unsigned int sampleBytes = 0;
         };
 
+        // Holds back one sample of a CreateNv12Source stream: the first requested sample at or after 'atHns' is kept
+        // pending with a deferral and reported through MediaStreamSourceSampleRequest.ReportSampleProgress, which puts
+        // the playback session into buffering until Release provides the sample. Release is idempotent; call it on
+        // failure paths too, before the player is released.
+        struct SampleStall
+        {
+            explicit SampleStall(INT64 stallAtHns) : atHns(stallAtHns) {}
+
+            void Release()
+            {
+                wmcore::MediaStreamSourceSampleRequest^ request = nullptr;
+                wmcore::MediaStreamSourceSampleRequestDeferral^ deferral = nullptr;
+                wmcore::MediaStreamSample^ sample = nullptr;
+                {
+                    std::lock_guard<std::mutex> guard(lock);
+                    released = true;
+                    request = heldRequest;
+                    deferral = heldDeferral;
+                    sample = heldSample;
+                    heldRequest = nullptr;
+                    heldDeferral = nullptr;
+                    heldSample = nullptr;
+                }
+                if (deferral != nullptr)
+                {
+                    request->Sample = sample;
+                    deferral->Complete();
+                }
+            }
+
+            // Called from SampleRequested; returns true if this request is held back.
+            bool TryHold(wmcore::MediaStreamSourceSampleRequest^ request, wmcore::MediaStreamSample^ sample, INT64 timestampHns)
+            {
+                std::lock_guard<std::mutex> guard(lock);
+                if (triggered || released || timestampHns < atHns)
+                {
+                    return false;
+                }
+                triggered = true;
+                heldRequest = request;
+                heldDeferral = request->GetDeferral();
+                heldSample = sample;
+                request->ReportSampleProgress(0);
+                held.Set();
+                return true;
+            }
+
+            const INT64 atHns;
+            Microsoft::UI::Xaml::Tests::Common::Event held;
+
+        private:
+            std::mutex lock;
+            bool triggered = false;
+            bool released = false;
+            wmcore::MediaStreamSourceSampleRequest^ heldRequest = nullptr;
+            wmcore::MediaStreamSourceSampleRequestDeferral^ heldDeferral = nullptr;
+            wmcore::MediaStreamSample^ heldSample = nullptr;
+        };
+
         // In-memory, seekable, video-only MediaStreamSource: uncompressed NV12 frames of width x height at 10 frames
-        // per second (all bytes zero), durationHns long.
-        inline wmcore::MediaStreamSource^ CreateNv12Source(unsigned int width, unsigned int height, INT64 durationHns)
+        // per second (all bytes zero), durationHns long. With a 'stall', one sample is held back (see SampleStall).
+        inline wmcore::MediaStreamSource^ CreateNv12Source(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr)
         {
             const INT64 frameDuration = c_hnsPerSecond / 10;
             auto state = std::make_shared<SyntheticVideoState>();
@@ -133,7 +192,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
 
             source->SampleRequested += ref new wf::TypedEventHandler<wmcore::MediaStreamSource^, wmcore::MediaStreamSourceSampleRequestedEventArgs^>(
-                [state, frameDuration](wmcore::MediaStreamSource^, wmcore::MediaStreamSourceSampleRequestedEventArgs^ args)
+                [state, frameDuration, stall](wmcore::MediaStreamSource^, wmcore::MediaStreamSourceSampleRequestedEventArgs^ args)
             {
                 wf::TimeSpan timestamp;
                 {
@@ -152,15 +211,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 wf::TimeSpan sampleDuration;
                 sampleDuration.Duration = frameDuration;
                 sample->Duration = sampleDuration;
+                if (stall != nullptr && stall->TryHold(args->Request, sample, timestamp.Duration))
+                {
+                    return;
+                }
                 args->Request->Sample = sample;
             });
 
             return source;
         }
 
-        inline wmpb::MediaPlaybackItem^ CreateNv12Item(unsigned int width, unsigned int height, INT64 durationHns)
+        inline wmpb::MediaPlaybackItem^ CreateNv12Item(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr)
         {
-            return ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromMediaStreamSource(CreateNv12Source(width, height, durationHns)));
+            return ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromMediaStreamSource(CreateNv12Source(width, height, durationHns, stall)));
         }
 
         // Runs assignSource on the UI thread (it must give 'player' a source) and waits until the player opened it.

@@ -10,6 +10,7 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <FileLoader.h>
 #include <Microsoft.UI.Xaml.h>
+#include "..\PublicApiCallTraceWaiter.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -112,19 +113,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 return firstIdentity.Get() == secondIdentity.Get();
             }
 
-            template <typename TAction>
-            HRESULT CallAndGetHResult(TAction action)
-            {
-                try
-                {
-                    action();
-                    return S_OK;
-                }
-                catch (Platform::Exception^ e)
-                {
-                    return e->HResult;
-                }
-            }
+            using PublicApiTracing::CallAndGetHResult;
 
             std::wstring ToString(const GUID& guid)
             {
@@ -552,6 +541,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(S_OK, instanceHr, L"Base OnRun succeeds with a task instance");
             VERIFY_ARE_EQUAL(0, overrideCalls, L"Calling the base OnRun does not re-enter the app override");
             VERIFY_ARE_EQUAL(0, instanceAccesses, L"The default OnRun does not use the task instance");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: traced calls of the statics and the base OnRun
+        //------------------------------------------------------------------------
+        void RenderingBackgroundTaskStaticsTests::TracedStaticsAndBaseOnRunReportTheirResults()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+            using PublicApiTracing::CallAndWaitForPublicApiCallStop;
+            auto statics = GetPrivateStatics();
+
+            LOG_OUTPUT(L"SetScalePercentage on the test thread (no XAML core) fails; the stop event carries the failure.");
+            HRESULT setScaleHr = S_OK;
+            const bool setScaleTraced = CallAndWaitForPublicApiCallStop(L"XamlRenderingBackgroundTask_SetScalePercentage", RPC_E_WRONG_THREAD, [&]()
+            {
+                setScaleHr = CallAndGetHResult([&]() { statics->SetScalePercentage(100); });
+            });
+
+            LOG_OUTPUT(L"The base OnRun of a derived task with a null instance fails; the stop event carries the failure.");
+            HRESULT onRunHr = S_OK;
+            const bool onRunTraced = CallAndWaitForPublicApiCallStop(L"XamlRenderingBackgroundTask_OnRun", E_INVALIDARG, [&]()
+            {
+                RunOnUIThread([&]()
+                {
+                    auto task = ref new BaseOnRunForwardingTask();
+                    onRunHr = CallAndGetHResult([&]() { task->CallBaseOnRun(nullptr); });
+                });
+            });
+
+            // EnableStandaloneHosting only sets a process-wide flag that nothing reads (BackgroundTaskFrameworkContext).
+            LOG_OUTPUT(L"EnableStandaloneHosting on the UI thread succeeds; the stop event carries S_OK.");
+            HRESULT enableHr = E_FAIL;
+            const bool enableTraced = CallAndWaitForPublicApiCallStop(L"XamlRenderingBackgroundTask_EnableStandaloneHosting", S_OK, [&]()
+            {
+                RunOnUIThread([&]() { enableHr = CallAndGetHResult([&]() { statics->EnableStandaloneHosting(); }); });
+            });
+
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, setScaleHr, L"SetScalePercentage off the UI thread");
+            VERIFY_IS_TRUE(setScaleTraced, L"SetScalePercentage wrote a stop event with RPC_E_WRONG_THREAD");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, onRunHr, L"Base OnRun rejects a null task instance");
+            VERIFY_IS_TRUE(onRunTraced, L"OnRun wrote a stop event with E_INVALIDARG");
+            VERIFY_ARE_EQUAL(S_OK, enableHr, L"EnableStandaloneHosting on the UI thread");
+            VERIFY_IS_TRUE(enableTraced, L"EnableStandaloneHosting wrote a stop event with S_OK");
         }
 
         //------------------------------------------------------------------------
