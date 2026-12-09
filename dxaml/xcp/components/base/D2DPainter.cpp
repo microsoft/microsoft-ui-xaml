@@ -964,6 +964,10 @@ namespace RenderingBackend
 
             // ---- retained layers ---- Content between BeginCachedLayer and EndCachedLayer is drawn by a second device
             // context into a persistent bitmap of the caller's size and raster scale; DrawCachedLayer composites it.
+        private:
+            struct CachedLayer;
+            struct AtlasSlot;
+        public:
             bool SupportsCachedLayers() const noexcept override { return true; }
 
             HRESULT BeginCachedLayer(uint64_t key, uint32_t pixelWidth, uint32_t pixelHeight, float rasterScale) noexcept override
@@ -983,10 +987,42 @@ namespace RenderingBackend
                     }
                 }
                 CachedLayer& layer = m_cachedLayers[key];
-                if (!layer.bitmap || layer.width != pixelWidth || layer.height != pixelHeight || layer.scale != rasterScale)
+                const bool useAtlas = AtlasEnabled() && pixelWidth <= AtlasMaxLayer && pixelHeight <= AtlasMaxLayer;
+                bool atlasReady = false;
+                if (useAtlas)
                 {
-                    m_cachedLayerBytes -= layer.bitmap ? static_cast<uint64_t>(layer.width) * layer.height * 4 : 0;
-                    layer.bitmap.Reset();
+                    const uint32_t slotW = RoundSlot(pixelWidth + 2), slotH = RoundSlot(pixelHeight + 2);
+                    if (layer.page >= 0 && layer.slotW == slotW && layer.slotH == slotH)
+                    {
+                        atlasReady = true;
+                    }
+                    else
+                    {
+                        ReleaseLayerStorage(layer);
+                        AtlasSlot slot{};
+                        if (AllocateAtlasSlot(slotW, slotH, slot) && EnsureAtlasScratch())
+                        {
+                            layer.page = slot.page;
+                            layer.x = slot.x;
+                            layer.y = slot.y;
+                            layer.slotW = slotW;
+                            layer.slotH = slotH;
+                            ++m_atlasPages[static_cast<size_t>(slot.page)].live;
+                            ++m_churnCreated;
+                            atlasReady = true;
+                        }
+                        else if (slot.page >= 0)
+                        {
+                            m_atlasFree[(slotW << 16) | slotH].push_back(slot);
+                        }
+                    }
+                    layer.width = pixelWidth;
+                    layer.height = pixelHeight;
+                    layer.scale = rasterScale;
+                }
+                if (!atlasReady && (!layer.bitmap || layer.width != pixelWidth || layer.height != pixelHeight || layer.scale != rasterScale))
+                {
+                    ReleaseLayerStorage(layer);
                     const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f * rasterScale, 96.0f * rasterScale);
                     hr = m_cacheContext->CreateBitmap(D2D1::SizeU(pixelWidth, pixelHeight), nullptr, 0, &properties, &layer.bitmap);
@@ -1004,6 +1040,7 @@ namespace RenderingBackend
 
                 CachedLayerSaved& saved = m_cachedSaved;
                 saved.key = key;
+                saved.atlas = atlasReady;
                 saved.context = m_context;
                 if (!m_colorInterfacesQueried)
                 {
@@ -1037,11 +1074,18 @@ namespace RenderingBackend
                 m_context4.Reset();
                 m_cacheContext.As(&m_context4);
                 m_context = m_cacheContext;
+                m_context->SetTarget(atlasReady ? m_atlasScratch.Get() : layer.bitmap.Get());
                 m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
-                m_context->SetTarget(layer.bitmap.Get());
                 m_context->BeginDraw();
                 m_context->SetTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
+                if (atlasReady)
+                {
+                    // The copied region includes a transparent right/bottom border column/row.
+                    m_context->PushAxisAlignedClip(ToDips(PixelRect{ 0, 0, pixelWidth + 1, pixelHeight + 1 }), D2D1_ANTIALIAS_MODE_ALIASED);
+                    m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                    m_context->PopAxisAlignedClip();
+                }
                 m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
                 m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
@@ -1070,6 +1114,18 @@ namespace RenderingBackend
                 m_context->PopAxisAlignedClip();
                 const HRESULT hr = m_context->EndDraw();
                 m_context->SetTarget(nullptr);
+                HRESULT copyHr = S_OK;
+                if (SUCCEEDED(hr) && saved.atlas)
+                {
+                    const auto found = m_cachedLayers.find(saved.key);
+                    if (found != m_cachedLayers.end() && found->second.page >= 0)
+                    {
+                        const CachedLayer& layer = found->second;
+                        const D2D1_POINT_2U destPoint{ layer.x + 1, layer.y + 1 };
+                        const D2D1_RECT_U source{ 0, 0, layer.width + 1, layer.height + 1 };
+                        copyHr = m_atlasPages[static_cast<size_t>(layer.page)].bitmap->CopyFromBitmap(&destPoint, m_atlasScratch.Get(), &source);
+                    }
+                }
                 m_context = saved.context;
                 m_context4 = saved.context4;
                 saved.context.Reset();
@@ -1088,7 +1144,7 @@ namespace RenderingBackend
                 m_height = saved.height;
                 m_dpiScale = saved.dpiScale;
                 m_context->SetTransform(ToD2D(m_transform));
-                if (FAILED(hr))
+                if (FAILED(hr) || FAILED(copyHr))
                 {
                     ReleaseCachedLayer(saved.key);
                     if (IsDeviceLoss(hr) && SUCCEEDED(m_perspectiveHr))
@@ -1107,7 +1163,7 @@ namespace RenderingBackend
                     return false;
                 }
                 const auto found = m_cachedLayers.find(key);
-                if (found == m_cachedLayers.end() || !found->second.bitmap)
+                if (found == m_cachedLayers.end() || (!found->second.bitmap && found->second.page < 0))
                 {
                     return false;
                 }
@@ -1166,10 +1222,275 @@ namespace RenderingBackend
                         ++m_cachedNearest;
                     }
                 }
-                m_context->DrawBitmap(found->second.bitmap.Get(), &rect, (std::min)((std::max)(opacity, 0.0f), 1.0f),
-                    mode, nullptr, nullptr);
+                const float clampedOpacity = (std::min)((std::max)(opacity, 0.0f), 1.0f);
+                if (found->second.page >= 0)
+                {
+                    D2D1_RECT_F expanded, source;
+                    AtlasRects(found->second, rect, expanded, source);
+                    m_context->DrawBitmap(m_atlasPages[static_cast<size_t>(found->second.page)].bitmap.Get(), &expanded, clampedOpacity,
+                        mode, &source, nullptr);
+                }
+                else
+                {
+                    m_context->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, nullptr, nullptr);
+                }
                 CountPrimitive(destination);
                 return true;
+            }
+
+            static bool AtlasEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_SPRITEBATCH", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            static uint32_t RoundSlot(uint32_t size) noexcept { return (size + 15u) & ~15u; }
+
+            // Destination expanded by one source pixel on each side, and the matching slot rect (page DPI is 96, so
+            // page DIPs are pixels). Sampling the transparent border gives antialiased edges under aliased sprite mode.
+            static void AtlasRects(const CachedLayer& layer, const D2D1_RECT_F& rect, D2D1_RECT_F& expanded, D2D1_RECT_F& source) noexcept
+            {
+                const float ex = (rect.right - rect.left) / static_cast<float>(layer.width);
+                const float ey = (rect.bottom - rect.top) / static_cast<float>(layer.height);
+                expanded = D2D1::RectF(rect.left - ex, rect.top - ey, rect.right + ex, rect.bottom + ey);
+                source = D2D1::RectF(static_cast<float>(layer.x), static_cast<float>(layer.y), static_cast<float>(layer.x + layer.width + 2),
+                    static_cast<float>(layer.y + layer.height + 2));
+            }
+
+            bool EnsureAtlasScratch() noexcept
+            {
+                if (m_atlasScratch)
+                {
+                    return true;
+                }
+                const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+                    D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+                if (FAILED(m_cacheContext->CreateBitmap(D2D1::SizeU(AtlasScratchSize, AtlasScratchSize), nullptr, 0, &properties, &m_atlasScratch)))
+                {
+                    return false;
+                }
+                m_cachedLayerBytes += static_cast<uint64_t>(AtlasScratchSize) * AtlasScratchSize * 4;
+                return true;
+            }
+
+            bool AllocateAtlasSlot(uint32_t slotW, uint32_t slotH, AtlasSlot& slot) noexcept
+            {
+                slot.page = -1;
+                auto freeList = m_atlasFree.find((slotW << 16) | slotH);
+                if (freeList != m_atlasFree.end() && !freeList->second.empty())
+                {
+                    slot = freeList->second.back();
+                    freeList->second.pop_back();
+                    return true;
+                }
+                for (size_t i = 0; i <= m_atlasPages.size() && i < AtlasMaxPages; ++i)
+                {
+                    if (i == m_atlasPages.size() || !m_atlasPages[i].bitmap)
+                    {
+                        if (i == m_atlasPages.size())
+                        {
+                            m_atlasPages.emplace_back();
+                        }
+                        AtlasPage& page = m_atlasPages[i];
+                        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+                            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+                        if (FAILED(m_cacheContext->CreateBitmap(D2D1::SizeU(AtlasPageSize, AtlasPageSize), nullptr, 0, &properties, &page.bitmap)))
+                        {
+                            return false;
+                        }
+                        // Slot borders are never written, so the page must start transparent.
+                        m_cacheContext->SetTarget(page.bitmap.Get());
+                        m_cacheContext->BeginDraw();
+                        m_cacheContext->Clear(D2D1::ColorF(0, 0, 0, 0));
+                        const HRESULT hr = m_cacheContext->EndDraw();
+                        m_cacheContext->SetTarget(nullptr);
+                        if (FAILED(hr))
+                        {
+                            page.bitmap.Reset();
+                            return false;
+                        }
+                        page.cursorX = page.cursorY = page.rowHeight = page.live = 0;
+                        m_cachedLayerBytes += static_cast<uint64_t>(AtlasPageSize) * AtlasPageSize * 4;
+                    }
+                    AtlasPage& page = m_atlasPages[i];
+                    if (page.cursorX + slotW > AtlasPageSize)
+                    {
+                        page.cursorX = 0;
+                        page.cursorY += page.rowHeight;
+                        page.rowHeight = 0;
+                    }
+                    if (page.cursorY + slotH > AtlasPageSize)
+                    {
+                        continue;
+                    }
+                    slot = AtlasSlot{ static_cast<int32_t>(i), page.cursorX, page.cursorY };
+                    page.cursorX += slotW;
+                    page.rowHeight = (std::max)(page.rowHeight, slotH);
+                    return true;
+                }
+                return false;
+            }
+
+            void ReleaseLayerStorage(CachedLayer& layer) noexcept
+            {
+                if (layer.bitmap)
+                {
+                    m_cachedLayerBytes -= static_cast<uint64_t>(layer.width) * layer.height * 4;
+                    layer.bitmap.Reset();
+                    ++m_churnDestroyed;
+                }
+                if (layer.page >= 0)
+                {
+                    const size_t index = static_cast<size_t>(layer.page);
+                    layer.page = -1;
+                    ++m_churnDestroyed;
+                    AtlasPage& page = m_atlasPages[index];
+                    if (--page.live == 0)
+                    {
+                        // Empty page: drop it and every free slot on it.
+                        page.bitmap.Reset();
+                        m_cachedLayerBytes -= static_cast<uint64_t>(AtlasPageSize) * AtlasPageSize * 4;
+                        for (auto& entry : m_atlasFree)
+                        {
+                            auto& slots = entry.second;
+                            slots.erase(std::remove_if(slots.begin(), slots.end(),
+                                [index](const AtlasSlot& s) { return s.page == static_cast<int32_t>(index); }), slots.end());
+                        }
+                    }
+                    else
+                    {
+                        m_atlasFree[(layer.slotW << 16) | layer.slotH].push_back(AtlasSlot{ static_cast<int32_t>(index), layer.x, layer.y });
+                    }
+                }
+            }
+
+            bool SupportsCachedLayerBatch() const noexcept override { return AtlasEnabled(); }
+
+            bool HasCachedLayer(uint64_t key) const noexcept override
+            {
+                if (!m_frameActive || m_inCachedLayer)
+                {
+                    return false;
+                }
+                const auto found = m_cachedLayers.find(key);
+                return found != m_cachedLayers.end() && (found->second.bitmap || found->second.page >= 0);
+            }
+
+            void DrawCachedLayerBatch(const CachedLayerSprite* sprites, uint32_t count) noexcept override
+            {
+                if (!m_frameActive || m_inCachedLayer || m_overflowDepth > 0 || count == 0)
+                {
+                    return;
+                }
+                static const bool skipDraw = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SKIP_CACHED_DRAW", nullptr, 0) != 0;
+                static const bool cullOpt = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CACHED_CULL", nullptr, 0) != 0;
+                if (skipDraw)
+                {
+                    return;
+                }
+                if (m_context3Owner != m_context.Get())
+                {
+                    m_context3Owner = m_context.Get();
+                    m_context3.Reset();
+                    m_spriteBatch.Reset();
+                    m_context.As(&m_context3);
+                }
+                const Matrix3x2F savedTransform = m_transform;
+                int32_t runPage = -1;
+                auto flushRun = [&]
+                {
+                    if (runPage < 0 || m_spriteDest.empty())
+                    {
+                        return;
+                    }
+                    ID2D1Bitmap1* page = m_atlasPages[static_cast<size_t>(runPage)].bitmap.Get();
+                    const uint32_t n = static_cast<uint32_t>(m_spriteDest.size());
+                    bool batched = false;
+                    if (m_context3 && (m_spriteBatch || SUCCEEDED(m_context3->CreateSpriteBatch(&m_spriteBatch))))
+                    {
+                        m_spriteBatch->Clear();
+                        if (SUCCEEDED(m_spriteBatch->AddSprites(n, m_spriteDest.data(), m_spriteSource.data(), nullptr, m_spriteTransform.data(),
+                                sizeof(D2D1_RECT_F), sizeof(D2D1_RECT_U), 0, sizeof(D2D1_MATRIX_3X2_F))))
+                        {
+                            const D2D1_ANTIALIAS_MODE aa = m_context->GetAntialiasMode();
+                            m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                            m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED); // required by DrawSpriteBatch
+                            m_context3->DrawSpriteBatch(m_spriteBatch.Get(), page, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                                D2D1_SPRITE_OPTIONS_CLAMP_TO_SOURCE_RECTANGLE);
+                            m_context->SetAntialiasMode(aa);
+                            ++m_spriteBatches;
+                            batched = true;
+                        }
+                    }
+                    if (!batched)
+                    {
+                        for (uint32_t i = 0; i < n; ++i)
+                        {
+                            const D2D1_RECT_U& s = m_spriteSource[i];
+                            const D2D1_RECT_F source = D2D1::RectF(static_cast<float>(s.left), static_cast<float>(s.top),
+                                static_cast<float>(s.right), static_cast<float>(s.bottom));
+                            m_context->SetTransform(m_spriteTransform[i]);
+                            m_context->DrawBitmap(page, &m_spriteDest[i], 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, &source, nullptr);
+                        }
+                    }
+                    m_spriteDest.clear();
+                    m_spriteSource.clear();
+                    m_spriteTransform.clear();
+                };
+                for (uint32_t i = 0; i < count; ++i)
+                {
+                    const CachedLayerSprite& sprite = sprites[i];
+                    const auto found = m_cachedLayers.find(sprite.key);
+                    if (found == m_cachedLayers.end() || (!found->second.bitmap && found->second.page < 0))
+                    {
+                        continue;
+                    }
+                    const CachedLayer& layer = found->second;
+                    const D2D1_RECT_F rect = ToD2D(sprite.destination);
+                    m_transform = sprite.transform;
+                    if (cullOpt)
+                    {
+                        const Matrix3x2F& m = sprite.transform;
+                        const float xs[4] = { rect.left, rect.right, rect.left, rect.right };
+                        const float ys[4] = { rect.top, rect.top, rect.bottom, rect.bottom };
+                        float l = FLT_MAX, tp = FLT_MAX, rr = -FLT_MAX, bt = -FLT_MAX;
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            const float x = (xs[k] * m.m11 + ys[k] * m.m21 + m.dx) * m_dpiScale;
+                            const float y = (xs[k] * m.m12 + ys[k] * m.m22 + m.dy) * m_dpiScale;
+                            l = (std::min)(l, x); rr = (std::max)(rr, x); tp = (std::min)(tp, y); bt = (std::max)(bt, y);
+                        }
+                        const PixelRect& d = m_damageBounds;
+                        if (rr <= static_cast<float>(d.left) || bt <= static_cast<float>(d.top) || l >= static_cast<float>(d.right)
+                            || tp >= static_cast<float>(d.bottom))
+                        {
+                            ++m_cachedCulled;
+                            continue;
+                        }
+                    }
+                    if (layer.page < 0)
+                    {
+                        flushRun();
+                        m_context->SetTransform(ToD2D(sprite.transform));
+                        m_context->DrawBitmap(layer.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, nullptr);
+                        CountPrimitive(sprite.destination);
+                        continue;
+                    }
+                    if (layer.page != runPage)
+                    {
+                        flushRun();
+                        runPage = layer.page;
+                    }
+                    D2D1_RECT_F expanded, source;
+                    AtlasRects(layer, rect, expanded, source);
+                    m_spriteDest.push_back(expanded);
+                    m_spriteSource.push_back(D2D1::RectU(layer.x, layer.y, layer.x + layer.width + 2, layer.y + layer.height + 2));
+                    m_spriteTransform.push_back(ToD2D(sprite.transform));
+                    CountPrimitive(sprite.destination);
+                }
+                flushRun();
+                m_transform = savedTransform;
+                m_context->SetTransform(ToD2D(savedTransform));
             }
 
             void ReleaseCachedLayer(uint64_t key) noexcept override
@@ -1179,11 +1500,7 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                if (found->second.bitmap)
-                {
-                    m_cachedLayerBytes -= static_cast<uint64_t>(found->second.width) * found->second.height * 4;
-                    ++m_churnDestroyed;
-                }
+                ReleaseLayerStorage(found->second);
                 m_cachedLayers.erase(found);
             }
 
@@ -1788,6 +2105,12 @@ namespace RenderingBackend
                 m_churnDestroyed += (m_staging ? 1 : 0) + (m_scrollScratch ? 1 : 0);
                 m_staging.Reset();
                 m_scrollScratch.Reset();
+                if (m_atlasScratch)
+                {
+                    m_atlasScratch.Reset();
+                    m_cachedLayerBytes -= static_cast<uint64_t>(AtlasScratchSize) * AtlasScratchSize * 4;
+                }
+                m_spriteBatch.Reset();
                 m_d2dDevice->ClearResources(0);
                 m_d3dContext->ClearState();
                 m_d3dContext->Flush();
@@ -3673,10 +3996,40 @@ namespace RenderingBackend
                 ComPtr<ID2D1Bitmap1> bitmap;
                 uint32_t width = 0, height = 0;
                 float scale = 0;
+                // Atlas slot (page >= 0): content at (x + 1, y + 1), surrounded by a transparent 1 px border.
+                int32_t page = -1;
+                uint32_t x = 0, y = 0, slotW = 0, slotH = 0;
             };
+            // WINUI_IMMEDIATE_LAYER_SPRITEBATCH atlas.
+            static constexpr uint32_t AtlasPageSize = 1024;
+            static constexpr uint32_t AtlasMaxPages = 16;
+            static constexpr uint32_t AtlasMaxLayer = 510; // content + 2 px border fits a 512 slot
+            static constexpr uint32_t AtlasScratchSize = 512;
+            struct AtlasPage
+            {
+                ComPtr<ID2D1Bitmap1> bitmap;
+                uint32_t cursorX = 0, cursorY = 0, rowHeight = 0;
+                uint32_t live = 0;
+            };
+            struct AtlasSlot
+            {
+                int32_t page;
+                uint32_t x, y;
+            };
+            std::vector<AtlasPage> m_atlasPages;
+            std::unordered_map<uint32_t, std::vector<AtlasSlot>> m_atlasFree; // key: slotW << 16 | slotH
+            ComPtr<ID2D1Bitmap1> m_atlasScratch;
+            ComPtr<ID2D1DeviceContext3> m_context3;
+            ID2D1DeviceContext* m_context3Owner = nullptr;
+            ComPtr<ID2D1SpriteBatch> m_spriteBatch;
+            std::vector<D2D1_RECT_F> m_spriteDest;
+            std::vector<D2D1_RECT_U> m_spriteSource;
+            std::vector<D2D1_MATRIX_3X2_F> m_spriteTransform;
+            uint64_t m_spriteBatches = 0;
             struct CachedLayerSaved
             {
                 uint64_t key = 0;
+                bool atlas = false;
                 ComPtr<ID2D1DeviceContext> context;
                 ComPtr<ID2D1DeviceContext4> context4;
                 Matrix3x2F transform{};

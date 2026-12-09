@@ -139,6 +139,18 @@ namespace
 
     // ---- retained layers ---- WINUI_IMMEDIATE_RETAINED_LAYERS=1 caches each independent (animating) layer's subtree in a
     // painter bitmap in element space and draws it with one transformed bitmap draw per frame (painters that support it).
+    // WINUI_IMMEDIATE_REUSE_TRANSFORMED=1: a clean leaf whose ancestors' transform changed (e.g. the TextBlock inside a
+    // rotating Border) reuses last frame's commands with the world delta applied instead of being re-emitted.
+    bool IsReuseTransformedEnabled()
+    {
+        static const bool s_enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_REUSE_TRANSFORMED", nullptr, 0) != 0;
+        return s_enabled;
+    }
+
+    // Diagnostics (WINUI_IMMEDIATE_STATS): why ReuseSubtree declined. 0 dirty, 1 no span, 2 3d/layer, 3 key, 4 world flag/leaf,
+    // 5 cmd check, 6 group, 7 folded, 8 reused-same, 9 reused-moved.
+    uint32_t g_reuseReasons[11] = {};
+
     bool IsRetainedLayersEnabled()
     {
         static const bool s_retained = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_RETAINED_LAYERS", nullptr, 0) != 0;
@@ -570,6 +582,8 @@ namespace ImmediateRenderingDetail
         uint32_t bitmapBegin = 0, bitmapEnd = 0;
         uint32_t recordBegin = 0, recordEnd = 0;
         uint32_t spanBegin = 0;
+        bool leaf = false;        // WINUI_IMMEDIATE_REUSE_TRANSFORMED: element without children
+        bool clipDropped = false; // a command was dropped because it was entirely outside its clip
     };
 
     // A Bitmap command's pixels. key is the image's stable identity (its ImageSurfaceWrapper, so an animated GIF or a
@@ -638,6 +652,7 @@ namespace ImmediateRenderingDetail
         std::vector<SubtreeSpan> spans;
         std::unordered_map<const CUIElement*, uint32_t> spanIndex;
         uint32_t uncacheable = 0; // bumped by content that depends on more than the parent context (popups, scrollers)
+        uint32_t clippedDrops = 0; // commands dropped by Emitter::Push for lying outside their clip
         // Open windowed popups found by the island walk and the world transform of their child (S14).
         std::vector<std::pair<CPopup*, CMILMatrix>> windowedPopups;
         std::vector<IndependentLayer> layers; // innermost first
@@ -1677,6 +1692,7 @@ namespace
             const RectF device = IntersectRect(ink, clip);
             if (IsEmptyRect(device))
             {
+                ++list.clippedDrops;
                 return;
             }
             command.deviceBounds = ToDevice(device, ctx.scale);
@@ -3239,7 +3255,11 @@ void ImmediateRenderer::Walk(
     {
         ++list.uncacheable;
     }
-    else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan && !element->NWNeedsRendering() && ReuseSubtree(element, parent, list))
+    else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan && element->NWNeedsRendering())
+    {
+        ++g_reuseReasons[0];
+    }
+    else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan && ReuseSubtree(element, parent, list))
     {
         return;
     }
@@ -3251,6 +3271,7 @@ void ImmediateRenderer::Walk(
     const uint32_t recordBegin = static_cast<uint32_t>(list.recordOrder.size());
     const uint32_t spanBegin = static_cast<uint32_t>(list.spans.size());
     const uint32_t uncacheableBefore = list.uncacheable;
+    const uint32_t clippedDropsBefore = list.clippedDrops;
 
     // ---- clips3d ---- Static properties of the element's hand-off visual (ElementCompositionPreview.GetElementVisual):
     // opacity, transform and clip are painted here; running app animations make the window fall back (CheckFallback).
@@ -3853,8 +3874,9 @@ void ImmediateRenderer::Walk(
     }
     closeOuter();
 
-    // Leaves are cheap to re-emit; record spans for subtrees only.
-    if (childCount > 0 && !parent.scrollerContent && list.uncacheable == uncacheableBefore && !parent.has3D && !parent.inLayer && !parent.overscan)
+    // Leaves are cheap to re-emit; record spans for subtrees only (and leaves under WINUI_IMMEDIATE_REUSE_TRANSFORMED,
+    // where a leaf whose ancestors moved is re-transformed instead of re-emitted).
+    if ((childCount > 0 || IsReuseTransformedEnabled()) && !parent.scrollerContent && list.uncacheable == uncacheableBefore && !parent.has3D && !parent.inLayer && !parent.overscan)
     {
         SubtreeSpan span;
         span.element = element;
@@ -3878,6 +3900,8 @@ void ImmediateRenderer::Walk(
         span.recordBegin = recordBegin;
         span.recordEnd = static_cast<uint32_t>(list.recordOrder.size());
         span.spanBegin = spanBegin;
+        span.leaf = childCount == 0;
+        span.clipDropped = list.clippedDrops != clippedDropsBefore;
         list.spanIndex[element] = static_cast<uint32_t>(list.spans.size());
         list.spans.push_back(span);
     }
@@ -4007,6 +4031,7 @@ bool ImmediateRenderer::ReuseSubtree(
     const auto found = previous.spanIndex.find(element);
     if (found == previous.spanIndex.end())
     {
+        ++g_reuseReasons[1];
         return false;
     }
     const uint32_t spanIndex = found->second;
@@ -4015,13 +4040,94 @@ bool ImmediateRenderer::ReuseSubtree(
     const Matrix3x2F world = ToMatrix(parent.world);
     if (parent.has3D || parent.inLayer)
     {
+        ++g_reuseReasons[2];
         return false; // clips3d: the span key does not capture the 3D context
     }
-    if (span.scroller != scroller || span.scale != parent.scale || span.offsetX != parent.offsetX || span.offsetY != parent.offsetY
-        || memcmp(&span.world, &world, sizeof(world)) != 0 || memcmp(&span.clip, &parent.clip, sizeof(RectF)) != 0
-        || memcmp(&span.contentClip, &parent.contentClip, sizeof(RectF)) != 0)
+    if (span.scroller != scroller || span.scale != parent.scale || span.offsetX != parent.offsetX || span.offsetY != parent.offsetY)
     {
+        ++g_reuseReasons[3];
         return false;
+    }
+    // WINUI_IMMEDIATE_REUSE_TRANSFORMED: the world and/or the parent clip changed (an animated ancestor transform moves
+    // both: clips are device-space bounds). Limited to leaves whose commands are plain draws clipped by the parent clip
+    // and of which none was dropped by that clip (a moved leaf could otherwise reveal them). A changed clip must not have
+    // clipped the ink in either frame, so the commands draw the same pixels under the new clip.
+    const bool clipChanged = memcmp(&span.clip, &parent.clip, sizeof(RectF)) != 0
+        || memcmp(&span.contentClip, &parent.contentClip, sizeof(RectF)) != 0;
+    if (clipChanged && !IsReuseTransformedEnabled())
+    {
+        ++g_reuseReasons[3];
+        return false;
+    }
+    const bool worldChanged = memcmp(&span.world, &world, sizeof(world)) != 0;
+    auto bounds = [](const Matrix3x2F& m, const RectF& r)
+    {
+        const PointF p[4] = { { r.left, r.top }, { r.right, r.top }, { r.left, r.bottom }, { r.right, r.bottom } };
+        RectF out{ FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX };
+        for (const PointF& q : p)
+        {
+            const float x = q.x * m.m11 + q.y * m.m21 + m.dx;
+            const float y = q.x * m.m12 + q.y * m.m22 + m.dy;
+            out.left = std::min(out.left, x);
+            out.top = std::min(out.top, y);
+            out.right = std::max(out.right, x);
+            out.bottom = std::max(out.bottom, y);
+        }
+        return out;
+    };
+    Matrix3x2F delta;
+    if (worldChanged || clipChanged)
+    {
+        Matrix3x2F inverse;
+        if (!IsReuseTransformedEnabled() || !span.leaf || span.clipDropped || span.spanBegin != spanIndex
+            || (worldChanged && !ImmediateIndependent::Invert(span.world, &inverse)))
+        {
+            ++g_reuseReasons[4];
+            return false;
+        }
+        if (worldChanged)
+        {
+            delta = ImmediateIndependent::Multiply(inverse, world);
+        }
+        const RectF newClip = IntersectRect(parent.clip, parent.contentClip);
+        for (uint32_t i = span.cmdBegin; i < span.cmdEnd; ++i)
+        {
+            const Command& c = previous.commands[i];
+            switch (c.type)
+            {
+                case CommandType::Nop:
+                case CommandType::PushLayer:
+                case CommandType::PushRoundedClip:
+                case CommandType::PushGeometryClip:
+                case CommandType::PushPerspective:
+                    ++g_reuseReasons[5];
+                    return false;
+                default:
+                    break;
+            }
+            if (IsPop(c.type) || IsEmptyRect(c.ink) || memcmp(&c.clip, &span.clip, sizeof(RectF)) != 0
+                || IsEmptyRect(IntersectRect(bounds(ImmediateIndependent::Multiply(c.transform, delta), c.ink), c.clip)))
+            {
+                ++g_reuseReasons[5];
+                return false;
+            }
+            if (clipChanged
+                && (!Contains(IntersectRect(span.clip, span.contentClip), bounds(c.transform, c.ink))
+                    || !Contains(newClip, bounds(ImmediateIndependent::Multiply(c.transform, delta), c.ink))))
+            {
+                ++g_reuseReasons[10];
+                return false;
+            }
+        }
+        for (uint32_t i = span.recordBegin; i < span.recordEnd; ++i)
+        {
+            const auto record = previous.records.find(previous.recordOrder[i]);
+            if (record != previous.records.end() && record->second.hasGroup)
+            {
+                ++g_reuseReasons[6];
+                return false;
+            }
+        }
     }
     // A single-primitive opacity group of an ancestor folded its opacity into one of these commands.
     for (uint32_t i = span.cmdBegin; i < span.cmdEnd; ++i)
@@ -4029,9 +4135,11 @@ bool ImmediateRenderer::ReuseSubtree(
         const uint32_t folded = previous.commands[i].foldedFrom;
         if (folded != UINT32_MAX && folded < span.cmdBegin)
         {
+            ++g_reuseReasons[7];
             return false;
         }
     }
+    ++g_reuseReasons[worldChanged ? 9 : 8];
 
     const int64_t cmdDelta = static_cast<int64_t>(list.commands.size()) - span.cmdBegin;
     const int64_t strDelta = static_cast<int64_t>(list.strings.size()) - span.strBegin;
@@ -4087,6 +4195,15 @@ bool ImmediateRenderer::ReuseSubtree(
         {
             shift(c.foldedFrom, cmdDelta);
         }
+        if (clipChanged)
+        {
+            c.clip = parent.clip;
+        }
+        if (worldChanged)
+        {
+            c.transform = ImmediateIndependent::Multiply(c.transform, delta);
+            c.deviceBounds = ToDevice(IntersectRect(bounds(c.transform, c.ink), c.clip), parent.scale);
+        }
         list.commands.push_back(c);
     }
     for (uint32_t i = span.recordBegin; i < span.recordEnd; ++i)
@@ -4095,7 +4212,34 @@ bool ImmediateRenderer::ReuseSubtree(
         auto record = previous.records.find(owner);
         if (record != previous.records.end())
         {
-            list.records.emplace(owner, std::move(record->second));
+            ElementRecord moved = std::move(record->second);
+            if (worldChanged)
+            {
+                // Same as Emitter::Push, for the re-transformed commands; the signature is changed so damage covers the
+                // old and new bounds.
+                moved.bounds = {};
+                moved.relBounds = {};
+                moved.cover = {};
+                for (size_t ci = list.commands.size() - (span.cmdEnd - span.cmdBegin); ci < list.commands.size(); ++ci)
+                {
+                    const Command& c = list.commands[ci];
+                    if (c.owner != owner)
+                    {
+                        continue;
+                    }
+                    moved.bounds = UnionRect(moved.bounds, c.deviceBounds);
+                    const RectF rel = IntersectRect(bounds(c.transform, c.ink), parent.contentClip);
+                    if (!IsEmptyRect(rel))
+                    {
+                        moved.relBounds = UnionRect(moved.relBounds, ToDevice(OffsetRect(rel, -parent.offsetX, -parent.offsetY), parent.scale));
+                    }
+                }
+                Fnv fnv;
+                fnv.hash = moved.signature;
+                HashRelative(fnv, parent.world, parent);
+                moved.signature = fnv.hash;
+            }
+            list.records.emplace(owner, std::move(moved));
             list.recordOrder.push_back(owner);
         }
     }
@@ -4109,6 +4253,15 @@ bool ImmediateRenderer::ReuseSubtree(
         shift(s.bitmapBegin, bitmapDelta); shift(s.bitmapEnd, bitmapDelta);
         shift(s.recordBegin, recordDelta); shift(s.recordEnd, recordDelta);
         shift(s.spanBegin, spanDelta);
+        if (worldChanged)
+        {
+            s.world = world;
+        }
+        if (clipChanged)
+        {
+            s.clip = parent.clip;
+            s.contentClip = parent.contentClip;
+        }
         list.spanIndex[s.element] = static_cast<uint32_t>(list.spans.size());
         list.spans.push_back(s);
     }
@@ -4405,10 +4558,23 @@ static void ReplayCommands(
             current = m;
         }
     };
+    // WINUI_IMMEDIATE_LAYER_SPRITEBATCH: consecutive opacity-1, unclipped cached-layer hits are queued and drawn as one
+    // batch; flushed before any other painter call.
+    const bool batchLayers = retained != nullptr && painter.SupportsCachedLayerBatch();
+    std::vector<IImmediatePainter::CachedLayerSprite> pendingSprites;
+    auto flushSprites = [&]
+    {
+        if (!pendingSprites.empty())
+        {
+            painter.DrawCachedLayerBatch(pendingSprites.data(), static_cast<uint32_t>(pendingSprites.size()));
+            pendingSprites.clear();
+        }
+    };
     auto popClip = [&]
     {
         if (clipPushed)
         {
+            flushSprites();
             painter.PopAxisAlignedClip();
             clipPushed = false;
         }
@@ -4567,6 +4733,14 @@ static void ReplayCommands(
             const RectF cachedDest{ entry.bounds.left, entry.bounds.top, entry.bounds.left + info->pixelWidth / info->rasterScale,
                 entry.bounds.top + info->pixelHeight / info->rasterScale };
             const bool clipped = !Contains(anchor.clip, islandClip);
+            if (batchLayers && !clipped && push.opacity >= 1.0f && painter.HasCachedLayer(key))
+            {
+                pendingSprites.push_back({ key, cachedDest, world });
+                cache.hits += fresh ? 1 : 0;
+                ++elementsRendered;
+                return true;
+            }
+            flushSprites();
             if (clipped)
             {
                 setTransform(identity);
@@ -4614,6 +4788,7 @@ static void ReplayCommands(
                 i = c.index;
                 continue;
             }
+            flushSprites();
             popClip();
             if (c.type == CommandType::PushLayer)
             {
@@ -4668,6 +4843,7 @@ static void ReplayCommands(
         }
         if (IsPop(c.type))
         {
+            flushSprites();
             popClip();
             if (c.type == CommandType::PopLayer)
             {
@@ -4708,6 +4884,7 @@ static void ReplayCommands(
         {
             continue;
         }
+        flushSprites();
         if (c.owner != lastOwner)
         {
             lastOwner = c.owner;
@@ -4865,6 +5042,7 @@ static void ReplayCommands(
                 break;
         }
     }
+    flushSprites();
     popClip();
 }
 
@@ -5563,6 +5741,12 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
             static_cast<long long>(paintStart - walkStart), static_cast<long long>(paintEnd - paintStart),
             m_subtreesReused - reusedBefore, scrollRepaints, state.retained.hits, state.retained.rebuilds, state.retained.bails,
             state.retained.fallbacks, paintStats.endDrawUs, paintStats.presentUs, static_cast<long long>(walkStart));
+        if (frameNumber % 60 == 0)
+        {
+            const uint32_t* r = g_reuseReasons;
+            fprintf(statsFile, "# reuse-reasons %u %u %u %u %u %u %u %u %u %u %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]);
+            std::fill(std::begin(g_reuseReasons), std::end(g_reuseReasons), 0u);
+        }
         if (state.retained.bails != 0 && frameNumber % 60 == 0)
         {
             const uint32_t* r = state.retained.bailReasons;

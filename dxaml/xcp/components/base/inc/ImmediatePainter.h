@@ -396,6 +396,26 @@ namespace RenderingBackend
             return false;
         }
         virtual void ReleaseCachedLayer(uint64_t key) noexcept { (void)key; }
+
+        // WINUI_IMMEDIATE_LAYER_SPRITEBATCH: cached layers packed into shared atlas pages so a run of consecutive
+        // opacity-1, unclipped cached-layer draws is one GPU draw. Each sprite carries its own transform (the current
+        // transform is ignored); sprites draw in order.
+        struct CachedLayerSprite
+        {
+            uint64_t key;
+            RectF destination;
+            Matrix3x2F transform;
+        };
+        virtual bool SupportsCachedLayerBatch() const noexcept { return false; }
+        virtual bool HasCachedLayer(uint64_t key) const noexcept { (void)key; return false; }
+        virtual void DrawCachedLayerBatch(const CachedLayerSprite* sprites, uint32_t count) noexcept
+        {
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                SetTransform(sprites[i].transform);
+                DrawCachedLayer(sprites[i].key, sprites[i].destination, 1.0f);
+            }
+        }
     };
 
     // Dispatches to the per-backend factories below. Composition is not an immediate painter (E_INVALIDARG).
