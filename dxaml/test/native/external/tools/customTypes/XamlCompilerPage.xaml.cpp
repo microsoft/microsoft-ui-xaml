@@ -21,4 +21,11 @@ using namespace Microsoft::UI::Xaml::Navigation;
 XamlCompilerPage::XamlCompilerPage()
 {
     foo = "Chester";
+    showDeferred = true;
+    deferredFontSize = 20;
+}
+
+void XamlCompilerPage::UpdateBindings()
+{
+    Bindings->Update();
 }

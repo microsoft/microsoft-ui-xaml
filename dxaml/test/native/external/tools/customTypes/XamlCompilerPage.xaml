@@ -10,6 +10,8 @@
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <StackPanel Orientation="Horizontal" Margin="10">
             <TextBlock x:Name="textBlock1" Text="{x:Bind foo}"/>
+            <!-- x:Load must come before FontSize: the element is loaded before the font size binding is evaluated. -->
+            <TextBlock x:Name="deferredTextBlock" x:Load="{x:Bind showDeferred}" FontSize="{x:Bind deferredFontSize}" Text="{x:Bind foo}"/>
         </StackPanel>
     </Grid>
 </Page>

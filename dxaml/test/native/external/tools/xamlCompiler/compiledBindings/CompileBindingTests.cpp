@@ -70,5 +70,62 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
 
         }
+
+        void CompileBindingTestsCpp::DeferredBindingTest()
+        {
+            TestCleanupWrapper cleanup;
+
+            ::CustomTypes::XamlCompilerPage^ rootPage;
+            RunOnUIThread([&]()
+            {
+                rootPage = ref new ::CustomTypes::XamlCompilerPage();
+                Application::LoadComponent(
+                    rootPage,
+                    // This page is binplaced during the build process and is actually the XBF file.
+                    ref new ::Windows::Foundation::Uri("ms-appx:///resources/native/tools/XamlCompilerPage.xaml"),
+                    Primitives::ComponentResourceLocation::Application);
+
+                VERIFY_IS_NOT_NULL(rootPage);
+
+                TestServices::WindowHelper->WindowContent = rootPage;
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Look for the element in the tree rather than with FindName, which would load it.
+            // The stored font size of the binding is not set when the element is loaded, and its default is not a valid font size.
+            RunOnUIThread([&]()
+            {
+                auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+                VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
+
+                rootPage->showDeferred = false;
+                rootPage->UpdateBindings();
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Change the font size while the element is unloaded, then load it again without evaluating
+            // the bindings, so that the value comes from the one stored for the element.
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+
+                rootPage->deferredFontSize = 30;
+                rootPage->UpdateBindings();
+                rootPage->FindName(L"deferredTextBlock");
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+                VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_ARE_EQUAL(30.0, textBlock->FontSize);
+            });
+        }
     }
 }}}}}
