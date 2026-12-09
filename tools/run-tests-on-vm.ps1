@@ -537,6 +537,31 @@ function Invoke-TestsOnVM {
     $exitCode = Invoke-Command -Session $Session -ScriptBlock {
         param($dir, [string[]]$testArgs, $taskUser)
 
+        function Get-TaefSummaryExitCode {
+            param([string[]]$LogLines)
+
+            [long]$total = 0
+            [long]$failed = 0
+            $summaries = @($LogLines | Where-Object { $_ -match 'Summary:\s+Total=' })
+            if ($summaries.Count -eq 0) {
+                Write-Warning 'TAEF did not report a test summary.'
+                return 1
+            }
+            foreach ($summary in $summaries) {
+                if ($summary -notmatch 'Summary:\s+Total=(\d+)\b.+?\bFailed=(\d+)\b') {
+                    Write-Warning "TAEF reported a malformed test summary: $summary"
+                    return 1
+                }
+                $total += [long]$Matches[1]
+                $failed += [long]$Matches[2]
+            }
+            if ($total -eq 0 -or $failed -gt 0) {
+                Write-Warning "TAEF summaries reported $total total tests and $failed failures."
+                return 1
+            }
+            return 0
+        }
+
         # Escape an argument for safe embedding in a .cmd file.
         function Escape-CmdArg {
             param([string]$arg)
@@ -640,15 +665,7 @@ echo %ERRORLEVEL% > "$exitFile"
             if (-not (Test-Path $logFile)) {
                 $exitCode = 1
             } else {
-                $logLines = Read-NormalizedLog $logFile
-                $summaryLine = $logLines | Where-Object { $_ -match 'Summary:\s+Total=\d+' } | Select-Object -Last 1
-                if (-not $summaryLine) {
-                    $exitCode = 1
-                } elseif ($summaryLine -match 'Total=(\d+).+Failed=(\d+)') {
-                    if ([int]$Matches[1] -eq 0 -or [int]$Matches[2] -gt 0) {
-                        $exitCode = 1
-                    }
-                }
+                $exitCode = Get-TaefSummaryExitCode -LogLines (Read-NormalizedLog $logFile)
             }
         }
 
