@@ -992,7 +992,9 @@ namespace RenderingBackend
                 if (useAtlas)
                 {
                     const uint32_t slotW = RoundSlot(pixelWidth + 2), slotH = RoundSlot(pixelHeight + 2);
-                    if (layer.page >= 0 && layer.slotW == slotW && layer.slotH == slotH)
+                    // Keep the current slot while the content still fits and the slot is not grossly oversized
+                    // (animated bounds change size every frame; exact-size matching fragmented the pages).
+                    if (layer.page >= 0 && layer.slotW >= slotW && layer.slotH >= slotH && layer.slotW * layer.slotH <= 4 * slotW * slotH)
                     {
                         atlasReady = true;
                     }
@@ -1005,15 +1007,15 @@ namespace RenderingBackend
                             layer.page = slot.page;
                             layer.x = slot.x;
                             layer.y = slot.y;
-                            layer.slotW = slotW;
-                            layer.slotH = slotH;
+                            layer.slotW = slot.w;
+                            layer.slotH = slot.h;
                             ++m_atlasPages[static_cast<size_t>(slot.page)].live;
                             ++m_churnCreated;
                             atlasReady = true;
                         }
                         else if (slot.page >= 0)
                         {
-                            m_atlasFree[(slotW << 16) | slotH].push_back(slot);
+                            m_atlasFree[(slot.w << 16) | slot.h].push_back(slot);
                         }
                     }
                     layer.width = pixelWidth;
@@ -1276,11 +1278,23 @@ namespace RenderingBackend
             bool AllocateAtlasSlot(uint32_t slotW, uint32_t slotH, AtlasSlot& slot) noexcept
             {
                 slot.page = -1;
-                auto freeList = m_atlasFree.find((slotW << 16) | slotH);
-                if (freeList != m_atlasFree.end() && !freeList->second.empty())
+                // Best fit among free slots that hold the content without wasting more than 4x the area.
+                auto best = m_atlasFree.end();
+                uint32_t bestArea = UINT32_MAX;
+                for (auto it = m_atlasFree.begin(); it != m_atlasFree.end(); ++it)
                 {
-                    slot = freeList->second.back();
-                    freeList->second.pop_back();
+                    const uint32_t w = it->first >> 16, h = it->first & 0xFFFFu;
+                    const uint32_t area = w * h;
+                    if (!it->second.empty() && w >= slotW && h >= slotH && area <= 4 * slotW * slotH && area < bestArea)
+                    {
+                        best = it;
+                        bestArea = area;
+                    }
+                }
+                if (best != m_atlasFree.end())
+                {
+                    slot = best->second.back();
+                    best->second.pop_back();
                     return true;
                 }
                 for (size_t i = 0; i <= m_atlasPages.size() && i < AtlasMaxPages; ++i)
@@ -1323,7 +1337,7 @@ namespace RenderingBackend
                     {
                         continue;
                     }
-                    slot = AtlasSlot{ static_cast<int32_t>(i), page.cursorX, page.cursorY };
+                    slot = AtlasSlot{ static_cast<int32_t>(i), page.cursorX, page.cursorY, slotW, slotH };
                     page.cursorX += slotW;
                     page.rowHeight = (std::max)(page.rowHeight, slotH);
                     return true;
@@ -1359,7 +1373,7 @@ namespace RenderingBackend
                     }
                     else
                     {
-                        m_atlasFree[(layer.slotW << 16) | layer.slotH].push_back(AtlasSlot{ static_cast<int32_t>(index), layer.x, layer.y });
+                        m_atlasFree[(layer.slotW << 16) | layer.slotH].push_back(AtlasSlot{ static_cast<int32_t>(index), layer.x, layer.y, layer.slotW, layer.slotH });
                     }
                 }
             }
@@ -4015,6 +4029,7 @@ namespace RenderingBackend
             {
                 int32_t page;
                 uint32_t x, y;
+                uint32_t w, h;
             };
             std::vector<AtlasPage> m_atlasPages;
             std::unordered_map<uint32_t, std::vector<AtlasSlot>> m_atlasFree; // key: slotW << 16 | slotH
