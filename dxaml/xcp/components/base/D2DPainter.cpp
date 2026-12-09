@@ -1065,6 +1065,15 @@ namespace RenderingBackend
                 saved.height = m_height;
                 saved.dpiScale = m_dpiScale;
                 saved.depth = m_depth;
+                // Shared: draw on the main context by retargeting it mid-draw (no second EndDraw, which forces a GPU
+                // submission per rebuild). Only when nothing but the damage clip is on the main context's stack.
+                saved.shared = SharedLayerContextEnabled() && !atlasReady && m_depth == 0 && m_overflowDepth == 0;
+                if (saved.shared)
+                {
+                    saved.target.Reset();
+                    m_context->GetTarget(&saved.target);
+                    PopDamageClip();
+                }
 
                 m_width = pixelWidth;
                 m_height = pixelHeight;
@@ -1073,12 +1082,18 @@ namespace RenderingBackend
                 m_damageCount = 1;
                 m_damageBounds = m_damage[0];
                 m_damageUsesLayer = false;
-                m_context4.Reset();
-                m_cacheContext.As(&m_context4);
-                m_context = m_cacheContext;
+                if (!saved.shared)
+                {
+                    m_context4.Reset();
+                    m_cacheContext.As(&m_context4);
+                    m_context = m_cacheContext;
+                }
                 m_context->SetTarget(atlasReady ? m_atlasScratch.Get() : layer.bitmap.Get());
                 m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
-                m_context->BeginDraw();
+                if (!saved.shared)
+                {
+                    m_context->BeginDraw();
+                }
                 m_context->SetTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
                 if (atlasReady)
@@ -1114,8 +1129,11 @@ namespace RenderingBackend
                 }
                 m_overflowDepth = 0;
                 m_context->PopAxisAlignedClip();
-                const HRESULT hr = m_context->EndDraw();
-                m_context->SetTarget(nullptr);
+                const HRESULT hr = saved.shared ? S_OK : m_context->EndDraw();
+                if (!saved.shared)
+                {
+                    m_context->SetTarget(nullptr);
+                }
                 HRESULT copyHr = S_OK;
                 if (SUCCEEDED(hr) && saved.atlas)
                 {
@@ -1145,6 +1163,14 @@ namespace RenderingBackend
                 m_width = saved.width;
                 m_height = saved.height;
                 m_dpiScale = saved.dpiScale;
+                if (saved.shared)
+                {
+                    m_context->SetTarget(saved.target.Get());
+                    saved.target.Reset();
+                    m_context->SetDpi(96.0f * m_dpiScale, 96.0f * m_dpiScale);
+                    m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                    PushDamageClip();
+                }
                 m_context->SetTransform(ToD2D(m_transform));
                 if (FAILED(hr) || FAILED(copyHr))
                 {
@@ -1238,6 +1264,12 @@ namespace RenderingBackend
                 }
                 CountPrimitive(destination);
                 return true;
+            }
+
+            static bool SharedLayerContextEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_SHARED_CTX", nullptr, 0) != 0;
+                return enabled;
             }
 
             static bool AtlasEnabled() noexcept
@@ -4057,6 +4089,8 @@ namespace RenderingBackend
                 uint32_t width = 0, height = 0;
                 float dpiScale = 1;
                 uint32_t depth = 0;
+                bool shared = false;
+                ComPtr<ID2D1Image> target;
             };
             ComPtr<ID2D1DeviceContext> m_cacheContext;
             std::unordered_map<uint64_t, CachedLayer> m_cachedLayers;
