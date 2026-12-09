@@ -71,7 +71,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var root = (FrameworkElement)VisualTreeHelper.GetChild(control, 0);
                     var group = VisualStateManager.GetVisualStateGroups(root).Single(g => g.Name == "CommonStates");
                     Verify.AreEqual("Normal", group.CurrentState.Name);
-                    Verify.IsNull(group.CurrentState.Storyboard, "Creating a control must not start a Normal storyboard.");
+                    if (control is ToggleSwitch)
+                    {
+                        Verify.IsNull(group.CurrentState.Storyboard, "Creating a ToggleSwitch must not animate its resting knob.");
+                    }
                 }
                 VerifyFills(normalColor);
                 Verify.IsTrue(VisualStateManager.GoToState(radioButton, "PointerOver", false));
@@ -112,6 +115,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
                 Verify.AreEqual(normalColor, ((SolidColorBrush)glyph.Stroke).Color, "Re-enabling a checked radio must restore the Normal stroke.");
+                radioButton.RequestedTheme = ElementTheme.Light;
+                radioButton.IsChecked = false;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => radioButton.IsChecked = true);
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
+                Verify.AreEqual(hoverColor, ((SolidColorBrush)glyph.Stroke).Color);
+                radioButton.RequestedTheme = ElementTheme.Dark;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
+                Verify.AreEqual(hoverColor, ((SolidColorBrush)glyph.Stroke).Color, "A theme change must not override the active Checked stroke.");
             });
 
             void VerifyFills(global::Windows.UI.Color expected)
@@ -130,17 +150,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ToggleSwitch toggleSwitch = null;
             VisualStateGroup group = null;
             Shape track = null;
-            global::Windows.UI.Color normalFill = default;
+            SolidColorBrush normalFill = null;
             bool animationsEnabled = false;
             RunOnUIThread.Execute(() =>
             {
                 toggleSwitch = new ToggleSwitch();
+                normalFill = new SolidColorBrush(Microsoft.UI.Colors.Orange);
+                toggleSwitch.Resources["ToggleSwitchFillOff"] = normalFill;
                 Content = toggleSwitch;
                 Content.UpdateLayout();
                 group = VisualStateManager.GetVisualStateGroups((FrameworkElement)VisualTreeHelper.GetChild(toggleSwitch, 0))
                     .Single(g => g.Name == "CommonStates");
                 track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
-                normalFill = ((SolidColorBrush)track.Fill).Color;
                 animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
             });
 
@@ -180,13 +201,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var startSizes = knobs.Select(k => (k.Width, k.Height)).ToArray();
                             storyboard = group.Transitions.Single(t => t.To == "Normal").Storyboard;
                             storyboard.Completed += handler;
+                            normalFill.Color = normalFill.Color == Microsoft.UI.Colors.Orange ? Microsoft.UI.Colors.Lime : Microsoft.UI.Colors.Orange;
                             Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, "Normal", true));
-                            Verify.AreEqual(normalFill, ((SolidColorBrush)track.Fill).Color, "Only the knob size should animate on return.");
                             if (animationsEnabled)
                             {
-                                var sizeAnimation = (DoubleAnimationUsingKeyFrames)storyboard.Children[0];
+                                var sizeAnimation = storyboard.Children.OfType<DoubleAnimationUsingKeyFrames>().First();
                                 storyboard.SeekAlignedToLastTick(TimeSpan.FromTicks(sizeAnimation.KeyFrames[0].KeyTime.TimeSpan.Ticks / 2));
                             }
+                            Verify.AreEqual(normalFill.Color, ((SolidColorBrush)track.Fill).Color, "The return must show the live track brush while the knobs shrink.");
                             for (int i = 0; i < knobs.Length; i++)
                             {
                                 if (animationsEnabled)

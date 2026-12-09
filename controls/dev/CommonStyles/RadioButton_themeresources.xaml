@@ -202,9 +202,11 @@
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup x:Name="CommonStates">
                 <VisualState x:Name="Normal">
-                  <VisualState.Setters>
-                    <Setter Target="CheckGlyph.Stroke" Value="{ThemeResource RadioButtonCheckGlyphStroke}" />
-                  </VisualState.Setters>
+                  <Storyboard>
+                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Stroke">
+                      <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource RadioButtonCheckGlyphStroke}" />
+                    </ObjectAnimationUsingKeyFrames>
+                  </Storyboard>
                 </VisualState>
                 <VisualState x:Name="PointerOver">
                   <Storyboard>
