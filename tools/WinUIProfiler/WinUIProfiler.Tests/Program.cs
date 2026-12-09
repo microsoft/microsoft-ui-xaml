@@ -28,6 +28,12 @@ if (args is ["--metric-tests"])
     return;
 }
 
+if (args is ["--capture-limitation-tests"])
+{
+    await CaptureLimitationTests.RunAsync();
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
@@ -142,6 +148,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 
 LatencyTests.Run();
 await MetricHistoryTests.RunAsync();
+await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
 GpuViewTests.Run();

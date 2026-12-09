@@ -166,10 +166,10 @@
   <data name="SnapshotResourceDelta" xml:space="preserve"><value>Delta (After - Before)</value></data>
   <data name="SnapshotResourceValue" xml:space="preserve"><value>Value</value></data>
   <data name="SnapshotResourceUnavailable" xml:space="preserve"><value>Unavailable</value></data>
-  <data name="SnapshotResourceNotRecorded" xml:space="preserve"><value>Resources were not recorded in this older snapshot.</value></data>
+  <data name="SnapshotResourceNotRecorded" xml:space="preserve"><value>Resources were not recorded in this older snapshot. The captured trees remain usable. Take a new snapshot with a target runtime that supports the matching private resource contract; older counters cannot be recovered.</value></data>
   <data name="SnapshotResourceAvailable" xml:space="preserve"><value>Resource snapshot available.</value></data>
-  <data name="SnapshotResourceUnsupported" xml:space="preserve"><value>IXamlDiagnosticsPrivate resource snapshots are unavailable in this target ({0}).</value></data>
-  <data name="SnapshotResourceFailed" xml:space="preserve"><value>GetResourceSnapShot failed ({0}).</value></data>
+  <data name="SnapshotResourceUnsupported" xml:space="preserve"><value>The target does not expose the matching IXamlDiagnosticsPrivate resource contract ({0}). Public tree capture is independent and remains usable. Check the target runtime's diagnostics support; enabling a provider or elevating the profiler cannot add a missing interface. This result does not identify the required runtime version.</value></data>
+  <data name="SnapshotResourceFailed" xml:space="preserve"><value>GetResourceSnapShot failed ({0}); its cause is not established. The captured trees remain usable, but these counters are unknown, not zero. Retry the capture and inspect the error with the target runtime's diagnostics.</value></data>
   <data name="SnapshotResourceStatusFormat" xml:space="preserve"><value>Before: {0} After: {1}</value></data>
   <data name="SnapshotResourceBytesFormat" xml:space="preserve"><value>{0} (bytes)</value></data>
   <data name="SnapshotResourceAllocCount" xml:space="preserve"><value>Cumulative allocation calls</value></data>
