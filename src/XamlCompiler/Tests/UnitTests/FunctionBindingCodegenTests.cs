@@ -299,5 +299,70 @@ namespace UnitTests
                 @"if \(!TryGet_InnerClass\(out instance\) \|\| instance == null\) \{ return; \}\s*" +
                 @"global::System\.String result = instance\.Describe\(p0\);");
         }
+
+        // An x:Load element that is realized before its bindings ran must not get the default value
+        // of a bound property applied by Connect(): for FontSize (0) or FontFamily (null) that is
+        // rejected, which fails the realization. Each deferred field has a flag that is set where
+        // a value is parked or copied back on unload, and Connect() only applies set fields.
+        private const string DeferredElement =
+            "<StackPanel><TextBlock x:Name='d' x:Load='False' Text='{x:Bind StringProperty}' FontSize='{x:Bind Double3dot0}'/></StackPanel>";
+
+        private void AssertDeferredValueTracking(
+            CodeGenLanguage language, string declaration, string guard, string park, string snapshot)
+        {
+            string code = GenerateBindings(DeferredElement, language);
+
+            AssertGenerated(code, declaration);
+            AssertGenerated(code, guard);
+            AssertGenerated(code, park);
+            AssertGenerated(code, snapshot);
+            // The font size is tracked as well, as a value type whose default is invalid.
+            AssertGenerated(code, @"(&&|AndAlso) (this\.|this->|Me\.)?obj\d+FontSizeDeferredValueIsSet\)?( Then)?");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_CSharp()
+        {
+            AssertDeferredValueTracking(CodeGenLanguage.CSharp,
+                @"private global::System\.Boolean obj(\d+)TextDeferredValueIsSet;",
+                @"if \(this\.obj(\d+) != null && this\.obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(this\.obj\1, this\.obj\1TextDeferredValue, null\);",
+                @"else\s*\{\s*this\.obj(\d+)TextDeferredValue = obj;\s*this\.obj\1TextDeferredValueIsSet = true;\s*\}",
+                @"this\.obj(\d+)TextDeferredValue = this\.obj\1\.Text;\s*this\.obj\1TextDeferredValueIsSet = true;");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_VisualBasic()
+        {
+            AssertDeferredValueTracking(CodeGenLanguage.VisualBasic,
+                @"Private obj(\d+)TextDeferredValueIsSet As Global\.System\.Boolean",
+                @"If Me\.obj(\d+) IsNot Nothing AndAlso Me\.obj\1TextDeferredValueIsSet Then\s*" +
+                @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue, Nothing\)",
+                @"Else\s*Me\.obj(\d+)TextDeferredValue = obj\s*Me\.obj\1TextDeferredValueIsSet = True\s*End If",
+                @"Me\.obj(\d+)TextDeferredValue = Me\.obj\1\.Text\s*Me\.obj\1TextDeferredValueIsSet = True");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_CppCX()
+        {
+            // The flag must be initialized: the bindings class is a native class that is not zeroed.
+            AssertDeferredValueTracking(CodeGenLanguage.Cpp,
+                @"bool obj(\d+)TextDeferredValueIsSet = false;",
+                @"if \(this->obj(\d+) != nullptr && this->obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"Set_\w+_TextBlock_Text\(this->obj\1, this->obj\1TextDeferredValue, nullptr\);",
+                @"else\s*\{\s*this->obj(\d+)TextDeferredValue = obj;\s*this->obj\1TextDeferredValueIsSet = true;\s*\}",
+                @"this->obj(\d+)TextDeferredValue = this->obj\1->Text;\s*this->obj\1TextDeferredValueIsSet = true;");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_CppWinRT()
+        {
+            AssertDeferredValueTracking(CodeGenLanguage.CppWinRT,
+                @"bool obj(\d+)TextDeferredValueIsSet \{ false \};",
+                @"if \(obj(\d+) && obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue, std::nullopt\);",
+                @"else\s*\{\s*obj(\d+)TextDeferredValue = obj;\s*obj\1TextDeferredValueIsSet = true;\s*\}",
+                @"obj(\d+)TextDeferredValue = obj\1\.Text\(\);\s*obj\1TextDeferredValueIsSet = true;");
+        }
     }
 }
