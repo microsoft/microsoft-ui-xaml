@@ -1584,65 +1584,56 @@ timestamp is the last-write UTC time, not an inferred capture UTC time.
 
 ## Compare repeated runs
 
-`compare-runs` reads **result files produced by `scenario run --out`**. Do not
-write measurement JSON or copy timings into another format. The producer
-records the plan, process identity, action outcomes and validated target work
-intervals; comparison reads that evidence directly. This command therefore
-requires the cooperative scenario-runner feature. It does not infer actions
-from arbitrary ETLs or accept a hand-authored list of numbers.
-
-Run the same plan against each build, using a fresh result path per invocation.
-Keep the before results in one folder and after results in another:
+`compare-runs` reads existing **saved profiler SQLite recordings** directly,
+read-only. No runner, manifest, app instrumentation or copied measurement values
+are required. First list the profiler's recognized regions and UI-thread ticks,
+then explicitly select corresponding action boundaries in each recording:
 
 ```powershell
-# Build the cooperative navigation sample and native payloads using its README.
-$plan = (Resolve-Path .\Samples\CooperativeNavigation\plan.json).Path
-$markers = (Resolve-Path .\Samples\CooperativeNavigation\markers.json).Path
-$profiler = (Get-Content .\WinUIProfiler.App\obj\ProfilerAppOutput.x64.Release.txt -Raw).Trim()
-$payloads = Join-Path $profiler 'ConnectionPayloads'
-$workingDirectory = (New-Item -ItemType Directory -Force C:\Captures\Workload).FullName
-# Repeat each build at least twice, preferably alternating before and after.
-& $cli scenario run --exe C:\Before\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
-    --working-directory $workingDirectory `
-    --out C:\Captures\Before\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
-& $cli scenario run --exe C:\After\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
-    --working-directory $workingDirectory `
-    --out C:\Captures\After\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
-# Repeat with run2.ndjson, run3.ndjson, ... using the same machine and plan.
-& $cli compare-runs C:\Captures\Before C:\Captures\After --action out --json
+& $cli compare-runs C:\Captures\before.sqlite --list
+& $cli compare-runs C:\Captures\after.sqlite --list --json
+& $cli compare-runs C:\Captures\before.sqlite C:\Captures\after.sqlite `
+    --before-region 12,39 --after-region 8,25 --json
+# To compare ticks instead, use --before-tick and --after-tick.
 ```
 
-`--action` is the exact step name in the recorded plan. A folder reads its
-top-level `.ndjson` results; a single result path is also accepted, but one
-invocation cannot establish between-run variation. Use matching payload/marker
-settings rather than mixing profiled and baseline results. Baseline results can
-also be inspected, but a target-runtime identity not observed without TAP stays
-unknown and prevents a verified comparison delta.
+IDs are local to each file, not cross-recording identities or object pointers.
+Regions use `InterestingRows` boundaries and their thread's recorded events,
+as in the app. A region ends at the next tick's stop; it need not cover an entire
+user action or end at presentation. Ticks use `Ticks`, including its attribution
+of events between ticks to the next tick. Do not mix tick and region selections.
+Inspect `interesting` and `events` when choosing boundaries; matching triggers
+alone do not establish equivalent actions.
 
-The comparison uses the producer's effective provider-configuration fingerprint,
-not the marker file's name. It also checks effective working directories because
-identical relative file arguments can select different data in different folders.
-Keep fixture data in the shared workload directory for both builds. Older results
-without this capture evidence remain unverified instead of acquiring a guessed delta.
+For repeated captures, repeat `--before` and `--after`, placing each file's
+selector before the next file on that side. Each file can have different IDs:
 
-The output links every summary back to the original result path and run ID.
-It preserves plans, captured provenance, successful/excluded action counts,
-per-run median, range and nearest-rank P95. It compares the distribution of
-**complete-run medians**, not pooled actions. Failed or unfinished runs are
-reported and excluded; a missing summary is not a successful run. A flushed step
-attempt without a terminal record remains attempted/incomplete, not unattempted
-or a measured zero. Inconsistent
-successful summaries, process identities or target work intervals are errors.
+```powershell
+& $cli compare-runs `
+    --before C:\Captures\before1.sqlite --before-region 12,39 `
+    --before C:\Captures\before2.sqlite --before-region 18,47 `
+    --after C:\Captures\after1.sqlite --after-region 8,25 `
+    --after C:\Captures\after2.sqlite --after-region 14,33 --json
+```
 
-Work intervals are separate from request/reply time and do not prove screen
-presentation. Plan, mode, effective working directory or captured-condition differences withhold the delta;
-missing provenance remains unverified. Executable and runtime identities may
-intentionally differ between before and after, but must be known and consistent
-within each side. A match of recorded conditions does not prove statistical
-significance. Matching app/runtime identities across both sides are explicitly
-labeled a same-build control, not evidence that a code change improved timing.
-Existing recordings without the required provenance still show
-their observations, but do not acquire invented metadata or a claimed improvement.
+Output retains every selected observation, source path, saved session identity
+and capture health. Each recording has count, median, min/max and nearest-rank
+P95 for elapsed milliseconds and recorded event counts, with per-observation
+XAML/Composition/Other buckets. Overall differences compare **run medians**, not
+pooled repetitions. One file per side is supported but cannot show between-run
+variation. Selecting the same saved session twice, including a copied file, is
+an error.
+
+Missing IDs, empty selections, incomplete ticks and selected boundaries affected
+by trimming are errors, never zero-duration successes. Only completed regions
+are listed. Capture loss, unknown loss and size-limit trimming remain explicit;
+retained scopes can still show observed differences, not complete-work claims.
+The optional sampled-CPU sidecar is not needed or read by this command.
+
+The files do not establish matching inputs, starting state, builds, machines or
+provider settings. Keep these conditions consistent yourself. Differences are
+observations, not statistical significance or proof that a fix helped. Counts
+are recorded events, not inferred control rebuilds, allocations or leaks.
 
 ## Launch timeline
 
