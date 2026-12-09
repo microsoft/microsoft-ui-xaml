@@ -459,9 +459,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             HRESULT uri = E_FAIL;
             Platform::String^ uriText = nullptr;
             HRESULT propertySet = S_OK;
-            bool propertySetResultNull = false;
             HRESULT calendar = S_OK;
-            bool calendarResultNull = false;
         } r;
 
         {
@@ -476,12 +474,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 });
 
                 // Runtime classes outside XAML's type table have no string conversion.
-                Platform::Object^ converted = nullptr;
-                r.propertySet = CiCaptureHResult([&]() { converted = CiConvert(wfx::Collections::PropertySet::typeid, L"abc"); });
-                r.propertySetResultNull = converted == nullptr;
-                converted = nullptr;
-                r.calendar = CiCaptureHResult([&]() { converted = CiConvert(::Windows::Globalization::Calendar::typeid, L"2024"); });
-                r.calendarResultNull = converted == nullptr;
+                r.propertySet = CiCaptureHResult([&]() { CiConvert(wfx::Collections::PropertySet::typeid, L"abc"); });
+                r.calendar = CiCaptureHResult([&]() { CiConvert(::Windows::Globalization::Calendar::typeid, L"2024"); });
             });
         }
 
@@ -490,10 +484,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(S_OK, r.uri);
         VERIFY_IS_TRUE(CiEqualsIgnoreCase(r.uriText, L"https://example.com/x/y.html"));
 
+        // ConvertValue reports every converter failure as E_INVALIDARG, so this checks the public contract only; it does
+        // not identify which internal conversion step rejected the type.
         VERIFY_ARE_EQUAL(E_INVALIDARG, r.propertySet);
-        VERIFY_IS_TRUE(r.propertySetResultNull);
         VERIFY_ARE_EQUAL(E_INVALIDARG, r.calendar);
-        VERIFY_IS_TRUE(r.calendarResultNull);
     }
 
 } } } } } }

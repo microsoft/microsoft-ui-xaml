@@ -27,7 +27,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyDispatchPauseRequestedInRenderedHandlerEndsWithHandler)
             TEST_METHOD_PROPERTY(L"Description", L"An unbalanced IUIElementPrivate.PauseNewDispatchIfAvailable inside CompositionTarget.Rendered does not hold layout after the handler returns, a balanced pause/resume keeps layout live, and a pause request outside Rendered does not stop later layout; each step's SizeChanged at the new width arrives within 10 s.")
-                        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CoreShutdownWithPendingReentrancyCheckIsSafe)

@@ -131,8 +131,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Bounded wait for the armed layout; a timeout is reported through the caller's VERIFY instead of a hang.
         // The resume-dispatch test hook is deliberately NOT called on a timeout: the test cannot tell a dispatcher left
-        // suspended from a running one that stalled, and the hook fails fast unless the dispatcher is suspended. A dispatcher
-        // that stays suspended after a failure is confined to this method's own host (IsolationLevel=Method).
+        // suspended from a running one that stalled, and the hook fails fast unless the dispatcher is suspended. The caller
+        // skips its idle-waiting cleanup after a timeout and runs in its own host (IsolationLevel=Method).
         bool WaitForWidth(const std::shared_ptr<WidthSignal>& signal)
         {
             const bool laidOut = signal->reached.WaitForNoThrow(std::chrono::milliseconds(10000));
@@ -396,8 +396,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void XcpDispatcherIntegrationTests::VerifyDispatchPauseRequestedInRenderedHandlerEndsWithHandler()
     {
-        TestCleanupWrapper cleanup;
-        // Exact DIP widths below: pin the scale (TestCleanupWrapper resets the override).
+        // The default cleanup (WaitForIdle + ResetWindowContentAndWaitForIdle) unless a layout wait timed out: then the
+        // dispatcher may have been left suspended, so an idle wait could never finish. That host is discarded after this
+        // method (IsolationLevel=Method) instead.
+        auto layoutTimedOut = std::make_shared<bool>(false);
+        TestCleanupWrapper cleanup([layoutTimedOut]()
+        {
+            if (!*layoutTimedOut)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            }
+        });
+        // Exact DIP widths below: pin the scale (the per-test cleanup resets the override).
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
 
         auto log = std::make_shared<LayoutLog>();
@@ -470,13 +481,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
+        auto waitForWidth = [&]()
+        {
+            const bool laidOut = WaitForWidth(widthSignal);
+            *layoutTimedOut = *layoutTimedOut || !laidOut;
+            return laidOut;
+        };
+
         LOG_OUTPUT(L"(a) Pause inside Rendered without a resume; later layout must still run after the handler returns.");
         RunOnUIThread([&]() { mode->store(1); border->Width = 200; });
         ran->WaitForDefault();
         ran->Reset();
         ArmWidthSignal(widthSignal, 260);
         RunOnUIThread([&]() { border->Width = 260; });
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=260 is laid out after the Rendered handler that paused dispatch returned.");
+        VERIFY_IS_TRUE(waitForWidth(), L"Width=260 is laid out after the Rendered handler that paused dispatch returned.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(260.0, readWidth());
 
@@ -484,7 +502,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ArmWidthSignal(widthSignal, 300);
         RunOnUIThread([&]() { mode->store(2); border->Width = 300; });
         ran->WaitForDefault();
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=300 is laid out.");
+        VERIFY_IS_TRUE(waitForWidth(), L"Width=300 is laid out.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(300.0, readWidth());
 
@@ -495,7 +513,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             safe_cast<xaml::IUIElementPrivate^>(border)->PauseNewDispatchIfAvailable();
             border->Width = 333;
         });
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=333 is laid out after a pause request outside Rendered.");
+        VERIFY_IS_TRUE(waitForWidth(), L"Width=333 is laid out after a pause request outside Rendered.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(333.0, readWidth());
 
