@@ -1155,7 +1155,9 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
 
     ComPtr<WUComp::IVisual> visual;
     IFC_RETURN(state.sprite.As(&visual));
-    IFC_RETURN(visual->put_Size({ static_cast<float>(width), static_cast<float>(height) }));
+    // The island's visual tree is in DIPs (the host applies the rasterization scale); windowed popups size in pixels.
+    const float visualScale = island ? scale : 1.0f;
+    IFC_RETURN(visual->put_Size({ static_cast<float>(width) / visualScale, static_cast<float>(height) / visualScale }));
 
     // Host the sprite as the island's root, the same way DCompTreeHost::ConnectXamlIslandTargetRoots hosts the island's
     // comp node visual in Composition mode (which never happens here: no comp nodes are created).
@@ -4759,17 +4761,18 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
     _In_ CXamlIslandRoot* island,
     uint32_t frameNumber)
 {
+    // ContentIsland.ActualSize is in DIPs; the swapchain is in physical pixels.
     const wf::Size size = island->GetSize();
-    const uint32_t width = static_cast<uint32_t>(size.Width);
-    const uint32_t height = static_cast<uint32_t>(size.Height);
-    if (width == 0 || height == 0)
-    {
-        return S_OK;
-    }
     float scale = RootScale::GetRasterizationScaleForElement(island);
     if (!(scale > 0))
     {
         scale = 1.0f;
+    }
+    const uint32_t width = static_cast<uint32_t>(std::ceil(size.Width * scale));
+    const uint32_t height = static_cast<uint32_t>(std::ceil(size.Height * scale));
+    if (width == 0 || height == 0)
+    {
+        return S_OK;
     }
 
     std::lock_guard<std::recursive_mutex> independentLock(m_independent->mutex);

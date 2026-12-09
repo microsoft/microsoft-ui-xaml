@@ -96,6 +96,8 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
 
             await Phase(BenchPhase.Steady, options.SettleSeconds, () => Task.CompletedTask);
 
+            StartFpsLog();
+            FpsMark("interaction-start");
             await Phase(BenchPhase.Interaction, options.InteractionSeconds, async () =>
             {
                 // Decision scenes (S24-S32) run their step sweep to completion; their length is not --interaction.
@@ -123,6 +125,7 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
                 await Task.WhenAll(updates, activity);
             });
 
+            FpsMark("interaction-end");
             await Phase(BenchPhase.Recovery, options.RecoverySeconds, () => Task.CompletedTask);
 
             if (options.ScreenshotPath is { } path)
@@ -159,6 +162,7 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
                 Console.Error.WriteLine(ex);
             }
             EmitThreadSummary(); // immediate-rendering-d2d-sw
+            StopFpsLog();
             BenchEventSource.Log.RunCompleted(status, detail);
             _sampler.Dispose();
             _dwmSampler.Dispose();
@@ -167,6 +171,66 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
                 Application.Current.Exit();
             }
         }
+    }
+
+    // RENDERBENCH_FPS_LOG=<path>: counts UI frames (CompositionTarget.Rendering) in every backend and writes per-second
+    // counts plus the Interaction-phase average, so fps can be compared on any machine without ETW.
+    readonly System.Diagnostics.Stopwatch _fpsClock = new();
+    readonly List<string> _fpsLines = new();
+    EventHandler<object>? _fpsHandler;
+    long _fpsFrames, _fpsSecondFrames, _fpsSecond;
+    double _fpsMarkTime;
+    long _fpsMarkFrames;
+
+    void StartFpsLog()
+    {
+        if (Environment.GetEnvironmentVariable("RENDERBENCH_FPS_LOG") is not { Length: > 0 })
+        {
+            return;
+        }
+        _fpsClock.Start();
+        _fpsHandler = (_, _) =>
+        {
+            ++_fpsFrames;
+            long sec = _fpsClock.ElapsedMilliseconds / 1000;
+            if (sec != _fpsSecond)
+            {
+                _fpsLines.Add($"second {_fpsSecond} frames {_fpsSecondFrames}");
+                _fpsSecond = sec;
+                _fpsSecondFrames = 0;
+            }
+            ++_fpsSecondFrames;
+        };
+        CompositionTarget.Rendering += _fpsHandler;
+    }
+
+    void FpsMark(string name)
+    {
+        if (_fpsHandler is null)
+        {
+            return;
+        }
+        double now = _fpsClock.Elapsed.TotalSeconds;
+        if (name.EndsWith("-end"))
+        {
+            double fps = (_fpsFrames - _fpsMarkFrames) / Math.Max(now - _fpsMarkTime, 0.001);
+            _fpsLines.Add($"interaction fps {fps:F1} over {now - _fpsMarkTime:F1} s");
+        }
+        _fpsMarkTime = now;
+        _fpsMarkFrames = _fpsFrames;
+    }
+
+    void StopFpsLog()
+    {
+        if (_fpsHandler is null || Environment.GetEnvironmentVariable("RENDERBENCH_FPS_LOG") is not { Length: > 0 } path)
+        {
+            return;
+        }
+        CompositionTarget.Rendering -= _fpsHandler;
+        _fpsHandler = null;
+        string backend = Environment.GetEnvironmentVariable(BackendModes.EnvironmentVariable) ?? "composition";
+        _fpsLines.Insert(0, $"backend {backend} retained {Environment.GetEnvironmentVariable("WINUI_IMMEDIATE_RETAINED_LAYERS") ?? "0"}");
+        try { File.WriteAllLines(path, _fpsLines); } catch (Exception ex) { Console.Error.WriteLine(ex); }
     }
 
     async Task SaveScreenshotAsync(string path)
