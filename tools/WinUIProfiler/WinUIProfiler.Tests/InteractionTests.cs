@@ -62,16 +62,41 @@ internal static class InteractionTests
                 Mark(340, true, "F");
                 Mark(350, false, "F");
                 Mark(360, false, "F");
+                writer.Process(++sequence, new(400, 400, 42, 11, XamlProvider.Marker, true, "Work/Start", 0,
+                    [new("InteractionId", "MidTick"), new("Stage", "Action")], marker));
+                writer.Process(++sequence, new(410, 410, 42, 11, XamlProvider.Marker, true, "Work/Stop", 0,
+                    [new("InteractionId", "MidTick"), new("Stage", "Action")], marker));
+                writer.Process(++sequence, new(420, 420, 42, 11, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+                    [new("IsStart", false), new("FrameNumber", 1U)]));
+                foreach (var stage in new object[] { 7U, "7" })
+                {
+                    writer.Process(++sequence, new(430, 430, 42, 7, XamlProvider.Marker, true, "Work/Start", 0,
+                        [new("InteractionId", "NumericStage"), new("Stage", stage)], marker));
+                    writer.Process(++sequence, new(440, 440, 42, 7, XamlProvider.Marker, true, "Work/Stop", 0,
+                        [new("InteractionId", "NumericStage"), new("Stage", stage)], marker));
+                }
+                writer.Process(++sequence, new(450, 450, 42, 7, XamlProvider.Marker, true, "Whole/Start", 0,
+                    [new("InteractionId", "Whole")], marker));
+                writer.Process(++sequence, new(460, 460, 42, 7, XamlProvider.Marker, true, "Whole/Stop", 0,
+                    [new("InteractionId", "Whole")], marker));
             }
             var hash = SHA256.HashData(File.ReadAllBytes(path));
             var ticks = SessionFile.ReadFrames(path);
             var result = SessionFile.ReadInteractions(path, config);
             var complete = result.Intervals.Where(item => item.Status == "complete").ToArray();
-            Check(complete.Length == 7 && result.Intervals.Count(item => item.Status == "ambiguous") == 9 &&
+            Check(complete.Length == 10 && result.Intervals.Count(item => item.Status == "ambiguous") == 9 &&
                 result.Intervals.Count(item => item.Status == "missingStart") == 1 &&
                 result.Intervals.Count(item => item.Status == "missingStop") == 1 &&
                 result.Intervals.Count(item => item.Status == "missingCorrelation") == 1,
                 "Interleaved/nested actions must pair independently; ambiguous or missing boundaries must not be guessed.");
+            Check(complete.Single(item => item.Start!.Correlation is { ValueKind: JsonValueKind.String } id &&
+                id.GetString() == "MidTick").NextTickEndQpc == 420,
+                "A tick with an unrecorded start still supplies an observed completion.");
+            var numericStages = complete.Where(item => item.Start!.Correlation is { ValueKind: JsonValueKind.String } id &&
+                id.GetString() == "NumericStage").ToArray();
+            Check(numericStages.Length == 2 && numericStages.All(item => item.ElapsedMilliseconds == 10) &&
+                numericStages.Select(item => item.Start!.StageValue!.Value.ValueKind).Distinct().Count() == 2,
+                "Integer/enum and string stages must remain distinguishable and must not be reported missing.");
             Check(result.Intervals.Where(item => (item.Start ?? item.Stop)!.Correlation is
                     { ValueKind: JsonValueKind.String } id && id.GetString() == "F")
                 .All(item => item.Status == "ambiguous" && item.ElapsedMilliseconds is null &&
@@ -110,13 +135,25 @@ internal static class InteractionTests
             using (var json = JsonDocument.Parse(output.ToString()))
                 Check(json.RootElement.GetProperty("returned").GetInt32() == 1 &&
                     json.RootElement.GetProperty("intervals")[0].GetProperty("elapsedMilliseconds").GetDouble() == 100 &&
-                    json.RootElement.GetProperty("total").GetInt32() == 19,
+                    json.RootElement.GetProperty("total").GetInt32() == 22,
                     "CLI paging must retain exact intervals and distinguish returned from total observations.");
             File.WriteAllText(configPath, JsonSerializer.Serialize(config with { StageField = "NotRecorded" },
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
             output.GetStringBuilder().Clear();
             Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, default) == 0 &&
                 output.ToString().Contains("missingStage"), "Missing configured stage fields must be explicit.");
+            File.WriteAllText(configPath, JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1, providerId = marker.Id, startEvent = "Whole/Start", stopEvent = "Whole/Stop",
+                correlationField = "InteractionId"
+            }));
+            output.GetStringBuilder().Clear();
+            Check(CliApplication.Run(["interactions", path, "--config", configPath, "--json"], output, error, default) == 0,
+                $"Omitting a stage field must select whole-action mode: {error}");
+            using (var json = JsonDocument.Parse(output.ToString()))
+                Check(json.RootElement.GetProperty("total").GetInt32() == 1 &&
+                    json.RootElement.GetProperty("intervals")[0].GetProperty("elapsedMilliseconds").GetDouble() == 10,
+                    "Whole-action mode must read the real recorded pair without a stage field.");
             using var canceled = new CancellationTokenSource();
             canceled.Cancel();
             Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, canceled.Token) == 4,

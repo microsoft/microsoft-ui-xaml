@@ -12,12 +12,15 @@ public sealed record InteractionConfig(
     [property: JsonRequired] string StartEvent,
     [property: JsonRequired] string StopEvent,
     [property: JsonRequired] string CorrelationField,
-    [property: JsonRequired] string? StageField)
+    string? StageField = null)
 {
     public IReadOnlyList<string> DetailFields { get; init; } = [];
 }
 public sealed record InteractionMarker(long Sequence, long Qpc, int ThreadId, JsonElement? Correlation,
-    string? Stage, IReadOnlyDictionary<string, JsonElement> Details);
+    string? Stage, IReadOnlyDictionary<string, JsonElement> Details)
+{
+    public JsonElement? StageValue { get; init; }
+}
 public sealed record InteractionInterval(string Status, InteractionMarker? Start, InteractionMarker? Stop,
     double? ElapsedMilliseconds, long? NextTickId, long? NextTickEndQpc, double? StartToNextTickEndMilliseconds);
 public sealed record InteractionRecording(SessionFileInfo Session, long QpcFrequency,
@@ -25,6 +28,11 @@ public sealed record InteractionRecording(SessionFileInfo Session, long QpcFrequ
 
 public static partial class SessionFile
 {
+    private static readonly JsonSerializerOptions InteractionDetailOptions = new()
+    {
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
+    };
+
     public static InteractionRecording ReadInteractions(string path, InteractionConfig config, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -63,18 +71,21 @@ public static partial class SessionFile
             {
                 var starts = string.Equals(evt.Name, config.StartEvent, StringComparison.OrdinalIgnoreCase);
                 var identity = Correlation(Field(evt, config.CorrelationField));
-                var name = config.StageField is null ? "Action" : Field(evt, config.StageField) as string;
+                var stageValue = config.StageField is null ? "Action" : Field(evt, config.StageField);
+                var stageIdentity = Correlation(stageValue);
+                var name = stageIdentity?.ToString();
                 var details = evt.Fields.Where(field => config.DetailFields.Contains(field.Name, StringComparer.Ordinal))
                     .ToDictionary(field => field.Name, field => JsonSerializer.SerializeToElement(field.Value,
-                        new JsonSerializerOptions { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals }));
-                var marker = new InteractionMarker(reader.GetInt64(4), evt.TimestampQpc, evt.ThreadId, identity, name, details);
+                        InteractionDetailOptions));
+                var marker = new InteractionMarker(reader.GetInt64(4), evt.TimestampQpc, evt.ThreadId, identity, name, details)
+                    { StageValue = stageIdentity };
                 if (identity is null || string.IsNullOrWhiteSpace(name))
                 {
-                    intervals.Add(new(identity is null ? "missingCorrelation" : "missingStage",
+                    intervals.Add(new(identity is null ? "missingCorrelation" : stageValue is null ? "missingStage" : "unsupportedStage",
                         starts ? marker : null, starts ? null : marker, null, null, null, null));
                     return;
                 }
-                var key = (identity.Value.GetRawText(), name);
+                var key = (identity.Value.GetRawText(), stageIdentity!.Value.GetRawText());
                 if (starts)
                 {
                     if (!open.TryGetValue(key, out var pending)) open[key] = pending = new();
@@ -105,7 +116,7 @@ public static partial class SessionFile
                     SELECT f.FrameId, f.ThreadId, f.EndQpc, MAX(e.Seq) AS EndSeq
                     FROM Frames f JOIN FrameEvents e ON e.FrameId = f.FrameId
                     WHERE f.ThreadId IN ({string.Join(',', threads.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)))})
-                        AND f.StartQpc IS NOT NULL AND f.EndQpc >= f.StartQpc
+                        AND f.EndQpc IS NOT NULL AND (f.StartQpc IS NULL OR f.EndQpc >= f.StartQpc)
                     GROUP BY f.FrameId, f.ThreadId, f.EndQpc
                     ORDER BY f.ThreadId, f.EndQpc, EndSeq, f.FrameId
                     """);

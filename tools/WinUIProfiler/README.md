@@ -1537,9 +1537,11 @@ with the contract your app actually records):
 
 Use a unique correlation ID for each interaction. Numeric, string and GUID IDs
 remain exact; a numeric ID and a string containing that number are distinct.
-Start/stop pairs with the same ID and stage can cross threads. A null `stageField`
+Start/stop pairs with the same ID and stage can cross threads. An omitted or null `stageField`
 means the markers describe the whole action; otherwise each recorded stage has
-its own interval. Only explicitly selected detail fields are returned, so the
+its own interval. Stage names can be string, integer/enum or GUID scalars;
+`stageValue` preserves their type, so the number 7 and string "7" are distinct.
+Only explicitly selected detail fields are returned, so the
 app can supply stage reasons and actual rebuild counts without capturing text
 contents. Counts mean what the app's event contract defines, not what a generic
 template-call event implies.
@@ -1548,7 +1550,8 @@ The result preserves marker sequences, QPCs and threads and reports elapsed time
 between paired markers. It also identifies the next observed completed tick on
 the starting thread, if that thread ticks, and the elapsed span from action start
 to that tick's end. This is a separate observation, not proof of causality or
-screen presentation; its elapsed gaps are not CPU work.
+screen presentation; its elapsed gaps are not CPU work. A tick's recorded end remains usable even
+when its start predates the recording; no unrecorded tick duration is inferred.
 
 Events are ordered by `(Qpc, Seq)`, not arrival order alone. Reused IDs with
 overlapping starts remain ambiguous until all their stops have been observed.
