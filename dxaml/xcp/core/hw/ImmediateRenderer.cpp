@@ -1156,20 +1156,15 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
 
     ComPtr<WUComp::IVisual> visual;
     IFC_RETURN(state.sprite.As(&visual));
-    // The island's visual tree is in DIPs (the host applies the rasterization scale); windowed popups size in pixels.
-    // A swapchain surface is drawn at its buffer size in the visual's local units (no stretch), so map buffer pixels
-    // to DIPs explicitly with the brush scale, anchored top-left.
-    const float visualScale = island ? scale : 1.0f;
-    IFC_RETURN(visual->put_Size({ static_cast<float>(width) / visualScale, static_cast<float>(height) / visualScale }));
-    if (state.brushScale != visualScale)
+    // The island root visual is in physical pixels: in Composition mode XAML applies the rasterization scale itself
+    // (root scale transform), and here the sprite replaces that root. So the sprite matches the swapchain 1:1.
+    IFC_RETURN(visual->put_Size({ static_cast<float>(width), static_cast<float>(height) }));
+    if (state.brushScale != 1.0f)
     {
         IFC_RETURN(state.surfaceBrush->put_Stretch(WUComp::CompositionStretch_None));
         IFC_RETURN(state.surfaceBrush->put_HorizontalAlignmentRatio(0.0f));
         IFC_RETURN(state.surfaceBrush->put_VerticalAlignmentRatio(0.0f));
-        ComPtr<WUComp::ICompositionSurfaceBrush2> surfaceBrush2;
-        IFC_RETURN(state.surfaceBrush.As(&surfaceBrush2));
-        IFC_RETURN(surfaceBrush2->put_Scale({ 1.0f / visualScale, 1.0f / visualScale }));
-        state.brushScale = visualScale;
+        state.brushScale = 1.0f;
     }
 
     // Host the sprite as the island's root, the same way DCompTreeHost::ConnectXamlIslandTargetRoots hosts the island's
