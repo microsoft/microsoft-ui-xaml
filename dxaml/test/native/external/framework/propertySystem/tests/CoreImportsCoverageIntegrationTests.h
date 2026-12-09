@@ -35,6 +35,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyBaseUriAndRelativeUriPropertyResolution)
             TEST_METHOD_PROPERTY(L"Description", L"An element loaded with Application.LoadComponent reports the component URI as BaseUri, a code-created element reports none, and a relative Uri property value is resolved against the application base URI when read.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyConvertValueRejectsTypesWithoutStringConversion)
+            TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue from text to WinRT runtime classes that XAML cannot create from a string (PropertySet, Calendar) fails with E_INVALIDARG, while the same call for a Uri target in the same turn succeeds with the parsed value.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

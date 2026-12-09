@@ -130,21 +130,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         // Bounded wait for the armed layout; a timeout is reported through the caller's VERIFY instead of a hang.
-        // dispatcherLeftPausedByTest is true only when this test's own unbalanced pause request ran inside Rendered and no
-        // tick (Rendered) has run since: then the pause was never released and the dispatcher stays suspended, so the resume
-        // test hook (which fails fast unless the dispatcher is suspended) is called only on that path so cleanup can run.
-        // Every other timeout is a plain failure without the hook.
-        bool WaitForWidth(const std::shared_ptr<WidthSignal>& signal, const std::function<bool()>& dispatcherLeftPausedByTest)
+        // The resume-dispatch test hook is deliberately NOT called on a timeout: the test cannot tell a dispatcher left
+        // suspended from a running one that stalled, and the hook fails fast unless the dispatcher is suspended. A dispatcher
+        // that stays suspended after a failure is confined to this method's own host (IsolationLevel=Method).
+        bool WaitForWidth(const std::shared_ptr<WidthSignal>& signal)
         {
             const bool laidOut = signal->reached.WaitForNoThrow(std::chrono::milliseconds(10000));
             if (!laidOut)
             {
                 LOG_OUTPUT(L"No layout at width %.0f within 10 s.", signal->target.load());
-                if (dispatcherLeftPausedByTest && dispatcherLeftPausedByTest())
-                {
-                    LOG_OUTPUT(L"Resuming the dispatcher left suspended by the test's own pause request.");
-                    TestServices::WindowHelper->ResumeNewDispatchForTest();
-                }
             }
             return laidOut;
         }
@@ -413,15 +407,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto mode = std::make_shared<std::atomic<int>>(0);
         auto armedRuns = std::make_shared<std::atomic<int>>(0);
         auto ran = std::make_shared<Event>();
-        auto renderedCount = std::make_shared<std::atomic<int>>(0);
         wf::EventRegistrationToken renderedToken = {};
         RunOnUIThread([&]()
         {
             auto element = safe_cast<xaml::IUIElementPrivate^>(border);
             renderedToken = xaml_media::CompositionTarget::Rendered += ref new wf::EventHandler<xaml_media::RenderedEventArgs^>(
-                [mode, armedRuns, ran, renderedCount, element](Platform::Object^, xaml_media::RenderedEventArgs^)
+                [mode, armedRuns, ran, element](Platform::Object^, xaml_media::RenderedEventArgs^)
             {
-                ++(*renderedCount);
                 const int current = mode->exchange(0);
                 if (current == 1 || current == 2)
                 {
@@ -482,10 +474,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { mode->store(1); border->Width = 200; });
         ran->WaitForDefault();
         ran->Reset();
-        const int renderedAtPause = renderedCount->load();
         ArmWidthSignal(widthSignal, 260);
         RunOnUIThread([&]() { border->Width = 260; });
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal, [renderedCount, renderedAtPause]() { return renderedCount->load() == renderedAtPause; }), L"Width=260 is laid out after the Rendered handler that paused dispatch returned.");
+        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=260 is laid out after the Rendered handler that paused dispatch returned.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(260.0, readWidth());
 
@@ -493,7 +484,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ArmWidthSignal(widthSignal, 300);
         RunOnUIThread([&]() { mode->store(2); border->Width = 300; });
         ran->WaitForDefault();
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal, nullptr), L"Width=300 is laid out.");
+        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=300 is laid out.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(300.0, readWidth());
 
@@ -504,7 +495,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             safe_cast<xaml::IUIElementPrivate^>(border)->PauseNewDispatchIfAvailable();
             border->Width = 333;
         });
-        VERIFY_IS_TRUE(WaitForWidth(widthSignal, nullptr), L"Width=333 is laid out after a pause request outside Rendered.");
+        VERIFY_IS_TRUE(WaitForWidth(widthSignal), L"Width=333 is laid out after a pause request outside Rendered.");
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(333.0, readWidth());
 

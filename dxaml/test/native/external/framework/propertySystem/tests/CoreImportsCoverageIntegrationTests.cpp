@@ -450,4 +450,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(CiEqualsIgnoreCase(r.parsedNavigateUri, page.c_str()));
     }
 
+    void CoreImportsCoverageIntegrationTests::VerifyConvertValueRejectsTypesWithoutStringConversion()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct
+        {
+            HRESULT uri = E_FAIL;
+            Platform::String^ uriText = nullptr;
+            HRESULT propertySet = S_OK;
+            bool propertySetResultNull = false;
+            HRESULT calendar = S_OK;
+            bool calendarResultNull = false;
+        } r;
+
+        {
+            DisableErrorReportingScopeGuard errorGuard;
+            RunOnUIThread([&]()
+            {
+                // Positive control: a string converts to a Uri.
+                r.uri = CiCaptureHResult([&]()
+                {
+                    auto uri = dynamic_cast<wfx::Uri^>(CiConvert(wfx::Uri::typeid, L"https://example.com/x/y.html"));
+                    r.uriText = uri ? uri->AbsoluteUri : nullptr;
+                });
+
+                // Runtime classes outside XAML's type table have no string conversion.
+                Platform::Object^ converted = nullptr;
+                r.propertySet = CiCaptureHResult([&]() { converted = CiConvert(wfx::Collections::PropertySet::typeid, L"abc"); });
+                r.propertySetResultNull = converted == nullptr;
+                converted = nullptr;
+                r.calendar = CiCaptureHResult([&]() { converted = CiConvert(::Windows::Globalization::Calendar::typeid, L"2024"); });
+                r.calendarResultNull = converted == nullptr;
+            });
+        }
+
+        LOG_OUTPUT(L"uri=0x%08x propertySet=0x%08x calendar=0x%08x", r.uri, r.propertySet, r.calendar);
+
+        VERIFY_ARE_EQUAL(S_OK, r.uri);
+        VERIFY_IS_TRUE(CiEqualsIgnoreCase(r.uriText, L"https://example.com/x/y.html"));
+
+        VERIFY_ARE_EQUAL(E_INVALIDARG, r.propertySet);
+        VERIFY_IS_TRUE(r.propertySetResultNull);
+        VERIFY_ARE_EQUAL(E_INVALIDARG, r.calendar);
+        VERIFY_IS_TRUE(r.calendarResultNull);
+    }
+
 } } } } } }
