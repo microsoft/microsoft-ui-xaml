@@ -19,51 +19,19 @@ void NavigationViewItemBase::OnApplyTemplate()
 
 void NavigationViewItemBase::OnLoaded(winrt::IInspectable const&, winrt::RoutedEventArgs const&)
 {
-    auto const previousOwner = GetNavigationView();
-    if (!previousOwner || !IsInNavigationViewOwnedRepeater())
+    // If the NavViewItem is not prepared in an ItemPresenter it will be missing a reference to NavigationView, so adding that here.
+    if (!m_navigationView.get())
     {
-        auto const navigationView = SharedHelpers::GetAncestorOfType<winrt::NavigationView>(*this);
-        // Keep the logical parent for popup content, but don't share animations with a former visual host.
-        if (!previousOwner || navigationView)
+        SetNavigationViewParent(SharedHelpers::GetAncestorOfType<winrt::NavigationView>(*this));
+    }
+    else if (!IsInNavigationViewOwnedRepeater())
+    {
+        // The item may have been moved to a different NavigationView. Keep the current reference if no ancestor is found
+        // (for example when the item is hosted in a popup).
+        if (auto const navigationView = SharedHelpers::GetAncestorOfType<winrt::NavigationView>(*this))
         {
             SetNavigationViewParent(navigationView);
         }
-        UpdateHeaderAnimation(navigationView);
-    }
-}
-
-void NavigationViewItemBase::AttachHeaderAnimation()
-{
-    // Prepared items can be in an overflow flyout, outside the owner's visual tree.
-    auto const owner = IsInNavigationViewOwnedRepeater() ?
-        GetNavigationView() : SharedHelpers::GetAncestorOfType<winrt::NavigationView>(*this);
-    UpdateHeaderAnimation(owner, true /* applyingTemplate */);
-}
-
-void NavigationViewItemBase::UpdateHeaderAnimation(const winrt::NavigationView& navigationView, bool applyingTemplate)
-{
-    if (!applyingTemplate && (!m_attachedHeaderAnimations || (!navigationView && !m_usesSharedHeaderAnimations)))
-    {
-        return;
-    }
-
-    auto const visual = winrt::ElementCompositionPreview::GetElementVisual(*this);
-    if (!applyingTemplate && visual.ImplicitAnimations() != m_attachedHeaderAnimations)
-    {
-        // Moving an already-templated item must not replace animations supplied by the app.
-        m_attachedHeaderAnimations = nullptr;
-        return;
-    }
-
-    auto const compositor = visual.Compositor();
-    auto const animations = navigationView ?
-        winrt::get_self<NavigationView>(navigationView)->GetHeaderAnimations(compositor) :
-        NavigationView::CreateHeaderAnimations(compositor);
-    if (applyingTemplate || animations != m_attachedHeaderAnimations)
-    {
-        visual.ImplicitAnimations(animations);
-        m_attachedHeaderAnimations = animations;
-        m_usesSharedHeaderAnimations = static_cast<bool>(navigationView);
     }
 }
 

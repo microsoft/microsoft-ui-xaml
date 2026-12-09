@@ -149,7 +149,8 @@ void NavigationViewItem::OnApplyTemplate()
         ShowHideChildren();
     }
 
-    AttachHeaderAnimation();
+    auto visual = winrt::ElementCompositionPreview::GetElementVisual(*this);
+    NavigationView::CreateAndAttachHeaderAnimation(visual, GetNavigationView());
 }
 
 void NavigationViewItem::LoadElementsForDisplayingChildren()

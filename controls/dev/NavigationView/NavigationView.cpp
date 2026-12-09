@@ -543,7 +543,7 @@ void NavigationView::OnApplyTemplate()
         winrt::AutomationProperties::SetName(topNavOverflowButton, ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonName));
         topNavOverflowButton.Content(box_value(ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonText)));
         auto visual = winrt::ElementCompositionPreview::GetElementVisual(topNavOverflowButton);
-        visual.ImplicitAnimations(GetHeaderAnimations(visual.Compositor()));
+        CreateAndAttachHeaderAnimation(visual, *this);
 
         auto const toolTip = winrt::ToolTipService::GetToolTip(topNavOverflowButton);
         if (!toolTip)
@@ -1311,7 +1311,6 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
         nvibImpl->SetNavigationViewParent(*this);
         nvibImpl->IsTopLevelItem(IsTopLevelItem(nvib));
         nvibImpl->IsInNavigationViewOwnedRepeater(true);
-        nvibImpl->UpdateHeaderAnimation(*this);
 
         // Visual state info propagation
         auto position = [this, ir]()
@@ -5560,26 +5559,25 @@ void NavigationView::RaiseDisplayModeChanged(const winrt::NavigationViewDisplayM
     m_displayModeChangedEventSource(*this, *eventArgs);
 }
 
-winrt::ImplicitAnimationCollection NavigationView::GetHeaderAnimations(const winrt::Compositor& compositor)
+void NavigationView::CreateAndAttachHeaderAnimation(const winrt::Visual& visual, const winrt::NavigationView& navigationView)
 {
-    if (!m_headerAnimations || m_headerAnimations.Compositor() != compositor)
+    const auto compositor = visual.Compositor();
+    // The map and the animation are editable through the visual. Only the keyframe's private easing curve can be reused.
+    winrt::CubicBezierEasingFunction standaloneEasing{ nullptr };
+    auto& easing = navigationView ? winrt::get_self<NavigationView>(navigationView)->m_headerOffsetEasing : standaloneEasing;
+    if (!easing || easing.Compositor() != compositor)
     {
-        m_headerAnimations = CreateHeaderAnimations(compositor);
+        easing = compositor.CreateCubicBezierEasingFunction({ 0.0f, 0.35f }, { 0.15f, 1.0f });
     }
-    return m_headerAnimations;
-}
 
-winrt::ImplicitAnimationCollection NavigationView::CreateHeaderAnimations(const winrt::Compositor& compositor)
-{
-    auto cubicFunction = compositor.CreateCubicBezierEasingFunction({ 0.0f, 0.35f }, { 0.15f, 1.0f });
     auto moveAnimation = compositor.CreateVector3KeyFrameAnimation();
     moveAnimation.Target(L"Offset");
-    moveAnimation.InsertExpressionKeyFrame(1.0f, L"this.FinalValue", cubicFunction);
+    moveAnimation.InsertExpressionKeyFrame(1.0f, L"this.FinalValue", easing);
     moveAnimation.Duration(200ms);
 
     auto collection = compositor.CreateImplicitAnimationCollection();
     collection.Insert(L"Offset", moveAnimation);
-    return collection;
+    visual.ImplicitAnimations(collection);
 }
 
 bool NavigationView::IsFullScreenOrTabletMode()

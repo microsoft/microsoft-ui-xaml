@@ -2725,104 +2725,85 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static ImplicitAnimationCollection HeaderAnimations(UIElement element) =>
             ElementCompositionPreview.GetElementVisual(element).ImplicitAnimations;
 
-        [TestMethod]
-        public void VerifyNavigationViewItemsShareTheirImplicitOffsetAnimation()
+        private static void VerifyDefaultHeaderOffset(ImplicitAnimationCollection animations)
         {
-            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
-            NavigationViewItemHeader header = null;
-            NavigationViewItem footer = null;
-            ImplicitAnimationCollection animations = null;
-            RunOnUIThread.Execute(() =>
-            {
-                header = new NavigationViewItemHeader() { Content = "Header" };
-                footer = new NavigationViewItem() { Content = "Footer" };
-                nav.MenuItems.Insert(0, header);
-                nav.FooterMenuItems.Add(footer);
-                nav.UpdateLayout();
-                animations = HeaderAnimations(header);
-                Verify.IsNotNull(animations);
-                var offset = animations["Offset"] as Vector3KeyFrameAnimation;
-                Verify.IsNotNull(offset);
-                Verify.AreEqual("Offset", offset.Target);
-                Verify.AreEqual(TimeSpan.FromMilliseconds(200), offset.Duration);
-                Verify.AreSame(animations, HeaderAnimations((UIElement)nav.MenuItems[1]));
-                Verify.AreSame(animations, HeaderAnimations(footer));
-
-                nav.RequestedTheme = ElementTheme.Dark;
-                nav.PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.AreSame(animations, HeaderAnimations(nav.FindVisualChildByName("TopNavOverflowButton")));
-                Verify.AreSame(animations, HeaderAnimations(header));
-                Verify.AreSame(animations, HeaderAnimations((UIElement)nav.MenuItems[1]));
-                Verify.AreSame(animations, HeaderAnimations(footer));
-            });
+            Verify.IsNotNull(animations);
+            Verify.IsTrue(animations.ContainsKey("Offset"));
+            var offset = animations["Offset"] as Vector3KeyFrameAnimation;
+            Verify.IsNotNull(offset);
+            Verify.AreEqual("Offset", offset.Target);
+            Verify.AreEqual(TimeSpan.FromMilliseconds(200), offset.Duration);
+            Verify.AreEqual(1, offset.KeyFrameCount);
         }
 
         [TestMethod]
-        public void VerifyHeaderAnimationFollowsTheItemHost()
+        public void VerifyHeaderAnimationEditsAreIsolated()
         {
-            NavigationView first = null, second = null;
-            NavigationViewItem item = null;
-            NavigationViewItemHeader header = null;
-            StackPanel standalone = null;
-            ImplicitAnimationCollection firstAnimations = null, secondAnimations = null;
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Top);
+            NavigationViewItemHeader newHeader = null;
             RunOnUIThread.Execute(() =>
             {
-                first = new NavigationView() { Width = 320, Height = 300, PaneDisplayMode = NavigationViewPaneDisplayMode.Left };
-                second = new NavigationView() { Width = 320, Height = 300, PaneDisplayMode = NavigationViewPaneDisplayMode.Left };
+                var edited = HeaderAnimations((UIElement)nav.MenuItems[0]);
+                var offset = (Vector3KeyFrameAnimation)edited["Offset"];
+                offset.Duration = TimeSpan.FromSeconds(1);
+                offset.InsertKeyFrame(0.5f, Vector3.One);
+                edited.Remove("Offset");
+
+                VerifyDefaultHeaderOffset(HeaderAnimations((UIElement)nav.MenuItems[1]));
+                VerifyDefaultHeaderOffset(HeaderAnimations(nav.FindVisualChildByName("TopNavOverflowButton")));
+
+                newHeader = new NavigationViewItemHeader() { Content = "New header" };
+                nav.MenuItems.Add(newHeader);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifyDefaultHeaderOffset(HeaderAnimations(newHeader)));
+        }
+
+        [TestMethod]
+        public void VerifyStandaloneItemsHaveIndependentHeaderAnimations()
+        {
+            NavigationViewItem item = null;
+            NavigationViewItemHeader header = null;
+            RunOnUIThread.Execute(() =>
+            {
                 item = new NavigationViewItem() { Content = "Item" };
                 header = new NavigationViewItemHeader() { Content = "Header" };
-                first.MenuItems.Add(item);
-                first.Content = header;
-                standalone = new StackPanel();
-                var panel = new StackPanel() { Orientation = Orientation.Horizontal };
-                panel.Children.Add(first);
-                panel.Children.Add(second);
-                panel.Children.Add(standalone);
+                var panel = new StackPanel();
+                panel.Children.Add(item);
+                panel.Children.Add(header);
                 Content = panel;
             });
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
-                firstAnimations = HeaderAnimations(first.FindVisualChildByName("TopNavOverflowButton"));
-                secondAnimations = HeaderAnimations(second.FindVisualChildByName("TopNavOverflowButton"));
-                Verify.IsNotNull(firstAnimations);
-                Verify.IsNotNull(secondAnimations);
-                Verify.AreNotSame(firstAnimations, secondAnimations);
-                Verify.AreSame(firstAnimations, HeaderAnimations(item));
-                Verify.AreSame(firstAnimations, HeaderAnimations(header));
-
-                first.MenuItems.Remove(item);
-                first.Content = null;
-                Content.UpdateLayout();
-                standalone.Children.Add(item);
-                standalone.Children.Add(header);
+                VerifyDefaultHeaderOffset(HeaderAnimations(item));
+                HeaderAnimations(item).Clear();
+                VerifyDefaultHeaderOffset(HeaderAnimations(header));
             });
-            IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        public void VerifyHeaderAnimationDoesNotKeepNavigationViewAlive()
+        {
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            WeakReference owner = null;
+            ImplicitAnimationCollection retained = null;
             RunOnUIThread.Execute(() =>
             {
-                var itemAnimations = HeaderAnimations(item);
-                var headerAnimations = HeaderAnimations(header);
-                Verify.IsNotNull(itemAnimations["Offset"]);
-                Verify.IsNotNull(headerAnimations["Offset"]);
-                Verify.AreNotSame(itemAnimations, headerAnimations);
-                Verify.AreNotSame(firstAnimations, itemAnimations);
-                Verify.AreNotSame(firstAnimations, headerAnimations);
-
-                standalone.Children.Clear();
-                Content.UpdateLayout();
-                second.MenuItems.Add(item);
-                second.Content = header;
+                owner = new WeakReference(nav);
+                retained = HeaderAnimations((UIElement)nav.MenuItems[0]);
+                Content = null;
+                nav = null;
             });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() =>
+            for (int attempt = 0; attempt < 10 && owner.IsAlive; ++attempt)
             {
-                Verify.AreSame(secondAnimations, HeaderAnimations(item));
-                Verify.AreSame(secondAnimations, HeaderAnimations(header));
-            });
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+            Verify.IsFalse(owner.IsAlive, "The retained animation collection must not keep the NavigationView alive.");
+            RunOnUIThread.Execute(() => VerifyDefaultHeaderOffset(retained));
         }
 
         [TestMethod]
