@@ -20,6 +20,8 @@ public sealed record InteractionMarker(long Sequence, long Qpc, int ThreadId, Js
     string? Stage, IReadOnlyDictionary<string, JsonElement> Details)
 {
     public JsonElement? StageValue { get; init; }
+    public string? CorrelationType { get; init; }
+    public string? StageType { get; init; }
 }
 public sealed record InteractionInterval(string Status, InteractionMarker? Start, InteractionMarker? Stop,
     double? ElapsedMilliseconds, long? NextTickId, long? NextTickEndQpc, double? StartToNextTickEndMilliseconds);
@@ -70,7 +72,8 @@ public static partial class SessionFile
             }, [], (evt, reader) =>
             {
                 var starts = string.Equals(evt.Name, config.StartEvent, StringComparison.OrdinalIgnoreCase);
-                var identity = Correlation(Field(evt, config.CorrelationField));
+                var correlationValue = Field(evt, config.CorrelationField);
+                var identity = Correlation(correlationValue);
                 var stageValue = config.StageField is null ? "Action" : Field(evt, config.StageField);
                 var stageIdentity = Correlation(stageValue);
                 var name = stageIdentity?.ToString();
@@ -78,14 +81,15 @@ public static partial class SessionFile
                     .ToDictionary(field => field.Name, field => JsonSerializer.SerializeToElement(field.Value,
                         InteractionDetailOptions));
                 var marker = new InteractionMarker(reader.GetInt64(4), evt.TimestampQpc, evt.ThreadId, identity, name, details)
-                    { StageValue = stageIdentity };
+                    { StageValue = stageIdentity, CorrelationType = ScalarType(correlationValue), StageType = ScalarType(stageValue) };
                 if (identity is null || string.IsNullOrWhiteSpace(name))
                 {
                     intervals.Add(new(identity is null ? "missingCorrelation" : stageValue is null ? "missingStage" : "unsupportedStage",
                         starts ? marker : null, starts ? null : marker, null, null, null, null));
                     return;
                 }
-                var key = (identity.Value.GetRawText(), stageIdentity!.Value.GetRawText());
+                var key = (marker.CorrelationType + ":" + identity.Value.GetRawText(),
+                    marker.StageType + ":" + stageIdentity!.Value.GetRawText());
                 if (starts)
                 {
                     if (!open.TryGetValue(key, out var pending)) open[key] = pending = new();
@@ -188,6 +192,14 @@ public static partial class SessionFile
     {
         string text when !string.IsNullOrWhiteSpace(text) => JsonSerializer.SerializeToElement(text),
         byte or sbyte or short or ushort or int or uint or long or ulong or Guid => JsonSerializer.SerializeToElement(value),
+        _ => null
+    };
+
+    private static string? ScalarType(object? value) => value switch
+    {
+        Guid => "guid",
+        string => "string",
+        byte or sbyte or short or ushort or int or uint or long or ulong => "integer",
         _ => null
     };
 }

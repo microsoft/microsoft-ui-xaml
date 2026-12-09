@@ -1554,7 +1554,8 @@ remain exact; a numeric ID and a string containing that number are distinct.
 Start/stop pairs with the same ID and stage can cross threads. An omitted or null `stageField`
 means the markers describe the whole action; otherwise each recorded stage has
 its own interval. Stage names can be string, integer/enum or GUID scalars;
-`stageValue` preserves their type, so the number 7 and string "7" are distinct.
+`stageValue`, `stageType` and `correlationType` preserve scalar identity, so the
+number 7 and string "7", or a GUID and its string spelling, remain distinct.
 Only explicitly selected detail fields are returned, so the
 app can supply stage reasons and actual rebuild counts without capturing text
 contents. Counts mean what the app's event contract defines, not what a generic
