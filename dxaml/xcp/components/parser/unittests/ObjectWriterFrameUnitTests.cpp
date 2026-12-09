@@ -346,6 +346,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(atEight + 1, atNine);
             VERIFY_IS_TRUE(after - before <= 5);
         }
+
+        void ObjectWriterFrameUnitTests::VerifyCopiedFrameReusesAssignedPropertyStorage()
+        {
+            std::array<std::shared_ptr<XamlProperty>, 4> properties;
+            ObjectWriterFrame original;
+            original.set_Instance(std::make_shared<XamlQualifiedObject>());
+            for (size_t i = 0; i < properties.size(); ++i)
+            {
+                properties[i] = MakeDistinctProperty(i);
+                original.NotifyPropertyAssigned(properties[i]);
+            }
+
+            ObjectWriterFrame copy(original);
+            copy.set_Instance(std::make_shared<XamlQualifiedObject>());
+            const auto equivalentLast = MakeDistinctProperty(properties.size() - 1);
+            VERIFY_IS_FALSE(copy.get_IsPropertyAssigned(equivalentLast));
+            VERIFY_IS_TRUE(original.get_IsPropertyAssigned(equivalentLast));
+
+            for (size_t i = 0; i < properties.size() - 1; ++i)
+            {
+                copy.NotifyPropertyAssigned(properties[i]);
+            }
+            const auto beforeFourth = XcpAllocation::GetAllocationCount();
+            copy.NotifyPropertyAssigned(properties.back());
+            const auto afterFourth = XcpAllocation::GetAllocationCount();
+            VERIFY_ARE_EQUAL(beforeFourth, afterFourth);
+            VERIFY_IS_TRUE(copy.get_IsPropertyAssigned(equivalentLast));
+        }
 #endif
 
         void ObjectWriterFrameUnitTests::VerifyAssignedPropertiesAcrossCapacity()

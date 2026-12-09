@@ -93,9 +93,9 @@ void ObjectWriterFrame::NotifyPropertyAssigned(
     ASSERT(!get_IsPropertyAssigned(inProperty));
 
     auto& properties = m_assignedProperties.m_vector;
-    if (properties.size() == c_inlineAssignedPropertyCount)
+    // Skip small growth steps on the first spill, but reuse heap storage retained by a cleared frame.
+    if (properties.size() == c_inlineAssignedPropertyCount && properties.capacity() == c_inlineAssignedPropertyCount)
     {
-        // Grow past the common small spill sizes without enlarging every live or saved frame.
         properties.reserve(8);
     }
     properties.push_back(inProperty);

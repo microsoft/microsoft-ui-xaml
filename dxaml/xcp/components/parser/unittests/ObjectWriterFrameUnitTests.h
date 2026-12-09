@@ -30,6 +30,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD(VerifyAssignedPropertiesAfterStackRelocation)
 #if DBG
             TEST_METHOD(VerifyAssignedPropertyGrowthAllocations)
+            TEST_METHOD(VerifyCopiedFrameReusesAssignedPropertyStorage)
 #endif
             TEST_METHOD(VerifyAssignedPropertiesAcrossCapacity)
             TEST_METHOD(VerifyReplacementPropertyValues)
