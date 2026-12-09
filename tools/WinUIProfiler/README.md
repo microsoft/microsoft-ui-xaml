@@ -1530,10 +1530,13 @@ $plan = (Resolve-Path .\Samples\CooperativeNavigation\plan.json).Path
 $markers = (Resolve-Path .\Samples\CooperativeNavigation\markers.json).Path
 $profiler = (Get-Content .\WinUIProfiler.App\obj\ProfilerAppOutput.x64.Release.txt -Raw).Trim()
 $payloads = Join-Path $profiler 'ConnectionPayloads'
+$workingDirectory = (New-Item -ItemType Directory -Force C:\Captures\Workload).FullName
 # Repeat each build at least twice, preferably alternating before and after.
 & $cli scenario run --exe C:\Before\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
+    --working-directory $workingDirectory `
     --out C:\Captures\Before\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
 & $cli scenario run --exe C:\After\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
+    --working-directory $workingDirectory `
     --out C:\Captures\After\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
 # Repeat with run2.ndjson, run3.ndjson, ... using the same machine and plan.
 & $cli compare-runs C:\Captures\Before C:\Captures\After --action out --json
@@ -1546,15 +1549,23 @@ settings rather than mixing profiled and baseline results. Baseline results can
 also be inspected, but a target-runtime identity not observed without TAP stays
 unknown and prevents a verified comparison delta.
 
+The comparison uses the producer's effective provider-configuration fingerprint,
+not the marker file's name. It also checks effective working directories because
+identical relative file arguments can select different data in different folders.
+Keep fixture data in the shared workload directory for both builds. Older results
+without this capture evidence remain unverified instead of acquiring a guessed delta.
+
 The output links every summary back to the original result path and run ID.
 It preserves plans, captured provenance, successful/excluded action counts,
 per-run median, range and nearest-rank P95. It compares the distribution of
 **complete-run medians**, not pooled actions. Failed or unfinished runs are
-reported and excluded; a missing summary is not a successful run. Inconsistent
+reported and excluded; a missing summary is not a successful run. A flushed step
+attempt without a terminal record remains attempted/incomplete, not unattempted
+or a measured zero. Inconsistent
 successful summaries, process identities or target work intervals are errors.
 
 Work intervals are separate from request/reply time and do not prove screen
-presentation. Plan, mode or captured-condition differences withhold the delta;
+presentation. Plan, mode, effective working directory or captured-condition differences withhold the delta;
 missing provenance remains unverified. Executable and runtime identities may
 intentionally differ between before and after, but must be known and consistent
 within each side. A match of recorded conditions does not prove statistical

@@ -45,6 +45,7 @@ internal static class CompareRunsCommand
                             $"median={Number(run.WorkMilliseconds.Median)}, p95={Number(run.WorkMilliseconds.P95)}, " +
                             $"range={Number(run.WorkMilliseconds.Minimum)}..{Number(run.WorkMilliseconds.Maximum)} ms");
                         output.WriteLine($"    Recorded plan: {recording.Plan.GetRawText()}");
+                        output.WriteLine($"    Effective working directory: {recording.WorkingDirectory ?? "not recorded"}");
                         output.WriteLine($"    Recorded provenance: {recording.Provenance?.GetRawText() ?? "not recorded"}");
                         if (recording.ExclusionReason is { } reason) output.WriteLine($"    Excluded run: {reason}");
                     }

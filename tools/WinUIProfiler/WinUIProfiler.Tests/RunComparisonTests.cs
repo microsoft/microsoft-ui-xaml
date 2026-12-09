@@ -60,6 +60,12 @@ internal static class RunComparisonTests
             var otherHost = WriteRun(directory, "other-host", [5, 15], "new", machine: "Other");
             Check(!RunComparison.Compare(old, [otherHost, current[1]], "navigate").Comparable,
                 "Different captured machines must not be treated as aligned.");
+            var otherDirectory = WriteRun(directory, "other-directory", [5, 15], "new", workingDirectory: @"C:\OtherInputs");
+            Check(!RunComparison.Compare(old, [otherDirectory, current[1]], "navigate").Comparable,
+                "Different effective directories must not silently change the relative-input workload.");
+            var otherProviders = WriteRun(directory, "other-providers", [5, 15], "new", providers: "other-providers");
+            Check(!RunComparison.Compare(old, [otherProviders, current[1]], "navigate").Comparable,
+                "Different effective provider configurations must not produce a verified timing delta.");
             var baseline = WriteRun(directory, "baseline", [5, 15], "new", mode: "baseline");
             Check(!RunComparison.Compare(old, [baseline, current[1]], "navigate").Comparable,
                 "Profiled and profiler-free recordings must not be mixed into one improvement claim.");
@@ -77,6 +83,23 @@ internal static class RunComparisonTests
             File.WriteAllLines(truncated, File.ReadAllLines(current[0]).SkipLast(1));
             Check(RunComparison.ReadScenarioRun(truncated).ExclusionReason is not null,
                 "An interrupted recording without summary must stay incomplete.");
+            var inFlight = Path.Combine(directory, "in-flight.ndjson");
+            File.WriteAllLines(inFlight, File.ReadAllLines(current[0]).Take(3));
+            var unfinished = RunComparison.ReadScenarioRun(inFlight);
+            Check(unfinished is { Attempted: 1, Completed: 0 } &&
+                unfinished.Actions.Single() is { Outcome: "incomplete", WorkMilliseconds: null, RoundTripMilliseconds: null } &&
+                RunComparison.Compare(old, [inFlight, current[1]], "navigate").After.Runs[0].Excluded == 1,
+                "A flushed attempt without a terminal record is attempted/incomplete, not unattempted or measured zero.");
+            foreach (var field in new[] { "schemaVersion", "startingState", "inputMethod", "snapshotPositions" })
+            {
+                var missing = Path.Combine(directory, "missing-" + field + ".ndjson");
+                var missingLines = File.ReadAllLines(current[0]);
+                var missingStart = JsonNode.Parse(missingLines[0])!;
+                missingStart["data"]!["plan"]!.AsObject().Remove(field);
+                missingLines[0] = missingStart.ToJsonString();
+                File.WriteAllLines(missing, missingLines);
+                Throws(() => RunComparison.ReadScenarioRun(missing));
+            }
             var lost = Path.Combine(directory, "lost-events.ndjson");
             var lostLines = File.ReadAllLines(current[0]);
             var lostSummary = JsonNode.Parse(lostLines[^1])!;
@@ -93,9 +116,10 @@ internal static class RunComparisonTests
 
             var forged = Path.Combine(directory, "invalid-work.ndjson");
             var lines = File.ReadAllLines(current[0]);
-            var action = JsonNode.Parse(lines[2])!;
+            var actionIndex = Array.FindIndex(lines, line => JsonNode.Parse(line)!["type"]!.GetValue<string>() == "action");
+            var action = JsonNode.Parse(lines[actionIndex])!;
             action["data"]!["reply"]!["workEndQpc"] = 1000000000;
-            lines[2] = action.ToJsonString();
+            lines[actionIndex] = action.ToJsonString();
             File.WriteAllLines(forged, lines);
             Throws(() => RunComparison.ReadScenarioRun(forged));
             var incorrectCount = Path.Combine(directory, "invalid-count.ndjson");
@@ -126,7 +150,7 @@ internal static class RunComparisonTests
 
     private static string WriteRun(string directory, string name, int[] milliseconds, string build,
         string startingState = "Closed", string machine = "TestHost", string mode = "profiled",
-        bool provenance = true, bool failLast = false)
+        bool provenance = true, bool failLast = false, string workingDirectory = @"C:\Inputs", string providers = "same-providers")
     {
         var path = Path.Combine(directory, name + ".ndjson");
         var runId = Guid.NewGuid();
@@ -141,9 +165,10 @@ internal static class RunComparisonTests
         void Emit(string type, object data) => output.WriteLine(JsonSerializer.Serialize(new { type, data }));
         Emit("start", new
         {
-            schemaVersion = 1, runId, mode, executable = "Sample.exe", plan, qpcFrequency = 1000L,
+            schemaVersion = 1, runId, mode, executable = @"C:\Apps\Sample.exe", workingDirectory, plan, qpcFrequency = 1000L,
             provenance = provenance ? new { machine, os = "TestOS", architecture = "X64", executableSha256 = build,
-                entryAssemblySha256 = "assembly-" + build, argumentsSha256 = "same-arguments", runtimeIdentity = "Runtime1" } : null
+                entryAssemblySha256 = "assembly-" + build, argumentsSha256 = "same-arguments",
+                providerConfigSha256 = providers, runtimeIdentity = "Runtime1" } : null
         });
         Emit("process", process);
         for (var index = 0; index < milliseconds.Length; index++)
@@ -153,6 +178,11 @@ internal static class RunComparisonTests
             var from = sent + 10;
             var to = from + milliseconds[index];
             var received = to + 10;
+            Emit("attempt", new
+            {
+                id = (long)index + 2, kind = "step", repetition = 1, iteration = index + 1, stepIndex = 1,
+                step = plan.steps[0], sentQpc = sent
+            });
             Emit("action", new
             {
                 id = (long)index + 2, repetition = 1, iteration = index + 1, stepIndex = 1, step = plan.steps[0],

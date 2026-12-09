@@ -5,12 +5,13 @@ namespace WinUIProfiler.Engine.Processing;
 
 public sealed record MeasurementDistribution(decimal? Minimum, decimal? Median, decimal? P95, decimal? Maximum);
 public sealed record RecordedActionTiming(long Id, int Repetition, int Iteration, int StepIndex, string Name,
-    string Outcome, decimal? WorkMilliseconds, decimal RoundTripMilliseconds);
+    string Outcome, decimal? WorkMilliseconds, decimal? RoundTripMilliseconds);
 public sealed record RecordedScenarioRun(string Path, Guid RunId, string Mode, string Executable,
     JsonElement Plan, JsonElement? Provenance, string State, long Planned, long Attempted, long Completed,
     string? ExclusionReason, [property: JsonIgnore] IReadOnlyList<RecordedActionTiming> Actions)
 {
     public JsonElement? Summary { get; init; }
+    public string? WorkingDirectory { get; init; }
 }
 public sealed record RecordedRunSummary(RecordedScenarioRun Recording, int Successful, int Excluded,
     MeasurementDistribution WorkMilliseconds);
@@ -42,7 +43,12 @@ public static class RunComparison
         if (all.Any(run => !string.Equals(System.IO.Path.GetFileName(run.Executable),
             System.IO.Path.GetFileName(reference.Executable), StringComparison.OrdinalIgnoreCase)))
             warnings.Add("The recorded executable names differ.");
-        foreach (var field in new[] { "machine", "os", "architecture", "argumentsSha256" })
+        if (all.Any(run => run.WorkingDirectory is null))
+            warnings.Add("The effective working directory was not recorded; relative-input equivalence is unverified.");
+        else if (all.Select(run => run.WorkingDirectory!.TrimEnd('\\', '/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            warnings.Add("Recorded working directories differ; relative inputs may resolve to different workloads.");
+        foreach (var field in new[] { "machine", "os", "architecture", "argumentsSha256", "providerConfigSha256" })
         {
             var values = all.Select(run => Property(run.Provenance, field)).ToArray();
             if (values.Any(value => value is null))
@@ -120,7 +126,8 @@ public static class RunComparison
         JsonElement? summary = null;
         JsonElement? process = null;
         var actions = new List<RecordedActionTiming>();
-        var ids = new HashSet<long>();
+        var terminalIds = new HashSet<long>();
+        var attempts = new Dictionary<long, (int Repetition, int Iteration, int StepIndex, string Name, long SentQpc)>();
         var positions = new HashSet<(int, int, int)>();
         long planned = 0;
         var line = 0;
@@ -150,10 +157,21 @@ public static class RunComparison
                     var repetitions = plan.GetProperty("repetitions").GetInt32();
                     var iterations = plan.GetProperty("iterations").GetInt32();
                     var steps = plan.GetProperty("steps").GetArrayLength();
-                    if (repetitions <= 0 || iterations <= 0 || steps <= 0)
-                        throw new InvalidDataException("The recorded plan has no workload.");
+                    if (plan.GetProperty("schemaVersion").GetInt32() != 1 ||
+                        string.IsNullOrWhiteSpace(plan.GetProperty("name").GetString()) ||
+                        string.IsNullOrWhiteSpace(plan.GetProperty("startingState").GetString()) ||
+                        plan.GetProperty("inputMethod").GetString() != "cooperative" ||
+                        repetitions <= 0 || iterations <= 0 || steps <= 0 ||
+                        plan.GetProperty("steps").EnumerateArray().Any(step => string.IsNullOrWhiteSpace(step.GetProperty("name").GetString())) ||
+                        plan.GetProperty("timeoutMilliseconds").GetInt32() is < 1 or > 600000 ||
+                        plan.GetProperty("startupTimeoutMilliseconds").GetInt32() is < 1 or > 600000)
+                        throw new InvalidDataException("The recording lacks a valid version-1 workload plan.");
                     planned = checked((long)repetitions * iterations * steps);
                     if (planned > 1_000_000) throw new InvalidDataException("The recorded plan exceeds the scenario action limit.");
+                    var snapshots = plan.GetProperty("snapshotPositions").EnumerateArray().Select(value => value.GetInt32()).ToArray();
+                    if (snapshots.Any(position => position < 0 || position > (long)iterations * steps) ||
+                        !snapshots.SequenceEqual(snapshots.Distinct().Order()))
+                        throw new InvalidDataException("Recorded checkpoint positions are not a valid ordered set.");
                     start = data.Clone();
                 }
                 else if (type == "process")
@@ -164,6 +182,23 @@ public static class RunComparison
                         throw new InvalidDataException("Invalid scenario process identity.");
                     process = data.Clone();
                 }
+                else if (type == "attempt" && data.GetProperty("kind").GetString() == "step")
+                {
+                    if (process is null) throw new InvalidDataException("A step attempt has no recorded process identity.");
+                    var id = data.GetProperty("id").GetInt64();
+                    var repetition = data.GetProperty("repetition").GetInt32();
+                    var iteration = data.GetProperty("iteration").GetInt32();
+                    var stepIndex = data.GetProperty("stepIndex").GetInt32();
+                    var sent = data.GetProperty("sentQpc").GetInt64();
+                    var plan = start!.Value.GetProperty("plan");
+                    if (id <= 0 || attempts.ContainsKey(id) || !positions.Add((repetition, iteration, stepIndex)) ||
+                        repetition <= 0 || repetition > plan.GetProperty("repetitions").GetInt32() ||
+                        iteration <= 0 || iteration > plan.GetProperty("iterations").GetInt32() ||
+                        stepIndex <= 0 || stepIndex > plan.GetProperty("steps").GetArrayLength() || sent < 0 ||
+                        !JsonElement.DeepEquals(data.GetProperty("step"), plan.GetProperty("steps")[stepIndex - 1]))
+                        throw new InvalidDataException("A step attempt has inconsistent identity or workload positions.");
+                    attempts.Add(id, (repetition, iteration, stepIndex, data.GetProperty("step").GetProperty("name").GetString()!, sent));
+                }
                 else if (type == "action")
                 {
                     if (process is null) throw new InvalidDataException("An action has no recorded process identity.");
@@ -172,7 +207,8 @@ public static class RunComparison
                     var iteration = data.GetProperty("iteration").GetInt32();
                     var stepIndex = data.GetProperty("stepIndex").GetInt32();
                     var plan = start!.Value.GetProperty("plan");
-                    if (id <= 0 || !ids.Add(id) || !positions.Add((repetition, iteration, stepIndex)) ||
+                    if (id <= 0 || !terminalIds.Add(id) || !attempts.TryGetValue(id, out var attempt) ||
+                        attempt.Repetition != repetition || attempt.Iteration != iteration || attempt.StepIndex != stepIndex ||
                         repetition <= 0 || repetition > plan.GetProperty("repetitions").GetInt32() ||
                         iteration <= 0 || iteration > plan.GetProperty("iterations").GetInt32() ||
                         stepIndex <= 0 || stepIndex > plan.GetProperty("steps").GetArrayLength() ||
@@ -185,7 +221,7 @@ public static class RunComparison
                     var frequency = start.Value.GetProperty("qpcFrequency").GetInt64();
                     var sent = data.GetProperty("sentQpc").GetInt64();
                     var received = data.GetProperty("receivedQpc").GetInt64();
-                    if (sent < 0 || received < sent || data.GetProperty("qpcFrequency").GetInt64() != frequency ||
+                    if (sent != attempt.SentQpc || received < sent || data.GetProperty("qpcFrequency").GetInt64() != frequency ||
                         data.GetProperty("roundTripQpc").GetInt64() != received - sent)
                         throw new InvalidDataException("An action has inconsistent request/reply timing.");
                     decimal? work = null;
@@ -217,6 +253,8 @@ public static class RunComparison
                     throw new InvalidDataException("This is not a recognized scenario-runner result.");
             }
             if (start is null) throw new InvalidDataException("The file contains no scenario-runner start record.");
+            foreach (var (id, attempt) in attempts.Where(pair => !terminalIds.Contains(pair.Key)))
+                actions.Add(new(id, attempt.Repetition, attempt.Iteration, attempt.StepIndex, attempt.Name, "incomplete", null, null));
             var completed = actions.LongCount(item => item.Outcome == "completed");
             string? exclusion = summary is null ? "The producer did not finish writing a summary." :
                 summary.Value.GetProperty("state").GetString() != "completed" ||
@@ -225,7 +263,7 @@ public static class RunComparison
                     : null;
             if (exclusion is null && (summary!.Value.GetProperty("planned").GetInt64() != planned ||
                 process is null || !JsonElement.DeepEquals(summary.Value.GetProperty("process"), process.Value) ||
-                summary.Value.GetProperty("attempted").GetInt64() != actions.Count ||
+                summary.Value.GetProperty("attempted").GetInt64() != attempts.Count ||
                 summary.Value.GetProperty("completed").GetInt64() != completed || completed != planned ||
                 summary.Value.GetProperty("unattempted").GetInt64() != 0 ||
                 summary.Value.GetProperty("failed").GetInt64() != 0 ||
@@ -245,12 +283,21 @@ public static class RunComparison
                     exclusion = "The profiled result lacks complete, loss-free recording evidence.";
             }
             var first = start.Value;
+            string? workingDirectory = null;
+            if (first.TryGetProperty("workingDirectory", out var capturedDirectory))
+            {
+                var directory = capturedDirectory.ValueKind == JsonValueKind.Null ? null : capturedDirectory.GetString();
+                workingDirectory = string.IsNullOrWhiteSpace(directory)
+                    ? System.IO.Path.GetDirectoryName(first.GetProperty("executable").GetString()) : directory;
+                if (string.IsNullOrWhiteSpace(workingDirectory) || !System.IO.Path.IsPathFullyQualified(workingDirectory))
+                    workingDirectory = null;
+            }
             return new(System.IO.Path.GetFullPath(path), first.GetProperty("runId").GetGuid(), first.GetProperty("mode").GetString()!,
                 first.GetProperty("executable").GetString()!, first.GetProperty("plan").Clone(),
                 first.TryGetProperty("provenance", out var provenance) && provenance.ValueKind == JsonValueKind.Object
                     ? provenance.Clone() : null,
-                summary?.GetProperty("state").GetString() ?? "unfinished", planned, actions.Count, completed, exclusion, actions)
-                { Summary = summary };
+                summary?.GetProperty("state").GetString() ?? "unfinished", planned, attempts.Count, completed, exclusion, actions)
+                { Summary = summary, WorkingDirectory = workingDirectory };
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or
             FormatException or OverflowException)
