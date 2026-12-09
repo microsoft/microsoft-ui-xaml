@@ -2722,6 +2722,109 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        private static ImplicitAnimationCollection HeaderAnimations(UIElement element) =>
+            ElementCompositionPreview.GetElementVisual(element).ImplicitAnimations;
+
+        [TestMethod]
+        public void VerifyNavigationViewItemsShareTheirImplicitOffsetAnimation()
+        {
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            NavigationViewItemHeader header = null;
+            NavigationViewItem footer = null;
+            ImplicitAnimationCollection animations = null;
+            RunOnUIThread.Execute(() =>
+            {
+                header = new NavigationViewItemHeader() { Content = "Header" };
+                footer = new NavigationViewItem() { Content = "Footer" };
+                nav.MenuItems.Insert(0, header);
+                nav.FooterMenuItems.Add(footer);
+                nav.UpdateLayout();
+                animations = HeaderAnimations(header);
+                Verify.IsNotNull(animations);
+                var offset = animations["Offset"] as Vector3KeyFrameAnimation;
+                Verify.IsNotNull(offset);
+                Verify.AreEqual("Offset", offset.Target);
+                Verify.AreEqual(TimeSpan.FromMilliseconds(200), offset.Duration);
+                Verify.AreSame(animations, HeaderAnimations((UIElement)nav.MenuItems[1]));
+                Verify.AreSame(animations, HeaderAnimations(footer));
+
+                nav.RequestedTheme = ElementTheme.Dark;
+                nav.PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(animations, HeaderAnimations(nav.FindVisualChildByName("TopNavOverflowButton")));
+                Verify.AreSame(animations, HeaderAnimations(header));
+                Verify.AreSame(animations, HeaderAnimations((UIElement)nav.MenuItems[1]));
+                Verify.AreSame(animations, HeaderAnimations(footer));
+            });
+        }
+
+        [TestMethod]
+        public void VerifyHeaderAnimationFollowsTheItemHost()
+        {
+            NavigationView first = null, second = null;
+            NavigationViewItem item = null;
+            NavigationViewItemHeader header = null;
+            StackPanel standalone = null;
+            ImplicitAnimationCollection firstAnimations = null, secondAnimations = null;
+            RunOnUIThread.Execute(() =>
+            {
+                first = new NavigationView() { Width = 320, Height = 300, PaneDisplayMode = NavigationViewPaneDisplayMode.Left };
+                second = new NavigationView() { Width = 320, Height = 300, PaneDisplayMode = NavigationViewPaneDisplayMode.Left };
+                item = new NavigationViewItem() { Content = "Item" };
+                header = new NavigationViewItemHeader() { Content = "Header" };
+                first.MenuItems.Add(item);
+                first.Content = header;
+                standalone = new StackPanel();
+                var panel = new StackPanel() { Orientation = Orientation.Horizontal };
+                panel.Children.Add(first);
+                panel.Children.Add(second);
+                panel.Children.Add(standalone);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                firstAnimations = HeaderAnimations(first.FindVisualChildByName("TopNavOverflowButton"));
+                secondAnimations = HeaderAnimations(second.FindVisualChildByName("TopNavOverflowButton"));
+                Verify.IsNotNull(firstAnimations);
+                Verify.IsNotNull(secondAnimations);
+                Verify.AreNotSame(firstAnimations, secondAnimations);
+                Verify.AreSame(firstAnimations, HeaderAnimations(item));
+                Verify.AreSame(firstAnimations, HeaderAnimations(header));
+
+                first.MenuItems.Remove(item);
+                first.Content = null;
+                Content.UpdateLayout();
+                standalone.Children.Add(item);
+                standalone.Children.Add(header);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var itemAnimations = HeaderAnimations(item);
+                var headerAnimations = HeaderAnimations(header);
+                Verify.IsNotNull(itemAnimations["Offset"]);
+                Verify.IsNotNull(headerAnimations["Offset"]);
+                Verify.AreNotSame(itemAnimations, headerAnimations);
+                Verify.AreNotSame(firstAnimations, itemAnimations);
+                Verify.AreNotSame(firstAnimations, headerAnimations);
+
+                standalone.Children.Clear();
+                Content.UpdateLayout();
+                second.MenuItems.Add(item);
+                second.Content = header;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(secondAnimations, HeaderAnimations(item));
+                Verify.AreSame(secondAnimations, HeaderAnimations(header));
+            });
+        }
+
         [TestMethod]
         public void VerifyClosedCompactVisualState()
         {

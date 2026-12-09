@@ -56,6 +56,7 @@ public:
     virtual void OnNavigationViewItemBaseIsSelectedChanged() {}
 
     winrt::NavigationView GetNavigationView() const;
+    void UpdateHeaderAnimation(const winrt::NavigationView& navigationView, bool applyingTemplate = false);
     winrt::SplitView GetSplitView() const;
     void SetNavigationViewParent(winrt::NavigationView const& navigationView);
     virtual void OnNavigationViewItemBaseParentChanged() {}
@@ -76,6 +77,7 @@ public:
 
 protected:
 
+    void AttachHeaderAnimation();
     winrt::weak_ref<winrt::NavigationView> m_navigationView{ nullptr };
 
 private:
@@ -88,4 +90,6 @@ private:
     // This is required in order to achieve proper recycling
     bool m_createdByNavigationViewItemsFactory{ false };
     bool m_isInNavigationViewOwnedRepeater{ false };
+    bool m_usesSharedHeaderAnimations{ false };
+    winrt::ImplicitAnimationCollection m_attachedHeaderAnimations{ nullptr };
 };

@@ -543,7 +543,7 @@ void NavigationView::OnApplyTemplate()
         winrt::AutomationProperties::SetName(topNavOverflowButton, ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonName));
         topNavOverflowButton.Content(box_value(ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonText)));
         auto visual = winrt::ElementCompositionPreview::GetElementVisual(topNavOverflowButton);
-        CreateAndAttachHeaderAnimation(visual);
+        visual.ImplicitAnimations(GetHeaderAnimations(visual.Compositor()));
 
         auto const toolTip = winrt::ToolTipService::GetToolTip(topNavOverflowButton);
         if (!toolTip)
@@ -1311,6 +1311,7 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
         nvibImpl->SetNavigationViewParent(*this);
         nvibImpl->IsTopLevelItem(IsTopLevelItem(nvib));
         nvibImpl->IsInNavigationViewOwnedRepeater(true);
+        nvibImpl->UpdateHeaderAnimation(*this);
 
         // Visual state info propagation
         auto position = [this, ir]()
@@ -5559,11 +5560,17 @@ void NavigationView::RaiseDisplayModeChanged(const winrt::NavigationViewDisplayM
     m_displayModeChangedEventSource(*this, *eventArgs);
 }
 
-// This method attaches the series of animations which are fired off dependent upon the amount
-// of space give and the length of the strings involved. It occurs upon re-rendering.
-void NavigationView::CreateAndAttachHeaderAnimation(const winrt::Visual& visual)
+winrt::ImplicitAnimationCollection NavigationView::GetHeaderAnimations(const winrt::Compositor& compositor)
 {
-    auto compositor = visual.Compositor();
+    if (!m_headerAnimations || m_headerAnimations.Compositor() != compositor)
+    {
+        m_headerAnimations = CreateHeaderAnimations(compositor);
+    }
+    return m_headerAnimations;
+}
+
+winrt::ImplicitAnimationCollection NavigationView::CreateHeaderAnimations(const winrt::Compositor& compositor)
+{
     auto cubicFunction = compositor.CreateCubicBezierEasingFunction({ 0.0f, 0.35f }, { 0.15f, 1.0f });
     auto moveAnimation = compositor.CreateVector3KeyFrameAnimation();
     moveAnimation.Target(L"Offset");
@@ -5572,7 +5579,7 @@ void NavigationView::CreateAndAttachHeaderAnimation(const winrt::Visual& visual)
 
     auto collection = compositor.CreateImplicitAnimationCollection();
     collection.Insert(L"Offset", moveAnimation);
-    visual.ImplicitAnimations(collection);
+    return collection;
 }
 
 bool NavigationView::IsFullScreenOrTabletMode()
