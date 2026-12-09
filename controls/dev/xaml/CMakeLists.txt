@@ -266,7 +266,6 @@ set(_tabular_style_pages
     "${_controls_root}/TableView/TableView.xaml"
 )
 set(_tabular_theme_pages
-    "${_controls_root}/CommonStyles/TabularSurfaces_themeresources.xaml"
     "${_controls_root}/ResizeGripper/ResizeGripper_themeresources.xaml"
     "${_controls_root}/SortIndicator/SortIndicator_themeresources.xaml"
     "${_controls_root}/TableView/TableView_themeresources.xaml"

@@ -1172,6 +1172,7 @@ set(_muxc_sources
     Generated/InkCanvas.properties.cpp
     InkCanvas/InkCanvas.cpp
     InkCanvas/InkCanvasAutomationPeer.cpp
+    InkCanvas/InkCommitScheduler.cpp
     InkCanvas/InkPresenter.cpp
     InkToolbar/InkToolbar.cpp
     InkToolbar/ButtonManager.cpp
