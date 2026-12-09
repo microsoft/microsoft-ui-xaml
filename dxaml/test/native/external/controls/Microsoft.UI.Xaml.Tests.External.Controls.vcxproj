@@ -226,6 +226,7 @@
     <ClInclude Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.h" />
     <ClInclude Include="slider\SliderAutomationIntegrationTests.h" />
     <ClInclude Include="slider\SliderIntegrationTests.h" />
+    <ClInclude Include="slider\RangeBaseSubclassIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewAutomationIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewCoverageIntegrationTests.h" />
     <ClInclude Include="splitview\SplitViewIntegrationTests.h" />
@@ -246,6 +247,7 @@
     <ClInclude Include="tooltip\ToolTipIntegrationTests.h" />
     <ClInclude Include="treeview\TreeViewIntegrationTests.h" />
     <ClInclude Include="uielement\UIElementIntegrationTests.h" />
+    <ClInclude Include="uielement\UIElementOverrideAndPrivateApiIntegrationTests.h" />
     <ClInclude Include="usercontrol\UserControlIntegrationTests.h" />
     <ClInclude Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.h" />
     <ClInclude Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.h" />
@@ -378,6 +380,7 @@
     <ClCompile Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderAutomationIntegrationTests.cpp" />
+    <ClCompile Include="slider\RangeBaseSubclassIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewAutomationIntegrationTests.cpp" />
     <ClCompile Include="splitview\SplitViewCoverageIntegrationTests.cpp" />
@@ -398,6 +401,7 @@
     <ClCompile Include="tooltip\ToolTipIntegrationTests.cpp" />
     <ClCompile Include="treeview\TreeViewIntegrationTests.cpp" />
     <ClCompile Include="uielement\UIElementIntegrationTests.cpp" />
+    <ClCompile Include="uielement\UIElementOverrideAndPrivateApiIntegrationTests.cpp" />
     <ClCompile Include="usercontrol\UserControlIntegrationTests.cpp" />
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridIntegrationTests.cpp" />
     <ClCompile Include="virtualizingstackpanel\VirtualizingStackPanelCoverageIntegrationTests.cpp" />
