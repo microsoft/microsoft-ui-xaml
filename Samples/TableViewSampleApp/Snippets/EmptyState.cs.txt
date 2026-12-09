@@ -1,4 +1,5 @@
 Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
+Source.Filter += OnSourceFilter;                            // attached once; it reads _filteredToZero
 InitializeComponent();
 
 public ObservableCollection<Person> People { get; } = PersonData.Take(RowCount);
@@ -46,11 +47,11 @@ private void AttachSource()
 private void OnFilterToZeroClick(object sender, RoutedEventArgs e)
 {
     // Nobody joins in the future, so the filter matches nothing while the collection keeps
-    // every row. The Filter event reshapes the view in place, like grouping, and is one of the
-    // CollectionViewSource's rules, so a grouping change keeps it.
-    Source.Filter -= OnJoinedAfterToday;
-    Source.Filter += OnJoinedAfterToday;
+    // every row. The Filter handler reads _filteredToZero; Refresh filters again in place and
+    // keeps the view's sort, such as a header click's.
+    _filteredToZero = true;
+    ((ICollectionViewShaping)Source.View).Refresh();
 }
 
-private static void OnJoinedAfterToday(object sender, FilterEventArgs e) =>
-    e.Accepted = e.Item is Person p && p.JoinDate > DateTimeOffset.Now;
+private void OnSourceFilter(object sender, FilterEventArgs e) =>
+    e.Accepted = !_filteredToZero || (e.Item is Person p && p.JoinDate > DateTimeOffset.Now);

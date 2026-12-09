@@ -5686,6 +5686,72 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::CollectionViewSourceFirstItemCurrencyWithNestedInsert()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto source = ref new Platform::Collections::Vector<Object^>();
+            source->Append(MakeShapingItem(L"a", 1));
+            auto cvs = ref new CollectionViewSource();
+            cvs->Source = source;
+            cvs->SortDescriptions->Append(ref new SortDescription(L"StringProperty", CollectionViewSortDirection::Ascending));
+            auto view = cvs->View;
+            VERIFY_IS_FALSE(view->MoveCurrentToNext());
+            source->RemoveAt(0);
+
+            LOG_OUTPUT(L"Precondition: the empty view's currency is after the last item.");
+            VERIFY_IS_TRUE(view->IsCurrentAfterLast);
+
+            // The value each currency property had when it was last raised.
+            auto raised = std::make_shared<std::map<std::wstring, std::wstring>>();
+            auto propertyToken = safe_cast<INotifyPropertyChanged^>(view)->PropertyChanged += ref new PropertyChangedEventHandler(
+                [raised, view](Object^, PropertyChangedEventArgs^ args)
+                {
+                    const std::wstring name(args->PropertyName->Data());
+                    if (name == L"IsCurrentAfterLast")
+                    {
+                        (*raised)[name] = view->IsCurrentAfterLast ? L"true" : L"false";
+                    }
+                    else if (name == L"IsCurrentBeforeFirst")
+                    {
+                        (*raised)[name] = view->IsCurrentBeforeFirst ? L"true" : L"false";
+                    }
+                    else if (name == L"CurrentPosition")
+                    {
+                        (*raised)[name] = std::to_wstring(view->CurrentPosition);
+                    }
+                });
+            auto isInserted = std::make_shared<bool>(false);
+            auto vectorToken = view->VectorChanged += ref new ::Windows::Foundation::Collections::VectorChangedEventHandler<Object^>(
+                [source, isInserted](::Windows::Foundation::Collections::IObservableVector<Object^>^, ::Windows::Foundation::Collections::IVectorChangedEventArgs^ args)
+                {
+                    if (!*isInserted && args->CollectionChange == ::Windows::Foundation::Collections::CollectionChange::ItemInserted)
+                    {
+                        *isInserted = true;
+                        source->Append(MakeShapingItem(L"c", 1));
+                    }
+                });
+
+            LOG_OUTPUT(L"A VectorChanged handler inserts a second item while the first item's insertion is raised.");
+            source->Append(MakeShapingItem(L"b", 1));
+            VERIFY_IS_TRUE(*isInserted);
+            VERIFY_ARE_STRINGS_EQUAL(L"bc", ShapingNamesOf(view)->Data());
+            VERIFY_IS_TRUE(view->IsCurrentBeforeFirst);
+            VERIFY_IS_FALSE(view->IsCurrentAfterLast);
+            VERIFY_ARE_EQUAL(-1, view->CurrentPosition);
+
+            LOG_OUTPUT(L"The currency properties were raised, and their last notifications match the final currency.");
+            VERIFY_ARE_EQUAL(3u, static_cast<unsigned>(raised->size()));
+            VERIFY_ARE_STRINGS_EQUAL(L"false", (*raised)[L"IsCurrentAfterLast"].c_str());
+            VERIFY_ARE_STRINGS_EQUAL(L"true", (*raised)[L"IsCurrentBeforeFirst"].c_str());
+            VERIFY_ARE_STRINGS_EQUAL(L"-1", (*raised)[L"CurrentPosition"].c_str());
+
+            safe_cast<INotifyPropertyChanged^>(view)->PropertyChanged -= propertyToken;
+            view->VectorChanged -= vectorToken;
+        });
+    }
+
     void BindingIntegrationTests::CollectionViewSourceDeferRefreshPublishesViewOnce()
     {
         TestCleanupWrapper cleanup;

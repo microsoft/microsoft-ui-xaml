@@ -220,7 +220,7 @@ _Check_return_ HRESULT VectorCollectionView::EndLiveCurrency(_Inout_ CurrencySco
     return S_OK;
 }
 
-_Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Out_ bool* pIsHandled)
+_Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Inout_ bool* pIsRaisePending, _Out_ bool* pIsHandled)
 {
     wfc::CollectionChange change = wfc::CollectionChange_Reset;
     UINT index = 0;
@@ -324,12 +324,13 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
         }
     }
 
-    // The first item into an empty view puts currency before it, wherever it was (WPF: AdjustCurrencyForAdd).
+    // The first item into an empty view puts currency before it, wherever it was (WPF: AdjustCurrencyForAdd); its
+    // properties are raised after the change.
     if (change == wfc::CollectionChange_ItemInserted)
     {
         if (isRaised)
         {
-            if (std::exchange(m_isFirstItemCurrencyRaisePending, false))
+            if (std::exchange(*pIsRaisePending, false))
             {
                 IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentAfterLast"))));
                 IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentBeforeFirst"))));
@@ -341,13 +342,12 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
 
         UINT size = 0;
         INT nowPosition = -1;
-        m_isFirstItemCurrencyRaisePending = false;
         IFC_RETURN(get_Size(&size));
         IFC_RETURN(get_CurrentPositionImpl(&nowPosition));
         if (size == 1 && nowPosition >= 0)
         {
             SetCurrentNoRaise(nullptr, -1, size);
-            m_isFirstItemCurrencyRaisePending = true;
+            *pIsRaisePending = true;
             *pIsHandled = true;
         }
         return S_OK;

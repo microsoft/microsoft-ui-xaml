@@ -53,7 +53,7 @@
         Snippet="EmptyState"
         StretchExample="True"
         TryIt="Set Data source to Null ItemsSource, then to Zero rows: the empty template appears both times. Choose Populated, switch Shaping to Grouped, and press Filter to zero matches: every group disappears and the template takes over. Press Restore the rows to bring the people back."
-        WhatToLookFor="A null ItemsSource, an emptied source and a filter that matches nothing all look the same to the user: the column headers stay and the empty template fills the row area. When grouped, groups vanish with their last member; with zero rows there is no group band at all, only the template. Filtering keeps the 40 people in the collection, so Restore brings them back without reloading.">
+        WhatToLookFor="A null ItemsSource, an emptied source and a filter that matches nothing all look the same to the user: the column headers stay and the empty template fills the row area. When grouped, groups vanish with their last member; with zero rows there is no group band at all, only the template. Filtering keeps the 40 people in the collection, so Restore brings them back without reloading, and it refreshes the view, so a header sort stays.">
 
         <controls:SamplePresenter.Example>
             <!-- snippet -->
@@ -129,8 +129,8 @@
                             AutomationProperties.AutomationId="EmptyStateFilterToZeroButton"
                             Content="Filter to zero matches"
                             Click="OnFilterToZeroClick"
-                            ToolTipService.ToolTip="Sets CollectionViewSource.Filter to 'joined after today', which matches nobody. The collection keeps its rows, yet the empty template shows."
-                            AutomationProperties.HelpText="Sets CollectionViewSource.Filter to a predicate that matches nobody."
+                            ToolTipService.ToolTip="The CollectionViewSource Filter handler switches to 'joined after today', which matches nobody, and the view refreshes. The collection keeps its rows, yet the empty template shows."
+                            AutomationProperties.HelpText="Switches the CollectionViewSource Filter handler to a predicate that matches nobody and refreshes the view."
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"/>
                         <Button

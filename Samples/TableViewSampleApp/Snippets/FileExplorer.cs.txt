@@ -1,4 +1,5 @@
 Source = new CollectionViewSource { Source = Entries };    // created once; TableView shows its View
+Source.Filter += OnSourceFilter;                            // attached once; it reads _filter
 InitializeComponent();
 
 FileTable.HeadersVisibility = TableViewHeadersVisibility.Column;
@@ -37,16 +38,9 @@ private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
         _ => null,
     };
 
-    // The Filter event is one of the CollectionViewSource's rules, so a grouping change keeps it.
-    // Under DeferRefresh the view filters once.
-    using (Source.DeferRefresh())
-    {
-        Source.Filter -= OnSourceFilter;
-        if (_filter is not null)
-        {
-            Source.Filter += OnSourceFilter;
-        }
-    }
+    // The Filter handler reads _filter. Refresh filters again and keeps the view's sort, such as
+    // a header click's (adding or removing a Filter handler re-applies all the source's rules).
+    ((ICollectionViewShaping)Source.View).Refresh();
 }
 
 private void OnSourceFilter(object sender, FilterEventArgs e) => e.Accepted = _filter?.Invoke(e.Item) ?? true;

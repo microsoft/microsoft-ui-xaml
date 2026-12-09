@@ -27,7 +27,7 @@
         Snippet="FileExplorer"
         StretchExample="True"
         TryIt="Select the Assets folder and press Enter to open it, then press Backspace to come back. Click the Name header twice: folders stay together at the top, then at the bottom. Set Filter to Files only, then switch Shaping to Grouped by Item type."
-        WhatToLookFor="Changing Filter or Shaping never re-reads the folder: Items stays the same while Rows changes. Folders stay together when you sort by Name, Type or Size, because those SortMemberPaths name a folders-first key. Grouping by Date modified sorts the listing newest first, so the buckets run from Today to older. A folder that cannot be read, or a mistyped path, is reported in Last action instead of failing silently.">
+        WhatToLookFor="Changing Filter or Shaping never re-reads the folder: Items stays the same while Rows changes. Changing Filter keeps a header sort. Folders stay together when you sort by Name, Type or Size, because those SortMemberPaths name a folders-first key. Grouping by Date modified sorts the listing newest first, so the buckets run from Today to older. A folder that cannot be read, or a mistyped path, is reported in Last action instead of failing silently.">
 
         <controls:SamplePresenter.Example>
             <Grid RowSpacing="12">
@@ -107,7 +107,7 @@
                 <controls:RailSection
                     IsFirst="True"
                     Header="Filter"
-                    Description="CollectionViewSource.Filter keeps only the rows a predicate accepts, on the same source that sorts and groups, so the folder is not read again. Match nothing shows the empty result.">
+                    Description="CollectionViewSource.Filter keeps only the rows a predicate accepts, on the same source that sorts and groups, so the folder is not read again. A change refreshes the view, so a header sort stays. Match nothing shows the empty result.">
                     <ComboBox
                         x:Name="FilterSelector"
                         AutomationProperties.AutomationId="FileExplorerFilterSelector"

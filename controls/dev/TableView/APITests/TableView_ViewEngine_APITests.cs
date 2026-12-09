@@ -432,7 +432,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies GroupDescription raises PropertyChanged, as WPF's does through INotifyPropertyChanged: PropertyName, Converter and StringComparison on a PropertyGroupDescription, and CustomSort, SortDescriptions and GroupNames on any GroupDescription.")]
+        [TestProperty("Description", "Verifies GroupDescription raises PropertyChanged, as WPF's does through INotifyPropertyChanged: PropertyName, Converter and StringComparison on a PropertyGroupDescription, and CustomSort, SortDescriptions and GroupNames on any GroupDescription; setting the same CustomSort again raises nothing and does not regroup.")]
         public void VerifyGroupDescriptionRaisesPropertyChanged()
         {
             RunOnUIThread.Execute(() =>
@@ -461,6 +461,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 description.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Descending));
                 Verify.IsNull(description.CustomSort);
                 Verify.AreEqual("CustomSort,SortDescriptions", string.Join(",", raised), "Adding a SortDescription drops the CustomSort, and both are raised.");
+
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                var grouping = new PropertyGroupDescription("Name");
+                cvs.GroupDescriptions.Add(grouping);
+                var view = cvs.View;
+                var groupingRaised = new List<string>();
+                var viewChanges = new List<CollectionChange>();
+                grouping.PropertyChanged += (sender, args) => groupingRaised.Add(args.PropertyName);
+                view.VectorChanged += (sender, args) => viewChanges.Add(args.CollectionChange);
+
+                grouping.CustomSort = null;
+                Verify.AreEqual(0, groupingRaised.Count, "Setting a null CustomSort again raises nothing.");
+                Verify.AreEqual(0, viewChanges.Count, "And does not regroup.");
+
+                CollectionViewComparer byName = (left, right) => string.CompareOrdinal(left?.ToString(), right?.ToString());
+                grouping.CustomSort = byName;
+                Verify.AreEqual("CustomSort", string.Join(",", groupingRaised), "Precondition: a new CustomSort is raised.");
+                Verify.IsTrue(viewChanges.Count > 0, "Precondition: and regroups.");
+
+                groupingRaised.Clear();
+                viewChanges.Clear();
+                grouping.CustomSort = byName;
+                Verify.AreEqual(0, groupingRaised.Count, "Setting the same CustomSort again raises nothing.");
+                Verify.AreEqual(0, viewChanges.Count, "And does not regroup.");
             });
         }
 

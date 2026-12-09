@@ -541,11 +541,12 @@ CollectionView::ProcessCollectionChange(_In_ wfc::IVectorChangedEventArgs *pArgs
     {
         // Only a shaped VectorCollectionView places its currency itself; other views keep the code below.
         bool isHandled = false;
-        IFC(AdjustCurrencyForChange(pArgs, false /* isRaised */, &isHandled));
+        bool isRaisePending = false;
+        IFC(AdjustCurrencyForChange(pArgs, false /* isRaised */, &isRaisePending, &isHandled));
         if (isHandled)
         {
             IFC(RaiseVectorChanged(pArgs));
-            IFC(AdjustCurrencyForChange(pArgs, true /* isRaised */, &isHandled));
+            IFC(AdjustCurrencyForChange(pArgs, true /* isRaised */, &isRaisePending, &isHandled));
             goto Cleanup;
         }
     }

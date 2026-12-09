@@ -86,8 +86,9 @@ namespace DirectUI
         void OnReferenceTrackerWalk(INT walkType) override;
 
         // A view that places its currency itself sets *pIsHandled; the change is then raised between the call with
-        // isRaised false and the call with isRaised true.
-        virtual _Check_return_ HRESULT AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Out_ bool* pIsHandled)
+        // isRaised false and the call with isRaised true. *pIsRaisePending carries this change's pending property
+        // notifications from the first call to the second.
+        virtual _Check_return_ HRESULT AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Inout_ bool* pIsRaisePending, _Out_ bool* pIsHandled)
         {
             *pIsHandled = false;
             return S_OK;

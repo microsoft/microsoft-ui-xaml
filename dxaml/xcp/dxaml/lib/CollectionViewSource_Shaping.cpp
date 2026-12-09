@@ -566,11 +566,18 @@ _Check_return_ HRESULT GroupDescription::put_CustomSortImpl(_In_opt_ xaml_data::
 {
     UINT sortCount = 0;
 
-    SetPtrValue(m_tpCustomSort, pValue);
     if (m_tpSortDescriptions)
     {
         IFC_RETURN(m_tpSortDescriptions->get_Size(&sortCount));
     }
+
+    // Setting the same CustomSort with no SortDescriptions to clear is not a change.
+    if (pValue == m_tpCustomSort.Get() && sortCount == 0)
+    {
+        return S_OK;
+    }
+
+    SetPtrValue(m_tpCustomSort, pValue);
 
     if (sortCount > 0)
     {

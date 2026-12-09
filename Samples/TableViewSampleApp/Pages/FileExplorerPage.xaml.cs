@@ -40,6 +40,7 @@ public sealed partial class FileExplorerPage : SamplePageBase
     {
         // <snippet>
         Source = new CollectionViewSource { Source = Entries };    // created once; TableView shows its View
+        Source.Filter += OnSourceFilter;                            // attached once; it reads _filter
         InitializeComponent();
         FileTable.DoubleTapped += OnRowDoubleTapped; // snippet:skip
         FileTable.Sorted += OnTableSorted; // snippet:skip
@@ -260,7 +261,7 @@ public sealed partial class FileExplorerPage : SamplePageBase
         _ = NavigateAsync(path, addToHistory: true, verb: "Opened");
     }
 
-    // ---- Filter (the view's Filter) ---------------------------------------------
+    // ---- Filter (the CollectionViewSource's Filter event) ------------------------
 
     // <snippet>
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
@@ -279,16 +280,9 @@ public sealed partial class FileExplorerPage : SamplePageBase
             _ => null,
         };
 
-        // The Filter event is one of the CollectionViewSource's rules, so a grouping change keeps it.
-        // Under DeferRefresh the view filters once.
-        using (Source.DeferRefresh())
-        {
-            Source.Filter -= OnSourceFilter;
-            if (_filter is not null)
-            {
-                Source.Filter += OnSourceFilter;
-            }
-        }
+        // The Filter handler reads _filter. Refresh filters again and keeps the view's sort, such as
+        // a header click's (adding or removing a Filter handler re-applies all the source's rules).
+        ((ICollectionViewShaping)Source.View).Refresh();
 
         // Fires once during InitializeComponent (SelectedIndex="0"); report user changes only. // snippet:skip
         if (IsLoaded) // snippet:skip

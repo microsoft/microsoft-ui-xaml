@@ -32,6 +32,7 @@ public sealed partial class EmptyStatePage : SamplePageBase
     {
         // <snippet>
         Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
+        Source.Filter += OnSourceFilter;                            // attached once; it reads _filteredToZero
         InitializeComponent();
         // </snippet>
         InitializeSample(Status, Shaping.Attach(PeopleTable, Source));
@@ -168,16 +169,15 @@ public sealed partial class EmptyStatePage : SamplePageBase
         } // snippet:skip
 
         // Nobody joins in the future, so the filter matches nothing while the collection keeps
-        // every row. The Filter event reshapes the view in place, like grouping, and is one of the
-        // CollectionViewSource's rules, so a grouping change keeps it.
-        Source.Filter -= OnJoinedAfterToday;
-        Source.Filter += OnJoinedAfterToday;
-        _filteredToZero = true; // snippet:skip
+        // every row. The Filter handler reads _filteredToZero; Refresh filters again in place and
+        // keeps the view's sort, such as a header click's.
+        _filteredToZero = true;
+        ((ICollectionViewShaping)Source.View).Refresh();
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filtered to people who joined after today: 0 of {0:N0} match", People.Count));
     }
 
-    private static void OnJoinedAfterToday(object sender, FilterEventArgs e) =>
-        e.Accepted = e.Item is Person p && p.JoinDate > DateTimeOffset.Now;
+    private void OnSourceFilter(object sender, FilterEventArgs e) =>
+        e.Accepted = !_filteredToZero || (e.Item is Person p && p.JoinDate > DateTimeOffset.Now);
     // </snippet>
 
     private void OnMoveSelectedRowClick(object sender, RoutedEventArgs e)
@@ -221,8 +221,8 @@ public sealed partial class EmptyStatePage : SamplePageBase
     {
         if (_filteredToZero)
         {
-            Source.Filter -= OnJoinedAfterToday;
             _filteredToZero = false;
+            ((ICollectionViewShaping)Source.View).Refresh();
         }
     }
 

@@ -405,6 +405,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify the first item added to an empty shaped view whose currency is after the last item puts the currency before it, as WPF does, raising the currency properties and not CurrentChanged")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceFirstItemCurrencyWithNestedInsert)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that when a VectorChanged handler inserts a second item while the first item's insertion into an empty shaped view is raised, the currency properties are still raised and match the final currency")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(CollectionViewSourceDeferRefreshPublishesViewOnce)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify a new View asked for under a CollectionViewSource DeferRefresh (Source set) is not published until the deferral closes, then once, with the rules, as in WPF")
             END_TEST_METHOD()

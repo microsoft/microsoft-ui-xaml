@@ -221,7 +221,7 @@ namespace DirectUI
         // Walks the live shaping listeners, which hold the source items.
         void OnReferenceTrackerWalk(INT walkType) override;
 
-        _Check_return_ HRESULT AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Out_ bool* pIsHandled) override;
+        _Check_return_ HRESULT AdjustCurrencyForChange(_In_ wfc::IVectorChangedEventArgs* pArgs, bool isRaised, _Inout_ bool* pIsRaisePending, _Out_ bool* pIsHandled) override;
 
     private:
         // A recompute raises its changes between BeginRefreshCurrency and EndRefreshCurrency, a live restore between
@@ -324,8 +324,6 @@ namespace DirectUI
 
         // While a recompute or live restore runs, it places the currency instead of CollectionView.
         CurrencyScope* m_pCurrencyScope = nullptr;
-        // The first item into an empty view moved currency before it; its properties are raised after the change.
-        bool m_isFirstItemCurrencyRaisePending = false;
 
         // The state (observers per source item, dirty items) exists while any live feature is on.
         bool m_isLiveSorting = false;
