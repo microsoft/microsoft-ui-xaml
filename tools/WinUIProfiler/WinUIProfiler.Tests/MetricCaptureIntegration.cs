@@ -75,19 +75,24 @@ internal static class MetricCaptureIntegration
         }
         finally
         {
-            if (connection is not null) await connection.DisposeAsync();
-            // Only the process created by this invocation, and only while its creation identity still matches.
-            if (ownedTarget is not null)
+            try
             {
-                if (!ownedTarget.HasExited && ownedTarget.StartTime.ToUniversalTime().ToFileTimeUtc() ==
-                    connection!.Scope!.Process.CreationTimeFileTime)
+                if (connection is not null) await connection.DisposeAsync();
+            }
+            finally
+            {
+                // Only the process created by this invocation, and only while its creation identity still matches.
+                using (ownedTarget)
                 {
-                    ownedTarget.CloseMainWindow();
-                    using var close = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                    try { await ownedTarget.WaitForExitAsync(close.Token); }
-                    catch (OperationCanceledException) { ownedTarget.Kill(); await ownedTarget.WaitForExitAsync(); }
+                    if (ownedTarget is not null && !ownedTarget.HasExited && ownedTarget.StartTime.ToUniversalTime().ToFileTimeUtc() ==
+                        connection!.Scope!.Process.CreationTimeFileTime)
+                    {
+                        ownedTarget.CloseMainWindow();
+                        using var close = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                        try { await ownedTarget.WaitForExitAsync(close.Token); }
+                        catch (OperationCanceledException) { ownedTarget.Kill(); await ownedTarget.WaitForExitAsync(); }
+                    }
                 }
-                ownedTarget.Dispose();
             }
         }
     }

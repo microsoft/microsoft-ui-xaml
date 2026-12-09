@@ -58,15 +58,29 @@ public static partial class SessionFile
         }
 
         var forward = afterSampleId is not null;
+        var cursor = afterSampleId ?? beforeSampleId;
         var predicate = forward ? "SampleId > $cursor" : "($cursor IS NULL OR SampleId < $cursor)";
         long anchorQpc;
         using (var command = Command(connection, transaction,
             $"SELECT Qpc FROM ProcessMetricReadings WHERE {predicate} ORDER BY SampleId {(forward ? "ASC" : "DESC")} LIMIT 1",
-            ("$cursor", afterSampleId ?? beforeSampleId)))
+            ("$cursor", cursor)))
         {
-            if (command.ExecuteScalar() is not long qpc)
-                return new(info, null, null, false, false, info.FirstTimestampQpc, []);
-            anchorQpc = qpc;
+            if (command.ExecuteScalar() is long qpc)
+            {
+                anchorQpc = qpc;
+            }
+            else
+            {
+                if (info.FirstRetainedQpc is null)
+                    return new(info, null, null, false, false, info.FirstTimestampQpc, []);
+                // A recording may trim a displayed page before the user navigates. Keep the remaining data
+                // reachable by reopening its latest window on this same consistent snapshot.
+                forward = false;
+                cursor = null;
+                predicate = "($cursor IS NULL OR SampleId < $cursor)";
+                anchorQpc = Sql.Scalar(connection,
+                    "SELECT Qpc FROM ProcessMetricReadings ORDER BY SampleId DESC LIMIT 1", transaction);
+            }
         }
         if (anchorQpc < info.FirstTimestampQpc)
             throw new InvalidDataException("A saved metric reading precedes the first acquisition.");
@@ -78,7 +92,7 @@ public static partial class SessionFile
             SELECT SampleId, Qpc, Payload FROM ProcessMetricReadings
             WHERE {predicate} AND Qpc >= $start AND Qpc <= $end
             ORDER BY SampleId {(forward ? "ASC" : "DESC")} LIMIT $count
-            """, ("$cursor", afterSampleId ?? beforeSampleId), ("$start", startQpc), ("$end", endQpc),
+            """, ("$cursor", cursor), ("$start", startQpc), ("$end", endQpc),
             ("$count", MetricHistory.MaximumPoints)))
         using (var reader = command.ExecuteReader())
         {

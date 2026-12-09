@@ -53,6 +53,7 @@ internal static class MetricHistoryTests
             await EmptyStatesAsync(path, directory);
             await PayloadCompatibilityAsync(directory, process);
             await PresentationAsync(path, directory);
+            await ExpiredCursorAsync(Path.Combine(directory, "expired-cursor.sqlite"), process);
             DuplicateTimes(Path.Combine(directory, "duplicate.sqlite"), process);
             IdentitiesAndGroups(Path.Combine(directory, "group"));
             Budget(Path.Combine(directory, "budget.sqlite"), process);
@@ -207,6 +208,42 @@ internal static class MetricHistoryTests
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (!condition()) await Task.Delay(10, timeout.Token);
+    }
+
+    private static async Task ExpiredCursorAsync(string path, ProcessInstanceKey process)
+    {
+        using var writer = SessionWriter.Create(path, Start(process), 1024 * 1024);
+        for (var index = 0; index < 1201; index++)
+            writer.PostMetric(Reading(process, StartQpc + index * 250L));
+        Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == 1201);
+        var viewer = new MetricHistoryViewModel();
+        await viewer.OpenAsync(path);
+        var previous = viewer.Window!;
+        Check(viewer.CanPrevious, "The saved chart initially has an earlier retained page.");
+        // The same recording keeps writing while the user is looking at this saved page.
+        for (var index = 1201; index < 6201; index++)
+            writer.PostMetric(Reading(process, StartQpc + index * 250L));
+        Wait(() => SessionFile.ReadMetricWindow(path)?.Info.TotalSamples == 6201);
+        var retained = SessionFile.ReadMetricWindow(path)!;
+        Check(retained.Info.Trimmed && retained.FirstSampleId > previous.LastSampleId &&
+            retained.Info.FirstRetainedQpc > previous.Series[0].Points[^1].TimestampQpc,
+            "Actual session-budget retention expired the entire displayed page and every older cursor match.");
+        await viewer.PreviousAsync();
+        Check(viewer.Error is null && viewer.Window is { } current && current.LastSampleId == retained.LastSampleId &&
+            current.FirstSampleId == retained.FirstSampleId && viewer.Data?.TotalSamples == 6201 &&
+            viewer.CanPrevious == retained.HasPrevious && !viewer.CanNext,
+            "An expired earlier-page cursor must reopen the latest retained window, not report that all readings are gone.");
+        var boundary = SessionFile.ReadMetricWindow(path, afterSampleId: retained.LastSampleId)!;
+        Check(boundary.LastSampleId == retained.LastSampleId && boundary.Series.Count == 5,
+            "A cursor beyond the current retained range also preserves access to the existing readings.");
+        using (var connection = SessionFile.Open(path, mode: SqliteOpenMode.ReadWrite))
+            Sql.Execute(connection, "DELETE FROM ProcessMetricReadings; UPDATE ProcessMetricInfo SET Trimmed = 1;");
+        await viewer.LatestAsync();
+        Check(viewer.Error is null && viewer.Window is { FirstSampleId: null, Info.Trimmed: true } empty &&
+            empty.Series.Count == 0 && !viewer.CanPrevious && !viewer.CanNext &&
+            viewer.EmptyStateResourceKey == "MetricsNoRetainedSamples",
+            "A genuinely empty retained recording still reports no readings and disables paging.");
+        Console.WriteLine("Passed: budget retention between saved pages recovers expired cursors without masking genuinely empty recordings.");
     }
 
     private static async Task EmptyStatesAsync(string path, string directory)

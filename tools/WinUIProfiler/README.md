@@ -48,6 +48,8 @@ Opening a saved recording shows its latest retained **Process metrics** charts.
 chart is bounded to two minutes and 481 acquisitions; keyset paging also exposes
 earlier readings when more than 481 share a time window. Labels remain seconds
 since the original first acquisition, and the panel identifies budget trimming.
+If an actively written recording trims a displayed page before navigation,
+charts reopen the latest retained window instead of reporting an empty history.
 Older recordings and imported ETL traces explicitly report metrics **not recorded**,
 not invented zeros. Changing recordings or starting another target clears the
 previous charts, including pending saved-file reads.
