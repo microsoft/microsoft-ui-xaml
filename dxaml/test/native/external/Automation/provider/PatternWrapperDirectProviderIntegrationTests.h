@@ -22,7 +22,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyPatternWrappersRejectUnsupportedInterfaces)
-            TEST_METHOD_PROPERTY(L"Description", L"Every pattern provider object answers its own interface and IUnknown with one identity and rejects other interfaces with E_NOINTERFACE.")
+            TEST_METHOD_PROPERTY(L"Description", L"Every pattern provider object answers its own pattern's interfaces and IUnknown with one identity and rejects every other UIA pattern provider interface and the element provider interfaces with E_NOINTERFACE.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRepeatedPatternRequestsStayIndependentlyUsable)

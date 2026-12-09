@@ -443,23 +443,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
-        // No public contract bounds these arrays, so an oversized int array may come back complete, shortened, or fail
-        // cleanly; it never holds more entries than the app supplied, and every returned value is the app's value at
-        // its position.
+        // No public contract bounds these arrays, so an oversized int array may come back complete or shortened; it
+        // never holds more entries than the app supplied, and every returned value is the app's value at its position.
+        // Running out of memory for the 64 MB arrays (possible in a 32-bit process) is an environment limit: it is
+        // reported as Blocked, never as a pass. Any other failure fails the test.
         void VerifyOversizedIntArray(HRESULT hr, SAFEARRAY* values, int (*expectedAt)(LONG), const wchar_t* what)
         {
-            if (FAILED(hr))
+            LOG_OUTPUT(L"%s returned 0x%08x.", what, hr);
+            if (hr == E_OUTOFMEMORY)
             {
-                LOG_OUTPUT(L"%s failed cleanly with 0x%08x.", what, hr);
                 VERIFY_IS_NULL(values, what);
+                WEX::Common::String message;
+                message.Format(L"%s ran out of memory; the oversized array could not be checked.", what);
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Blocked, message);
                 return;
             }
+            VERIFY_SUCCEEDED(hr, what);
+            VERIFY_IS_NOT_NULL(values, what);
+            VERIFY_ARE_EQUAL(1u, SafeArrayGetDim(values), what);
+            VARTYPE type = VT_EMPTY;
+            VERIFY_SUCCEEDED(SafeArrayGetVartype(values, &type), what);
+            VERIFY_ARE_EQUAL(static_cast<VARTYPE>(VT_I4), type, what);
             const LONG count = SafeArrayCount(values);
             LOG_OUTPUT(L"%s returned %d entries.", what, count);
             VERIFY_IS_TRUE(count >= 2 && count <= c_oversizedCount, what);
-            VERIFY_ARE_EQUAL(expectedAt(0), IntAt(values, 0), what);
-            VERIFY_ARE_EQUAL(expectedAt(1), IntAt(values, 1), what);
-            VERIFY_ARE_EQUAL(expectedAt(count - 1), IntAt(values, count - 1), what);
+
+            int* data = nullptr;
+            VERIFY_SUCCEEDED(SafeArrayAccessData(values, reinterpret_cast<void**>(&data)), what);
+            auto unaccess = wil::scope_exit([&]() { SafeArrayUnaccessData(values); });
+            VERIFY_IS_NOT_NULL(data, what);
+            LONG firstMismatch = -1;
+            for (LONG i = 0; i < count; ++i)
+            {
+                if (data[i] != expectedAt(i))
+                {
+                    firstMismatch = i;
+                    break;
+                }
+            }
+            if (firstMismatch >= 0)
+            {
+                LOG_OUTPUT(L"%s: entry %d is %d, the app supplied %d.", what, firstMismatch, data[firstMismatch], expectedAt(firstMismatch));
+            }
+            VERIFY_ARE_EQUAL(-1L, firstMismatch, what);
         }
 
         int SupportedViewAt(LONG index)

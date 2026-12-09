@@ -38,7 +38,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyOversizedIntArraysKeepAppValues)
-            TEST_METHOD_PROPERTY(L"Description", L"MultipleView supported views and SpreadsheetItem annotation types with 16,777,216 entries come back with at most the app's entries and the app's values at their positions, or fail cleanly.")
+            TEST_METHOD_PROPERTY(L"Description", L"MultipleView supported views and SpreadsheetItem annotation types with 16,777,216 entries come back with at most the app's entries and every returned entry equal to the app's value at its position; running out of memory is reported as Blocked and any other failure fails.")
         END_TEST_METHOD()
     };
 

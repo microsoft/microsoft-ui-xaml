@@ -23,22 +23,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(hr == S_OK || hr == E_POINTER || hr == E_INVALIDARG, getter);
         }
 
-        // The provider answers ownIid and IUnknown with one identity and rejects an interface it does not implement.
-        void VerifyRejectsForeignInterface(IUnknown* provider, REFIID ownIid, const wchar_t* name, bool clearsOutputOnFailure = true)
+        // Every UIA pattern provider interface declared by UIAutomationCore.h plus the element provider interfaces. A
+        // pattern provider object may only answer the interfaces of its own pattern.
+        const IID c_providerIids[] = {
+            __uuidof(::IRawElementProviderSimple), __uuidof(::IRawElementProviderSimple2), __uuidof(::IRawElementProviderFragment),
+            __uuidof(::IRawElementProviderFragmentRoot), __uuidof(::IRawElementProviderAdviseEvents),
+            __uuidof(::IInvokeProvider), __uuidof(::IDockProvider), __uuidof(::IExpandCollapseProvider),
+            __uuidof(::IGridItemProvider), __uuidof(::IGridProvider), __uuidof(::IMultipleViewProvider),
+            __uuidof(::IRangeValueProvider), __uuidof(::IScrollItemProvider), __uuidof(::IScrollProvider),
+            __uuidof(::ISelectionItemProvider), __uuidof(::ISelectionProvider), __uuidof(::ISelectionProvider2),
+            __uuidof(::IToggleProvider), __uuidof(::IValueProvider), __uuidof(::ILegacyIAccessibleProvider),
+            __uuidof(::ITableItemProvider), __uuidof(::ITableProvider),
+            __uuidof(::ITransformProvider), __uuidof(::ITransformProvider2), __uuidof(::IWindowProvider),
+            __uuidof(::IItemContainerProvider), __uuidof(::IVirtualizedItemProvider), __uuidof(::ISynchronizedInputProvider),
+            __uuidof(::ITextProvider), __uuidof(::ITextProvider2), __uuidof(::ITextRangeProvider),
+            __uuidof(::ITextRangeProvider2), __uuidof(::ITextChildProvider), __uuidof(::ITextEditProvider),
+            __uuidof(::IAnnotationProvider), __uuidof(::IDragProvider), __uuidof(::IDropTargetProvider),
+            __uuidof(::IObjectModelProvider), __uuidof(::ISpreadsheetProvider), __uuidof(::ISpreadsheetItemProvider),
+            __uuidof(::IStylesProvider), __uuidof(::ICustomNavigationProvider),
+        };
+
+        // The provider answers each of ownIids and IUnknown with one identity, and rejects every other pattern provider
+        // interface (including the sibling patterns) and the element provider interfaces.
+        void VerifyRejectsForeignInterface(IUnknown* provider, std::initializer_list<IID> ownIids, const wchar_t* name, bool clearsOutputOnFailure = true)
         {
             LOG_OUTPUT(L"Checking QueryInterface of the %s provider.", name);
             VERIFY_IS_NOT_NULL(provider, name);
-            wrl::ComPtr<IUnknown> own;
-            VERIFY_SUCCEEDED(provider->QueryInterface(ownIid, reinterpret_cast<void**>(own.GetAddressOf())), name);
-            VERIFY_IS_NOT_NULL(own.Get(), name);
-            VERIFY_IS_TRUE(Identity(own.Get()) == Identity(provider), name);
-
-            void* foreign = SentinelPointer<void*>();
-            VERIFY_ARE_EQUAL(E_NOINTERFACE, provider->QueryInterface(__uuidof(::IRawElementProviderSimple), &foreign), name);
-            if (clearsOutputOnFailure)
+            for (const IID& ownIid : ownIids)
             {
-                VERIFY_IS_NULL(foreign, name);
+                wrl::ComPtr<IUnknown> own;
+                VERIFY_SUCCEEDED(provider->QueryInterface(ownIid, reinterpret_cast<void**>(own.GetAddressOf())), name);
+                VERIFY_IS_NOT_NULL(own.Get(), name);
+                VERIFY_IS_TRUE(Identity(own.Get()) == Identity(provider), name);
             }
+
+            int foreignCount = 0;
+            for (const IID& iid : c_providerIids)
+            {
+                if (std::find(ownIids.begin(), ownIids.end(), iid) != ownIids.end())
+                {
+                    continue;
+                }
+                ++foreignCount;
+                wchar_t iidText[40] = {};
+                VERIFY_IS_GREATER_THAN(StringFromGUID2(iid, iidText, ARRAYSIZE(iidText)), 0);
+                WEX::Common::String context;
+                context.Format(L"%s must reject %s", name, iidText);
+                void* foreign = SentinelPointer<void*>();
+                VERIFY_ARE_EQUAL(E_NOINTERFACE, provider->QueryInterface(iid, &foreign), context);
+                if (clearsOutputOnFailure)
+                {
+                    VERIFY_IS_NULL(foreign, context);
+                }
+            }
+            VERIFY_ARE_EQUAL(static_cast<int>(ARRAYSIZE(c_providerIids) - ownIids.size()), foreignCount, name);
         }
 
         // Builds the standard two-peer scene plus the extra standalone peers that addPeers appends, sets it as the window
@@ -158,55 +196,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             WrapperSet w;
             w.Acquire(provider.Get());
 
-            VerifyRejectsForeignInterface(w.invoke.Get(), __uuidof(::IInvokeProvider), L"Invoke");
-            VerifyRejectsForeignInterface(w.dock.Get(), __uuidof(::IDockProvider), L"Dock");
-            VerifyRejectsForeignInterface(w.expandCollapse.Get(), __uuidof(::IExpandCollapseProvider), L"ExpandCollapse");
-            VerifyRejectsForeignInterface(w.gridItem.Get(), __uuidof(::IGridItemProvider), L"GridItem");
-            VerifyRejectsForeignInterface(w.grid.Get(), __uuidof(::IGridProvider), L"Grid");
-            VerifyRejectsForeignInterface(w.multipleView.Get(), __uuidof(::IMultipleViewProvider), L"MultipleView");
-            VerifyRejectsForeignInterface(w.rangeValue.Get(), __uuidof(::IRangeValueProvider), L"RangeValue");
-            VerifyRejectsForeignInterface(w.scrollItem.Get(), __uuidof(::IScrollItemProvider), L"ScrollItem");
-            VerifyRejectsForeignInterface(w.scroll.Get(), __uuidof(::IScrollProvider), L"Scroll");
-            VerifyRejectsForeignInterface(w.selectionItem.Get(), __uuidof(::ISelectionItemProvider), L"SelectionItem");
-            VerifyRejectsForeignInterface(w.selection.Get(), __uuidof(::ISelectionProvider), L"Selection");
-            VerifyRejectsForeignInterface(w.toggle.Get(), __uuidof(::IToggleProvider), L"Toggle");
-            VerifyRejectsForeignInterface(w.value.Get(), __uuidof(::IValueProvider), L"Value");
-            VerifyRejectsForeignInterface(w.tableItem.Get(), __uuidof(::ITableItemProvider), L"TableItem");
-            VerifyRejectsForeignInterface(w.table.Get(), __uuidof(::ITableProvider), L"Table");
-            VerifyRejectsForeignInterface(w.transform.Get(), __uuidof(::ITransformProvider2), L"Transform2");
-            VerifyRejectsForeignInterface(w.window.Get(), __uuidof(::IWindowProvider), L"Window");
-            VerifyRejectsForeignInterface(w.itemContainer.Get(), __uuidof(::IItemContainerProvider), L"ItemContainer");
-            VerifyRejectsForeignInterface(w.virtualizedItem.Get(), __uuidof(::IVirtualizedItemProvider), L"VirtualizedItem");
-            VerifyRejectsForeignInterface(w.synchronizedInput.Get(), __uuidof(::ISynchronizedInputProvider), L"SynchronizedInput");
-            VerifyRejectsForeignInterface(w.text.Get(), __uuidof(::ITextProvider2), L"Text2");
-            VerifyRejectsForeignInterface(w.textRange.Get(), __uuidof(::ITextRangeProvider), L"TextRange");
-            VerifyRejectsForeignInterface(w.textChild.Get(), __uuidof(::ITextChildProvider), L"TextChild");
-            VerifyRejectsForeignInterface(w.annotation.Get(), __uuidof(::IAnnotationProvider), L"Annotation");
-            VerifyRejectsForeignInterface(w.drag.Get(), __uuidof(::IDragProvider), L"Drag");
-            VerifyRejectsForeignInterface(w.dropTarget.Get(), __uuidof(::IDropTargetProvider), L"DropTarget");
-            VerifyRejectsForeignInterface(w.objectModel.Get(), __uuidof(::IObjectModelProvider), L"ObjectModel");
-            VerifyRejectsForeignInterface(w.spreadsheet.Get(), __uuidof(::ISpreadsheetProvider), L"Spreadsheet");
-            VerifyRejectsForeignInterface(w.spreadsheetItem.Get(), __uuidof(::ISpreadsheetItemProvider), L"SpreadsheetItem");
-            VerifyRejectsForeignInterface(w.styles.Get(), __uuidof(::IStylesProvider), L"Styles");
+            VerifyRejectsForeignInterface(w.invoke.Get(), { __uuidof(::IInvokeProvider) }, L"Invoke");
+            VerifyRejectsForeignInterface(w.dock.Get(), { __uuidof(::IDockProvider) }, L"Dock");
+            VerifyRejectsForeignInterface(w.expandCollapse.Get(), { __uuidof(::IExpandCollapseProvider) }, L"ExpandCollapse");
+            VerifyRejectsForeignInterface(w.gridItem.Get(), { __uuidof(::IGridItemProvider) }, L"GridItem");
+            VerifyRejectsForeignInterface(w.grid.Get(), { __uuidof(::IGridProvider) }, L"Grid");
+            VerifyRejectsForeignInterface(w.multipleView.Get(), { __uuidof(::IMultipleViewProvider) }, L"MultipleView");
+            VerifyRejectsForeignInterface(w.rangeValue.Get(), { __uuidof(::IRangeValueProvider) }, L"RangeValue");
+            VerifyRejectsForeignInterface(w.scrollItem.Get(), { __uuidof(::IScrollItemProvider) }, L"ScrollItem");
+            VerifyRejectsForeignInterface(w.scroll.Get(), { __uuidof(::IScrollProvider) }, L"Scroll");
+            VerifyRejectsForeignInterface(w.selectionItem.Get(), { __uuidof(::ISelectionItemProvider) }, L"SelectionItem");
+            VerifyRejectsForeignInterface(w.selection.Get(), { __uuidof(::ISelectionProvider) }, L"Selection");
+            VerifyRejectsForeignInterface(w.toggle.Get(), { __uuidof(::IToggleProvider) }, L"Toggle");
+            VerifyRejectsForeignInterface(w.value.Get(), { __uuidof(::IValueProvider) }, L"Value");
+            VerifyRejectsForeignInterface(w.tableItem.Get(), { __uuidof(::ITableItemProvider) }, L"TableItem");
+            VerifyRejectsForeignInterface(w.table.Get(), { __uuidof(::ITableProvider) }, L"Table");
+            VerifyRejectsForeignInterface(w.transform.Get(), { __uuidof(::ITransformProvider), __uuidof(::ITransformProvider2) }, L"Transform2");
+            VerifyRejectsForeignInterface(w.window.Get(), { __uuidof(::IWindowProvider) }, L"Window");
+            VerifyRejectsForeignInterface(w.itemContainer.Get(), { __uuidof(::IItemContainerProvider) }, L"ItemContainer");
+            VerifyRejectsForeignInterface(w.virtualizedItem.Get(), { __uuidof(::IVirtualizedItemProvider) }, L"VirtualizedItem");
+            VerifyRejectsForeignInterface(w.synchronizedInput.Get(), { __uuidof(::ISynchronizedInputProvider) }, L"SynchronizedInput");
+            VerifyRejectsForeignInterface(w.text.Get(), { __uuidof(::ITextProvider), __uuidof(::ITextProvider2) }, L"Text2");
+            VerifyRejectsForeignInterface(w.textRange.Get(), { __uuidof(::ITextRangeProvider), __uuidof(::ITextRangeProvider2) }, L"TextRange");
+            VerifyRejectsForeignInterface(w.textChild.Get(), { __uuidof(::ITextChildProvider) }, L"TextChild");
+            VerifyRejectsForeignInterface(w.annotation.Get(), { __uuidof(::IAnnotationProvider) }, L"Annotation");
+            VerifyRejectsForeignInterface(w.drag.Get(), { __uuidof(::IDragProvider) }, L"Drag");
+            VerifyRejectsForeignInterface(w.dropTarget.Get(), { __uuidof(::IDropTargetProvider) }, L"DropTarget");
+            VerifyRejectsForeignInterface(w.objectModel.Get(), { __uuidof(::IObjectModelProvider) }, L"ObjectModel");
+            VerifyRejectsForeignInterface(w.spreadsheet.Get(), { __uuidof(::ISpreadsheetProvider) }, L"Spreadsheet");
+            VerifyRejectsForeignInterface(w.spreadsheetItem.Get(), { __uuidof(::ISpreadsheetItemProvider) }, L"SpreadsheetItem");
+            VerifyRejectsForeignInterface(w.styles.Get(), { __uuidof(::IStylesProvider) }, L"Styles");
 
             // TextEdit also answers ITextProvider (same object). Only QueryInterface is used here: the TextEdit provider
             // object's ITextProvider members are not exercised by this test. Its QueryInterface does not reset the
-            // output pointer when it fails, so only the HRESULT is checked for the rejected interface.
+            // output pointer when it fails, so only the HRESULT is checked for the rejected interfaces.
             auto textEdit = GetRawPattern<::ITextEditProvider>(provider.Get(), UIA_TextEditPatternId);
             VERIFY_IS_NOT_NULL(textEdit.Get());
-            wrl::ComPtr<::ITextProvider> textEditAsText;
-            VERIFY_SUCCEEDED(textEdit.As(&textEditAsText));
-            VERIFY_IS_TRUE(Identity(textEditAsText.Get()) == Identity(textEdit.Get()));
-            VerifyRejectsForeignInterface(textEdit.Get(), __uuidof(::ITextEditProvider), L"TextEdit", false /* clearsOutputOnFailure */);
+            VerifyRejectsForeignInterface(textEdit.Get(), { __uuidof(::ITextProvider), __uuidof(::ITextEditProvider) }, L"TextEdit", false /* clearsOutputOnFailure */);
 
-            // The app provider implements only ITransformProvider: XAML's provider must refuse ITransformProvider2.
+            // The app provider implements only ITransformProvider: XAML's provider must refuse ITransformProvider2
+            // (checked with the other foreign interfaces) and still forward ITransformProvider.
             auto transformOnlyProvider = GetRawProvider(transformOnlyPeer);
             VERIFY_IS_NOT_NULL(transformOnlyProvider.Get());
             auto transformOnly = GetRawPattern<::ITransformProvider>(transformOnlyProvider.Get(), UIA_TransformPatternId);
-            VerifyRejectsForeignInterface(transformOnly.Get(), __uuidof(::ITransformProvider), L"Transform");
-            void* transform2 = SentinelPointer<void*>();
-            VERIFY_ARE_EQUAL(E_NOINTERFACE, transformOnly->QueryInterface(__uuidof(::ITransformProvider2), &transform2));
-            VERIFY_IS_NULL(transform2);
+            VerifyRejectsForeignInterface(transformOnly.Get(), { __uuidof(::ITransformProvider) }, L"Transform");
             BOOL canMove = FALSE;
             VERIFY_SUCCEEDED(transformOnly->get_CanMove(&canMove));
             VERIFY_IS_TRUE(!!canMove);
@@ -214,7 +247,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto navigationProvider = GetRawProvider(navigationPeer);
             VERIFY_IS_NOT_NULL(navigationProvider.Get());
             auto customNavigation = GetRawPattern<::ICustomNavigationProvider>(navigationProvider.Get(), UIA_CustomNavigationPatternId);
-            VerifyRejectsForeignInterface(customNavigation.Get(), __uuidof(::ICustomNavigationProvider), L"CustomNavigation");
+            VerifyRejectsForeignInterface(customNavigation.Get(), { __uuidof(::ICustomNavigationProvider) }, L"CustomNavigation");
         });
     }
 
@@ -289,8 +322,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NULL(childRange.Get());
             wrl::ComPtr<::ISpreadsheetProvider> spreadsheet;
             VERIFY_SUCCEEDED(seconds[3].As(&spreadsheet));
+            // XAML's GetItemByName reads the argument's BSTR length prefix (SysStringLen), so a real BSTR is passed: a
+            // string literal has no length prefix.
+            AutoBSTR itemName(L"A1");
+            VERIFY_IS_NOT_NULL(itemName.Get());
             wrl::ComPtr<::IRawElementProviderSimple> item;
-            VERIFY_SUCCEEDED(spreadsheet->GetItemByName(L"A1", &item));
+            VERIFY_SUCCEEDED(spreadsheet->GetItemByName(itemName, &item));
             VERIFY_IS_NULL(item.Get());
             wrl::ComPtr<::IObjectModelProvider> objectModel;
             VERIFY_SUCCEEDED(seconds[4].As(&objectModel));

@@ -172,7 +172,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             VERIFY_FAILS_WITH_VALUE(BOOL, w.value->get_IsReadOnly(&out));
             VERIFY_FAILS_WITH_POINTER(BSTR, w.value->get_Value(&out));
-            VERIFY_FAILS(w.value->SetValue(L"changed"));
+            // XAML's SetValue reads the argument's BSTR length prefix (SysStringLen) before it checks the pattern, so
+            // a real BSTR is passed: a string literal has no length prefix.
+            AutoBSTR newValue(L"changed");
+            VERIFY_IS_NOT_NULL(newValue.Get());
+            VERIFY_FAILS(w.value->SetValue(newValue));
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -377,8 +381,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(70010, styleId);
             wrl::ComPtr<IUnknown> model;
             VERIFY_SUCCEEDED(w.objectModel->GetUnderlyingObjectModel(&model));
+            // XAML's GetItemByName reads the argument's BSTR length prefix (SysStringLen), so a real BSTR is passed: a
+            // string literal has no length prefix.
+            AutoBSTR itemName(L"A1");
+            VERIFY_IS_NOT_NULL(itemName.Get());
             wrl::ComPtr<::IRawElementProviderSimple> item;
-            VERIFY_SUCCEEDED(w.spreadsheet->GetItemByName(L"A1", &item));
+            VERIFY_SUCCEEDED(w.spreadsheet->GetItemByName(itemName, &item));
             VERIFY_IS_NULL(item.Get());
 
             VERIFY_ARE_EQUAL(document + 5, mocks.document->m_calls);
@@ -397,7 +405,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             VERIFY_FAILS_WITH_POINTER(IUnknown*, w.objectModel->GetUnderlyingObjectModel(&out));
 
-            VERIFY_FAILS_WITH_POINTER(::IRawElementProviderSimple*, w.spreadsheet->GetItemByName(L"A1", &out));
+            // A real BSTR: XAML's GetItemByName reads the length prefix (SysStringLen) before it checks the pattern.
+            AutoBSTR itemName(L"A1");
+            VERIFY_IS_NOT_NULL(itemName.Get());
+            VERIFY_FAILS_WITH_POINTER(::IRawElementProviderSimple*, w.spreadsheet->GetItemByName(itemName, &out));
 
             VERIFY_FAILS_WITH_POINTER(BSTR, w.spreadsheetItem->get_Formula(&out));
             VERIFY_FAILS_WITH_POINTER(SAFEARRAY*, w.spreadsheetItem->GetAnnotationObjects(&out));
