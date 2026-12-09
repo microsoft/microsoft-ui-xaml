@@ -230,7 +230,7 @@ void PagerControl::OnPropertyChanged(const winrt::DependencyPropertyChangedEvent
         }
         else if (property == ButtonPanelAlwaysShowFirstLastPageIndexProperty())
         {
-            UpdateNumberPanel(NumberOfPages());
+            UpdateNumberPanelWithTracking(NumberOfPages());
         }
     }
 }
@@ -339,13 +339,24 @@ void PagerControl::OnSelectedPageIndexChange(const int oldValue)
     }
 
     UpdateOnEdgeButtonVisualStates();
+    const auto displayMode = DisplayMode();
+    const auto selectedPageIndex = SelectedPageIndex();
+    const auto numberOfPages = NumberOfPages();
+    const auto showFirstLastPageIndex = ButtonPanelAlwaysShowFirstLastPageIndex();
+    const auto updateCount = m_numberPanelUpdateCount;
+    const auto wasUpdatingNumberPanel = m_isUpdatingNumberPanel;
     UpdateTemplateSettingElementLists();
 
-    if (DisplayMode() == winrt::PagerControlDisplayMode::ButtonPanel)
+    // Keep nested notification sequences intact, including inputs changed away and back.
+    if (DisplayMode() == winrt::PagerControlDisplayMode::ButtonPanel &&
+        (wasUpdatingNumberPanel ||
+            m_numberPanelUpdateCount - updateCount > 1 ||
+            displayMode != winrt::PagerControlDisplayMode::ButtonPanel ||
+            SelectedPageIndex() != selectedPageIndex ||
+            NumberOfPages() != numberOfPages ||
+            ButtonPanelAlwaysShowFirstLastPageIndex() != showFirstLastPageIndex))
     {
-        // NumberPanel needs to update based on multiple parameters.
-        // SelectedPageIndex is one of them, so let's do that now!
-        UpdateNumberPanel(NumberOfPages());
+        UpdateNumberPanelWithTracking(NumberOfPages());
     }
 
     // Notify UIA that the selection has changed
@@ -412,7 +423,7 @@ void PagerControl::UpdateTemplateSettingElementLists()
     }
     else if (displayMode == winrt::PagerControlDisplayMode::ButtonPanel)
     {
-        UpdateNumberPanel(numberOfPages);
+        UpdateNumberPanelWithTracking(numberOfPages);
     }
 }
 
@@ -521,6 +532,17 @@ void PagerControl::UpdateOnEdgeButtonVisualStates()
 }
 
 /* NumberPanel logic */
+void PagerControl::UpdateNumberPanelWithTracking(const int numberOfPages)
+{
+    ++m_numberPanelUpdateCount;
+    const auto wasUpdatingNumberPanel = std::exchange(m_isUpdatingNumberPanel, true);
+    const auto restoreUpdatingNumberPanel = wil::scope_exit([this, wasUpdatingNumberPanel]()
+    {
+        m_isUpdatingNumberPanel = wasUpdatingNumberPanel;
+    });
+    UpdateNumberPanel(numberOfPages);
+}
+
 void PagerControl::UpdateNumberPanel(const int numberOfPages)
 {
     if (numberOfPages < 0)
