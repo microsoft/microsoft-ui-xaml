@@ -17,14 +17,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     }
 
     // Allowed deviation of a layout-derived value: none at scale 1; at a fractional rasterization scale layout rounding
-    // may move each of the roundedValues layout values that went into it by up to 1/scale.
+    // may move each of the roundedValues layout values that went into it by up to 1/scale, plus a small margin because
+    // the rounded DIP values are stored as floats (80.8f is 80.80000305...).
     inline double LayoutTolerance(double scale, int roundedValues = 1)
     {
-        return scale == 1.0 ? 0.0 : roundedValues / scale;
+        constexpr double c_floatMargin = 1e-3;
+        return scale == 1.0 ? 0.0 : roundedValues / scale + c_floatMargin;
     }
 
-    // Exact at scale 1; within LayoutTolerance otherwise. Keep roundedValues small so the tolerance stays far below the
-    // distances the callers discriminate between.
+    // Exact at scale 1; within LayoutTolerance otherwise. roundedValues counts every rounded layout value the expectation
+    // accumulates: a stacked item's offset includes the rounded size of each element before it. Keep it as small as that
+    // count allows so the tolerance stays far below the distances the callers discriminate between.
     inline void VerifyLayoutValue(double expected, double actual, double scale, int roundedValues = 1)
     {
         const double tolerance = LayoutTolerance(scale, roundedValues);

@@ -166,7 +166,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             if (starts.size() != itemCount) return;
             for (unsigned int i = 0; i < itemCount; ++i)
             {
-                VerifyLayoutValue(itemStarts[i], starts[i], scale);
+                // Item i's start accumulates the rounded widths of the i items before it.
+                VerifyLayoutValue(itemStarts[i], starts[i], scale, static_cast<int>(i) + 1);
                 VerifyLayoutValue(itemSizes[i], sizes[i], scale);
             }
 
@@ -184,12 +185,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             for (unsigned int i = 0; i < itemCount; ++i)
             {
-                LOG_OUTPUT(L"item %u: start %f size %f -> near %f center %f far %f", i, itemStarts[i], itemSizes[i], nearPoints->GetAt(i), centerPoints->GetAt(i), farPoints->GetAt(i));
-                // Points are in the scroll owner's space (item edge + leading margin). The first Near point stays
-                // at 0 so that the leading margin itself can be scrolled into view.
-                VerifyLayoutValue(i == 0 ? 0.0f : leadingMargin + itemStarts[i], nearPoints->GetAt(i), scale, 2);
-                VerifyLayoutValue(leadingMargin + itemStarts[i] + itemSizes[i] / 2, centerPoints->GetAt(i), scale, 2);
-                VerifyLayoutValue(leadingMargin + itemStarts[i] + itemSizes[i], farPoints->GetAt(i), scale, 2);
+                LOG_OUTPUT(L"item %u: start %f size %f -> near %f center %f far %f", i, starts[i], sizes[i], nearPoints->GetAt(i), centerPoints->GetAt(i), farPoints->GetAt(i));
+                // Points are in the scroll owner's space (item edge + leading margin), derived from the independently
+                // checked item geometry. The first Near point stays at 0 so that the leading margin itself can be
+                // scrolled into view.
+                VerifyLayoutValue(i == 0 ? 0.0f : leadingMargin + starts[i], nearPoints->GetAt(i), scale, 2);
+                VerifyLayoutValue(leadingMargin + starts[i] + sizes[i] / 2, centerPoints->GetAt(i), scale, 2);
+                VerifyLayoutValue(leadingMargin + starts[i] + sizes[i], farPoints->GetAt(i), scale, 2);
             }
 
             // No snap points in the non-stacking orientation.

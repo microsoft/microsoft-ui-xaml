@@ -185,13 +185,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto footer = safe_cast<xaml::FrameworkElement^>(presenter->Footer);
             const float headerStart = OffsetIn(header, presenter, false);
             const float footerStart = OffsetIn(footer, presenter, false);
+            const float headerSize = SizeOf(header, false);
+            const float footerSize = SizeOf(footer, false);
             const double scale = LayoutScaleOf(presenter);
             LOG_OUTPUT(L"header at %f, footer at %f", headerStart, footerStart);
-            // Layout: padding top 8, header 100, items 30/50/20/45 stacked, then the footer.
+            // Layout: padding top 8, header 100, items 30/50/20/45 stacked, then the footer. The footer offset
+            // accumulates the rounded padding, header and every item.
             VerifyLayoutValue(8.0, headerStart, scale);
-            VerifyLayoutValue(253.0, footerStart, scale);
-            VerifyLayoutValue(100.0, SizeOf(header, false), scale);
-            VerifyLayoutValue(60.0, SizeOf(footer, false), scale);
+            VerifyLayoutValue(253.0, footerStart, scale, 2 + static_cast<int>(itemCount));
+            VerifyLayoutValue(100.0, headerSize, scale);
+            VerifyLayoutValue(60.0, footerSize, scale);
             VERIFY_IS_FALSE(presenter->AreVerticalSnapPointsRegular);
 
             const float itemTops[] = { 108.0f, 138.0f, 188.0f, 208.0f };
@@ -210,16 +213,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(itemCount + 2, points->Size);
                 if (points->Size != itemCount + 2) return;
 
-                VerifyLayoutValue(headerStart + 100.0f * alignment.second, points->GetAt(0), scale, 2);
+                // Each point is derived from the independently checked geometry of its element.
+                VerifyLayoutValue(headerStart + headerSize * alignment.second, points->GetAt(0), scale, 2);
                 for (unsigned int i = 0; i < itemCount; ++i)
                 {
                     auto container = ContainerAt(itemsControl, i);
                     if (!container) return;
-                    VerifyLayoutValue(itemTops[i], OffsetIn(container, presenter, false), scale);
-                    VerifyLayoutValue(itemHeights[i], SizeOf(container, false), scale);
-                    VerifyLayoutValue(itemTops[i] + itemHeights[i] * alignment.second, points->GetAt(i + 1), scale, 2);
+                    const float top = OffsetIn(container, presenter, false);
+                    const float height = SizeOf(container, false);
+                    // Item i's top accumulates the rounded padding, header and the i items above it.
+                    VerifyLayoutValue(itemTops[i], top, scale, 2 + static_cast<int>(i));
+                    VerifyLayoutValue(itemHeights[i], height, scale);
+                    VerifyLayoutValue(top + height * alignment.second, points->GetAt(i + 1), scale, 2);
                 }
-                VerifyLayoutValue(footerStart + 60.0f * alignment.second, points->GetAt(itemCount + 1), scale, 2);
+                VerifyLayoutValue(footerStart + footerSize * alignment.second, points->GetAt(itemCount + 1), scale, 2);
             }
 
             auto horizontalPoints = presenter->GetIrregularSnapPoints(c_horizontal, xaml_primitives::SnapPointsAlignment::Center);
@@ -350,15 +357,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_GREATER_THAN_OR_EQUAL(farPoints->Size, 5u);
                 if (center->Size < 5u || farPoints->Size < 5u) return;
 
+                // The panel places row k at k * ItemHeight, so the row positions do not accumulate rounding; the measured
+                // interval above includes one rounding and is not extrapolated across the window.
+                const float rowHeight = 50.0f;
+
                 // Header point, then one point per row at the row center.
                 VerifyLayoutValue(headerStart + 35.0f, center->GetAt(0), scale, 2);
-                VerifyLayoutValue(panelStart + interval / 2, center->GetAt(1), scale, 4);
+                VerifyLayoutValue(panelStart + rowHeight / 2, center->GetAt(1), scale, 2);
                 for (unsigned int i = 2; i < center->Size; ++i)
                 {
-                    VerifyLayoutValue(interval, center->GetAt(i) - center->GetAt(i - 1), scale, 4);
+                    VerifyLayoutValue(rowHeight, center->GetAt(i) - center->GetAt(i - 1), scale, 2);
                 }
 
-                // Header far edge, then points every row interval aligned to the rows' far edges. The far edge of each of
+                // Header far edge, then points every row height aligned to the rows' far edges. The far edge of each of
                 // the 4 rows appears exactly once. The leading part of the window (points at or before the panel start)
                 // is not asserted: it currently contains a point inside the header and repeats the header's far edge,
                 // because ItemsPresenter::GetIrregularSnapPoints walks the Far window back from an end-of-panel position
@@ -371,12 +382,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     const float point = farPoints->GetAt(i);
                     if (i > 1)
                     {
-                        VerifyLayoutValue(interval, point - farPoints->GetAt(i - 1), scale, 4);
+                        VerifyLayoutValue(rowHeight, point - farPoints->GetAt(i - 1), scale, 2);
                     }
-                    VerifyLayoutValue(0.0, std::remainder(point - panelStart, interval), scale, 4);
+                    VerifyLayoutValue(0.0, std::remainder(point - panelStart, rowHeight), scale, 2);
                     for (int row = 0; row < 4; ++row)
                     {
-                        rowEndCounts[row] += std::abs(point - (panelStart + interval * (row + 1))) <= LayoutTolerance(scale, 4) ? 1 : 0;
+                        rowEndCounts[row] += std::abs(point - (panelStart + rowHeight * (row + 1))) <= LayoutTolerance(scale, 2) ? 1 : 0;
                     }
                 }
                 for (int row = 0; row < 4; ++row)
@@ -430,10 +441,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     auto container = ContainerAt(itemsControl, i);
                     if (!container) return;
                     const float start = OffsetIn(container, presenter, true);
-                    VerifyLayoutValue(105.0f + 40.0f * i, start, scale);
-                    VerifyLayoutValue(40.0, SizeOf(container, true), scale);
+                    const float size = SizeOf(container, true);
+                    // Item i's start accumulates the rounded padding, header and the i items before it.
+                    VerifyLayoutValue(105.0f + 40.0f * i, start, scale, 2 + i);
+                    VerifyLayoutValue(40.0, size, scale);
                     VerifyLayoutValue(start, nearPoints->GetAt(i + 1), scale, 2);
-                    VerifyLayoutValue(start + 40.0f, farPoints->GetAt(i + 1), scale, 2);
+                    VerifyLayoutValue(start + size, farPoints->GetAt(i + 1), scale, 2);
                 }
 
                 // Every further point continues at the panel's 40 px interval (no duplicated or skipped points).
@@ -521,7 +534,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VerifyLayoutValue(0.0, points->GetAt(0), scale);
                 for (unsigned int i = 0; i < itemCount; ++i)
                 {
-                    VerifyLayoutValue(SizeOf(header, horizontal) + itemSize * i, points->GetAt(i + 1), scale, 2);
+                    // Point i + 1 is item i's near edge (no padding); that edge is checked independently and
+                    // accumulates the rounded sizes of the header and the i items before it.
+                    auto container = ContainerAt(itemsControl, i);
+                    if (!container) return;
+                    const float start = OffsetIn(container, presenter, horizontal);
+                    VerifyLayoutValue(SizeOf(header, horizontal) + itemSize * i, start, scale, 1 + static_cast<int>(i));
+                    VerifyLayoutValue(itemSize, SizeOf(container, horizontal), scale);
+                    VerifyLayoutValue(start, points->GetAt(i + 1), scale, 2);
                 }
             });
             return interval;
