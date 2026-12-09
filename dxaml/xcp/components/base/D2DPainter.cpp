@@ -8,6 +8,7 @@
 #include <GpuTimestampProfiler.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <dxgi1_3.h>
 #include <d2d1_1.h>
 #include <d2d1_1helper.h>
 #include <d2d1_3.h>
@@ -402,6 +403,18 @@ namespace RenderingBackend
                 IFC_RETURN(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &factoryOptions,
                     reinterpret_cast<void**>(m_factory.ReleaseAndGetAddressOf())));
                 IFC_RETURN(m_factory->CreateDevice(dxgiDevice.Get(), &m_d2dDevice));
+                {
+                    // Opt-in cap on D2D's internal texture cache (gradients, glyph atlases, effect intermediates).
+                    wchar_t capMb[16]{};
+                    if (GetEnvironmentVariableW(L"WINUI_IMMEDIATE_D2D_TEXTURE_MB", capMb, ARRAYSIZE(capMb)) - 1u < ARRAYSIZE(capMb) - 1u)
+                    {
+                        const unsigned long mb = wcstoul(capMb, nullptr, 10);
+                        if (mb != 0)
+                        {
+                            m_d2dDevice->SetMaximumTextureMemory(static_cast<UINT64>(mb) * 1024 * 1024);
+                        }
+                    }
+                }
                 IFC_RETURN(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_context));
                 IFC_RETURN(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                     reinterpret_cast<IUnknown**>(m_dwriteFactory.ReleaseAndGetAddressOf())));
@@ -1652,6 +1665,8 @@ namespace RenderingBackend
                 UnwindStack();
                 PopDamageClip();
                 m_frameActive = false;
+                m_lastFrameMs = GetTickCount64();
+                m_trimmed = false;
                 const auto qpcUs = []() noexcept
                 {
                     LARGE_INTEGER now{};
@@ -1751,6 +1766,40 @@ namespace RenderingBackend
                 return S_OK;
             }
 
+            // Opt-in (WINUI_IMMEDIATE_TRIM_IDLE=ms): once the island has not painted for that long, drop the full-size
+            // scratch textures and D2D's internal caches, and let the driver release its pooled allocations.
+            uint32_t TrimTransientResources(uint64_t nowMs) noexcept override
+            {
+                static const uint32_t idleMs = []() noexcept
+                {
+                    wchar_t value[16]{};
+                    const DWORD length = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_TRIM_IDLE", value, ARRAYSIZE(value));
+                    return (length > 0 && length < ARRAYSIZE(value)) ? static_cast<uint32_t>(wcstoul(value, nullptr, 10)) : 0u;
+                }();
+                if (idleMs == 0 || m_trimmed || m_frameActive || m_lost || m_lastFrameMs == 0)
+                {
+                    return 0;
+                }
+                const uint64_t idle = nowMs - m_lastFrameMs;
+                if (idle < idleMs)
+                {
+                    return static_cast<uint32_t>(idleMs - idle);
+                }
+                m_churnDestroyed += (m_staging ? 1 : 0) + (m_scrollScratch ? 1 : 0);
+                m_staging.Reset();
+                m_scrollScratch.Reset();
+                m_d2dDevice->ClearResources(0);
+                m_d3dContext->ClearState();
+                m_d3dContext->Flush();
+                ComPtr<IDXGIDevice3> dxgiDevice;
+                if (SUCCEEDED(m_device.As(&dxgiDevice)))
+                {
+                    dxgiDevice->Trim();
+                }
+                m_trimmed = true;
+                return 0;
+            }
+
             ResourceInventory GetResourceInventory() const noexcept override
             {
                 ResourceInventory inventory;
@@ -1813,6 +1862,7 @@ namespace RenderingBackend
                 // Draw straight into the swap chain's back buffer: no painter-owned full-size target.
                 ReleaseTarget();
                 m_backBufferStale = false;
+                m_staleValid = 0;
                 m_swapChain = swapChain;
                 HRESULT hr = S_OK;
                 if (desc.Width != m_width || desc.Height != m_height)
@@ -2072,6 +2122,7 @@ namespace RenderingBackend
             HRESULT ResizeSwapChain() noexcept
             {
                 m_backBufferStale = false; // contents are discarded; the next frame is fully damaged
+                m_staleValid = 0;
                 m_d3dContext->Flush(); // drop deferred references to the old back buffers
                 DXGI_SWAP_CHAIN_DESC1 desc{};
                 IFC_RETURN(m_swapChain->GetDesc1(&desc));
@@ -2091,17 +2142,26 @@ namespace RenderingBackend
                 IFC_RETURN(m_swapChain->GetDesc1(&desc));
                 ComPtr<ID3D11Texture2D> front;
                 IFC_RETURN(m_swapChain->GetBuffer(desc.BufferCount - 1, IID_PPV_ARGS(&front)));
-                if (m_staleFull)
+                const uint32_t needed = (std::min)(desc.BufferCount > 1 ? desc.BufferCount - 1 : 1u, MaxStaleHistory);
+                bool full = m_staleValid < needed || desc.BufferCount - 1 > MaxStaleHistory;
+                for (uint32_t h = 0; !full && h < needed; ++h)
+                {
+                    full = m_stale[h].full;
+                }
+                if (full)
                 {
                     m_d3dContext->CopyResource(m_targetTexture.Get(), front.Get());
                 }
                 else
                 {
-                    for (uint32_t i = 0; i < m_staleCount; ++i)
+                    for (uint32_t h = 0; h < needed; ++h)
                     {
-                        const PixelRect& rect = m_staleRects[i];
-                        const D3D11_BOX box{ rect.left, rect.top, 0, rect.right, rect.bottom, 1 };
-                        m_d3dContext->CopySubresourceRegion(m_targetTexture.Get(), 0, rect.left, rect.top, 0, front.Get(), 0, &box);
+                        for (uint32_t i = 0; i < m_stale[h].count; ++i)
+                        {
+                            const PixelRect& rect = m_stale[h].rects[i];
+                            const D3D11_BOX box{ rect.left, rect.top, 0, rect.right, rect.bottom, 1 };
+                            m_d3dContext->CopySubresourceRegion(m_targetTexture.Get(), 0, rect.left, rect.top, 0, front.Get(), 0, &box);
+                        }
                     }
                 }
                 m_backBufferStale = false;
@@ -2147,13 +2207,19 @@ namespace RenderingBackend
                 IFC_RETURN(m_swapChain->Present1(0, 0, &parameters));
 
                 // The new back buffer holds an older frame until the next Present; remember what to bring forward.
-                m_staleFull = m_frameFullDamage;
-                m_staleCount = 0;
-                for (uint32_t i = 0; !m_staleFull && i < dirtyCount; ++i)
+                for (uint32_t h = MaxStaleHistory - 1; h > 0; --h)
                 {
-                    m_staleRects[m_staleCount++] = PixelRect{ static_cast<uint32_t>(dirty[i].left), static_cast<uint32_t>(dirty[i].top),
+                    m_stale[h] = m_stale[h - 1];
+                }
+                StaleSet& newest = m_stale[0];
+                newest.full = m_frameFullDamage;
+                newest.count = 0;
+                for (uint32_t i = 0; !newest.full && i < dirtyCount; ++i)
+                {
+                    newest.rects[newest.count++] = PixelRect{ static_cast<uint32_t>(dirty[i].left), static_cast<uint32_t>(dirty[i].top),
                         static_cast<uint32_t>(dirty[i].right), static_cast<uint32_t>(dirty[i].bottom) };
                 }
+                m_staleValid = (std::min)(m_staleValid + 1, MaxStaleHistory);
                 m_backBufferStale = true;
 
                 m_presentCopyBytes = copyBytes;
@@ -3638,9 +3704,17 @@ namespace RenderingBackend
             ComPtr<ID3D11Texture2D> m_scrollScratch;
             ComPtr<IDXGISwapChain1> m_swapChain;
             bool m_backBufferStale = false;
-            bool m_staleFull = false;
-            uint32_t m_staleCount = 0;
-            PixelRect m_staleRects[MaxDamageRects + MaxScrollRects]{};
+            // Dirty rects of the most recent presents (newest first). With N flip buffers the back buffer is N-1 presents
+            // old, so bringing it forward needs the union of the last N-1 presents' dirty rects.
+            struct StaleSet
+            {
+                bool full = false;
+                uint32_t count = 0;
+                PixelRect rects[MaxDamageRects + MaxScrollRects]{};
+            };
+            static constexpr uint32_t MaxStaleHistory = 3; // up to 4 swap chain buffers
+            StaleSet m_stale[MaxStaleHistory]{};
+            uint32_t m_staleValid = 0; // presents recorded since the buffers were (re)created
 
             DeviceIdentity m_identity;
             uint32_t m_width = 0;
@@ -3654,6 +3728,8 @@ namespace RenderingBackend
             HRESULT m_lostHr = S_OK;
 
             bool m_frameActive = false;
+            uint64_t m_lastFrameMs = 0;
+            bool m_trimmed = false;
             bool m_forceFullDamage = true; // after creation, attach, and Resize
             bool m_frameFullDamage = false;
             uint32_t m_frameNumber = 0;

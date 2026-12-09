@@ -154,6 +154,43 @@ namespace
         return s_hwnd;
     }
 
+    uint32_t ReadEnvUInt(_In_z_ const wchar_t* name, uint32_t fallback)
+    {
+        wchar_t value[16]{};
+        const DWORD length = GetEnvironmentVariableW(name, value, ARRAYSIZE(value));
+        return (length > 0 && length < ARRAYSIZE(value)) ? static_cast<uint32_t>(wcstoul(value, nullptr, 10)) : fallback;
+    }
+
+    // WINUI_IMMEDIATE_SWAPCHAIN_BUFFERS=2..4: flip buffers per island swapchain. With 2, the next back buffer is the one
+    // DWM is still showing, so a frame that misses a vblank waits a whole extra one; 3 lets the app run a frame ahead.
+    uint32_t GetSwapChainBufferCount()
+    {
+        static const uint32_t s_count = (std::min)((std::max)(ReadEnvUInt(L"WINUI_IMMEDIATE_SWAPCHAIN_BUFFERS", 2), 2u), 4u);
+        return s_count;
+    }
+
+    // WINUI_IMMEDIATE_WAITABLE=1: frame-latency waitable swapchain (max latency 1). Each painted frame first waits until
+    // DXGI can accept a new frame, so work starts right after a vblank instead of blocking inside Present.
+    bool IsWaitableSwapChainEnabled()
+    {
+        static const bool s_waitable = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_WAITABLE", nullptr, 0) != 0;
+        return s_waitable;
+    }
+
+    // WINUI_IMMEDIATE_LAYER_BUDGET_MB=n: least-recently-used retained layers are released while their bitmaps exceed n MB.
+    uint64_t GetRetainedLayerBudgetBytes()
+    {
+        static const uint64_t s_bytes = static_cast<uint64_t>(ReadEnvUInt(L"WINUI_IMMEDIATE_LAYER_BUDGET_MB", 0)) * 1024 * 1024;
+        return s_bytes;
+    }
+
+    // WINUI_IMMEDIATE_LAYER_IDLE_FRAMES=n: frames a retained layer may go unused before it is released (default 240).
+    uint32_t GetRetainedLayerIdleFrames()
+    {
+        static const uint32_t s_frames = ReadEnvUInt(L"WINUI_IMMEDIATE_LAYER_IDLE_FRAMES", 240);
+        return s_frames;
+    }
+
     // Prototype diagnostics: WINUI_IMMEDIATE_STATS=<path.txt> appends one line per painted island frame.
     FILE* GetStatsFile()
     {
@@ -672,6 +709,33 @@ struct ImmediateRenderer::IslandState
 {
     std::unique_ptr<IImmediatePainter> painter;
     ComPtr<IDXGISwapChain1> swapChain;
+    // WINUI_IMMEDIATE_WAITABLE: signaled when the swapchain can accept another frame (closed with the island).
+    struct WaitableHandle
+    {
+        HANDLE handle = nullptr;
+        WaitableHandle() = default;
+        WaitableHandle(const WaitableHandle&) = delete;
+        WaitableHandle& operator=(const WaitableHandle&) = delete;
+        WaitableHandle(WaitableHandle&& other) noexcept : handle(other.handle) { other.handle = nullptr; }
+        WaitableHandle& operator=(WaitableHandle&& other) noexcept
+        {
+            if (this != &other)
+            {
+                reset(other.handle);
+                other.handle = nullptr;
+            }
+            return *this;
+        }
+        ~WaitableHandle() { reset(); }
+        void reset(HANDLE value = nullptr) noexcept
+        {
+            if (handle)
+            {
+                CloseHandle(handle);
+            }
+            handle = value;
+        }
+    } frameLatencyWaitable;
     ComPtr<WUComp::ISpriteVisual> sprite;
     ComPtr<WUComp::ICompositionSurfaceBrush> surfaceBrush;
     uint32_t width = 0;
@@ -1123,10 +1187,11 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
         desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         desc.SampleDesc.Count = 1;
         desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        desc.BufferCount = 2;
+        desc.BufferCount = GetSwapChainBufferCount();
         desc.Scaling = DXGI_SCALING_STRETCH;
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+        desc.Flags = IsWaitableSwapChainEnabled() ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0;
         const HWND targetHwnd = (IsHwndSwapChainEnabled() && island) ? island->GetBridgeHostingHWND() : nullptr;
         if (targetHwnd)
         {
@@ -1141,6 +1206,15 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
         {
             IFC_RETURN(factory->CreateSwapChainForComposition(m_device.Get(), &desc, nullptr, state.swapChain.ReleaseAndGetAddressOf()));
             state.hwndPresent = false;
+        }
+        state.frameLatencyWaitable.reset();
+        if (desc.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)
+        {
+            ComPtr<IDXGISwapChain2> swapChain2;
+            if (SUCCEEDED(state.swapChain.As(&swapChain2)) && SUCCEEDED(swapChain2->SetMaximumFrameLatency(1)))
+            {
+                state.frameLatencyWaitable.reset(swapChain2->GetFrameLatencyWaitableObject());
+            }
         }
         // Reports the present path actually taken, for benchmark logs (RenderBench prints it).
         SetEnvironmentVariableW(L"WINUI_IMMEDIATE_PRESENT_PATH", state.hwndPresent ? L"hwnd" : L"composition");
@@ -5366,17 +5440,42 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     ++state.frames;
     if (useRetained)
     {
+        const uint32_t idleFrames = GetRetainedLayerIdleFrames();
+        uint64_t retainedBytes = 0;
         for (auto it = state.retained.entries.begin(); it != state.retained.entries.end();)
         {
-            if (state.retained.frame - it->second.lastUsed > 240)
+            if (state.retained.frame - it->second.lastUsed > idleFrames)
             {
                 state.painter->ReleaseCachedLayer(reinterpret_cast<uint64_t>(it->first));
                 it = state.retained.entries.erase(it);
             }
             else
             {
+                retainedBytes += static_cast<uint64_t>(it->second.pixelWidth) * it->second.pixelHeight * 4;
                 ++it;
             }
+        }
+        // Over budget: release least-recently-used layers. Layers drawn last frame are kept (likely drawn again now), so
+        // the budget can never force a release/rebuild cycle on layers that are actively animating.
+        const uint64_t budget = GetRetainedLayerBudgetBytes();
+        while (budget != 0 && retainedBytes > budget)
+        {
+            auto oldest = state.retained.entries.end();
+            for (auto it = state.retained.entries.begin(); it != state.retained.entries.end(); ++it)
+            {
+                if (it->second.lastUsed + 1 < state.retained.frame &&
+                    (oldest == state.retained.entries.end() || it->second.lastUsed < oldest->second.lastUsed))
+                {
+                    oldest = it;
+                }
+            }
+            if (oldest == state.retained.entries.end())
+            {
+                break;
+            }
+            retainedBytes -= static_cast<uint64_t>(oldest->second.pixelWidth) * oldest->second.pixelHeight * 4;
+            state.painter->ReleaseCachedLayer(reinterpret_cast<uint64_t>(oldest->first));
+            state.retained.entries.erase(oldest);
         }
     }
     for (const BitmapRef& decoded : list.bitmaps)
@@ -5432,6 +5531,11 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
         }
     }
 
+    if (state.frameLatencyWaitable.handle)
+    {
+        // Paired with this frame's Present (the handle is a semaphore); the timeout keeps a lost device from hanging the UI thread.
+        WaitForSingleObjectEx(state.frameLatencyWaitable.handle, 100, TRUE);
+    }
     const int64_t paintStart = statsFile ? QpcMicroseconds() : 0;
     FrameStats paintStats{};
     hr = PaintTracedFrame(*state.painter, frameNumber, surfaceId,
