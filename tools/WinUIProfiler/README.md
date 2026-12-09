@@ -584,6 +584,22 @@ finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
 
+### Understand missing capture data
+
+Missing data is not a measured zero. Check which feature supplied the data:
+
+| Observation | What remains usable and what to do |
+| --- | --- |
+| Resource capture returns `E_NOINTERFACE` (`0x80004002`) | The target lacks the matching private resource-snapshot contract. Public tree capture is independent. Check the target runtime's diagnostics support; elevation and provider enablement cannot add an interface. The error alone does not identify a required runtime version. |
+| Resource capture returns another failure | Keep the HRESULT. The cause is not established by that code alone; retry and inspect the target runtime's diagnostics. Successfully captured trees remain usable, but resource counters are unknown. |
+| No XAML-Profiler events observed | This does not prove no rendering occurred. Check provider enablement and the target build's instrumentation support, then reproduce activity. The recording alone may not distinguish unsupported instrumentation from no matching activity. |
+| Recording starts on attach | Earlier events were not recorded. Launch through the profiler to capture startup when supported, or record an ETL before starting the app. A later tree snapshot can still contain objects whose earlier history is absent. |
+| A snapshot node has no object history | Creation may predate recording, history may have been trimmed, or the necessary identity events were not observed. Inspect coverage and capture limitations; do not infer that the node did not exist. |
+
+The live process graphs and XAML resource counters are separate measurements.
+The graphs describe the whole target process. Neither a successful tree capture
+nor zero ETW loss proves that every optional measurement was recorded.
+
 The TAP captures exactly two
 trees: the realized XAML visual tree and its publicly exposed Composition visual
 tree, with object-to-visual correlations and a bounded set of SDK properties.
@@ -1419,6 +1435,60 @@ Limits:
 - There is no CPU time per row: that needs the kernel's context switch events.
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
+
+### Investigate one slow update
+
+Start with a saved session from a repeatable action in your app, such as opening
+a page. Keep the original ETL too if you want CPU (Precise) analysis.
+
+1. Choose **Open session file...**, then **Frames** and **Slow ticks (over
+   16.7 ms)**. Select a tick. Check its thread, start and duration, and the
+   recording's coverage and lost/dropped-event notes before comparing it with
+   another run. A long tick is elapsed time, not necessarily CPU work.
+2. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
+   operation and follow an event's object link to **Objects**. Template calls
+   do not each mean a control was rebuilt. Look for supporting creation and
+   tree-change events; absent events leave the answer unknown.
+3. Compare event timestamps with the tick's start. The tick's associated counts
+   also include work between the previous tick and this one, such as a click
+   handler. Its duration measures only the tick itself. Neither measure alone
+   is the entire user interaction. A recorded region of interest includes its
+   trigger-to-tick span, but not every app action has a recognized trigger.
+4. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
+   functions and callers as recording-wide context. This view and `cpu --thread`
+   aggregate all retained samples for that thread, not just the selected tick;
+   they cannot establish which functions ran during that tick. These are samples,
+   not exact executing durations or proof of why the thread waited.
+   For scheduling, open **CPU (Precise)** and
+   select the recorded frame or scenario. It requires the original ETL with
+   context-switch, ready-thread and identity events; a live-only SQLite
+   recording cannot supply them. Keep Running, Ready, Waiting and Unknown
+   separate. See [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+   for capture prerequisites.
+5. If objects appear to grow, distinguish observations from retained memory.
+   Object history spans recorded mentions, not GC reachability. Cumulative
+   creations, outstanding allocations, realized tree nodes and process memory
+   answer different questions. Missing release events do not prove survival
+   or a memory leak. Repeated snapshots can also perturb the target; compare
+   equivalent capture setups and consult each snapshot's limitations.
+
+The same first steps are available read-only from the CLI. Use IDs and thread
+numbers returned by your own recording, not the placeholders below:
+
+```powershell
+& $cli info session.sqlite --json
+& $cli frames session.sqlite --list --show slow --json
+& $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
+& $cli timeline session.sqlite --object <object-id>
+& $cli cpu session.sqlite --thread <ui-thread-id> --json
+& $cli latency imported.sqlite --interval frame:<tick-id> --json
+```
+
+Finish with what the evidence establishes, rather than a guessed fix: "This
+tick was slow and had template calls associated with it. Some calls preceded
+the tick. The recording does not establish how many rebuilt controls or why
+the remaining time was spent." Add measured values and source evidence only
+when your recording supplies them.
 
 ### Objects tab
 
