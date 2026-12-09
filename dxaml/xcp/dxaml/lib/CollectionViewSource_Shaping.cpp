@@ -1770,24 +1770,34 @@ _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
 }
 
 // Deferrals taken here and on View share one level: the first one also defers View. A factory's view runs app code in
-// DeferRefresh: its deferral is kept only while this still shapes that view and holds none, else it is closed.
+// DeferRefresh: its deferral is kept only while this still shapes that view and holds none, else it is closed, and a
+// view that replaced it meanwhile is deferred instead (a bounded number of times).
 _Check_return_ HRESULT CollectionViewSource::DeferRefreshImpl(_Outptr_ wf::IClosable** ppReturnValue)
 {
+    constexpr UINT c_maxViewDeferrals = 8;
     Microsoft::WRL::ComPtr<CollectionViewRefreshDeferral<CollectionViewSource>> spDeferral;
     IFC_RETURN(wrl::MakeAndInitialize<CollectionViewRefreshDeferral<CollectionViewSource>>(&spDeferral, this));
 
-    if (m_deferRefreshLevel == 0 && m_tpShapingView)
+    for (UINT pass = 0; pass < c_maxViewDeferrals && m_deferRefreshLevel == 0 && m_tpShapingView && !m_spViewDeferral; ++pass)
     {
         ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get();
         ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
         Microsoft::WRL::ComPtr<wf::IClosable> spViewDeferral;
         IFC_RETURN(ctl::do_query_interface(spShaping, spView.Get()));
         IFC_RETURN(spShaping->DeferRefresh(spViewDeferral.ReleaseAndGetAddressOf()));
-        if (m_tpShapingView.Get() == spView.Get() && m_deferRefreshLevel == 0 && !m_spViewDeferral)
+        if (m_tpShapingView.Get() == spView.Get())
         {
-            m_spViewDeferral = std::move(spViewDeferral);
+            if (m_deferRefreshLevel == 0 && !m_spViewDeferral)
+            {
+                m_spViewDeferral = std::move(spViewDeferral);
+            }
+            else if (spViewDeferral)
+            {
+                IFC_RETURN(spViewDeferral->Close());
+            }
+            break;
         }
-        else if (spViewDeferral)
+        if (spViewDeferral)
         {
             IFC_RETURN(spViewDeferral->Close());
         }

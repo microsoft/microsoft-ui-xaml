@@ -449,39 +449,44 @@ _Check_return_ HRESULT VectorCollectionView::StartShaping(bool isGrouping)
     RaiseFailureScope raiseFailure;
     CurrencyScope currency;
     IFC_RETURN(BeginRefreshCurrency(&currency, true /* isChangingRaisedFirst */));
-    BusyScope busy(m_shapeBusyDepth);
-    hr = RefreshOverride();
-    if (FAILED(hr))
     {
-        m_isGrouping = wasGrouping;
-        SetPtrValue(m_tpInternalList, spPreviousOutput.Get());
-        m_areSourceIndicesValid = false;
+        BusyScope busy(m_shapeBusyDepth);
+        hr = RefreshOverride();
+        if (FAILED(hr))
+        {
+            m_isGrouping = wasGrouping;
+            SetPtrValue(m_tpInternalList, spPreviousOutput.Get());
+            m_areSourceIndicesValid = false;
+            IFC_RETURN(hr);
+        }
+
+        // The output is read-only, so index-based writes through the view fail instead of reordering the source.
+        hr = [&]() -> HRESULT
+        {
+            if (isGrouping)
+            {
+                ctl::ComPtr<wfc::IVector<IInspectable*>> spGroupedItems;
+                IFC_RETURN(m_tpGroupedPresentation.As(&spGroupedItems));
+                IFC_RETURN(RetargetSource(spGroupedItems.Get(), !wasGrouping));
+            }
+            else
+            {
+                IFC_RETURN(RetargetSource(m_tpFlatList.Get(), wasGrouping));
+            }
+
+            // The previous output lets go of its items.
+            if (spPreviousOutput && spPreviousOutput.Get() != m_tpInternalList.Get())
+            {
+                IFC_RETURN(static_cast<InternalList*>(spPreviousOutput.Get())->ReplaceAll({}));
+            }
+            return S_OK;
+        }();
         IFC_RETURN(hr);
+        IFC_RETURN(EndRefreshCurrency(&currency));
     }
 
-    // The output is read-only, so index-based writes through the view fail instead of reordering the source.
-    hr = [&]() -> HRESULT
-    {
-        if (isGrouping)
-        {
-            ctl::ComPtr<wfc::IVector<IInspectable*>> spGroupedItems;
-            IFC_RETURN(m_tpGroupedPresentation.As(&spGroupedItems));
-            IFC_RETURN(RetargetSource(spGroupedItems.Get(), !wasGrouping));
-        }
-        else
-        {
-            IFC_RETURN(RetargetSource(m_tpFlatList.Get(), wasGrouping));
-        }
-
-        // The previous output lets go of its items.
-        if (spPreviousOutput && spPreviousOutput.Get() != m_tpInternalList.Get())
-        {
-            IFC_RETURN(static_cast<InternalList*>(spPreviousOutput.Get())->ReplaceAll({}));
-        }
-        return S_OK;
-    }();
-    IFC_RETURN(hr);
-    IFC_RETURN(EndRefreshCurrency(&currency));
+    // A recompute a handler asked for runs before a contained failure is returned, as in RefreshOrDefer.
+    IFC_RETURN(RunPendingRecompute());
     IFC_RETURN(raiseFailure.Result());
     return S_OK;
 }

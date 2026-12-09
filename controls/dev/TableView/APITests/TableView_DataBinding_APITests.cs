@@ -2978,6 +2978,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Thrown by DeferRefresh while set (an app view that rejects a change).
         public Exception DeferRefreshException { get; set; }
 
+        // Run once, by the next DeferRefresh, before it defers.
+        public Action DeferringRefresh { get; set; }
+
+        public bool IsDeferred => m_deferLevel > 0;
+
         public event EventHandler<object> CurrentChanged { add { } remove { } }
         public event CurrentChangingEventHandler CurrentChanging { add { } remove { } }
         public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged;
@@ -3024,6 +3029,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         public IDisposable DeferRefresh()
         {
+            var deferringRefresh = DeferringRefresh;
+            DeferringRefresh = null;
+            deferringRefresh?.Invoke();
             if (DeferRefreshException != null)
             {
                 throw DeferRefreshException;

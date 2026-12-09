@@ -2238,6 +2238,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies the view deferral a CollectionViewSource takes for a factory's view follows the view that is View when the deferral is taken: a view whose DeferRefresh sets Source leaves the new view deferred instead, and a view whose DeferRefresh closes the CollectionViewSource's last deferral while it is created is not left deferred.")]
+        public void VerifyFactoryViewDeferralFollowsTheCurrentView()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new object[] { "bb", "a", "ccc" };
+                var first = new AppShapingViewFactory(items);
+                var second = new AppShapingViewFactory(items);
+                var cvs = new CollectionViewSource { Source = first };
+                Verify.AreSame(first.View, cvs.View, "Precondition: the first factory's view is View.");
+                first.ShapingView.DeferringRefresh = () => cvs.Source = second;
+                var deferral = cvs.DeferRefresh();
+                Verify.AreSame(second.View, cvs.View, "Precondition: the first view's DeferRefresh set Source.");
+                Verify.IsTrue(second.ShapingView.IsDeferred, "The view that replaced it is deferred with the CollectionViewSource.");
+                Verify.IsFalse(first.ShapingView.IsDeferred, "The replaced view's deferral was closed.");
+                deferral.Dispose();
+                Verify.IsFalse(second.ShapingView.IsDeferred, "Closing the CollectionViewSource's deferral closes the view's.");
+
+                var factory = new AppShapingViewFactory(items);
+                var creating = new CollectionViewSource();
+                IDisposable opened = null;
+                factory.CreatingView = () => opened = creating.DeferRefresh();
+                factory.ShapingView.DeferringRefresh = () => opened.Dispose();
+                creating.Source = factory;
+                Verify.AreSame(factory.View, creating.View, "The factory's view is published.");
+                Verify.IsFalse(factory.ShapingView.IsDeferred, "It is not left deferred once the CollectionViewSource's deferral closed.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Refresh a Reset handler asks for while grouping starts runs before the failure of another handler (PropertyChanged(CollectionGroups)) is returned.")]
+        public void VerifyRefreshRequestedWhileGroupingStartsRunsWhenHandlerThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                var view = cvs.View;
+                var thrower = new ThrowOnce();
+                var resets = 0;
+                var isRefreshArmed = false;
+                ((INotifyPropertyChanged)view).PropertyChanged += (sender, args) =>
+                {
+                    if (args.PropertyName == "CollectionGroups")
+                    {
+                        thrower.Check();
+                    }
+                };
+                view.VectorChanged += (sender, args) =>
+                {
+                    if (args.CollectionChange == CollectionChange.Reset)
+                    {
+                        resets++;
+                        if (isRefreshArmed)
+                        {
+                            isRefreshArmed = false;
+                            ((ICollectionViewShaping)view).Refresh();
+                        }
+                    }
+                };
+
+                thrower.IsArmed = true;
+                isRefreshArmed = true;
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.GroupDescriptions.Add(new PropertyGroupDescription("Team"))),
+                    "The handler's exception reaches the caller.");
+                Verify.AreEqual(1, thrower.Count, "Precondition: the handler threw.");
+                Verify.AreEqual(2, resets, "The Refresh the Reset handler asked for ran.");
+                Verify.AreEqual("Ada Eve Lin Kai Bo", EngineNames(view), "The view is grouped.");
+            });
+        }
+
         #endregion
 
         #region Live restore cost

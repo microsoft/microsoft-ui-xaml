@@ -431,7 +431,9 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
   `Refresh()` or source change made from there is not dropped: it is recorded and the view recomputes once that work
   unwinds, then raises its own `Reset` (WPF refreshes re-entrantly; neither throws). A handler that changes the view
   on every change of it would never finish; after 8 rounds the view stops with `E_ILLEGAL_METHOD_CALL` and a message
-  (WPF overflows the stack), and recomputes on the next change or `Refresh()`.
+  (WPF overflows the stack), and recomputes on the next change or `Refresh()`. While the view raises its changes it is
+  mid-change, so an index write through it (`RemoveAt`, `InsertAt`) fails from a `CurrentChanging` or `CurrentChanged`
+  handler as from a `VectorChanged` one, even once its rules were all removed (see "Reorder" under "Known risks").
   A descriptor collection (`SortDescriptions`, `GroupDescriptions`, `GroupNames`) tells its owner (the view, the CVS or
   the `GroupDescription`) of a change before the app's `VectorChanged` handlers, so a handler sees the view already
   reshaped by it, as in WPF, whose view and CVS subscribe first; a handler that throws does not stop the owner.
@@ -1215,7 +1217,9 @@ holds `CollectionViewPerfBenchmarks`
   (`VerifyFactoryCreateViewThatSetsSourceIsSuperseded`), live properties removed while copied
   (`VerifyLivePropertiesShrunkWhileCopiedAreCopied`), a `Filter` handler whose add throws
   (`VerifyFilterHandlerWhoseAddThrowsIsRemoved`), a `Culture` set while an invalid one is undone
-  (`VerifyCultureSetWhileInvalidCultureIsUndoneIsApplied`) and a key changed during a mass live restore
+  (`VerifyCultureSetWhileInvalidCultureIsUndoneIsApplied`), a factory's view whose `DeferRefresh` sets `Source` or closes the
+  CVS's deferral (`VerifyFactoryViewDeferralFollowsTheCurrentView`), a `Refresh()` asked for while grouping starts and
+  another handler throws (`VerifyRefreshRequestedWhileGroupingStartsRunsWhenHandlerThrows`) and a key changed during a mass live restore
   (`VerifyMassLiveRestoreKeepsChangesMadeWhileItRuns`).
 
 ## Remaining work before leaving experimental
