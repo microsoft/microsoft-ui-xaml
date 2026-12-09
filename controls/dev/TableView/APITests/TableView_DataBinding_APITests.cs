@@ -2983,6 +2983,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         public bool IsDeferred => m_deferLevel > 0;
 
+        // When set, Refresh orders the items by CustomSort.
+        public bool AppliesCustomSort { get; set; }
+
+        // Runs at the start of the CustomSort setter, before the value is stored; it can throw.
+        public Action<CollectionViewComparer> CustomSortSetting { get; set; }
+
         public event EventHandler<object> CurrentChanged { add { } remove { } }
         public event CurrentChangingEventHandler CurrentChanging { add { } remove { } }
         public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged;
@@ -2991,7 +2997,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public global::Windows.Foundation.Collections.IObservableVector<SortDescription> SortDescriptions { get; } = new AppObservableVector<SortDescription>();
         public global::Windows.Foundation.Collections.IObservableVector<GroupDescription> GroupDescriptions { get; } = new AppObservableVector<GroupDescription>();
         public CollectionViewFilter Filter { get => m_filter; set { m_filter = value; RefreshOrDefer(); } }
-        public CollectionViewComparer CustomSort { get => m_customSort; set { m_customSort = value; RefreshOrDefer(); } }
+        public CollectionViewComparer CustomSort { get => m_customSort; set { CustomSortSetting?.Invoke(value); m_customSort = value; RefreshOrDefer(); } }
         public object SourceCollection => m_source;
         public string Culture { get; set; } = string.Empty;
         public bool CanSortValue { get; set; } = true;
@@ -3020,6 +3026,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                     return m_source.IndexOf(x) - m_source.IndexOf(y);
                 });
+                items = ordered;
+            }
+            if (AppliesCustomSort && m_customSort != null)
+            {
+                var ordered = items.ToList();
+                ordered.Sort((x, y) => m_customSort(x, y));
                 items = ordered;
             }
 

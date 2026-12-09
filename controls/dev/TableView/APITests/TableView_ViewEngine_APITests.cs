@@ -2578,9 +2578,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies an app that focuses another row after a live move, while focus is still on its way to the moved item, keeps that focus.")]
+        [TestProperty("Description", "Verifies an app that focuses another row after a live move, while focus is still on its way to the moved item, keeps that focus, also when an element in the rows marks LosingFocus handled.")]
+        [TestProperty("data:LosingFocus", "{Unhandled, Handled}")]
         public void VerifyAppFocusDuringLiveMoveLandingIsKept()
         {
+            var markHandled = ((string)TestContext.DataRow["LosingFocus"]).Trim() == "Handled";
             var list = new ObservableCollection<LiveRow>(Enumerable.Range(1, 30).Select(i => new LiveRow { Id = i, Name = $"R{i:0000}", Score = i, Team = "X" }));
             var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out _);
             var movedItem = list[2];
@@ -2591,10 +2593,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
 
             var appFocused = false;
+            var handledLosingFocus = false;
             object focusedBeforeApp = null;
             RunOnUIThread.Execute(() =>
             {
                 var queued = false;
+                var appFocusing = false;
+                // Below the table: a handled LosingFocus does not reach the table's ordinary handlers.
+                GetRowsRepeater(tableView).LosingFocus += (sender, args) =>
+                {
+                    if (markHandled && appFocusing)
+                    {
+                        args.Handled = true;
+                        handledLosingFocus = true;
+                    }
+                };
                 GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) =>
                 {
                     if (!queued && args.Action.ToString() == "Add")
@@ -2604,7 +2617,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         tableView.DispatcherQueue.TryEnqueue(() =>
                         {
                             focusedBeforeApp = FocusedRowItem(tableView);
+                            appFocusing = true;
                             appFocused = GetRowForItem(tableView, appItem).Focus(FocusState.Programmatic);
+                            appFocusing = false;
                             tableView.UpdateLayout();
                         });
                     }
@@ -2617,7 +2632,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsTrue(appFocused, "Precondition: the app focused its row.");
                 Verify.AreNotSame(appItem, focusedBeforeApp, "Precondition: the app moved focus.");
+                Verify.AreEqual(markHandled, handledLosingFocus, "Precondition: LosingFocus was marked handled only when asked.");
                 Verify.AreSame(appItem, FocusedRowItem(tableView), "The app's focus stays.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies Deselect(SelectedIndex), called while live sorting moves the selected row (after its removal, before its insertion), clears the selection: the row is not selected again when it comes back.")]
+        public void VerifyDeselectDuringLiveMoveClearsTheSelection()
+        {
+            var list = new ObservableCollection<LiveRow>(Enumerable.Range(1, 30).Select(i => new LiveRow { Id = i, Name = $"R{i:0000}", Score = i, Team = "X" }));
+            var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out _);
+            var movedItem = list[2];
+            RunOnUIThread.Execute(() => tableView.Select(2));
+            SettleLayout(tableView);
+
+            var deselectedIndex = -2;
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(movedItem, tableView.SelectedItem, "Precondition: the row is selected.");
+                GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) =>
+                {
+                    if (deselectedIndex == -2 && args.Action.ToString() == "Remove")
+                    {
+                        deselectedIndex = tableView.SelectedIndex;
+                        tableView.Deselect(deselectedIndex);
+                    }
+                };
+                movedItem.Score = 25;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, deselectedIndex, "Precondition: SelectedIndex still named the moving row when it was deselected.");
+                Verify.AreEqual(-1, tableView.SelectedIndex, "The row is not selected again.");
+                Verify.IsNull(tableView.SelectedItem, "No item is selected.");
             });
         }
 

@@ -676,12 +676,12 @@ void TableView::RestoreContainerFocusIfPending(winrt::hstring const& identity)
     // header container during the next layout pass; focusing now would land on a container layout
     // is about to recycle, dropping focus a second time. A one-shot LayoutUpdated fires once the
     // tree has settled.
-    ArmContainerFocusRestore(identity, focusState, fromPointerGesture, s_containerFocusRestoreAttempts);
+    ArmContainerFocusRestore(identity, focusState, fromPointerGesture, s_containerFocusRestoreAttempts, m_itemsSourceAdoption);
 }
 
 // Re-armed while the header is still unarranged after the relayout; the last attempt focuses anyway.
 void TableView::ArmContainerFocusRestore(
-    winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft)
+    winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft, uint64_t adoption)
 {
     if (m_pendingGroupFocusLayoutToken.value)
     {
@@ -691,7 +691,7 @@ void TableView::ArmContainerFocusRestore(
 
     auto weakThis = get_weak();
     m_pendingGroupFocusLayoutToken = LayoutUpdated(
-        [weakThis, identity, focusState, fromPointerGesture, attemptsLeft](winrt::IInspectable const&, winrt::IInspectable const&)
+        [weakThis, identity, focusState, fromPointerGesture, attemptsLeft, adoption](winrt::IInspectable const&, winrt::IInspectable const&)
         {
             auto strongThis = weakThis.get();
             if (!strongThis)
@@ -711,7 +711,8 @@ void TableView::ArmContainerFocusRestore(
             // deferred restore.
             try
             {
-                if (!strongThis->CanRestoreContainerFocus())
+                // A same-key header of a source set since (by a GroupCollapsed handler) is not the one toggled.
+                if (adoption != strongThis->m_itemsSourceAdoption || !strongThis->CanRestoreContainerFocus())
                 {
                     return;
                 }
@@ -719,7 +720,7 @@ void TableView::ArmContainerFocusRestore(
                 const bool finalAttempt = attemptsLeft <= 1;
                 if (!strongThis->FocusContainerByIdentity(identity, focusState, fromPointerGesture, finalAttempt))
                 {
-                    strongThis->ArmContainerFocusRestore(identity, focusState, fromPointerGesture, attemptsLeft - 1);
+                    strongThis->ArmContainerFocusRestore(identity, focusState, fromPointerGesture, attemptsLeft - 1, adoption);
                 }
             }
             catch (...)
@@ -727,6 +728,18 @@ void TableView::ArmContainerFocusRestore(
                 // Best-effort focus restore: the header or row can be gone by the time layout settles.
             }
         });
+}
+
+void TableView::CancelContainerFocusRestore()
+{
+    if (m_pendingGroupFocusLayoutToken.value)
+    {
+        LayoutUpdated(m_pendingGroupFocusLayoutToken);
+        m_pendingGroupFocusLayoutToken = {};
+    }
+    m_pendingGroupFocusIdentity.clear();
+    m_pendingGroupFocusState = winrt::FocusState::Unfocused;
+    m_pendingGroupFocusFromPointerGesture = false;
 }
 
 // Returns false only when a non-final attempt found the group header not yet arranged.

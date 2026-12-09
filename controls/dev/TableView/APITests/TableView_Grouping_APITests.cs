@@ -1793,6 +1793,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a GroupCollapsed handler that swaps ItemsSource and focuses a column header keeps that focus: the collapsed header's focus restore, armed before the event, does not move focus to the same-key header of the new source.")]
+        public void VerifyGroupCollapsedHandlerSwappingItemsSourceKeepsItsFocus()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            var headerFocused = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupCollapsed += (s, e) =>
+                {
+                    if (swapped)
+                    {
+                        return;
+                    }
+                    swapped = true;
+                    tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    headerFocused = ((Control)GetHeaderCell(tableView, 0)).Focus(FocusState.Keyboard);
+                };
+                Verify.IsTrue(GetGroupHeader(tableView, 0).Focus(FocusState.Keyboard), "Precondition: the group header takes keyboard focus.");
+                GetExpandCollapseProvider(tableView, 0).Collapse();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(headerFocused, "Precondition: the handler focused a column header.");
+                var headerCell = GetHeaderCell(tableView, 0);
+                var node = FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                while (node != null && !(node is TableViewGroupHeader) && node != headerCell)
+                {
+                    node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+                }
+                Verify.AreSame(headerCell, node, $"Focus stays on the column header the handler focused (now in {node?.GetType().Name ?? "(none)"}).");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource and focuses a row of the new source keeps that focus: the superseded expansion's focus restore does not move it to the same-key header.")]
         public void VerifyGroupExpandingHandlerSwappingItemsSourceKeepsItsFocus()
         {

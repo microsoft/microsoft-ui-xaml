@@ -1013,8 +1013,11 @@ void TableView::Select(int32_t index)
 
 void TableView::Deselect(int32_t index)
 {
-    // Only clears when `index` IS the selection, so a stale call cannot clobber a newer one.
-    if (IsSelected(index))
+    // Only clears when `index` IS the selection, so a stale call cannot clobber a newer one. While a move or reset restore
+    // is pending the model has dropped the selection that SelectedIndex still names: that index is the selection too.
+    const bool isPublishedPendingSelection = (m_moveSelectionRestorePending || m_resetSelectionRestorePending) &&
+        index >= 0 && index == SelectedIndex();
+    if (isPublishedPendingSelection || IsSelected(index))
     {
         ApplyExplicitSelection(-1);
     }
@@ -1040,6 +1043,7 @@ void TableView::DeselectAll()
 
 void TableView::ApplyExplicitSelection(int32_t index)
 {
+    ++m_explicitSelectionRequest;
     // An accepted request outranks a held or pending restore: drop the stash, and end the restore's
     // suppression so it neither re-selects the old item nor clears this one when it completes.
     ClearPendingSelection();

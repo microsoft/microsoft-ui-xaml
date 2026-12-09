@@ -42,7 +42,7 @@ namespace
     }
 
     // The group's key value when its Group object exposes one as a "Key" property (the IGrouping<K,T>
-    // idiom, and CollectionViewSource's computed groups), else the Group object itself.
+    // idiom, and CollectionViewSource's computed groups), else the Group object itself (null when Group is null).
     winrt::IInspectable GroupKey(winrt::IInspectable const& groupObject)
     {
         auto const group = groupObject.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>();
@@ -53,7 +53,7 @@ namespace
         auto key = group.Group();
         if (!key)
         {
-            return group;
+            return nullptr;
         }
         if (auto const provider = key.try_as<winrt::Microsoft::UI::Xaml::Data::ICustomPropertyProvider>())
         {
@@ -312,6 +312,8 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
         if (groups)
         {
             m_viewGroups = groups;
+            // The rows of the replaced groups are rebuilt even when the new ones read as the same (or both are empty).
+            m_viewGroupsReplaced = true;
             // Subscribe first: the app getters the read calls can change the groups.
             m_viewGroupsChangedToken = groups.VectorChanged(
                 [weakThis](winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const&,
@@ -339,6 +341,7 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
         }
         m_viewGroups = nullptr;
         m_viewGroupsChangedToken = {};
+        m_viewGroupsReplaced = false;
         m_groups.clear();
         ++m_viewGroupsGeneration;
         m_readGroupsQueued = false;
@@ -375,6 +378,11 @@ void TableViewRowFlattener::Update()
     }
 
     RaiseRowsChanged();
+    // Once the flat rows are published, the grouped rows of the old groups are not shown: they no longer hold their items.
+    if (m_kind == Kind::Flat && !m_updating)
+    {
+        ReleaseGroupRows();
+    }
     RunPendingAttachViewGroups();
 }
 
@@ -675,11 +683,18 @@ void TableViewRowFlattener::ReadViewGroups()
             groups.push_back(std::move(group));
         }
 
-        // The same groups over the same item collections need no Reset.
-        bool same = groups.size() == m_groups.size();
+        // The same groups over the same item collections need no Reset. A group object replaced over them (an app
+        // view's group re-created with its key and items) is updated in place.
+        bool same = !std::exchange(m_viewGroupsReplaced, false) && groups.size() == m_groups.size();
+        std::vector<size_t> replacedObjects;
         for (size_t i = 0; same && i < groups.size(); ++i)
         {
-            same = groups[i].Identity == m_groups[i].Identity && groups[i].Items && groups[i].Items == m_groups[i].Items;
+            same = groups[i].Identity == m_groups[i].Identity && groups[i].Items && groups[i].Items == m_groups[i].Items &&
+                groups[i].Inner == m_groups[i].Inner;
+            if (same && groups[i].Object != m_groups[i].Object)
+            {
+                replacedObjects.push_back(i);
+            }
         }
 
         m_groups = std::move(groups);
@@ -691,6 +706,10 @@ void TableViewRowFlattener::ReadViewGroups()
             }
             changed = true;
         }
+        else if (!replacedObjects.empty() && m_groupRowsAttached)
+        {
+            RefreshGroupObjects(replacedObjects);
+        }
     } while (m_readGroupsPending);
 
     if (changed && m_kind == Kind::Grouped && !m_updating)
@@ -698,6 +717,73 @@ void TableViewRowFlattener::ReadViewGroups()
         RaiseRowsChanged();
     }
     RunPendingAttachViewGroups();
+}
+
+void TableViewRowFlattener::RefreshGroupObjects(std::vector<size_t> const& indexes)
+{
+    if (m_groupRowsInFlight)
+    {
+        m_groupRowsPending = true;
+        return;
+    }
+
+    // Read before any row changes: their handlers can replace m_groups.
+    struct Replaced
+    {
+        winrt::hstring Identity;
+        winrt::IInspectable Key{ nullptr };
+        winrt::IInspectable Object{ nullptr };
+    };
+    std::vector<Replaced> replaced;
+    for (auto const index : indexes)
+    {
+        replaced.push_back({ m_groups[index].Identity, m_groups[index].Key, m_groups[index].Object });
+    }
+
+    for (auto const& group : replaced)
+    {
+        for (auto& live : m_liveGroups)
+        {
+            if (live.Level == 0 && live.Identity == group.Identity)
+            {
+                live.Key = group.Key;
+                live.Group = group.Object;
+            }
+        }
+    }
+
+    bool runPending = false;
+    {
+        m_groupRowsInFlight = true;
+        m_groupRowsPending = false;
+        auto resetGuard = wil::scope_exit([this, &runPending]() noexcept
+        {
+            m_groupRowsInFlight = false;
+            runPending = m_groupRowsPending;
+            m_groupRowsPending = false;
+        });
+
+        // A header row is immutable: one Replace per header carries the new group object, without a Reset.
+        for (auto const& group : replaced)
+        {
+            const uint32_t count = m_groupRows.Size();
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                auto const entry = TryGetGroupedEntry(m_groupRows.GetAt(i));
+                if (entry && entry->Level() == 0 && entry->Identity() == group.Identity)
+                {
+                    m_groupRows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), group.Key, entry->GroupItemCount(),
+                        entry->IsExpanded(), entry->Level(), entry->HasSubgroups(), group.Object));
+                    break;
+                }
+            }
+        }
+    }
+
+    if (runPending)
+    {
+        RebuildGroupRows();
+    }
 }
 
 // --- Grouped rows ---------------------------------------------------------------------------------
@@ -723,7 +809,7 @@ void TableViewRowFlattener::DetachGroupRows()
     m_groupRowsAttached = false;
 }
 
-std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupSlices() const
+std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupSlices(ObserveGroupVector const& observe) const
 {
     std::vector<GroupSlice> slices;
     if (m_groupRowsAttached)
@@ -731,6 +817,9 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
         // A copy: the group enumerators and GroupItems/Group/Key getters below are app code, which can replace m_groups
         // (a re-read of the view's groups). That re-read schedules its own rebuild of the rows.
         auto const groups = m_groups;
+        // A shaping view raises every change below a top-level group on that group's items too, so only those are
+        // observed; any other view's subgroup and leaf vectors are observed as well.
+        const bool observeNested = !m_isShapingView;
         slices.reserve(groups.size());
         for (auto const& group : groups)
         {
@@ -739,8 +828,12 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
             slice.InnerGroup = group.Inner;
             if (group.Items)
             {
+                // Observed before it is read: a change made meanwhile rebuilds the rows again.
+                if (observe)
+                {
+                    observe(group.Items);
+                }
                 slice.Items = ShapingHelpers::EnumerateInspectableItems(group.Items);
-                slice.Observed = group.Items;
             }
             else
             {
@@ -748,7 +841,13 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
             }
             if (group.Inner)
             {
-                AppendSubgroupSlices(group.Inner, std::move(slice), slices);
+                AppendSubgroupSlices(group.Inner, std::move(slice), slices, false, observe, observeNested);
+            }
+            else if (auto const parent = AsParentGroup(group.Object, slice.Items))
+            {
+                // A group the app supplies itself, named by its Group, whose GroupItems are its subgroups.
+                slice.Items.clear();
+                AppendSubgroupSlices(parent, std::move(slice), slices, true, observe, observeNested);
             }
             else
             {
@@ -759,13 +858,37 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
     return slices;
 }
 
+// A group above the bottom level: an ICollectionViewGroup whose items are groups, unless ICollectionViewGroup2 reports it
+// at the bottom level.
+winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup TableViewRowFlattener::AsParentGroup(
+    winrt::IInspectable const& groupObject, std::vector<winrt::IInspectable> const& items)
+{
+    using winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup;
+    auto const group = groupObject ? groupObject.try_as<ICollectionViewGroup>() : nullptr;
+    if (!group || items.empty() || !items.front() || !items.front().try_as<ICollectionViewGroup>())
+    {
+        return nullptr;
+    }
+    if (auto const group2 = group.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup2>(); group2 && group2.IsBottomLevel())
+    {
+        return nullptr;
+    }
+    return group;
+}
+
 // A multi-level view (WPF: nested CollectionViewGroups): a group whose GroupItems are groups is followed by its
 // subgroups' slices, one level deeper, depth first. An explicit stack, not recursion: the groups are app objects, and
 // one that contains itself (or a cycle of them) is shown once, as is anything deeper than c_maxGroupDepth.
+// leavesFromGroupItems: the group's leaves were not read (its Group is not the vector of its leaves, as an app's group
+// can have), so a bottom-level group's GroupItems are its rows, and they are observed.
+// observeNested: the subgroup and leaf vectors are observed too.
 void TableViewRowFlattener::AppendSubgroupSlices(
     winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup const& group,
     GroupSlice&& slice,
-    std::vector<GroupSlice>& slices)
+    std::vector<GroupSlice>& slices,
+    bool leavesFromGroupItems,
+    ObserveGroupVector const& observe,
+    bool observeNested)
 {
     using winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup;
     static constexpr size_t c_maxGroupDepth{ 64 };
@@ -778,6 +901,8 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         winrt::hstring Identity;
         int32_t Level{ 0 };
         std::unordered_map<winrt::hstring, uint32_t> IdentityCounts;
+        // The index in slices of the group's own slice when its count is the sum of its bottom-level groups' items.
+        std::optional<size_t> CountedSlice;
     };
     std::vector<Frame> stack;
     // Holds each visited group for the walk, so an app vector that hands out a new group object per GetAt cannot free one
@@ -785,22 +910,24 @@ void TableViewRowFlattener::AppendSubgroupSlices(
     std::unordered_map<uintptr_t, ICollectionViewGroup> visited;
 
     // Appends the slice; a group whose items are groups also opens a frame for its subgroups.
-    // leavesFromGroupItems: the group's leaves were not read (its Group is not the vector of its leaves, as an app's group
-    // can have), so a bottom-level group's GroupItems are its rows, and they are observed.
-    auto const open = [&stack, &visited, &slices](ICollectionViewGroup const& current, GroupSlice&& currentSlice, bool leavesFromGroupItems)
+    auto const open = [&stack, &visited, &slices, &observe, observeNested](ICollectionViewGroup const& current, GroupSlice&& currentSlice, bool fromGroupItems)
     {
         visited.emplace(CanonicalAddress(current), current);
         auto const children = current.GroupItems();
+        // Observed before they are read: a change made meanwhile rebuilds the rows again.
+        if (children && observe && (observeNested || fromGroupItems))
+        {
+            observe(children);
+        }
         // A bottom-level group's items are rows even when they are groups themselves.
         auto const group2 = current.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup2>();
         auto const firstChild = (!group2 || !group2.IsBottomLevel()) && children && children.Size() > 0 ? children.GetAt(0) : nullptr;
         const bool isBottomLevel = !firstChild || !firstChild.try_as<ICollectionViewGroup>();
         if (isBottomLevel || stack.size() >= c_maxGroupDepth)
         {
-            if (isBottomLevel && leavesFromGroupItems && children)
+            if (isBottomLevel && fromGroupItems && children)
             {
                 currentSlice.Items = ShapingHelpers::EnumerateInspectableItems(children);
-                currentSlice.Observed = children;
             }
             slices.push_back(std::move(currentSlice));
             return;
@@ -812,16 +939,38 @@ void TableViewRowFlattener::AppendSubgroupSlices(
         frame.Identity = currentSlice.Identity;
         frame.Level = currentSlice.Level;
         currentSlice.IsBottomLevel = false;
+        if (fromGroupItems)
+        {
+            // Its leaves were not read: it counts the app's ItemCount, else the items of its bottom-level groups.
+            if (group2)
+            {
+                currentSlice.ItemCount = group2.ItemCount();
+            }
+            else
+            {
+                frame.CountedSlice = slices.size();
+            }
+        }
         slices.push_back(std::move(currentSlice));
         stack.push_back(std::move(frame));
     };
 
-    open(group, std::move(slice), false);
+    open(group, std::move(slice), leavesFromGroupItems);
     while (!stack.empty())
     {
         auto& frame = stack.back();
         if (frame.Next >= frame.Count)
         {
+            if (frame.CountedSlice)
+            {
+                // Every slice after the group's own is below it.
+                size_t leafCount = 0;
+                for (size_t i = *frame.CountedSlice + 1; i < slices.size(); ++i)
+                {
+                    leafCount += slices[i].IsBottomLevel ? slices[i].Items.size() : 0;
+                }
+                slices[*frame.CountedSlice].ItemCount = static_cast<int32_t>(leafCount);
+            }
             stack.pop_back();
             continue;
         }
@@ -843,10 +992,13 @@ void TableViewRowFlattener::AppendSubgroupSlices(
             child.Identity = childIdentity + L"#" + winrt::to_hstring(count);
         }
         child.Level = frame.Level + 1;
-        // Not observed: every change below a top-level group reaches its leaves last, and those are observed.
         auto const leaves = subgroup.Group().try_as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>();
         if (leaves)
         {
+            if (observe && observeNested)
+            {
+                observe(leaves);
+            }
             child.Items = ShapingHelpers::EnumerateInspectableItems(leaves);
         }
         // May grow the stack: frame is not used after this.
@@ -894,7 +1046,20 @@ void TableViewRowFlattener::RebuildGroupRows()
             m_groupRowsPending = false;
         });
 
-        UnsubscribeFromGroupItems();
+        // The previous subscriptions are kept until the rows are read, and each vector is observed before it is read: a
+        // change made meanwhile (by the app code the read runs) rebuilds the rows again.
+        auto previousSubscriptions = std::exchange(m_groupItemsSubscriptions, {});
+        auto revokePrevious = wil::scope_exit([&previousSubscriptions]() noexcept { RevokeGroupItemsSubscriptions(previousSubscriptions); });
+        std::unordered_set<uintptr_t> observed;
+        ObserveGroupVector const observe = [this, &observed](winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& items)
+        {
+            if (items && observed.insert(CanonicalAddress(items)).second)
+            {
+                SubscribeToGroupItems(items);
+            }
+        };
+        auto slices = ReadGroupSlices(observe);
+        revokePrevious.reset();
 
         // One Reset for the whole set: per-item Adds during a known full rebuild cost one layout pass each.
         std::vector<winrt::IInspectable> built;
@@ -904,7 +1069,7 @@ void TableViewRowFlattener::RebuildGroupRows()
         int32_t collapsedLevel = (std::numeric_limits<int32_t>::max)();
         bool hasSubgroupRows = false;
 
-        for (auto& slice : ReadGroupSlices())
+        for (auto& slice : slices)
         {
             auto const intentKey = GroupIntentKey(slice.Identity);
             liveKeys.insert(intentKey);
@@ -917,31 +1082,12 @@ void TableViewRowFlattener::RebuildGroupRows()
                 collapsedLevel = isExpanded ? (std::numeric_limits<int32_t>::max)() : slice.Level;
 
                 // An empty group keeps its header: it stays targetable.
-                const int32_t groupItemCount = static_cast<int32_t>(slice.Items.size());
+                const int32_t groupItemCount = slice.ItemCount.value_or(static_cast<int32_t>(slice.Items.size()));
                 built.push_back(winrt::make<GroupedEntry>(slice.Identity, slice.Key, groupItemCount, isExpanded, slice.Level, !slice.IsBottomLevel, slice.Group));
                 if (isExpanded && slice.IsBottomLevel)
                 {
                     built.insert(built.end(), slice.Items.begin(), slice.Items.end());
                 }
-            }
-
-            // Any change inside a view group rebuilds the rows.
-            if (slice.Observed)
-            {
-                GroupItemsSubscription subscription{ slice.Observed };
-                subscription.Token = slice.Observed.VectorChanged(
-                    [weakThis = weak_from_this()](auto&&, auto&&)
-                    {
-                        winrt::IInspectable owner{ nullptr };
-                        if (auto strongThis = weakThis.lock())
-                        {
-                            if ((owner = strongThis->m_pinOwner()))
-                            {
-                                strongThis->RebuildGroupRows();
-                            }
-                        }
-                    });
-                m_groupItemsSubscriptions.push_back(std::move(subscription));
             }
         }
 
@@ -956,16 +1102,52 @@ void TableViewRowFlattener::RebuildGroupRows()
     RunPendingAttachViewGroups();
 }
 
-void TableViewRowFlattener::UnsubscribeFromGroupItems()
+// Any change inside a view group rebuilds the rows.
+void TableViewRowFlattener::SubscribeToGroupItems(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& items)
 {
-    // Moved out first: a revoke runs app code (the vector's remove_VectorChanged), which can re-enter.
-    auto subscriptions = std::exchange(m_groupItemsSubscriptions, {});
+    GroupItemsSubscription subscription{ items };
+    subscription.Token = items.VectorChanged(
+        [weakThis = weak_from_this()](auto&&, auto&&)
+        {
+            winrt::IInspectable owner{ nullptr };
+            if (auto strongThis = weakThis.lock())
+            {
+                if ((owner = strongThis->m_pinOwner()))
+                {
+                    strongThis->RebuildGroupRows();
+                }
+            }
+        });
+    m_groupItemsSubscriptions.push_back(std::move(subscription));
+}
+
+void TableViewRowFlattener::RevokeGroupItemsSubscriptions(std::vector<GroupItemsSubscription>& subscriptions) noexcept
+{
     for (auto& subscription : subscriptions)
     {
         if (subscription.Items && subscription.Token.value)
         {
             ShapingHelpers::SafeRevokeWith([&] { subscription.Items.VectorChanged(subscription.Token); });
         }
+    }
+    subscriptions.clear();
+}
+
+void TableViewRowFlattener::UnsubscribeFromGroupItems()
+{
+    // Moved out first: a revoke runs app code (the vector's remove_VectorChanged), which can re-enter.
+    auto subscriptions = std::exchange(m_groupItemsSubscriptions, {});
+    RevokeGroupItemsSubscriptions(subscriptions);
+}
+
+void TableViewRowFlattener::ReleaseGroupRows()
+{
+    // Expansion intent is kept: the groups can come back.
+    m_liveGroups.clear();
+    m_hasSubgroupRows = false;
+    if (m_groupRows.Size() > 0)
+    {
+        m_groupRows.Clear();
     }
 }
 

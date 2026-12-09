@@ -2111,6 +2111,12 @@ void TableView::OnTableViewLosingFocusForBodyTracking(
     const winrt::IInspectable& /*sender*/,
     const winrt::Microsoft::UI::Xaml::Input::LosingFocusEventArgs& args)
 {
+    // A cancelled move leaves focus where it is.
+    if (args.Cancel())
+    {
+        return;
+    }
+
     if (m_reshapeFocusValid && m_reshapeFocusFollowsItem)
     {
         NoteFocusChangeWhileFollowingItem(args.OldFocusedElement(), args.NewFocusedElement());

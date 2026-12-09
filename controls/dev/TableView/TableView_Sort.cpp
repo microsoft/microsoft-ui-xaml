@@ -960,16 +960,19 @@ bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, wi
             static_cast<unsigned int>(faults->firstError));
 
         // A comparer that threw leaves the view's rows as they were; put its sort back too, so the
-        // previous sort and arrow stay, as on any other source.
+        // previous sort and arrow stay, as on any other source. The deferral is closed even when that fails, so the
+        // view is not left deferred.
         try
         {
             auto const deferral = shaping.DeferRefresh();
+            auto closeOnThrow = wil::scope_exit([&deferral]() noexcept { try { deferral.Close(); } catch (...) {} });
             sortDescriptions.Clear();
             for (auto const& previous : previousDescriptions)
             {
                 sortDescriptions.Append(previous);
             }
             shaping.CustomSort(previousCustomSort);
+            closeOnThrow.release();
             deferral.Close();
         }
         catch (...)
@@ -1309,6 +1312,7 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
         // afterwards so the selection follows the row rather than the slot.
         const auto preservedSelection = SelectedItemInternal();
         const auto adoption = m_itemsSourceAdoption;
+        const auto selectionRequest = m_explicitSelectionRequest;
         m_sortAbortedByComparerFault.reset();
         const bool reshaped = SyncCollectionViewSort(trigger, requestedDirection, explicitClear || static_cast<bool>(trigger));
         if (reshaped)
@@ -1339,6 +1343,12 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
         if (applyDirection && trigger)
         {
             ApplySingleColumnSortState(trigger, *applyDirection);
+            // SortDirection callbacks are app code, which can replace ItemsSource.
+            if (adoption != m_itemsSourceAdoption)
+            {
+                completed = true;
+                return false;
+            }
         }
         if (reshaped && invalidatedSort)
         {
@@ -1349,7 +1359,9 @@ bool TableView::RecomputeSortDPsAndRaiseInternal(
             TableViewTip::IgnoreOperation(m_tip, tipGeneration, TableViewTip::IgnoreReason::Stale);
         }
 
-        if (reshaped && preservedSelection)
+        // A selection the app requested during the sort (from a SortDirection callback, a Filter or a change handler) is
+        // the newer one.
+        if (reshaped && preservedSelection && selectionRequest == m_explicitSelectionRequest)
         {
             // A row that fell out of the projection surfaces as a real deselect, which is the honest
             // answer - the selected item is no longer displayed.

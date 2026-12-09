@@ -1173,8 +1173,9 @@ try
     // recycled the focused row, so the pre-reshape position is only observable here.
     m_bodyFocusTrackerGotFocusRevoker = GotFocus(
         winrt::auto_revoke, { this, &TableView::OnTableViewGotFocusForBodyTracking });
-    m_bodyFocusTrackerLosingFocusRevoker = LosingFocus(
-        winrt::auto_revoke, { this, &TableView::OnTableViewLosingFocusForBodyTracking });
+    // handledEventsToo: a child that marks LosingFocus handled does not cancel the move, which is still a newer focus.
+    m_bodyFocusTrackerLosingFocusRevoker = AddRoutedEventHandler<RoutedEventType::LosingFocus>(
+        *this, { this, &TableView::OnTableViewLosingFocusForBodyTracking }, true /* handledEventsToo */);
 
     // Body horizontal scrolling drives the header ScrollViewer; vertical stickiness is structural.
 
@@ -2196,6 +2197,7 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
     m_reshapeFocusValid = false;
     m_reshapeFocusRow = -1;
     CancelReshapeFocusRestore();
+    CancelContainerFocusRestore();
 
     if (!flattener)
     {

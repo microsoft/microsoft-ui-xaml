@@ -63,6 +63,7 @@ public:
     int32_t Level() const noexcept { return m_level; }
     // Subgroup headers count as content: a group can have them with no items (explicit GroupNames).
     bool IsExpandable() const noexcept { return m_groupItemCount > 0 || m_hasSubgroups; }
+    bool HasSubgroups() const noexcept { return m_hasSubgroups; }
     // The view's group object (TableViewGroupInfo.Group).
     winrt::IInspectable Group() const { return m_group.get(); }
 

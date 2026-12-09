@@ -836,6 +836,9 @@ private:
     // source (a live sort, filter or group move: ItemRemoved, then ItemInserted elsewhere). The row is
     // re-selected when it comes back, or the clear is published at the end of the turn.
     bool m_moveSelectionRestorePending{ false };
+    // Bumped by each selection request of the app or the user (ApplyExplicitSelection), so an operation that restores a
+    // selection it captured (a header sort) can tell a newer one was made meanwhile.
+    uint64_t m_explicitSelectionRequest{ 0 };
     bool IsItemInViewSource(winrt::IInspectable const& item) const;
     void FinishMoveSelectionRestore();
     // Publishes the outcome of a suppressed restore once: properties, chrome, UIA and SelectionChanged.
@@ -1187,8 +1190,11 @@ private:
         winrt::FocusState gestureState = winrt::FocusState::Unfocused);
     winrt::hstring CaptureFocusedContainerForRestore();
     void RestoreContainerFocusIfPending(winrt::hstring const& identity);
+    // adoption: the ItemsSource adoption the restore was armed in; a restore armed for another source does nothing.
     void ArmContainerFocusRestore(
-        winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft);
+        winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft, uint64_t adoption);
+    // Drops a pending group header focus restore: the source it was armed for is replaced.
+    void CancelContainerFocusRestore();
     bool FocusContainerByIdentity(
         winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, bool finalAttempt);
     static constexpr int32_t s_containerFocusRestoreAttempts{ 4 };
@@ -1450,7 +1456,7 @@ private:
     tracker_ref<winrt::IInspectable> m_lastBodyFocusItem{ this };
     bool m_suppressBodyFocusTracking{ false };
     winrt::UIElement::GotFocus_revoker m_bodyFocusTrackerGotFocusRevoker{};
-    winrt::UIElement::LosingFocus_revoker m_bodyFocusTrackerLosingFocusRevoker{};
+    RoutedEventHandler_revoker m_bodyFocusTrackerLosingFocusRevoker{};
     void ArmReshapeFocusAttempt();
     void OnReshapeFocusAttempt();
     void CancelReshapeFocusRestore();

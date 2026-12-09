@@ -2520,6 +2520,103 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a SortDirection callback that replaces ItemsSource during SortByColumn ends the sort for the replaced source (no Sorted), and one that selects a row keeps that selection rather than the one the sort captured.")]
+        [TestProperty("data:Callback", "{ReplaceItemsSource, Select}")]
+        public void VerifySortDirectionCallbackSupersedesTheSort()
+        {
+            var callback = ((string)TestContext.DataRow["Callback"]).Trim();
+            TableView tableView = null;
+            var called = false;
+            var sorted = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateSortTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(4);
+                Verify.AreEqual("Ines", ((ShapedPerson)tableView.SelectedItem).Name, "Precondition: Ines is selected.");
+                tableView.Columns[0].RegisterPropertyChangedCallback(TableViewColumn.SortDirectionProperty, (s, dp) =>
+                {
+                    if (called || tableView.Columns[0].SortDirection != SortDirection.Ascending)
+                    {
+                        return;
+                    }
+                    called = true;
+                    if (callback == "ReplaceItemsSource")
+                    {
+                        tableView.ItemsSource = MakeShapedPeople();
+                    }
+                    else
+                    {
+                        tableView.Select(0);
+                    }
+                });
+                tableView.Sorted += (s, e) => sorted++;
+                tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(called, "Precondition: the SortDirection callback ran.");
+                if (callback == "ReplaceItemsSource")
+                {
+                    Verify.AreEqual(0, sorted, "No Sorted is raised for a replaced source.");
+                }
+                else
+                {
+                    Verify.AreEqual(1, sorted, "The sort completes.");
+                    Verify.AreEqual("Asha", ((ShapedPerson)tableView.SelectedItem)?.Name, "The selection made by the callback stays.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that when restoring an app view's previous sort fails after a column's comparer failed, the view is not left deferred: the rollback's DeferRefresh is closed.")]
+        public void VerifyFailedSortRollbackDoesNotLeaveTheViewDeferred()
+        {
+            TableView tableView = null;
+            AppShapingView view = null;
+            var comparer = new OnceThrowingComparer();
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = new AppShapingView(MakeShapedPeople()) { AppliesCustomSort = true };
+                tableView = CreateSortTable(view);
+                tableView.Columns[0].CustomSortComparer = comparer;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Restoring the CustomSort the view had fails once the comparer has failed.
+                view.CustomSortSetting = value =>
+                {
+                    if (comparer.Threw)
+                    {
+                        view.CustomSortSetting = null;
+                        throw new InvalidOperationException("The view rejects the restore.");
+                    }
+                };
+                var returned = true;
+                Verify.AreEqual("no exception", ThrownTypeName(() => returned = tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending)),
+                    "A comparer fault must not escape SortByColumn.");
+                Verify.IsFalse(returned, "Precondition: the sort failed.");
+                Verify.IsTrue(comparer.Threw, "Precondition: the comparer failed.");
+                Verify.IsFalse(view.IsDeferred, "The view is not left deferred.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a SortDescription the app appends to the view after a header sort sorts below it, so the header sort stays primary and lit.")]
         public void VerifyThenSortAfterHeaderSortKeepsHeaderPrimary()
         {
@@ -3585,6 +3682,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     internal sealed partial class ThrowingSortComparer : ITableViewSortComparer
     {
         public int Compare(object left, object right) => throw new InvalidOperationException("Comparer fault");
+    }
+
+    // Throws on its first comparison only.
+    internal sealed partial class OnceThrowingComparer : ITableViewSortComparer
+    {
+        public bool Threw { get; private set; }
+
+        public int Compare(object left, object right)
+        {
+            if (!Threw)
+            {
+                Threw = true;
+                throw new InvalidOperationException("Comparer fault");
+            }
+            return string.CompareOrdinal((left as ShapedPerson)?.Name, (right as ShapedPerson)?.Name);
+        }
     }
 
     // Never returns 0: two equal roles compare as "before" both ways, which apps commonly write.

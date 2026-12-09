@@ -354,6 +354,13 @@ filters or groups; the view never flattens, because expansion state is per contr
   finished. When the view starts or stops grouping (`PropertyChanged("CollectionGroups")`), the same flattener
   switches between flat and grouped rows; `ItemsSource` is not reassigned. Expansion is keyed by the group's key
   value, so a collapsed group stays collapsed across a regroup and across grouping off and on.
+- **App groups:** a top-level group named by its `Group` whose `GroupItems` are subgroups (not
+  `ICollectionViewGroup2.IsBottomLevel`) shows its subgroups' headers and leaves, as a multi-level view's group does;
+  its count is its `ICollectionViewGroup2.ItemCount`, else the items of its bottom-level groups. For a view without
+  `ICollectionViewShaping`, the subgroup and leaf vectors are observed as well as the top-level groups' items (a shaping
+  view raises every change on those); each is observed before it is read. A group object replaced over the same key
+  and items vector is updated in place, without a `Reset`; a replaced `CollectionGroups` vector, even an empty one,
+  rebuilds the rows. Once the view is flat, the grouped rows are released.
 
 Row identity is the item's COM identity. A header sort keeps the selection on its item (the selected item is found
 again after the view reorders) and restores body focus; `Sorting` / `Sorted`, the arrow reconcile and

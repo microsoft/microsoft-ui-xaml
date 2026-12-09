@@ -463,6 +463,327 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(3, rows, "Each item is a data row.");
             });
         }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app view that replaces its grouped CollectionGroups with an empty vector shows no rows: the replaced groups' headers and rows are not kept.")]
+        public void VerifyEmptyReplacementGroupsClearTheRows()
+        {
+            TableView tableView = null;
+            AppCollectionView view = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                var groups = new AppObservableVector<object>();
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    groups.Add(AppViewGroup.WithItems(role.Key, role));
+                }
+                view = new AppCollectionView(people, groups);
+                tableView = CreateBindingTable(view);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3 + 6, GetProjectedItems(tableView).Count, "Precondition: three groups and their rows are shown.");
+                view.ReplaceGroups(new AppObservableVector<object>());
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, GetProjectedItems(tableView).Count, "An empty set of groups shows no rows."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app's group whose Group is null has a null Key, as a computed group of null values has, and CollapseGroup(null) collapses it.")]
+        public void VerifyAppGroupWithNullGroupHasANullKey()
+        {
+            TableView tableView = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                var groups = new AppObservableVector<object>();
+                groups.Add(AppViewGroup.WithItems(null, people.Take(2)));
+                groups.Add(AppViewGroup.WithItems("Others", people.Skip(2)));
+                tableView = CreateBindingTable(new AppCollectionView(people, groups));
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetGroupInfo(tableView, 0).Key, "The group's Key is its null Group.");
+                tableView.CollapseGroup(null);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, collapsed.Count, "CollapseGroup(null) collapsed one group.");
+                Verify.IsNull(collapsed.FirstOrDefault(), "GroupCollapsed reports the null key.");
+                Verify.IsFalse(GetGroupInfo(tableView, 0).IsExpanded, "The group with the null Group collapsed.");
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, "The other group stays expanded.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app view's group replaced by a new group object with the same key over the same items vector is the group its header shows and the group verbs find, and the rows are not reset.")]
+        public void VerifyReplacedGroupObjectOverTheSameItemsIsCurrent()
+        {
+            TableView tableView = null;
+            AppObservableVector<object> groups = null;
+            SharedItemsAppViewGroup replacement = null;
+            var resets = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                groups = new AppObservableVector<object>();
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    var items = new AppObservableVector<object>();
+                    foreach (var person in role)
+                    {
+                        items.Add(person);
+                    }
+                    groups.Add(new SharedItemsAppViewGroup(role.Key, items));
+                }
+                tableView = CreateBindingTable(new AppCollectionView(people, groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) =>
+                {
+                    if (args.Action.ToString() == "Reset")
+                    {
+                        resets++;
+                    }
+                };
+                var designers = (SharedItemsAppViewGroup)groups[0];
+                Verify.AreEqual("Designer", designers.Group, "Precondition: the first group is Designer.");
+                replacement = new SharedItemsAppViewGroup(designers.Group, designers.GroupItems);
+                groups[0] = replacement;
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, resets, "The rows are not reset.");
+                Verify.AreSame(replacement, GetGroupInfo(tableView, 0).Group, "The header shows the replacement group object.");
+                tableView.CollapseGroup(replacement);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.IsFalse(GetGroupInfo(tableView, 0).IsExpanded, "The replacement group object names its group."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app's top-level group named by its Group whose GroupItems are subgroups shows its subgroups' headers and leaves at every level, counts its leaves, and shows subgroups added later.")]
+        public void VerifyAppParentGroupsShowTheirSubgroups()
+        {
+            TableView tableView = null;
+            AppViewGroup studio = null;
+            AppViewGroup engineers = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                studio = new AppViewGroup { Group = "Studio" };
+                studio.GroupItems.Add(AppViewGroup.WithItems("Designer", new object[] { people[0], people[4] }));
+                engineers = new AppViewGroup { Group = "Engineer" };
+                engineers.GroupItems.Add(AppViewGroup.WithItems("Senior", new object[] { people[1], people[3] }));
+                var platform = new AppViewGroup { Group = "Platform" };
+                platform.GroupItems.Add(engineers);
+                var groups = new AppObservableVector<object>();
+                groups.Add(studio);
+                groups.Add(platform);
+                tableView = CreateBindingTable(new AppCollectionView(people.Cast<object>(), groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyProjection(tableView,
+                    new List<string> { "#Studio(2)", "#Designer(2)", "Asha", "Ines", "#Platform(2)", "#Engineer(2)", "#Senior(2)", "Diego", "Rafa" },
+                    "each group shows its subgroups and their leaves");
+                Verify.AreEqual(2, GetGroupInfo(tableView, 4).Level, "Senior is two levels down.");
+                studio.GroupItems.Add(AppViewGroup.WithItems("Writer", new object[] { new ShapedPerson("Lin", "Writer", "Studio") }));
+                engineers.GroupItems.Add(AppViewGroup.WithItems("Junior", new object[] { new ShapedPerson("Kai", "Engineer", "Platform") }));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                VerifyProjection(tableView,
+                    new List<string> { "#Studio(3)", "#Designer(2)", "Asha", "Ines", "#Writer(1)", "Lin", "#Platform(3)", "#Engineer(3)", "#Senior(2)", "Diego", "Rafa", "#Junior(1)", "Kai" },
+                    "the added subgroups are shown"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a change to an app view's subgroup vector or to a subgroup's leaves (a Group that is the vector of its items) is shown, though the top-level group's items do not change.")]
+        public void VerifyAppSubgroupAndLeafChangesAreShown()
+        {
+            TableView tableView = null;
+            AppViewGroup all = null;
+            AppViewGroup designers = null;
+            List<ShapedPerson> people = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                designers = LeafGroup(people[0], people[4]);
+                all = new AppViewGroup { Group = "All" };
+                all.GroupItems.Add(designers);
+                var groups = new AppObservableVector<object>();
+                groups.Add(AppViewGroup.WithItems(all, new object[] { people[0], people[4] }));
+                tableView = CreateBindingTable(new AppCollectionView(people.Cast<object>(), groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "Asha", "Ines" }, RowNames(tableView), "precondition: the subgroup's leaves are shown");
+                designers.GroupItems.Add(new ShapedPerson("Zoe", "Designer", "Studio"));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "Asha", "Ines", "Zoe" }, RowNames(tableView), "a leaf added to the subgroup is shown");
+                all.GroupItems.Add(LeafGroup(people[1]));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                VerifySequence(new[] { "Asha", "Ines", "Zoe", "Diego" }, RowNames(tableView), "an added subgroup is shown"));
+        }
+
+        // A leaf as a platform group is: its Group is its items.
+        private static AppViewGroup LeafGroup(params object[] items)
+        {
+            var group = AppViewGroup.WithItems(null, items);
+            group.Group = group.GroupItems;
+            return group;
+        }
+
+        private static List<string> RowNames(TableView tableView)
+            => GetProjectedItems(tableView).OfType<ShapedPerson>().Select(person => person.Name).ToList();
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a TableView whose app view stops grouping releases the rows of the old groups: an item only those groups held is collected while the table stays loaded.")]
+        public void VerifyFlatViewReleasesTheGroupedRows()
+        {
+            TableView tableView = null;
+            AppCollectionView view = null;
+            WeakReference groupedOnly = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeViewWithGroupedOnlyItem(out groupedOnly);
+                tableView = CreateBindingTable(view);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => view.ReplaceGroups(null));
+
+            SettleLayout(tableView);
+            TableViewLifetimeTestHelpers.CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3, GetProjectedItems(tableView).Count, "Precondition: the view's flat items are shown.");
+                Verify.IsFalse(groupedOnly.IsAlive, "The item only the old groups held is released.");
+            });
+            GC.KeepAlive(view);
+        }
+
+        // The view's items are three people; its one group holds many more, the last of them (tracked) never realized.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AppCollectionView MakeViewWithGroupedOnlyItem(out WeakReference groupedOnly)
+        {
+            var people = MakeShapedPeople().Take(3).Cast<object>().ToList();
+            var groupItems = MakeManyShapedPeople(200).Cast<object>().ToList();
+            var last = new ShapedPerson("Last", "Designer", "Studio");
+            groupItems.Add(last);
+            groupedOnly = new WeakReference(last);
+            var groups = new AppObservableVector<object>();
+            groups.Add(AppViewGroup.WithItems("All", groupItems));
+            return new AppCollectionView(people, groups);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an owner (a page) holding a TableView over an app's grouped view whose group key is the owner is collected after the table is unloaded: the table's references to the groups, their keys and the rows are visible to the GC.")]
+        public void VerifyGroupKeyReferringToItsOwnerDoesNotKeepItAlive()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() => CreateAndLoadGroupedOwner(tracked));
+
+            TableViewLifetimeTestHelpers.SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadGroupedOwner(Dictionary<string, WeakReference> tracked)
+        {
+            var owner = new GroupingOwner();
+            var people = MakeShapedPeople().Cast<object>().ToList();
+            var groups = new AppObservableVector<object>();
+            groups.Add(AppViewGroup.WithItems(owner, people));
+            owner.Table = CreateBindingTable(new AppCollectionView(people, groups));
+            LoadContent(owner.Table);
+            owner.Table.UpdateLayout();
+            Verify.AreEqual(1 + people.Count, GetProjectedItems(owner.Table).Count, "Precondition: the owner's group and its rows are shown.");
+            Verify.AreSame(owner, GetGroupInfo(owner.Table, 0).Key, "Precondition: the group's key is the owner.");
+
+            tracked["Owner"] = new WeakReference(owner);
+            tracked["TableView"] = new WeakReference(owner.Table);
+        }
+    }
+
+    // A page-like owner of a grouped table, which is also its group's key.
+    internal sealed class GroupingOwner
+    {
+        public TableView Table { get; set; }
+        public override string ToString() => "Owner";
+    }
+
+    // An app's group over an items vector it is given, so two group objects can share one.
+    internal sealed partial class SharedItemsAppViewGroup : ICollectionViewGroup
+    {
+        public SharedItemsAppViewGroup(object group, global::Windows.Foundation.Collections.IObservableVector<object> items)
+        {
+            Group = group;
+            GroupItems = items;
+        }
+
+        public object Group { get; }
+        public global::Windows.Foundation.Collections.IObservableVector<object> GroupItems { get; }
     }
 
     // A data item that is also an ICollectionViewGroup.

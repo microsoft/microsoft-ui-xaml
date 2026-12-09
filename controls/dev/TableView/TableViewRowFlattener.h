@@ -139,6 +139,9 @@ private:
     void OnViewGroupsChanged(winrt::Windows::Foundation::Collections::CollectionChange change);
     void ReadViewGroupsNow() noexcept;
     void ReadViewGroups();
+    // Updates the live groups and header rows of the top-level groups at these indexes of m_groups, whose group objects
+    // were replaced over the same identity and items.
+    void RefreshGroupObjects(std::vector<size_t> const& indexes);
     static winrt::hstring IdentityForKey(winrt::IInspectable const& key);
 
     // --- Grouped rows ---
@@ -149,20 +152,30 @@ private:
         winrt::IInspectable Key{ nullptr };
         winrt::hstring KeyIdentity;
         std::vector<winrt::IInspectable> Items;
-        winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Observed{ nullptr };
+        // The header's count when it is not Items' size: a group above the bottom level whose leaves were not read.
+        std::optional<int32_t> ItemCount;
         // Depth in a multi-level view; a group above the bottom level shows its subgroups, not its items.
         int32_t Level{ 0 };
         bool IsBottomLevel{ true };
         winrt::IInspectable Group{ nullptr };
         winrt::IInspectable InnerGroup{ nullptr };
     };
+    // Called with each vector of the rows before it is read.
+    using ObserveGroupVector = std::function<void(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const&)>;
     static void AppendSubgroupSlices(
         winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup const& group,
         GroupSlice&& slice,
-        std::vector<GroupSlice>& slices);
+        std::vector<GroupSlice>& slices,
+        bool leavesFromGroupItems,
+        ObserveGroupVector const& observe,
+        bool observeNested);
+    static winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup AsParentGroup(
+        winrt::IInspectable const& groupObject, std::vector<winrt::IInspectable> const& items);
     void AttachGroupRows();
     void DetachGroupRows();
-    std::vector<GroupSlice> ReadGroupSlices() const;
+    // Drops the grouped rows and the live groups once flat rows are shown.
+    void ReleaseGroupRows();
+    std::vector<GroupSlice> ReadGroupSlices(ObserveGroupVector const& observe = {}) const;
     std::vector<winrt::IInspectable> ReadGroupItems(winrt::hstring const& groupIdentity) const;
     void RebuildGroupRows();
     void OnGroupExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
@@ -205,6 +218,8 @@ private:
     bool m_readGroupsQueued{ false };
     // Bumped whenever m_viewGroups is replaced or cleared, so a queued read of the old groups is dropped.
     uint32_t m_viewGroupsGeneration{ 0 };
+    // m_viewGroups was replaced: the next read rebuilds the rows.
+    bool m_viewGroupsReplaced{ false };
 
     bool m_groupRowsAttached{ false };
     winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> m_groupRows{
@@ -221,6 +236,8 @@ private:
         winrt::event_token Token{};
     };
     std::vector<GroupItemsSubscription> m_groupItemsSubscriptions;
+    void SubscribeToGroupItems(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& items);
+    static void RevokeGroupItemsSubscriptions(std::vector<GroupItemsSubscription>& subscriptions) noexcept;
     // A change raised synchronously inside ReplaceAll is remembered and run once after unwind.
     bool m_groupRowsInFlight{ false };
     bool m_groupRowsPending{ false };
