@@ -1525,20 +1525,26 @@ Run the same plan against each build, using a fresh result path per invocation.
 Keep the before results in one folder and after results in another:
 
 ```powershell
+# Build the cooperative navigation sample and native payloads using its README.
+$plan = (Resolve-Path .\Samples\CooperativeNavigation\plan.json).Path
+$markers = (Resolve-Path .\Samples\CooperativeNavigation\markers.json).Path
+$profiler = (Get-Content .\WinUIProfiler.App\obj\ProfilerAppOutput.x64.Release.txt -Raw).Trim()
+$payloads = Join-Path $profiler 'ConnectionPayloads'
 # Repeat each build at least twice, preferably alternating before and after.
-& $cli scenario run --exe C:\Before\CooperativeApp.exe --plan navigation.json `
-    --out C:\Captures\Before\run1.ndjson --baseline
-& $cli scenario run --exe C:\After\CooperativeApp.exe --plan navigation.json `
-    --out C:\Captures\After\run1.ndjson --baseline
+& $cli scenario run --exe C:\Before\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
+    --out C:\Captures\Before\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
+& $cli scenario run --exe C:\After\CooperativeNavigation.exe --arguments '--items 100' --plan $plan `
+    --out C:\Captures\After\run1.ndjson --profiled --trust-local-binaries --payload-directory $payloads --markers $markers
 # Repeat with run2.ndjson, run3.ndjson, ... using the same machine and plan.
-& $cli compare-runs C:\Captures\Before C:\Captures\After --action navigate --json
+& $cli compare-runs C:\Captures\Before C:\Captures\After --action out --json
 ```
 
 `--action` is the exact step name in the recorded plan. A folder reads its
 top-level `.ndjson` results; a single result path is also accepted, but one
-invocation cannot establish between-run variation. For profiled comparisons,
-produce both sides with `--profiled --trust-local-binaries` and matching
-payload/marker settings, rather than mixing profiled and baseline results.
+invocation cannot establish between-run variation. Use matching payload/marker
+settings rather than mixing profiled and baseline results. Baseline results can
+also be inspected, but a target-runtime identity not observed without TAP stays
+unknown and prevents a verified comparison delta.
 
 The output links every summary back to the original result path and run ID.
 It preserves plans, captured provenance, successful/excluded action counts,
