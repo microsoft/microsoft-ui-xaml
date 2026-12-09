@@ -101,8 +101,10 @@ For Visual Studio generators, also pass `-T ClangCL`.
   generators are unchanged.
 * The VS ClangCL task drops numeric warning controls, so the existing `/wd4100`
   exception is also passed explicitly as Clang `-Wno-unused-parameter`.
-* ARM64 `fre` with Clang omits `-mspeculative-load-hardening` (it breaks SEH unwind
-  sizing at link time). MSVC keeps `/Qspectre`.
+* Clang `fre` omits `-mspeculative-load-hardening`: x64 startup hang,
+  ARM64 SEH link failures.  MSVC keeps `/Qspectre`.
+* `lld-link` supports CFG, but not CFG export suppression or delay-IAT protection.
+* Sign bit of quiet NaNs in seven XBF payloads differ
 
 # Interesting Targets
 
@@ -133,14 +135,10 @@ For Visual Studio generators, also pass `-T ClangCL`.
   logs and `/WX` on product code.
 * `init` selects VS instance (and its tools), independently of CMake
   - Use a separate build tree when changing the toolchain.
-* MSBuild and the GenXbf DLL it loads use the build host's architecture
-  - Cross-builds build GenXbf separately for the host
-  - Build layouts (`GenXBF/<arch>`) and NuGet packages (`tools/<arch>`) retain both variants
-  - `Product/GenericXaml/GenXbf.dll` is the target DLL, matching `Symbols/Product/GenXbf.pdb`
-* Cross-builds host GenXbf is a separate CMake `ExternalProject`
-  - Need host GenXbf for `.xaml` -> `.xbf`
-  - Uses host compiler/library paths and parent's restored package metadata
-  - Avoids `init` rerun
+* MSBuild loads a host-architecture `GenXbf.dll` to compile `.xaml` to `.xbf`
+  - In cross-builds, a CMake `ExternalProject` builds that DLL using host tools
+  - Avoids `init` re-run
+  - Build layouts and NuGet packages retain both host and target variants.
 
 # Known Issues
 
