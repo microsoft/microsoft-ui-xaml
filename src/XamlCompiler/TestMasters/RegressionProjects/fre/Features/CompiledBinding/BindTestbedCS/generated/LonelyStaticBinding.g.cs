@@ -42,6 +42,9 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::Microsoft.UI.Xaml.Controls.CheckBox obj2;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj2_IsChecked = false;
+
             private LonelyStaticBinding_obj1_BindingsTracking bindingsTracking;
 
             public LonelyStaticBinding_obj1_Bindings()
@@ -144,11 +147,19 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_2_IsChecked()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj2_IsChecked)
                 {
-                    if (global::BindTestbedModel.FakeSettings.Instance != null)
+                    this.isUpdating_obj2_IsChecked = true;
+                    try
                     {
-                        global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj2.IsChecked;
+                        if (global::BindTestbedModel.FakeSettings.Instance != null)
+                        {
+                            global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj2.IsChecked;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj2_IsChecked = false;
                     }
                 }
             }

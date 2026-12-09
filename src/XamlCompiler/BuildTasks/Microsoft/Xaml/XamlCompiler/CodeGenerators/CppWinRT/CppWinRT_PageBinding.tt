@@ -243,6 +243,23 @@
         // Fields for binding tracking.
 <#      Output_Listener_Tracking_Fields(bindUniverse);#>
 <#  }#>
+<#  var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
+<#  if (twoWayBindAssignments.Any()) { #>
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+<#      foreach (var ba in twoWayBindAssignments) { #>
+        bool <#=ba.UpdatingFlagName#> { false };
+<#      } #>
+<#  } #>
 <#  if (bindUniverse.DistinctConvertersUsed.Count() > 0) { #>
         <#=Projection(KnownNamespaces.Xaml)#>::ResourceDictionary localResources { nullptr };
 <#      if (!Model.CodeInfo.IsResourceDictionary) { #>
@@ -609,8 +626,9 @@
 <#+     } #>
                         if (auto strongThis{ weakThis.lock() })
                         {
-                            if (IsInitialized())
+                            if (IsInitialized() && !<#=ba.UpdatingFlagName#>)
                             {
+                                XamlBindingReentrancyGuard reentrancyGuard{ <#=ba.UpdatingFlagName#> };
                                 // Update Two Way binding
 <#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+     if (bindBackStep != null) { #>

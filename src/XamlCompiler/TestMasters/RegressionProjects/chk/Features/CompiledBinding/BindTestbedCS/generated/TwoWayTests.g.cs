@@ -98,6 +98,9 @@ namespace BindTestbed
             private static bool isobj4TextDisabled = false;
             private static bool isobj5TextDisabled = false;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj4_Text = false;
+
             private TwoWayTests_obj3_BindingsTracking bindingsTracking;
 
             public TwoWayTests_obj3_Bindings()
@@ -292,11 +295,19 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_4_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj4_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj4_Text = true;
+                    try
                     {
-                        this.dataRoot.FirstName = this.obj4.Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.FirstName = this.obj4.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj4_Text = false;
                     }
                 }
             }
@@ -463,6 +474,23 @@ namespace BindTestbed
             private static bool isobj25ItemsSourceDisabled = false;
             private static bool isobj26ItemsSourceDisabled = false;
             private static bool isobj27ColorDisabled = false;
+
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj6_Text = false;
+            private bool isUpdating_obj7_Text = false;
+            private bool isUpdating_obj8_Text = false;
+            private bool isUpdating_obj9_Text = false;
+            private bool isUpdating_obj11_Value = false;
+            private bool isUpdating_obj12_Value = false;
+            private bool isUpdating_obj13_Text = false;
+            private bool isUpdating_obj14_Text = false;
+            private bool isUpdating_obj15_Width = false;
+            private bool isUpdating_obj16_Text = false;
+            private bool isUpdating_obj17_Employee = false;
+            private bool isUpdating_obj19_Employee = false;
+            private bool isUpdating_obj21_Text = false;
+            private bool isUpdating_obj22_Text = false;
+            private bool isUpdating_obj27_Color = false;
 
             private TwoWayTests_obj1_BindingsTracking bindingsTracking;
 
@@ -1096,223 +1124,343 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_6_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj6_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj6_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.ManagerProp != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.ManagerProp.FirstName = this.obj6.Text;
+                                if (this.dataRoot.Model.ManagerProp != null)
+                                {
+                                    this.dataRoot.Model.ManagerProp.FirstName = this.obj6.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj6_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_7_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj7_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj7_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.NullEmployee != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.NullEmployee.FirstName = this.obj7.Text;
+                                if (this.dataRoot.Model.NullEmployee != null)
+                                {
+                                    this.dataRoot.Model.NullEmployee.FirstName = this.obj7.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj7_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_8_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj8_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj8_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.ManagerProp != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.ManagerProp.FirstName = this.obj8.Text;
+                                if (this.dataRoot.Model.ManagerProp != null)
+                                {
+                                    this.dataRoot.Model.ManagerProp.FirstName = this.obj8.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj8_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_9_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj9_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj9_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.ManagerProp != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.ManagerProp.FirstName = this.obj9.Text;
+                                if (this.dataRoot.Model.ManagerProp != null)
+                                {
+                                    this.dataRoot.Model.ManagerProp.FirstName = this.obj9.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj9_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_11_Value()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj11_Value)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj11_Value = true;
+                    try
                     {
-                        if (this.dataRoot.DOModel != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.DOModel.YinPropertyDP = this.obj11.Value;
+                            if (this.dataRoot.DOModel != null)
+                            {
+                                this.dataRoot.DOModel.YinPropertyDP = this.obj11.Value;
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj11_Value = false;
                     }
                 }
             }
             private void UpdateTwoWay_12_Value()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj12_Value)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj12_Value = true;
+                    try
                     {
-                        if (this.dataRoot.DOModel != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.DOModel.YangObj != null)
+                            if (this.dataRoot.DOModel != null)
                             {
-                                this.dataRoot.DOModel.YangObj.Value = this.obj12.Value;
+                                if (this.dataRoot.DOModel.YangObj != null)
+                                {
+                                    this.dataRoot.DOModel.YangObj.Value = this.obj12.Value;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj12_Value = false;
                     }
                 }
             }
             private void UpdateTwoWay_13_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj13_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj13_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.IntPropWithINPC = (global::System.Int32) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Int32), this.obj13.Text);
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.IntPropWithINPC = (global::System.Int32) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Int32), this.obj13.Text);
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj13_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_14_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj14_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj14_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj14_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_15_Width()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj15_Width)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj15_Width = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.StringPropAsInteger = this.obj15.Width.ToString();
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.StringPropAsInteger = this.obj15.Width.ToString();
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj15_Width = false;
                     }
                 }
             }
             private void UpdateTwoWay_16_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj16_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj16_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Tag != null)
+                        if (this.dataRoot != null)
                         {
-                            if (((global::BindTestbedModel.IEmployee)this.dataRoot.Tag) != null)
+                            if (this.dataRoot.Tag != null)
                             {
-                                ((global::BindTestbedModel.IEmployee)this.dataRoot.Tag).FirstName = this.obj16.Text;
+                                if (((global::BindTestbedModel.IEmployee)this.dataRoot.Tag) != null)
+                                {
+                                    ((global::BindTestbedModel.IEmployee)this.dataRoot.Tag).FirstName = this.obj16.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj16_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_17_Employee()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj17_Employee)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj17_Employee = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.Employees != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.Employees[0] = this.obj17.Employee;
+                                if (this.dataRoot.Model.Employees != null)
+                                {
+                                    this.dataRoot.Model.Employees[0] = this.obj17.Employee;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj17_Employee = false;
                     }
                 }
             }
             private void UpdateTwoWay_19_Employee()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj19_Employee)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj19_Employee = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.ThatOneGuy != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.ThatOneGuy["You Know"] = this.obj19.Employee;
+                                if (this.dataRoot.Model.ThatOneGuy != null)
+                                {
+                                    this.dataRoot.Model.ThatOneGuy["You Know"] = this.obj19.Employee;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj19_Employee = false;
                     }
                 }
             }
             private void UpdateTwoWay_21_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj21_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj21_Text = true;
+                    try
                     {
-                        if (this.dataRoot.DOModel != null)
+                        if (this.dataRoot != null)
                         {
-                            global::BindTestbedModel.AttachedProperties.SetAttachedString(this.dataRoot.DOModel, this.obj21.Text);
+                            if (this.dataRoot.DOModel != null)
+                            {
+                                global::BindTestbedModel.AttachedProperties.SetAttachedString(this.dataRoot.DOModel, this.obj21.Text);
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj21_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_22_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj22_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj22_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.ManagerProp != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.ManagerProp.FirstName = this.obj22.Text;
+                                if (this.dataRoot.Model.ManagerProp != null)
+                                {
+                                    this.dataRoot.Model.ManagerProp.FirstName = this.obj22.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj22_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_27_Color()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj27_Color)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj27_Color = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.ColorPropWithINPC = this.obj27.Color;
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.ColorPropWithINPC = this.obj27.Color;
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj27_Color = false;
                     }
                 }
             }

@@ -463,8 +463,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj25_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj25_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -573,8 +574,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj43_Microsoft_UI_Xaml_Controls_Grid_Column)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj43_Microsoft_UI_Xaml_Controls_Grid_Column };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -701,6 +703,19 @@ namespace winrt::BindTestbed::implementation
         __int64 tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee{0};
         __int64 tokenDPC_Grid1_Children_I0_Visibility{0};
         __int64 tokenDPC_OneTimeSlider3_Value{0};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj25_Text { false };
+        bool isUpdating_obj43_Microsoft_UI_Xaml_Controls_Grid_Column { false };
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 

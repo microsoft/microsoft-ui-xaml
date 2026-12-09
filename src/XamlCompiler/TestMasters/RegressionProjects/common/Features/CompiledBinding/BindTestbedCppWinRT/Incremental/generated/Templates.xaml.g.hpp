@@ -1237,8 +1237,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj22_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj22_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -1302,6 +1303,18 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::event_token tokenPC_ {};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj22_Text { false };
 
         // Update methods for each path node used in binding steps.
 

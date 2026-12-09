@@ -892,6 +892,21 @@ this.Write(" = false;\r\n");
                      }
                  }
              }
+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); 
+             if (twoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n            // Fields for two-way binding reentrancy guards.\r\n");
+
+                 foreach (BindAssignment ba in twoWayBindAssignments)
+                 {
+this.Write("            private bool ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" = false;\r\n");
+
+                 }
+             }
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            private global::System.Collections.Generic.Queue<global::System.Actio" +
         "n> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Que" +
@@ -2701,8 +2716,17 @@ this.Write("_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
-this.Write("()\r\n            {\r\n                if (this.initialized)\r\n                {\r\n");
+this.Write("()\r\n            {\r\n                if (this.initialized && !this.");
 
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(")\r\n                {\r\n                    this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" = true;\r\n                    try\r\n                    {\r\n");
+
+             PushIndent(Indent.OneTab);
              MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
              if (bindBackStep != null)
              {
@@ -2727,7 +2751,13 @@ this.Write(";\r\n");
              {
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
              }
-this.Write("                }\r\n            }\r\n");
+             PopIndent();
+this.Write("                    }\r\n                    finally\r\n                    {\r\n      " +
+        "                  this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" = false;\r\n                    }\r\n                }\r\n            }\r\n");
 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 

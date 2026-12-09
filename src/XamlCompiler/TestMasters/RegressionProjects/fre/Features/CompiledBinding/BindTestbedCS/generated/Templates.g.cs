@@ -810,6 +810,9 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj16;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj17;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj24_Text = false;
+
             private Templates_obj21_BindingsTracking bindingsTracking;
 
             public Templates_obj21_Bindings()
@@ -1049,11 +1052,19 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_24_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj24_Text)
                 {
-                    if (this.obj17 != null)
+                    this.isUpdating_obj24_Text = true;
+                    try
                     {
-                        this.obj17.Text = this.obj24.Text;
+                        if (this.obj17 != null)
+                        {
+                            this.obj17.Text = this.obj24.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj24_Text = false;
                     }
                 }
             }
@@ -1972,6 +1983,9 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::System.WeakReference obj26;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj26_Text = false;
+
             private Templates_obj26_BindingsTracking bindingsTracking;
 
             public Templates_obj26_Bindings()
@@ -2125,11 +2139,19 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_26_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj26_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj26_Text = true;
+                    try
                     {
-                        this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj26_Text = false;
                     }
                 }
             }

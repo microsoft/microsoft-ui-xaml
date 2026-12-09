@@ -132,6 +132,10 @@ namespace BindTestbed
             private static bool isobj6ValueDisabled = false;
             private static bool isobj7ValueDisabled = false;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj6_Value = false;
+            private bool isUpdating_obj7_Value = false;
+
             private DisableXBindTests_obj1_BindingsTracking bindingsTracking;
 
             public DisableXBindTests_obj1_Bindings()
@@ -520,30 +524,46 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_6_Value()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj6_Value)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj6_Value = true;
+                    try
                     {
-                        if (this.dataRoot.DOModel != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.DOModel.YinPropertyDP = this.obj6.Value;
+                            if (this.dataRoot.DOModel != null)
+                            {
+                                this.dataRoot.DOModel.YinPropertyDP = this.obj6.Value;
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj6_Value = false;
                     }
                 }
             }
             private void UpdateTwoWay_7_Value()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj7_Value)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj7_Value = true;
+                    try
                     {
-                        if (this.dataRoot.DOModel != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.DOModel.YangObj != null)
+                            if (this.dataRoot.DOModel != null)
                             {
-                                this.dataRoot.DOModel.YangObj.Value = this.obj7.Value;
+                                if (this.dataRoot.DOModel.YangObj != null)
+                                {
+                                    this.dataRoot.DOModel.YangObj.Value = this.obj7.Value;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj7_Value = false;
                     }
                 }
             }

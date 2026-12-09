@@ -162,8 +162,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj5_NullableDoubleDP)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj5_NullableDoubleDP };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -198,6 +199,18 @@ namespace winrt::BindTestbed::implementation
         ::winrt::Microsoft::UI::Xaml::DependencyObject cacheDPC_Model_NullableDoublePropertyDP{nullptr};
         ::winrt::event_token tokenPC_Model {};
         __int64 tokenDPC_Model_NullableDoublePropertyDP{0};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj5_NullableDoubleDP { false };
 
         bool TryGet_Model_NullableDoublePropertyDP(::winrt::Windows::Foundation::IReference<double>& val)
         {

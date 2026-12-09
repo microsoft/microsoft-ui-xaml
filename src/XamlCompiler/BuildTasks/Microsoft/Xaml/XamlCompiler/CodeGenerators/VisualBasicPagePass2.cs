@@ -908,6 +908,21 @@ this.Write(" As Boolean = False\r\n");
 
                      }
                  }
+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); 
+             if (twoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n            \' Fields for two-way binding reentrancy guards.\r\n");
+
+                 foreach (BindAssignment ba in twoWayBindAssignments)
+                 {
+this.Write("            Private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" As Boolean = False\r\n");
+
+                 }
+             }
 this.Write("\r\n            Public Sub New()\r\n");
 
              if (bindUniverse.NeedsBindingsTracking)
@@ -2604,8 +2619,17 @@ this.Write("_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
-this.Write("()\r\n                If Me.initialized Then\r\n");
+this.Write("()\r\n                If Me.initialized AndAlso Not Me.");
 
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" Then\r\n                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" = True\r\n                    Try\r\n");
+
+         PushIndent(Indent.OneTab);
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
          if (bindBackStep != null)
          {
@@ -2630,7 +2654,13 @@ this.Write("\r\n");
          {
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
          }
-this.Write("                End If\r\n            End Sub\r\n");
+         PopIndent();
+this.Write("                    Finally\r\n                        Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" = False\r\n                    End Try\r\n                End If\r\n            End Su" +
+        "b\r\n");
 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 

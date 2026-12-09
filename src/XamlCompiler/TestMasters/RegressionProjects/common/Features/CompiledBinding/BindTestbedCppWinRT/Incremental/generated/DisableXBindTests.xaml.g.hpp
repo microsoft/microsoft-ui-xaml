@@ -174,8 +174,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj6_Value)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj6_Value };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -198,8 +199,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj7_Value)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj7_Value };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -292,6 +294,19 @@ namespace winrt::BindTestbed::implementation
         ::winrt::event_token tokenPC_Model {};
         ::winrt::event_token tokenPC_DOModel_YangObj {};
         __int64 tokenDPC_DOModel_YinPropertyDP{0};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj6_Value { false };
+        bool isUpdating_obj7_Value { false };
 
         bool TryGet_Model_IntPropWithINPC(int32_t& val)
         {

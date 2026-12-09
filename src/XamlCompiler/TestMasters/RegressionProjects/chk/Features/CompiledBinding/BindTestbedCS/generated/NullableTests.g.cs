@@ -60,6 +60,9 @@ namespace BindTestbed
             private static bool isobj3NullableDoubleDPDisabled = false;
             private static bool isobj4NullableDoubleDPDisabled = false;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj4_NullableDoubleDP = false;
+
             private NullableTests_obj1_BindingsTracking bindingsTracking;
 
             public NullableTests_obj1_Bindings()
@@ -327,14 +330,22 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_4_NullableDoubleDP()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj4_NullableDoubleDP)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj4_NullableDoubleDP = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.NullableDoublePropertyDP = this.obj4.NullableDoubleDP;
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.NullableDoublePropertyDP = this.obj4.NullableDoubleDP;
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj4_NullableDoubleDP = false;
                     }
                 }
             }

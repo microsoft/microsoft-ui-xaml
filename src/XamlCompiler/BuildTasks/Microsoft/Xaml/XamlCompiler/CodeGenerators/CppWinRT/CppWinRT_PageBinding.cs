@@ -299,6 +299,26 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("\r\n        // Fields for binding tracking.\r\n");
       Output_Listener_Tracking_Fields(bindUniverse);
   }
+  var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); 
+  if (twoWayBindAssignments.Any()) { 
+            this.Write(@"
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+");
+      foreach (var ba in twoWayBindAssignments) { 
+            this.Write("        bool ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+            this.Write(" { false };\r\n");
+      } 
+  } 
   if (bindUniverse.DistinctConvertersUsed.Count() > 0) { 
             this.Write("        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
@@ -774,8 +794,16 @@ this.Write("Property(),\r\n                    [weakThis{ this->weak_from_this()
 
      } 
 this.Write("                        if (auto strongThis{ weakThis.lock() })\r\n                " +
-        "        {\r\n                            if (IsInitialized())\r\n                   " +
-        "         {\r\n                                // Update Two Way binding\r\n");
+        "        {\r\n                            if (IsInitialized() && !");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(")\r\n                            {\r\n                                XamlBindingReen" +
+        "trancyGuard reentrancyGuard{ ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdatingFlagName));
+
+this.Write(" };\r\n                                // Update Two Way binding\r\n");
 
      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
      if (bindBackStep != null) { 

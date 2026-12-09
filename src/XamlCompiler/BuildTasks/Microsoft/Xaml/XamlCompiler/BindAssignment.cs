@@ -233,6 +233,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
         }
 
+        public string UpdatingFlagName
+        {
+            get
+            {
+                return IsAttachable
+                    ? $"isUpdating_{ConnectionIdElement.ObjectCodeName}_{MemberDeclaringType.MemberFriendlyName()}_{MemberName}"
+                    : $"isUpdating_{ConnectionIdElement.ObjectCodeName}_{MemberName}";
+            }
+        }
+
         public LanguageSpecificString GetConverterExpression(LanguageSpecificString objectExpression, bool convertBack)
         {
             XamlType converterType = convertBack ? this.PathStep.ValueType : this.MemberType;

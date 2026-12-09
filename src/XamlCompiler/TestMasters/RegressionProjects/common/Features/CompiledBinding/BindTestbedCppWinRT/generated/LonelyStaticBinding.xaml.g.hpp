@@ -116,8 +116,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj2_IsChecked)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj2_IsChecked };
                                     // Update Two Way binding
                                     if (::winrt::BindTestbedModel::FakeSettings::Instance() != nullptr)
                                     {
@@ -144,6 +145,18 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_BindTestbedModel_FakeSettings_Instance{nullptr};
         ::winrt::event_token tokenPC_BindTestbedModel_FakeSettings_Instance {};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj2_IsChecked { false };
 
         // Update methods for each path node used in binding steps.
 

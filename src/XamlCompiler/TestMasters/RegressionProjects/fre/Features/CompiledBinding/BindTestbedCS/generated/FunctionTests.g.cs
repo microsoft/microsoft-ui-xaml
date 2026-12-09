@@ -92,6 +92,9 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj39;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj40;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj30_Text = false;
+
             private FunctionTests_obj1_BindingsTracking bindingsTracking;
 
             public FunctionTests_obj1_Bindings()
@@ -1658,15 +1661,23 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_30_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj30_Text)
                 {
-                    global::System.String p0 = this.obj30.Text;
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj30_Text = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        global::System.String p0 = this.obj30.Text;
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.ShowMessageDialog(p0);
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.ShowMessageDialog(p0);
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj30_Text = false;
                     }
                 }
             }

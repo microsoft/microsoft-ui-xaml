@@ -618,6 +618,12 @@ namespace Conditionals
             private static bool isobj27TextDisabled = false;
             private static bool isobj28TextDisabled = false;
             private static bool isobj29TextDisabled = false;
+
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj8_Text = false;
+            private bool isUpdating_obj9_Text = false;
+            private bool isUpdating_obj10_Text = false;
+            private bool isUpdating_obj11_Text = false;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private BindTests_obj1_BindingsTracking bindingsTracking;
@@ -1731,41 +1737,73 @@ namespace Conditionals
             }
             private void UpdateTwoWay_8_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj8_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj8_Text = true;
+                    try
                     {
-                        this.dataRoot.V2Property = this.obj8.Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.V2Property = this.obj8.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj8_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_9_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj9_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj9_Text = true;
+                    try
                     {
-                        this.dataRoot.V2Property = this.obj9.Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.V2Property = this.obj9.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj9_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_10_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj10_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj10_Text = true;
+                    try
                     {
-                        this.dataRoot.V2Property = this.obj10.Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.V2Property = this.obj10.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj10_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_11_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj11_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj11_Text = true;
+                    try
                     {
-                        this.dataRoot.V2Property = this.obj11.Text;
+                        if (this.dataRoot != null)
+                        {
+                            this.dataRoot.V2Property = this.obj11.Text;
+                        }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj11_Text = false;
                     }
                 }
             }

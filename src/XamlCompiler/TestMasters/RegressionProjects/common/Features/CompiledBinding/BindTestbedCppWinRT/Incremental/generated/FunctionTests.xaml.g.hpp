@@ -408,8 +408,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj32_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj32_Text };
                                     // Update Two Way binding
                                     ::winrt::hstring p0 = obj32.Text();
                                     if (GetDataRoot() != nullptr)
@@ -556,6 +557,18 @@ namespace winrt::BindTestbed::implementation
         ::winrt::event_token tokenPC_Model_Employees_I2 {};
         __int64 tokenDPC_Model_IntPropertyDP{0};
         __int64 tokenDPC_Model_StringPropertyDP{0};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj32_Text { false };
 
         bool TryGet_Model_IntPropNoINPC(int32_t& val)
         {

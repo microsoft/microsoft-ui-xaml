@@ -442,6 +442,16 @@ End Namespace
             Private Shared <#=ba.DisableFlagName#> As Boolean = False
 <#+                     }#>
 <#+                 }#>
+<#+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
+<#+             if (twoWayBindAssignments.Any()) #>
+<#+             {#>
+
+            ' Fields for two-way binding reentrancy guards.
+<#+                 foreach (BindAssignment ba in twoWayBindAssignments)#>
+<#+                 {#>
+            Private <#=ba.UpdatingFlagName#> As Boolean = False
+<#+                 }#>
+<#+             }#>
 
             Public Sub New()
 <#+             if (bindUniverse.NeedsBindingsTracking)#>
@@ -1281,7 +1291,10 @@ End Namespace
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
             Private Sub UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
-                If Me.initialized Then
+                If Me.initialized AndAlso Not Me.<#=ba.UpdatingFlagName#> Then
+                    Me.<#=ba.UpdatingFlagName#> = True
+                    Try
+<#+         PushIndent(Indent.OneTab);#>
 <#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+         if (bindBackStep != null)#>
 <#+         {#>
@@ -1293,6 +1306,10 @@ End Namespace
 <#+         {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+         }#>
+<#+         PopIndent();#>
+                    Finally
+                        Me.<#=ba.UpdatingFlagName#> = False
+                    End Try
                 End If
             End Sub
 <#+ } #>

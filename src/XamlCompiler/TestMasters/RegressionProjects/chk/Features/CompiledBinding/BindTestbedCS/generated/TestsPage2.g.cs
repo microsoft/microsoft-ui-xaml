@@ -323,6 +323,11 @@ namespace BindTestbed
             private static bool isobj47TextDisabled = false;
             private static bool isobj48ValueDisabled = false;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee = false;
+            private bool isUpdating_obj25_Text = false;
+            private bool isUpdating_obj46_Microsoft_UI_Xaml_Controls_Grid_Column = false;
+
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
 
             public TestsPage2_obj1_Bindings()
@@ -1404,46 +1409,70 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_24_AttachedEmployee()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            if (this.dataRoot.Model.Employees != null)
+                            if (this.dataRoot.Model != null)
                             {
-                                this.dataRoot.Model.Employees[0] = global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.obj24);
+                                if (this.dataRoot.Model.Employees != null)
+                                {
+                                    this.dataRoot.Model.Employees[0] = global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.obj24);
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee = false;
                     }
                 }
             }
             private void UpdateTwoWay_25_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj25_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj25_Text = true;
+                    try
                     {
-                        if (this.dataRoot.tbWithAttachedEmployee != null)
+                        if (this.dataRoot != null)
                         {
-                            if (global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.dataRoot.tbWithAttachedEmployee) != null)
+                            if (this.dataRoot.tbWithAttachedEmployee != null)
                             {
-                                global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.dataRoot.tbWithAttachedEmployee).FirstName = this.obj25.Text;
+                                if (global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.dataRoot.tbWithAttachedEmployee) != null)
+                                {
+                                    global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.dataRoot.tbWithAttachedEmployee).FirstName = this.obj25.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj25_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_46_Column()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj46_Microsoft_UI_Xaml_Controls_Grid_Column)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj46_Microsoft_UI_Xaml_Controls_Grid_Column = true;
+                    try
                     {
-                        if (this.dataRoot.Model != null)
+                        if (this.dataRoot != null)
                         {
-                            this.dataRoot.Model.IntPropWithINPC = global::Microsoft.UI.Xaml.Controls.Grid.GetColumn(this.obj46);
+                            if (this.dataRoot.Model != null)
+                            {
+                                this.dataRoot.Model.IntPropWithINPC = global::Microsoft.UI.Xaml.Controls.Grid.GetColumn(this.obj46);
+                            }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj46_Microsoft_UI_Xaml_Controls_Grid_Column = false;
                     }
                 }
             }

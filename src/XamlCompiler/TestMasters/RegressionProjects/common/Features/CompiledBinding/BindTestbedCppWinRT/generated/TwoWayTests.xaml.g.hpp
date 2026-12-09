@@ -255,8 +255,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj4_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj4_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -337,6 +338,18 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::event_token tokenPC_ {};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj4_Text { false };
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -504,8 +517,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj6_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj6_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -531,8 +545,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj7_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj7_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -558,8 +573,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj8_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj8_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -585,8 +601,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj9_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj9_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -618,8 +635,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj11_Value)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj11_Value };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -642,8 +660,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj12_Value)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj12_Value };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -669,8 +688,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj13_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj13_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -693,8 +713,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj14_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj14_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -717,8 +738,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj15_Width)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj15_Width };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -741,8 +763,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj16_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj16_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -768,8 +791,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj17_Content)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj17_Content };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -792,8 +816,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj18_Content)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj18_Content };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -816,8 +841,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj19_Content)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj19_Content };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -840,8 +866,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj20_Employee)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj20_Employee };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -873,8 +900,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj22_Employee)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj22_Employee };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -906,8 +934,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj24_Text)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj24_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -948,8 +977,9 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
+                                if (IsInitialized() && !isUpdating_obj30_Color)
                                 {
+                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj30_Color };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -1048,6 +1078,34 @@ namespace winrt::BindTestbed::implementation
         __int64 tokenDPC_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString{0};
         __int64 tokenDPC_twowayToArrayElem_Employee{0};
         __int64 tokenDPC_twowayToMapElem_Employee{0};
+
+        struct XamlBindingReentrancyGuard
+        {
+            bool& _flag;
+            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+            ~XamlBindingReentrancyGuard() { _flag = false; }
+            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
+            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+        };
+
+        // Fields for two-way binding reentrancy guards.
+        bool isUpdating_obj6_Text { false };
+        bool isUpdating_obj7_Text { false };
+        bool isUpdating_obj8_Text { false };
+        bool isUpdating_obj9_Text { false };
+        bool isUpdating_obj11_Value { false };
+        bool isUpdating_obj12_Value { false };
+        bool isUpdating_obj13_Text { false };
+        bool isUpdating_obj14_Text { false };
+        bool isUpdating_obj15_Width { false };
+        bool isUpdating_obj16_Text { false };
+        bool isUpdating_obj17_Content { false };
+        bool isUpdating_obj18_Content { false };
+        bool isUpdating_obj19_Content { false };
+        bool isUpdating_obj20_Employee { false };
+        bool isUpdating_obj22_Employee { false };
+        bool isUpdating_obj24_Text { false };
+        bool isUpdating_obj30_Color { false };
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 

@@ -484,6 +484,16 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
+<#+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
+<#+             if (twoWayBindAssignments.Any()) #>
+<#+             {#>
+
+            // Fields for two-way binding reentrancy guards.
+<#+                 foreach (BindAssignment ba in twoWayBindAssignments)#>
+<#+                 {#>
+            private bool <#=ba.UpdatingFlagName#> = false;
+<#+                 }#>
+<#+             }#>
 
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
@@ -1467,8 +1477,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+ {#>
             private void UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
             {
-                if (this.initialized)
+                if (this.initialized && !this.<#=ba.UpdatingFlagName#>)
                 {
+                    this.<#=ba.UpdatingFlagName#> = true;
+                    try
+                    {
+<#+             PushIndent(Indent.OneTab);#>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
 <#+             {#>
@@ -1480,6 +1494,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+             }#>
+<#+             PopIndent();#>
+                    }
+                    finally
+                    {
+                        this.<#=ba.UpdatingFlagName#> = false;
+                    }
                 }
             }
 <#+ } #>

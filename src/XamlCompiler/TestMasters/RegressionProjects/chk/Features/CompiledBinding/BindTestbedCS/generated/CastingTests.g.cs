@@ -153,6 +153,12 @@ namespace BindTestbed
             private static bool isobj39TabIndexDisabled = false;
             private static bool isobj40TextDisabled = false;
 
+            // Fields for two-way binding reentrancy guards.
+            private bool isUpdating_obj8_Text = false;
+            private bool isUpdating_obj11_IsTapEnabled = false;
+            private bool isUpdating_obj14_IsChecked = false;
+            private bool isUpdating_obj37_FontSize = false;
+
             private CastingTests_obj1_BindingsTracking bindingsTracking;
 
             public CastingTests_obj1_Bindings()
@@ -1119,65 +1125,97 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_8_Text()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj8_Text)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj8_Text = true;
+                    try
                     {
-                        if (this.dataRoot.DataContext != null)
+                        if (this.dataRoot != null)
                         {
-                            if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                            if (this.dataRoot.DataContext != null)
                             {
-                                ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).Username = this.obj8.Text;
+                                if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                                {
+                                    ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).Username = this.obj8.Text;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj8_Text = false;
                     }
                 }
             }
             private void UpdateTwoWay_11_IsTapEnabled()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj11_IsTapEnabled)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj11_IsTapEnabled = true;
+                    try
                     {
-                        if (this.dataRoot.DataContext != null)
+                        if (this.dataRoot != null)
                         {
-                            if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                            if (this.dataRoot.DataContext != null)
                             {
-                                ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IsChecked = this.obj11.IsTapEnabled;
+                                if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                                {
+                                    ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IsChecked = this.obj11.IsTapEnabled;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj11_IsTapEnabled = false;
                     }
                 }
             }
             private void UpdateTwoWay_14_IsChecked()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj14_IsChecked)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj14_IsChecked = true;
+                    try
                     {
-                        if (this.dataRoot.DataContext != null)
+                        if (this.dataRoot != null)
                         {
-                            if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                            if (this.dataRoot.DataContext != null)
                             {
-                                ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IsChecked = (global::System.Boolean)this.obj14.IsChecked;
+                                if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                                {
+                                    ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IsChecked = (global::System.Boolean)this.obj14.IsChecked;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj14_IsChecked = false;
                     }
                 }
             }
             private void UpdateTwoWay_37_FontSize()
             {
-                if (this.initialized)
+                if (this.initialized && !this.isUpdating_obj37_FontSize)
                 {
-                    if (this.dataRoot != null)
+                    this.isUpdating_obj37_FontSize = true;
+                    try
                     {
-                        if (this.dataRoot.DataContext != null)
+                        if (this.dataRoot != null)
                         {
-                            if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                            if (this.dataRoot.DataContext != null)
                             {
-                                ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IntVal = (global::System.Int32)this.obj37.FontSize;
+                                if (((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext) != null)
+                                {
+                                    ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IntVal = (global::System.Int32)this.obj37.FontSize;
+                                }
                             }
                         }
+                    }
+                    finally
+                    {
+                        this.isUpdating_obj37_FontSize = false;
                     }
                 }
             }

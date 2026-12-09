@@ -956,6 +956,25 @@ private:
     // Fields for binding tracking.
 <#+             Output_Listener_Tracking_Fields(bindUniverse);#>
 <#+             }#>
+<#+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
+<#+             if (twoWayBindAssignments.Any()) #>
+<#+             {#>
+
+    struct XamlBindingReentrancyGuard
+    {
+        bool& _flag;
+        explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
+        ~XamlBindingReentrancyGuard() { _flag = false; }
+        XamlBindingReentrancyGuard(const XamlBindingReentrancyGuard&) = delete;
+        XamlBindingReentrancyGuard& operator=(const XamlBindingReentrancyGuard&) = delete;
+    };
+
+    // Fields for two-way binding reentrancy guards.
+<#+                 foreach (BindAssignment ba in twoWayBindAssignments)#>
+<#+                 {#>
+    bool <#=ba.UpdatingFlagName#> = false;
+<#+                 }#>
+<#+             }#>
 <#+             if (bindUniverse.HasBindings)#>
 <#+             {#>
 <#+                 if (bindUniverse.HasFunctionBindings) {#>
@@ -1377,8 +1396,10 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
                     [this] (<#=Projection(KnownNamespaces.Xaml)#>::DependencyObject^ sender, <#=Projection(KnownNamespaces.Xaml)#>::DependencyProperty^ prop)
                     {
 <#+     }#>
-                        if (this->IsInitialized())
+                        if (this->IsInitialized() && !this-><#=ba.UpdatingFlagName#>)
                         {
+                            auto strongBindings = this->owningXamlBindings.Resolve<::XamlBindingInfo::XamlBindings>();
+                            XamlBindingReentrancyGuard reentrancyGuard(this-><#=ba.UpdatingFlagName#>);
                             // Update Two Way binding
 <#+                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+                     if (bindBackStep != null)#>
