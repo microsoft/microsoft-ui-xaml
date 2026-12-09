@@ -503,6 +503,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 VERIFY_ARE_EQUAL(2u, item->AudioTracks->Size, L"Precondition: one audio track per audio stream");
                 VERIFY_ARE_EQUAL(0, item->AudioTracks->SelectedIndex, L"Precondition: the first audio track is selected");
+                // The menu names a track by its label first. Stream descriptor names do not reliably reach the audio
+                // tracks on every OS (RS5 drops the first one), so the app labels the tracks.
+                item->AudioTracks->GetAt(0)->Label = L"Main";
+                item->AudioTracks->GetAt(1)->Label = L"Commentary";
                 audioButton = FindPart<xaml_controls::Button>(scene.mpe, L"AudioSelectionButton");
                 menu = safe_cast<xaml_controls::MenuFlyout^>(xaml_primitives::FlyoutBase::GetAttachedFlyout(
                     FindPart<xaml::FrameworkElement>(scene.mpe, L"AvailableAudioTracksMenuFlyoutTarget")));
