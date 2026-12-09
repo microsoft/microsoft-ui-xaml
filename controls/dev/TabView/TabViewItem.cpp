@@ -27,6 +27,8 @@ TabViewItem::TabViewItem()
 
 void TabViewItem::OnApplyTemplate()
 {
+    m_lastBottomBorderLineState.clear();
+
     __super::OnApplyTemplate();
 
     winrt::IControlProtected controlProtected{ *this };
@@ -93,6 +95,18 @@ void TabViewItem::OnApplyTemplate()
     UpdateForeground();
     UpdateWidthModeVisualState();
     UpdateTabGeometry();
+}
+
+void TabViewItem::GoToBottomBorderLineState(std::wstring_view stateName)
+{
+    if (m_lastBottomBorderLineState != stateName)
+    {
+        m_lastBottomBorderLineState.clear();
+        if (winrt::VisualStateManager::GoToState(*this, stateName, false /*useTransitions*/))
+        {
+            m_lastBottomBorderLineState = stateName;
+        }
+    }
 }
 
 void TabViewItem::UpdateTabGeometry()

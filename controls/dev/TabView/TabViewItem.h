@@ -48,6 +48,7 @@ public:
     void RaiseRequestClose(TabViewTabCloseRequestedEventArgs const& args);
     void OnTabViewWidthModeChanged(winrt::TabViewWidthMode const& mode);
     void OnCloseButtonOverlayModeChanged(winrt::TabViewCloseButtonOverlayMode const& mode);
+    void GoToBottomBorderLineState(std::wstring_view stateName);
 
     winrt::TabView GetParentTabView();
     void SetParentTabView(winrt::TabView const& tabView);
@@ -94,6 +95,7 @@ private:
     bool m_isPointerOver = false;
     bool m_isCheckingforDrag = false;
     bool m_firstTimeSettingToolTip{ true };
+    winrt::hstring m_lastBottomBorderLineState;
 
     tracker_ref<winrt::Path> m_selectedBackgroundPath{ this };
     tracker_ref<winrt::Button> m_closeButton{ this };

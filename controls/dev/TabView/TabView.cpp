@@ -306,30 +306,36 @@ void TabView::UpdateTabBottomBorderLineVisualStates()
 
     for (int i = 0; i < numItems; i++)
     {
-        auto state = L"NormalBottomBorderLine";
+        auto state = L"NormalBottomBorderLine"sv;
         if (m_isItemBeingDragged)
         {
-            state = L"NoBottomBorderLine";
+            state = L"NoBottomBorderLine"sv;
         }
         else if (selectedIndex != -1)
         {
             if (i == selectedIndex)
             {
-                state = L"NoBottomBorderLine";
+                state = L"NoBottomBorderLine"sv;
             }
             else if (i == selectedIndex - 1)
             {
-                state = L"LeftOfSelectedTab";
+                state = L"LeftOfSelectedTab"sv;
             }
             else if (i == selectedIndex + 1)
             {
-                state = L"RightOfSelectedTab";
+                state = L"RightOfSelectedTab"sv;
             }
         }
 
-        if (const auto tvi = ContainerFromIndex(i).try_as<winrt::Control>())
+        const auto container = ContainerFromIndex(i);
+        if (const auto tabViewItem = container.try_as<winrt::TabViewItem>())
         {
-            winrt::VisualStateManager::GoToState(tvi, state, false /*useTransitions*/);
+            winrt::get_self<TabViewItem>(tabViewItem)->GoToBottomBorderLineState(state);
+        }
+        else if (const auto control = container.try_as<winrt::Control>())
+        {
+            // A custom TabListView can generate containers other than TabViewItem.
+            winrt::VisualStateManager::GoToState(control, state, false /*useTransitions*/);
         }
     }
 }
