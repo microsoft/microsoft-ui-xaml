@@ -266,6 +266,7 @@ target_link_libraries(MicrosoftUIXaml PRIVATE
     WinUI::IxpDispatching
     "$<TARGET_FILE:WinUI::SpectreAtl>"
     dloadhelper.lib
+    ucrt.lib
 )
 winui_link_clang_legacy_stdio_definitions(MicrosoftUIXaml)
 target_link_options(MicrosoftUIXaml PRIVATE
@@ -285,6 +286,7 @@ target_link_options(MicrosoftUIXaml PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/IGNORE:4099,4189,4199>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MERGE:_RDATA=.rdata>"
+    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NODEFAULTLIB:libucrt.lib>"
     "$<$<AND:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>,$<CONFIG:fre>>:/OPT:REF;/OPT:ICF>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/PDBALTPATH:$<TARGET_PDB_FILE_NAME:MicrosoftUIXaml>>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/STACK:0x40000,0x1000>"
