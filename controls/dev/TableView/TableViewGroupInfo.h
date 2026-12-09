@@ -19,7 +19,9 @@
 //
 // Deliberately a plain implementation<> rather than a ReferenceTracker, and not using the
 // generated properties base: this is a leaf value object with no outbound references to XAML
-// objects, and the generated base's event_source requires an ITrackerHandleManager owner.
+// objects, and the generated base's event_source requires an ITrackerHandleManager owner. The key
+// and the group object are held as GroupObjectReference (weakly when they support it), so a key
+// that refers back to the page holding the table does not keep it alive.
 // Compares group keys by value for boxed scalars, falling back to COM identity. Exposed so
 // TableView can tell whether a recycled header still represents the same group before it
 // announces an expansion change -- announcing across a recycle would report the wrong group.
@@ -80,7 +82,7 @@ public:
 private:
     void RaisePropertyChanged(wchar_t const* propertyName);
 
-    winrt::IInspectable m_key{ nullptr };
+    GroupObjectReference m_key;
     int32_t m_itemCount{ 0 };
     int32_t m_level{ 0 };
     bool m_isExpandable{ false };

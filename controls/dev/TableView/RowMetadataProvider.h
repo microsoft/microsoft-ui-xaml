@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -100,7 +100,11 @@ private:
     static bool SameObject(winrt::IInspectable const& a, winrt::IInspectable const& b);
 
     SourceKind m_sourceKind{ SourceKind::Flat };
-    winrt::ItemsSourceView m_rows{ nullptr };
+    // Grouped rows are read from the flattener, which holds them through a tracker reference the GC sees: a strong
+    // reference here would make the rows, and what they refer to, reachable from native code.
+    winrt::ItemsSourceView Rows() const;
+    winrt::ItemsSourceView m_flatRows{ nullptr };
+    winrt::weak_ref<winrt::ItemsSourceView> m_subscribedRows{ nullptr };
     // Strong: a handler of an expansion change may drop the flattener's other owner mid-call.
     FlattenerPtr m_flattener{};
     ItemKeySelector m_itemKeySelector{};

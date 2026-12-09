@@ -104,12 +104,12 @@ TableViewGroupInfo::TableViewGroupInfo(
     , m_group(group)
     , m_groupIdentity(groupIdentity)
 {
-    m_key = key;
+    m_key = GroupObjectReference{ key };
 }
 
 winrt::IInspectable TableViewGroupInfo::Key()
 {
-    return m_key;
+    return m_key.get();
 }
 
 winrt::IInspectable TableViewGroupInfo::Group()
@@ -305,9 +305,12 @@ void TableViewGroupInfo::UpdateInternal(
     winrt::hstring const& keyText,
     winrt::IInspectable const& group)
 {
-    if (!SameGroupKey(m_key, key))
+    // The incoming key is always stored: a key re-boxed by the view equals the old one, and the old box, held weakly, can
+    // be released while the group is still shown.
+    const bool sameKey = SameGroupKey(m_key.get(), key);
+    m_key = GroupObjectReference{ key };
+    if (!sameKey)
     {
-        m_key = key;
         RaisePropertyChanged(L"Key");
     }
 

@@ -103,6 +103,29 @@ void TableView::SetGroupAutomationElementInternal(winrt::hstring const& identity
     m_groupAutomationElements.insert_or_assign(identity, element);
 }
 
+// The elements a client holds for these group identities (the flattener's) named other group objects: they no longer act
+// on any group, and the groups behind the identities later get new ones.
+void TableView::RetireGroupAutomationElements(std::vector<winrt::hstring> const& groupIdentities)
+{
+    auto const provider = m_tableViewSourceRowMetadata;
+    if (!provider)
+    {
+        return;
+    }
+    for (auto const& groupIdentity : groupIdentities)
+    {
+        // Elements and pending states are keyed by the row identity of the group's header.
+        auto const identity = provider->GetGroupExpansionIdentity(groupIdentity);
+        m_pendingGroupExpansionStates.erase(identity);
+        if (auto const found = m_groupAutomationElements.find(identity); found != m_groupAutomationElements.end())
+        {
+            auto const element = found->second;
+            m_groupAutomationElements.erase(found);
+            TableViewGroupHeader::RetireGroupAutomationElementInternal(element);
+        }
+    }
+}
+
 // Single mapping from a row-source item to its kind. Deliberately item-based rather than
 // index-based: ElementFactoryGetArgs carries no index, and keeping one lookup here means a future
 // source kind adds its entry type in this function instead of adding a parallel path in the
@@ -913,6 +936,12 @@ void TableView::ApplyBulkExpansion(bool expand)
     {
         if (finished) { return; }
         try { RestoreContainerFocusIfPending(focusedGroupIdentity); } catch (...) {}
+        // A handler threw: the requests held from the handlers before it still apply, best effort, and the handler's
+        // exception is the one that propagates.
+        for (auto const& request : std::exchange(m_groupRequestsDuringBulkExpansion, {}))
+        {
+            try { SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration); } catch (...) {}
+        }
     });
 
     // GroupExpanding handlers that change the source are coalesced into one reshape after the change.
@@ -941,6 +970,9 @@ void TableView::ApplyBulkExpansion(bool expand)
         }
         if (expand)
         {
+            // A handler's request for another group is applied after the bulk change, so the bulk change does not undo it.
+            ++m_bulkExpansionRaisingExpanding;
+            auto const endRaising = wil::scope_exit([this]() noexcept { --m_bulkExpansionRaisingExpanding; });
             // Each group is checked again after the previous handler, which may have changed it.
             std::vector<TableViewGroupExpansionInfo> raised;
             for (auto const& info : changingGroups)
@@ -995,6 +1027,12 @@ void TableView::ApplyBulkExpansion(bool expand)
             RaiseGroupCollapsed(info.Key, info.Group);
         }
     }
+
+    // In the order they were made, each as if made now.
+    for (auto const& request : std::exchange(m_groupRequestsDuringBulkExpansion, {}))
+    {
+        SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration);
+    }
 }
 
 // The group identity the key maps to (its value identity), then the live group with that identity:
@@ -1038,6 +1076,11 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     }
 
     auto const expansionIdentity = provider->GetGroupExpansionIdentity(*groupIdentity);
+    if (m_bulkExpansionRaisingExpanding > 0 && !expansionIdentity.empty() && !IsRaisingGroupExpanding(expansionIdentity))
+    {
+        m_groupRequestsDuringBulkExpansion.push_back({ groupKey, expand, bulkGeneration });
+        return;
+    }
     TableViewGroupExpansionInfo info{};
     if (expansionIdentity.empty() || !provider->TryGetGroupExpansionInfo(expansionIdentity, info) || info.IsExpanded == expand)
     {

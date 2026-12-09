@@ -104,6 +104,13 @@ namespace
 
         void Retarget(winrt::TableViewGroupHeader const& header) { m_header = winrt::make_weak(header); }
 
+        void Retire()
+        {
+            m_header = nullptr;
+            m_table = nullptr;
+            m_identity = {};
+        }
+
         template <typename Forward, typename T>
         T ForwardToContainerPeer(Forward&& forward, T const&)
         {
@@ -161,6 +168,14 @@ namespace
         winrt::weak_ref<winrt::TableView> m_table{ nullptr };
         winrt::hstring m_identity;
     };
+}
+
+void TableViewGroupHeader::RetireGroupAutomationElementInternal(winrt::AutomationPeer const& element)
+{
+    if (auto const provider = element ? element.try_as<winrt::IExpandCollapseProvider>() : nullptr)
+    {
+        winrt::get_self<TableViewGroupBindingAutomationPeer>(provider)->Retire();
+    }
 }
 
 winrt::AutomationPeer TableViewGroupHeader::OnCreateAutomationPeer()

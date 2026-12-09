@@ -40,7 +40,7 @@ public:
     winrt::Microsoft::UI::Xaml::Data::ICollectionView const& View() const noexcept { return m_view.get(); }
 
     // True when the rows include group headers.
-    bool IsGrouped() const noexcept { return m_viewGroups != nullptr; }
+    bool IsGrouped() const noexcept { return static_cast<bool>(m_viewGroups); }
     // True when the view's groups have subgroups (more than one GroupDescription), collapsed or not.
     bool HasSubgroups() const noexcept { return IsGrouped() && m_hasSubgroupRows; }
 
@@ -77,13 +77,16 @@ public:
     // Raised after the rows were rebuilt: a different ItemsSourceView or row-metadata provider, or a
     // group set rebuilt in place.
     void SetRowsChangedHandler(std::function<void()> handler) { m_rowsChanged = std::move(handler); }
+    // Raised while the grouped rows are rebuilt, before they change, with the identities a group object moved between:
+    // the one it had and the one it takes (one of several groups with a key, after an earlier one left).
+    void SetGroupsReassignedHandler(std::function<void(std::vector<winrt::hstring> const&)> handler) { m_groupsReassigned = std::move(handler); }
 
     // A row's identity: the item's COM identity, unique among live objects.
     static winrt::hstring ObjectIdentity(winrt::IInspectable const& item);
 
     // --- Group headers (grouped rows) ---
 
-    winrt::ItemsSourceView GroupedRows() const noexcept { return m_groupRowsView; }
+    winrt::ItemsSourceView GroupedRows() const noexcept { return m_groupRowsView.get(); }
     // Keyed by group identity (GroupedEntry::Identity).
     bool IsGroupExpanded(winrt::hstring const& groupIdentity) const;
     void SetGroupExpanded(winrt::hstring const& groupIdentity, bool isExpanded);
@@ -91,8 +94,8 @@ public:
     void ExpandAllGroups();
     void CollapseAllGroups();
     // The groups the grouped rows were last built from, in display order.
-    std::vector<GroupInfo> const& LiveGroups() const noexcept { return m_liveGroups; }
-    GroupInfo const* TryGetLiveGroup(winrt::hstring const& groupIdentity) const;
+    std::vector<GroupInfo> LiveGroups() const;
+    std::optional<GroupInfo> TryGetLiveGroup(winrt::hstring const& groupIdentity) const;
 
 private:
     enum class Kind { None, Flat, Grouped };
@@ -120,6 +123,22 @@ private:
         // GroupItems are its subgroups above the bottom level.
         winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup Inner{ nullptr };
     };
+    // A ViewGroup as m_groups keeps it: through tracker references.
+    struct StoredViewGroup
+    {
+        StoredViewGroup(ITrackerHandleManager const* owner, ViewGroup const& group);
+        ViewGroup Load() const;
+
+        winrt::hstring Identity;
+        winrt::hstring KeyIdentity;
+        tracker_ref<winrt::IInspectable> Key;
+        tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> Items;
+        std::vector<tracker_ref<winrt::IInspectable>> Snapshot;
+        tracker_ref<winrt::IInspectable> Object;
+        tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup> Inner;
+    };
+    void StoreGroups(std::vector<ViewGroup> const& groups);
+    std::vector<ViewGroup> LoadGroups() const;
     // Follows the view's CollectionGroups object and updates the rows when it changed (the view started or stopped
     // grouping). Deferred (m_attachViewGroupsPending) while the groups are being attached, read or published or the
     // rows updated: those walks run app code that can raise PropertyChanged("CollectionGroups").
@@ -184,8 +203,10 @@ private:
     void UnsubscribeFromGroupItems();
     static winrt::hstring GroupIntentKey(winrt::hstring const& groupIdentity);
 
-    // Tracker references, so the GC sees the edges into the view: a view whose Filter captures the page that holds the
-    // table must not keep them alive. Their handles belong to the owner, which each callback of the view pins.
+    // Tracker references, so the GC sees the edges into the view, its groups, their keys and the rows: a view whose
+    // Filter captures the page that holds the table, or a group whose key is that page, must not keep them alive. Their
+    // handles belong to the owner, which each callback of the view pins.
+    ITrackerHandleManager const* m_trackerOwner;
     tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionView> m_view;
     std::function<winrt::IInspectable()> m_pinOwner;
     winrt::event_token m_viewPropertyChangedToken{};
@@ -204,12 +225,13 @@ private:
     bool m_updating{ false };
     bool m_updatePending{ false };
     std::function<void()> m_rowsChanged{};
+    std::function<void(std::vector<winrt::hstring> const&)> m_groupsReassigned{};
 
     // The view's CollectionGroups; null when the view is not grouped.
-    winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> m_viewGroups{ nullptr };
+    tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> m_viewGroups;
     winrt::event_token m_viewGroupsChangedToken{};
     // Replaced while app code runs (a group VectorChanged reread): loops that call app code iterate a copy.
-    std::vector<ViewGroup> m_groups;
+    std::vector<StoredViewGroup> m_groups;
     bool m_attachingViewGroups{ false };
     bool m_attachViewGroupsPending{ false };
     bool m_runningPendingAttach{ false };
@@ -222,17 +244,30 @@ private:
     bool m_viewGroupsReplaced{ false };
 
     bool m_groupRowsAttached{ false };
-    winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> m_groupRows{
-        winrt::single_threaded_observable_vector<winrt::IInspectable>() };
-    winrt::ItemsSourceView m_groupRowsView{ nullptr };
+    // A TrackedRowsVector.
+    tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> m_groupRows;
+    tracker_ref<winrt::ItemsSourceView> m_groupRowsView;
     // Keyed by group identity, so it survives a view that recreates its groups.
     ShapingHelpers::RowExpansionModel m_groupExpansion;
-    std::vector<GroupInfo> m_liveGroups;
+    // A GroupInfo as m_liveGroups keeps it: through tracker references.
+    struct StoredGroupInfo
+    {
+        StoredGroupInfo(ITrackerHandleManager const* owner, GroupInfo const& group);
+        GroupInfo Load() const;
+
+        winrt::hstring Identity;
+        tracker_ref<winrt::IInspectable> Key;
+        winrt::hstring KeyIdentity;
+        int32_t Level{ 0 };
+        tracker_ref<winrt::IInspectable> Group;
+        tracker_ref<winrt::IInspectable> InnerGroup;
+    };
+    std::vector<StoredGroupInfo> m_liveGroups;
     // The grouped rows hold subgroup headers, so one group's rows are not a single span.
     bool m_hasSubgroupRows{ false };
     struct GroupItemsSubscription
     {
-        winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Items{ nullptr };
+        tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> Items;
         winrt::event_token Token{};
     };
     std::vector<GroupItemsSubscription> m_groupItemsSubscriptions;

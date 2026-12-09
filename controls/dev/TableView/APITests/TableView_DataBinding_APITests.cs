@@ -3132,8 +3132,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     internal sealed partial class AppObservableVector<T> : global::Windows.Foundation.Collections.IObservableVector<T>
     {
         private readonly List<T> m_items = new List<T>();
+        private global::Windows.Foundation.Collections.VectorChangedEventHandler<T> m_vectorChanged;
 
-        public event global::Windows.Foundation.Collections.VectorChangedEventHandler<T> VectorChanged;
+        // Runs after a VectorChanged handler is added (app code in the event's add accessor).
+        public Action VectorChangedAdded { get; set; }
+
+        public event global::Windows.Foundation.Collections.VectorChangedEventHandler<T> VectorChanged
+        {
+            add
+            {
+                m_vectorChanged += value;
+                VectorChangedAdded?.Invoke();
+            }
+            remove => m_vectorChanged -= value;
+        }
 
         public T this[int index]
         {
@@ -3156,7 +3168,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         private void Raise(global::Windows.Foundation.Collections.CollectionChange change, int index)
-            => VectorChanged?.Invoke(this, new AppVectorChangedEventArgs(change, (uint)index));
+            => m_vectorChanged?.Invoke(this, new AppVectorChangedEventArgs(change, (uint)index));
     }
 
     internal sealed partial class AppVectorChangedEventArgs : global::Windows.Foundation.Collections.IVectorChangedEventArgs

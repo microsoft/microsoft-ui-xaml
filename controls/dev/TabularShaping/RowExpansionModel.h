@@ -53,6 +53,8 @@ namespace ShapingHelpers
 
         bool IsExpanded(winrt::hstring const& key) const;
         void SetExpanded(winrt::hstring const& key, bool isExpanded);
+        // Sets the intent without raising Changed, for a caller that builds its structure from the intent next.
+        void SetExpandedSilently(winrt::hstring const& key, bool isExpanded);
 
         // Moves the baseline and drops every exception, so keys that do not exist yet also
         // resolve to `isExpanded`. This is "expand all" as an intent, not as a loop over the

@@ -370,6 +370,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler of ExpandAllGroups that collapses another group keeps that group collapsed: the request is applied after the bulk expansion, not undone by it.")]
+        public void VerifyCollapseFromBulkExpandingHandlerIsKept()
+        {
+            TableView tableView = null;
+            var expanding = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateBindingTable(MakeShapingView(MakeShapedPeople(), groupPath: "Role").View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, "Precondition: Engineer is expanded.");
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    expanding.Add((string)e.GroupKey);
+                    if ((string)e.GroupKey == "Designer")
+                    {
+                        tableView.CollapseGroup("Engineer");
+                    }
+                };
+                tableView.ExpandAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "Designer" }, expanding, "only Designer was expanding");
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpanded, "The bulk expansion expanded Designer.");
+                Verify.IsFalse(GetGroupInfo(tableView, 1).IsExpanded, "Engineer, collapsed by the handler after the bulk request, stays collapsed.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a collapse a GroupExpanding handler of ExpandAllGroups requested for another group still applies when a later group's handler throws: the handler's exception propagates and the bulk expansion does not happen.")]
+        public void VerifyHeldRequestAppliesWhenALaterBulkExpandingHandlerThrows()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateBindingTable(MakeShapingView(MakeShapedPeople(), groupPath: "Role").View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Designer");
+                tableView.CollapseGroup("Architect");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if ((string)e.GroupKey == "Designer")
+                    {
+                        tableView.CollapseGroup("Engineer");
+                    }
+                    else if ((string)e.GroupKey == "Architect")
+                    {
+                        throw new InvalidOperationException("Handler fault");
+                    }
+                };
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => tableView.ExpandAllGroups()), "The handler's exception propagates.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(GetGroupInfo(tableView, 0).IsExpanded, "Designer stays collapsed: the bulk expansion stopped.");
+                Verify.IsFalse(GetGroupInfo(tableView, 1).IsExpanded, "Engineer, collapsed by the earlier handler, is collapsed.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies an owner (a page) holding a TableView over a CollectionViewSource view whose Filter captures the owner is collected after the table is unloaded: the table's references to the view are visible to the GC.")]
         public void VerifyViewFilterCapturingItsOwnerDoesNotKeepItAlive()
         {
@@ -734,6 +824,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a group whose Group getter boxes its key afresh on every read keeps reporting its key on its header after the view's groups are read again and collections run: the header holds the key the rows were rebuilt with, not the first box.")]
+        public void VerifyReboxedGroupKeyStaysOnItsHeader()
+        {
+            TableView tableView = null;
+            AppObservableVector<object> groups = null;
+            TableViewGroupInfo before = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                groups = new AppObservableVector<object>();
+                groups.Add(new ReboxingAppViewGroup(42, people));
+                tableView = CreateBindingTable(new AppCollectionView(people, groups));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                before = GetGroupInfo(tableView, 0);
+                Verify.AreEqual((object)42, before.Key, "Precondition: the header shows the key.");
+                // The groups are read again, so every key is boxed again.
+                groups.Add(AppViewGroup.WithItems("Other", new object[] { new ShapedPerson("Zoe", "Designer", "Studio") }));
+            });
+
+            SettleLayout(tableView);
+            TableViewLifetimeTestHelpers.CollectGarbage();
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GroupHeaderCount(tableView), "Precondition: both groups are shown.");
+                Verify.AreSame(before, GetGroupInfo(tableView, 0), "Precondition: the header was updated in place.");
+                Verify.AreEqual((object)42, GetGroupInfo(tableView, 0).Key, "The header still reports its group's key.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies an owner (a page) holding a TableView over an app's grouped view whose group key is the owner is collected after the table is unloaded: the table's references to the groups, their keys and the rows are visible to the GC.")]
         public void VerifyGroupKeyReferringToItsOwnerDoesNotKeepItAlive()
         {
@@ -764,6 +893,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             tracked["Owner"] = new WeakReference(owner);
             tracked["TableView"] = new WeakReference(owner.Table);
         }
+    }
+
+    // An app's group whose Group getter boxes its key afresh on every read.
+    internal sealed partial class ReboxingAppViewGroup : ICollectionViewGroup
+    {
+        private readonly int m_key;
+
+        public ReboxingAppViewGroup(int key, IEnumerable<object> items)
+        {
+            m_key = key;
+            foreach (var item in items)
+            {
+                GroupItems.Add(item);
+            }
+        }
+
+        public object Group => (object)m_key;
+        public global::Windows.Foundation.Collections.IObservableVector<object> GroupItems { get; } = new AppObservableVector<object>();
     }
 
     // A page-like owner of a grouped table, which is also its group's key.

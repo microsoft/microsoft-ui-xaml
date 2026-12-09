@@ -13,9 +13,11 @@
 // this tag first; see TryGetGroupedEntry.
 struct __declspec(uuid("2E05CF8D-780E-4FBE-84DD-388D0BA5A48B")) IGroupedEntryTag : ::IUnknown {};
 
-// The view's group object, held weakly when it supports it: a header (a XAML element) and an app-held
-// TableViewGroupInfo must not keep an app group object, and whatever it references, alive. A group object
-// without IWeakReferenceSource is held strongly, as an identity token.
+// An app object a header row or a TableViewGroupInfo names (the view's group object, or the group's key), held weakly
+// when it supports IWeakReferenceSource (which a boxed value can too), so it does not keep the app object, and whatever
+// it references (such as the page that holds the table), alive; the table's live groups hold the object they were built
+// with through tracker references while its group is shown, so a holder must take the current object on each update.
+// An object without IWeakReferenceSource is held strongly, as an identity token.
 class GroupObjectReference
 {
 public:
@@ -55,7 +57,7 @@ public:
     // The group's stable identity: survives a view that recreates its group objects.
     winrt::hstring const& Identity() const noexcept { return m_identity; }
     // The group's key value (TableViewGroupInfo.Key).
-    winrt::IInspectable const& Key() const noexcept { return m_key; }
+    winrt::IInspectable Key() const { return m_key.get(); }
     // The rows the group holds when expanded.
     int32_t GroupItemCount() const noexcept { return m_groupItemCount; }
     bool IsExpanded() const noexcept { return m_isExpanded; }
@@ -69,7 +71,7 @@ public:
 
 private:
     winrt::hstring m_identity;
-    winrt::IInspectable m_key{ nullptr };
+    GroupObjectReference m_key;
     int32_t m_groupItemCount{ 0 };
     bool m_isExpanded{ true };
     int32_t m_level{ 0 };

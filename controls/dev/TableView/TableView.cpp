@@ -2181,16 +2181,27 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
         return;
     }
 
+    // Revoked through a local before anything is published: the remove accessor is app code, which can set ItemsSource
+    // again, and that adoption then owns the members below.
+    {
+        auto previousSortChanged = std::move(m_collectionViewSortChangedRevoker);
+        previousSortChanged.revoke();
+    }
+    if (adoption != m_itemsSourceAdoption)
+    {
+        return;
+    }
+
     if (auto const previous = std::exchange(m_rowFlattener, flattener))
     {
         previous->SetRowsChangedHandler(nullptr);
+        previous->SetGroupsReassignedHandler(nullptr);
     }
     m_internalViewSource.set(internalViewSource);
     m_telemetrySourceKinds = sourceKinds;
     m_collectionViewShaping.set(nullptr);
     m_collectionViewCustomSort = nullptr;
     m_collectionViewSortByTable = false;
-    m_collectionViewSortChangedRevoker.revoke();
 
     // A remembered body position names a row of the old source.
     ForgetBodyFocusPosition();
@@ -2219,6 +2230,13 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
             strongThis->OnFlattenedRowsChanged();
         }
     });
+    flattener->SetGroupsReassignedHandler([weakThis](std::vector<winrt::hstring> const& identities)
+    {
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
+        {
+            strongThis->RetireGroupAutomationElements(identities);
+        }
+    });
 
     // A view that can be sorted through its SortDescriptions: the internal view over a plain collection
     // and a CollectionViewSource's View. The arrow follows a sort applied to the view directly.
@@ -2230,7 +2248,8 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
         {
             return;
         }
-        m_collectionViewSortChangedRevoker = sortDescriptions.VectorChanged(winrt::auto_revoke,
+        // Registered into a local: the add accessor is app code too.
+        auto sortChangedRevoker = sortDescriptions.VectorChanged(winrt::auto_revoke,
             [weakThis](auto const&, auto const&)
             {
                 if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())
@@ -2243,6 +2262,11 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
                     strongThis->QueueReconcileSortStateWithSource();
                 }
             });
+        if (adoption != m_itemsSourceAdoption)
+        {
+            return;
+        }
+        m_collectionViewSortChangedRevoker = std::move(sortChangedRevoker);
 
         if (sortIntent)
         {

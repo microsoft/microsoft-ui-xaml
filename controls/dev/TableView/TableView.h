@@ -514,6 +514,7 @@ public:
         return it != m_groupAutomationElements.end() ? it->second : nullptr;
     }
     void SetGroupAutomationElementInternal(winrt::hstring const& identity, winrt::AutomationPeer const& element);
+    void RetireGroupAutomationElements(std::vector<winrt::hstring> const& groupIdentities);
     // The rows-source index of the group header with this identity, or -1 when no header has it.
     int32_t GetGroupHeaderIndexInternal(winrt::hstring const& identity);
 
@@ -1142,6 +1143,16 @@ private:
     uint64_t m_groupBulkExpansionGeneration{ 0 };
     // Bulk requests posted to the DispatcherQueue and not yet run.
     uint32_t m_deferredBulkExpansions{ 0 };
+    // Non-zero while a bulk expansion raises GroupExpanding. A handler's ExpandGroup/CollapseGroup for another group is
+    // held then, and applied after the bulk change, in the order made.
+    uint32_t m_bulkExpansionRaisingExpanding{ 0 };
+    struct HeldGroupRequest
+    {
+        winrt::IInspectable GroupKey{ nullptr };
+        bool Expand{ false };
+        uint64_t BulkGeneration{ 0 };
+    };
+    std::vector<HeldGroupRequest> m_groupRequestsDuringBulkExpansion;
 
     void RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired);
     void QueueGroupExpansionByIdentity(

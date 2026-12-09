@@ -10,6 +10,7 @@
 #include "ShapingHelpers.h"
 #include "ShapingRevoke.h"
 #include "TVDiag.h"
+#include "TrackedRowsVector.h"
 
 #include <algorithm>
 #include <cmath>
@@ -145,10 +146,14 @@ TableViewRowFlattener::TableViewRowFlattener(
     ITrackerHandleManager const* owner,
     std::function<winrt::IInspectable()> pinOwner,
     winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view) :
+    m_trackerOwner(owner),
     m_view(owner, view),
     m_pinOwner(std::move(pinOwner)),
     m_flatView(owner),
-    m_itemsSourceView(owner)
+    m_itemsSourceView(owner),
+    m_viewGroups(owner),
+    m_groupRows(owner),
+    m_groupRowsView(owner)
 {
     if (!view)
     {
@@ -160,7 +165,8 @@ TableViewRowFlattener::TableViewRowFlattener(
         m_uiQueue = winrt::make_weak(queue);
     }
 
-    m_groupRowsView = winrt::ItemsSourceView{ m_groupRows };
+    m_groupRows.set(winrt::make<TrackedRowsVector>().as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>());
+    m_groupRowsView.set(winrt::ItemsSourceView{ m_groupRows.get() });
 
     m_groupExpansion.SetChangedHandler(
         [this](ShapingHelpers::RowExpansionModel::Change const& change)
@@ -179,11 +185,94 @@ TableViewRowFlattener::~TableViewRowFlattener()
             ShapingHelpers::SafeRevokeWith([&] { notify.PropertyChanged(m_viewPropertyChangedToken); });
         }
     }
-    if (m_viewGroups && m_viewGroupsChangedToken.value)
+    if (m_viewGroupsChangedToken.value)
     {
-        ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.VectorChanged(m_viewGroupsChangedToken); });
+        if (auto const groups = m_viewGroups.safe_get())
+        {
+            ShapingHelpers::SafeRevokeWith([&] { groups.VectorChanged(m_viewGroupsChangedToken); });
+        }
     }
     UnsubscribeFromGroupItems();
+}
+
+TableViewRowFlattener::StoredViewGroup::StoredViewGroup(ITrackerHandleManager const* owner, ViewGroup const& group) :
+    Identity(group.Identity),
+    KeyIdentity(group.KeyIdentity),
+    Key(owner, group.Key),
+    Items(owner, group.Items),
+    Object(owner, group.Object),
+    Inner(owner, group.Inner)
+{
+    Snapshot.reserve(group.Snapshot.size());
+    for (auto const& item : group.Snapshot)
+    {
+        Snapshot.emplace_back(owner, item);
+    }
+}
+
+TableViewRowFlattener::ViewGroup TableViewRowFlattener::StoredViewGroup::Load() const
+{
+    ViewGroup group;
+    group.Identity = Identity;
+    group.Key = Key.get();
+    group.KeyIdentity = KeyIdentity;
+    group.Items = Items.get();
+    group.Snapshot.reserve(Snapshot.size());
+    for (auto const& item : Snapshot)
+    {
+        group.Snapshot.push_back(item.get());
+    }
+    group.Object = Object.get();
+    group.Inner = Inner.get();
+    return group;
+}
+
+void TableViewRowFlattener::StoreGroups(std::vector<ViewGroup> const& groups)
+{
+    std::vector<StoredViewGroup> stored;
+    stored.reserve(groups.size());
+    for (auto const& group : groups)
+    {
+        stored.emplace_back(m_trackerOwner, group);
+    }
+    m_groups = std::move(stored);
+}
+
+std::vector<TableViewRowFlattener::ViewGroup> TableViewRowFlattener::LoadGroups() const
+{
+    std::vector<ViewGroup> groups;
+    groups.reserve(m_groups.size());
+    for (auto const& group : m_groups)
+    {
+        groups.push_back(group.Load());
+    }
+    return groups;
+}
+
+TableViewRowFlattener::StoredGroupInfo::StoredGroupInfo(ITrackerHandleManager const* owner, GroupInfo const& group) :
+    Identity(group.Identity),
+    Key(owner, group.Key),
+    KeyIdentity(group.KeyIdentity),
+    Level(group.Level),
+    Group(owner, group.Group),
+    InnerGroup(owner, group.InnerGroup)
+{
+}
+
+TableViewRowFlattener::GroupInfo TableViewRowFlattener::StoredGroupInfo::Load() const
+{
+    return { Identity, Key.get(), KeyIdentity, Level, Group.get(), InnerGroup.get() };
+}
+
+std::vector<TableViewRowFlattener::GroupInfo> TableViewRowFlattener::LiveGroups() const
+{
+    std::vector<GroupInfo> groups;
+    groups.reserve(m_liveGroups.size());
+    for (auto const& group : m_liveGroups)
+    {
+        groups.push_back(group.Load());
+    }
+    return groups;
 }
 
 winrt::hstring TableViewRowFlattener::ObjectIdentity(winrt::IInspectable const& item)
@@ -294,16 +383,16 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
     try
     {
         auto const groups = m_view.get().CollectionGroups();
-        if (groups == m_viewGroups)
+        if (m_viewGroups == groups)
         {
             return false;
         }
 
         if (m_viewGroups && m_viewGroupsChangedToken.value)
         {
-            ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.VectorChanged(m_viewGroupsChangedToken); });
+            ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.get().VectorChanged(m_viewGroupsChangedToken); });
         }
-        m_viewGroups = nullptr;
+        m_viewGroups.set(nullptr);
         m_viewGroupsChangedToken = {};
         m_groups.clear();
         ++m_viewGroupsGeneration;
@@ -311,7 +400,7 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
 
         if (groups)
         {
-            m_viewGroups = groups;
+            m_viewGroups.set(groups);
             // The rows of the replaced groups are rebuilt even when the new ones read as the same (or both are empty).
             m_viewGroupsReplaced = true;
             // Subscribe first: the app getters the read calls can change the groups.
@@ -337,9 +426,9 @@ bool TableViewRowFlattener::AttachViewGroupsNow()
             static_cast<unsigned int>(winrt::to_hresult()));
         if (m_viewGroups && m_viewGroupsChangedToken.value)
         {
-            ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.VectorChanged(m_viewGroupsChangedToken); });
+            ShapingHelpers::SafeRevokeWith([&] { m_viewGroups.get().VectorChanged(m_viewGroupsChangedToken); });
         }
-        m_viewGroups = nullptr;
+        m_viewGroups.set(nullptr);
         m_viewGroupsChangedToken = {};
         m_viewGroupsReplaced = false;
         m_groups.clear();
@@ -417,7 +506,7 @@ void TableViewRowFlattener::UpdateCore()
     {
         DetachGroupRows();
         AttachGroupRows();
-        SetKind(Kind::Grouped, m_groupRowsView);
+        SetKind(Kind::Grouped, m_groupRowsView.get());
     }
 }
 
@@ -457,7 +546,7 @@ std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForKey(winrt
     }
 
     auto const keyIdentity = IdentityForKey(key);
-    GroupInfo const* subgroup = nullptr;
+    StoredGroupInfo const* subgroup = nullptr;
     bool ambiguous = false;
     for (auto const& group : m_liveGroups)
     {
@@ -485,7 +574,7 @@ std::optional<winrt::hstring> TableViewRowFlattener::TryResolveGroupForObject(wi
     auto const address = CanonicalAddress(group);
     for (auto const& live : m_liveGroups)
     {
-        if (CanonicalAddress(live.Group) == address || (live.InnerGroup && CanonicalAddress(live.InnerGroup) == address))
+        if (CanonicalAddress(live.Group.get()) == address || (live.InnerGroup && CanonicalAddress(live.InnerGroup.get()) == address))
         {
             return live.Identity;
         }
@@ -642,11 +731,12 @@ void TableViewRowFlattener::ReadViewGroups()
         std::vector<ViewGroup> groups;
         // Identities are unambiguous (ScalarIdentity), so "#n" cannot collide with another key: no probing.
         std::unordered_map<winrt::hstring, uint32_t> identityCounts;
-        uint32_t const groupCount = m_viewGroups.Size();
+        auto const viewGroups = m_viewGroups.get();
+        uint32_t const groupCount = viewGroups.Size();
         groups.reserve(groupCount);
         for (uint32_t g = 0; g < groupCount; ++g)
         {
-            auto const groupObject = m_viewGroups.GetAt(g);
+            auto const groupObject = viewGroups.GetAt(g);
             if (!groupObject)
             {
                 continue;
@@ -689,15 +779,15 @@ void TableViewRowFlattener::ReadViewGroups()
         std::vector<size_t> replacedObjects;
         for (size_t i = 0; same && i < groups.size(); ++i)
         {
-            same = groups[i].Identity == m_groups[i].Identity && groups[i].Items && groups[i].Items == m_groups[i].Items &&
-                groups[i].Inner == m_groups[i].Inner;
-            if (same && groups[i].Object != m_groups[i].Object)
+            same = groups[i].Identity == m_groups[i].Identity && groups[i].Items && groups[i].Items == m_groups[i].Items.get() &&
+                groups[i].Inner == m_groups[i].Inner.get();
+            if (same && groups[i].Object != m_groups[i].Object.get())
             {
                 replacedObjects.push_back(i);
             }
         }
 
-        m_groups = std::move(groups);
+        StoreGroups(groups);
         if (!same)
         {
             if (m_groupRowsAttached)
@@ -737,7 +827,7 @@ void TableViewRowFlattener::RefreshGroupObjects(std::vector<size_t> const& index
     std::vector<Replaced> replaced;
     for (auto const index : indexes)
     {
-        replaced.push_back({ m_groups[index].Identity, m_groups[index].Key, m_groups[index].Object });
+        replaced.push_back({ m_groups[index].Identity, m_groups[index].Key.get(), m_groups[index].Object.get() });
     }
 
     for (auto const& group : replaced)
@@ -746,8 +836,8 @@ void TableViewRowFlattener::RefreshGroupObjects(std::vector<size_t> const& index
         {
             if (live.Level == 0 && live.Identity == group.Identity)
             {
-                live.Key = group.Key;
-                live.Group = group.Object;
+                live.Key.set(group.Key);
+                live.Group.set(group.Object);
             }
         }
     }
@@ -764,15 +854,16 @@ void TableViewRowFlattener::RefreshGroupObjects(std::vector<size_t> const& index
         });
 
         // A header row is immutable: one Replace per header carries the new group object, without a Reset.
+        auto const rows = m_groupRows.get();
         for (auto const& group : replaced)
         {
-            const uint32_t count = m_groupRows.Size();
+            const uint32_t count = rows.Size();
             for (uint32_t i = 0; i < count; ++i)
             {
-                auto const entry = TryGetGroupedEntry(m_groupRows.GetAt(i));
+                auto const entry = TryGetGroupedEntry(rows.GetAt(i));
                 if (entry && entry->Level() == 0 && entry->Identity() == group.Identity)
                 {
-                    m_groupRows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), group.Key, entry->GroupItemCount(),
+                    rows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), group.Key, entry->GroupItemCount(),
                         entry->IsExpanded(), entry->Level(), entry->HasSubgroups(), group.Object));
                     break;
                 }
@@ -816,7 +907,7 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
     {
         // A copy: the group enumerators and GroupItems/Group/Key getters below are app code, which can replace m_groups
         // (a re-read of the view's groups). That re-read schedules its own rebuild of the rows.
-        auto const groups = m_groups;
+        auto const groups = LoadGroups();
         // A shaping view raises every change below a top-level group on that group's items too, so only those are
         // observed; any other view's subgroup and leaf vectors are observed as well.
         const bool observeNested = !m_isShapingView;
@@ -1010,13 +1101,13 @@ std::vector<winrt::IInspectable> TableViewRowFlattener::ReadGroupItems(winrt::hs
 {
     if (m_groupRowsAttached)
     {
-        for (auto const& group : m_groups)
+        for (auto const& stored : m_groups)
         {
-            if (group.Identity == groupIdentity)
+            if (stored.Identity == groupIdentity)
             {
                 // Copied before the enumeration (app code) can replace m_groups.
-                auto const items = group.Items;
-                return items ? ShapingHelpers::EnumerateInspectableItems(items) : group.Snapshot;
+                auto const group = stored.Load();
+                return group.Items ? ShapingHelpers::EnumerateInspectableItems(group.Items) : group.Snapshot;
             }
         }
     }
@@ -1061,6 +1152,41 @@ void TableViewRowFlattener::RebuildGroupRows()
         auto slices = ReadGroupSlices(observe);
         revokePrevious.reset();
 
+        // A group object shown under another identity before (one of several groups with one key, after an earlier one
+        // left) keeps its own expansion. The automation elements of the identity it takes (which named another group)
+        // and of the one it leaves (which a later group can take) are retired. All states are read before any is moved.
+        std::vector<winrt::hstring> reassigned;
+        {
+            std::unordered_map<uintptr_t, winrt::hstring> previousIdentities;
+            std::unordered_map<winrt::hstring, uintptr_t> previousObjects;
+            for (auto const& live : m_liveGroups)
+            {
+                if (live.Group)
+                {
+                    previousIdentities.emplace(CanonicalAddress(live.Group.get()), live.Identity);
+                    previousObjects.emplace(live.Identity, CanonicalAddress(live.Group.get()));
+                }
+            }
+            std::vector<std::pair<winrt::hstring, bool>> carried;
+            for (auto const& slice : slices)
+            {
+                auto const address = CanonicalAddress(slice.Group);
+                auto const previous = address ? previousIdentities.find(address) : previousIdentities.end();
+                auto const sameObject = previousObjects.find(slice.Identity);
+                if (previous != previousIdentities.end() && previous->second != slice.Identity &&
+                    (sameObject == previousObjects.end() || sameObject->second != address))
+                {
+                    reassigned.push_back(slice.Identity);
+                    reassigned.push_back(previous->second);
+                    carried.emplace_back(GroupIntentKey(slice.Identity), m_groupExpansion.IsExpanded(GroupIntentKey(previous->second)));
+                }
+            }
+            for (auto const& [intentKey, isExpanded] : carried)
+            {
+                m_groupExpansion.SetExpandedSilently(intentKey, isExpanded);
+            }
+        }
+
         // One Reset for the whole set: per-item Adds during a known full rebuild cost one layout pass each.
         std::vector<winrt::IInspectable> built;
         std::unordered_set<winrt::hstring> liveKeys;
@@ -1091,12 +1217,21 @@ void TableViewRowFlattener::RebuildGroupRows()
             }
         }
 
-        m_liveGroups = std::move(liveGroups);
+        m_liveGroups.clear();
+        m_liveGroups.reserve(liveGroups.size());
+        for (auto const& group : liveGroups)
+        {
+            m_liveGroups.emplace_back(m_trackerOwner, group);
+        }
         m_hasSubgroupRows = hasSubgroupRows;
         // Silent: pruning a dead key changes no live key's state.
         m_groupExpansion.RetainOnly(liveKeys);
 
-        m_groupRows.ReplaceAll(built);
+        if (!reassigned.empty() && m_groupsReassigned)
+        {
+            m_groupsReassigned(reassigned);
+        }
+        m_groupRows.get().ReplaceAll(built);
     } while (runPending);
 
     RunPendingAttachViewGroups();
@@ -1105,7 +1240,7 @@ void TableViewRowFlattener::RebuildGroupRows()
 // Any change inside a view group rebuilds the rows.
 void TableViewRowFlattener::SubscribeToGroupItems(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& items)
 {
-    GroupItemsSubscription subscription{ items };
+    GroupItemsSubscription subscription{ tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>{ m_trackerOwner, items } };
     subscription.Token = items.VectorChanged(
         [weakThis = weak_from_this()](auto&&, auto&&)
         {
@@ -1125,10 +1260,14 @@ void TableViewRowFlattener::RevokeGroupItemsSubscriptions(std::vector<GroupItems
 {
     for (auto& subscription : subscriptions)
     {
-        if (subscription.Items && subscription.Token.value)
+        // safe_get: this runs from the destructor too, while the owner can be releasing its tracker references.
+        ShapingHelpers::SafeRevokeWith([&]
         {
-            ShapingHelpers::SafeRevokeWith([&] { subscription.Items.VectorChanged(subscription.Token); });
-        }
+            if (auto const items = subscription.Token.value ? subscription.Items.safe_get() : nullptr)
+            {
+                items.VectorChanged(subscription.Token);
+            }
+        });
     }
     subscriptions.clear();
 }
@@ -1145,9 +1284,9 @@ void TableViewRowFlattener::ReleaseGroupRows()
     // Expansion intent is kept: the groups can come back.
     m_liveGroups.clear();
     m_hasSubgroupRows = false;
-    if (m_groupRows.Size() > 0)
+    if (auto const rows = m_groupRows.get(); rows.Size() > 0)
     {
-        m_groupRows.Clear();
+        rows.Clear();
     }
 }
 
@@ -1181,15 +1320,15 @@ void TableViewRowFlattener::CollapseAllGroups()
     m_groupExpansion.SetAllExpanded(false);
 }
 
-TableViewRowFlattener::GroupInfo const* TableViewRowFlattener::TryGetLiveGroup(winrt::hstring const& groupIdentity) const
+std::optional<TableViewRowFlattener::GroupInfo> TableViewRowFlattener::TryGetLiveGroup(winrt::hstring const& groupIdentity) const
 {
     if (groupIdentity.empty())
     {
-        return nullptr;
+        return std::nullopt;
     }
     auto const found = std::find_if(m_liveGroups.begin(), m_liveGroups.end(),
-        [&](GroupInfo const& group) { return group.Identity == groupIdentity; });
-    return found != m_liveGroups.end() ? &*found : nullptr;
+        [&](StoredGroupInfo const& group) { return group.Identity == groupIdentity; });
+    return found != m_liveGroups.end() ? std::optional<GroupInfo>{ found->Load() } : std::nullopt;
 }
 
 void TableViewRowFlattener::OnGroupExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change)
@@ -1242,10 +1381,11 @@ bool TableViewRowFlattener::TryApplyGroupExpansionSplice(winrt::hstring const& i
         return false;
     }
 
-    const uint32_t count = m_groupRows.Size();
+    auto const rows = m_groupRows.get();
+    const uint32_t count = rows.Size();
     for (uint32_t i = 0; i < count; ++i)
     {
-        auto const entry = TryGetGroupedEntry(m_groupRows.GetAt(i));
+        auto const entry = TryGetGroupedEntry(rows.GetAt(i));
         if (!entry || GroupIntentKey(entry->Identity()) != intentKey)
         {
             continue;
@@ -1259,7 +1399,7 @@ bool TableViewRowFlattener::TryApplyGroupExpansionSplice(winrt::hstring const& i
         const int32_t groupItemCount = entry->GroupItemCount();
 
         // GroupedEntry is immutable: one Replace refreshes the chevron without touching any other row.
-        m_groupRows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), entry->Key(), groupItemCount, expand, entry->Level(), false, entry->Group()));
+        rows.SetAt(i, winrt::make<GroupedEntry>(entry->Identity(), entry->Key(), groupItemCount, expand, entry->Level(), false, entry->Group()));
 
         if (expand)
         {
@@ -1273,7 +1413,7 @@ bool TableViewRowFlattener::TryApplyGroupExpansionSplice(winrt::hstring const& i
             uint32_t insertAt = i + 1;
             for (auto const& item : items)
             {
-                m_groupRows.InsertAt(insertAt++, item);
+                rows.InsertAt(insertAt++, item);
             }
         }
         else
@@ -1282,11 +1422,11 @@ bool TableViewRowFlattener::TryApplyGroupExpansionSplice(winrt::hstring const& i
             const uint32_t firstData = i + 1;
             for (int32_t removed = 0; removed < groupItemCount; ++removed)
             {
-                if (firstData >= m_groupRows.Size() || TryGetGroupedEntry(m_groupRows.GetAt(firstData)))
+                if (firstData >= rows.Size() || TryGetGroupedEntry(rows.GetAt(firstData)))
                 {
                     return false;
                 }
-                m_groupRows.RemoveAt(firstData);
+                rows.RemoveAt(firstData);
             }
         }
 

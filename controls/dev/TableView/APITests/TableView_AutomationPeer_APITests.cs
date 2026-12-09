@@ -2394,6 +2394,73 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that when the first of two groups with one key leaves the view, the group that takes its identity keeps its own expansion, and neither the element held for the group that left nor the one held for the identity the remaining group left can act on a group, including a group with the key added later.")]
+        public void VerifyHeldDuplicateKeyGroupElementIsRetiredWhenItsGroupLeaves()
+        {
+            TableView tableView = null;
+            AppObservableVector<object> groups = null;
+            IExpandCollapseProvider heldProvider = null;
+            IExpandCollapseProvider heldSecondProvider = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = TableViewShapingTestHelpers.MakeShapedPeople().Cast<object>().ToList();
+                groups = new AppObservableVector<object>();
+                groups.Add(AppViewGroup.WithItems("Team", people.Take(3)));
+                groups.Add(AppViewGroup.WithItems("Team", people.Skip(3)));
+                tableView = TableViewBindingTestHelpers.CreateBindingTable(new AppCollectionView(people, groups));
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var held = RowPeerOf(GetGroupHeader(tableView, 0));
+                heldProvider = (IExpandCollapseProvider)held.GetPattern(PatternInterface.ExpandCollapse);
+                heldSecondProvider = (IExpandCollapseProvider)RowPeerOf(GetGroupHeader(tableView, 1)).GetPattern(PatternInterface.ExpandCollapse);
+                heldProvider.Collapse();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(GetGroupInfo(tableView, 0).IsExpanded, "Precondition: the first group collapsed.");
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, "Precondition: the second group is expanded.");
+                groups.RemoveAt(0);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1 + 3, GetProjectedItems(tableView).Count, "Precondition: the remaining group's header and rows are shown.");
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpanded, "The remaining group keeps its own expanded state.");
+                VerifyElementNotAvailable(() => heldProvider.Collapse(), "Collapse through the element of the group that left");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpanded, "The remaining group was not collapsed through it.");
+                // Takes the identity the remaining group left.
+                groups.Add(AppViewGroup.WithItems("Team", new object[] { new ShapedPerson("Kai", "Counsel", "Legal") }));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, "Precondition: the added group is expanded.");
+                VerifyElementNotAvailable(() => heldSecondProvider.Collapse(), "Collapse through the element held for the identity the remaining group left");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupInfo(tableView, 0).IsExpanded, "The remaining group was not collapsed.");
+                Verify.IsTrue(GetGroupInfo(tableView, 1).IsExpanded, "The added group was not collapsed.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a group header element forwards the header's AutomationProperties and culture, and its ScrollItem brings the header into view (#12443).")]
         public void VerifyGroupHeaderElementForwardsMetadataCultureAndScrollItem()
         {

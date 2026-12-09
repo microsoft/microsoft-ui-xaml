@@ -31,9 +31,9 @@ RowMetadataProvider::~RowMetadataProvider()
 
     try
     {
-        if (m_rows && m_rowsChangedToken)
+        if (auto const rows = m_subscribedRows.get(); rows && m_rowsChangedToken)
         {
-            m_rows.CollectionChanged(m_rowsChangedToken);
+            rows.CollectionChanged(m_rowsChangedToken);
         }
     }
     catch (...)
@@ -62,16 +62,17 @@ RowMetadataProvider::RowMetadataProvider(
     FlattenerPtr const& flattener,
     ItemKeySelector const& itemKeySelector) :
     m_sourceKind(sourceKind),
-    m_rows(rows),
+    m_flatRows(flattener ? nullptr : rows),
     m_flattener(flattener),
     m_itemKeySelector(itemKeySelector)
 {
     // So the reverse map cannot outlive the rows it describes: a stale identity would resolve to a moved
     // or deleted row.
     std::weak_ptr<bool> weakAlive = m_alive;
-    if (m_rows)
+    if (rows)
     {
-        m_rowsChangedToken = m_rows.CollectionChanged([this, weakAlive](auto&&, auto&&)
+        m_subscribedRows = winrt::make_weak(rows);
+        m_rowsChangedToken = rows.CollectionChanged([this, weakAlive](auto&&, auto&&)
         {
             if (weakAlive.lock())
             {
@@ -98,7 +99,8 @@ void RowMetadataProvider::EnsureIdentityIndex()
     m_identityToIndex.clear();
     m_identityIndexValid = true;
 
-    const int32_t rowCount = m_rows ? m_rows.Count() : 0;
+    auto const rows = Rows();
+    const int32_t rowCount = rows ? rows.Count() : 0;
     if (rowCount <= 0)
     {
         return;
@@ -158,9 +160,10 @@ void RowMetadataProvider::EnsureGroupHeaderIndices(int32_t rowCount)
     }
 
     m_groupHeaderIndices.clear();
+    auto const rows = Rows();
     for (int32_t i = 0; i < rowCount; ++i)
     {
-        if (TryGetGroupedEntry(m_rows.GetAt(i)))
+        if (TryGetGroupedEntry(rows.GetAt(i)))
         {
             m_groupHeaderIndices.push_back(i);
         }
@@ -178,12 +181,12 @@ bool RowMetadataProvider::TryGetGroupMembership(
     groupSize = 0;
 
     // Only answer for our own rows, so the index can't resolve against stale ones.
-    if (m_sourceKind != SourceKind::Grouped || !m_rows || !rows || !SameObject(rows, m_rows))
+    if (m_sourceKind != SourceKind::Grouped || !Rows() || !rows || !SameObject(rows, Rows()))
     {
         return false;
     }
 
-    const auto rowCount = m_rows.Count();
+    const auto rowCount = Rows().Count();
     if (index < 0 || index >= rowCount)
     {
         return false;
@@ -214,12 +217,12 @@ bool RowMetadataProvider::TryGetGroupHeaderSet(
 {
     position = 0;
     size = 0;
-    if (m_sourceKind != SourceKind::Grouped || !m_rows || !rows || !SameObject(rows, m_rows))
+    if (m_sourceKind != SourceKind::Grouped || !Rows() || !rows || !SameObject(rows, Rows()))
     {
         return false;
     }
 
-    const auto rowCount = m_rows.Count();
+    const auto rowCount = Rows().Count();
     if (index < 0 || index >= rowCount)
     {
         return false;
@@ -315,13 +318,13 @@ winrt::hstring RowMetadataProvider::GetIdentity(int32_t index)
     switch (m_sourceKind)
     {
     case SourceKind::Flat:
-        if (!m_rows)
+        if (!Rows())
         {
             throw winrt::hresult_out_of_bounds();
         }
-        if (m_rows.HasKeyIndexMapping())
+        if (Rows().HasKeyIndexMapping())
         {
-            return m_rows.KeyFromIndex(index);
+            return Rows().KeyFromIndex(index);
         }
         return GetItemKey(GetRow(index));
 
@@ -379,25 +382,31 @@ bool RowMetadataProvider::WouldChangeExpansion(winrt::hstring const& key, std::o
     }
 }
 
+winrt::ItemsSourceView RowMetadataProvider::Rows() const
+{
+    return m_flattener ? m_flattener->GroupedRows() : m_flatRows;
+}
+
 winrt::IInspectable RowMetadataProvider::GetRow(int32_t index) const
 {
-    if (!m_rows || index < 0 || index >= m_rows.Count())
+    auto const rows = Rows();
+    if (!rows || index < 0 || index >= rows.Count())
     {
         throw winrt::hresult_out_of_bounds();
     }
 
-    return m_rows.GetAt(index);
+    return rows.GetAt(index);
 }
 
 // One deeper than the header the row is under: 1, or more under a multi-level view's subgroup headers.
 int32_t RowMetadataProvider::DataRowGroupLevel(int32_t index)
 {
-    if (!m_rows)
+    if (!Rows())
     {
         return 1;
     }
 
-    const auto rowCount = m_rows.Count();
+    const auto rowCount = Rows().Count();
     EnsureGroupHeaderIndices(rowCount);
     const auto next = std::upper_bound(m_groupHeaderIndices.begin(), m_groupHeaderIndices.end(), index);
     if (next == m_groupHeaderIndices.begin())
@@ -460,7 +469,7 @@ bool RowMetadataProvider::TryGetGroupExpansionInfo(winrt::hstring const& identit
         return false;
     }
 
-    auto const* const group = m_flattener->TryGetLiveGroup(ResolveGroupFromKey(identity));
+    auto const group = m_flattener->TryGetLiveGroup(ResolveGroupFromKey(identity));
     if (!group)
     {
         return false;

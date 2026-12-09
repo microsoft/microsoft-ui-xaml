@@ -376,6 +376,7 @@ None of these are in public IDL or the XAML metadata provider.
 | `CollectionViewSource` view / `ICollectionViewShaping` (framework) | The one engine, owned by the view (`VectorCollectionView`; the CVS copies its rules into it): sort, filter, group, `CustomSort`, `DeferRefresh`, incremental flat updates. |
 | `TableViewRowFlattener` | The one row flattener (WPF `ItemContainerGenerator`'s role): turns the view's items and `CollectionGroups` into flat or grouped rows, and owns group expansion state. No shaping. |
 | `GroupedEntry` | A group header row: the group's identity, key, counts and expansion. |
+| `TrackedRowsVector` | The grouped rows the flattener publishes: an observable vector whose references to the rows are tracker references (reused across rebuilds), with one `Reset` per rebuild. |
 | `RowMetadataProvider` | Per-row kind, level, identity and expansion for grouped rows. |
 
 TableView has no shaping engine of its own: no sort, filter, group or live-shaping pipeline, and no comparer rank
@@ -403,6 +404,14 @@ only. TableView and the CVS shaping API therefore have to leave experimental tog
 
 ### View consumption: known risks
 
+- **Lifetime of the app's groups and rows.** The flattener keeps the view's `CollectionGroups`, its groups, their keys
+  and items vectors, the live groups and its subscriptions through tracker references owned by the table, and
+  publishes the grouped rows in a `TrackedRowsVector` (one reference tracker, one tracker handle per row, reused across
+  rebuilds). `GroupedEntry` and `TableViewGroupInfo` hold the key and the group object weakly when they support weak
+  references (strongly otherwise); the live groups keep the objects the rows were built with alive while their group
+  is shown, and a header's `TableViewGroupInfo` takes the current key on every update (a view can re-box an equal key). The GC sees every edge from the table into the app's groups, so a group key,
+  group or row that refers back to the page holding the table (or is that page) does not keep the page alive.
+  `RowMetadataProvider` reads the grouped rows from the flattener and holds no strong reference to them.
 - **App groups are app objects.** TableView reads an app view's nested groups (`GroupItems` that are
   groups) with an explicit stack: a group seen before (a group that contains itself, or a cycle) is skipped, and
   levels below 64 are shown as leaves, so a malformed group graph cannot overflow the stack.

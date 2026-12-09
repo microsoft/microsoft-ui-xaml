@@ -99,6 +99,8 @@ public:
     winrt::IInspectable GroupEntryInternal() const { return m_groupEntry.get(); }
     void SetGroupEntryInternal(winrt::IInspectable const& entry) { m_groupEntry.set(entry); }
     void SyncGroupAutomationPeerInternal(winrt::AutomationPeer const& headerPeer, bool newBinding, winrt::hstring const& groupIdentity);
+    // A group's element (from SyncGroupAutomationPeerInternal) stops acting on any group: it is not available from now on.
+    static void RetireGroupAutomationElementInternal(winrt::AutomationPeer const& element);
     bool HasContentAutomationPeersInternal();
     bool IsExpanderPartInternal(winrt::DependencyObject element);
 

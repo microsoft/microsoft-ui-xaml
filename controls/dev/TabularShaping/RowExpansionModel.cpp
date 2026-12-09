@@ -78,6 +78,23 @@ namespace ShapingHelpers
         RaiseChanged(std::move(change));
     }
 
+    void RowExpansionModel::SetExpandedSilently(winrt::hstring const& key, bool isExpanded)
+    {
+        if (key.empty())
+        {
+            return;
+        }
+
+        if (isExpanded == m_defaultExpanded)
+        {
+            m_nonDefault.erase(key);
+        }
+        else
+        {
+            m_nonDefault.insert(key);
+        }
+    }
+
     void RowExpansionModel::SetAllExpanded(bool isExpanded)
     {
         SetDefaultExpanded(isExpanded);

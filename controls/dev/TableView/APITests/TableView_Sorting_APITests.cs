@@ -2520,6 +2520,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an ItemsSource set by the app view's SortDescriptions event add accessor, while TableView adopts that view, wins: the table follows a sort applied to the replacement view, not the view it was adopting.")]
+        public void VerifyItemsSourceSetBySortSubscriptionWins()
+        {
+            TableView tableView = null;
+            ICollectionView replacement = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateSortTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                replacement = MakeShapingView(MakeShapedPeople()).View;
+                var view = new AppShapingView(MakeShapedPeople());
+                var reentered = false;
+                ((AppObservableVector<SortDescription>)view.SortDescriptions).VectorChangedAdded = () =>
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        tableView.ItemsSource = replacement;
+                    }
+                };
+                tableView.ItemsSource = view;
+                Verify.IsTrue(reentered, "Precondition: ItemsSource was set while the view's sort was subscribed.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(replacement, tableView.ItemsSource, "The source set last stays the ItemsSource.");
+                ((ICollectionViewShaping)replacement).SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(SortDirection.Ascending, tableView.Columns[0].SortDirection, "The arrow follows the replacement view's sort."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a SortDirection callback that replaces ItemsSource during SortByColumn ends the sort for the replaced source (no Sorted), and one that selects a row keeps that selection rather than the one the sort captured.")]
         [TestProperty("data:Callback", "{ReplaceItemsSource, Select}")]
         public void VerifySortDirectionCallbackSupersedesTheSort()
