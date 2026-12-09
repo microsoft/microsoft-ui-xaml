@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using WinUIProfiler.Engine.Storage;
 
 namespace WinUIProfiler.Cli;
@@ -19,7 +20,11 @@ internal static class InteractionCommand
             }
             var options = CommandArguments.Parse(args.Skip(1), ["--config", "--offset", "--count"], ["--json"]);
             options.RequirePositionals(1);
-            var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+            var jsonOptions = new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
+                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+            };
             using var stream = File.OpenRead(options.Required("--config"));
             var config = JsonSerializer.Deserialize<InteractionConfig>(stream, jsonOptions)
                 ?? throw new InvalidDataException("Interaction configuration cannot be null.");

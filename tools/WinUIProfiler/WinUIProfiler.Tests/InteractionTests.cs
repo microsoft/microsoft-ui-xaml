@@ -154,6 +154,13 @@ internal static class InteractionTests
                 Check(json.RootElement.GetProperty("total").GetInt32() == 1 &&
                     json.RootElement.GetProperty("intervals")[0].GetProperty("elapsedMilliseconds").GetDouble() == 10,
                     "Whole-action mode must read the real recorded pair without a stage field.");
+            File.WriteAllText(configPath, JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1, providerId = marker.Id, startEvent = "Whole/Start", stopEvent = "Whole/Stop",
+                correlationField = "InteractionId", stageFiled = "Stage"
+            }));
+            Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, default) == 3,
+                "Unknown configuration fields must not silently change the selected marker contract.");
             using var canceled = new CancellationTokenSource();
             canceled.Cancel();
             Check(CliApplication.Run(["interactions", path, "--config", configPath], output, error, canceled.Token) == 4,
