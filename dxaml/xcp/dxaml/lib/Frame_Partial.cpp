@@ -146,6 +146,9 @@ Frame::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             transientCacheSize = static_cast<UINT>(args.m_pNewValue->AsSigned());    // We use AsEnum for all unsigned integers
             IFC(m_upNavigationCache->ChangeTransientCacheSize(transientCacheSize));
             break;
+
+        default:
+            break;
     }
 
 Cleanup:

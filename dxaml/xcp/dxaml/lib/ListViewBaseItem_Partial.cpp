@@ -717,15 +717,10 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
     UINT pointerId = 0;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
     ctl::ComPtr<ListViewBase> spListView;
-    BOOLEAN isSelectionEnabled = FALSE;
     BOOLEAN isVisualStateChangePending = FALSE;
     GestureModes gestureFollowing = GestureModes::None;
     BOOLEAN rightTappedPending = FALSE;
 
-    xaml_controls::ListViewSelectionMode selectionMode = xaml_controls::ListViewSelectionMode_Single;
-
-    bool isLeftClick = false;
-    bool isRightClick = false;
     std::wstring gestureId;
     const auto traceSession = Instrumentation::GetXamlTraceSession();
 
@@ -752,8 +747,6 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
 
     if (spListView)
     {
-        IFC(spListView->get_SelectionMode(&selectionMode));
-        isSelectionEnabled = selectionMode != xaml_controls::ListViewSelectionMode_None;
         traceSession->GetUniqueId(spListView->m_itemSelectionGestureId);
         gestureId = spListView->m_itemSelectionGestureId;
     }
@@ -776,8 +769,6 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
         // if the mouse left button was the one released...
         if (m_isLeftButtonPressed && !isLeftButtonPressed)
         {
-            isLeftClick = true;
-
             // When pen is released after holding, there will be right-tapped event fired.
             ASSERT(!rightTappedPending || pointerDeviceType == mui::PointerDeviceType_Pen);
 
@@ -793,7 +784,6 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
         // if the mouse right button was the one released...
         if (m_isRightButtonPressed && !isRightButtonPressed)
         {
-            isRightClick = true;
             m_isRightButtonPressed = FALSE;
             isVisualStateChangePending = TRUE;
         }
@@ -1105,6 +1095,7 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerCaptureLost(
     UINT pointerId = 0;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
     BOOLEAN isVisualStateChangePending = FALSE;
+    CDependencyObject* pHandle = nullptr;
 
     IFC(ListViewBaseItemGenerated::OnPointerCaptureLost(pArgs));
 
@@ -1148,7 +1139,7 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerCaptureLost(
         m_tpLastTouchPressedArgs.Clear();
     }
 
-    CDependencyObject* pHandle = GetHandle();
+    pHandle = GetHandle();
     if (isVisualStateChangePending && 
         pHandle &&
         !pHandle->IsProcessingEnterLeave())
@@ -2008,6 +1999,8 @@ _Check_return_ HRESULT ListViewBaseItem::OnPropertyChanged2(_In_ const PropertyC
                 }
             }
             break;
+        default:
+            break;
     }
 
 Cleanup:
@@ -2130,6 +2123,8 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
                 }
                 break;
             }
+            default:
+                break;
         }
     }
 
@@ -2183,7 +2178,10 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyUp(
                 case wsy::VirtualKey_GamepadA:
                 {
                     VERIFYHR(SetIsKeyboardPressed(FALSE /* isKeyboardPressed */));
+                    break;
                 }
+                default:
+                    break;
             }
         });
 
@@ -2203,6 +2201,8 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyUp(
 
                 break;
             }
+            default:
+                break;
         }
     }
 
@@ -2544,6 +2544,8 @@ _Check_return_ HRESULT ListViewBaseItem::StartTouchTimer(
         case TouchTimerState::ReleasedTimer:
             timeSpan.Duration = LISTVIEWBASEITEM_TOUCH_RELEASED_TIMER * TICKS_PER_MILLISECOND;
             break;
+        case TouchTimerState::NoTimer:
+            break;
     }
 
     // set the interval
@@ -2603,6 +2605,8 @@ _Check_return_ HRESULT ListViewBaseItem::TouchTimerTickHandler()
 
         case TouchTimerState::ReleasedTimer:
             m_inPressedForTouch = FALSE;
+            break;
+        case TouchTimerState::NoTimer:
             break;
     }
 

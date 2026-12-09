@@ -648,6 +648,9 @@ VirtualizingStackPanel::OnPropertyChanged2(_In_ const PropertyChangedParams& arg
         case KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular:
             IFC(OnAreScrollSnapPointsRegularChanged());
             break;
+
+        default:
+            break;
     }
 
 Cleanup:
@@ -1514,9 +1517,9 @@ VirtualizingStackPanel::CleanupContainers(
         performCleanup = TRUE;
 
         if (IsOutsideCacheWindow(itemIndex) &&
-            childIndex != focusedChild &&
-            childIndex != previousFocusable &&
-            childIndex != nextFocusable)
+            childIndex != static_cast<UINT>(focusedChild) &&
+            childIndex != static_cast<UINT>(previousFocusable) &&
+            childIndex != static_cast<UINT>(nextFocusable))
         {
             BOOLEAN isInsideViewWindow = FALSE;
             ctl::ComPtr<xaml::IUIElement> spChild;

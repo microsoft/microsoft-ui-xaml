@@ -260,7 +260,7 @@ void PersonPictureProperties::OnTemplateSettingsPropertyChanged(
 
 void PersonPictureProperties::BadgeGlyph(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_BadgeGlyphProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -273,7 +273,7 @@ winrt::hstring PersonPictureProperties::BadgeGlyph()
 
 void PersonPictureProperties::BadgeImageSource(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_BadgeImageSourceProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -286,7 +286,7 @@ winrt::ImageSource PersonPictureProperties::BadgeImageSource()
 
 void PersonPictureProperties::BadgeNumber(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_BadgeNumberProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -299,7 +299,7 @@ int PersonPictureProperties::BadgeNumber()
 
 void PersonPictureProperties::BadgeText(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_BadgeTextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -312,7 +312,7 @@ winrt::hstring PersonPictureProperties::BadgeText()
 
 void PersonPictureProperties::Contact(winrt::Contact const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_ContactProperty, ValueHelper<winrt::Contact>::BoxValueIfNecessary(value));
     }
@@ -325,7 +325,7 @@ winrt::Contact PersonPictureProperties::Contact()
 
 void PersonPictureProperties::DisplayName(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_DisplayNameProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -338,7 +338,7 @@ winrt::hstring PersonPictureProperties::DisplayName()
 
 void PersonPictureProperties::Initials(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_InitialsProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -351,7 +351,7 @@ winrt::hstring PersonPictureProperties::Initials()
 
 void PersonPictureProperties::IsGroup(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_IsGroupProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -364,7 +364,7 @@ bool PersonPictureProperties::IsGroup()
 
 void PersonPictureProperties::PreferSmallImage(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_PreferSmallImageProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -377,7 +377,7 @@ bool PersonPictureProperties::PreferSmallImage()
 
 void PersonPictureProperties::ProfilePicture(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_ProfilePictureProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -390,7 +390,7 @@ winrt::ImageSource PersonPictureProperties::ProfilePicture()
 
 void PersonPictureProperties::TemplateSettings(winrt::PersonPictureTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPicture*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::PersonPictureTemplateSettings>::BoxValueIfNecessary(value));
     }

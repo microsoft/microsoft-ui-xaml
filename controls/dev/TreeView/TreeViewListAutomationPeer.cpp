@@ -51,7 +51,7 @@ winrt::AutomationControlType TreeViewListAutomationPeer::GetAutomationControlTyp
 // ISelectionProvider
 bool TreeViewListAutomationPeer::CanSelectMultiple()
 {
-    return IsMultiselect()? true: __super::CanSelectMultiple();
+    return IsMultiselect() || GetInner().as<winrt::ISelectionProvider>().CanSelectMultiple();
 }
 
 bool TreeViewListAutomationPeer::IsSelectionRequired()

@@ -54,7 +54,6 @@ public:
         _In_opt_ IUnknown *pIn,
         _Outptr_result_maybenull_ T** pOut);
 
-    template <>
     static HRESULT do_query_interface(
         _In_opt_ IUnknown *pIn,
         _Outptr_result_maybenull_ HSTRING* pOut);
@@ -191,7 +190,7 @@ public:
     {
         auto size = GetSize();
         T* pResult = reinterpret_cast<T*>(CoTaskMemAlloc(sizeof(T) * size));
-        ZeroMemory(pResult, sizeof(T) * size);
+        ZeroMemory(reinterpret_cast<void*>(pResult), sizeof(T) * size);
         auto guard = wil::scope_exit([&]()
         {
             CoTaskMemFree(pResult);
@@ -216,7 +215,7 @@ public:
     {
         auto size = this->GetSize();
         U* pResult = reinterpret_cast<U*>(CoTaskMemAlloc(sizeof(U) * size));
-        ZeroMemory(pResult, sizeof(U) * size);
+        ZeroMemory(reinterpret_cast<void*>(pResult), sizeof(U) * size);
         auto guard = wil::scope_exit([&]()
         {
             CoTaskMemFree(pResult);

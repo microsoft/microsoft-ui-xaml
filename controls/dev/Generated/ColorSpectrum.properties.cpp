@@ -240,7 +240,7 @@ void ColorSpectrumProperties::OnShapePropertyChanged(
 
 void ColorSpectrumProperties::Color(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_ColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }
@@ -253,7 +253,7 @@ winrt::Color ColorSpectrumProperties::Color()
 
 void ColorSpectrumProperties::Components(winrt::ColorSpectrumComponents const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_ComponentsProperty, ValueHelper<winrt::ColorSpectrumComponents>::BoxValueIfNecessary(value));
     }
@@ -266,7 +266,7 @@ winrt::ColorSpectrumComponents ColorSpectrumProperties::Components()
 
 void ColorSpectrumProperties::HsvColor(winrt::float4 const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_HsvColorProperty, ValueHelper<winrt::float4>::BoxValueIfNecessary(value));
     }
@@ -279,7 +279,7 @@ winrt::float4 ColorSpectrumProperties::HsvColor()
 
 void ColorSpectrumProperties::MaxHue(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MaxHueProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -292,7 +292,7 @@ int ColorSpectrumProperties::MaxHue()
 
 void ColorSpectrumProperties::MaxSaturation(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MaxSaturationProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -305,7 +305,7 @@ int ColorSpectrumProperties::MaxSaturation()
 
 void ColorSpectrumProperties::MaxValue(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MaxValueProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -318,7 +318,7 @@ int ColorSpectrumProperties::MaxValue()
 
 void ColorSpectrumProperties::MinHue(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MinHueProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -331,7 +331,7 @@ int ColorSpectrumProperties::MinHue()
 
 void ColorSpectrumProperties::MinSaturation(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MinSaturationProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -344,7 +344,7 @@ int ColorSpectrumProperties::MinSaturation()
 
 void ColorSpectrumProperties::MinValue(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_MinValueProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -357,7 +357,7 @@ int ColorSpectrumProperties::MinValue()
 
 void ColorSpectrumProperties::Shape(winrt::ColorSpectrumShape const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ColorSpectrum*>(this)->SetValue(s_ShapeProperty, ValueHelper<winrt::ColorSpectrumShape>::BoxValueIfNecessary(value));
     }

@@ -108,7 +108,6 @@ void Phaser::DoPhasedWorkCallback()
             const auto info = m_pendingElements[currentIndex];
             const auto element = info.Element();
             const auto virtInfo = info.VirtInfo();
-            const auto dataIndex = virtInfo->Index();
 
             const int currentPhase = virtInfo->Phase();
             if (currentPhase > 0)

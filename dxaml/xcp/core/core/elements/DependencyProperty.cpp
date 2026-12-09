@@ -88,6 +88,8 @@ _Check_return_ HRESULT CDependencyProperty::CreateDefaultValueObject(
             }
             break;
         }
+        default:
+            break;
     }
 
     pDefaultValue->Set<valueObject>(value.detach());

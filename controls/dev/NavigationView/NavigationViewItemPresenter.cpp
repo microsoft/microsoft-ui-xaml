@@ -87,7 +87,7 @@ void NavigationViewItemPresenter::LoadChevron()
 {
     if (!m_expandCollapseChevron)
     {
-        if (auto navigationViewItem = GetNavigationViewItem())
+        if (GetNavigationViewItem())
         {
             if (auto const expandCollapseChevron = GetTemplateChildT<winrt::Grid>(c_expandCollapseChevron, *this))
             {

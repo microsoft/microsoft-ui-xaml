@@ -3,7 +3,9 @@
 
 #include "precomp.h"
 
+#if !defined(__clang__)
 #pragma optimize("t", on)
+#endif
 
 const XFLOAT DEFAULT_FLATTENING_TOLERANCE = .25;
 

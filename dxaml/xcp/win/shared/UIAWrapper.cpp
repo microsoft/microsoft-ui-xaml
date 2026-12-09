@@ -973,9 +973,7 @@ HRESULT STDMETHODCALLTYPE CUIAWrapper::GetRuntimeIdImpl(_Out_ SAFEARRAY ** pRetV
     // Interop peer will get the value from the default hwnd provider.
     if (m_providerSimpleOverrider == nullptr)
     {
-        XUINT32 uRuntimeId = m_pAP->GetRuntimeId();
-
-        int rId[] = { UiaAppendRuntimeId, uRuntimeId };
+        int rId[] = { UiaAppendRuntimeId, m_pAP->GetRuntimeId() };
 
         unique_safearray safeArray(SafeArrayCreateVector(VT_I4, 0, 2));
         IFCOOMFAILFAST(safeArray.get());

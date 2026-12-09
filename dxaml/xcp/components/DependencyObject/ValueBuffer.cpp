@@ -102,6 +102,8 @@ _Check_return_ HRESULT ValueBuffer::RepackageValue(_Const_ _In_ const CDependenc
                 m_value.SetColor(checked_cast<CColor>(valueAsDO)->m_rgb);
                 pValue = &m_value;
                 break;
+            default:
+                break;
         }
     }
 

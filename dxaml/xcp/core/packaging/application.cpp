@@ -620,6 +620,9 @@ _Check_return_ HRESULT CApplication::SetValue(_In_ const SetValueParams& args)
             // store the value in sparse storage
             return core->GetFrameworkTheming()->SetRequestedTheme(requestedTheme);
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(CDependencyObject::SetValue(args));
@@ -661,6 +664,9 @@ _Check_return_ HRESULT CApplication::SetValue(_In_ const SetValueParams& args)
             }
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;

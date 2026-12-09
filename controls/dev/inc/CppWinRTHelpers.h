@@ -177,7 +177,7 @@ void SetDefaultStyleKeyWorker(winrt::IControlProtected const& controlProtected, 
 template <typename TThis>
 void SetDefaultStyleKey(TThis *pThis)
 {
-    SetDefaultStyleKeyWorker(*pThis, pThis->GetRuntimeClassName());
+    SetDefaultStyleKeyWorker(pThis->get_strong().template as<winrt::IControlProtected>(), pThis->GetRuntimeClassName());
 }
 
 template<typename WinRTReturn>
@@ -432,7 +432,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases) DeriveFromPanelHelper_base : winrt::Microsoft::UI::Xaml::Controls::PanelT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {
@@ -449,7 +449,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases)DeriveFromBitmapIconHelper_base : winrt::Microsoft::UI::Xaml::Controls::BitmapIconT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {
@@ -466,7 +466,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases)DeriveFromPathIconHelper_base : winrt::Microsoft::UI::Xaml::Controls::PathIconT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {
@@ -483,7 +483,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases)DeriveFromBitmapIconSourceHelper_base : winrt::Microsoft::UI::Xaml::Controls::BitmapIconSourceT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {
@@ -500,7 +500,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases)DeriveFromPathIconSourceHelper_base : winrt::Microsoft::UI::Xaml::Controls::PathIconSourceT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {
@@ -517,7 +517,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases) DeriveFromRangeBaseHelper_base : winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBaseT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {

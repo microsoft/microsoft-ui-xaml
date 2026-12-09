@@ -19,7 +19,16 @@
 #include <WebView2Interop.h>
 #include "WebView2Utility.h"
 #include "Windows.Globalization.h"
+#include <wrl\client.h>
+#ifdef __clang__
+#pragma push_macro("GetActivationFactory")
+#undef GetActivationFactory
+#define GetActivationFactory ::ABI::Windows::Foundation::GetActivationFactory
+#endif
 #include <wrl\event.h>
+#ifdef __clang__
+#pragma pop_macro("GetActivationFactory")
+#endif
 #include "MuxcTraceLogging.h"
 #include <shellapi.h>  // For DragQueryFile, CF_HDROP
 #include <appmodel.h>
@@ -53,7 +62,7 @@ bool WebView2::CoreWebView2HasInvalidState()
 {
     if (m_coreWebViewController)
     {
-        try { bool isVisible = m_coreWebViewController.IsVisible(); }
+        try { (void)m_coreWebViewController.IsVisible(); }
         catch (winrt::hresult_error e)
         {
             if (e.code().value == HRESULT_FROM_WIN32(ERROR_INVALID_STATE))
@@ -1484,8 +1493,8 @@ winrt::IUnknown WebView2::GetProviderForHwnd(HWND hwnd)
             [&]()
             {
                 auto coreWebView2EnvironmentInterop = m_coreWebViewEnvironment.as<ICoreWebView2EnvironmentInterop>();
-                winrt::hresult hr = coreWebView2EnvironmentInterop->GetAutomationProviderForWindow(hwnd, provider.put());
-                if (hr != UIA_E_ELEMENTNOTAVAILABLE)
+                const HRESULT hr = coreWebView2EnvironmentInterop->GetAutomationProviderForWindow(hwnd, provider.put());
+                if (hr != static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                 {
                     winrt::check_hresult(hr);
                 }
@@ -1648,7 +1657,6 @@ void WebView2::TryCompleteInitialization()
     winrt::CoreWindow coreWindow = winrt::CoreWindow::GetForCurrentThread();
     if (!coreWindow)
     {
-        HWND prevParentWindow = m_xamlHostHwnd;
         m_xamlHostHwnd = nullptr;
         HWND newParentWindow = GetHostHwnd();
         UpdateParentWindow(newParentWindow);
@@ -1762,7 +1770,7 @@ winrt::DataPackageOperation WebView2::DataPackageOperationFromDropEffect(DWORD d
 void WebView2::ConvertXamlArgsToOle32Args(const winrt::DragEventArgs& args, DWORD& keyState, POINT& cursorPosition, DWORD& dropEffect, IDataObject** dataObject)
 {
     keyState = 0;
-    cursorPosition = {0};
+    cursorPosition = {};
     dropEffect = DROPEFFECT_NONE;
 
     // Get the drag drop modifiers and convert to key state

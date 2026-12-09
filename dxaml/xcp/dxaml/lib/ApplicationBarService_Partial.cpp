@@ -229,6 +229,8 @@ ApplicationBarService::RegisterApplicationBar(_In_ AppBar* pApplicationBar, _In_
     IWeakReference* pWeakApplicationBar = NULL;
     BOOLEAN bIsOpen = FALSE;
     ctl::ComPtr<Page> spOwner;
+    VisualTree* visualTree = nullptr;
+    Window* window = nullptr;
 
     IFCPTR(pApplicationBar);
     IFC(ctl::as_weakref(pWeakApplicationBar, ctl::as_iinspectable(pApplicationBar)));
@@ -240,7 +242,7 @@ ApplicationBarService::RegisterApplicationBar(_In_ AppBar* pApplicationBar, _In_
     AddRefInterface(pWeakApplicationBar);
 
     IFC(pApplicationBar->GetOwner(&spOwner));
-    VisualTree* visualTree = VisualTree::GetForElementNoRef(spOwner->GetHandle());
+    visualTree = VisualTree::GetForElementNoRef(spOwner->GetHandle());
     if (visualTree)
     {
         static_cast<CPopup*>(m_tpPopupHost.Cast<Popup>()->GetHandle())->SetAssociatedVisualTree(visualTree);
@@ -266,7 +268,6 @@ ApplicationBarService::RegisterApplicationBar(_In_ AppBar* pApplicationBar, _In_
 
     // use the application bar UIElement to determine which (instance of) Window.Activated events we should listen for.
     // Since there is always a unique instance of ApplicationBarService for each XamlRoot, we only need to do this once.
-    Window* window = nullptr;
     IGNOREHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(pApplicationBar, false /*onlyForDesktopWindowXamlSource*/, &window));
     if (!m_windowActivatedHandler && window)
     {

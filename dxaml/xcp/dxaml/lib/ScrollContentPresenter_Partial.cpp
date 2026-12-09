@@ -2141,8 +2141,6 @@ IFACEMETHODIMP ScrollContentPresenter::ArrangeOverride(
         BOOLEAN isHeaderArranged = FALSE;
         DOUBLE actualWidth = 0.0;
         DOUBLE actualHeight = 0.0;
-        FLOAT offsetX = 0.0f;
-        FLOAT offsetY = 0.0f;
         FLOAT zoomFactor = 1.0f;
         FLOAT currentZoomFactor = 1.0f;
         bool canUseActualSizeAsExtent = false;
@@ -2266,8 +2264,6 @@ IFACEMETHODIMP ScrollContentPresenter::ArrangeOverride(
 
             if (spScrollViewer && spScrollViewer.Cast<ScrollViewer>()->IsInManipulation())
             {
-                offsetX = -(spScrollViewer.Cast<ScrollViewer>()->GetPreDirectManipulationOffsetX());
-                offsetY = -(spScrollViewer.Cast<ScrollViewer>()->GetPreDirectManipulationOffsetY());
                 zoomFactor = spScrollViewer.Cast<ScrollViewer>()->GetPreDirectManipulationZoomFactor();
             }
             else
@@ -2276,8 +2272,6 @@ IFACEMETHODIMP ScrollContentPresenter::ArrangeOverride(
                 {
                     IFC(spScrollViewer.Cast<ScrollViewer>()->PostDirectManipulationLayoutRefreshed());
                 }
-                offsetX = -static_cast<FLOAT>(pScrollData->m_ComputedOffset.X);
-                offsetY = -static_cast<FLOAT>(pScrollData->m_ComputedOffset.Y);
                 zoomFactor = currentZoomFactor;
             }
         }
@@ -3552,6 +3546,8 @@ _Check_return_ HRESULT ScrollContentPresenter::OnPropertyChanged2(_In_ const Pro
     {
     case KnownPropertyIndex::ScrollContentPresenter_CanContentRenderOutsideBounds:
         IFC_RETURN(InvalidateArrange());
+        break;
+    default:
         break;
     }
 

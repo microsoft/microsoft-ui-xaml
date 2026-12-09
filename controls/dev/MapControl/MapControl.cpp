@@ -255,13 +255,13 @@ void MapControl::WebMessageReceived(winrt::WebView2 sender, winrt::CoreWebView2W
                     return;
                 }
 
-                auto clickedLayer = layers.GetAt(layerIndexValue).try_as<MapElementsLayer>();
+                auto clickedLayer = TryGetImplementation<MapElementsLayer>(layers.GetAt(layerIndexValue));
                 if (clickedLayer == nullptr)
                 {
                     return;
                 }
 
-                auto location = winrt::Geopoint{ winrt::BasicGeoposition{ *longitude, *latitude } };
+                auto location = winrt::Geopoint{ winrt::BasicGeoposition{ *longitude, *latitude, 0.0 } };
 
                 winrt::MapElement clickedElement{nullptr};
                 auto elements = clickedLayer->MapElements();

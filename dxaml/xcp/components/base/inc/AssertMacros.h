@@ -78,12 +78,7 @@
 #define VERIFY(cond, ...) ASSERT(cond, _VA_ARGS_)
 #define VERIFYHR(hr, ...) ASSERTSUCCEEDED(hr, _VA_ARGS_)
 
-#if !defined(EXP_CLANG)
-#define VERIFY_COND(expr, cond, ...) ASSERT(expr ## cond, _VA_ARGS_)
-#else
-// Debug version of this macro is not portable as it relies on MSVC, non-conformant way of macro expansion.
-#define VERIFY_COND(expr, cond, ...) (expr)
-#endif // EXP_CLANG
+#define VERIFY_COND(expr, cond, ...) ASSERT((expr) cond, _VA_ARGS_)
 
 // We need to disable warning 4127 (Constant expression in controlling statement)
 // as sometimes the expression in the IF or the WHILE is actually a constant

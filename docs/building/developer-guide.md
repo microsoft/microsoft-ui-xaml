@@ -130,7 +130,9 @@ if this is the case, try launching Visual Studio -- you may see a message saying
 If so, try that first, then retry the init command.
 
 This script restores NuGet packages and initializes your build environment with the proper environment variables for
-specifying which platform and configuration you are building.
+specifying which platform and configuration you are building. It also places the restored Windows SDK C++ headers
+and architecture-specific libraries ahead of the installed SDK paths in `INCLUDE` and `LIB`, while retaining the
+initialized toolchain paths as fallback.
 
 > Any time you do a `git pull` you also need to re-run init.cmd
 

@@ -42,7 +42,7 @@ void TitleBarTemplateSettingsProperties::ClearProperties()
 
 void TitleBarTemplateSettingsProperties::IconElement(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBarTemplateSettings*>(this)->SetValue(s_IconElementProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }

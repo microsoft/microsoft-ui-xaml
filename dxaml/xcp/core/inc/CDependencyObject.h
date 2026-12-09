@@ -138,7 +138,7 @@ namespace Diagnostics {
 //
 //------------------------------------------------------------------------
 
-enum ValueOperation
+enum ValueOperation : int
 {
     ValueOperationDefault = 0x0,
     ValueOperationReevaluate = 0x1,
@@ -601,7 +601,7 @@ public:
     #pragma warning( suppress : 6101 ) // pppReturnAP doesn't get set, but this copy of the function should never be called.
     virtual _Check_return_ XUINT32 GetAPChildren(_Outptr_result_buffer_(return) CAutomationPeer ***pppReturnAP)
     {
-        (pppReturnAP); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pppReturnAP);
         return 0;
     }
 
@@ -787,8 +787,8 @@ public:
 
     virtual _Check_return_ HRESULT SetIsSetByStyle(_In_ const CDependencyProperty* pdp, bool fSet = true)
     {
-        (pdp);  // Ignore the parameter.
-        (fSet); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pdp);
+        UNREFERENCED_PARAMETER(fSet);
         RRETURN(S_OK);
     } // Takes effect only in override
 

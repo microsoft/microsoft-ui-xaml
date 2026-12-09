@@ -192,6 +192,8 @@ void FacadeAnimationHelper::InstrumentStartSingleAnimation(_In_ KnownPropertyInd
         case KnownPropertyIndex::UIElement_TransformMatrix:
             __RP_Marker_ClassMemberById(Parser::StableXbfTypeIndex::UIElement, Parser::StableXbfPropertyIndex::UIElement_TransformMatrix);
             break;
+        default:
+            break;
     }
 }
 
@@ -550,6 +552,8 @@ void FacadeAnimationHelper::InstrumentPopulatePropertyInfo(_In_ KnownPropertyInd
 
         case KnownPropertyIndex::UIElement_ActualSize:
             __RP_Marker_ClassMemberById(Parser::StableXbfTypeIndex::UIElement, Parser::StableXbfPropertyIndex::UIElement_ActualSize);
+            break;
+        default:
             break;
     }
 }

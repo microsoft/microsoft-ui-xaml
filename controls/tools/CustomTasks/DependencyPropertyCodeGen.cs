@@ -805,7 +805,7 @@ $@"    winrt::get_self<{ownerType.Name}>(owner)->{ownerFuncName}(args);");
 @"void {0}Properties::{1}({2} {3}value)
 {{", ownerType.Name, prop.Name, prop.PropertyCppName, CppInputModifier(prop.PropertyType)));
                     string localName = "value";
-                    sb.AppendLine(@"    [[gsl::suppress(con)]]
+                    sb.AppendLine(@"    [[gsl::suppress(""con"")]]
     {");
                     if (prop.PropertyValidationCallback != null)
                     {

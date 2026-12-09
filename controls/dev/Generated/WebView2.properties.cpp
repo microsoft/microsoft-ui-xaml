@@ -118,7 +118,7 @@ void WebView2Properties::OnSourcePropertyChanged(
 
 void WebView2Properties::CanGoBack(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WebView2*>(this)->SetValue(s_CanGoBackProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -131,7 +131,7 @@ bool WebView2Properties::CanGoBack()
 
 void WebView2Properties::CanGoForward(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WebView2*>(this)->SetValue(s_CanGoForwardProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -144,7 +144,7 @@ bool WebView2Properties::CanGoForward()
 
 void WebView2Properties::DefaultBackgroundColor(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WebView2*>(this)->SetValue(s_DefaultBackgroundColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }
@@ -157,7 +157,7 @@ winrt::Color WebView2Properties::DefaultBackgroundColor()
 
 void WebView2Properties::Source(winrt::Uri const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WebView2*>(this)->SetValue(s_SourceProperty, ValueHelper<winrt::Uri>::BoxValueIfNecessary(value));
     }

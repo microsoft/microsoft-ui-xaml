@@ -1531,10 +1531,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::PrunePinnedContainers()
 
     IFC_RETURN(m_cacheManager.GetItemsHost(&spIHost));
 
-    const auto totalItemCount = m_cacheManager.GetTotalItemCount();
-
     IFC_RETURN(m_containerManager.FilterPinnedContainers(
-        [&spIHost, specialItemIndex, totalItemCount](INT index, IUIElement* pElement, BOOLEAN* pKeep)
+        [&spIHost, specialItemIndex](INT index, IUIElement* pElement, BOOLEAN* pKeep)
         {
             HRESULT hr2 = S_OK;
 
@@ -1593,7 +1591,7 @@ _Check_return_ HRESULT ModernCollectionBasePanel::EnsureRecycleContainerCandidat
 
         IFC(m_cacheManager.GetItemsHost(&spIHost));
 
-        while (areDisjoint && (!found) && (currentPosition < ValidContainersBeforeFallback) && m_containerManager.IsValidContainerIndexWithinBounds(indexRecycleCandidateInValidContainers))
+        while (areDisjoint && (!found) && (currentPosition < static_cast<INT32>(ValidContainersBeforeFallback)) && m_containerManager.IsValidContainerIndexWithinBounds(indexRecycleCandidateInValidContainers))
         {
             IFC(m_containerManager.GetContainerAtValidIndex(indexRecycleCandidateInValidContainers, &spCandidate));
 
@@ -1692,7 +1690,7 @@ _Check_return_ HRESULT ModernCollectionBasePanel::EnsureRecycleContainerCandidat
             // We won't take a "wrong DataTemplate" container from the queue in order to keep chances
             // for next search to succeed
             // But if we have many containers outside the virtualization Windows, let's recycle one
-            if ((queueLength < QueueLengthBeforeFallback) && (fallbackPosition != -1) && (currentPosition >= ValidContainersBeforeFallback))
+            if ((queueLength < QueueLengthBeforeFallback) && (fallbackPosition != -1) && (currentPosition >= static_cast<INT32>(ValidContainersBeforeFallback)))
             {
                 found = TRUE;
                 foundPosition = fallbackPosition;
@@ -3834,6 +3832,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::OnPropertyChanged2(_In_ const 
             IFC_RETURN(ReevaluateGroupHeaderStrategy());
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;

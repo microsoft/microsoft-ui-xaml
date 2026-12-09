@@ -82,7 +82,7 @@ winrt::IRefreshInfoProvider ScrollViewerIRefreshInfoProviderAdapter::AdaptFromTr
 
 winrt::IRefreshInfoProvider ScrollViewerIRefreshInfoProviderAdapter::Adapt(winrt::FxScrollViewer const& adaptee, winrt::Size const& refreshVisualizerSize)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, adaptee);
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(adaptee));
     if (!adaptee)
     {
         throw winrt::hresult_invalid_argument(L"Adaptee cannot be null.");
@@ -153,7 +153,7 @@ winrt::IRefreshInfoProvider ScrollViewerIRefreshInfoProviderAdapter::Adapt(winrt
     }
 
     winrt::PointerEventHandler myEventHandler = 
-    [=](auto sender, auto args)
+    [this](auto sender, auto args)
     {
         PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, L"ScrollViewer::PointerPressedHandler", this);
         if (args.Pointer().PointerDeviceType() == winrt::PointerDeviceType::Touch && m_visualInteractionSource.get())

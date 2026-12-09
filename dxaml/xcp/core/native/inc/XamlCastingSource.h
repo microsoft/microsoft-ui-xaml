@@ -45,7 +45,6 @@ public:
     {
     }
 
-    template<typename Element>
     HRESULT SetElement(_In_ Element *pElement)
     {
         // We do not take a ref on pElement here to avoid circular dependencies.  The owner

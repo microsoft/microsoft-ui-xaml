@@ -192,6 +192,8 @@ _Check_return_ HRESULT ItemsControl::OnPropertyChanged2(_In_ const PropertyChang
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         ItemsControl::TraceVirtualizationEnabledByModernPanel();
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -1101,6 +1103,8 @@ _Check_return_
             m_elementCountRemovedThisLayoutTick += 1;
             break;
         }
+    case wfc::CollectionChange_ItemChanged:
+        break;
     }
 
     if (spItemsHost)

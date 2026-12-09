@@ -55,7 +55,7 @@ void CornerRadiusFilterConverterProperties::ClearProperties()
 
 void CornerRadiusFilterConverterProperties::Filter(winrt::CornerRadiusFilterKind const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CornerRadiusFilterConverter*>(this)->SetValue(s_FilterProperty, ValueHelper<winrt::CornerRadiusFilterKind>::BoxValueIfNecessary(value));
     }
@@ -68,7 +68,7 @@ winrt::CornerRadiusFilterKind CornerRadiusFilterConverterProperties::Filter()
 
 void CornerRadiusFilterConverterProperties::Scale(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CornerRadiusFilterConverter*>(this)->SetValue(s_ScaleProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

@@ -619,8 +619,7 @@ _Check_return_ HRESULT CD3D11DeviceInstance::EnsureDeviceSpecificD2DResources(_I
 
         wrl::ComPtr<ID2D1SolidColorBrush> d2dSolidColorBrush;
         IFC_RETURN(d2dDeviceContext->CreateSolidColorBrush(
-            &D2D1::ColorF(D2D1::ColorF::Black),
-            &D2D1::BrushProperties(),
+            D2D1::ColorF(D2D1::ColorF::Black),
             &d2dSolidColorBrush));
         if (XamlProfilerTracing::IsProfilerEnabled())
         {

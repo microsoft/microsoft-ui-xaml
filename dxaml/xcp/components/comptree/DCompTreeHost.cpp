@@ -1907,10 +1907,10 @@ DCompTreeHost::CreateFrameRateSurface(
     //
     {
         const XRECT updateRect = {
-            static_cast<XUINT32>(totalRect.X),
-            static_cast<XUINT32>(totalRect.Y),
-            static_cast<XUINT32>(totalRect.Width),
-            static_cast<XUINT32>(totalRect.Height)
+            static_cast<int>(totalRect.X),
+            static_cast<int>(totalRect.Y),
+            static_cast<int>(totalRect.Width),
+            static_cast<int>(totalRect.Height)
         };
 
         XPOINT drawOffset;

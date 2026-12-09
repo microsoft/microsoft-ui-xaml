@@ -92,7 +92,7 @@ winrt::Thickness InfoBarPanelProperties::GetHorizontalOrientationMargin(winrt::D
 
 void InfoBarPanelProperties::HorizontalOrientationPadding(winrt::Thickness const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBarPanel*>(this)->SetValue(s_HorizontalOrientationPaddingProperty, ValueHelper<winrt::Thickness>::BoxValueIfNecessary(value));
     }
@@ -116,7 +116,7 @@ winrt::Thickness InfoBarPanelProperties::GetVerticalOrientationMargin(winrt::Dep
 
 void InfoBarPanelProperties::VerticalOrientationPadding(winrt::Thickness const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBarPanel*>(this)->SetValue(s_VerticalOrientationPaddingProperty, ValueHelper<winrt::Thickness>::BoxValueIfNecessary(value));
     }

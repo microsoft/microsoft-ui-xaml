@@ -47,6 +47,31 @@ ScrollView::~ScrollView()
     ResetHideIndicatorsTimer();
 }
 
+void ScrollView::OnAutoHideScrollBarsChanged()
+{
+    // OnAutoHideScrollBarsChanged is called on a non-UI thread, process notification on the UI thread using a dispatcher.
+    m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
+        [strongThis = get_strong()]()
+    {
+        strongThis->m_autoHideScrollControllersValid = false;
+        strongThis->UpdateVisualStates(
+            true  /*useTransitions*/,
+            false /*showIndicators*/,
+            false /*hideIndicators*/,
+            true  /*scrollControllersAutoHidingChanged*/);
+    }));
+}
+
+void ScrollView::HookUISettingsEvent()
+{
+    m_autoHideScrollBarsState.HookChanged(
+        [](void* context)
+        {
+            static_cast<ScrollView*>(context)->OnAutoHideScrollBarsChanged();
+        },
+        this);
+}
+
 #pragma region IScrollView
 
 winrt::UIElement ScrollView::CurrentAnchor()
@@ -198,7 +223,7 @@ void ScrollView::IgnoredInputKinds(winrt::ScrollingInputKinds const& value)
 
 void ScrollView::RegisterAnchorCandidate(winrt::UIElement const& element)
 {
-    SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, element);
+    SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(element));
 
     if (auto scrollPresenter = m_scrollPresenter.get())
     {
@@ -214,7 +239,7 @@ void ScrollView::RegisterAnchorCandidate(winrt::UIElement const& element)
 
 void ScrollView::UnregisterAnchorCandidate(winrt::UIElement const& element)
 {
-    SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, element);
+    SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(element));
 
     if (auto scrollPresenter = m_scrollPresenter.get())
     {
@@ -482,12 +507,12 @@ void ScrollView::OnApplyTemplate()
                                 {
                                     if (stateName == s_noIndicatorStateName)
                                     {
-                                        const winrt::event_token noIndicatorStateStoryboardCompletedToken = stateStoryboard.Completed({ this, &ScrollView::OnNoIndicatorStateStoryboardCompleted });
+                                        [[maybe_unused]] const winrt::event_token noIndicatorStateStoryboardCompletedToken = stateStoryboard.Completed({ this, &ScrollView::OnNoIndicatorStateStoryboardCompleted });
                                         m_hasNoIndicatorStateStoryboardCompletedHandler = true;
                                     }
                                     else if (stateName == s_touchIndicatorStateName || stateName == s_mouseIndicatorStateName)
                                     {
-                                        const winrt::event_token indicatorStateStoryboardCompletedToken = stateStoryboard.Completed({ this, &ScrollView::OnIndicatorStateStoryboardCompleted });
+                                        [[maybe_unused]] const winrt::event_token indicatorStateStoryboardCompletedToken = stateStoryboard.Completed({ this, &ScrollView::OnIndicatorStateStoryboardCompleted });
                                     }
                                 }
                             }
@@ -1079,7 +1104,7 @@ void ScrollView::OnScrollPresenterBringingIntoView(
             {
                 // This ScrollPresenter::BringingIntoView notification results from a FocusManager::TryFocusAsync call in ScrollView::HandleKeyDownForXYNavigation.
                 // Its BringIntoViewRequestedEventArgs::AnimationDesired property is set to True in order to animate to the target element rather than jumping.
-                SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, bringIntoViewOperation->TargetElement(), bringIntoViewOperation->TicksCount());
+                SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(bringIntoViewOperation->TargetElement()), bringIntoViewOperation->TicksCount());
 
                 // We either want to cancel this BringIntoView operation (because we are handling the scrolling ourselves) or we want to force the operation to be animated
                 if (bringIntoViewOperation->ShouldCancelBringIntoView())
@@ -1129,7 +1154,7 @@ void ScrollView::OnCompositionTargetRendering(
             auto& bringIntoViewOperation = *operationsIter;
             operationsIter++;
 
-            SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, bringIntoViewOperation->TargetElement(), bringIntoViewOperation->TicksCount());
+            SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(bringIntoViewOperation->TargetElement()), bringIntoViewOperation->TicksCount());
 
             if (bringIntoViewOperation->HasMaxTicksCount())
             {
@@ -1733,6 +1758,65 @@ bool ScrollView::AreBothScrollControllersVisible() const
         SharedHelpers::IsAncestor(m_verticalScrollControllerElement.try_as<winrt::DependencyObject>() /*child*/, static_cast<winrt::DependencyObject>(*this) /*parent*/, true /*checkVisibility*/);
 }
 
+bool ScrollView::AreScrollControllersAutoHiding()
+{
+    // Use the cached value unless it was invalidated.
+    if (m_autoHideScrollControllersValid)
+    {
+        return m_autoHideScrollControllers;
+    }
+
+    m_autoHideScrollControllersValid = true;
+
+#ifdef DBG
+    if (auto globalTestHooks = ScrollViewTestHooks::GetGlobalTestHooks())
+    {
+        winrt::IReference<bool> autoHideScrollControllers = globalTestHooks->GetAutoHideScrollControllers(*this);
+
+        if (autoHideScrollControllers)
+        {
+            // Test hook takes precedence over UISettings and registry key settings.
+            m_autoHideScrollControllers = autoHideScrollControllers.Value();
+            return m_autoHideScrollControllers;
+        }
+    }
+#endif
+
+    if (m_autoHideScrollBarsState.IsSupported())
+    {
+        m_autoHideScrollControllers = m_autoHideScrollBarsState.AutoHideScrollBars();
+    }
+    else
+    {
+        m_autoHideScrollControllers = RegUtil::UseDynamicScrollbars();
+    }
+
+    return m_autoHideScrollControllers;
+}
+
+// On RS4 and RS5, update m_autoHideScrollControllers based on the DynamicScrollbars registry key value
+// and update the visual states if the value changed.
+void ScrollView::UpdateScrollControllersAutoHiding(
+    bool forceUpdate)
+{
+    if ((forceUpdate || !m_autoHideScrollBarsState.IsSupported()) && m_autoHideScrollControllersValid)
+    {
+        m_autoHideScrollControllersValid = false;
+
+        const bool oldAutoHideScrollControllers = m_autoHideScrollControllers;
+        const bool newAutoHideScrollControllers = AreScrollControllersAutoHiding();
+
+        if (oldAutoHideScrollControllers != newAutoHideScrollControllers)
+        {
+            UpdateVisualStates(
+                true  /*useTransitions*/,
+                false /*showIndicators*/,
+                false /*hideIndicators*/,
+                true  /*scrollControllersAutoHidingChanged*/);
+        }
+    }
+}
+
 bool ScrollView::IsScrollControllersSeparatorVisible() const
 {
     return m_scrollControllersSeparatorElement && m_scrollControllersSeparatorElement.get().Visibility() == winrt::Visibility::Visible;
@@ -1775,7 +1859,7 @@ void ScrollView::HideIndicatorsAfterDelay()
         else
         {
             m_hideIndicatorsTimer = winrt::DispatcherTimer();
-            m_hideIndicatorsTimer.Interval(winrt::TimeSpan::duration(s_noIndicatorCountdown));
+            m_hideIndicatorsTimer.Interval(winrt::TimeSpan(s_noIndicatorCountdown));
             // The DispatcherTimer keeps a reference to its Tick handler. Binding via
             // { this, ... } captures a raw pointer to this ScrollView; if a tick is
             // dispatched after the ScrollView has been destroyed (e.g. window closed
@@ -1793,7 +1877,7 @@ void ScrollView::HideIndicatorsAfterDelay()
                 }
                 else
                 {
-                    auto timer = sender.as<winrt::DispatcherTimer>();
+                    auto timer = sender.template as<winrt::DispatcherTimer>();
                     timer.Stop();
                 }
             });
@@ -2093,6 +2177,10 @@ void ScrollView::HandleKeyDownForXYNavigation(winrt::KeyRoutedEventArgs args)
             case winrt::FocusNavigationDirection::Right:
                 extendedViewport.Width += viewport.Width;
                 break;
+            case winrt::FocusNavigationDirection::Next:
+            case winrt::FocusNavigationDirection::Previous:
+            case winrt::FocusNavigationDirection::None:
+                break;
             }
 
             const bool isElementInExtendedViewport = winrt::RectHelper::Intersect(elementBounds, extendedViewport) != winrt::RectHelper::Empty();
@@ -2145,13 +2233,13 @@ void ScrollView::HandleKeyDownForXYNavigation(winrt::KeyRoutedEventArgs args)
                 focusAsyncOperation.Completed(winrt::AsyncOperationCompletedHandler<winrt::FocusMovementResult>(
                     [strongThis = get_strong(), targetElement = nextElement.try_as<winrt::UIElement>(), cancelBringIntoView](winrt::IAsyncOperation<winrt::FocusMovementResult> asyncOperation, winrt::AsyncStatus asyncStatus)
                 {
-                    SCROLLVIEW_TRACE_VERBOSE(*strongThis, TRACE_MSG_METH_INT, METH_NAME, strongThis, static_cast<int>(asyncStatus));
+                    SCROLLVIEW_TRACE_VERBOSE(*strongThis, TRACE_MSG_METH_INT, METH_NAME, strongThis.get(), static_cast<int>(asyncStatus));
 
                     if (asyncStatus == winrt::AsyncStatus::Completed && asyncOperation.GetResults())
                     {
                         // The focus change request was successful. One or a few ScrollPresenter::BringingIntoView notifications are likely to be raised in the coming ticks.
                         // For those, the BringIntoViewRequestedEventArgs::AnimationDesired property will be set to True in order to animate to the target element rather than jumping.
-                        SCROLLVIEW_TRACE_VERBOSE(*strongThis, TRACE_MSG_METH_PTR, METH_NAME, strongThis, targetElement);
+                        SCROLLVIEW_TRACE_VERBOSE(*strongThis, TRACE_MSG_METH_PTR, METH_NAME, strongThis.get(), winrt::get_abi(targetElement));
 
                         auto bringIntoViewOperation(std::make_shared<ScrollViewBringIntoViewOperation>(targetElement, cancelBringIntoView));
 
@@ -2497,6 +2585,10 @@ bool ScrollView::CanScrollInDirection(winrt::FocusNavigationDirection direction)
         break;
     case winrt::FocusNavigationDirection::Right:
         result = CanScrollRight();
+        break;
+    case winrt::FocusNavigationDirection::Next:
+    case winrt::FocusNavigationDirection::Previous:
+    case winrt::FocusNavigationDirection::None:
         break;
     }
 

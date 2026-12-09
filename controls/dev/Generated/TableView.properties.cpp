@@ -353,7 +353,7 @@ void TableViewProperties::OnSelectionModePropertyChanged(
 
 void TableViewProperties::AlternatingRowBackground(winrt::Brush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_AlternatingRowBackgroundProperty, ValueHelper<winrt::Brush>::BoxValueIfNecessary(value));
     }
@@ -366,7 +366,7 @@ winrt::Brush TableViewProperties::AlternatingRowBackground()
 
 void TableViewProperties::CanUserReorderColumns(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_CanUserReorderColumnsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -379,7 +379,7 @@ bool TableViewProperties::CanUserReorderColumns()
 
 void TableViewProperties::CanUserResizeColumns(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_CanUserResizeColumnsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -392,7 +392,7 @@ bool TableViewProperties::CanUserResizeColumns()
 
 void TableViewProperties::CanUserSortColumns(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_CanUserSortColumnsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -405,7 +405,7 @@ bool TableViewProperties::CanUserSortColumns()
 
 void TableViewProperties::ColumnHeaderStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_ColumnHeaderStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -418,7 +418,7 @@ winrt::Style TableViewProperties::ColumnHeaderStyle()
 
 void TableViewProperties::Columns(winrt::IVector<winrt::TableViewColumn> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_ColumnsProperty, ValueHelper<winrt::IVector<winrt::TableViewColumn>>::BoxValueIfNecessary(value));
     }
@@ -431,7 +431,7 @@ winrt::IVector<winrt::TableViewColumn> TableViewProperties::Columns()
 
 void TableViewProperties::Density(winrt::TableViewDensity const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_DensityProperty, ValueHelper<winrt::TableViewDensity>::BoxValueIfNecessary(value));
     }
@@ -444,7 +444,7 @@ winrt::TableViewDensity TableViewProperties::Density()
 
 void TableViewProperties::EmptyTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_EmptyTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -457,7 +457,7 @@ winrt::DataTemplate TableViewProperties::EmptyTemplate()
 
 void TableViewProperties::GridLinesVisibility(winrt::TableViewGridLinesVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_GridLinesVisibilityProperty, ValueHelper<winrt::TableViewGridLinesVisibility>::BoxValueIfNecessary(value));
     }
@@ -470,7 +470,7 @@ winrt::TableViewGridLinesVisibility TableViewProperties::GridLinesVisibility()
 
 void TableViewProperties::GroupHeaderTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_GroupHeaderTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -483,7 +483,7 @@ winrt::DataTemplate TableViewProperties::GroupHeaderTemplate()
 
 void TableViewProperties::HeadersVisibility(winrt::TableViewHeadersVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_HeadersVisibilityProperty, ValueHelper<winrt::TableViewHeadersVisibility>::BoxValueIfNecessary(value));
     }
@@ -496,7 +496,7 @@ winrt::TableViewHeadersVisibility TableViewProperties::HeadersVisibility()
 
 void TableViewProperties::ItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_ItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -509,7 +509,7 @@ winrt::IInspectable TableViewProperties::ItemsSource()
 
 void TableViewProperties::RowBackground(winrt::Brush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_RowBackgroundProperty, ValueHelper<winrt::Brush>::BoxValueIfNecessary(value));
     }
@@ -522,7 +522,7 @@ winrt::Brush TableViewProperties::RowBackground()
 
 void TableViewProperties::SelectedIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_SelectedIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -535,7 +535,7 @@ int TableViewProperties::SelectedIndex()
 
 void TableViewProperties::SelectedItem(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_SelectedItemProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -548,7 +548,7 @@ winrt::IInspectable TableViewProperties::SelectedItem()
 
 void TableViewProperties::SelectionMode(winrt::TableViewSelectionMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableView*>(this)->SetValue(s_SelectionModeProperty, ValueHelper<winrt::TableViewSelectionMode>::BoxValueIfNecessary(value));
     }

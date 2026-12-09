@@ -9,5 +9,5 @@ class NullSelector : public SelectorBase
 {
 public:
     NullSelector();
-    ~NullSelector();
+    ~NullSelector() override;
 };

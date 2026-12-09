@@ -189,7 +189,7 @@ void ProgressRingProperties::OnValuePropertyChanged(
 
 void ProgressRingProperties::DeterminateSource(winrt::IAnimatedVisualSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_DeterminateSourceProperty, ValueHelper<winrt::IAnimatedVisualSource>::BoxValueIfNecessary(value));
     }
@@ -202,7 +202,7 @@ winrt::IAnimatedVisualSource ProgressRingProperties::DeterminateSource()
 
 void ProgressRingProperties::IndeterminateSource(winrt::IAnimatedVisualSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_IndeterminateSourceProperty, ValueHelper<winrt::IAnimatedVisualSource>::BoxValueIfNecessary(value));
     }
@@ -215,7 +215,7 @@ winrt::IAnimatedVisualSource ProgressRingProperties::IndeterminateSource()
 
 void ProgressRingProperties::IsActive(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_IsActiveProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -228,7 +228,7 @@ bool ProgressRingProperties::IsActive()
 
 void ProgressRingProperties::IsIndeterminate(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_IsIndeterminateProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -241,7 +241,7 @@ bool ProgressRingProperties::IsIndeterminate()
 
 void ProgressRingProperties::Maximum(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_MaximumProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -254,7 +254,7 @@ double ProgressRingProperties::Maximum()
 
 void ProgressRingProperties::Minimum(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_MinimumProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -267,7 +267,7 @@ double ProgressRingProperties::Minimum()
 
 void ProgressRingProperties::TemplateSettings(winrt::ProgressRingTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::ProgressRingTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -280,7 +280,7 @@ winrt::ProgressRingTemplateSettings ProgressRingProperties::TemplateSettings()
 
 void ProgressRingProperties::Value(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRing*>(this)->SetValue(s_ValueProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

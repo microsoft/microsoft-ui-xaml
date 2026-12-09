@@ -45,6 +45,7 @@ _Check_return_ HRESULT CEnumerated::Create(
             break;
 
         case valueObject:
+        {
             CDependencyObject* valueDO = pCreate->m_value.AsObject();
 
             if (valueDO &&
@@ -55,6 +56,9 @@ _Check_return_ HRESULT CEnumerated::Create(
                 _this->m_nValue = pEnum->m_nValue;
                 _this->m_enumTypeIndex = pEnum->m_enumTypeIndex;
             }
+            break;
+        }
+        default:
             break;
     }
 

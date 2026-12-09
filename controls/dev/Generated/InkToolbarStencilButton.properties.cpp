@@ -136,7 +136,7 @@ void InkToolbarStencilButtonProperties::OnSelectedStencilPropertyChanged(
 
 void InkToolbarStencilButtonProperties::IsProtractorItemVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarStencilButton*>(this)->SetValue(s_IsProtractorItemVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -149,7 +149,7 @@ bool InkToolbarStencilButtonProperties::IsProtractorItemVisible()
 
 void InkToolbarStencilButtonProperties::IsRulerItemVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarStencilButton*>(this)->SetValue(s_IsRulerItemVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -162,7 +162,7 @@ bool InkToolbarStencilButtonProperties::IsRulerItemVisible()
 
 void InkToolbarStencilButtonProperties::Protractor(winrt::InkPresenterProtractor const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarStencilButton*>(this)->SetValue(s_ProtractorProperty, ValueHelper<winrt::InkPresenterProtractor>::BoxValueIfNecessary(value));
     }
@@ -175,7 +175,7 @@ winrt::InkPresenterProtractor InkToolbarStencilButtonProperties::Protractor()
 
 void InkToolbarStencilButtonProperties::Ruler(winrt::InkPresenterRuler const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarStencilButton*>(this)->SetValue(s_RulerProperty, ValueHelper<winrt::InkPresenterRuler>::BoxValueIfNecessary(value));
     }
@@ -188,7 +188,7 @@ winrt::InkPresenterRuler InkToolbarStencilButtonProperties::Ruler()
 
 void InkToolbarStencilButtonProperties::SelectedStencil(winrt::InkToolbarStencilKind const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarStencilButton*>(this)->SetValue(s_SelectedStencilProperty, ValueHelper<winrt::InkToolbarStencilKind>::BoxValueIfNecessary(value));
     }

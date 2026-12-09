@@ -32,8 +32,6 @@ void InfoBarAutomationPeer::RaiseOpenedEvent(winrt::InfoBarSeverity severity, ws
 
 void InfoBarAutomationPeer::RaiseClosedEvent(winrt::InfoBarSeverity severity, wstring_view const& displayString)
 {
-    const winrt::Peers::AutomationNotificationProcessing processing = winrt::Peers::AutomationNotificationProcessing::CurrentThenMostRecent;
-
     RaiseNotificationEvent(
         winrt::Automation::Peers::AutomationNotificationKind::Other,
         GetProcessingForSeverity(severity),

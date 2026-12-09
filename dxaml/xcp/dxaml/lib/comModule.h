@@ -26,10 +26,10 @@ namespace ctl
     };
 
     #define COMMA ,
-    #define ACTIVATION_FACTORY_MAP_BEGIN()    extern const ctl::activation_factory_entry ctl::__creationMap[] = {
+    #define ACTIVATION_FACTORY_MAP_BEGIN()    const ctl::activation_factory_entry ctl::__creationMap[] = {
     #define ACTIVATION_FACTORY_MAP_END()      }; \
-                                              extern const XUINT32 ctl::__creationMapCount = _countof(ctl::__creationMap); \
-                                              extern IActivationFactory *ctl::__factories[_countof(ctl::__creationMap)] = { };
+                                              const XUINT32 ctl::__creationMapCount = _countof(ctl::__creationMap); \
+                                              IActivationFactory *ctl::__factories[_countof(ctl::__creationMap)] = { };
     #define ACTIVATION_FACTORY_ENTRY(s, f)    {s, f},
 
     extern module __module;

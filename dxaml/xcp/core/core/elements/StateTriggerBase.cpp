@@ -19,6 +19,9 @@ _Check_return_ HRESULT CStateTriggerBase::OnPropertyChanged(_In_ const PropertyC
             IFC_RETURN(EvaluateStateTriggers());
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;

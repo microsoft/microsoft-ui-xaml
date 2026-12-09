@@ -52,6 +52,8 @@ _Check_return_ HRESULT StandardUICommand::OnPropertyChanged2(_In_ const Property
         case KnownPropertyIndex::XamlUICommand_Description:
             m_ownsDescription = false;
             break;
+        default:
+            break;
     }
 
     return S_OK;

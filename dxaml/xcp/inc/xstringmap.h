@@ -38,7 +38,7 @@ namespace xstringmap_details
     {
         static const bool value =
                !__is_class(Ty)
-            || (__is_pod(Ty) && __has_trivial_constructor(Ty));
+            || (__is_pod(Ty) && __is_trivially_constructible(Ty));
     };
 }
 

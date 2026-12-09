@@ -17,7 +17,6 @@ const float c_scaleAnimationCenterPointYValue = 16.0f;
 const int c_captionSpacing = 12;
 
 const float c_mouseOverScale = 0.8f;
-const float c_touchOverScale = 1.0f;
 const float c_noPointerOverMagicNumber = -100;
 
 const int c_noValueSetSentinel = -1;

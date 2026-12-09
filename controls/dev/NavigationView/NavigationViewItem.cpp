@@ -174,7 +174,7 @@ void NavigationViewItem::LoadMenuItemsHost()
         return; 
     }
 
-    if (auto nvImpl = winrt::get_self<NavigationView>(GetNavigationView()))
+    if (auto nvImpl = TryGetSelf<NavigationView>(GetNavigationView()))
     {
         if (auto repeater = GetTemplateChildT<winrt::ItemsRepeater>(c_repeater, *this))
         {
@@ -1008,7 +1008,7 @@ void NavigationViewItem::ShowHideChildren()
                     }
                     else if (g_IsTelemetryProviderEnabled)
                     {
-                        [[gsl::suppress(con.4)]] TraceLoggingWrite(
+                        [[gsl::suppress("con.4")]] TraceLoggingWrite(
                             g_hTelemetryProvider,
                             "NavigationViewItem_SkippedDeferredFlyoutShow",
                             TraceLoggingDescription("Deferred flyout show skipped because item state changed before the render callback ran"),
@@ -1345,7 +1345,7 @@ void NavigationViewItem::OnPresenterPointerReleased(const winrt::IInspectable&, 
 
         if (isPointerInBounds && IsInNavigationViewOwnedRepeater())
         {
-            if (auto nvImpl = winrt::get_self<NavigationView>(GetNavigationView()))
+            if (auto nvImpl = TryGetSelf<NavigationView>(GetNavigationView()))
             {
                 nvImpl->OnNavigationViewItemClicked(*this);
                 args.Handled(true);

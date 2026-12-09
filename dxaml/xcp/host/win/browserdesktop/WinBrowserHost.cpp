@@ -237,7 +237,7 @@ Cleanup:
     ReleaseInterface(pDependencyObject);
 
     // Platform extension error are reported separately
-    if (FAILED(hr) && (iErrorCode > 0 ) && (hr != E_PLATFORM_EXTENSION_FAILED))
+    if (FAILED(hr) && (iErrorCode > 0 ) && (hr != static_cast<HRESULT>(E_PLATFORM_EXTENSION_FAILED)))
     {
         IErrorService *pErrorService = NULL;
         VERIFYHR(m_pcs->getErrorService(&pErrorService));

@@ -110,6 +110,9 @@ _Check_return_
             IFC(ModernCollectionBasePanel::put_AreStickyGroupHeadersEnabledBase(!!args.m_pNewValue->AsBool()));
         }
         break;
+
+    default:
+        break;
     }
 Cleanup:
     RRETURN(hr);

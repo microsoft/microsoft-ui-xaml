@@ -52,7 +52,7 @@ void TableViewTemplateColumnProperties::OnCellTemplatePropertyChanged(
 
 void TableViewTemplateColumnProperties::CellTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewTemplateColumn*>(this)->SetValue(s_CellTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }

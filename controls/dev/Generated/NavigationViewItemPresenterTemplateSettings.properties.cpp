@@ -55,7 +55,7 @@ void NavigationViewItemPresenterTemplateSettingsProperties::ClearProperties()
 
 void NavigationViewItemPresenterTemplateSettingsProperties::IconWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemPresenterTemplateSettings*>(this)->SetValue(s_IconWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -68,7 +68,7 @@ double NavigationViewItemPresenterTemplateSettingsProperties::IconWidth()
 
 void NavigationViewItemPresenterTemplateSettingsProperties::SmallerIconWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemPresenterTemplateSettings*>(this)->SetValue(s_SmallerIconWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

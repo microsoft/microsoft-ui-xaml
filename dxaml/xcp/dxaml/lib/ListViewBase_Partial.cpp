@@ -223,6 +223,8 @@ _Check_return_ HRESULT ListViewBase::OnPropertyChanged2(_In_ const PropertyChang
             IFC(CancelDrag());
             break;
         }
+    default:
+        break;
     }
 
 Cleanup:
@@ -987,6 +989,13 @@ _Check_return_ HRESULT ListViewBase::NotifyStateChange(
         case DMManipulationStarted:
             IFC(ClearHoldingState());
             break;
+        case DMManipulationStarting:
+        case DMManipulationDelta:
+        case DMManipulationLastDelta:
+        case DirectUI::DMManipulationCompleted:
+        case ConstantVelocityScrollStarted:
+        case ConstantVelocityScrollStopped:
+            break;
     }
 
 Cleanup:
@@ -1028,6 +1037,13 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
     xaml_input::KeyboardNavigationMode navigationMode;
     ctl::ComPtr<xaml_controls::IGroupItem> spGroupItem;
     ctl::ComPtr<IDependencyObject> spFirstFocusableResult;
+    bool isUsingTabNavigationOnce = false;
+    bool isUsingTabNavigationCycle = false;
+    bool scrollIntoViewAndPrepareContainer = false;
+    BOOLEAN isGrouping = FALSE;
+    BOOLEAN hasFocus = FALSE;
+    INT targetFocusedIndex = -1;
+    INT targetGroupFocusedIndex = -1;
 
     *ppFocusable = nullptr;
 
@@ -1043,13 +1059,8 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
     // - ListViewBaseItem instances have nested focusable elements and the 2 overrides above are not invoked for this ListViewBase.
     // - irrespective of the TabNavigation mode, the last focused index (returned by GetLastFocusedIndex()) may not be realized
     //   anymore and may require item realization, scrolling and preparation.
-    const bool isUsingTabNavigationOnce = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Once;
-    const bool isUsingTabNavigationCycle = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Cycle;
-    bool scrollIntoViewAndPrepareContainer = false;
-    BOOLEAN isGrouping = FALSE;
-    BOOLEAN hasFocus = FALSE;
-    INT targetFocusedIndex = -1;
-    INT targetGroupFocusedIndex = -1;
+    isUsingTabNavigationOnce = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Once;
+    isUsingTabNavigationCycle = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Cycle;
 
     IFC(get_IsGrouping(&isGrouping));
     IFC(HasFocus(&hasFocus));
@@ -1104,15 +1115,17 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
 
                 if (itemCount > 0)
                 {
+                    const INT lastItemIndex = static_cast<INT>(itemCount - 1);
+
                     ASSERT(!(isUsingTabNavigationCycle && isBackward && GetFocusedIndex() == 0 && !hasFocus));
-                    ASSERT(!(isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == itemCount - 1 && !hasFocus));
+                    ASSERT(!(isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == lastItemIndex && !hasFocus));
 
                     if (!isUsingTabNavigationCycle ||                                                     // TabNavigation is Local, tabbing into the first item or shift-tabbing into the last one.
                         (isUsingTabNavigationCycle && !hasFocus) ||                                       // TabNavigation is Cycle, hasFocus is False, tabbing into the first item or shift-tabbing into the last one.
                         (isUsingTabNavigationCycle && isBackward && GetFocusedIndex() == 0) ||            // TabNavigation is Cycle, hasFocus is True, alter the default behavior when shift-tabbing from the first to the last item.
-                        (isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == itemCount - 1)) // TabNavigation is Cycle, hasFocus is True, alter the default behavior when tabbing from the last to the first item.
+                        (isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == lastItemIndex)) // TabNavigation is Cycle, hasFocus is True, alter the default behavior when tabbing from the last to the first item.
                     {
-                        targetFocusedIndex = (!isBackward) ? 0 : itemCount - 1;
+                        targetFocusedIndex = (!isBackward) ? 0 : lastItemIndex;
                     }
                 }
             }
@@ -1948,6 +1961,10 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
 
     switch(candidateElementType)
     {
+    case Item:
+    case GroupHeader:
+        break;
+
     case Header:
     case Footer:
         {

@@ -686,6 +686,7 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
     WCHAR* wszNamespace = NULL;
     ResourceDictionary* pStyles = NULL;
     wchar_t* szTraceString = nullptr;
+    bool fFrameworkNamespace = false;
 
     IFC(TypeNameHelper::GetNamespace(strTypeName.GetBuffer(), &wszNamespace));
     hr = m_cache.GetStyles(wszNamespace, strAssemblyName.GetBuffer(), pUri, &pStyles);
@@ -734,8 +735,6 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
     // for a platform-specific type. If that's the case, we need to make sure
     // to load the XBF, just as we do for built-in types...
     //
-    bool fFrameworkNamespace = false;
-
     IFC(TypeNameHelper::IsFrameworkNamespace(
         wszNamespace,
         &fFrameworkNamespace));

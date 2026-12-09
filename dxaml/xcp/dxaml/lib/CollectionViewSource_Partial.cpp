@@ -67,6 +67,9 @@ DirectUI::CollectionViewSource::OnPropertyChanged2(
     case KnownPropertyIndex::CollectionViewSource_ItemsPath:
         IFC(OnItemsPathChanged());
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

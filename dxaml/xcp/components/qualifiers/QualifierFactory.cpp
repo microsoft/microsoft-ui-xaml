@@ -76,6 +76,10 @@ std::shared_ptr<IQualifier> QualifierFactory::Create(_In_ const std::vector<int>
                         static_cast<XINT32>(qualifier[i+1]));
                     pMultiQualifier->Add(pQualifier);
                 break;
+                case QualifierFlags::None:
+                case QualifierFlags::Extensible:
+                case QualifierFlags::Identifier:
+                    break;
             }
         }
 
@@ -96,6 +100,10 @@ std::shared_ptr<IQualifier> QualifierFactory::Create(_In_ const std::vector<int>
                 pQualifier = QualifierFactory::Create(static_cast<QualifierFlags>(qualifier[0]),
                 static_cast<XINT32>(qualifier[1]));
             break;
+            case QualifierFlags::None:
+            case QualifierFlags::Extensible:
+            case QualifierFlags::Identifier:
+                break;
         }
     }
 

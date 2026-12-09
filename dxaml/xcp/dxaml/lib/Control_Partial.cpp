@@ -474,6 +474,8 @@ Control::FireEvent(_In_ KnownEventIndex nDelegate, _In_ DependencyObject* pSende
                     IFC(pSenderAsControl->OnInheritedPropertyChanged(pArgs));
                     break;
                 }
+            default:
+                break;
         }
     }
 
@@ -569,6 +571,8 @@ _Check_return_ HRESULT Control::OnPointerCaptured()
 
     switch (ToolTipService::s_lastEnterInputMode)
     {
+    case AutomaticToolTipInputMode::None:
+        break;
     case AutomaticToolTipInputMode::Mouse:
     case AutomaticToolTipInputMode::Keyboard:
         IFC(ToolTipService::CancelAutomaticToolTip());

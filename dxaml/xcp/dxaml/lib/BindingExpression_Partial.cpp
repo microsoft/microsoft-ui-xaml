@@ -2558,6 +2558,8 @@ BindingExpression::NotifyThemeChanged(
                     shouldNotifyThemeChange = bindingAsCoreDO->HasThemeResourceBinding(KnownPropertyIndex::Binding_TargetNullValue);
                 }
                 break;
+                case BindingValueSource::Other:
+                    break;
             }
 
             if (shouldNotifyThemeChange)

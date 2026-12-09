@@ -21,7 +21,7 @@ void TabularControlsResources::UpdateSource()
     const bool isPerf2026Enabled = false; // TODO: Decide based on opt-in flag, task.ms/60958581
 
     winrt::Uri uri{
-        [isPerf2026Enabled]() -> hstring {
+        []() -> hstring {
             // Authority-less: a consuming app's build folds this component's PRI into its own and
             // drops component root map names. Path must match AppxPriInitialPath.
             hstring packagePrefix = L"ms-appx:///" MUXTABULARROOT_NAMESPACE_STR "/Themes/";

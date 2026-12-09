@@ -157,7 +157,7 @@ void LinedFlowLayoutProperties::OnMinItemSpacingPropertyChanged(
 
 void LinedFlowLayoutProperties::ActualLineHeight(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_ActualLineHeightProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -170,7 +170,7 @@ double LinedFlowLayoutProperties::ActualLineHeight()
 
 void LinedFlowLayoutProperties::ItemsJustification(winrt::LinedFlowLayoutItemsJustification const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_ItemsJustificationProperty, ValueHelper<winrt::LinedFlowLayoutItemsJustification>::BoxValueIfNecessary(value));
     }
@@ -183,7 +183,7 @@ winrt::LinedFlowLayoutItemsJustification LinedFlowLayoutProperties::ItemsJustifi
 
 void LinedFlowLayoutProperties::ItemsStretch(winrt::LinedFlowLayoutItemsStretch const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_ItemsStretchProperty, ValueHelper<winrt::LinedFlowLayoutItemsStretch>::BoxValueIfNecessary(value));
     }
@@ -196,7 +196,7 @@ winrt::LinedFlowLayoutItemsStretch LinedFlowLayoutProperties::ItemsStretch()
 
 void LinedFlowLayoutProperties::LineHeight(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_LineHeightProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -209,7 +209,7 @@ double LinedFlowLayoutProperties::LineHeight()
 
 void LinedFlowLayoutProperties::LineSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_LineSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -222,7 +222,7 @@ double LinedFlowLayoutProperties::LineSpacing()
 
 void LinedFlowLayoutProperties::MinItemSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<LinedFlowLayout*>(this)->SetValue(s_MinItemSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

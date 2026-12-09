@@ -134,7 +134,7 @@ void WrapPanelProperties::OnPaddingPropertyChanged(
 
 void WrapPanelProperties::ItemSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WrapPanel*>(this)->SetValue(s_ItemSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -147,7 +147,7 @@ double WrapPanelProperties::ItemSpacing()
 
 void WrapPanelProperties::ItemsStretch(winrt::WrapPanelItemsStretch const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WrapPanel*>(this)->SetValue(s_ItemsStretchProperty, ValueHelper<winrt::WrapPanelItemsStretch>::BoxValueIfNecessary(value));
     }
@@ -160,7 +160,7 @@ winrt::WrapPanelItemsStretch WrapPanelProperties::ItemsStretch()
 
 void WrapPanelProperties::LineSpacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WrapPanel*>(this)->SetValue(s_LineSpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -173,7 +173,7 @@ double WrapPanelProperties::LineSpacing()
 
 void WrapPanelProperties::Orientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WrapPanel*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }
@@ -186,7 +186,7 @@ winrt::Orientation WrapPanelProperties::Orientation()
 
 void WrapPanelProperties::Padding(winrt::Thickness const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<WrapPanel*>(this)->SetValue(s_PaddingProperty, ValueHelper<winrt::Thickness>::BoxValueIfNecessary(value));
     }

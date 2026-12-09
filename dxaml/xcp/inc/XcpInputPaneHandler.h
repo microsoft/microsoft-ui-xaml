@@ -5,6 +5,8 @@
 
 struct IXcpInputPaneHandler
 {
+    virtual ~IXcpInputPaneHandler() = default;
+
     virtual _Check_return_ HRESULT Showing(_In_ XRECTF *occludedRectangle, _In_ BOOL ensureFocusedElementInView) = 0;
     virtual _Check_return_ HRESULT Hiding(_In_ BOOL ensureFocusedElementInView) = 0;
     virtual _Check_return_ HRESULT NotifyEditFocusRemoval() = 0;

@@ -188,6 +188,7 @@ void SelectorBar::UpdateItemsViewSelectionFromSelectedItem()
             uint32_t selectedIndex{};
             const bool result = Items().IndexOf(selectedItem, selectedIndex);
             MUX_ASSERT(result);
+            UNREFERENCED_PARAMETER(result);
             itemsView.Select(selectedIndex);
         }
     }

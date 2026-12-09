@@ -11,15 +11,6 @@
 
 namespace CValueDetails
 {
-    // RefCounted - this definition is in cpp file in order to avoid including the world with h file.
-    // Unfortunately, it means that all ValueTypeInfos which reference it need to be explicitly instantiated here...
-
-    template struct ValueStores::RefCounted<valueObject, CDependencyObject>;
-    template struct ValueStores::RefCounted<valueIUnknown, IUnknown>;
-    template struct ValueStores::RefCounted<valueIInspectable, IInspectable>;
-    template struct ValueStores::RefCounted<valueThemeResource, CThemeResource>;
-    template struct ValueStores::RefCounted<valueVO, Flyweight::PropertyValueObjectBase>;
-
     template <ValueType valueType, typename Type>
     typename ValueStores::RefCounted<valueType, Type>::MappedType ValueStores::RefCounted<valueType, Type>::Get(
         _In_ const CValue& value)
@@ -97,11 +88,6 @@ namespace CValueDetails
             value->Release();
         }
     }
-
-    // String
-
-    template struct ValueStores::String<valueString>;
-
     template <ValueType valueType>
     typename ValueStores::String<valueType>::MappedType ValueStores::String<valueType>::Get(
         _In_ const CValue& value)
@@ -160,4 +146,12 @@ namespace CValueDetails
     {
         Accessor::Set(GetField<valueType>(target.m_value), xstring_ptr::MoveEncode(std::move(source)));
     }
+
+    // Explicit class instantiations must follow the out-of-line member definitions.
+    template struct ValueStores::RefCounted<valueObject, CDependencyObject>;
+    template struct ValueStores::RefCounted<valueIUnknown, IUnknown>;
+    template struct ValueStores::RefCounted<valueIInspectable, IInspectable>;
+    template struct ValueStores::RefCounted<valueThemeResource, CThemeResource>;
+    template struct ValueStores::RefCounted<valueVO, Flyweight::PropertyValueObjectBase>;
+    template struct ValueStores::String<valueString>;
 }

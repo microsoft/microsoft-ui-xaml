@@ -295,10 +295,6 @@ CDirectManipulationService::RegisterViewportEventHandler(
 _Check_return_ HRESULT
 CDirectManipulationService::ActivateDirectManipulationManager()
 {
-#ifdef DBG
-    WINDOWPLACEMENT wp = { sizeof(WINDOWPLACEMENT) };
-#endif // DBG
-
 #ifdef DM_DEBUG
     if (DMS_TraceDbg())
     {
@@ -972,7 +968,7 @@ CDirectManipulationService::AddViewportConfiguration(
         {
             ASSERT(configuration == XcpDMConfigurationZoom || configuration == XcpDMConfigurationPanX || configuration == XcpDMConfigurationPanY || configuration == (XcpDMConfigurationPanX | XcpDMConfigurationPanY));
 
-            switch (configuration)
+            switch (static_cast<XUINT32>(configuration))
             {
             case XcpDMConfigurationPanX:
             case XcpDMConfigurationPanY:
@@ -990,7 +986,6 @@ CDirectManipulationService::AddViewportConfiguration(
                 DIRECTMANIPULATION_GESTURE_CROSS_SLIDE_VERTICAL : DIRECTMANIPULATION_GESTURE_CROSS_SLIDE_HORIZONTAL)));
                 break;
 
-            #pragma warning(suppress : 4063)
             case XcpDMConfigurationPanX | XcpDMConfigurationPanY:
                 // This viewport will block DManip until a second contact point is declared on the outer viewport.
                 IFC(pDMViewport->SetInputMode(DIRECTMANIPULATION_INPUT_MODE_MANUAL));
@@ -1186,6 +1181,9 @@ CDirectManipulationService::AddSecondaryContent(
     IDirectManipulationContent* pNewDMSecondaryContent = NULL;
     xchainedmap<XHANDLE, IDirectManipulationContent*>* pDMSecondaryContents = NULL;
     xchainedmap<XHANDLE, IDirectManipulationContent*>* pNewDMSecondaryContents = NULL;
+#if DBG
+    IDirectManipulationContent* pDMSecondaryContentDbg;
+#endif // DBG
 
 #ifdef DM_DEBUG
     if (DMS_TraceDbg())
@@ -1227,7 +1225,7 @@ CDirectManipulationService::AddSecondaryContent(
 
 #if DBG
     // Make sure this secondary content has not been added already.
-    IDirectManipulationContent* pDMSecondaryContentDbg = NULL;
+    pDMSecondaryContentDbg = NULL;
     IGNOREHR(pDMSecondaryContents->Get(static_cast<XHANDLE>(pSecondaryContent), pDMSecondaryContentDbg));
     ASSERT(!pDMSecondaryContentDbg);
 #endif // DBG
@@ -3100,6 +3098,10 @@ CDirectManipulationService::EnsureSharedContentTransform(
             case XcpDMContentTypeLeftHeader:
                 m_isLeftHeaderSharedTransformForOverpanReflexes = isSharedTransformForOverpanReflexes;
                 break;
+            case XcpDMContentTypeTopLeftHeader:
+            case XcpDMContentTypeCustom:
+            case XcpDMContentTypeDescendant:
+                break;
         }
 
         // Add an entry to the map to store the Content -> Parts relationship
@@ -3158,6 +3160,10 @@ CDirectManipulationService::ReleaseSharedContentTransform(
                 break;
             case XcpDMContentTypeLeftHeader:
                 isSharedTransformForOverpanReflexes = m_isLeftHeaderSharedTransformForOverpanReflexes;
+                break;
+            case XcpDMContentTypeTopLeftHeader:
+            case XcpDMContentTypeCustom:
+            case XcpDMContentTypeDescendant:
                 break;
             }
             if (isSharedTransformForOverpanReflexes)
@@ -3228,6 +3234,10 @@ bool CDirectManipulationService::ShouldUseOverpanReflexesForContentType(_In_ XDM
             case XcpDMContentTypeTopHeader:
             case XcpDMContentTypeLeftHeader:
                 result = true;
+                break;
+            case XcpDMContentTypeTopLeftHeader:
+            case XcpDMContentTypeCustom:
+            case XcpDMContentTypeDescendant:
                 break;
         }
     }
@@ -3347,6 +3357,10 @@ CDirectManipulationService::CreateSharedContentTransformsForOverpanReflex(
             spPrimaryContent = pReflexes->m_spLeftHeaderPrimaryReflex.Get();
             spSecondaryContent = pReflexes->m_spLeftHeaderSecondaryReflex.Get();
             break;
+        case XcpDMContentTypeTopLeftHeader:
+        case XcpDMContentTypeCustom:
+        case XcpDMContentTypeDescendant:
+            break;
     }
 
     // Now create DManip shared transforms for the appropriate 2 pieces of content
@@ -3401,6 +3415,10 @@ CDirectManipulationService::ReleaseSharedContentTransformForOverpanReflex(_In_ X
             ASSERT(m_isLeftHeaderSharedTransformForOverpanReflexes);
             spPrimaryContent = pReflexes->m_spLeftHeaderPrimaryReflex.Get();
             spSecondaryContent = pReflexes->m_spLeftHeaderSecondaryReflex.Get();
+            break;
+        case XcpDMContentTypeTopLeftHeader:
+        case XcpDMContentTypeCustom:
+        case XcpDMContentTypeDescendant:
             break;
     }
 
@@ -4706,6 +4724,51 @@ CDirectManipulationService::GetWindowsMessageFromMessageMap(
     case XCP_KEYDOWN:
         fIsKeyboardInput = TRUE;
         return fIsSecondaryMessage ? WM_SYSKEYDOWN : WM_KEYDOWN;
+    case XCP_NULL:
+    case XCP_MOUSEMOVE:
+    case XCP_LBUTTONDOWN:
+    case XCP_LBUTTONUP:
+    case XCP_RBUTTONDOWN:
+    case XCP_RBUTTONUP:
+    case XCP_MOUSEWHEEL:
+    case XCP_MOUSELEAVE:
+    case XCP_KEYUP:
+    case XCP_GOTFOCUS:
+    case XCP_LOSTFOCUS:
+    case XCP_TEXTCOMPOSITION_START:
+    case XCP_TEXTCOMPOSITION_COMPOSE:
+    case XCP_TEXTCOMPOSITION_END:
+    case XCP_TEXTCOMPOSITION_COMPLETEDCHAR:
+    case XCP_INPUTMETHOD_NOTIFY:
+    case XCP_INPUTLANGCHANGE:
+    case XCP_CHAR:
+    case XCP_TOUCH:
+    case XCP_DRAGENTER:
+    case XCP_DRAGLEAVE:
+    case XCP_DRAGOVER:
+    case XCP_DROP:
+    case XCP_ACTIVATE:
+    case XCP_DEACTIVATE:
+    case XCP_POINTERDOWN:
+    case XCP_POINTERUPDATE:
+    case XCP_POINTERUP:
+    case XCP_POINTERENTER:
+    case XCP_POINTERLEAVE:
+    case XCP_POINTERCAPTURECHANGED:
+    case XCP_GESTURETAP:
+    case XCP_GESTUREDOUBLETAP:
+    case XCP_GESTUREHOLD:
+    case XCP_GESTURERIGHTTAP:
+    case XCP_MANIPULATIONSTARTED:
+    case XCP_MANIPULATIONDELTA:
+    case XCP_MANIPULATIONCOMPLETED:
+    case XCP_MANIPULATIONINERTIASTARTING:
+    case XCP_DEADCHAR:
+    case XCP_DMPOINTERHITTEST:
+    case XCP_CONTEXTMENU:
+    case XCP_POINTERSUSPENDED:
+    case XCP_WINDOWMOVE:
+        break;
     }
     ASSERT(FALSE);
     return WM_USER;

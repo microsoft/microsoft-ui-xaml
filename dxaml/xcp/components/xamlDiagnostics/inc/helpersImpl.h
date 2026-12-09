@@ -21,32 +21,6 @@ XamlDiagnosticsHelpers::do_query_interface(
     return S_OK;
 }
 
-template <>
-HRESULT
-XamlDiagnosticsHelpers::do_query_interface(
-    _In_opt_ IUnknown *pIn,
-    _COM_Outptr_result_maybenull_ HSTRING* pOut)
-{
-    *pOut = nullptr;
-
-    if (pIn)
-    {
-        wrl::ComPtr<wf::IPropertyValue> keyAsPropValue;
-        wf::PropertyType type = wf::PropertyType_Empty;
-        IFC_RETURN(pIn->QueryInterface(__uuidof(wf::IPropertyValue), &keyAsPropValue));
-        IFC_RETURN(keyAsPropValue->get_Type(&type));
-
-        if (type != wf::PropertyType_String)
-        {
-            return E_NOINTERFACE;
-        }
-
-        return keyAsPropValue->GetString(pOut);
-    }
-
-    return S_OK;
-}
-
 template <class T>
 wrl::ComPtr<T>
 XamlDiagnosticsHelpers::as_or_null(

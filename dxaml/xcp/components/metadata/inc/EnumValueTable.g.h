@@ -77,7 +77,7 @@ extern __declspec(selectany) const XTABLE satAppBarClosedDisplayMode[] =
 extern __declspec(selectany) const XTABLE satApplicationHighContrastAdjustment[] =
 {
     { XSTRING_PTR_STORAGE(L"None"), 0x0 },
-    { XSTRING_PTR_STORAGE(L"Auto"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"Auto"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satApplicationRequiresPointerMode[] =
@@ -573,7 +573,7 @@ extern __declspec(selectany) const XTABLE satDisabledFormattingAccelerators[] =
     { XSTRING_PTR_STORAGE(L"Bold"), 0x1 },
     { XSTRING_PTR_STORAGE(L"Italic"), 0x2 },
     { XSTRING_PTR_STORAGE(L"Underline"), 0x4 },
-    { XSTRING_PTR_STORAGE(L"All"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"All"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satDockPosition[] =
@@ -612,8 +612,8 @@ extern __declspec(selectany) const XTABLE satElementCompositeMode[] =
 extern __declspec(selectany) const XTABLE satElementHighContrastAdjustment[] =
 {
     { XSTRING_PTR_STORAGE(L"None"), 0x0 },
-    { XSTRING_PTR_STORAGE(L"Application"), 0x80000000 },
-    { XSTRING_PTR_STORAGE(L"Auto"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"Application"), (-2147483647 - 1) },
+    { XSTRING_PTR_STORAGE(L"Auto"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satElementSoundKind[] =

@@ -345,16 +345,16 @@ HWRgbTexture::QueueUpdate()
         {
             1,
             1,
-            m_pDeviceSurface->GetWidthWithoutGutters(),
-            m_pDeviceSurface->GetHeightWithoutGutters()
+            static_cast<XINT32>(m_pDeviceSurface->GetWidthWithoutGutters()),
+            static_cast<XINT32>(m_pDeviceSurface->GetHeightWithoutGutters())
         };
 
         XRECT gutterRect =
         {
             0,
             0,
-            m_pDeviceSurface->GetWidthWithGutters(),
-            m_pDeviceSurface->GetHeightWithGutters()
+            static_cast<XINT32>(m_pDeviceSurface->GetWidthWithGutters()),
+            static_cast<XINT32>(m_pDeviceSurface->GetHeightWithGutters())
         };
 
         //
@@ -608,6 +608,8 @@ HWRgbTexture::UpdateTextureFromSoftware(
     const bool supportedPixelFormat = (sourcePixelFormat != pixelGray1bpp);
 
     ASSERT(pixelFormatsAreCompatible && supportedPixelFormat);
+    UNREFERENCED_PARAMETER(pixelFormatsAreCompatible);
+    UNREFERENCED_PARAMETER(supportedPixelFormat);
 
     // If the dest surface exceeds max texture size, ensure that it is virtual.
     uint32_t textureWidth = GetWidth();
@@ -660,7 +662,12 @@ HWRgbTexture::UpdateTextureFromSoftware(
         {
             const uint32_t tileWidth = MIN(xTilingIncrement, textureWidth - tileOffsetX);
 
-            XRECT updateRect = { tileOffsetX, tileOffsetY, tileWidth, tileHeight };
+            XRECT updateRect = {
+                static_cast<XINT32>(tileOffsetX),
+                static_cast<XINT32>(tileOffsetY),
+                static_cast<XINT32>(tileWidth),
+                static_cast<XINT32>(tileHeight)
+            };
 
             // Between LockRect and Unlock, there should be no IFC!  Otherwise a scope_guard should be used to unlock it.
             uint8_t* destBuffer = nullptr;

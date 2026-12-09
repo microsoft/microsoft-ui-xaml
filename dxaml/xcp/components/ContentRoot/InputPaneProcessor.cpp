@@ -50,7 +50,8 @@ void InputPaneProcessor::CreateInputPaneHandler()
     }
 
     const auto contentRoot = m_inputManager.GetContentRoot();
-    if (m_pRegisteredRootScrollViewer = static_cast<CScrollContentControl*>(contentRoot->GetVisualTreeNoRef()->GetRootScrollViewer()))
+    m_pRegisteredRootScrollViewer = static_cast<CScrollContentControl*>(contentRoot->GetVisualTreeNoRef()->GetRootScrollViewer());
+    if (m_pRegisteredRootScrollViewer)
     {
         m_pInputPaneHandler = std::make_unique<CInputPaneHandler>(m_pRegisteredRootScrollViewer.get(), contentRoot->ShouldUseVisualRelativePixels());
     }

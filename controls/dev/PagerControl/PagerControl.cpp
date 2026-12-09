@@ -698,7 +698,7 @@ void PagerControl::MoveIdentifierToElement(int index)
             repeater.UpdateLayout();
             if (const auto element = repeater.TryGetElement(index).try_as<winrt::FrameworkElement>())
             {
-                const auto boundingRect = element.TransformToVisual(repeater).TransformBounds(winrt::Rect::Rect(0, 0, (float)repeater.ActualWidth(), (float)repeater.ActualHeight()));
+                const auto boundingRect = element.TransformToVisual(repeater).TransformBounds(winrt::Rect(0, 0, (float)repeater.ActualWidth(), (float)repeater.ActualHeight()));
                 winrt::Thickness newMargin;
                 newMargin.Left = boundingRect.X;
                 newMargin.Top = 0;
@@ -716,7 +716,7 @@ void PagerControl::AppendButtonToNumberPanelList(const int pageNumber, const int
     winrt::Button button;
     button.Content(winrt::box_value(pageNumber));
     const auto buttonClickedFunc = [this](auto const& sender, auto const& args) {
-        if (const auto button = sender.try_as<winrt::Button>())
+        if (const auto button = sender.template try_as<winrt::Button>())
         {
             const int unboxedValue = winrt::unbox_value<int>(button.Content());
             SelectedPageIndex(unboxedValue - 1);

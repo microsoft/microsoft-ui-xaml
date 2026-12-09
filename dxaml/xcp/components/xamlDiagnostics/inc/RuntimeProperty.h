@@ -2,7 +2,10 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
-#include "precomp.h"
+
+#include <cstdint>
+
+#include "BaseValueSource.h"
 #include "XamlOM.WinUI.h"
 enum class KnownPropertyIndex : uint16_t;
 

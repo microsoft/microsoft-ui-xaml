@@ -2871,7 +2871,7 @@ MediaTransportControls::OnPositionSliderValueChanged(
     HRESULT hr = S_OK;
     DOUBLE newSliderValue = 0.0;
     wf::TimeSpan newMediaPosition;
-    BOOLEAN isMediaClosed;
+    BOOLEAN isMediaClosed = FALSE;
 
     if (m_transportControlsEnabled && m_wrOwnerParent.Get())
     {
@@ -5152,6 +5152,8 @@ MediaTransportControls::UpdateMediaControlState(_In_ KnownPropertyIndex property
             }
             break;
         }
+        default:
+            break;
     }
 Cleanup:
     return hr;

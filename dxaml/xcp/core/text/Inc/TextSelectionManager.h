@@ -150,7 +150,7 @@ public:
         _In_ const CPlainTextPosition &movingTextPosition
     );
 
-    _Check_return_ HRESULT NotifyGripperPositionChanged(_In_ CTextSelectionGripper* pGripper, _In_ XPOINTF worldPos, _In_ int32_t pointerId);
+    _Check_return_ HRESULT NotifyGripperPositionChanged(_In_ CTextSelectionGripper* pGripper, _In_ XPOINTF worldPos, _In_ uint32_t pointerId);
     _Check_return_ HRESULT NotifyGripperPressed(_In_ CTextSelectionGripper* pGripper);
     _Check_return_ HRESULT NotifyPenPressedWithBarrelButton(_In_ CTextSelectionGripper *pGripper, _In_ CEventArgs* pEventArgs);
     _Check_return_ HRESULT SnapGrippersToSelection();
@@ -191,8 +191,8 @@ private:
     CSolidColorBrush*                                       m_pSelectionBackground;
     ITextContainer*                                         m_pContainer;
     xstring_ptr                                             m_strSelectedText;
-    int32_t                                                 m_leftClickPointerId;
-    int32_t                                                 m_penPointerId;
+    uint32_t                                                m_leftClickPointerId;
+    uint32_t                                                m_penPointerId;
     bool                                                   m_hasPointerCapture : 1;
     bool                                                   m_leftClickPressed  : 1;
     bool                                                   m_penPressed        : 1;
@@ -226,7 +226,7 @@ private:
 
 
     TextSelectionManager();
-    ~TextSelectionManager();
+    ~TextSelectionManager() override;
 
     void ShowCaretElement();
     void RemoveCaret();

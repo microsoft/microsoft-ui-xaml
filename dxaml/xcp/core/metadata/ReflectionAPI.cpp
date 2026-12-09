@@ -318,6 +318,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueObject:
         case valueThemeResource:
             return true;
+        default:
+            break;
         }
         return false;
     case valueSigned:
@@ -332,6 +334,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueObject:
         case valueThemeResource:
             return true;
+        default:
+            break;
         }
         return false;
     case valueCornerRadius:
@@ -342,6 +346,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueObject:
         case valueThemeResource:
             return true;
+        default:
+            break;
         }
         return false;
     case valueThickness:
@@ -352,6 +358,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueObject:
         case valueThemeResource:
             return true;
+        default:
+            break;
         }
         return false;
     case valueColor:
@@ -362,6 +370,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueObject:
         case valueThemeResource:
             return true;
+        default:
+            break;
         }
         return false;
     case valueGridLength:
@@ -374,6 +384,8 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
         case valueDouble:
         case valueFloat:
             return true;
+        default:
+            break;
         }
         return false;
     case valueAny:
@@ -382,7 +394,7 @@ bool CDependencyProperty::IsAssignable(_In_ const CValue& value) const
     }
 }
 
-const CREATEPFN CClassInfo::GetCoreConstructor() const
+CREATEPFN CClassInfo::GetCoreConstructor() const
 {
     if (MetadataAPI::IsKnownIndex(m_nIndex))
     {
@@ -394,7 +406,7 @@ const CREATEPFN CClassInfo::GetCoreConstructor() const
     }
 }
 
-const CREATEPFNFX CClassInfo::GetFrameworkConstructor() const
+CREATEPFNFX CClassInfo::GetFrameworkConstructor() const
 {
     if (MetadataAPI::IsKnownIndex(m_nIndex))
     {

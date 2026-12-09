@@ -92,6 +92,7 @@ Cleanup:
 _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
     HRESULT hr = S_OK;
+    AppBarMode newAppBarMode;
 
     // Ensure that this is not a disallowed property if this Page element's content is a SwapChainBackgroundPanel element.
     IFC(CoreImports::Page_ValidatePropertyIfSwapChainBackgroundPanelChild(
@@ -100,7 +101,7 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
         args.m_pDP->GetIndex()
         ));
 
-    AppBarMode newAppBarMode = AppBarMode_Top;
+    newAppBarMode = AppBarMode_Top;
     switch (args.m_pDP->GetIndex())
     {
         case KnownPropertyIndex::Page_BottomAppBar:
@@ -178,31 +179,36 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
             }
 
         case KnownPropertyIndex::Page_NavigationCacheMode:
-            xaml_controls::IFrame* pIFrame = NULL;
-            Frame* pFrame = NULL;
-            IFC(get_Frame(&pIFrame));
-            if (pIFrame)
             {
-                pFrame = static_cast<Frame *>(pIFrame);
-                N::NavigationCacheMode navigationCacheMode = N::NavigationCacheMode_Disabled;
-
-                IFC(get_NavigationCacheMode(&navigationCacheMode));
-                // Remove the page from Cache if the NavigationCacheMode is set to Diabled.
-                // We dont handle the transition from Disabled to Enabled/Required since we
-                // do not have any scenarios that need it. The Caching (if NavigationCacheMode
-                // is Enabled/Required) that is done as a part navigation when content is loaded
-                // covers all the scenarios.
-                if (navigationCacheMode == N::NavigationCacheMode_Disabled)
+                xaml_controls::IFrame* pIFrame = NULL;
+                Frame* pFrame = NULL;
+                IFC(get_Frame(&pIFrame));
+                if (pIFrame)
                 {
-                    // If there is more than one page of the same type (descriptor) in the PageStack,
-                    // it will be uncached even if one of the pages disables the CacheMode, even if the
-                    // other pages of the same type have the CacheMode set to Enabled/Required.
-                    // This is because content is cached per type and any number of pages with the
-                    // same type will have only one entry in the Cache.
-                    IFC(pFrame->RemovePageFromCache(m_descriptor.Get()));
+                    pFrame = static_cast<Frame *>(pIFrame);
+                    N::NavigationCacheMode navigationCacheMode = N::NavigationCacheMode_Disabled;
+
+                    IFC(get_NavigationCacheMode(&navigationCacheMode));
+                    // Remove the page from Cache if the NavigationCacheMode is set to Diabled.
+                    // We dont handle the transition from Disabled to Enabled/Required since we
+                    // do not have any scenarios that need it. The Caching (if NavigationCacheMode
+                    // is Enabled/Required) that is done as a part navigation when content is loaded
+                    // covers all the scenarios.
+                    if (navigationCacheMode == N::NavigationCacheMode_Disabled)
+                    {
+                        // If there is more than one page of the same type (descriptor) in the PageStack,
+                        // it will be uncached even if one of the pages disables the CacheMode, even if the
+                        // other pages of the same type have the CacheMode set to Enabled/Required.
+                        // This is because content is cached per type and any number of pages with the
+                        // same type will have only one entry in the Cache.
+                        IFC(pFrame->RemovePageFromCache(m_descriptor.Get()));
+                    }
                 }
+                ReleaseInterface(pIFrame);
+                break;
             }
-            ReleaseInterface(pIFrame);
+
+        default:
             break;
     }
 

@@ -13,7 +13,8 @@
         if (classes.Count() > 0) { #>
 #if DBG
 <#          foreach (var c in classes.Where(t => t.IsADependencyObject)) { #>
-const LPCWSTR <#= c.Name #>RuntimeClass::s_typeName = L"<#= c.Name #>";
+template<>
+const LPCWSTR<#= " " + c.Name #>RuntimeClass::s_typeName = L"<#= c.Name #>";
 <#          } #>
 #endif
 

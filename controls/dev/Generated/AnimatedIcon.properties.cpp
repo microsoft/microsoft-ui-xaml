@@ -105,7 +105,7 @@ void AnimatedIconProperties::OnSourcePropertyChanged(
 
 void AnimatedIconProperties::FallbackIconSource(winrt::IconSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnimatedIcon*>(this)->SetValue(s_FallbackIconSourceProperty, ValueHelper<winrt::IconSource>::BoxValueIfNecessary(value));
     }
@@ -118,7 +118,7 @@ winrt::IconSource AnimatedIconProperties::FallbackIconSource()
 
 void AnimatedIconProperties::MirroredWhenRightToLeft(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnimatedIcon*>(this)->SetValue(s_MirroredWhenRightToLeftProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -131,7 +131,7 @@ bool AnimatedIconProperties::MirroredWhenRightToLeft()
 
 void AnimatedIconProperties::Source(winrt::IAnimatedVisualSource2 const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnimatedIcon*>(this)->SetValue(s_SourceProperty, ValueHelper<winrt::IAnimatedVisualSource2>::BoxValueIfNecessary(value));
     }

@@ -1013,6 +1013,8 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
         defaultValue->SetBool(TRUE);
         return S_OK;
+    default:
+        break;
     }
 
     if (GetPropertyType()->IsEnum())

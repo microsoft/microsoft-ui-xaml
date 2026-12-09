@@ -107,6 +107,8 @@ _Check_return_ HRESULT CalendarDatePicker::OnPropertyChanged2(
             break;
         }
 #endif
+        default:
+            break;
     }
 
     return S_OK;

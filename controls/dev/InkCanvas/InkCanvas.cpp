@@ -16,6 +16,7 @@
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Microsoft.UI.Composition.Experimental.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
+#include <bit>
 #include <future>
 #include <vector>
 
@@ -590,7 +591,7 @@ std::shared_ptr<InkCommitScheduler> InkCanvas::EnsurePrivateDeviceCommitSchedule
             }
         }
         typedef HRESULT(__stdcall* DCompositionCreateDevice3fn)(IUnknown*, REFIID, void** dcompositionDevice);
-        auto createDevice = reinterpret_cast<DCompositionCreateDevice3fn>(::GetProcAddress(threadData.m_hmodDComp.get(), "DCompositionCreateDevice3"));
+        auto createDevice = std::bit_cast<DCompositionCreateDevice3fn>(::GetProcAddress(threadData.m_hmodDComp.get(), "DCompositionCreateDevice3"));
         if (!createDevice)
         {
             winrt::throw_hresult(HRESULT_FROM_WIN32(GetLastError()));

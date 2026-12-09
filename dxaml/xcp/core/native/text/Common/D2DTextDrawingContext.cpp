@@ -1593,13 +1593,15 @@ D2DTextDrawingContext::D2DEnsureResources(
                 // Get texture bounds for the glyph run.
                 //
 
-                pSharedD2DDeviceContextNoRef->SetTransform(&GetD2DMatrix(glyphRunTransform));
+                const auto d2dGlyphRunTransform = GetD2DMatrix(glyphRunTransform);
+                pSharedD2DDeviceContextNoRef->SetTransform(&d2dGlyphRunTransform);
                 IFC_RETURN(pSharedD2DDeviceContextNoRef->GetGlyphRunWorldBounds(
                     D2D1::Point2F(),
                     &glyphRun,
                     DWRITE_MEASURING_MODE_NATURAL,
                     &d2dBrushBounds));
-                pSharedD2DDeviceContextNoRef->SetTransform(&D2D1::IdentityMatrix());
+                const auto identityTransform = D2D1::IdentityMatrix();
+                pSharedD2DDeviceContextNoRef->SetTransform(&identityTransform);
 
                 if (glyphRunTransform.Invert())
                 {
@@ -2022,7 +2024,12 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
                 {
                     const uint32_t tileWidth = MIN(maxTextureSize, desiredTextureWidth - tileOffsetX);
 
-                    XRECT updateRect = { tileOffsetX, tileOffsetY, tileWidth, tileHeight };
+                    XRECT updateRect = {
+                        static_cast<XINT32>(tileOffsetX),
+                        static_cast<XINT32>(tileOffsetY),
+                        static_cast<XINT32>(tileWidth),
+                        static_cast<XINT32>(tileHeight)
+                    };
 
                     // Create HWTexture large enough to represent entire glyph run
                     // and clear it before writing glyph run coverage data.
@@ -2187,7 +2194,8 @@ D2DTextDrawingContext::GetGlyphRunTransformAndBounds(
         //       This is enough to get actual bounds of the glyph run. Drawing to this ID2D1DeviceContext is not supported.
         //
         D2D1_RECT_F d2dBrushBounds;
-        pSharedD2DDeviceContextNoRef->SetTransform(&GetD2DMatrix(glyphRunRealizationTransform));
+        const auto d2dGlyphRunRealizationTransform = GetD2DMatrix(glyphRunRealizationTransform);
+        pSharedD2DDeviceContextNoRef->SetTransform(&d2dGlyphRunRealizationTransform);
 
         if (pGlyphRunDataNoRef->GlyphImageFormat & c_bgraColorGlyphImageFormats)
         {
@@ -2306,7 +2314,8 @@ D2DTextDrawingContext::RasterizeGlyphRunToD2DOrRawBuffer(
         //
         // Draw glyph run into the drawing context to create its alpha coverage bitmap.
         //
-        pTextureAtlasDeviceContext->SetTransform(&GetD2DMatrix(textureTransform));
+        const auto d2dTextureTransform = GetD2DMatrix(textureTransform);
+        pTextureAtlasDeviceContext->SetTransform(&d2dTextureTransform);
 
         bool pushedGlyphRunClip = false;
         if (   pCurrentGlyphRunDataNoRef->GlyphRunClipLeft != XFLOAT_MIN

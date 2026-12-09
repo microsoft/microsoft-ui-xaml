@@ -57,7 +57,7 @@ void InkToolbarCustomPenButtonProperties::ClearProperties()
 
 void InkToolbarCustomPenButtonProperties::ConfigurationContent(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarCustomPenButton*>(this)->SetValue(s_ConfigurationContentProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -70,7 +70,7 @@ winrt::UIElement InkToolbarCustomPenButtonProperties::ConfigurationContent()
 
 void InkToolbarCustomPenButtonProperties::CustomPen(winrt::InkToolbarCustomPen const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarCustomPenButton*>(this)->SetValue(s_CustomPenProperty, ValueHelper<winrt::InkToolbarCustomPen>::BoxValueIfNecessary(value));
     }

@@ -15,7 +15,7 @@ template <typename D, typename T, typename ... I>
 struct __declspec(empty_bases) DeriveFromToggleMenuFlyoutItemHelper_base : winrt::Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItemT<D, winrt::default_interface<T>, winrt::composable, I...>
 {
     using composable = T;
-    using class_type = typename T;
+    using class_type = T;
 
     operator class_type() const noexcept
     {

@@ -71,7 +71,7 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
     // If a user provided item template exists, just pass the template and data down to the ContentPresenter of the NavigationViewItem
     if (m_itemTemplateWrapper)
     {
-        if (auto itemTemplateWrapper = m_itemTemplateWrapper.try_as<ItemTemplateWrapper>())
+        if (auto itemTemplateWrapper = TryGetItemTemplateWrapper(m_itemTemplateWrapper))
         {
             // Recycle newContent
             auto const tempArgs = winrt::ElementFactoryRecycleArgs();
