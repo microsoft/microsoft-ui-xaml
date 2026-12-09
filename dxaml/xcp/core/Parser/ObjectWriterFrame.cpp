@@ -92,7 +92,13 @@ void ObjectWriterFrame::NotifyPropertyAssigned(
     // result of not doing it is harmless but inefficient.
     ASSERT(!get_IsPropertyAssigned(inProperty));
 
-    m_assignedProperties.m_vector.push_back(inProperty);
+    auto& properties = m_assignedProperties.m_vector;
+    if (properties.size() == c_inlineAssignedPropertyCount)
+    {
+        // Grow past the common small spill sizes without enlarging every live or saved frame.
+        properties.reserve(8);
+    }
+    properties.push_back(inProperty);
 }
 
 // Get the replacement Property Value from the set of replacement property
