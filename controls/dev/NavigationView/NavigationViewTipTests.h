@@ -113,8 +113,8 @@ namespace NavigationViewTip
 
     // One run per IsPaneOpen change that NavigationView handles. Passes when, after NavigationView has applied the change
     // and raised its events, NavigationView.IsPaneOpen, the template's SplitView.IsPaneOpen and the ClosedCompact state agree.
-    // TODO(TiP): replace 0 with the TiP measure id before shipping.
-    TIP_declare_test(NavigationViewPaneTest, 0)
+    // Measure: https://microsoft.visualstudio.com/OS/_workitems/edit/66116360
+    TIP_declare_test(NavigationViewPaneTest, 66116360)
     {
         TIP_set_data_version(1);
         TIP_set_metrics_enabled();
