@@ -640,7 +640,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 throw new InvalidDataException("Metric readings changed process identity or QPC order.");
             metricProcess = reading.Process;
             lastMetricQpc = reading.TimestampQpc;
-            var text = JsonSerializer.Serialize(reading.Values);
+            var text = MetricPayload.Encode(reading.Values);
             var bytes = Encoding.UTF8.GetByteCount(text) + RowOverheadBytes;
             if (bytes + overhead > available)
                 throw new IOException("A metric reading exceeds the session file's size limit.");

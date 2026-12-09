@@ -342,6 +342,7 @@
   <data name="MetricReadError.Title" xml:space="preserve"><value>Could not read saved process metrics</value></data>
   <data name="MetricHistoryStatus.AutomationProperties.Name" xml:space="preserve"><value>Saved process metric coverage and window</value></data>
   <data name="MetricsLoading" xml:space="preserve"><value>Loading saved process metrics...</value></data>
+  <data name="MetricsReadFailed" xml:space="preserve"><value>Saved process metrics could not be read. See the error above.</value></data>
   <data name="MetricsNotRecorded" xml:space="preserve"><value>Process metrics were not recorded in this session. Older recordings and imported ETL traces do not contain live process readings.</value></data>
   <data name="MetricsNoRetainedSamples" xml:space="preserve"><value>No process metric readings remain within this recording's size limit.</value></data>
   <data name="MetricsRecordedFormat" xml:space="preserve"><value>{0:N2} - {1:N2} s since first acquisition | {2:N0} readings in this window | {3:N0} acquisitions recorded</value></data>

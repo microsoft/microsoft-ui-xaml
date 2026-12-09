@@ -10,6 +10,9 @@ internal sealed class MetricHistoryViewModel
 {
     private int revision;
     private string? path;
+    private SessionSource? source;
+    private Func<MetricHistory?>? liveHistory;
+    private long liveFrequency;
     internal event EventHandler? Changed;
     internal MetricChartData? Data { get; private set; }
     internal SessionMetricWindow? Window { get; private set; }
@@ -18,6 +21,29 @@ internal sealed class MetricHistoryViewModel
     internal bool IsLoading { get; private set; }
     internal bool CanPrevious => !IsLoading && Window?.HasPrevious is true;
     internal bool CanNext => !IsLoading && Window?.HasNext is true;
+    internal string EmptyStateResourceKey => !IsSaved ? "Waiting" :
+        IsLoading ? "MetricsLoading" : Error is not null ? "MetricsReadFailed" :
+        Window is null ? "MetricsNotRecorded" : "MetricsNoRetainedSamples";
+
+    internal void SetSource(SessionSource source, Func<MetricHistory?> history, long frequency)
+    {
+        if (this.source is not null) this.source.Changed -= Source_Changed;
+        this.source = source;
+        liveHistory = history;
+        liveFrequency = frequency;
+        source.Changed += Source_Changed;
+        Source_Changed(source, EventArgs.Empty);
+    }
+
+    private void Source_Changed(object? sender, EventArgs args)
+    {
+        if (source?.Path is not { } file)
+            ShowLive(null, liveFrequency);
+        else if (source.Live)
+            ShowLive(liveHistory?.Invoke(), liveFrequency);
+        else
+            _ = OpenAsync(file);
+    }
 
     internal void ShowLive(MetricHistory? history, long frequency)
     {

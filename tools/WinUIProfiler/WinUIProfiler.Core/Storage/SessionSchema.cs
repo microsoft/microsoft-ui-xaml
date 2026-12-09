@@ -54,7 +54,7 @@ internal static class SessionSchema
         CREATE TABLE ProcessMetricReadings (
             SampleId INTEGER PRIMARY KEY,
             Qpc INTEGER NOT NULL,
-            Payload TEXT NOT NULL);    -- JSON array of all five MetricValues, with source and missing reason.
+            Payload TEXT NOT NULL);    -- Versioned JSON with stable metric names, values, sources and missing reasons.
                                        -- CPU/GPU use Percent; working sets and private commit use MiB.
         CREATE INDEX ProcessMetricsByTime ON ProcessMetricReadings (Qpc);
         CREATE TABLE EventTypes (

@@ -15,6 +15,13 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--metric-integration", var metricTarget, var metricPayloads, var metricArtifacts])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Metric integration requires Windows.");
+    await MetricCaptureIntegration.RunAsync(Path.GetFullPath(metricTarget), Path.GetFullPath(metricPayloads), Path.GetFullPath(metricArtifacts));
+    return;
+}
+
 if (args is ["--metric-tests"])
 {
     await MetricHistoryTests.RunAsync();
@@ -24,7 +31,6 @@ if (args is ["--metric-tests"])
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
-    await MetricHistoryTests.RunAsync();
     return;
 }
 
@@ -135,6 +141,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 LatencyTests.Run();
+await MetricHistoryTests.RunAsync();
 
 const long element = 0x1234;
 GpuViewTests.Run();

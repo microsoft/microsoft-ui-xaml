@@ -51,12 +51,37 @@ since the original first acquisition, and the panel identifies budget trimming.
 Older recordings and imported ETL traces explicitly report metrics **not recorded**,
 not invented zeros. Changing recordings or starting another target clears the
 previous charts, including pending saved-file reads.
+Metric charts follow the same selected session source as the other tabs: a new
+live recording replaces a file opened during connection setup, while explicitly
+opening a file during an active recording keeps that file selected. Saved loading,
+read-error and empty states do not display the live TAP-authentication prompt.
+
+`ProcessMetricReadings.Payload` is a versioned JSON object. Payload version 1
+defines the stable names `Cpu`, `Gpu`, `WorkingSet`, `PrivateWorkingSet` and
+`PrivateCommit` rather than serializing runtime enum ordinals. Its five-value
+contract is fixed; changing the recorded metric set requires an explicit payload
+version. Readers also accept the initial preview's unversioned arrays using their
+original 0–4 mapping. Unknown payload versions report an error instead of being
+silently reinterpreted. The session schema version is unchanged.
 
 The focused writer-to-reader and shared chart-presentation regressions run with:
 
 ```powershell
 dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --metric-tests
 ```
+
+For a real capture/close/reopen smoke, on an unlocked Windows desktop with the
+built connection payloads and an unpackaged WinUI target:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- `
+    --metric-integration C:\Apps\Sample.exe C:\Profiler\ConnectionPayloads C:\Evidence\MetricCapture
+```
+
+This explicitly launches the target, connects the TAP, samples for 123 seconds,
+disconnects, and reopens the saved charts through `SessionSource`, including an
+earlier retained window. It closes only its own target and preserves its recording
+and JSON evidence. It does not automate UI input or verify chart pixels.
 
 The chart visuals, legends and searchable target-selection dialog are declared
 in XAML. Executable and trace file browsing use

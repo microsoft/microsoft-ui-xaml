@@ -22,8 +22,10 @@ public static partial class SessionFile
     {
         if (afterSampleId is not null && beforeSampleId is not null)
             throw new ArgumentException("Choose one metric window direction.");
-        if (afterSampleId is <= 0 || beforeSampleId is <= 0)
+        if (afterSampleId is <= 0)
             throw new ArgumentOutOfRangeException(nameof(afterSampleId));
+        if (beforeSampleId is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(beforeSampleId));
         using var connection = Open(path);
         using var transaction = connection.BeginTransaction(deferred: true);
         if (Sql.Scalar(connection,
@@ -84,8 +86,7 @@ public static partial class SessionFile
             {
                 try
                 {
-                    var values = JsonSerializer.Deserialize<MetricValue[]>(reader.GetString(2))
-                        ?? throw new InvalidDataException("A saved metric reading has no values.");
+                    var values = MetricPayload.Decode(reader.GetString(2));
                     var reading = new MetricReading(info.Process, reader.GetInt64(1), values);
                     MetricHistory.ValidateReading(reading);
                     readings.Add((reader.GetInt64(0), reading));

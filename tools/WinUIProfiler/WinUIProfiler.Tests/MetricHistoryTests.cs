@@ -2,6 +2,9 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Microsoft.Data.Sqlite;
+using System.Xml.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using WinUIProfiler.App.ViewModels;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
@@ -46,6 +49,9 @@ internal static class MetricHistoryTests
                 live.Snapshot().All(series => series.Points.Count <= MetricHistory.MaximumPoints &&
                     series.Points[0].TimestampQpc > StartQpc), "Only the live ring expires, not the recording.");
             RoundTrip(path, process, readings);
+            await SourceRoutingAsync(path, directory);
+            await EmptyStatesAsync(path, directory);
+            await PayloadCompatibilityAsync(directory, process);
             await PresentationAsync(path, directory);
             DuplicateTimes(Path.Combine(directory, "duplicate.sqlite"), process);
             IdentitiesAndGroups(Path.Combine(directory, "group"));
@@ -160,6 +166,137 @@ internal static class MetricHistoryTests
             "A previous saved read cannot overwrite a new live target after completing.");
         viewer.ShowLive(null, Frequency);
         Check(viewer.Data is null && viewer.Window is null && !viewer.CanPrevious && !viewer.CanNext, "Starting another target clears metric presentation and navigation.");
+    }
+
+    private static async Task SourceRoutingAsync(string path, string directory)
+    {
+        var source = new SessionSource();
+        MetricHistory? live = null;
+        var viewer = new MetricHistoryViewModel();
+        viewer.SetSource(source, () => live, Frequency);
+        source.BeginRecording();
+        source.Open(path);
+        await WaitAsync(() => !viewer.IsLoading);
+        Check(viewer.IsSaved && viewer.Data?.TotalSamples == 1201, "The selected source opens saved metric history while a connection is pending.");
+        var next = Process(43);
+        var recording = Path.Combine(directory, "source-live.sqlite");
+        using (var writer = SessionWriter.Create(recording, Start(next)))
+            writer.PostMetric(Reading(next, StartQpc, 0));
+        live = new(next, Frequency);
+        live.Add(Reading(next, StartQpc, 0));
+        source.ShowRecording(recording, connected: true);
+        Check(source.Path == recording && source.Live && !viewer.IsSaved &&
+            viewer.Data?.TotalSamples == 1 && viewer.Data.Series[0].Points.Single().Value == 0,
+            "The actual SessionSource automatic transition must replace the saved chart with the newly connected target.");
+        source.Open(path);
+        await WaitAsync(() => !viewer.IsLoading);
+        source.ShowRecording(recording, connected: true);
+        Check(source.Path == path && viewer.IsSaved && viewer.Data?.TotalSamples == 1201,
+            "Re-publishing the active recording must preserve a deliberate saved-file selection.");
+        source.BeginRecording();
+        Check(!viewer.IsSaved && viewer.Window is null && viewer.Data is null, "A new connection's source event clears saved windows and the previous target's charts.");
+        live = null;
+        source.ShowRecording(recording, connected: false);
+        await WaitAsync(() => !viewer.IsLoading);
+        Check(viewer.IsSaved && viewer.Data?.TotalSamples == 1,
+            "Automatic source selection of an already-ended recording reopens its metrics.");
+        Console.WriteLine("Passed: SessionSource automatic live/stopped transitions, connection-wait saved file and deliberate active-recording selection.");
+    }
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition()) await Task.Delay(10, timeout.Token);
+    }
+
+    private static async Task EmptyStatesAsync(string path, string directory)
+    {
+        var resources = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "MetricResources.resw")).Root!
+            .Elements("data").ToDictionary(item => item.Attribute("name")!.Value, item => item.Element("value")!.Value);
+        var viewer = new MetricHistoryViewModel();
+        void CheckSavedEmpty(string expected)
+        {
+            Check(viewer.EmptyStateResourceKey == expected && !resources[viewer.EmptyStateResourceKey].Contains("TAP", StringComparison.Ordinal),
+                "The chart's real localized empty-state selection must describe the saved state, not wait for live TAP authentication.");
+        }
+        var opening = viewer.OpenAsync(path);
+        try { CheckSavedEmpty("MetricsLoading"); }
+        finally { await opening; }
+        var empty = Path.Combine(directory, "empty-metrics.sqlite");
+        using (var writer = SessionWriter.Create(empty, Start(Process()))) writer.Close("No metrics");
+        await viewer.OpenAsync(empty);
+        CheckSavedEmpty("MetricsNotRecorded");
+        await viewer.OpenAsync(Path.Combine(directory, "missing-metrics.sqlite"));
+        CheckSavedEmpty("MetricsReadFailed");
+        var trimmed = Path.Combine(directory, "trimmed-empty.sqlite");
+        var process = Process();
+        using (var writer = SessionWriter.Create(trimmed, Start(process)))
+            writer.PostMetric(Reading(process, StartQpc));
+        using (var connection = SessionFile.Open(trimmed, mode: SqliteOpenMode.ReadWrite))
+            Sql.Execute(connection, "DELETE FROM ProcessMetricReadings; UPDATE ProcessMetricInfo SET Trimmed = 1;");
+        await viewer.OpenAsync(trimmed);
+        CheckSavedEmpty("MetricsNoRetainedSamples");
+        Check(viewer.Window?.Info.Trimmed is true && viewer.Window.FirstSampleId is null &&
+            viewer.Data!.ForChart(true).Count == 0 && viewer.Data.ForChart(false).Count == 0,
+            "A trimmed-empty file reaches the same no-points rendering path in both charts.");
+        viewer.ShowLive(null, Frequency);
+        Check(viewer.EmptyStateResourceKey == "Waiting", "Live authentication waiting is used only for the live chart state.");
+        Console.WriteLine("Passed: localized saved loading/not-recorded/error/trimmed-empty chart states do not prompt for live TAP authentication.");
+    }
+
+    private static async Task PayloadCompatibilityAsync(string directory, ProcessInstanceKey process)
+    {
+        var path = Path.Combine(directory, "payload-contract.sqlite");
+        var original = Reading(process, StartQpc, 2);
+        using (var writer = SessionWriter.Create(path, Start(process))) writer.PostMetric(original);
+        string payload;
+        using (var connection = SessionFile.Open(path))
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT Payload FROM ProcessMetricReadings";
+            payload = (string)command.ExecuteScalar()!;
+        }
+        var stored = JsonNode.Parse(payload)!;
+        Check(stored["Version"]!.GetValue<int>() == 1 &&
+            stored["Values"]!.AsArray().Select(value => value!["Metric"]!.GetValue<string>()).SequenceEqual(
+                ["Cpu", "Gpu", "WorkingSet", "PrivateWorkingSet", "PrivateCommit"]),
+            "The actual writer persists an explicit payload version and stable metric names, not runtime enum ordinals.");
+        void WritePayload(string text)
+        {
+            using var connection = SessionFile.Open(path, mode: SqliteOpenMode.ReadWrite);
+            Sql.Execute(connection, "UPDATE ProcessMetricReadings SET Payload = $payload", null, ("$payload", text));
+        }
+        // Literal legacy payloads pin the initial-preview ordinal contract independently of today's enum.
+        WritePayload("""
+            [{"Metric":0,"Value":0,"Source":"legacy CPU","UnavailableReason":null},
+             {"Metric":1,"Value":null,"Source":"legacy GPU","UnavailableReason":"warming up"},
+             {"Metric":2,"Value":32,"Source":"legacy memory","UnavailableReason":null},
+             {"Metric":3,"Value":16,"Source":"legacy memory","UnavailableReason":null},
+             {"Metric":4,"Value":64,"Source":"legacy memory","UnavailableReason":null}]
+            """);
+        var legacy = SessionFile.ReadMetricWindow(path)!;
+        Check(legacy.Series.Single(series => series.Metric == ProcessMetric.Cpu).Points[0].Value == 0 &&
+            legacy.Series.Single(series => series.Metric == ProcessMetric.Gpu).Points[0].UnavailableReason == "warming up" &&
+            legacy.Series.Single(series => series.Metric == ProcessMetric.PrivateCommit).Points[0].Value == 64,
+            "Existing unversioned recordings keep their original ordinal meanings, zeros, gaps and units.");
+        stored["Values"] = new JsonArray(stored["Values"]!.AsArray().Reverse().Select(value => value!.DeepClone()).ToArray());
+        stored["AdditionalMetadata"] = "ignored";
+        WritePayload(stored.ToJsonString());
+        var named = SessionFile.ReadMetricWindow(path)!;
+        Check(named.Series.All(series => series.Points[0].Source == original.Values.Single(value => value.Metric == series.Metric).Source &&
+            series.Points[0].UnavailableReason == original.Values.Single(value => value.Metric == series.Metric).UnavailableReason),
+            "Version-1 named values decode independently of order and additive JSON metadata.");
+        stored["Version"] = 2;
+        WritePayload(stored.ToJsonString());
+        var viewer = new MetricHistoryViewModel();
+        await viewer.OpenAsync(path);
+        Check(viewer.Error?.Contains("version: 2", StringComparison.Ordinal) is true && viewer.Data is null,
+            "An unsupported payload version is explicitly unavailable rather than misinterpreted as today's metrics.");
+        WritePayload("""{"Version":1,"Values":[null]}""");
+        await viewer.OpenAsync(path);
+        Check(viewer.Error is not null && viewer.Data is null, "A malformed versioned value reports an error through chart presentation.");
+        Throws<ArgumentOutOfRangeException>(() => SessionFile.ReadMetricWindow(path, beforeSampleId: 0));
+        Console.WriteLine("Passed: named/versioned metric payload, initial-preview ordinal compatibility, order independence and explicit unsupported-version errors.");
     }
 
     private static void DuplicateTimes(string path, ProcessInstanceKey process)

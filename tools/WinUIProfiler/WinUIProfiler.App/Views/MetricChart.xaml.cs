@@ -21,6 +21,7 @@ public sealed partial class MetricChart : UserControl
     private long totalSamples;
     private long firstTimestampQpc;
     private MetricChartData? chartData;
+    private string emptyStateResourceKey = "Waiting";
     public MetricChart()
     {
         InitializeComponent();
@@ -28,14 +29,15 @@ public sealed partial class MetricChart : UserControl
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
-    internal void ShowSeries(MetricChartData? data, bool isPercent)
+    internal void ShowSeries(MetricChartData? data, bool isPercent, string emptyStateKey)
     {
         percent = isPercent;
         frequency = data?.QpcFrequency ?? Stopwatch.Frequency;
         totalSamples = data?.TotalSamples ?? 0;
         firstTimestampQpc = data?.FirstTimestampQpc ?? 0;
         chartData = data;
-        series = data?.ForChart(percent) ?? [];
+        emptyStateResourceKey = emptyStateKey;
+        series = data?.ForChart(percent).Where(item => item.Points.Count > 0).ToArray() ?? [];
         Heading.Text = Text(percent ? "UtilizationHeading" : "MemoryHeading");
         AutomationProperties.SetName(this, Text(percent ? "UtilizationAutomation" : "MemoryAutomation"));
         Render();
@@ -81,7 +83,7 @@ current?.UnavailableReason ?? "");
 
         Paths.ItemsSource = presentation;
         Legend.ItemsSource = presentation;
-        EmptyState.Text = Text("Waiting");
+        EmptyState.Text = Text(emptyStateResourceKey);
         EmptyState.Visibility = series.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetItemStatus(this,
 JsonSerializer.Serialize(new

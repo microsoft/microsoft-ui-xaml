@@ -78,6 +78,7 @@ public sealed partial class MainWindow : Window
         CpuPanel.Source = session;
         session.Opened += Session_Opened;
         metricViewer.Changed += (_, _) => ShowMetricCharts();
+        metricViewer.SetSource(session, () => model.History, Stopwatch.Frequency);
         if (UsageTelemetry.TakeNotice() is { } notice)
         {
             TelemetryNotice.Message = notice;
@@ -815,7 +816,6 @@ PrivateRuntime);
 
         _ = EndFileUsage();
         fileUsage = UsageSession.Start("offline", () => TelemetryTarget.ForSessionFile(path));
-        _ = metricViewer.OpenAsync(path);
     }
 
     private void ResetMetricCharts()
@@ -828,8 +828,8 @@ PrivateRuntime);
     private void ShowMetricCharts()
     {
         if (closing) return;
-        UtilizationChart.ShowSeries(metricViewer.Data, true);
-        MemoryChart.ShowSeries(metricViewer.Data, false);
+        UtilizationChart.ShowSeries(metricViewer.Data, true, metricViewer.EmptyStateResourceKey);
+        MemoryChart.ShowSeries(metricViewer.Data, false, metricViewer.EmptyStateResourceKey);
         MetricNavigation.Visibility = metricViewer.IsSaved ? Visibility.Visible : Visibility.Collapsed;
         PreviousMetrics.IsEnabled = metricViewer.CanPrevious;
         NextMetrics.IsEnabled = metricViewer.CanNext;
