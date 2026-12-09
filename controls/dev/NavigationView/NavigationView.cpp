@@ -340,14 +340,6 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
 
     if (setSelectedItem)
     {
-        auto scopeGuard = gsl::finally([this, prevDefer = m_deferNullSelectionChanged]()
-        {
-            m_deferNullSelectionChanged = prevDefer;
-        });
-        if (!selectedItem)
-        {
-            m_deferNullSelectionChanged = true;
-        }
         SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(selectedItem);
     }
 }
@@ -2762,44 +2754,6 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         RaiseSelectionChangedEvent(nextItem, isSettingsItem, recommendedDirection);
         ClosePaneIfNeccessaryAfterItemIsClicked(nvi);
     }
-    else if (!nextItem)
-    {
-        // Clearing selection has no container to wait for, so cancel any pending Top-nav indicator
-        // animation and clear m_activeIndicator immediately.
-        m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
-        m_selectedItemLayoutUpdatedRevoker.revoke();
-        AnimateSelectionChanged(nullptr);
-
-        // Defer only the SelectionChanged notification while internal selection suppression or a
-        // SelectionModel clear is active (e.g. UnselectPrevItem or collection removal before the
-        // repeater remaps indices), while keeping plain SelectedItem = null clears synchronous.
-        if (m_shouldIgnoreNextSelectionChange || m_deferNullSelectionChanged)
-        {
-            m_isSelectionChangedPending = true;
-            m_pendingSelectionChangedItem = nullptr;
-            m_pendingSelectionChangedDirection = recommendedDirection;
-
-            auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
-            DispatcherQueue().TryEnqueue(
-                winrt::DispatcherQueuePriority::Low,
-                winrt::DispatcherQueueHandler([weakThis]()
-                {
-                    if (auto strongThis = weakThis.get())
-                    {
-                        NavigationView* rawThis = winrt::get_self<NavigationView>(strongThis);
-                        rawThis->CompletePendingSelectionChange();
-                    }
-                }));
-        }
-        else
-        {
-            m_isSelectionChangedPending = false;
-            m_pendingSelectionChangedItem = nullptr;
-            m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
-
-            RaiseSelectionChangedEvent(nullptr, false /* isSettingsItem */, recommendedDirection);
-        }
-    }
     else
     {
         if (!nextItem)
@@ -2929,10 +2883,9 @@ NavigationViewTip::SelectionTipReason NavigationView::CheckSelectionForTip(const
 
 void NavigationView::CompletePendingSelectionChange()
 {
-    // It may be the case that this item is in a collapsed repeater, in which case
-    // no container will be realized for it.  We'll assume that this this is the case
-    // if the UI thread has fallen idle without any SelectionChanged being raised.
-    // In this case, we'll raise the SelectionChanged at that time, as otherwise it'll never be raised.
+    // Used both for the Low-priority fallback when an unrealized item's container is never
+    // realized (e.g. in a collapsed repeater) and for Normal-priority SelectionChanged(null)
+    // dispatch when clearing selection.
     if (m_isSelectionChangedPending)
     {
         AnimateSelectionChanged(FindLowestLevelContainerToDisplaySelectionIndicator());
