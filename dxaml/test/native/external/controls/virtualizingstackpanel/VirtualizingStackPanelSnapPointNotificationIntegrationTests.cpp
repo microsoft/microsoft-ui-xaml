@@ -167,7 +167,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             for (unsigned int i = 0; i < itemCount; ++i)
             {
                 // Item i's start accumulates the rounded widths of the i items before it.
-                VerifyLayoutValue(itemStarts[i], starts[i], scale, static_cast<int>(i) + 1);
+                VerifyLayoutValue(itemStarts[i], starts[i], scale, static_cast<int>(i));
                 VerifyLayoutValue(itemSizes[i], sizes[i], scale);
             }
 

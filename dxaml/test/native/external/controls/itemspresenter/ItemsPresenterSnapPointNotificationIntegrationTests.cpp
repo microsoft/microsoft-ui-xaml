@@ -534,12 +534,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VerifyLayoutValue(0.0, points->GetAt(0), scale);
                 for (unsigned int i = 0; i < itemCount; ++i)
                 {
-                    // Point i + 1 is item i's near edge (no padding); that edge is checked independently and
-                    // accumulates the rounded sizes of the header and the i items before it.
+                    // Point i + 1 is item i's near edge (no padding); that edge is checked independently against the
+                    // measured header size and accumulates the rounded sizes of the i items before it.
                     auto container = ContainerAt(itemsControl, i);
                     if (!container) return;
                     const float start = OffsetIn(container, presenter, horizontal);
-                    VerifyLayoutValue(SizeOf(header, horizontal) + itemSize * i, start, scale, 1 + static_cast<int>(i));
+                    VerifyLayoutValue(SizeOf(header, horizontal) + itemSize * i, start, scale, static_cast<int>(i));
                     VerifyLayoutValue(itemSize, SizeOf(container, horizontal), scale);
                     VerifyLayoutValue(start, points->GetAt(i + 1), scale, 2);
                 }
