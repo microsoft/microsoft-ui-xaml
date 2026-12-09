@@ -175,10 +175,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         continue;
                     }
 
-                    // The runtime unwrapping works for any IUnion, so if the cases of one can't be determined
-                    // (eg. because it creates its values in a way other than the union creation members), then
-                    // no template can be ruled out.
-                    if (!TryAddCaseTypes(type, caseTypes))
+                    // The runtime unwrapping works for any IUnion, but only types with [Union] are guaranteed to follow the union
+                    // pattern, which is what the cases are read from. For any other type, or if the cases of a union can't be
+                    // determined (eg. because it creates its values in a way other than the creation members), no template can
+                    // be ruled out.
+                    if (!HasUnionAttribute(type) || !TryAddCaseTypes(type, caseTypes))
                     {
                         return null;
                     }
@@ -193,6 +194,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return caseTypes;
         }
 
+        /// <summary>Checks whether a type is marked with <c>[Union]</c>, which is what makes it a union type.</summary>
+        private static bool HasUnionAttribute(Type type)
+        {
+            return DirectUI.ReflectionHelper.GetCustomAttributeData(type, false, KnownTypes.UnionAttribute).Any();
+        }
+
         /// <summary>Adds the case types of a union type, or returns <see langword="false"/> if there aren't any (or they can't be determined).</summary>
         private static bool TryAddCaseTypes(Type union, HashSet<Type> caseTypes)
         {
@@ -205,13 +212,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             // either, as taking extra members into account is always safe.
             foreach (ConstructorInfo constructor in union.GetConstructorsLmr())
             {
-                if (!TryAddCaseType(constructor.GetParameters(), unionCaseTypes))
+                if (!TryAddCaseType(constructor, unionCaseTypes))
                 {
                     return false;
                 }
             }
 
-            Type provider = union.GetNestedTypeLmr("IUnionMembers", BindingFlags.Public | BindingFlags.NonPublic);
+            Type provider = union.GetNestedTypeLmr("IUnionMembers");
 
             if (provider != null && provider.IsInterface)
             {
@@ -245,7 +252,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         {
             foreach (MethodInfo method in provider.GetMethodsLmr(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
             {
-                if (method.Name == "Create" && !TryAddCaseType(method.GetParameters(), unionCaseTypes))
+                if (method.Name == "Create" && !TryAddCaseType(method, unionCaseTypes))
                 {
                     return false;
                 }
@@ -255,8 +262,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         /// <summary>Adds the case type of a creation member (the ones with a single parameter), or returns <see langword="false"/> if the cases can't be determined.</summary>
-        private static bool TryAddCaseType(ParameterInfo[] parameters, List<Type> unionCaseTypes)
+        private static bool TryAddCaseType(MethodBase creationMember, List<Type> unionCaseTypes)
         {
+            ParameterInfo[] parameters = creationMember.GetParameters();
+
             if (parameters.Length == 1)
             {
                 Type caseType = parameters[0].ParameterType;
@@ -270,6 +279,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 if (caseType == null || caseType.IsByRef || caseType.IsPointer)
                 {
                     return false;
+                }
+
+                // A nullable value type case is the same as its underlying type, as that is what the value is
+                if (caseType.IsGenericType && caseType.GetGenericTypeDefinition().FullName == KnownTypes.Nullable + "`1")
+                {
+                    caseType = caseType.GetGenericArguments()[0];
                 }
 
                 unionCaseTypes.Add(caseType);
@@ -299,30 +314,78 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return false;
             }
 
-            // Assemblies from the BCL, which are signed with one of the well-known .NET keys
-            if (name.Name == "mscorlib" ||
-                name.Name == "netstandard" ||
-                name.Name == "WindowsBase" ||
-                name.Name.StartsWith("System.", StringComparison.Ordinal) ||
-                name.Name.StartsWith("Microsoft.CSharp", StringComparison.Ordinal) ||
-                name.Name.StartsWith("Microsoft.VisualBasic", StringComparison.Ordinal))
-            {
-                byte[] publicKeyToken = name.GetPublicKeyToken();
-
-                // An assembly without a key token can't be one of the BCL ones, so it is scanned
-                if (publicKeyToken != null &&
-                    (publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.MSCorLib) ||
-                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemRuntime) ||
-                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemMemory) ||
-                     publicKeyToken.SequenceEqual(WellKnownPublicKeyTokens.SystemPrivateCoreLib)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            // Assemblies from the BCL
+            return !IsBclAssembly(name);
         }
 
+        /// <summary>Checks whether an assembly is one from the BCL, by both its name and the key it is signed with.</summary>
+        /// <remarks>Each name is only matched with the keys it is expected to be signed with, so an assembly that just has a similar name isn't mistaken for one.</remarks>
+        private static bool IsBclAssembly(AssemblyName name)
+        {
+            string assemblyName = name.Name;
+
+            // The key token is only read once the name is known to be one of interest, as materializing it allocates
+            if (assemblyName == "mscorlib")
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.MSCorLib);
+            }
+
+            if (assemblyName == "System.Private.CoreLib")
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.SystemPrivateCoreLib);
+            }
+
+            if (assemblyName == "WindowsBase")
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.WindowsBase);
+            }
+
+            if (assemblyName == "netstandard")
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.SystemMemory);
+            }
+
+            // These are always signed with the same key as mscorlib, including in the .NET (Core) reference packs
+            if (assemblyName == "System" || assemblyName == "System.Core")
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.MSCorLib);
+            }
+
+            // The rest of the BCL, which is signed with the .NET Framework key (eg. System.Xaml), the .NET (Core) one,
+            // or the one used by the packages that are also shipped out of band (eg. System.Memory)
+            if (assemblyName.StartsWith("System.", StringComparison.Ordinal))
+            {
+                return HasPublicKeyToken(
+                    name,
+                    WellKnownPublicKeyTokens.MSCorLib,
+                    WellKnownPublicKeyTokens.SystemRuntime,
+                    WellKnownPublicKeyTokens.SystemMemory);
+            }
+
+            if (assemblyName.StartsWith("Microsoft.CSharp", StringComparison.Ordinal) ||
+                assemblyName.StartsWith("Microsoft.VisualBasic", StringComparison.Ordinal))
+            {
+                return HasPublicKeyToken(name, WellKnownPublicKeyTokens.SystemRuntime);
+            }
+
+            return false;
+        }
+
+        /// <summary>Checks whether an assembly is signed with a key whose token is one of the given ones.</summary>
+        private static bool HasPublicKeyToken(AssemblyName name, byte[] first, byte[] second = null, byte[] third = null)
+        {
+            byte[] publicKeyToken = name.GetPublicKeyToken();
+
+            // An assembly without a key token can't be one of the BCL ones
+            if (publicKeyToken == null)
+            {
+                return false;
+            }
+
+            return publicKeyToken.SequenceEqual(first) ||
+                   (second != null && publicKeyToken.SequenceEqual(second)) ||
+                   (third != null && publicKeyToken.SequenceEqual(third));
+        }
         /// <summary>Checks whether no object can be an instance of both given types.</summary>
         /// <remarks>
         /// This is deliberately conservative: a union case type can be a base of the data type (<c>union(IAnimal, int)</c> with <c>Dog</c>),
@@ -331,8 +394,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         /// </remarks>
         private static bool AreProvablyDisjoint(Type first, Type second)
         {
-            // Generic case types (eg. OneOrMore<T>) can't be matched statically, and variance isn't modeled here.
-            if (first.ContainsGenericParameters || second.ContainsGenericParameters || first.IsGenericType || second.IsGenericType)
+            // Generic case types (eg. OneOrMore<T>) can't be matched statically, and variance isn't modeled here. The same goes
+            // for arrays (which are covariant) and enums (which are interchangeable with their underlying type when unboxing).
+            if (first.ContainsGenericParameters ||
+                second.ContainsGenericParameters ||
+                first.IsGenericType ||
+                second.IsGenericType ||
+                first.IsArray ||
+                second.IsArray ||
+                first.IsEnum ||
+                second.IsEnum)
             {
                 return false;
             }

@@ -27,5 +27,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Utilities
         /// The public key token for <c>System.Private.CoreLib.dll</c> (<c>7cec85d7bea7798e</c>).
         /// </summary>
         public static readonly byte[] SystemPrivateCoreLib = { 0x7C, 0xEC, 0x85, 0xD7, 0xBE, 0xA7, 0x79, 0x8E };
+
+        /// <summary>
+        /// The public key token for <c>WindowsBase.dll</c> (<c>31bf3856ad364e35</c>).
+        /// </summary>
+        public static readonly byte[] WindowsBase = { 0x31, 0xBF, 0x38, 0x56, 0xAD, 0x36, 0x4E, 0x35 };
     }
 }

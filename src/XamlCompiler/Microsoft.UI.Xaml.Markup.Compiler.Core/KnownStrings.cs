@@ -62,6 +62,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         // System.Runtime.CompilerServices
         public const string IUnion = "System.Runtime.CompilerServices.IUnion";
+        public const string UnionAttribute = "System.Runtime.CompilerServices.UnionAttribute";
 
         // System.Collections
         public const string IList = "System.Collections.Generic.IList`1";
