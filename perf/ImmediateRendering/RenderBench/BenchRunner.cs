@@ -229,7 +229,7 @@ sealed class BenchRunner(BenchOptions options) : ISceneHost
         CompositionTarget.Rendering -= _fpsHandler;
         _fpsHandler = null;
         string backend = Environment.GetEnvironmentVariable(BackendModes.EnvironmentVariable) ?? "composition";
-        _fpsLines.Insert(0, $"backend {backend} retained {Environment.GetEnvironmentVariable("WINUI_IMMEDIATE_RETAINED_LAYERS") ?? "0"}");
+        _fpsLines.Insert(0, $"backend {backend} retained {Environment.GetEnvironmentVariable("WINUI_IMMEDIATE_RETAINED_LAYERS") ?? "0"} present {Environment.GetEnvironmentVariable("WINUI_IMMEDIATE_PRESENT_PATH") ?? "lifted"}");
         try { File.WriteAllLines(path, _fpsLines); } catch (Exception ex) { Console.Error.WriteLine(ex); }
     }
 

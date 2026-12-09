@@ -145,6 +145,15 @@ namespace
         return s_retained;
     }
 
+    // Prototype: WINUI_IMMEDIATE_HWND_SWAPCHAIN=1 presents each island's swapchain directly to the island's bridge HWND
+    // (DWM composes it like a game's swapchain) instead of through a lifted-compositor SpriteVisual. The island keeps an
+    // empty, brushless root sprite so hosting state is unchanged.
+    bool IsHwndSwapChainEnabled()
+    {
+        static const bool s_hwnd = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_HWND_SWAPCHAIN", nullptr, 0) != 0;
+        return s_hwnd;
+    }
+
     // Prototype diagnostics: WINUI_IMMEDIATE_STATS=<path.txt> appends one line per painted island frame.
     FILE* GetStatsFile()
     {
@@ -669,6 +678,7 @@ struct ImmediateRenderer::IslandState
     uint32_t height = 0;
     float scale = 0;
     float brushScale = 0;
+    bool hwndPresent = false;
     bool fullDamage = true;
     std::unordered_map<const CUIElement*, ElementRecord> records;
     std::unordered_map<const CUIElement*, ScrollerInfo> scrollers;
@@ -1117,7 +1127,23 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
         desc.Scaling = DXGI_SCALING_STRETCH;
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-        IFC_RETURN(factory->CreateSwapChainForComposition(m_device.Get(), &desc, nullptr, state.swapChain.ReleaseAndGetAddressOf()));
+        const HWND targetHwnd = (IsHwndSwapChainEnabled() && island) ? island->GetBridgeHostingHWND() : nullptr;
+        if (targetHwnd)
+        {
+            // HWND swapchains don't support premultiplied alpha; the window is opaque.
+            desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+            state.swapChain.Reset();
+            IFC_RETURN(factory->CreateSwapChainForHwnd(m_device.Get(), targetHwnd, &desc, nullptr, nullptr, state.swapChain.ReleaseAndGetAddressOf()));
+            IGNOREHR(factory->MakeWindowAssociation(targetHwnd, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES));
+            state.hwndPresent = true;
+        }
+        else
+        {
+            IFC_RETURN(factory->CreateSwapChainForComposition(m_device.Get(), &desc, nullptr, state.swapChain.ReleaseAndGetAddressOf()));
+            state.hwndPresent = false;
+        }
+        // Reports the present path actually taken, for benchmark logs (RenderBench prints it).
+        SetEnvironmentVariableW(L"WINUI_IMMEDIATE_PRESENT_PATH", state.hwndPresent ? L"hwnd" : L"composition");
         IFC_RETURN(state.painter->SetPresentationSwapChain(state.swapChain.Get()));
 
         state.width = width;
@@ -1137,6 +1163,10 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
     }
 
     WUComp::ICompositor* compositor = dcompTreeHost->GetCompositor();
+    if (!state.sprite && state.hwndPresent)
+    {
+        IFC_RETURN(compositor->CreateSpriteVisual(&state.sprite));
+    }
     if (!state.sprite)
     {
         ComPtr<WUComp::ICompositionSurface> surface;
@@ -1159,7 +1189,7 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
     // The island root visual is in physical pixels: in Composition mode XAML applies the rasterization scale itself
     // (root scale transform), and here the sprite replaces that root. So the sprite matches the swapchain 1:1.
     IFC_RETURN(visual->put_Size({ static_cast<float>(width), static_cast<float>(height) }));
-    if (state.brushScale != 1.0f)
+    if (state.surfaceBrush && state.brushScale != 1.0f)
     {
         IFC_RETURN(state.surfaceBrush->put_Stretch(WUComp::CompositionStretch_None));
         IFC_RETURN(state.surfaceBrush->put_HorizontalAlignmentRatio(0.0f));
