@@ -24,7 +24,6 @@ namespace Win8Xaml.CompilerProxies
         static PropertyInfo _codeGenFlagsProperty;
         static PropertyInfo _usingCSWinRTProperty;
         static PropertyInfo _unionTypesProperty;
-        static ProxyHelper _unionTypeSupportType;
 
         object _instance;
 
@@ -42,7 +41,6 @@ namespace Win8Xaml.CompilerProxies
             _codeGenFlagsProperty = _xamlProjectInfoType.GetProperty("CodeGenFlags");
             _usingCSWinRTProperty = _xamlProjectInfoType.GetProperty("UsingCSWinRT");
             _unionTypesProperty = _xamlProjectInfoType.GetProperty("UnionTypes");
-            _unionTypeSupportType = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.UnionTypeSupport");
         }
 
         public XamlProjectInfo()
@@ -114,21 +112,10 @@ namespace Win8Xaml.CompilerProxies
             set { _usingCSWinRTProperty.SetValue(_instance, value); }
         }
 
-        // Enables unwrapping of union items for templates related to the given union case types, which are unknown if null.
-        public void SetUnionTypeSupport(bool isSupported, Type[] caseTypes)
+        // The union type support, which has to be created with the UnionTypeSupport proxy
+        public object UnionTypes
         {
-            Func<IReadOnlyCollection<Type>> resolver = caseTypes == null ? null : new Func<IReadOnlyCollection<Type>>(() => caseTypes);
-
-            _unionTypesProperty.SetValue(_instance, _unionTypeSupportType.CreateInstance(new object[] { isSupported, resolver }));
-        }
-
-        // Enables unwrapping of union items for templates related to the unions found among the given types.
-        public void SetUnionTypeSupportFromTypes(IEnumerable<Type> types)
-        {
-            MethodInfo getCaseTypes = _unionTypeSupportType.GetMethod("GetCaseTypesFromTypes", BindingFlags.NonPublic | BindingFlags.Static);
-            Func<IReadOnlyCollection<Type>> resolver = () => (IReadOnlyCollection<Type>)getCaseTypes.Invoke(null, new object[] { types });
-
-            _unionTypesProperty.SetValue(_instance, _unionTypeSupportType.CreateInstance(new object[] { true, resolver }));
+            set { _unionTypesProperty.SetValue(_instance, value); }
         }
 
         public Dictionary<String, String> ClassToHeaderFileMap

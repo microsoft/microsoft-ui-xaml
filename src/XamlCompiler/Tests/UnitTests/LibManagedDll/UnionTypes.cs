@@ -93,13 +93,52 @@ namespace LibManagedDll
         object System.Runtime.CompilerServices.IUnion.Value => _value;
     }
 
-    // An IUnion that doesn't expose any creation members the compiler can read the cases from
-    public sealed class UnionWithoutKnownCases : System.Runtime.CompilerServices.IUnion
+    // An IUnion without [Union], which the compiler can't assume to follow the union pattern even if it has creation members
+    public sealed class UnionWithoutAttribute : System.Runtime.CompilerServices.IUnion
     {
-        private UnionWithoutKnownCases() { }
-
-        public static UnionWithoutKnownCases FromBird(UnionInBird value) => new UnionWithoutKnownCases();
+        public UnionWithoutAttribute(UnionInBird value) { }
 
         public object Value => null;
+    }
+
+    // A union with a nullable value type case, which is the same as the underlying type
+    [System.Runtime.CompilerServices.Union]
+    public struct UnionWithNullable : System.Runtime.CompilerServices.IUnion
+    {
+        private readonly object _value;
+
+        public UnionWithNullable(UnionStruct? value) { _value = value; }
+
+        public object Value => _value;
+    }
+
+    // Types to check if two types can have common instances
+    public interface IUnionAnimal
+    {
+    }
+
+    public interface IUnionOther
+    {
+    }
+
+    public class UnionAnimalBase : IUnionAnimal
+    {
+    }
+
+    public class UnionAnimalDerived : UnionAnimalBase
+    {
+    }
+
+    public sealed class UnionSealedCat
+    {
+    }
+
+    public struct UnionStruct
+    {
+        public string Name { get; set; }
+    }
+
+    public class UnionBox<T>
+    {
     }
 }
