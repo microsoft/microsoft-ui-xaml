@@ -993,8 +993,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         failures.Add($"Editing the ItemsSource threw {ex.GetType().Name} with ItemsSource.Count={itemsSource.Count}: {ex.Message}");
                     }
 
-                    // The selection change caused by the edits may be applied asynchronously with Low priority.
-                    // This callback is queued after it.
+                    // ItemsView may apply the selection change caused by the edits asynchronously at Normal priority.
+                    // Queuing this callback at Low priority ensures it runs after that update.
                     Verify.IsTrue(itemsView.DispatcherQueue.TryEnqueue(
                         Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
                         () => editsAppliedEvent.Set()));
