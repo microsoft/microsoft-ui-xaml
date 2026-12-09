@@ -11,12 +11,14 @@
 #include "StackLayoutState.h"
 
 class StackLayout :
-    public ReferenceTracker<StackLayout, winrt::implementation::StackLayoutT, VirtualizingLayout>,
+    public winrt::implementation::StackLayoutT<StackLayout, VirtualizingLayout>,
     public IFlowLayoutAlgorithmDelegates,
     public OrientationBasedMeasures,
     public StackLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(VirtualizingLayout)
+
     StackLayout();
 
 #pragma region IVirtualizingLayoutOverrides

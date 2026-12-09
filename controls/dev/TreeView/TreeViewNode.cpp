@@ -6,6 +6,7 @@
 #include "TreeViewNode.h"
 #include "Vector.h"
 #include "VectorChangedEventArgs.h"
+#include "TreeViewTrace.h"
 
 using TreeNodeSelectionState = TreeViewNode::TreeNodeSelectionState;
 
@@ -248,6 +249,11 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
 {
     if (!AreChildrenNodesEqualToItemsSource())
     {
+        TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_START,
+            TraceLoggingInt32(m_itemsDataSource ? m_itemsDataSource.Count() : 0, "ItemCount"),
+            TraceLoggingUInt32(Children().Size(), "OldChildCount"),
+            TraceLoggingBool(IsExpanded(), "IsExpanded"));
+
         const auto children = winrt::get_self<TreeViewNodeVector>(Children());
         children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
 
@@ -260,6 +266,9 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
             node->IsContentMode(true);
             children->Append(*node, false /* updateItemsSource */);
         }
+
+        TREEVIEW_TRACE_PERF("TreeViewItemsSourceSync", WINEVENT_OPCODE_STOP,
+            TraceLoggingUInt32(Children().Size(), "ChildCount"));
     }
 }
 
@@ -463,6 +472,16 @@ void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const>
         }
 
         inner->ReplaceAll(values);
+    }
+    else
+    {
+        // A node without children gets the new ones as Append gives them. Clear would collapse it, and replacing the
+        // inner vector raises Reset, which makes an expanded node collapse and expand again: an app that fills the node
+        // in its Expanding handler would then be called again while the node is still empty.
+        for (auto const& value : values)
+        {
+            Append(value, updateItemsSource);
+        }
     }
 }
 
