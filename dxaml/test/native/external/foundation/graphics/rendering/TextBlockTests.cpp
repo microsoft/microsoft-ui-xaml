@@ -586,6 +586,74 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        //------------------------------------------------------------------------
+        // Test case: verify that TextPointer.GetCharacterRect gives an empty
+        // TextBlock with plain Text (fast path) the same line rect as an empty
+        // Run (slow path): at the padding, aligned, with the laid-out height.
+        //------------------------------------------------------------------------
+        void TextBlockTests::GetCharacterRectOfEmptyTextBlockMatchesRunContent()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='emptyText' Padding='5,7,11,13'/>"
+                    L"  <TextBlock x:Name='emptyRun' Padding='5,7,11,13'><Run Text=''/></TextBlock>"
+                    L"  <TextBlock x:Name='emptyCenteredText' Width='200' TextAlignment='Center' Padding='5,7,11,13'/>"
+                    L"  <TextBlock x:Name='emptyCenteredRun' Width='200' TextAlignment='Center' Padding='5,7,11,13'><Run Text=''/></TextBlock>"
+                    L"  <TextBlock x:Name='emptyStackedText' LineHeight='28' LineStackingStrategy='BaselineToBaseline'/>"
+                    L"  <TextBlock x:Name='emptyStackedRun' LineHeight='28' LineStackingStrategy='BaselineToBaseline'><Run Text=''/></TextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto getRect = [&](Platform::String^ name)
+                {
+                    return safe_cast<TextBlock^>(rootPanel->FindName(name))->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+                };
+
+                const wf::Rect emptyTextRect = getRect(L"emptyText");
+                const wf::Rect emptyRunRect = getRect(L"emptyRun");
+                LOG_OUTPUT(L"Empty: Text %f,%f h %f; Run %f,%f h %f",
+                    emptyTextRect.X, emptyTextRect.Y, emptyTextRect.Height, emptyRunRect.X, emptyRunRect.Y, emptyRunRect.Height);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(5.0f - emptyTextRect.X), tolerance, L"Empty Text: x is the left padding");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(7.0f - emptyTextRect.Y), tolerance, L"Empty Text: y is the top padding");
+                VERIFY_IS_GREATER_THAN(emptyTextRect.Height, 0.0f, L"Empty Text: the rect has the line height");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyRunRect.X - emptyTextRect.X), tolerance, L"Empty Text and empty Run give the same x");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyRunRect.Y - emptyTextRect.Y), tolerance, L"Empty Text and empty Run give the same y");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyRunRect.Height - emptyTextRect.Height), tolerance, L"Empty Text and empty Run give the same height");
+
+                // An empty line is aligned within the content width: (200 - 5 - 11) / 2 + 5.
+                const wf::Rect emptyCenteredTextRect = getRect(L"emptyCenteredText");
+                const wf::Rect emptyCenteredRunRect = getRect(L"emptyCenteredRun");
+                LOG_OUTPUT(L"Empty centered: Text x %f; Run x %f", emptyCenteredTextRect.X, emptyCenteredRunRect.X);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(97.0f - emptyCenteredTextRect.X), tolerance, L"Empty centered Text: x is the middle of the content area");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyCenteredRunRect.X - emptyCenteredTextRect.X), tolerance, L"Empty centered Text and empty centered Run give the same x");
+
+                // With BaselineToBaseline, the empty line is as high as the TextBlock lays it out, not LineHeight.
+                const wf::Rect emptyStackedTextRect = getRect(L"emptyStackedText");
+                const wf::Rect emptyStackedRunRect = getRect(L"emptyStackedRun");
+                LOG_OUTPUT(L"Empty stacked: Text h %f; Run h %f", emptyStackedTextRect.Height, emptyStackedRunRect.Height);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyStackedRunRect.Height - emptyStackedTextRect.Height), tolerance, L"Empty stacked Text and empty stacked Run give the same height");
+            });
+        }
+
         void TextBlockTests::HitTestEmptyTextBlock()
         {
             TestCleanupWrapper cleanup;

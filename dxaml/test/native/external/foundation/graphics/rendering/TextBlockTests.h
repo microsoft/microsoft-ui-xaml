@@ -110,6 +110,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(GetCharacterRectOfEmptyTextBlockMatchesRunContent)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that TextPointer.GetCharacterRect gives an empty TextBlock the same line rect on the fast path as on the slow path.")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(HitTestEmptyTextBlock)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate empty TextBlock hittesting.")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")

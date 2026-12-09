@@ -546,8 +546,23 @@ _Check_return_ HRESULT TextBlockView::TextPositionToPixelPosition(
 
         if (dwriteTextLayout == nullptr)
         {
-            // Empty TextBlock always return 0.
+            // An empty TextBlock is laid out as one empty line; see CTextBlock::GetEmptyLineBounds.
             ASSERT(m_pTextBlock->GetText().GetCount() == 0);
+            XPOINTF lineOrigin;
+            float lineHeight;
+            IFC_RETURN(m_pTextBlock->GetEmptyLineBounds(&lineOrigin, &lineHeight));
+            if (pePixelOffset)
+            {
+                *pePixelOffset = lineOrigin.x;
+            }
+            if (peLineTop)
+            {
+                *peLineTop = lineOrigin.y;
+            }
+            if (peLineHeight)
+            {
+                *peLineHeight = lineHeight;
+            }
             return S_OK;
         }
 
