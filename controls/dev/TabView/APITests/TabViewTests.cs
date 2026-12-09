@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Common;
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.Generic;
@@ -83,7 +84,128 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyUnchangedBottomBorderStatesAreSkippedAndFailuresRetried()
+        public void VerifySelectionRestoresExternallyChangedBottomBorder()
+        {
+            var tabView = LoadTabView();
+            FrameworkElement border = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tabView.SelectedIndex = 1;
+                var item = GetTab(tabView, 5);
+                border = item.FindVisualChildByName("BottomBorderLine");
+                Verify.IsTrue(VisualStateManager.GoToState(item, "NoBottomBorderLine", false));
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(Visibility.Collapsed, border.Visibility);
+                tabView.SelectedIndex = 2;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, border.Visibility));
+        }
+
+        [TestMethod]
+        public void VerifyTriggeredBottomBorderStateIsRestoredOnSelection()
+        {
+            var tabView = LoadTabView();
+            TabViewItem item = null;
+            RunOnUIThread.Execute(() =>
+            {
+                item = GetTab(tabView, 5);
+                item.Template = LoadItemTemplate(@"
+                    <VisualState x:Name='NormalBottomBorderLine'/>
+                    <VisualState x:Name='NoBottomBorderLine'>
+                        <VisualState.StateTriggers><StateTrigger IsActive='False'/></VisualState.StateTriggers>
+                    </VisualState>");
+                item.ApplyTemplate();
+                tabView.SelectedIndex = 1;
+                var root = (FrameworkElement)VisualTreeHelper.GetChild(item, 0);
+                var state = VisualStateManager.GetVisualStateGroups(root).Single().States.Single(s => s.Name == "NoBottomBorderLine");
+                ((StateTrigger)state.StateTriggers.Single()).IsActive = true;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("NoBottomBorderLine", GetBottomBorderState(item));
+                tabView.SelectedIndex = 2;
+                Verify.AreEqual("NormalBottomBorderLine", GetBottomBorderState(item));
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRepeatedBottomBorderRequestCompletesStoryboard()
+        {
+            var tabView = LoadTabView();
+            Storyboard storyboard = null;
+            using (var completed = new ManualResetEvent(false))
+            {
+                EventHandler<object> onCompleted = (s, e) => completed.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var item = GetTab(tabView, 5);
+                        item.Template = LoadItemTemplate(@"
+                            <VisualState x:Name='NormalBottomBorderLine'>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName='Marker' Storyboard.TargetProperty='Opacity'
+                                                     From='0' To='1' Duration='1:00:00'/>
+                                </Storyboard>
+                            </VisualState>");
+                        item.ApplyTemplate();
+                        var root = (FrameworkElement)VisualTreeHelper.GetChild(item, 0);
+                        storyboard = VisualStateManager.GetVisualStateGroups(root).Single().States.Single().Storyboard;
+                        storyboard.Completed += onCompleted;
+                        tabView.SelectedIndex = 1;
+                    });
+                    IdleSynchronizer.Wait();
+                    Verify.IsFalse(completed.WaitOne(0), "Entering the state starts its one-hour storyboard.");
+                    RunOnUIThread.Execute(() => tabView.SelectedIndex = 2);
+                    Verify.IsTrue(completed.WaitOne(DefaultWaitTimeInMS), "The repeated non-animated request must complete the running storyboard.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (storyboard != null)
+                        {
+                            storyboard.Completed -= onCompleted;
+                            storyboard.Stop();
+                        }
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        public void VerifyRepeatedBottomBorderStateReappliesVisibility()
+        {
+            var tabView = LoadTabView();
+            FrameworkElement border = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tabView.SelectedIndex = 1;
+                var item = GetTab(tabView, 1);
+                border = item.FindVisualChildByName("BottomBorderLine");
+                // Reproduce deselection during dragging: CommonStates clears the same
+                // Visibility setter that the still-current NoBottomBorderLine state uses.
+                Verify.IsTrue(VisualStateManager.GoToState(item, "Selected", false));
+                Verify.IsTrue(VisualStateManager.GoToState(item, "Normal", false));
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(Visibility.Visible, border.Visibility);
+                // As during a drag, request NoBottomBorderLine again without leaving it first.
+                tabView.TabItems.Add(new TabViewItem { Header = "Added" });
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Collapsed, border.Visibility));
+        }
+
+        [TestMethod]
+        public void VerifyCustomManagerReceivesRepeatedBottomBorderRequests()
         {
             var tabView = LoadTabView();
 
@@ -95,26 +217,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VisualStateManager.SetCustomVisualStateManager((FrameworkElement)VisualTreeHelper.GetChild(item, 0), manager);
 
                 tabView.SelectedIndex = 2;
-                Verify.AreEqual(0, manager.BottomBorderCalls, "Unchanged normal states must not reach GoToState.");
+                Verify.AreEqual(1, manager.BottomBorderCalls, "A custom manager must see even an unchanged normal state.");
 
                 manager.RejectNextBorderState = true;
                 tabView.SelectedIndex = 4;
-                Verify.AreEqual(1, manager.BottomBorderCalls);
+                Verify.AreEqual(2, manager.BottomBorderCalls);
                 Verify.AreEqual("NormalBottomBorderLine", GetBottomBorderState(item));
 
                 tabView.TabItems.Add(new TabViewItem { Header = "Added" });
                 Content.UpdateLayout();
-                Verify.AreEqual(2, manager.BottomBorderCalls, "A failed transition must be retried on the next border update.");
+                Verify.AreEqual(3, manager.BottomBorderCalls, "A failed transition must be retried on the next border update.");
                 Verify.AreEqual("RightOfSelectedTab", GetBottomBorderState(item));
 
                 tabView.TabItems.Add(new TabViewItem { Header = "Added again" });
                 Content.UpdateLayout();
-                Verify.AreEqual(2, manager.BottomBorderCalls, "A successful retry must be cached.");
+                Verify.AreEqual(4, manager.BottomBorderCalls, "A successful transition must not suppress the next callback.");
             });
         }
 
         [TestMethod]
-        public void VerifyBottomBorderStateIsInvalidatedWhenTemplateChanges()
+        public void VerifyRetemplateDuringBottomBorderTransition()
         {
             var tabView = LoadTabView();
 
@@ -124,25 +246,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var item = GetTab(tabView, 5);
                 Verify.AreEqual("NormalBottomBorderLine", GetBottomBorderState(item));
 
-                item.Template = (ControlTemplate)XamlReader.Load(@"
-                    <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
-                                     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-                                     xmlns:controls='using:Microsoft.UI.Xaml.Controls'
-                                     TargetType='controls:TabViewItem'>
-                        <Grid>
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup>
-                                    <VisualState x:Name='NormalBottomBorderLine'/>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                        </Grid>
-                    </ControlTemplate>");
-                item.ApplyTemplate();
-                tabView.SelectedIndex = 2;
+                var replacement = LoadItemTemplate(@"
+                    <VisualState x:Name='NormalBottomBorderLine'/>
+                    <VisualState x:Name='RightOfSelectedTab'/>");
+                var manager = new BottomBorderVisualStateManager
+                {
+                    AfterSuccessfulBorderTransition = () =>
+                    {
+                        item.Template = replacement;
+                        item.ApplyTemplate();
+                    }
+                };
+                VisualStateManager.SetCustomVisualStateManager((FrameworkElement)VisualTreeHelper.GetChild(item, 0), manager);
+
+                tabView.SelectedIndex = 4;
+                Verify.AreEqual(replacement, item.Template);
+                tabView.TabItems.Add(new TabViewItem { Header = "Added" });
                 Content.UpdateLayout();
 
-                Verify.AreEqual("NormalBottomBorderLine", GetBottomBorderState(item),
-                    "The first request on a new template must not be skipped even if the old template had the same state.");
+                Verify.AreEqual("RightOfSelectedTab", GetBottomBorderState(item),
+                    "A successful request on the old root must not skip the same request on its replacement.");
             });
         }
 
@@ -177,6 +300,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return item;
         }
 
+        private static ControlTemplate LoadItemTemplate(string states)
+        {
+            return (ControlTemplate)XamlReader.Load($@"
+                <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                 xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                 xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                 TargetType='controls:TabViewItem'>
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup>{states}</VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name='Marker'/>
+                    </Grid>
+                </ControlTemplate>");
+        }
+
         private static string GetBottomBorderState(TabViewItem item)
         {
             var root = (FrameworkElement)VisualTreeHelper.GetChild(item, 0);
@@ -204,6 +343,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             public int BottomBorderCalls { get; private set; }
             public bool RejectNextBorderState { get; set; }
+            public Action AfterSuccessfulBorderTransition { get; set; }
 
             protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName,
                 VisualStateGroup group, VisualState state, bool useTransitions)
@@ -217,6 +357,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         RejectNextBorderState = false;
                         return false;
                     }
+                    var applied = base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
+                    if (applied)
+                    {
+                        AfterSuccessfulBorderTransition?.Invoke();
+                    }
+                    return applied;
                 }
                 return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
             }

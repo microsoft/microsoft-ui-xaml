@@ -37,6 +37,21 @@
 //#define VSMLOG(...) LOG(__VA_ARGS__)
 #define VSMLOG(...)
 
+static bool CanSkipSameStateRefresh(
+    const CVisualStateGroupCollection& groups, VisualStateGroupContext& context, int stateIndex)
+{
+    // Read the deferred template metadata without materializing the group. Once exposed,
+    // a VisualState's setters and storyboard can be edited by the app.
+    return groups.IsOptimizedGroupCollection()
+        && context.CurrentState() == VisualStateGroupContext::State::StateApplied
+        && !context.GetStateTriggerVariantMap()
+        && context.ActiveTransitions().empty()
+        && context.ActiveStoryboards().empty()
+        && context.ActivePropertySetters().empty()
+        && !groups.GetCustomRuntimeData()->HasPropertySetters(stateIndex)
+        && !groups.GetCustomRuntimeData()->HasStoryboard(stateIndex);
+}
+
 _Check_return_ HRESULT CVisualStateManager2::GoToStateOptimized(
     _In_ CControl *pControl,
     _In_z_ const WCHAR* pStateName,
@@ -124,17 +139,11 @@ _Check_return_ HRESULT CVisualStateManager2::GoToStateOptimizedImpl(
                 static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
             auto& groupContext = dataSource->GetGroupContext(groupIndex);
 
-            // If we're already in the correct state then we don't actually need to do any work.
-            // If we're in the middle of transitioning to the correct state and this GoToState call
-            // was requested with no transitions we complete the storyboards and snap the state to
-            // the end.
             if (stateIndex == groupContext.CurrentVisualStateIndex())
             {
-                // This is really sublte- we don't check to see if we're still in the transitioning
-                // state before completing. This allows GoToState(useAnimations:false) to reapply
-                // Binding expressions because animations will always recompute their final value
-                // when we call Complete on them.
-                if (!useTransitions)
+                // Even an applied state may need to complete animations to recompute their
+                // bound values, or reassert a setter cleared by another visual state group.
+                if (!useTransitions && !CanSkipSameStateRefresh(*groupCollection, groupContext, stateIndex))
                 {
                     VSMLOG(L"[VSM]: Snapping to end.");
                     IFC_RETURN(actuator.SnapToEnd(groupIndex, false));

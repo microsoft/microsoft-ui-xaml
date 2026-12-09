@@ -327,14 +327,8 @@ void TabView::UpdateTabBottomBorderLineVisualStates()
             }
         }
 
-        const auto container = ContainerFromIndex(i);
-        if (const auto tabViewItem = container.try_as<winrt::TabViewItem>())
+        if (const auto control = ContainerFromIndex(i).try_as<winrt::Control>())
         {
-            winrt::get_self<TabViewItem>(tabViewItem)->GoToBottomBorderLineState(state);
-        }
-        else if (const auto control = container.try_as<winrt::Control>())
-        {
-            // A custom TabListView can generate containers other than TabViewItem.
             winrt::VisualStateManager::GoToState(control, state, false /*useTransitions*/);
         }
     }
