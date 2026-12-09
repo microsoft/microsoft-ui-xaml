@@ -1,119 +1,247 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace WinUIProfiler.Engine.Processing;
 
-public sealed record RunMetadata(
-    [property: JsonRequired] string Id,
-    [property: JsonRequired] string? Scenario,
-    [property: JsonRequired] string? Action,
-    [property: JsonRequired] string? StartingState,
-    [property: JsonRequired] string? InputMethod,
-    [property: JsonRequired] string? App,
-    [property: JsonRequired] string? Build,
-    [property: JsonRequired] string? Runtime,
-    [property: JsonRequired] string? Machine,
-    [property: JsonRequired] string? Configuration,
-    [property: JsonRequired] string? StartBoundary,
-    [property: JsonRequired] string? EndBoundary,
-    [property: JsonRequired] string Kind,
-    [property: JsonRequired] string Unit);
-public sealed record RunMeasurements(
-    [property: JsonRequired] RunMetadata Metadata,
-    [property: JsonRequired] IReadOnlyList<decimal?> Values,
-    [property: JsonRequired] IReadOnlyList<string> ExcludedReasons);
-public sealed record RunSet(
-    [property: JsonRequired] int SchemaVersion,
-    [property: JsonRequired] IReadOnlyList<RunMeasurements> Runs);
 public sealed record MeasurementDistribution(decimal? Minimum, decimal? Median, decimal? P95, decimal? Maximum);
-public sealed record RunSummary(RunMetadata Metadata, int Successful, int Missing, int Excluded,
-    IReadOnlyList<string> ExcludedReasons, MeasurementDistribution Measurements);
-public sealed record RunSide(IReadOnlyList<RunSummary> Runs, MeasurementDistribution RunMedians);
-public sealed record RunComparisonResult(int SchemaVersion, bool Comparable, IReadOnlyList<string> Warnings,
-    RunSide Before, RunSide After, decimal? MedianChange, string Note);
+public sealed record RecordedActionTiming(long Id, int Repetition, int Iteration, int StepIndex, string Name,
+    string Outcome, decimal? WorkMilliseconds, decimal RoundTripMilliseconds);
+public sealed record RecordedScenarioRun(string Path, Guid RunId, string Mode, string Executable,
+    JsonElement Plan, JsonElement? Provenance, string State, long Planned, long Attempted, long Completed,
+    string? ExclusionReason, [property: JsonIgnore] IReadOnlyList<RecordedActionTiming> Actions);
+public sealed record RecordedRunSummary(RecordedScenarioRun Recording, int Successful, int Excluded,
+    MeasurementDistribution WorkMilliseconds);
+public sealed record RecordedRunSide(IReadOnlyList<RecordedRunSummary> Runs, MeasurementDistribution RunMedians);
+public sealed record RunComparisonResult(int SchemaVersion, string Action, bool Comparable,
+    IReadOnlyList<string> Warnings, RecordedRunSide Before, RecordedRunSide After, decimal? MedianChangeMilliseconds,
+    string Note);
 
 public static class RunComparison
 {
-    public static RunComparisonResult Compare(RunSet before, RunSet after, CancellationToken token = default)
+    public static RunComparisonResult Compare(IReadOnlyList<string> beforePaths, IReadOnlyList<string> afterPaths,
+        string action, CancellationToken token = default)
     {
-        var old = Summarize(before, token);
-        var current = Summarize(after, token);
+        ArgumentException.ThrowIfNullOrWhiteSpace(action);
+        var before = ReadSide(beforePaths);
+        var after = ReadSide(afterPaths);
+        var all = before.Runs.Concat(after.Runs).Select(run => run.Recording).ToArray();
+        if (all.Select(run => run.RunId).Distinct().Count() != all.Length)
+            throw new InvalidDataException("The same recorded run cannot be counted twice or appear on both sides.");
         var warnings = new List<string>();
-        var all = old.Runs.Concat(current.Runs).ToArray();
-        void Align(string name, Func<RunMetadata, string?> value)
+        var reference = all[0];
+        if (all.Any(run => !JsonElement.DeepEquals(run.Plan, reference.Plan)))
+            warnings.Add("The recorded plans differ; starting state, actions, repetitions or checkpoint positions are not aligned.");
+        if (all.Any(run => run.Mode != reference.Mode))
+            warnings.Add("Baseline and profiled recordings cannot be treated as the same measurement setup.");
+        if (all.Any(run => !string.Equals(System.IO.Path.GetFileName(run.Executable),
+            System.IO.Path.GetFileName(reference.Executable), StringComparison.OrdinalIgnoreCase)))
+            warnings.Add("The recorded executable names differ.");
+        foreach (var field in new[] { "machine", "os", "architecture", "arguments" })
         {
-            var values = all.Select(run => value(run.Metadata)).ToArray();
-            if (values.Any(string.IsNullOrWhiteSpace))
-                warnings.Add($"{name} is unknown in one or more runs; equivalence is unverified.");
-            if (values.Where(text => !string.IsNullOrWhiteSpace(text)).Distinct(StringComparer.Ordinal).Skip(1).Any())
-                warnings.Add($"{name} differs between runs.");
+            var values = all.Select(run => Property(run.Provenance, field)).ToArray();
+            if (values.Any(value => value is null))
+                warnings.Add($"The producer did not record {field} for every run; equivalence is unverified.");
+            else if (values.Distinct(StringComparer.Ordinal).Skip(1).Any())
+                warnings.Add($"Recorded {field} differs between runs.");
         }
-        Align("Scenario", metadata => metadata.Scenario);
-        Align("Action", metadata => metadata.Action);
-        Align("Starting state", metadata => metadata.StartingState);
-        Align("Input method", metadata => metadata.InputMethod);
-        Align("App", metadata => metadata.App);
-        Align("Runtime", metadata => metadata.Runtime);
-        Align("Machine", metadata => metadata.Machine);
-        Align("Configuration", metadata => metadata.Configuration);
-        Align("Start boundary", metadata => metadata.StartBoundary);
-        Align("End boundary", metadata => metadata.EndBoundary);
-        Align("Measurement kind", metadata => metadata.Kind);
-        Align("Unit", metadata => metadata.Unit);
-        foreach (var (name, side) in new[] { ("Before", old), ("After", current) })
+        foreach (var (name, side) in new[] { ("Before", before), ("After", after) })
         {
-            if (side.Runs.Any(run => string.IsNullOrWhiteSpace(run.Metadata.Build)))
-                warnings.Add($"{name} build identity is unknown.");
-            if (side.Runs.Select(run => run.Metadata.Build).Distinct(StringComparer.Ordinal).Skip(1).Any())
-                warnings.Add($"{name} contains different builds; do not treat them as repeated runs of one build.");
-            if (side.Runs.Any(run => run.Successful == 0))
-                warnings.Add($"{name} has a run with no successful measurements.");
-            if (side.Runs.Count < 2)
-                warnings.Add($"{name} has only one run; run-to-run variation is unavailable.");
+            var included = side.Runs.Where(run => run.Recording.ExclusionReason is null && run.Successful > 0).ToArray();
+            if (included.Length < 2)
+                warnings.Add($"{name} has fewer than two complete recorded runs with this action; repeatability is unverified.");
+            if (included.Length != side.Runs.Count)
+                warnings.Add($"{name} contains incomplete runs or runs without the selected action; these are excluded from the run-median distribution.");
+            foreach (var field in new[] { "executableSha256", "runtimeIdentity" })
+            {
+                var values = included.Select(run => Property(run.Recording.Provenance, field)).ToArray();
+                if (values.Any(value => string.IsNullOrWhiteSpace(value)))
+                    warnings.Add($"{name} has unknown {field}; build consistency is unverified.");
+                else if (values.Distinct(StringComparer.Ordinal).Skip(1).Any())
+                    warnings.Add($"{name} contains different {field} values; these are not repeats of one build.");
+            }
         }
-        if (old.Runs.Count != current.Runs.Count)
-            warnings.Add("Before and after have different run counts.");
+        if (before.Runs.Count != after.Runs.Count) warnings.Add("Before and after contain different numbers of recorded runs.");
         token.ThrowIfCancellationRequested();
         var comparable = warnings.Count == 0;
-        return new(1, comparable, warnings, old, current,
-            comparable ? current.RunMedians.Median - old.RunMedians.Median : null,
-            "Run medians are compared without pooling actions across runs. P95 uses nearest rank. Different before/after builds are intentional; all other equivalence is based only on supplied metadata. A smaller median does not establish statistical significance or prove a fix. Work counts and elapsed time are separate measurements.");
+        return new(1, action, comparable, warnings, before, after,
+            comparable ? after.RunMedians.Median - before.RunMedians.Median : null,
+            "All timings come from scenario-runner action records, not user-entered measurements. Work time is the target's validated work interval, not protocol round-trip time or presentation. Runs remain separate; P95 uses nearest rank. Metadata matches do not establish statistical significance. Different before/after build identities are intentional; each side must be internally consistent.");
+
+        RecordedRunSide ReadSide(IReadOnlyList<string> paths)
+        {
+            ArgumentNullException.ThrowIfNull(paths);
+            if (paths.Count == 0) throw new ArgumentException("Supply at least one recording per side.");
+            var summaries = new List<RecordedRunSummary>();
+            foreach (var path in paths)
+            {
+                token.ThrowIfCancellationRequested();
+                var run = ReadScenarioRun(path, token);
+                var selected = run.Actions.Where(item => item.Name == action).ToArray();
+                var values = selected.Where(item => item.Outcome == "completed")
+                    .Select(item => item.WorkMilliseconds!.Value).Order().ToArray();
+                summaries.Add(new(run, values.Length, selected.Length - values.Length, Distribution(values)));
+            }
+            return new(summaries, Distribution(summaries.Where(run => run.Recording.ExclusionReason is null)
+                .Select(run => run.WorkMilliseconds.Median).Where(value => value.HasValue)
+                .Select(value => value!.Value).Order().ToArray()));
+        }
     }
 
-    private static RunSide Summarize(RunSet set, CancellationToken token)
+    public static RecordedScenarioRun ReadScenarioRun(string path, CancellationToken token = default)
     {
-        ArgumentNullException.ThrowIfNull(set);
-        if (set.SchemaVersion != 1 || set.Runs is null || set.Runs.Count == 0)
-            throw new ArgumentException("A comparison needs schemaVersion 1 and at least one run per side.");
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var summaries = new List<RunSummary>();
-        foreach (var run in set.Runs)
+        token.ThrowIfCancellationRequested();
+        using var file = File.OpenRead(path);
+        if (file.Length > 512L * 1024 * 1024) throw new InvalidDataException("A scenario result exceeds the 512 MiB input limit.");
+        using var reader = new StreamReader(file);
+        JsonElement? start = null;
+        JsonElement? summary = null;
+        JsonElement? process = null;
+        var actions = new List<RecordedActionTiming>();
+        var ids = new HashSet<long>();
+        var positions = new HashSet<(int, int, int)>();
+        long planned = 0;
+        var line = 0;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            if (run?.Metadata is not { } metadata || string.IsNullOrWhiteSpace(metadata.Id) ||
-                !ids.Add(metadata.Id) || run.Values is null || run.ExcludedReasons is null)
-                throw new ArgumentException("Each run needs unique identity, metadata, values and exclusion reasons.");
-            if (metadata.Kind is not ("elapsed" or "work") ||
-                (metadata.Kind == "elapsed" ? metadata.Unit != "ms" : metadata.Unit is not ("count" or "bytes")))
-                throw new ArgumentException("Use elapsed/ms or work/count or work/bytes; do not mix their meanings.");
-            if (run.Values.Any(value => value < 0) || run.ExcludedReasons.Any(string.IsNullOrWhiteSpace))
-                throw new ArgumentException("Measurements cannot be negative and exclusions need explicit reasons.");
-            var values = run.Values.Where(value => value.HasValue).Select(value => value!.Value).Order().ToArray();
-            if (metadata.Kind == "work" && values.Any(value => decimal.Truncate(value) != value))
-                throw new ArgumentException("Work counts and bytes must be whole numbers.");
-            summaries.Add(new(metadata, values.Length, run.Values.Count - values.Length, run.ExcludedReasons.Count,
-                run.ExcludedReasons, Distribution(values)));
+            while (reader.ReadLine() is { } text)
+            {
+                token.ThrowIfCancellationRequested();
+                line++;
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                if (text.Length > 1024 * 1024) throw new InvalidDataException("A scenario result line exceeds 1 MiB.");
+                using var document = JsonDocument.Parse(text);
+                var root = document.RootElement;
+                var type = root.GetProperty("type").GetString();
+                var data = root.GetProperty("data");
+                if (summary is not null) throw new InvalidDataException("Records after the final summary are invalid.");
+                if (start is null && type != "start") throw new InvalidDataException("Expected a scenario-runner start record.");
+                if (type == "start")
+                {
+                    if (start is not null || data.GetProperty("schemaVersion").GetInt32() != 1 ||
+                        data.GetProperty("runId").GetGuid() == Guid.Empty ||
+                        data.GetProperty("mode").GetString() is not ("baseline" or "profiled") ||
+                        string.IsNullOrWhiteSpace(data.GetProperty("executable").GetString()) ||
+                        data.GetProperty("qpcFrequency").GetInt64() <= 0)
+                        throw new InvalidDataException("Invalid scenario-runner identity, mode or clock.");
+                    var plan = data.GetProperty("plan");
+                    var repetitions = plan.GetProperty("repetitions").GetInt32();
+                    var iterations = plan.GetProperty("iterations").GetInt32();
+                    var steps = plan.GetProperty("steps").GetArrayLength();
+                    if (repetitions <= 0 || iterations <= 0 || steps <= 0)
+                        throw new InvalidDataException("The recorded plan has no workload.");
+                    planned = checked((long)repetitions * iterations * steps);
+                    if (planned > 1_000_000) throw new InvalidDataException("The recorded plan exceeds the scenario action limit.");
+                    start = data.Clone();
+                }
+                else if (type == "process")
+                {
+                    if (process is not null) throw new InvalidDataException("A scenario run has more than one process.");
+                    if (data.GetProperty("processId").GetUInt32() == 0 ||
+                        data.GetProperty("creationTimeFileTime").GetInt64() <= 0)
+                        throw new InvalidDataException("Invalid scenario process identity.");
+                    process = data.Clone();
+                }
+                else if (type == "action")
+                {
+                    if (process is null) throw new InvalidDataException("An action has no recorded process identity.");
+                    var id = data.GetProperty("id").GetInt64();
+                    var repetition = data.GetProperty("repetition").GetInt32();
+                    var iteration = data.GetProperty("iteration").GetInt32();
+                    var stepIndex = data.GetProperty("stepIndex").GetInt32();
+                    var plan = start!.Value.GetProperty("plan");
+                    if (id <= 0 || !ids.Add(id) || !positions.Add((repetition, iteration, stepIndex)) ||
+                        repetition <= 0 || repetition > plan.GetProperty("repetitions").GetInt32() ||
+                        iteration <= 0 || iteration > plan.GetProperty("iterations").GetInt32() ||
+                        stepIndex <= 0 || stepIndex > plan.GetProperty("steps").GetArrayLength() ||
+                        !JsonElement.DeepEquals(data.GetProperty("step"), plan.GetProperty("steps")[stepIndex - 1]) ||
+                        !JsonElement.DeepEquals(data.GetProperty("process"), process.Value))
+                        throw new InvalidDataException("An action has duplicate or inconsistent identity/plan positions.");
+                    var outcome = data.GetProperty("outcome").GetString();
+                    if (outcome is not ("completed" or "failed" or "timedOut" or "canceled"))
+                        throw new InvalidDataException("An action has no recognized terminal outcome.");
+                    var frequency = start.Value.GetProperty("qpcFrequency").GetInt64();
+                    var sent = data.GetProperty("sentQpc").GetInt64();
+                    var received = data.GetProperty("receivedQpc").GetInt64();
+                    if (sent < 0 || received < sent || data.GetProperty("qpcFrequency").GetInt64() != frequency ||
+                        data.GetProperty("roundTripQpc").GetInt64() != received - sent)
+                        throw new InvalidDataException("An action has inconsistent request/reply timing.");
+                    decimal? work = null;
+                    if (outcome == "completed")
+                    {
+                        var reply = data.GetProperty("reply");
+                        var from = reply.GetProperty("workStartQpc").GetInt64();
+                        var to = reply.GetProperty("workEndQpc").GetInt64();
+                        if (reply.GetProperty("version").GetInt32() != 1 ||
+                            reply.GetProperty("runId").GetGuid() != start.Value.GetProperty("runId").GetGuid() ||
+                            reply.GetProperty("id").GetInt64() != id || reply.GetProperty("kind").GetString() != "step" ||
+                            reply.GetProperty("status").GetString() != "completed" ||
+                            reply.GetProperty("processId").GetUInt32() != process.Value.GetProperty("processId").GetUInt32() ||
+                            reply.GetProperty("creationTimeFileTime").GetInt64() != process.Value.GetProperty("creationTimeFileTime").GetInt64() ||
+                            reply.GetProperty("qpcFrequency").GetInt64() != frequency || from < sent || to < from || to > received)
+                            throw new InvalidDataException("A completed action has inconsistent target work evidence.");
+                        work = ((decimal)to - from) * 1000 / frequency;
+                    }
+                    actions.Add(new(id, repetition, iteration, stepIndex, data.GetProperty("step").GetProperty("name").GetString()!,
+                        outcome, work, ((decimal)received - sent) * 1000 / frequency));
+                }
+                else if (type == "summary")
+                {
+                    if (data.GetProperty("runId").GetGuid() != start!.Value.GetProperty("runId").GetGuid())
+                        throw new InvalidDataException("The summary belongs to a different run.");
+                    summary = data.Clone();
+                }
+                else if (type is not ("attempt" or "progress" or "setup" or "checkpoint" or "finish"))
+                    throw new InvalidDataException("This is not a recognized scenario-runner result.");
+            }
+            if (start is null) throw new InvalidDataException("The file contains no scenario-runner start record.");
+            var completed = actions.LongCount(item => item.Outcome == "completed");
+            string? exclusion = summary is null ? "The producer did not finish writing a summary." :
+                summary.Value.GetProperty("state").GetString() != "completed" ||
+                summary.Value.GetProperty("exitCode").GetInt32() != 0 ? "The recorded run did not complete successfully." : null;
+            if (exclusion is null && (summary!.Value.GetProperty("planned").GetInt64() != planned ||
+                process is null || !JsonElement.DeepEquals(summary.Value.GetProperty("process"), process.Value) ||
+                summary.Value.GetProperty("attempted").GetInt64() != actions.Count ||
+                summary.Value.GetProperty("completed").GetInt64() != completed || completed != planned ||
+                summary.Value.GetProperty("unattempted").GetInt64() != 0 ||
+                summary.Value.GetProperty("failed").GetInt64() != 0 ||
+                summary.Value.GetProperty("timedOut").GetInt64() != 0 ||
+                summary.Value.GetProperty("canceled").GetInt64() != 0 ||
+                summary.Value.GetProperty("baseline").GetBoolean() != (start.Value.GetProperty("mode").GetString() == "baseline") ||
+                summary.Value.GetProperty("cleanupErrors").GetArrayLength() != 0))
+                throw new InvalidDataException("A successful summary disagrees with its recorded action outcomes.");
+            if (exclusion is null && start.Value.GetProperty("mode").GetString() == "profiled")
+            {
+                var capture = summary!.Value;
+                if (!capture.TryGetProperty("recording", out var recording) || recording.ValueKind != JsonValueKind.Object ||
+                    !capture.TryGetProperty("etw", out var etw) || etw.ValueKind != JsonValueKind.Object ||
+                    recording.GetProperty("storedEvents").GetInt64() <= 0 ||
+                    recording.GetProperty("completeFromSeconds").ValueKind != JsonValueKind.Null ||
+                    etw.GetProperty("lostEvents").GetInt64() != 0 || etw.GetProperty("droppedEvents").GetInt64() != 0)
+                    exclusion = "The profiled result lacks complete, loss-free recording evidence.";
+            }
+            var first = start.Value;
+            return new(System.IO.Path.GetFullPath(path), first.GetProperty("runId").GetGuid(), first.GetProperty("mode").GetString()!,
+                first.GetProperty("executable").GetString()!, first.GetProperty("plan").Clone(),
+                first.TryGetProperty("provenance", out var provenance) && provenance.ValueKind == JsonValueKind.Object
+                    ? provenance.Clone() : null,
+                summary?.GetProperty("state").GetString() ?? "unfinished", planned, actions.Count, completed, exclusion, actions);
         }
-        var medians = summaries.Where(run => run.Measurements.Median.HasValue)
-            .Select(run => run.Measurements.Median!.Value).Order().ToArray();
-        return new(summaries, Distribution(medians));
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or
+            FormatException or OverflowException)
+        {
+            throw new InvalidDataException($"Invalid scenario results in '{path}' near line {line}: {error.Message}", error);
+        }
     }
+
+    private static string? Property(JsonElement? element, string name) =>
+        element is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty(name, out var property) &&
+        property.ValueKind == JsonValueKind.String ? property.GetString() : null;
 
     private static MeasurementDistribution Distribution(IReadOnlyList<decimal> values)
     {
         if (values.Count == 0) return new(null, null, null, null);
         var middle = values.Count / 2;
-        var median = values.Count % 2 == 1 ? values[middle]
-            : values[middle - 1] + (values[middle] - values[middle - 1]) / 2;
+        var median = values.Count % 2 == 1 ? values[middle] : values[middle - 1] + (values[middle] - values[middle - 1]) / 2;
         var p95 = (int)(((long)values.Count * 95 + 99) / 100) - 1;
         return new(values[0], median, values[p95], values[^1]);
     }

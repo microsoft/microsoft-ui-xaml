@@ -47,7 +47,7 @@ internal static partial class CliApplication
                                                  [--texture <address>] [--texture-object <id>]
                                                  [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
-          WinUIProfiler.Cli compare-runs <before.json> <after.json> [--json]
+          WinUIProfiler.Cli compare-runs <before.ndjson | folder> <after.ndjson | folder> --action NAME [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.

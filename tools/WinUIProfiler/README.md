@@ -1514,50 +1514,46 @@ timestamp is the last-write UTC time, not an inferred capture UTC time.
 
 ## Compare repeated runs
 
-`compare-runs before.json after.json [--json]` summarizes explicitly supplied
-measurements. It does not infer the workload from a trace or run the app.
-Each file has `schemaVersion: 1` and a `runs` array. Each run supplies its
-metadata, successful/missing action values and reasons for excluded actions:
+`compare-runs` reads **result files produced by `scenario run --out`**. Do not
+write measurement JSON or copy timings into another format. The producer
+records the plan, process identity, action outcomes and validated target work
+intervals; comparison reads that evidence directly. This command therefore
+requires the cooperative scenario-runner feature. It does not infer actions
+from arbitrary ETLs or accept a hand-authored list of numbers.
 
-```json
-{
-  "schemaVersion": 1,
-  "runs": [
-    {
-      "metadata": {
-        "id": "run-1", "scenario": "Page", "action": "Open",
-        "startingState": "Closed", "inputMethod": "Mouse", "app": "SampleApp",
-        "build": "before-build", "runtime": "runtime-version",
-        "machine": "test-device", "configuration": "same-VM-settings",
-        "startBoundary": "HandlerStart", "endBoundary": "LayoutComplete",
-        "kind": "elapsed", "unit": "ms"
-      },
-      "values": [10, 20, null],
-      "excludedReasons": ["Action did not complete"]
-    }
-  ]
-}
+Run the same plan against each build, using a fresh result path per invocation.
+Keep the before results in one folder and after results in another:
+
+```powershell
+# Repeat each build at least twice, preferably alternating before and after.
+& $cli scenario run --exe C:\Before\CooperativeApp.exe --plan navigation.json `
+    --out C:\Captures\Before\run1.ndjson --baseline
+& $cli scenario run --exe C:\After\CooperativeApp.exe --plan navigation.json `
+    --out C:\Captures\After\run1.ndjson --baseline
+# Repeat with run2.ndjson, run3.ndjson, ... using the same machine and plan.
+& $cli compare-runs C:\Captures\Before C:\Captures\After --action navigate --json
 ```
 
-These are illustrative values, not performance results. Add a separate entry
-for each actual repeated run on each side. Null values are missing measurements,
-not zero; every excluded action needs a reason. Use `elapsed`/`ms` for timing
-or `work`/`count` or `work`/`bytes` for work per action. Do not mix work reduction
-with latency improvement.
+`--action` is the exact step name in the recorded plan. A folder reads its
+top-level `.ndjson` results; a single result path is also accepted, but one
+invocation cannot establish between-run variation. For profiled comparisons,
+produce both sides with `--profiled --trust-local-binaries` and matching
+payload/marker settings, rather than mixing profiled and baseline results.
 
-The output retains each run's metadata, successful/excluded/missing counts,
-median, range and nearest-rank P95. It also shows the distribution of **run
-medians**, without pooling actions across runs. Unknown or differing scenario,
-starting state, input method, app, runtime, machine/configuration, boundaries, kind or units prevent a
-comparison delta. Build identities may intentionally differ between before and
-after, but must be known and consistent within each side. One run cannot establish
-run-to-run variation, even if it contains many actions.
+The output links every summary back to the original result path and run ID.
+It preserves plans, captured provenance, successful/excluded action counts,
+per-run median, range and nearest-rank P95. It compares the distribution of
+**complete-run medians**, not pooled actions. Failed or unfinished runs are
+reported and excluded; a missing summary is not a successful run. Inconsistent
+successful summaries, process identities or target work intervals are errors.
 
-Repeat on the same machine/configuration, preferably alternating before/after
-to expose drift. A matching metadata record is not independent proof of a
-matched experiment; record the setup honestly. A smaller median does not
-establish statistical significance or prove the fix. Report deterministic
-work reduction separately.
+Work intervals are separate from request/reply time and do not prove screen
+presentation. Plan, mode or captured-condition differences withhold the delta;
+missing provenance remains unverified. Executable and runtime identities may
+intentionally differ between before and after, but must be known and consistent
+within each side. A match of recorded conditions does not prove statistical
+significance. Existing recordings without the required provenance still show
+their observations, but do not acquire invented metadata or a claimed improvement.
 
 ## Launch timeline
 
