@@ -201,16 +201,7 @@
           <Grid x:Name="RootGrid" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup x:Name="CommonStates">
-                <VisualState x:Name="Normal">
-                  <VisualState.Setters>
-                    <Setter Target="OuterEllipse.Stroke" Value="{ThemeResource RadioButtonOuterEllipseStroke}" />
-                    <Setter Target="OuterEllipse.Fill" Value="{ThemeResource RadioButtonOuterEllipseFill}" />
-                    <Setter Target="CheckOuterEllipse.Stroke" Value="{ThemeResource RadioButtonOuterEllipseCheckedStroke}" />
-                    <Setter Target="CheckOuterEllipse.Fill" Value="{ThemeResource RadioButtonOuterEllipseCheckedFill}" />
-                    <Setter Target="CheckGlyph.Fill" Value="{ThemeResource RadioButtonCheckGlyphFill}" />
-                    <Setter Target="CheckGlyph.Stroke" Value="{ThemeResource RadioButtonCheckGlyphStroke}" />
-                  </VisualState.Setters>
-                </VisualState>
+                <VisualState x:Name="Normal" />
                 <VisualState x:Name="PointerOver">
                   <Storyboard>
                     <DoubleAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
