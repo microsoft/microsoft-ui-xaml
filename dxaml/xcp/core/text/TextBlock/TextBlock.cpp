@@ -1947,7 +1947,17 @@ _Check_return_ HRESULT CTextBlock::UpdateIsTextTrimmedFastPath(_In_opt_ DWRITE_T
         IFC_RETURN(m_pTextLayout->GetLineMetrics(lineInformation.data(), m->lineCount, &actualLineCount));
 
         ASSERT(actualLineCount != 0); // Line count formatted by DWrite will never be 0. Even an empty TextBlock will have 1 line.
-        m_isTextTrimmed = !!lineInformation[actualLineCount - 1].isTrimmed;
+
+        // Any line can be trimmed, e.g. a long first line followed by a short one with NoWrap.
+        m_isTextTrimmed = false;
+        for (uint32_t i = 0; i < actualLineCount; i++)
+        {
+            if (lineInformation[i].isTrimmed)
+            {
+                m_isTextTrimmed = true;
+                break;
+            }
+        }
     }
     if (last_isTextTrimmed != m_isTextTrimmed)
     {
