@@ -2415,6 +2415,128 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
         }
 
         [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader()
+        {
+            VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(withShift: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAppHandledAltShiftDownDoesNotAffectTheNextKeyFromTheHeader()
+        {
+            VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(withShift: true);
+        }
+
+        private void VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(bool withShift)
+        {
+            // Alt+Down and Alt+Shift+Down are left unhandled by a list that can't reorder, so the app can handle them.
+            // When a scoped accelerator on the list does, the list's own OnKeyDown is skipped, so the item must not
+            // have left any state behind for the next key to pick up.
+            const int focusedIndex = 50;
+            ListView list = null;
+            Button header = null;
+            ScrollViewer scrollViewer = null;
+            bool appHandlerRan = false;
+
+            string DescribeState()
+            {
+                var focused = FocusManager.GetFocusedElement(list.XamlRoot);
+                string focus = focused is ListViewItem item ? $"item {list.IndexFromContainer(item)}" : (ReferenceEquals(focused, header) ? "header" : focused?.GetType().Name ?? "none");
+                return $"focus={focus}, selected={list.SelectedIndex}, offset={scrollViewer.VerticalOffset:F0}";
+            }
+
+            UIExecutor.Execute(() =>
+            {
+                header = new Button { Content = "Header" };
+                list = new ListView
+                {
+                    Height = 300,
+                    Header = header,
+                    ItemsSource = Enumerable.Range(0, 100).Select(x => "Item " + x).ToList()
+                };
+
+                // The accelerator handles the gesture and moves focus to the header. Being scoped to the list, it is
+                // processed in the list's own KeyDown dispatch, ahead of its OnKeyDown.
+                var accelerator = new KeyboardAccelerator
+                {
+                    Key = global::Windows.System.VirtualKey.Down,
+                    Modifiers = withShift
+                        ? (global::Windows.System.VirtualKeyModifiers.Menu | global::Windows.System.VirtualKeyModifiers.Shift)
+                        : global::Windows.System.VirtualKeyModifiers.Menu,
+                    ScopeOwner = list
+                };
+                accelerator.Invoked += (s, e) =>
+                {
+                    appHandlerRan = true;
+                    header.Focus(FocusState.Keyboard);
+                    e.Handled = true;
+                };
+                list.KeyboardAccelerators.Add(accelerator);
+
+                TestServices.WindowHelper.WindowContent = list;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            // Control: focus the header directly and press Down. This is what Down from the header should do.
+            string controlState = null;
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = list.FindElementOfTypeInSubtree<ScrollViewer>();
+                header.Focus(FocusState.Keyboard);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            TestServices.KeyboardHelper.Down();
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                controlState = DescribeState();
+                Log.Comment("Control, Down from the header: " + controlState);
+            });
+
+            UIExecutor.Execute(() =>
+            {
+                list.SelectedIndex = focusedIndex;
+                list.ScrollIntoView(list.SelectedItem);
+                list.UpdateLayout();
+                (list.ContainerFromIndex(focusedIndex) as Control).Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            TestServices.KeyboardHelper.PressKeySequence(withShift
+                ? "$d$_alt#$d$_shift#$d$_down#$u$_down#$u$_shift#$u$_alt"
+                : "$d$_alt#$d$_down#$u$_down#$u$_alt");
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(appHandlerRan, "Precondition: the app handled the Alt+Down gesture");
+                Verify.AreEqual(header, FocusManager.GetFocusedElement(list.XamlRoot), "Precondition: focus moved to the header");
+                list.SelectedIndex = -1;
+                scrollViewer.ChangeView(null, 0, null, true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                // Same starting point as the control.
+                Log.Comment("Before Down, after the accelerator: " + DescribeState());
+            });
+
+            // The next ordinary key from the header must behave as if the app-handled gesture never happened.
+            TestServices.KeyboardHelper.Down();
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                string state = DescribeState();
+                Log.Comment("After the accelerator, Down from the header: " + state);
+                Verify.AreEqual(controlState, state, "Down from the header should behave the same after an app-handled Alt+Down");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
         [TestProperty("Hosting:Mode", "WPF")]
         public void FocusResetAfterSwitchingItemsSource()
