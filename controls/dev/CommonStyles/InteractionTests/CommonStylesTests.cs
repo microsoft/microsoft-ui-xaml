@@ -2087,6 +2087,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: false, inPlace: true);
         }
 
+        [TestMethod]
+        public void NonTabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var pressTarget = FindElement.ById("InnerScrollViewerPressTarget");
+                var childButton = FindElement.ById("InnerScrollViewerChildButton");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
+
+                InputHelper.LeftClick(pressTarget);
+                Verify.IsTrue(childButton.HasKeyboardFocus,
+                    "A non-tab-stop ScrollViewer must still handle PointerReleased when a descendant took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
+            }
+        }
+
+        [TestMethod]
+        public void RightTappedReentrantLeftPressStillFocusesScrollViewerOnRelease()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var rightTapArea = FindElement.ById("RightTapArea");
+                var leftPressArea = FindElement.ById("ReentrantLeftPressArea");
+                var scrollViewer = FindElement.ById("RightTapFocusScrollViewer");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside RightTapFocusScrollViewer.");
+
+                bool mouseDown = false;
+                try
+                {
+                    InputHelper.Click(rightTapArea, PointerButtons.Secondary, skipWait: true);
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var status = TryFindElement.ById("RightTapReentrantStatus");
+                        return status != null && new TextBlock(status).GetText() == "Waiting";
+                    });
+                    Verify.AreEqual("Waiting", new TextBlock(FindElement.ById("RightTapReentrantStatus")).GetText(),
+                        "Expected RightTapped handler to wait for a reentrant left press.");
+
+                    InputHelper.LeftMouseButtonDown(leftPressArea);
+                    mouseDown = true;
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var status = TryFindElement.ById("RightTapReentrantStatus");
+                        return status != null && new TextBlock(status).GetText() == "Completed";
+                    });
+                    Verify.AreEqual("Completed", new TextBlock(FindElement.ById("RightTapReentrantStatus")).GetText(),
+                        "Expected RightTapped to complete while the new left press remained active.");
+
+                    InputHelper.LeftMouseButtonUp();
+                    mouseDown = false;
+                    Wait.ForIdle();
+
+                    Verify.IsTrue(scrollViewer.HasKeyboardFocus,
+                        "OnRightTappedUnhandled must not clear an unrelated left press focus snapshot when no right-tap focus is pending.");
+                }
+                finally
+                {
+                    if (mouseDown)
+                    {
+                        InputHelper.LeftMouseButtonUp();
+                    }
+                }
+            }
+        }
+
         private static void VerifyContentDialogOpenedDuringPointerPressRetainsFocus(bool deferShowAsync, bool capturePointer, bool inPlace)
         {
             using (var setup = new TestSetupHelper("ContentDialog Tests"))

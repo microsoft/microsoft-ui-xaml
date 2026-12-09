@@ -4,6 +4,7 @@
 using System;
 using System.Threading.Tasks;
 using Windows.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -17,6 +18,8 @@ namespace MUXControlsTestApp
     {
         private ContentDialog _activePointerPressedDialog;
         private TextBlock _activeDialogFocusStatus;
+        private bool _waitingForReentrantLeftPress;
+        private bool _reentrantLeftPressObserved;
 
         public ContentDialogPage()
         {
@@ -27,10 +30,59 @@ namespace MUXControlsTestApp
         private void ContentDialogPage_Unloaded(object sender, RoutedEventArgs e)
         {
             FocusManager.GotFocus -= FocusManager_GotFocus;
+            if (_waitingForReentrantLeftPress)
+            {
+                DispatcherQueue.EnqueueEventLoopExit();
+            }
             _activePointerPressedDialog?.Hide();
             InPlaceDialogHost.Children.Clear();
             _activePointerPressedDialog = null;
             _activeDialogFocusStatus = null;
+        }
+
+        private void NonTabStopInnerScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            // Leave e.Handled = false so RootScrollViewer also processes PointerPressed
+            // after InnerScrollViewerChildButton takes focus.
+            InnerScrollViewerChildButton.Focus(FocusState.Programmatic);
+        }
+
+        private void RightTapArea_RightTapped(object sender, RightTappedRoutedEventArgs e)
+        {
+            // Leave e.Handled = false so RightTapFocusScrollViewer::OnRightTappedUnhandled runs
+            // immediately after this nested loop exits with the new left press still down.
+            _waitingForReentrantLeftPress = true;
+            _reentrantLeftPressObserved = false;
+            RightTapReentrantStatus.Text = "Waiting";
+            bool timedOut = false;
+            var timer = DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(10);
+            timer.IsRepeating = false;
+            timer.Tick += delegate
+            {
+                timedOut = true;
+                DispatcherQueue.EnqueueEventLoopExit();
+            };
+            timer.Start();
+            try
+            {
+                DispatcherQueue.RunEventLoop(DispatcherRunOptions.QuitOnlyLocalLoop, null);
+            }
+            finally
+            {
+                timer.Stop();
+                _waitingForReentrantLeftPress = false;
+            }
+            RightTapReentrantStatus.Text = !timedOut && _reentrantLeftPressObserved ? "Completed" : "TimedOut";
+        }
+
+        private void ReentrantLeftPressArea_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (_waitingForReentrantLeftPress)
+            {
+                _reentrantLeftPressObserved = true;
+                DispatcherQueue.EnqueueEventLoopExit();
+            }
         }
 
         private void PointerPressedDialogArea_PointerPressed(object sender, PointerRoutedEventArgs e)

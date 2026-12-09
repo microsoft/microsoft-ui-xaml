@@ -396,6 +396,7 @@ namespace DirectUI
         // If a right-tap is pending on PointerReleased, we must defer these actions
         // to RightTappedUnhandled so context menus function properly.
         BOOLEAN m_shouldFocusOnRightTapUnhandled;
+        xref::weakref_ptr<CDependencyObject> m_focusedElementAtRightTapUnhandled;
 
         // Whether the mouse scrolling indicators are currently showing.
         BOOLEAN m_showingMouseIndicators;

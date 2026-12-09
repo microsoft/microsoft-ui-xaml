@@ -51,5 +51,73 @@
         <TextBlock x:Name="PointerPressedDialogResult" AutomationProperties.AutomationId="PointerPressedDialogResult" Text="Idle"/>
         <TextBlock x:Name="PointerPressedDialogLastFocus" AutomationProperties.AutomationId="PointerPressedDialogLastFocus" Text="None"/>
         <Grid x:Name="InPlaceDialogHost" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+            <ScrollViewer
+                x:Name="NonTabStopInnerScrollViewer"
+                AutomationProperties.AutomationId="NonTabStopInnerScrollViewer"
+                IsTabStop="False"
+                Width="220"
+                Height="90"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Disabled"
+                PointerPressed="NonTabStopInnerScrollViewer_PointerPressed">
+                <StackPanel Spacing="4">
+                    <Border
+                        x:Name="InnerScrollViewerPressTarget"
+                        AutomationProperties.AutomationId="InnerScrollViewerPressTarget"
+                        AutomationProperties.Name="InnerScrollViewerPressTarget"
+                        Height="40"
+                        Background="Transparent"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1">
+                        <TextBlock Text="Focus inner child" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                    </Border>
+                    <Button
+                        x:Name="InnerScrollViewerChildButton"
+                        AutomationProperties.AutomationId="InnerScrollViewerChildButton"
+                        Content="Inner child"/>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Spacing="4">
+                <Button
+                    x:Name="RightTapInitialFocusButton"
+                    AutomationProperties.AutomationId="RightTapInitialFocusButton"
+                    Content="Initial focus"/>
+                <ScrollViewer
+                    x:Name="RightTapFocusScrollViewer"
+                    AutomationProperties.AutomationId="RightTapFocusScrollViewer"
+                    AutomationProperties.Name="RightTapFocusScrollViewer"
+                    IsTabStop="True"
+                    Width="220"
+                    Height="48"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Disabled">
+                    <Grid ColumnDefinitions="*,*">
+                        <Border
+                            x:Name="RightTapArea"
+                            AutomationProperties.AutomationId="RightTapArea"
+                            AutomationProperties.Name="RightTapArea"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            RightTapped="RightTapArea_RightTapped">
+                            <TextBlock Text="Right tap" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                        </Border>
+                        <Border
+                            Grid.Column="1"
+                            x:Name="ReentrantLeftPressArea"
+                            AutomationProperties.AutomationId="ReentrantLeftPressArea"
+                            AutomationProperties.Name="ReentrantLeftPressArea"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            PointerPressed="ReentrantLeftPressArea_PointerPressed">
+                            <TextBlock Text="Left press" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+                <TextBlock x:Name="RightTapReentrantStatus" AutomationProperties.AutomationId="RightTapReentrantStatus" Text="Idle"/>
+            </StackPanel>
+        </StackPanel>
     </StackPanel>
 </local:TestPage>
