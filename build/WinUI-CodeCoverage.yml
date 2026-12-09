@@ -19,7 +19,9 @@ name: $(versionFinal)
 # out). The merge job publishes line coverage to the Code Coverage tab with each DLL under its own
 # top-level folder (MUX / MUXC; see CoverageTabLayout), and writes a coverage-report.html with a
 # Combined/MUX/MUXC drop-down, one standalone folder-tree HTML page per view and a function
-# coverage HTML page into the MergeCodeCoverage artifact.
+# coverage HTML page into the MergeCodeCoverage artifact. When UploadToCoverageService is on, the
+# merge job also uploads each DLL's coverage (lines plus functions) to the Windows Code Coverage
+# service (feeds WQD), see WinUI-MergeCodeCoverage-Job.yml and docs\testing\code-coverage.md.
 #
 # EXPERIMENTAL QUALITY.
 
@@ -51,6 +53,10 @@ parameters:
   values:
   - 'PerModuleFolders'   # one top-level folder per DLL (MUX / MUXC); overview = all DLLs
   - 'Combined'           # real source paths, all DLLs merged into one tree
+- name: UploadToCoverageService
+  displayName: "Upload coverage to the Windows Code Coverage service (WQD)"
+  type: boolean
+  default: true
 
 variables:
 - template: AzurePipelinesTemplates\WinUI-Versions.yml
@@ -69,6 +75,12 @@ resources:
       type: git
       name: OS/WinAppSDK
       ref: refs/heads/release/main
+    # Shared upload template for the Windows Code Coverage service
+    # (https://eng.ms/docs/sample-based-code-coverage/automation/upload-code-coverage).
+    - repository: codeCoverage
+      type: git
+      name: EngSys/SampleBasedCodeCoverage
+      ref: refs/heads/main
 
 extends:
   template: v2/Microsoft.NonOfficial.yml@templates # https://aka.ms/obpipelines/templates
@@ -127,3 +139,6 @@ extends:
         coverageModules: ${{ parameters.CoverageModules }}
         coverageModuleStems: ${{ parameters.CoverageModuleStems }}
         coverageTabLayout: ${{ parameters.CoverageTabLayout }}
+        uploadToCoverageService: ${{ parameters.UploadToCoverageService }}
+        # OS-owned connection shared into the WinUI project; pipeline 206102 is authorized on it.
+        coverageServiceConnection: 'Code-Coverage-Uploader-MSFT-WinUI'

@@ -17,7 +17,8 @@
 #   4. Build-CoverageTreeReport.ps1 -> one standalone tree report per view, named
 #      "<DLL> (build <BuildId>).html" (the date instead of the build id outside a pipeline).
 #   5. Build-FunctionCoverage.ps1 -> function coverage (lambdas dropped, template instantiations
-#      merged per definition): "Function coverage - <DLLs> (build <BuildId>).html" plus CSVs.
+#      merged per definition): "Function coverage - <DLLs> (build <BuildId>).html" plus CSVs and,
+#      with -UploadDir, the per-DLL Cobertura files uploaded to the Windows Code Coverage service.
 #
 # EXPERIMENTAL QUALITY.
 
@@ -43,7 +44,10 @@ param(
     [string]$PublishLayout = 'PerModuleFolders',
 
     # Git checkout of the built sources; its `git ls-files` decides which source files count.
-    [string]$RepoRoot = $env:BUILD_SOURCESDIRECTORY
+    [string]$RepoRoot = $env:BUILD_SOURCESDIRECTORY,
+
+    # When set, writes the per-DLL Cobertura files for the Windows Code Coverage service upload here.
+    [string]$UploadDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -151,7 +155,8 @@ foreach ($v in $views) {
     }
 }
 
-# Function coverage report. Best-effort like the tree reports: the line reports and the tab stay intact.
+# Function coverage report, and the Windows Code Coverage service upload files (filtered lines plus
+# <methods>). Best-effort like the tree reports: the line reports and the tab stay intact.
 $moduleDlls = @($views | Where-Object { $_.View -ne 'Combined' } | ForEach-Object { @($_.InstrumentedModules) })
 $functionReportName = "Function coverage - $($moduleDlls -join ' + ') ($reportStamp)"
 $functionReport = $null
@@ -161,11 +166,13 @@ try {
         -InputCobertura $rawCobertura `
         -OutputDir $OutputDir `
         -TrackedFilesList $trackedFilesList `
+        -CorrectedDir $OutputDir `
+        -UploadDir $UploadDir `
         -ReportName $functionReportName
     $functionReport = ($functionReportName -replace '[\\/:*?"<>|]', '_') + '.html'
 }
 catch {
-    Write-Host "##vso[task.logissue type=warning]Could not build the function coverage report: $($_.Exception.Message)"
+    Write-Host "##vso[task.logissue type=warning]Could not build the function coverage report$(if ($UploadDir) { ' or the upload files' }): $($_.Exception.Message)"
 }
 
 # (No ##vso[task.uploadsummary] build-summary table: OneBranch blocks that logging command in

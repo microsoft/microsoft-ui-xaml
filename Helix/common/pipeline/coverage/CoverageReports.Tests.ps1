@@ -56,9 +56,10 @@ Describe 'Code coverage file filter and function coverage' {
     Set-Content -Path $tracked -Encoding UTF8 -Value @('src/a.cpp', 'README.md')
 
     $out = Join-Path $root 'out'
+    $upload = Join-Path $root 'upload'
     & (Join-Path $coverageDir 'Repair-CodeCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked | Out-Null
     & (Join-Path $coverageDir 'Build-FunctionCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked `
-        -ReportName 'Function coverage (test)' | Out-Null
+        -CorrectedDir $out -UploadDir $upload -ReportName 'Function coverage (test)' | Out-Null
 
     It 'keeps only files tracked in git in the line coverage' {
         $rows = @(Import-Csv (Join-Path $out 'Mod.A\corrected-per-file.csv'))
@@ -88,6 +89,17 @@ Describe 'Code coverage file filter and function coverage' {
         $template.InstantiationsHit | Should Be 1
         $template.CoverableLines | Should Be 2
         $template.CoveredLines | Should Be 1
+    }
+
+    It 'writes the upload Cobertura with repo-relative paths, the DLL name and methods' {
+        [xml]$doc = Get-Content (Join-Path $upload 'Mod.A.cobertura.xml') -Raw
+        $doc.coverage.sources | Should BeNullOrEmpty
+        $doc.coverage.packages.package.name | Should Be 'mod.a.dll'
+        $class = $doc.coverage.packages.package.classes.class
+        $class.filename | Should Be 'src/a.cpp'
+        @($class.methods.method).Count | Should Be 5
+        @($class.lines.line).Count | Should Be 9
+        $doc.coverage.'lines-covered' | Should Be '6'
     }
 
     It 'writes the function coverage HTML report' {

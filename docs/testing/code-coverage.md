@@ -45,7 +45,8 @@ else in this repository turns that switch on. It:
    (`Repair-CodeCoverage.ps1`, see [Why the numbers are corrected](#why-the-numbers-are-corrected)),
    keeps only source files tracked in git (see [Which source files count](#which-source-files-count)),
    publishes Combined / MUX / MUXC line coverage and a function coverage report - see
-   [Viewing the results](#viewing-the-results).
+   [Viewing the results](#viewing-the-results) - and uploads the result to the Windows Code
+   Coverage service (see [Upload to the Windows Code Coverage service](#upload-to-the-windows-code-coverage-service)).
 
 ## Session ids: independent, auto-generated, auto-discovered
 
@@ -143,7 +144,7 @@ published.
 
 ## Which source files count
 
-Every report and the Code Coverage tab count **only source files tracked in git** at
+Every report, the Code Coverage tab and the upload count **only source files tracked in git** at
 the built commit (`git ls-files` in the merge job). Left out, and listed in `excluded-files.csv`
 with the reason:
 
@@ -177,6 +178,17 @@ compiled function, and applies the same file filter. Then:
 
 The union of the functions' lines (lambdas included) equals the file-level line coverage.
 
+## Upload to the Windows Code Coverage service
+
+When `UploadToCoverageService` is on (the default in `WinUI-CodeCoverage.yml`), the merge job
+uploads one Cobertura file per DLL to the Windows Code Coverage service, which feeds the Windows
+Quality Dashboard (WQD), with the shared template from `EngSys/SampleBasedCodeCoverage`
+(`Upload-code-coverage.yml`) and the `Code-Coverage-Uploader-MSFT-WinUI` service connection. Each
+file holds the filtered, deduplicated file lines plus `<methods>` for the functions above, with
+repository-relative `/` paths, no `<sources>` element, and the lowercase DLL file name as the
+package name (`microsoft.ui.xaml.dll`). The upload sets `enableFunctionCoverage: true` so the
+service reads the methods as well as the lines.
+
 ## Wiring into the existing shared templates
 
 Unlike a dedicated coverage-only copy of the RunTests stage, this pass reuses the **same**
@@ -199,13 +211,13 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 | `Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1` | `-CollectCodeCoverage` auto-discovers every module's session from the payload and stands up one independent collector per module around the slice's `te.exe` runs |
 | `Helix\common\pipeline\coverage\Set-CoveragePipeAcl.ps1` | Opens each collector's pipe (NULL DACL) so low-integrity `te.processhost` can connect; retries for ~15s if the pipe can't be opened yet |
 | `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModuleStems` |
-| `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, and publishes to the Code Coverage tab (one folder per DLL by default) |
+| `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, publishes to the Code Coverage tab (one folder per DLL by default), and uploads to the Windows Code Coverage service |
 | `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files and `excluded-files.csv` |
 | `Helix\common\pipeline\coverage\New-CoverageHtmlReport.ps1` | Renders `coverage-report.html` (Combined / per-DLL drop-down, folder tree) from `Repair-CodeCoverage.ps1`'s output |
 | `Helix\common\pipeline\coverage\Build-CoverageTreeReport.ps1` | Renders one standalone folder-tree page per view (`<DLL> (build <BuildId>).html`) from that view's `corrected-per-file.csv` |
-| `Helix\common\pipeline\coverage\Build-FunctionCoverage.ps1` | Function coverage from the raw merge: the HTML report, `function-coverage.csv`, and `function-instantiations.csv` |
+| `Helix\common\pipeline\coverage\Build-FunctionCoverage.ps1` | Function coverage from the raw merge: the HTML report, `function-coverage.csv`, `function-instantiations.csv`, and the per-DLL upload files |
 | `Helix\common\pipeline\coverage\CoverageTools.cs` + `CoverageTools.ps1` | Shared helpers: the file filter, C++ name handling and the function coverage core (C#, compiled with `Add-Type`), and `Get-CoverageTrackedFile` (`git ls-files`) |
-| `Helix\common\pipeline\coverage\CoverageReports.Tests.ps1` | Pester tests for the file filter and function coverage |
+| `Helix\common\pipeline\coverage\CoverageReports.Tests.ps1` | Pester tests for the file filter, function coverage and the upload file |
 
 ## Known limitations / follow-ups
 

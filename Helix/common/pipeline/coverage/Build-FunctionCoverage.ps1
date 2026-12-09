@@ -21,6 +21,10 @@
 #   function-coverage-summary.json    One row per DLL.
 #   <ReportName>.html                 Self-contained page: per-DLL summary, folder / file /
 #                                     function tree with instantiation drill-down and filters.
+# With -UploadDir, also <UploadDir>\<Module>.cobertura.xml per DLL: the filtered, corrected file
+# lines from -CorrectedDir (Repair-CodeCoverage.ps1's output) plus <methods> for that DLL's
+# functions, with repo-relative '/' paths, no <sources> element and the lowercase DLL file name as
+# the package name - the file uploaded to the Windows Code Coverage service.
 #
 # EXPERIMENTAL QUALITY.
 
@@ -37,6 +41,12 @@ param(
     # Same as Repair-CodeCoverage.ps1 -TrackedFilesList.
     [string]$TrackedFilesList = '',
 
+    # Repair-CodeCoverage.ps1's -OutputDir (holds <Module>\corrected.cobertura.xml); required with -UploadDir.
+    [string]$CorrectedDir = '',
+
+    # When set, writes the per-DLL Cobertura files to upload here.
+    [string]$UploadDir = '',
+
     # Title and file name (without .html) of the HTML report.
     [string]$ReportName = "Function coverage ($(Get-Date -Format 'yyyy-MM-dd'))",
 
@@ -47,6 +57,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'CoverageTools.ps1')
 
 if (-not (Test-Path $InputCobertura)) { throw "Input Cobertura file not found: $InputCobertura" }
+if ($UploadDir -and -not $CorrectedDir) { throw "-UploadDir needs -CorrectedDir (Repair-CodeCoverage.ps1's output folder)." }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 $trackedFiles = $null
@@ -154,4 +165,18 @@ Write-Host "`n=== Function coverage (only files tracked in git; lambdas dropped;
 foreach ($s in ($summaryJson | ConvertFrom-Json)) {
     Write-Host ("  {0,-32} {1,6:N2}%  ({2:N0} / {3:N0} functions; {4:N0} template functions, {5:N0} partially covered; {6:N0} lambdas dropped)" -f `
         $s.Module, $s.FunctionCoverage, $s.CoveredFunctions, $s.Functions, $s.TemplateFunctions, $s.PartiallyCoveredTemplates, $s.ExcludedLambdaFunctions)
+}
+
+if ($UploadDir) {
+    New-Item -ItemType Directory -Force -Path $UploadDir | Out-Null
+    foreach ($module in $result.Modules.Keys) {
+        $corrected = Join-Path $CorrectedDir (Join-Path ($module -replace '[\\/:*?"<>|]', '_') 'corrected.cobertura.xml')
+        if (-not (Test-Path $corrected)) {
+            Write-Host "##vso[task.logissue type=warning]No corrected Cobertura for '$module' ($corrected); nothing to upload for it."
+            continue
+        }
+        $out = Join-Path $UploadDir "$module.cobertura.xml"
+        [WinUICoverage.FunctionCoverage]::WriteUploadCobertura($corrected, $module, $result, $fileFilter, $out)
+        Write-Host ("Upload file ({0:N1} MB): {1}" -f ((Get-Item $out).Length / 1MB), $out)
+    }
 }

@@ -10,8 +10,9 @@
 //                         output and restored NuGet packages).
 //   CoverageNames       - C++ name helpers (namespace separators, template-argument stripping).
 //   FunctionCoverage    - function-level coverage from the raw merged Cobertura: per-instantiation
-//                         de-duplication, lambda exclusion, template-instantiation merging, and
-//                         CSV / JSON output.
+//                         de-duplication, lambda exclusion, template-instantiation merging, CSV /
+//                         JSON output, and the Cobertura file uploaded to the Windows Code Coverage
+//                         service (filtered lines plus <methods>).
 //
 // EXPERIMENTAL QUALITY.
 
@@ -529,6 +530,126 @@ namespace WinUICoverage
             }
             if (module != null) { sb.Append("]]]"); }
             return sb.Append('}').ToString();
+        }
+
+        // The Cobertura uploaded to the Windows Code Coverage service for one DLL: the filtered,
+        // corrected file lines from Repair-CodeCoverage.ps1 plus <methods> for this DLL's functions.
+        // Repo-relative '/' paths with no <sources> element (a single <source> makes ReportGenerator
+        // prefix every path with it), and the lowercase DLL file name as the package name.
+        public static void WriteUploadCobertura(string correctedCobertura, string module, FunctionCoverageResult result,
+            CoverageFileFilter filter, string outputPath)
+        {
+            var fileLines = new SortedDictionary<string, Dictionary<int, int>>(StringComparer.OrdinalIgnoreCase);
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, IgnoreWhitespace = true };
+            using (XmlReader reader = XmlReader.Create(correctedCobertura, settings))
+            {
+                Dictionary<int, int> current = null;
+                while (reader.Read())
+                {
+                    if (reader.NodeType != XmlNodeType.Element) { continue; }
+                    if (reader.Name == "class")
+                    {
+                        string rel = filter.ToRepoRelative(reader.GetAttribute("filename") ?? reader.GetAttribute("name") ?? string.Empty);
+                        if (!fileLines.TryGetValue(rel, out current)) { current = new Dictionary<int, int>(); fileLines[rel] = current; }
+                    }
+                    else if (reader.Name == "line" && current != null)
+                    {
+                        int number, hits, existing;
+                        if (!int.TryParse(reader.GetAttribute("number"), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) { continue; }
+                        if (!int.TryParse(reader.GetAttribute("hits"), NumberStyles.Integer, CultureInfo.InvariantCulture, out hits)) { hits = 0; }
+                        if (!current.TryGetValue(number, out existing) || hits > existing) { current[number] = hits; }
+                    }
+                }
+            }
+
+            var methods = new Dictionary<string, List<FunctionRecord>>(StringComparer.OrdinalIgnoreCase);
+            foreach (FunctionRecord r in result.Functions)
+            {
+                if (!string.Equals(r.Module, module, StringComparison.OrdinalIgnoreCase)) { continue; }
+                List<FunctionRecord> list;
+                if (!methods.TryGetValue(r.File, out list)) { list = new List<FunctionRecord>(); methods[r.File] = list; }
+                list.Add(r);
+            }
+
+            long total = 0, covered = 0;
+            foreach (Dictionary<int, int> d in fileLines.Values) { total += d.Count; covered += CountCovered(d); }
+
+            var ws = new XmlWriterSettings { Indent = false, Encoding = new UTF8Encoding(false) };
+            using (XmlWriter w = XmlWriter.Create(outputPath, ws))
+            {
+                w.WriteStartDocument();
+                w.WriteStartElement("coverage");
+                w.WriteAttributeString("line-rate", Rate(covered, total));
+                w.WriteAttributeString("branch-rate", "0");
+                w.WriteAttributeString("lines-covered", covered.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("lines-valid", total.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("branches-covered", "0");
+                w.WriteAttributeString("branches-valid", "0");
+                w.WriteAttributeString("complexity", "0");
+                w.WriteAttributeString("version", "1.9");
+                w.WriteAttributeString("timestamp", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+                w.WriteStartElement("packages");
+                w.WriteStartElement("package");
+                w.WriteAttributeString("name", (module + ".dll").ToLowerInvariant());
+                w.WriteAttributeString("line-rate", Rate(covered, total));
+                w.WriteAttributeString("branch-rate", "0");
+                w.WriteAttributeString("complexity", "0");
+                w.WriteStartElement("classes");
+                foreach (KeyValuePair<string, Dictionary<int, int>> f in fileLines)
+                {
+                    w.WriteStartElement("class");
+                    w.WriteAttributeString("name", f.Key);
+                    w.WriteAttributeString("filename", f.Key);
+                    w.WriteAttributeString("line-rate", Rate(CountCovered(f.Value), f.Value.Count));
+                    w.WriteAttributeString("branch-rate", "0");
+                    w.WriteAttributeString("complexity", "0");
+                    w.WriteStartElement("methods");
+                    List<FunctionRecord> list;
+                    if (methods.TryGetValue(f.Key, out list))
+                    {
+                        foreach (FunctionRecord r in list)
+                        {
+                            w.WriteStartElement("method");
+                            w.WriteAttributeString("name", r.Name);
+                            w.WriteAttributeString("signature", string.Empty);
+                            w.WriteAttributeString("line-rate", Rate(r.CoveredLines, r.CoverableLines));
+                            w.WriteAttributeString("branch-rate", "0");
+                            w.WriteAttributeString("complexity", "0");
+                            WriteLines(w, r.Lines);
+                            w.WriteEndElement();
+                        }
+                    }
+                    w.WriteEndElement(); // methods
+                    WriteLines(w, f.Value);
+                    w.WriteEndElement(); // class
+                }
+                w.WriteEndElement(); // classes
+                w.WriteEndElement(); // package
+                w.WriteEndElement(); // packages
+                w.WriteEndElement(); // coverage
+                w.WriteEndDocument();
+            }
+        }
+
+        private static void WriteLines(XmlWriter w, Dictionary<int, int> lines)
+        {
+            var numbers = new List<int>(lines.Keys);
+            numbers.Sort();
+            w.WriteStartElement("lines");
+            foreach (int n in numbers)
+            {
+                w.WriteStartElement("line");
+                w.WriteAttributeString("number", n.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("hits", lines[n].ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("branch", "false");
+                w.WriteEndElement();
+            }
+            w.WriteEndElement();
+        }
+
+        private static string Rate(long covered, long total)
+        {
+            return (total > 0 ? (double)covered / total : 0).ToString("G17", CultureInfo.InvariantCulture);
         }
 
         private static string Num(long n) { return n.ToString(CultureInfo.InvariantCulture); }

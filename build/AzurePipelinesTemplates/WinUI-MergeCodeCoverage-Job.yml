@@ -13,6 +13,13 @@ parameters:
   #   PerModuleFolders - one top-level folder per DLL (MUX / MUXC), overview = all DLLs.
   #   Combined         - real source paths, all DLLs merged into one tree.
   coverageTabLayout: 'PerModuleFolders'
+  # Upload each DLL's filtered coverage, with function data, to the Windows Code Coverage service,
+  # which feeds the Windows Quality Dashboard (WQD). Uses the shared template from the
+  # 'codeCoverage' repository resource (EngSys/SampleBasedCodeCoverage), which the root pipeline
+  # must declare. See https://eng.ms/docs/sample-based-code-coverage/automation/upload-code-coverage.
+  uploadToCoverageService: false
+  # Azure Resource Manager service connection allowed to upload (required when uploading).
+  coverageServiceConnection: ''
 
 # Merges the per-slice .coverage files from the coverage RunTests job into one report covering
 # every instrumented DLL, then (see Merge-CodeCoverage.ps1):
@@ -26,7 +33,9 @@ parameters:
 #   - writes coverage-report.html (Combined / per-DLL drop-down) and one standalone
 #     "<DLL> (build <BuildId>).html" line coverage tree report per view into this job's artifact,
 #   - writes "Function coverage - <DLLs> (build <BuildId>).html" plus CSVs (lambdas dropped,
-#     template instantiations merged into one function per definition).
+#     template instantiations merged into one function per definition),
+#   - optionally (uploadToCoverageService) uploads each DLL's Cobertura - the filtered lines plus
+#     <methods> - to the Windows Code Coverage service, with function coverage enabled.
 # Numbers are deduplicated by (file, line) to correct a duplicate-line defect in the native merge
 # engine - see Repair-CodeCoverage.ps1.
 #
@@ -50,6 +59,12 @@ jobs:
     # Suffixed with the job attempt: re-running this job (e.g. after re-running failed test
     # slices) otherwise fails with "Artifact <name> already exists".
     ob_artifactBaseName: '${{ parameters.runTestJobName }}_$(System.JobAttempt)'
+    # Where Merge-CodeCoverage.ps1 writes the per-DLL upload files - outside ob_outputDirectory so
+    # they are not published twice (the artifact already has the reports). Empty: no upload files.
+    ${{ if eq(parameters.uploadToCoverageService, true) }}:
+      coverageUploadDir: '$(Agent.TempDirectory)\CoverageUpload'
+    ${{ else }}:
+      coverageUploadDir: ''
 
   steps:
   - task: powershell@2
@@ -92,7 +107,7 @@ jobs:
     inputs:
       targetType: filePath
       filePath: Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1
-      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }} -RepoRoot "$(Build.SourcesDirectory)"
+      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }} -RepoRoot "$(Build.SourcesDirectory)" -UploadDir "$(coverageUploadDir)"
 
   - task: PublishCodeCoverageResults@2
     displayName: 'Publish to Code Coverage tab (${{ parameters.coverageTabLayout }})'
@@ -100,3 +115,21 @@ jobs:
     continueOnError: true
     inputs:
       summaryFileLocation: '$(coverageOutRoot)\published.cobertura.xml'
+
+  # Upload to the Windows Code Coverage service. Merge-CodeCoverage.ps1 wrote one Cobertura per DLL
+  # to coverageUploadDir: the filtered, deduplicated lines plus <methods> (template instantiations
+  # merged), with repo-relative paths and the lowercase DLL name as the package name.
+  # enableFunctionCoverage makes the service read the <methods> as well as the lines.
+  - ${{ if eq(parameters.uploadToCoverageService, true) }}:
+    - template: /Ingestion/deployment/pipelines/Upload-code-coverage.yml@codeCoverage
+      parameters:
+        azureServiceConnection: ${{ parameters.coverageServiceConnection }}
+        producer: dotnet-coverage
+        reportPaths:
+        - ${{ each stem in parameters.coverageModuleStems }}:
+          - $(Agent.TempDirectory)\CoverageUpload\${{ stem }}.cobertura.xml
+        metadata:
+          enableFunctionCoverage: true
+          environment:
+            architecture: ${{ parameters.buildPlatform }}
+            configuration: ${{ parameters.buildConfiguration }}
