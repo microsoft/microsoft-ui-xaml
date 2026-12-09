@@ -812,10 +812,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-<#+                 if (NeedsUnionUnwrapping(bindUniverse)) #>
-<#+                 { #>
-                item = UnwrapUnion(item);
-<#+                 } #>
                 switch(phase)
                 {
                     case 0:
@@ -852,7 +848,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         break;
 <#+                     } #>
                 }
-                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, "item")#>, 1 << phase);
+                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, NeedsUnionUnwrapping(bindUniverse) ? "UnwrapUnion(item)" : "item")#>, 1 << phase);
             }
 
             public void Recycle()

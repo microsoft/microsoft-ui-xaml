@@ -1493,14 +1493,7 @@ this.Write(@" args)
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-");
-
-                 if (NeedsUnionUnwrapping(bindUniverse)) 
-                 { 
-this.Write("                item = UnwrapUnion(item);\r\n");
-
-                 } 
-this.Write(@"                switch(phase)
+                switch(phase)
                 {
                     case 0:
                         nextPhase = ");
@@ -1568,7 +1561,7 @@ this.Write(";\r\n                        break;\r\n");
                      } 
 this.Write("                }\r\n                this.Update_(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(bindUniverse.RootStep.ValueType, "item")));
+this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(bindUniverse.RootStep.ValueType, NeedsUnionUnwrapping(bindUniverse) ? "UnwrapUnion(item)" : "item")));
 
 this.Write(", 1 << phase);\r\n            }\r\n\r\n            public void Recycle()\r\n            {" +
         "\r\n");
