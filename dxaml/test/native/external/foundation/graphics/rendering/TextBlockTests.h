@@ -265,6 +265,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(IsTextTrimmedWithFinalLineBreakAndMaxLines)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify IsTextTrimmed is false when MaxLines drops only the empty line after a final line break, on the fast path as on the slow path")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(StartEndHorizontalTextAlignment)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies new TextAlignment enums and new HorizontalTextAlignment property")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")

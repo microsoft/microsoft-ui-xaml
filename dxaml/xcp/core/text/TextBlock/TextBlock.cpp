@@ -1949,10 +1949,13 @@ _Check_return_ HRESULT CTextBlock::UpdateIsTextTrimmedFastPath(_In_opt_ DWRITE_T
         ASSERT(actualLineCount != 0); // Line count formatted by DWrite will never be 0. Even an empty TextBlock will have 1 line.
 
         // Any line can be trimmed, e.g. a long first line followed by a short one with NoWrap.
+        // With TextTrimming None, MeasureOverride has DWrite trim the lines past MaxLines, with no sign. DWrite also marks
+        // the empty line after a final line break trimmed; it holds no characters, so it hides nothing.
         m_isTextTrimmed = false;
         for (uint32_t i = 0; i < actualLineCount; i++)
         {
-            if (lineInformation[i].isTrimmed)
+            const bool isEmptyLinePastMaxLines = m_textTrimming == DirectUI::TextTrimming::None && lineInformation[i].length == 0;
+            if (lineInformation[i].isTrimmed && !isEmptyLinePastMaxLines)
             {
                 m_isTextTrimmed = true;
                 break;

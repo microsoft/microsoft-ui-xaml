@@ -1760,6 +1760,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_TRUE(isTextTrimmedChangedEvent->HasFired());
         }
 
+        void TextBlockTests::IsTextTrimmedWithFinalLineBreakAndMaxLines()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // The text ends in a line break; MaxLines is its number of lines of text. Plain Text uses the fast path, a Run the slow path.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='Width' Value='120'/>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='MaxLines' Value='2'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='finalBreakText' Text='One&#x0a;Two&#x0a;'/>"
+                    L"  <TextBlock x:Name='finalBreakRun'><Run Text='One&#x0a;Two&#x0a;'/></TextBlock>"
+                    L"  <TextBlock x:Name='hiddenLineText' Text='One&#x0a;Two&#x0a;Three&#x0a;'/>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto isTextTrimmed = [&](Platform::String^ name)
+                {
+                    return safe_cast<TextBlock^>(rootPanel->FindName(name))->IsTextTrimmed;
+                };
+
+                VERIFY_IS_FALSE(isTextTrimmed(L"finalBreakText"), L"Text: every character is shown");
+                VERIFY_IS_FALSE(isTextTrimmed(L"finalBreakRun"), L"Run: every character is shown");
+                VERIFY_IS_TRUE(isTextTrimmed(L"hiddenLineText"), L"Text: MaxLines hides the third line");
+            });
+        }
+
         void TextBlockTests::RasterizationScale()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
