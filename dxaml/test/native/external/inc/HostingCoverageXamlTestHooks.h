@@ -8,7 +8,14 @@
 // (Win32Explicit). IXamlTestHooks is declared with the product's namespace aliases (xaml, wf, ...), which name the
 // projected namespaces in a C++/CX test, so the product header is included in a local namespace whose aliases name the
 // ABI namespaces. That keeps the product's own interface declaration.
+//
+// Every header that IXamlTestHooks-win.h includes is included here first, at global scope, so that its #pragma once
+// turns the nested includes inside the local namespace into no-ops whatever the including file's include order.
+// NamespaceAliases.h is the same header the test pch includes through NamespaceAliasesTest.h. Only the body of
+// IXamlTestHooks-win.h is then declared in the local namespace; no other file may include it at global scope.
 
+#include <NamespaceAliases.h>
+#include <Microsoft.UI.Xaml.controls.controls.h>
 #include <Microsoft.UI.Xaml.private.h>
 #include <IXamlTestHooks-log.h>
 

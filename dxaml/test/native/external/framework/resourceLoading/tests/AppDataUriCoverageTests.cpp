@@ -236,23 +236,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 VERIFY_IS_TRUE(uriCreated, L"The ms-appdata URI must be a valid Windows.Foundation.Uri.");
                 VERIFY_ARE_EQUAL(S_OK, hr, L"LoadComponent must resolve the ms-appdata URI.");
-                if (FAILED(hr))
-                {
-                    return;
-                }
 
                 VERIFY_ARE_EQUAL(1u, panel->Children->Size, L"The component gets exactly the one child from the file.");
-                if (panel->Children->Size != 1)
-                {
-                    return;
-                }
 
                 auto textBlock = dynamic_cast<TextBlock^>(panel->Children->GetAt(0));
                 VERIFY_IS_NOT_NULL(textBlock, L"The loaded child is the file's TextBlock.");
-                if (!textBlock)
-                {
-                    return;
-                }
 
                 VERIFY_ARE_EQUAL(ref new Platform::String(expectedMarker), textBlock->Text,
                     L"The content comes from the folder that the URI names.");

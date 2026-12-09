@@ -186,10 +186,6 @@ void JupiterControlInjectedMessageTests::InjectedKeyAndCaptureMessagesRouteThrou
         auto xamlRoot = GetAbiXamlRoot(button);
         VERIFY_IS_NOT_NULL(hooks.Get(), L"IXamlTestHooks should be available on the UI thread.");
         VERIFY_IS_NOT_NULL(xamlRoot.Get(), L"The Button should have a XamlRoot.");
-        if (!hooks || !xamlRoot)
-        {
-            return;
-        }
 
         IUnknown* const buttonIdentity = IdentityOf(button);
         const auto lastInputMethod = [&]() { return static_cast<int>(hooks->GetLastInputMethod(xamlRoot.Get())); };
@@ -267,10 +263,6 @@ void JupiterControlInjectedMessageTests::InjectedUpdateUIStateAndPaintMessagesAr
         auto xamlRoot = GetAbiXamlRoot(border);
         VERIFY_IS_NOT_NULL(hooks.Get(), L"IXamlTestHooks should be available on the UI thread.");
         VERIFY_IS_NOT_NULL(xamlRoot.Get(), L"The Border should have a XamlRoot.");
-        if (!hooks || !xamlRoot)
-        {
-            return;
-        }
 
         struct UIStateCase
         {

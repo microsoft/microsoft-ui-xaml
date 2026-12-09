@@ -479,10 +479,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(iids); });
             LOG_OUTPUT(L"GetIids reported %u interfaces.", iidCount);
             VERIFY_IS_TRUE(iidCount > 0 && iids != nullptr);
-            if (iids == nullptr)
-            {
-                return;
-            }
 
             for (ULONG i = 0; i < iidCount; ++i)
             {
@@ -566,10 +562,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             foregroundBefore = ::GetForegroundWindow();
             LOG_OUTPUT(L"Foreground window: %p, test Window: %p", foregroundBefore, hwnd);
             VERIFY_IS_TRUE(foregroundBefore != hwnd, L"Precondition: the test Window is not the foreground window");
-            if (foregroundBefore == hwnd)
-            {
-                return;
-            }
 
             RECT before{};
             VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &before));
@@ -669,10 +661,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto brushes = compositorThread.CreateBrushes();
         LOG_OUTPUT(L"Creating the system composition brushes returned 0x%08X", brushes->hr);
         VERIFY_SUCCEEDED(brushes->hr);
-        if (FAILED(brushes->hr) || brushes->first == nullptr || brushes->second == nullptr)
-        {
-            return;
-        }
 
         bool ready = false;
         RunOnUIThread([&]()
@@ -821,20 +809,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ready = islandElement != nullptr;
         });
         VERIFY_IS_TRUE(ready);
-        if (!ready)
-        {
-            return;
-        }
         const bool islandLaidOut = WaitForUICondition([&]()
         {
             auto xamlRoot = islandContent->XamlRoot;
             return xamlRoot != nullptr && xamlRoot->Size.Width > 0.0f && xamlRoot->Size.Height > 0.0f;
         }, L"the desktop Window's island to have a size");
         VERIFY_IS_TRUE(islandLaidOut);
-        if (!islandLaidOut)
-        {
-            return;
-        }
 
         // An element in an island gets the island's own area as its visible bounds: its origin and its XamlRoot size.
         const auto readIslandBounds = [&](const wchar_t* label)
@@ -877,7 +857,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
 
         const wf::Rect baseline = readVisibleBounds(L"Non-island visible bounds, feature off");
-        VERIFY_IS_TRUE(baseline.X < 100.0f || baseline.Y < 40.0f, L"Precondition: the baseline is inside the inset area");
+        VERIFY_IS_TRUE(baseline.X < 100.0f && baseline.Y < 40.0f, L"Precondition: both near edges are inside the inset area");
+        VERIFY_IS_TRUE(baseline.Width == 0.0f && baseline.Height == 0.0f, L"Precondition: the WPF test host's Xaml core window has empty visible bounds, so the far-edge monitor limit cannot apply");
         readIslandBounds(L"Island visible bounds, feature off");
 
         bool ignored = false;
@@ -887,26 +868,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const wf::Rect shrunk = readVisibleBounds(L"Non-island visible bounds, feature on");
 
         // The test feature guarantees at least 100 logical pixels at the left edge and 40 at the top edge.
-        const float leftInset = (std::max)(0.0f, 100.0f - baseline.X);
-        const float topInset = (std::max)(0.0f, 40.0f - baseline.Y);
-        VERIFY_ARE_EQUAL(baseline.X + leftInset, shrunk.X);
-        VERIFY_ARE_EQUAL(baseline.Y + topInset, shrunk.Y);
+        VERIFY_ARE_EQUAL(100.0f, shrunk.X);
+        VERIFY_ARE_EQUAL(40.0f, shrunk.Y);
 
-        // The far edges are additionally limited by the monitor size, so the extents are only bounded from above. The
-        // near-edge inset is subtracted from the extents without clamping them at zero (this host's zero-sized
-        // baseline gives negative extents), so when nothing is left the extent must just not be positive.
-        const float widthAfterInset = baseline.Width - leftInset;
-        const float heightAfterInset = baseline.Height - topInset;
-        VERIFY_IS_TRUE(shrunk.Width <= (std::max)(0.0f, widthAfterInset), L"Width shrinks by at least the left inset");
-        VERIFY_IS_TRUE(shrunk.Height <= (std::max)(0.0f, heightAfterInset), L"Height shrinks by at least the top inset");
-        if (widthAfterInset > 0.0f)
-        {
-            VERIFY_IS_TRUE(shrunk.Width > 0.0f);
-        }
-        if (heightAfterInset > 0.0f)
-        {
-            VERIFY_IS_TRUE(shrunk.Height > 0.0f);
-        }
+        // The inset moves only the near edges, so the far edges stay where they were. The far edges are additionally
+        // limited by the monitor size, which only matters for bounds that reach that limit. In this host the Xaml
+        // core window's visible bounds are empty and no test hook reaches that window to give it a positive baseline
+        // (Window.Current is null on desktop, and the visible-bounds hook targets desktop Windows), so the extents
+        // become negative (the feature does not clamp them) and the far edges must stay at the baseline's. A shrink
+        // that moved the near edges without shrinking the extents would leave the far edges at 100 and 40.
+        VERIFY_ARE_EQUAL(baseline.X + baseline.Width, shrunk.X + shrunk.Width, L"The right edge does not move");
+        VERIFY_ARE_EQUAL(baseline.Y + baseline.Height, shrunk.Y + shrunk.Height, L"The bottom edge does not move");
 
         TestServices::Utilities->SetRuntimeEnabledFeatureOverride(feature, false, &ignored);
         VerifyRectsEqual(baseline, readVisibleBounds(L"Non-island visible bounds, feature off again"),

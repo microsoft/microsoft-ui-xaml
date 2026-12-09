@@ -468,10 +468,6 @@ namespace
 
         ComPtr<ActivatedHandler> handler = view->GetHandler();
         VERIFY_IS_NOT_NULL(handler.Get(), L"The FrameworkView should have registered an Activated handler.");
-        if (!handler)
-        {
-            return observation;
-        }
 
         observation.argsReferencesBefore = GetReferenceCount(activatedArgs.Get());
         observation.invokeResult = handler->Invoke(view, activatedArgs.Get());
@@ -543,10 +539,6 @@ namespace
 
                 Application^ leftover = Application::Current;
                 VERIFY_IS_NULL(leftover, L"No Application should exist before the test creates one.");
-                if (leftover != nullptr)
-                {
-                    return;
-                }
 
                 DispatcherQueueController^ dispatcherQueueController = DispatcherQueueController::CreateOnCurrentThread();
                 HostedApplication hosted;
@@ -563,13 +555,20 @@ namespace
                 }
                 catch (...)
                 {
+                    // A failed VERIFY has already logged its error.
                     LOG_OUTPUT(L"The scenario ended early.");
                 }
 
                 TearDownHostedApplication(hosted, dispatcherQueueController);
             }
+            catch (Platform::Exception^ e)
+            {
+                // For example DispatcherQueueController::CreateOnCurrentThread failing before the scenario runs.
+                WEX::Logging::Log::Error(WEX::Common::String().Format(L"Unexpected exception on the UI thread: 0x%08X", e->HResult));
+            }
             catch (...)
             {
+                // A failed VERIFY has already logged its error.
                 LOG_OUTPUT(L"The UI thread ended early.");
             }
         });
@@ -604,10 +603,6 @@ void ApplicationCoverageHostingTests::DerivedApplicationReceivesEachTypedActivat
         auto view = ::Microsoft::WRL::Make<CoreApplicationViewDouble>();
         FrameworkViewOnCurrentThread frameworkView(view.Get());
         VERIFY_IS_TRUE(frameworkView.IsValid());
-        if (!frameworkView.IsValid())
-        {
-            return;
-        }
         VERIFY_ARE_EQUAL(S_OK, frameworkView.Initialize());
 
         struct ActivationCase
@@ -839,10 +834,6 @@ void ApplicationCoverageHostingTests::DerivedApplicationOnLaunchedFailureRaisesU
         auto view = ::Microsoft::WRL::Make<CoreApplicationViewDouble>();
         FrameworkViewOnCurrentThread frameworkView(view.Get());
         VERIFY_IS_TRUE(frameworkView.IsValid());
-        if (!frameworkView.IsValid())
-        {
-            return;
-        }
         VERIFY_ARE_EQUAL(S_OK, frameworkView.Initialize());
 
         LOG_OUTPUT(L"Raising a Launch activation whose OnLaunched throws.");

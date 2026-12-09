@@ -414,10 +414,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             bool ready = false;
             RunOnUIThread([&]() { ready = root != nullptr && textBox != nullptr; });
             VERIFY_IS_TRUE(ready);
-            if (!ready)
-            {
-                return;
-            }
 
             characterRegistration.Attach(root, ref new ::Windows::Foundation::TypedEventHandler<xaml::UIElement^, xaml_input::CharacterReceivedRoutedEventArgs^>(
                 [log](xaml::UIElement^, xaml_input::CharacterReceivedRoutedEventArgs^ args)

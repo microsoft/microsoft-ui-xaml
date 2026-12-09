@@ -334,10 +334,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ready = nonClientSource != nullptr;
         });
         VERIFY_IS_TRUE(ready);
-        if (!ready)
-        {
-            return;
-        }
 
         LOG_OUTPUT(L"Once laid out, the title bar element is registered as a caption (drag) region.");
         CaptionSnapshot before;
@@ -351,10 +347,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(std::abs(before.titleBarHeight - 32.0) < 0.5, L"The title bar is laid out at its 32px height");
         const auto titleBarMatchesBefore = before.TitleBarMatches();
         VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(titleBarMatchesBefore.size()), L"Exactly one caption region covers the title bar");
-        if (!registered || titleBarMatchesBefore.size() != 1)
-        {
-            return;
-        }
         const CaptionRect titleBarRegion = titleBarMatchesBefore[0];
         const auto otherRegionsBefore = before.OtherRegions();
 
@@ -367,10 +359,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             dialog->XamlRoot = root->XamlRoot;
         });
         VERIFY_IS_NOT_NULL(dialog);
-        if (dialog == nullptr)
-        {
-            return;
-        }
         openedRegistration.Attach(dialog, [openedEvent]() { openedEvent->Set(); });
         closedRegistration.Attach(dialog, [closedEvent]() { closedEvent->Set(); });
 
@@ -399,10 +387,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(showResult);
             const bool opened = SUCCEEDED(showResult) && openedEvent->WaitForNoThrow(c_dialogEventTimeout);
             VERIFY_IS_TRUE(opened, L"The ContentDialog raised Opened");
-            if (!opened)
-            {
-                return;
-            }
 
             LOG_OUTPUT(L"While the dialog's smoke layer is shown, the title bar is no longer a drag region.");
             CaptionSnapshot whileOpen;
@@ -441,10 +425,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             const bool closed = closedEvent->WaitForNoThrow(c_dialogEventTimeout);
             VERIFY_IS_TRUE(closed, L"The ContentDialog raised Closed");
-            if (!closed)
-            {
-                return;
-            }
             dialogMayBeOpen = false;
 
             const bool completed = PollUntilOnUIThread([&]()
@@ -526,10 +506,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ready = abiWindow != nullptr;
         });
         VERIFY_IS_TRUE(ready);
-        if (!ready)
-        {
-            return;
-        }
         VERIFY_IS_TRUE(PollUntilOnUIThread([&]() { return content->IsLoaded && content->XamlRoot != nullptr; }, L"the Window content to load"));
 
         LOG_OUTPUT(L"The Window hosts its content inside its own WindowChrome.");
@@ -549,10 +525,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_SUCCEEDED(GetWindowChromeFactory(chromeFactory));
             VERIFY_IS_NOT_NULL(chromeFactory.Get());
-            if (chromeFactory == nullptr)
-            {
-                return;
-            }
             VERIFY_SUCCEEDED(chromeFactory.As(&chromeStatics), L"The factory also exposes the WindowChrome statics");
             VERIFY_IS_NOT_NULL(chromeStatics.Get());
 

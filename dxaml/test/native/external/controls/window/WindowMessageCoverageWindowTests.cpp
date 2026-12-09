@@ -229,10 +229,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             isForeground = WaitForUICondition([&]() { return ::GetForegroundWindow() == hwnd; }, L"the test Window to be foreground");
         }
         VERIFY_IS_TRUE(isForeground, L"The test Window must be foreground before any key is injected");
-        if (!isForeground)
-        {
-            return;
-        }
 
         // The Window is foreground as soon as Activate returns, but its content loads later, and Focus refuses an
         // element that is not loaded yet. Focus the Button once it is loaded, and confirm it through the focus
@@ -240,10 +236,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
         const bool buttonLoaded = WaitForUICondition([&]() { return button->IsLoaded && button->XamlRoot != nullptr; }, L"the Button to be loaded");
         VERIFY_IS_TRUE(buttonLoaded);
-        if (!buttonLoaded)
-        {
-            return;
-        }
 
         bool focusEstablished = false;
         for (int attempt = 1; attempt <= 3 && !focusEstablished; ++attempt)
@@ -265,10 +257,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::Utilities->CaptureScreen(L"AltF4ButtonFocus");
         }
         VERIFY_IS_TRUE(focusEstablished, L"The Button must have focus before any key is injected");
-        if (!focusEstablished)
-        {
-            return;
-        }
         TestServices::WindowHelper->WaitForIdle();
 
         // Alt+F4 closes whatever window is foreground. Inject only while this Window is foreground, its Button has

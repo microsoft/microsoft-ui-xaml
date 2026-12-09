@@ -139,19 +139,11 @@ void ApplicationCoverageABITests::ApplicationInspectableSurfaceAnswersEveryRepor
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         ComPtr<IInspectable> inspectable;
         VERIFY_SUCCEEDED(application.As(&inspectable));
         IUnknown* const identity = IdentityOf(application.Get());
         VERIFY_IS_NOT_NULL(identity);
-        if (!inspectable || !identity)
-        {
-            return;
-        }
 
         ::Microsoft::WRL::Wrappers::HString className;
         VERIFY_ARE_EQUAL(S_OK, inspectable->GetRuntimeClassName(className.GetAddressOf()));
@@ -169,10 +161,6 @@ void ApplicationCoverageABITests::ApplicationInspectableSurfaceAnswersEveryRepor
         VERIFY_ARE_EQUAL(S_OK, getIidsResult);
         VERIFY_IS_NOT_NULL(iids);
         VERIFY_IS_TRUE(iidCount > 0, L"GetIids should report at least one interface.");
-        if (FAILED(getIidsResult) || !iids)
-        {
-            return;
-        }
         const std::vector<IID> reported(iids, iids + iidCount);
 
         // Every reported interface is answered, and answers with the Application's identity.
@@ -231,17 +219,9 @@ void ApplicationCoverageABITests::ApplicationOverridesValidateArgsAndDefaultsSuc
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         ComPtr<abi_xaml::IApplicationOverridesFeature_UwpSupportApi> overrides;
         VERIFY_SUCCEEDED(application.As(&overrides));
-        if (!overrides)
-        {
-            return;
-        }
 
         LOG_OUTPUT(L"Null args are rejected.");
         VERIFY_ARE_EQUAL(E_INVALIDARG, overrides->OnWindowCreated(nullptr));
@@ -276,17 +256,9 @@ void ApplicationCoverageABITests::PrivateApplicationSurfaceIslandRootSyncWindowA
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         ComPtr<abi_xaml::IFrameworkApplicationPrivate> applicationPrivate;
         VERIFY_SUCCEEDED(application.As(&applicationPrivate));
-        if (!applicationPrivate)
-        {
-            return;
-        }
 
         LOG_OUTPUT(L"CreateIslandRoot and RemoveIsland.");
         VERIFY_ARE_EQUAL(E_INVALIDARG, applicationPrivate->CreateIslandRoot(nullptr), L"A null out pointer should be rejected.");
@@ -314,10 +286,6 @@ void ApplicationCoverageABITests::PrivateApplicationSurfaceIslandRootSyncWindowA
         VERIFY_ARE_EQUAL(S_OK, applicationPrivate->CreateIslandRoot(&secondIsland));
         VERIFY_IS_NOT_NULL(firstIsland.Get());
         VERIFY_IS_NOT_NULL(secondIsland.Get());
-        if (!firstIsland || !secondIsland)
-        {
-            return;
-        }
         VERIFY_ARE_NOT_EQUAL(IdentityOf(firstIsland.Get()), IdentityOf(secondIsland.Get()), L"Each call should create a new island.");
 
         VERIFY_ARE_EQUAL(E_INVALIDARG, applicationPrivate->RemoveIsland(nullptr));
@@ -344,10 +312,6 @@ void ApplicationCoverageABITests::PrivateApplicationSurfaceIslandRootSyncWindowA
         LOG_OUTPUT(L"Initial ShutdownModel: %d", static_cast<int>(original));
         // The test host doesn't change the Application's default ShutdownModel.
         VERIFY_ARE_EQUAL(static_cast<int>(abi_xaml::ShutdownModel_Version2), static_cast<int>(original));
-        if (original != abi_xaml::ShutdownModel_Version2)
-        {
-            return;
-        }
 
         // The host's teardown depends on its ShutdownModel, so put the original value back whatever happens.
         auto restoreShutdownModel = wil::scope_exit([&]()
@@ -385,17 +349,9 @@ void ApplicationCoverageABITests::UwpSupportPropertiesAndPlmRemovalOnUIThread()
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         ComPtr<abi_xaml::IApplicationFeature_UwpSupportApi> uwpSupport;
         VERIFY_SUCCEEDED(application.As(&uwpSupport));
-        if (!uwpSupport)
-        {
-            return;
-        }
 
         LOG_OUTPUT(L"RequiresPointerMode.");
         VERIFY_ARE_EQUAL(E_INVALIDARG, uwpSupport->get_RequiresPointerMode(nullptr), L"A null out pointer should be rejected.");
@@ -433,10 +389,6 @@ void ApplicationCoverageABITests::ApplicationThreadAffinityFromNonUIThread()
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         uiThreadIdentity = IdentityOf(application.Get());
         ComPtr<abi_xaml::IApplication3> application3;
@@ -447,10 +399,6 @@ void ApplicationCoverageABITests::ApplicationThreadAffinityFromNonUIThread()
         }
     });
     VERIFY_IS_NOT_NULL(uiThreadIdentity);
-    if (!uiThreadIdentity)
-    {
-        return;
-    }
     LOG_OUTPUT(L"DispatcherShutdownMode on the UI thread: %d", static_cast<int>(uiThreadMode));
     // The test host's Application runs with explicit shutdown, the Xaml core's default.
     VERIFY_ARE_EQUAL(static_cast<int>(abi_xaml::DispatcherShutdownMode_OnExplicitShutdown), static_cast<int>(uiThreadMode));
@@ -545,10 +493,6 @@ void ApplicationCoverageABITests::ApplicationThreadAffinityFromNonUIThread()
         worker.detach();
     }
     VERIFY_IS_TRUE(completed, L"The worker thread should finish.");
-    if (!completed)
-    {
-        return;
-    }
 
     LOG_OUTPUT(L"Off the UI thread: RoInitialize 0x%08X, Current 0x%08X, same identity %d, get 0x%08X, put 0x%08X",
         observation->initializeResult, observation->currentResult, observation->sameIdentity ? 1 : 0,
@@ -588,10 +532,6 @@ void ApplicationCoverageABITests::SecondApplicationActivationIsRejected()
     {
         auto applicationBefore = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(applicationBefore.Get());
-        if (!applicationBefore)
-        {
-            return;
-        }
         const auto identityBefore = IdentityOf(applicationBefore.Get());
         VERIFY_IS_NOT_NULL(identityBefore);
         ComPtr<abi_xaml::IDebugSettings> debugSettingsBefore;
@@ -641,28 +581,17 @@ void ApplicationCoverageABITests::EnableFailFastOnStowedExceptionTogglesDebugSet
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         ComPtr<abi_xaml::IDebugSettings> debugSettings;
         VERIFY_SUCCEEDED(application->get_DebugSettings(&debugSettings));
         ComPtr<abi_xaml::IFrameworkApplicationStaticsPrivate> staticsPrivate;
         VERIFY_SUCCEEDED(::RoGetActivationFactory(
             HStringReference(RuntimeClass_Microsoft_UI_Xaml_Application).Get(), IID_PPV_ARGS(&staticsPrivate)));
-        if (!debugSettings || !staticsPrivate)
-        {
-            return;
-        }
+        VERIFY_IS_NOT_NULL(debugSettings.Get());
 
         BOOLEAN original = TRUE;
         VERIFY_SUCCEEDED(debugSettings->get_FailFastOnErrors(&original));
         VERIFY_IS_FALSE(!!original, L"The test host should not run with FailFastOnErrors on.");
-        if (original)
-        {
-            return;
-        }
 
         HRESULT enableResult = E_PENDING;
         HRESULT readResult = E_PENDING;
@@ -712,10 +641,6 @@ void ApplicationCoverageABITests::ApplicationApiCallsEmitPublicApiCallEvents()
     {
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
         VERIFY_SUCCEEDED(application.As(&applicationPrivate));
         VERIFY_SUCCEEDED(application.As(&overrides));
         VERIFY_SUCCEEDED(application->get_DebugSettings(&debugSettings));
@@ -730,7 +655,7 @@ void ApplicationCoverageABITests::ApplicationApiCallsEmitPublicApiCallEvents()
     ComPtr<abi_xaml::IFrameworkApplicationStaticsPrivate> staticsPrivate;
     VERIFY_SUCCEEDED(::RoGetActivationFactory(
         HStringReference(RuntimeClass_Microsoft_UI_Xaml_Application).Get(), IID_PPV_ARGS(&staticsPrivate)));
-    if (!ready || !staticsPrivate)
+    if (!ready)
     {
         return;
     }
@@ -928,10 +853,6 @@ void ApplicationCoverageABITests::SuspendingAndBackgroundHandlersRegisterOffTheU
         worker.detach();
     }
     VERIFY_IS_TRUE(completed, L"The worker thread should finish.");
-    if (!completed)
-    {
-        return;
-    }
 
     VERIFY_SUCCEEDED(observation->initializeResult);
     VERIFY_ARE_EQUAL(S_OK, observation->applicationResult);
@@ -968,10 +889,6 @@ void ApplicationCoverageABITests::RequestedThemeIsNotSettableAfterAppXamlLoaded(
 
         auto application = GetCurrentApplication();
         VERIFY_IS_NOT_NULL(application.Get());
-        if (!application)
-        {
-            return;
-        }
 
         abi_xaml::ApplicationTheme original = abi_xaml::ApplicationTheme_Light;
         VERIFY_ARE_EQUAL(S_OK, application->get_RequestedTheme(&original));

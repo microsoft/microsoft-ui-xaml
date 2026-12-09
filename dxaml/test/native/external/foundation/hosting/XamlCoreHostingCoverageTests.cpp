@@ -170,10 +170,6 @@ namespace
             100, 100, 400, 300,
             nullptr, nullptr, nullptr, nullptr);
         VERIFY_IS_NOT_NULL(island.parentWindow);
-        if (!island.parentWindow)
-        {
-            return;
-        }
         ::ShowWindow(island.parentWindow, SW_SHOWNOACTIVATE);
 
         ::ABI::Microsoft::UI::WindowId abiWindowId = {};
@@ -322,6 +318,14 @@ void XamlCoreHostingCoverageTests::AvailableMonitorRectHonorsWorkAreaOptOutAndSi
         const POINT targetPhysical = { islandOrigin.x + lround(target.X * scale), islandOrigin.y + lround(target.Y * scale) };
         MONITORINFO monitorInfo = { sizeof(monitorInfo) };
         VERIFY_IS_TRUE(!!::GetMonitorInfoW(::MonitorFromPoint(targetPhysical, MONITOR_DEFAULTTONEAREST), &monitorInfo));
+        if (::EqualRect(&monitorInfo.rcWork, &monitorInfo.rcMonitor))
+        {
+            // The work-area and whole-monitor results would be the same, so the test could not tell the
+            // ShouldConstrainPopupsToWorkArea option apart. The scope guard closes the island.
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped,
+                L"Precondition: the work area equals the monitor on this machine, so ShouldConstrainPopupsToWorkArea cannot change the result.");
+            return;
+        }
 
         const wf::Rect workAreaClient = ToClientLogical(monitorInfo.rcWork, islandOrigin, scale);
         const wf::Rect monitorClient = ToClientLogical(monitorInfo.rcMonitor, islandOrigin, scale);
@@ -348,10 +352,6 @@ void XamlCoreHostingCoverageTests::AvailableMonitorRectHonorsWorkAreaOptOutAndSi
         LOG_OUTPUT(L"With ShouldConstrainPopupsToWorkArea=false the whole monitor is available.");
         source->ShouldConstrainPopupsToWorkArea = false;
         VERIFY_IS_FALSE(source->ShouldConstrainPopupsToWorkArea);
-        if (::EqualRect(&monitorInfo.rcWork, &monitorInfo.rcMonitor))
-        {
-            LOG_OUTPUT(L"The work area equals the monitor on this machine, so the option cannot change the result here.");
-        }
         query = QueryMonitorBounds(root, target);
         verifyPositions(query);
         VerifyRectNear(monitorClient, query.available, L"Monitor in client DIPs");
@@ -479,10 +479,6 @@ void XamlCoreHostingCoverageTests::SimulatedThemeChangeRestoresSystemFontScale()
     });
     VERIFY_IS_GREATER_THAN(systemHeight, 0.0);
     VERIFY_IS_GREATER_THAN(systemTextScale, 0.0);
-    if (systemHeight <= 0.0 || systemTextScale <= 0.0)
-    {
-        return;
-    }
 
     // The override differs from the system scale, so replacing it is observable on every machine.
     const float overrideScale = (systemTextScale >= 1.5) ? 1.0f : 2.0f;
@@ -829,10 +825,6 @@ void XamlCoreHostingCoverageTests::OffThreadActivationAndPropertyAccessReportWro
     test_infra::TestServices::WindowHelper->WaitForIdle();
     VERIFY_IS_NOT_NULL(rectangle);
     VERIFY_IS_NOT_NULL(rectangleAbi.Get());
-    if (!rectangle || !rectangleAbi)
-    {
-        return;
-    }
 
     auto results = std::make_shared<OffThreadResults>();
     auto done = std::make_shared<Event>();
@@ -898,10 +890,6 @@ void XamlCoreHostingCoverageTests::OffThreadActivationAndPropertyAccessReportWro
     }
     coreShutdownOverride.reset();
     VERIFY_IS_TRUE(finished);
-    if (!finished)
-    {
-        return;
-    }
 
     LOG_OUTPUT(L"Off-thread: RoInitialize 0x%08X, Button 0x%08X, RoActivateInstance 0x%08X, get Width 0x%08X, set Width 0x%08X.",
         static_cast<unsigned int>(results->initHr),
@@ -956,10 +944,6 @@ void XamlCoreHostingCoverageTests::AutomationPeerRawProviderQueryBeforeUiaClient
         // peer, and the peer refuses the provider interface.
         auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
         VERIFY_IS_NOT_NULL(peer);
-        if (!peer)
-        {
-            return;
-        }
         auto peerName = peer->GetName();
         VERIFY_IS_TRUE(peerName != nullptr && wcscmp(c_peerName, peerName->Data()) == 0);
 

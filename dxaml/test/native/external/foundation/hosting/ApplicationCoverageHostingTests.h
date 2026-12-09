@@ -23,6 +23,12 @@ public:
         TEST_CLASS_PROPERTY(L"Classification", L"Integration")
         // When running this test, make sure to run with -hostingMode set to "Win32Explicit"
         TEST_CLASS_PROPERTY(L"Hosting:Mode", L"Win32Explicit")
+        // Each method runs in a host process of its own. If a method's UI thread does not finish within the wait, it
+        // still owns its Application, WindowsXamlManager and DispatcherQueue, and a later method in the same process
+        // would fail its "no Application" precondition. The exact UnhandledException report count of the OnLaunched
+        // failure method also needs a fresh process, because whether a wrapped-delegate error reaches
+        // Application.UnhandledException can depend on what ran earlier in the process.
+        TEST_CLASS_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_CLASS()
 
     TEST_METHOD_SETUP(TestSetup)
@@ -37,9 +43,6 @@ public:
 
     BEGIN_TEST_METHOD(DerivedApplicationOnLaunchedFailureRaisesUnhandledException)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that a Launch activation returns the failure of a throwing OnLaunched override and reports it once, as that error, through Application.UnhandledException, and that a later Launch activation succeeds without a report.")
-        // Whether a wrapped-delegate error reaches Application.UnhandledException can depend on what ran earlier in
-        // the process, so the exact report count is checked in a host process of its own.
-        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_METHOD()
 };
 

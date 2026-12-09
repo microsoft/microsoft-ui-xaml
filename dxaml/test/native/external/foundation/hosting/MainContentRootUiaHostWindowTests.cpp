@@ -70,20 +70,12 @@ namespace
     {
         auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
         VERIFY_IS_NOT_NULL(hooks.Get(), L"IXamlTestHooks should be available once Xaml runs on this thread.");
-        if (!hooks)
-        {
-            return;
-        }
 
         // A Button that is not in any tree: its content root falls back to the main (non-island) content root.
         auto button = ref new xaml_controls::Button();
         automation::AutomationProperties::SetName(button, ref new Platform::String(c_buttonName));
         automation_peers::AutomationPeer^ peer = automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
         VERIFY_IS_NOT_NULL(peer);
-        if (peer == nullptr)
-        {
-            return;
-        }
 
         LOG_OUTPUT(L"Before the main UIA host window exists, a peer has no UIA provider and no listener is reported.");
         {
@@ -98,36 +90,20 @@ namespace
         LOG_OUTPUT(L"Creating the main UIA host window for the test hwnd.");
         auto buttonObject = CastHatTo<AbiDependencyObject>(button);
         VERIFY_IS_NOT_NULL(buttonObject.Get());
-        if (!buttonObject)
-        {
-            return;
-        }
 
         IInspectable* firstWindowNoRef = nullptr;
         HRESULT hr = hooks->GetUIAWindow(buttonObject.Get(), hwnd, &firstWindowNoRef);
         LOG_OUTPUT(L"GetUIAWindow (Button): hr=0x%08X window=%p", hr, firstWindowNoRef);
         VERIFY_SUCCEEDED(hr);
         VERIFY_IS_NOT_NULL(firstWindowNoRef);
-        if (FAILED(hr) || firstWindowNoRef == nullptr)
-        {
-            return;
-        }
 
         // The hook does not add a reference; take one through the provider interface.
         wrl::ComPtr<IRawElementProviderSimple> windowProvider;
         VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(firstWindowNoRef)->QueryInterface(IID_PPV_ARGS(&windowProvider)));
-        if (!windowProvider)
-        {
-            return;
-        }
         hostWindowProvider = windowProvider;
 
         auto otherElement = CastHatTo<AbiDependencyObject>(ref new xaml_controls::TextBlock());
         VERIFY_IS_NOT_NULL(otherElement.Get());
-        if (!otherElement)
-        {
-            return;
-        }
         IInspectable* secondWindowNoRef = nullptr;
         hr = hooks->GetUIAWindow(otherElement.Get(), hwnd, &secondWindowNoRef);
         LOG_OUTPUT(L"GetUIAWindow (TextBlock): hr=0x%08X window=%p", hr, secondWindowNoRef);
@@ -193,10 +169,6 @@ namespace
         windowClass.lpszClassName = c_windowClassName;
         const ATOM windowClassAtom = ::RegisterClassExW(&windowClass);
         VERIFY_ARE_NOT_EQUAL(static_cast<ATOM>(0), windowClassAtom);
-        if (windowClassAtom == 0)
-        {
-            return;
-        }
         auto unregisterWindowClass = wil::scope_exit([windowClassAtom]()
         {
             ::UnregisterClassW(MAKEINTATOM(windowClassAtom), nullptr);
@@ -206,10 +178,6 @@ namespace
         const HWND hwnd = ::CreateWindowExW(0, MAKEINTATOM(windowClassAtom), L"MainContentRootUiaHostWindowTests",
             WS_OVERLAPPEDWINDOW, 0, 0, 300, 300, nullptr, nullptr, nullptr, nullptr);
         VERIFY_IS_NOT_NULL(hwnd);
-        if (hwnd == nullptr)
-        {
-            return;
-        }
         auto destroyWindow = wil::scope_exit([hwnd]()
         {
             ::DestroyWindow(hwnd);
