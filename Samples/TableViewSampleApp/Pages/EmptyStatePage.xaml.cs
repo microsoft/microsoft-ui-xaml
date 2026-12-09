@@ -168,12 +168,16 @@ public sealed partial class EmptyStatePage : SamplePageBase
         } // snippet:skip
 
         // Nobody joins in the future, so the filter matches nothing while the collection keeps
-        // every row. Filter reshapes the view in place, like grouping.
-        var today = DateTimeOffset.Now;
-        ((ICollectionViewShaping)Source.View).Filter = new CollectionViewFilter(item => item is Person p && p.JoinDate > today);
+        // every row. The Filter event reshapes the view in place, like grouping, and is one of the
+        // CollectionViewSource's rules, so a grouping change keeps it.
+        Source.Filter -= OnJoinedAfterToday;
+        Source.Filter += OnJoinedAfterToday;
         _filteredToZero = true; // snippet:skip
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filtered to people who joined after today: 0 of {0:N0} match", People.Count));
     }
+
+    private static void OnJoinedAfterToday(object sender, FilterEventArgs e) =>
+        e.Accepted = e.Item is Person p && p.JoinDate > DateTimeOffset.Now;
     // </snippet>
 
     private void OnMoveSelectedRowClick(object sender, RoutedEventArgs e)
@@ -217,7 +221,7 @@ public sealed partial class EmptyStatePage : SamplePageBase
     {
         if (_filteredToZero)
         {
-            ((ICollectionViewShaping)Source.View).Filter = null;
+            Source.Filter -= OnJoinedAfterToday;
             _filteredToZero = false;
         }
     }

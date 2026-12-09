@@ -44,7 +44,7 @@ HRESULT VectorCollectionView::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
     return VectorCollectionViewGenerated::QueryInterfaceImpl(iid, ppObject);
 }
 
-_Check_return_ HRESULT VectorCollectionView::EnableShaping(_In_ CollectionViewSource* pHost)
+_Check_return_ HRESULT VectorCollectionView::EnableShaping()
 {
     if (!m_tpSortDescriptions)
     {
@@ -57,23 +57,7 @@ _Check_return_ HRESULT VectorCollectionView::EnableShaping(_In_ CollectionViewSo
 
     m_isShapingEnabled = true;
     SetPtrValue(m_tpSourceList, m_tpSource.Get());
-    IFC_RETURN(ctl::AsWeak(pHost, &m_hostRef));
     return S_OK;
-}
-
-void VectorCollectionView::SetFilterEvents(_In_opt_ IFilterEventSource* pEvents)
-{
-    // The reference tracker walk reads it; the previous source is released after the lock.
-    ctl::ComPtr<IFilterEventSource> spPrevious(pEvents);
-    {
-        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
-        m_spFilterEvents.Swap(spPrevious);
-    }
-}
-
-IFilterEventSource* VectorCollectionView::GetFilterEvents() const
-{
-    return m_spFilterEvents.Get();
 }
 
 void VectorCollectionView::SetSourceCollection(_In_opt_ IInspectable* pSource)
@@ -313,7 +297,7 @@ _Check_return_ HRESULT VectorCollectionView::HasShapingRules(_Out_ bool* pHasRul
         IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
     }
 
-    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpFilter || m_tpCustomSort || m_spFilterEvents;
+    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpFilter || m_tpCustomSort;
     return S_OK;
 }
 
@@ -526,7 +510,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
 
     auto spSort = std::make_shared<ShapingSortState>();
     ctl::ComPtr<CollectionViewGroupRoot> spRoot;
-    ShapingFilterEvents filterEvents;
+    ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
     std::vector<Entry> entries;
     std::vector<ctl::ComPtr<IInspectable>> outputItems;
     std::vector<UINT> outputSourceIndices;
@@ -546,7 +530,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         IFC_RETURN(spRoot->InitializeRoot(m_tpGroupDescriptions.Get(), this, m_culture.Get(), size));
     }
 
-    IFC_RETURN(GetFilterEvents(&filterEvents));
+    spFilter = m_tpFilter.Get();
     entries.reserve(size);
 
     // Items the flat output stores (presented or parked) are read from there: an app-code source marshals each item.
@@ -603,7 +587,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         {
             IFC_RETURN(m_tpSourceList->GetAt(i, entry.item.ReleaseAndGetAddressOf()));
         }
-        IFC_RETURN(PassesFilter(entry.item.Get(), filterEvents, &isAccepted));
+        IFC_RETURN(PassesFilter(spFilter.Get(), entry.item.Get(), &isAccepted));
         if (!isAccepted)
         {
             if (entry.storedSlot != PresentedListStorage::c_noSlot)
@@ -738,31 +722,14 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     return S_OK;
 }
 
-// While the CollectionViewSource has Filter event handlers, they replace the Filter delegate.
-_Check_return_ HRESULT VectorCollectionView::GetFilterEvents(_Out_ ShapingFilterEvents* pEvents)
-{
-    pEvents->spEvents = m_spFilterEvents;
-    pEvents->spSender.Reset();
-    if (pEvents->spEvents)
-    {
-        ctl::ComPtr<xaml_data::ICollectionViewSource> spHost;
-        IFC_RETURN(m_hostRef.As(&spHost));
-        pEvents->spSender = ctl::as_iinspectable(spHost.Get());
-    }
-    return S_OK;
-}
-
-_Check_return_ HRESULT VectorCollectionView::PassesFilter(_In_opt_ IInspectable* pItem, const ShapingFilterEvents& events, _Out_ bool* pIsAccepted)
+// pFilter: the Filter the change started with, held by the caller so app code that replaces it cannot release it.
+_Check_return_ HRESULT VectorCollectionView::PassesFilter(_In_opt_ xaml_data::ICollectionViewFilter* pFilter, _In_opt_ IInspectable* pItem, _Out_ bool* pIsAccepted)
 {
     *pIsAccepted = true;
-    if (events.spEvents)
-    {
-        IFC_RETURN(CollectionViewSource::RaiseFilterEvent(events.spEvents.Get(), events.spSender.Get(), pItem, pIsAccepted));
-    }
-    else if (m_tpFilter)
+    if (pFilter)
     {
         boolean accepted = true;
-        IFC_RETURN(m_tpFilter->Invoke(pItem, &accepted));
+        IFC_RETURN(pFilter->Invoke(pItem, &accepted));
         *pIsAccepted = !!accepted;
     }
     return S_OK;

@@ -9,6 +9,7 @@
 //      - A live restore (ItemRemoved + ItemInserted; WinRT has no Move) keeps currency on an item that only moved;
 //        an item that left the view moves currency to the item now at its place (or the last).
 //      - A source Replace at the current item's place moves currency to the new item.
+//      - The first item into an empty view puts currency before it.
 //      - A currency handler that fails does not stop the change; the failure is returned once it completes.
 
 #include "precomp.h"
@@ -321,6 +322,35 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
             *pIsHandled = true;
             return S_OK;
         }
+    }
+
+    // The first item into an empty view puts currency before it, wherever it was (WPF: AdjustCurrencyForAdd).
+    if (change == wfc::CollectionChange_ItemInserted)
+    {
+        if (isRaised)
+        {
+            if (std::exchange(m_isFirstItemCurrencyRaisePending, false))
+            {
+                IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentAfterLast"))));
+                IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentBeforeFirst"))));
+                IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CurrentPosition"))));
+                *pIsHandled = true;
+            }
+            return S_OK;
+        }
+
+        UINT size = 0;
+        INT nowPosition = -1;
+        m_isFirstItemCurrencyRaisePending = false;
+        IFC_RETURN(get_Size(&size));
+        IFC_RETURN(get_CurrentPositionImpl(&nowPosition));
+        if (size == 1 && nowPosition >= 0)
+        {
+            SetCurrentNoRaise(nullptr, -1, size);
+            m_isFirstItemCurrencyRaisePending = true;
+            *pIsHandled = true;
+        }
+        return S_OK;
     }
 
     if (change == wfc::CollectionChange_ItemChanged)

@@ -183,6 +183,13 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     const UINT generation = ++m_viewGeneration;
     auto isSuperseded = [&]() { return generation != m_viewGeneration; };
 
+    // Under DeferRefresh, View stays as it is until the last deferral closes (EndDeferRefresh).
+    if (m_deferRefreshLevel > 0)
+    {
+        m_isViewPending = true;
+        goto Cleanup;
+    }
+
     IFC(DetachShapingView());
     if (isSuperseded())
     {

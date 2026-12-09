@@ -813,11 +813,10 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
 
     if (kind == ShapingTargetKind::Framework)
     {
-        IFC_RETURN(AsFrameworkView(pView)->EnableShaping(this));
+        IFC_RETURN(AsFrameworkView(pView)->EnableShaping());
     }
 
-    // Copied even under an open DeferRefresh: View is published first, and a sort a consumer writes to it must not be
-    // replaced by a copy at the close.
+    // A deferral app code opened while the view was created defers the view too.
     if (m_deferRefreshLevel > 0)
     {
         IFC_RETURN(ctl::do_query_interface(spShaping, pView));
@@ -833,7 +832,7 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
     return S_OK;
 }
 
-// A replaced view keeps the rules it has, including an app view's Filter from here (WPF).
+// A replaced view keeps the rules it has, including its Filter from here (WPF).
 _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
 {
     if (!m_tpShapingView)
@@ -851,21 +850,6 @@ _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
     {
         IFC_RETURN(spViewDeferral->Close());
     }
-    return S_OK;
-}
-
-_Check_return_ HRESULT CollectionViewSource::IsForwardedFilter(_In_ xaml_data::ICollectionViewShaping* pShaping, _Out_ bool* pIsForwarded)
-{
-    ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
-
-    *pIsForwarded = false;
-    if (!m_spFilterWrapper)
-    {
-        return S_OK;
-    }
-
-    IFC_RETURN(pShaping->get_Filter(spFilter.ReleaseAndGetAddressOf()));
-    IFC_RETURN(IsSameObject(spFilter.Get(), m_spFilterWrapper.Get(), pIsForwarded));
     return S_OK;
 }
 
@@ -1190,45 +1174,25 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
             }
         }
 
-        // Filter.
-        if (isFrameworkView)
-        {
-            // The view's own Filter delegate is left alone (WPF wraps the event in it).
-            auto pFrameworkView = AsFrameworkView(pView);
-            IFilterEventSource* pEvents = GetFilterEventsIfHandled();
-            if (m_isFilterStale || pFrameworkView->GetFilterEvents() != pEvents)
-            {
-                IFC_RETURN(beginWrite());
-                if (isReplaced())
-                {
-                    return S_OK;
-                }
-                pFrameworkView->SetFilterEvents(pEvents);
-                IFC_RETURN(pFrameworkView->OnShapingRulesChanged());
-                *pIsRuleWritten = true;
-                if (isReplaced())
-                {
-                    return S_OK;
-                }
-            }
-        }
-        else
+        // Filter: the Filter event's wrapper, or null without handlers, replacing a Filter set on the view. A handler
+        // change writes the wrapper again so the view filters again.
         {
             BOOLEAN canFilter = FALSE;
+            ctl::ComPtr<xaml_data::ICollectionViewFilter> spViewFilter;
             bool isForwarded = false;
             IFC_RETURN(spShaping->get_CanFilter(&canFilter));
             if (canFilter)
             {
-                IFC_RETURN(IsForwardedFilter(spShaping.Get(), &isForwarded));
+                IFC_RETURN(spShaping->get_Filter(spViewFilter.ReleaseAndGetAddressOf()));
+                IFC_RETURN(IsSameObject(spViewFilter.Get(), m_spFilterWrapper.Get(), &isForwarded));
             }
             if (isReplaced())
             {
                 return S_OK;
             }
             const bool hasHandlers = HasFilterEventHandlers();
-            if (canFilter && (hasHandlers ? (m_isFilterStale || !isForwarded) : isForwarded))
+            if (canFilter && (hasHandlers ? (m_isFilterStale || !isForwarded) : !!spViewFilter))
             {
-                // Only a Filter set here is cleared; WPF clears any.
                 IFC_RETURN(beginWrite());
                 if (isReplaced())
                 {
@@ -1590,8 +1554,7 @@ _Check_return_ HRESULT CollectionViewSource::RemoveFilterEventHandler(EventRegis
     return S_OK;
 }
 
-// A VectorCollectionView holds the handlers, so an app that keeps only View keeps filtering; it refers to this weakly,
-// so the two form no cycle. An app view's Filter wrapper refers to this weakly too, and accepts every item once this
+// View's Filter is the wrapper, which refers to this weakly (so the two form no cycle) and accepts every item once this
 // is gone.
 _Check_return_ HRESULT CollectionViewSource::OnFilterEventHandlersChanged()
 {
@@ -1607,11 +1570,6 @@ bool CollectionViewSource::HasFilterEventHandlers() const
 IFilterEventSource* CollectionViewSource::GetFilterEventsIfHandled() const
 {
     return HasFilterEventHandlers() ? m_spFilterEventSource.Get() : nullptr;
-}
-
-void CollectionViewSource::WalkFilterEvents(_In_ IFilterEventSource* pEvents, EReferenceTrackerWalkType walkType)
-{
-    static_cast<FilterEventSource*>(pEvents)->ReferenceTrackerWalk(walkType);
 }
 
 // Accepted starts true; each handler may change it.
@@ -1719,12 +1677,23 @@ _Check_return_ HRESULT CollectionViewSource::DeferRefreshImpl(_Outptr_ wf::IClos
     return S_OK;
 }
 
-// Pending rules are copied while the view is still deferred, so it recomputes once, when its deferral closes.
+// Pending rules are copied while the view is still deferred, so it recomputes once, when its deferral closes. A View
+// asked for while deferred (WPF: EnsureView) is created now, with every rule, and published once.
 _Check_return_ HRESULT CollectionViewSource::EndDeferRefresh()
 {
     ASSERT(m_deferRefreshLevel > 0);
     if (m_deferRefreshLevel == 0 || --m_deferRefreshLevel > 0)
     {
+        return S_OK;
+    }
+
+    if (m_isViewPending)
+    {
+        ctl::ComPtr<IInspectable> spSource;
+        m_isViewPending = false;
+        m_isRefreshPending = false;
+        IFC_RETURN(get_Source(spSource.ReleaseAndGetAddressOf()));
+        IFC_RETURN(EnsureView(spSource.Get()));
         return S_OK;
     }
 

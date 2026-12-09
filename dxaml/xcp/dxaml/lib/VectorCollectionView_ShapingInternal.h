@@ -732,7 +732,8 @@ namespace DirectUI::ShapingEngine
         }
 
         // WPF: CollectionViewGroupInternal.IsExplicit, a group of GroupDescription.GroupNames. It is created with its
-        // parent, stays when it empties, and the explicit groups come first, in GroupNames order.
+        // parent and stays when it empties. Without a group order the explicit groups come first, in GroupNames order;
+        // with one they are ordered by it too, GroupNames order breaking ties.
         bool IsExplicit() const
         {
             return m_isExplicit;
@@ -753,9 +754,19 @@ namespace DirectUI::ShapingEngine
             return false;
         }
 
+        // While loading, a group above the bottom level counts the leaves it will collect.
         UINT LeafCount() const
         {
-            return Size();
+            return Size() + m_loadingLeafCount;
+        }
+
+        // Loading: the bottom-level group pBottom got an item; each group above it counts it (WPF: ChangeCounts).
+        static void CountLoadingLeaf(_In_ CollectionViewGroupInternal* pBottom)
+        {
+            for (auto pGroup = pBottom->m_pParent; pGroup && !pGroup->IsRoot(); pGroup = pGroup->m_pParent)
+            {
+                ++pGroup->m_loadingLeafCount;
+            }
         }
 
         const std::vector<ctl::ComPtr<CollectionViewGroupInternal>>& Subgroups() const
@@ -871,6 +882,7 @@ namespace DirectUI::ShapingEngine
                 return S_OK;
             }
 
+            m_loadingLeafCount = 0;
             IFC_RETURN(StorageCollection::Clear());
             Reserve(count);
             for (const auto& spSubgroup : m_subgroups)
@@ -933,6 +945,17 @@ namespace DirectUI::ShapingEngine
             pSubgroup->ClearParent();
             m_subgroups.erase(m_subgroups.begin() + index);
             IFC_RETURN(m_tpSubgroupList->InternalRemoveAt(index));
+            return S_OK;
+        }
+
+        // Moves a subgroup to index to (its index once it has left), raising its removal and insertion.
+        _Check_return_ HRESULT MoveSubgroup(UINT from, UINT to)
+        {
+            ctl::ComPtr<CollectionViewGroupInternal> spSubgroup = m_subgroups[from];
+            m_subgroups.erase(m_subgroups.begin() + from);
+            IFC_RETURN(m_tpSubgroupList->InternalRemoveAt(from));
+            m_subgroups.insert(m_subgroups.begin() + to, spSubgroup);
+            IFC_RETURN(m_tpSubgroupList->InternalInsertAt(to, ctl::as_iinspectable(spSubgroup.Get())));
             return S_OK;
         }
 
@@ -1161,6 +1184,7 @@ namespace DirectUI::ShapingEngine
         bool m_isNameMapped = false;
         bool m_isExplicit = false;
         UINT m_explicitSubgroupCount = 0;
+        UINT m_loadingLeafCount = 0;
         std::unordered_map<GroupNameKey, CollectionViewGroupInternal*, GroupNameKeyHash> m_subgroupsByName;
         std::vector<CollectionViewGroupInternal*> m_unhashedSubgroups;
     };
@@ -2044,6 +2068,22 @@ namespace DirectUI::ShapingEngine
 {
     using SortState = DirectUI::ShapingSortState;
 
+    // Measured costs (amd64fre; see the design note's Performance section). Consumers follow a change item by item but
+    // rebuild on a Reset, so changes are preferred until they cost twice a Reset, or while they fit a budget of a few
+    // frames.
+    constexpr DOUBLE c_nsPerShiftedItem = 14;
+    constexpr DOUBLE c_nsPerChange = 30000;
+    constexpr DOUBLE c_nsPerResortedItem = 1400;
+    constexpr DOUBLE c_nsPerRecomputedItem = 13000;
+    constexpr DOUBLE c_changeBudgetNs = 50000000;
+
+    // changeCount single changes (a move is two), each shifting itemsShifted items, against a Reset that costs resetNs.
+    inline bool AreChangesPreferred(UINT64 changeCount, UINT itemsShifted, DOUBLE resetNs)
+    {
+        const DOUBLE changesNs = static_cast<DOUBLE>(changeCount) * (itemsShifted * c_nsPerShiftedItem + c_nsPerChange);
+        return changesNs <= std::max(2 * resetNs, c_changeBudgetNs);
+    }
+
     // The top of the group tree (WPF: MS.Internal.Data.CollectionViewGroupRoot). Its subgroups are the view's
     // InternalList; its own leaves are not kept.
     class __declspec(novtable) CollectionViewGroupRoot : public CollectionViewGroupInternal
@@ -2131,7 +2171,7 @@ namespace DirectUI::ShapingEngine
             {
                 ctl::ComPtr<CollectionViewGroupInternal> spSubgroup;
                 IFC_RETURN(CreateGroupCore(pName, pGroup, level, true /* isExplicit */, spSubgroup.ReleaseAndGetAddressOf()));
-                IFC_RETURN(pGroup->InsertSubgroup(pGroup->ExplicitSubgroupCount(), spSubgroup.Get(), false /* isRaised */));
+                IFC_RETURN(InsertNewSubgroup(pGroup, level, spSubgroup.Get()));
             }
             return S_OK;
         }
@@ -2296,6 +2336,19 @@ namespace DirectUI::ShapingEngine
             return m_levels[level].hasGroupOrder;
         }
 
+        // Inserts a subgroup no item has reached yet, unraised: by the group order, else after the explicit subgroups. A
+        // level ordered by ItemCount is ordered once its items are known (SortVariableLevels).
+        _Check_return_ HRESULT InsertNewSubgroup(_In_ CollectionViewGroupInternal* pParent, UINT level, _In_ CollectionViewGroupInternal* pSubgroup)
+        {
+            UINT position = pParent->ExplicitSubgroupCount();
+            if (HasGroupOrder(level) && !IsGroupOrderVariable(level))
+            {
+                IFC_RETURN(FindOrderedSubgroupPosition(pParent, level, pSubgroup, nullptr /* pRemoved */, &position));
+            }
+            IFC_RETURN(pParent->InsertSubgroup(position, pSubgroup, false /* isRaised */));
+            return S_OK;
+        }
+
         // Negative, zero or positive as group x sorts before, with or after group y. A CustomSort compares the groups
         // themselves, as WPF passes its CollectionViewGroups; SortDescriptions compare the keys each group read when it was
         // created, or else its current ItemCount.
@@ -2328,8 +2381,8 @@ namespace DirectUI::ShapingEngine
 
         // With a group order, the index of the first sibling that sorts after the new group; ties go after (WPF: FindIndex).
         // A binary search only on keys cached at creation (a total order); a group CustomSort is app code and sees changing
-        // counts, so it is scanned. Explicit groups stay first. pRemoved, a subgroup a pending removal takes away, is passed
-        // over.
+        // counts, so it is scanned. Explicit groups are ordered with the others. pRemoved, a subgroup a pending removal
+        // takes away, is passed over.
         _Check_return_ HRESULT FindOrderedSubgroupPosition(
             _In_ CollectionViewGroupInternal* pParent,
             UINT level,
@@ -2353,7 +2406,7 @@ namespace DirectUI::ShapingEngine
 
             if (groupLevel.pGroupCustomSort || !groupLevel.areGroupSortKeysFixed)
             {
-                UINT position = pParent->ExplicitSubgroupCount();
+                UINT position = 0;
                 for (; position < count; ++position)
                 {
                     int result = 0;
@@ -2367,7 +2420,7 @@ namespace DirectUI::ShapingEngine
                 return S_OK;
             }
 
-            UINT low = pParent->ExplicitSubgroupCount();
+            UINT low = 0;
             UINT high = count;
             while (low < high)
             {
@@ -2499,6 +2552,7 @@ namespace DirectUI::ShapingEngine
             pGroup->SourceIndices().push_back(sourceIndex);
             pGroup->KeySlots().push_back(slot);
             IFC_RETURN(pGroup->InsertLeaf(pGroup->LeafCount(), pItem, false /* isRaised */));
+            CollectionViewGroupInternal::CountLoadingLeaf(pGroup);
             SetLeafGroup(sourceIndex, pGroup);
             return S_OK;
         }
@@ -2540,6 +2594,7 @@ namespace DirectUI::ShapingEngine
                 pGroup->SourceIndices().push_back(sourceIndex);
                 pGroup->KeySlots().push_back(slot);
                 IFC_RETURN(pGroup->InsertLeaf(pGroup->LeafCount(), pItem, false /* isRaised */));
+                CollectionViewGroupInternal::CountLoadingLeaf(pGroup);
                 ++*pPlacements;
                 *ppLastGroup = pGroup;
                 return S_OK;
@@ -2577,8 +2632,9 @@ namespace DirectUI::ShapingEngine
             return S_OK;
         }
 
-        // A level ordered by ItemCount: its groups are ordered once their items are known, and a change that leaves them
-        // out of order is applied by a recompute. A group CustomSort places a group only when it is created, as in WPF.
+        // A level ordered by ItemCount: its groups are ordered once their items are known, and a change that leaves one
+        // out of order moves it back (CheckGroupOrderAfterChange). A group CustomSort places a group only when it is
+        // created, as in WPF.
         bool IsGroupOrderVariable(UINT level) const
         {
             const auto& groupLevel = m_levels[level];
@@ -2602,24 +2658,80 @@ namespace DirectUI::ShapingEngine
             return false;
         }
 
-        _Check_return_ HRESULT IsGroupOrderValid(_In_ CollectionViewGroupInternal* pGroup, UINT level, _Out_ bool* pIsValid) const
+        // A group that leaves its siblings at a level ordered by ItemCount and joins them again at to (its index once it
+        // has left).
+        struct GroupMove
         {
-            *pIsValid = true;
+            CollectionViewGroupInternal* pParent = nullptr;
+            UINT from = 0;
+            UINT to = 0;
+        };
+
+        // The levels ordered by ItemCount, after a change: *pInvalidCount sibling lists out of order (counted up to 2),
+        // and for one, the single move that orders it (pMove->pParent null when none does).
+        _Check_return_ HRESULT FindGroupOrderMove(_In_ CollectionViewGroupInternal* pGroup, UINT level, _Inout_ UINT* pInvalidCount, _Inout_ GroupMove* pMove) const
+        {
             if (pGroup->IsBottomLevel())
             {
                 return S_OK;
             }
 
             const auto& subgroups = pGroup->Subgroups();
+            const UINT count = static_cast<UINT>(subgroups.size());
             if (IsGroupOrderVariable(level))
             {
-                for (size_t i = pGroup->ExplicitSubgroupCount(); i + 1 < subgroups.size(); ++i)
+                UINT first = count;
+                for (UINT i = 0; i + 1 < count; ++i)
                 {
                     int result = 0;
                     IFC_RETURN(CompareGroups(level, subgroups[i].Get(), subgroups[i + 1].Get(), &result));
                     if (result > 0)
                     {
-                        *pIsValid = false;
+                        first = i;
+                        break;
+                    }
+                }
+
+                if (first < count)
+                {
+                    if (++*pInvalidCount > 1)
+                    {
+                        pMove->pParent = nullptr;
+                        return S_OK;
+                    }
+
+                    // The group out of place is one of the first pair out of order: the one whose siblings are in order
+                    // without it.
+                    for (UINT candidate = first; candidate <= first + 1 && !pMove->pParent; ++candidate)
+                    {
+                        bool isOrdered = true;
+                        for (UINT i = 0, previous = count; i < count && isOrdered; ++i)
+                        {
+                            if (i == candidate)
+                            {
+                                continue;
+                            }
+                            if (previous < count)
+                            {
+                                int result = 0;
+                                IFC_RETURN(CompareGroups(level, subgroups[previous].Get(), subgroups[i].Get(), &result));
+                                isOrdered = result <= 0;
+                            }
+                            previous = i;
+                        }
+
+                        if (isOrdered)
+                        {
+                            auto pCandidate = subgroups[candidate].Get();
+                            IFC_RETURN(FindOrderedSubgroupPosition(pGroup, level, pCandidate, pCandidate /* pRemoved */, &pMove->to));
+                            pMove->pParent = pGroup;
+                            pMove->from = candidate;
+                        }
+                    }
+
+                    if (!pMove->pParent)
+                    {
+                        *pInvalidCount = 2;
                         return S_OK;
                     }
                 }
@@ -2627,8 +2739,8 @@ namespace DirectUI::ShapingEngine
 
             for (const auto& spSubgroup : subgroups)
             {
-                IFC_RETURN(IsGroupOrderValid(spSubgroup.Get(), level + 1, pIsValid));
-                if (!*pIsValid)
+                IFC_RETURN(FindGroupOrderMove(spSubgroup.Get(), level + 1, pInvalidCount, pMove));
+                if (*pInvalidCount > 1)
                 {
                     break;
                 }
@@ -2661,10 +2773,9 @@ namespace DirectUI::ShapingEngine
 
             const auto& groupSort = m_levels[level].groupSort;
             const auto& subgroups = pGroup->Subgroups();
-            const UINT explicitCount = pGroup->ExplicitSubgroupCount();
             std::vector<Entry> entries;
-            entries.reserve(subgroups.size() - explicitCount);
-            for (size_t i = explicitCount; i < subgroups.size(); ++i)
+            entries.reserve(subgroups.size());
+            for (size_t i = 0; i < subgroups.size(); ++i)
             {
                 Entry entry;
                 entry.spGroup = subgroups[i];
@@ -2685,14 +2796,15 @@ namespace DirectUI::ShapingEngine
             bool isChanged = false;
             for (size_t i = 0; i < entries.size(); ++i)
             {
-                isChanged = isChanged || (entries[i].spGroup.Get() != subgroups[explicitCount + i].Get());
+                isChanged = isChanged || (entries[i].spGroup.Get() != subgroups[i].Get());
             }
             if (!isChanged)
             {
                 return S_OK;
             }
 
-            std::vector<ctl::ComPtr<CollectionViewGroupInternal>> ordered(subgroups.begin(), subgroups.begin() + explicitCount);
+            std::vector<ctl::ComPtr<CollectionViewGroupInternal>> ordered;
+            ordered.reserve(entries.size());
             for (auto& entry : entries)
             {
                 ordered.push_back(std::move(entry.spGroup));
@@ -3129,7 +3241,7 @@ namespace DirectUI::ShapingEngine
                     else
                     {
                         IFC_RETURN(pRoot->CreateGroup(names[newLevel].Get(), pParent, newLevel, spNewGroup.ReleaseAndGetAddressOf()));
-                        IFC_RETURN(pParent->InsertSubgroup(pParent->ExplicitSubgroupCount(), spNewGroup.Get(), false /* isRaised */));
+                        IFC_RETURN(pRoot->InsertNewSubgroup(pParent, newLevel, spNewGroup.Get()));
                     }
                 }
                 IFC_RETURN(spNewGroup->InsertLeaf(0, pItem, false /* isRaised */));
@@ -3140,6 +3252,9 @@ namespace DirectUI::ShapingEngine
                 }
                 pParent = spNewGroup.Get();
             }
+
+            bool isReordered = false;
+            IFC_RETURN(pRoot->SortVariableLevels(pInsertion->spNewGroup.Get(), level + 1, &isReordered));
 
             if (!isPlacedEmpty)
             {
@@ -3199,6 +3314,31 @@ namespace DirectUI::ShapingEngine
         {
             auto pParent = spEmptied->GetParentNoRef();
             IFC_RETURN(pParent->RemoveSubgroup(pParent->IndexOfSubgroup(spEmptied.Get())));
+        }
+        return S_OK;
+    }
+
+    // Moves a group among its siblings to index to (its index once it has left): its leaves leave the groups above it,
+    // it leaves its parent and joins it at to, then its leaves join the groups above it at their new place. The counts
+    // end as they were, so ItemCount is not raised.
+    inline _Check_return_ HRESULT MoveGroup(_In_ CollectionViewGroupInternal* pParent, UINT from, UINT to)
+    {
+        ctl::ComPtr<CollectionViewGroupInternal> spGroup = pParent->Subgroups()[from];
+        const UINT count = spGroup->LeafCount();
+        auto removeLeaf = [](CollectionViewGroupInternal* pAncestor, UINT index) { return pAncestor->InternalRemoveAt(index); };
+        for (UINT i = count; i-- > 0;)
+        {
+            IFC_RETURN(ChangeAncestorLeaves(spGroup.Get(), i, removeLeaf));
+        }
+
+        IFC_RETURN(pParent->MoveSubgroup(from, to));
+
+        for (UINT i = 0; i < count; ++i)
+        {
+            ctl::ComPtr<IInspectable> spItem;
+            IFC_RETURN(spGroup->GetAt(i, spItem.ReleaseAndGetAddressOf()));
+            auto insertLeaf = [&spItem](CollectionViewGroupInternal* pAncestor, UINT index) { return pAncestor->InternalInsertAt(index, spItem.Get()); };
+            IFC_RETURN(ChangeAncestorLeaves(spGroup.Get(), i, insertLeaf));
         }
         return S_OK;
     }

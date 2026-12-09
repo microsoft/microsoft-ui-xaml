@@ -34,6 +34,7 @@ public sealed partial class FileExplorerPage : SamplePageBase
     private readonly Stack<string> _history = new();
     private string _currentDir = string.Empty;
     private int _navigationVersion;
+    private Func<object, bool>? _filter;
 
     public FileExplorerPage()
     {
@@ -270,20 +271,23 @@ public sealed partial class FileExplorerPage : SamplePageBase
         } // snippet:skip
 
         var filter = (string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag;
-        switch (filter)
+        _filter = filter switch
         {
-            case "folders":
-                ((ICollectionViewShaping)Source.View).Filter = new CollectionViewFilter(item => item is FileSystemEntry { IsFolder: true });
-                break;
-            case "files":
-                ((ICollectionViewShaping)Source.View).Filter = new CollectionViewFilter(item => item is FileSystemEntry { IsFolder: false });
-                break;
-            case "none":
-                ((ICollectionViewShaping)Source.View).Filter = new CollectionViewFilter(_ => false);
-                break;
-            default:
-                ((ICollectionViewShaping)Source.View).Filter = null;
-                break;
+            "folders" => item => item is FileSystemEntry { IsFolder: true },
+            "files" => item => item is FileSystemEntry { IsFolder: false },
+            "none" => _ => false,
+            _ => null,
+        };
+
+        // The Filter event is one of the CollectionViewSource's rules, so a grouping change keeps it.
+        // Under DeferRefresh the view filters once.
+        using (Source.DeferRefresh())
+        {
+            Source.Filter -= OnSourceFilter;
+            if (_filter is not null)
+            {
+                Source.Filter += OnSourceFilter;
+            }
         }
 
         // Fires once during InitializeComponent (SelectedIndex="0"); report user changes only. // snippet:skip
@@ -292,6 +296,8 @@ public sealed partial class FileExplorerPage : SamplePageBase
             SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filter -> {0} ({1:N0} rows)", SampleShaping.Label(FilterSelector), VisibleCount())); // snippet:skip
         } // snippet:skip
     }
+
+    private void OnSourceFilter(object sender, FilterEventArgs e) => e.Accepted = _filter?.Invoke(e.Item) ?? true;
     // </snippet>
 
     private int VisibleCount() => SampleShaping.SelectedTag(FilterSelector, "all") switch

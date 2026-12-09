@@ -442,7 +442,8 @@ only. TableView and the CVS shaping API therefore have to leave experimental tog
   CVS `CustomSort` over a comparer column's sort (the arrow goes off); a CVS group change replaces it with the CVS's
   empty sort (the arrow goes off with one `Sorted`, and ungrouping does not bring it back).
 - `VerifyHeaderSortSurvivesIsSourceGroupedRebuildUnderDeferral`: `IsSourceGrouped` turned off under a CVS
-  `DeferRefresh` gives the new view the CVS's rules at once, so the header sort re-applied to it survives the close.
+  `DeferRefresh` keeps the previous view until the close, which publishes the new view once, with the CVS's rules,
+  and the header sort is re-applied to it.
 - `VerifyHeaderSortOfRemovedColumnNotRestored`: a header sort whose column left (dormant over an `IsSourceGrouped`
   view, or on the view) is not re-applied to a rebuilt view of the same data.
 - `VerifySortToNoneDropsDormantHeaderSort`: `SortByColumn(column, None)` over an `IsSourceGrouped` view drops that

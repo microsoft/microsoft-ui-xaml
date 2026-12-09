@@ -389,6 +389,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify a group CustomSort compares the groups (ICollectionViewGroup2), as WPF's compares CollectionViewGroups: a new group with ItemCount 0 on load and on an added item, placed once, at every level")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupOrderSortsExplicitGroups)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a group order (SortDescriptions or CustomSort) orders the GroupNames groups with the others, GroupNames order breaking ties, and without one they come first, as in WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceUpperGroupCountsWhileLoading)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify an upper-level group's ItemCount counts the items added to it while a recompute loads, as WPF's does, so a group CustomSort sees it")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupItemCountOrderMovesGroup)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a source change that leaves one group out of its ItemCount order moves that group (a removal and an insertion), with no Reset, keeping the current item, and the result is what a Refresh gives")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFirstItemCurrency)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the first item added to an empty shaped view whose currency is after the last item puts the currency before it, as WPF does, raising the currency properties and not CurrentChanged")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceDeferRefreshPublishesViewOnce)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a new View asked for under a CollectionViewSource DeferRefresh (Source set) is not published until the deferral closes, then once, with the rules, as in WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(CollectionViewSourceCultureAndStringComparison)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.Culture orders strings by that culture and PropertyGroupDescription.StringComparison matches group names")
             END_TEST_METHOD()
@@ -398,7 +418,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceFilterEvent)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource Filter event filters the view and replaces the view's Filter delegate while it has handlers, as WPF's does")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource Filter event filters the view through View's Filter, which the CollectionViewSource sets to the event's wrapper (or null) whenever it copies its rules, as WPF's does")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceFilterEventsUnderGCStress)
@@ -406,7 +426,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceFilterEventDoesNotLeak)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify a CollectionViewSource with Filter event handlers and its view are destroyed once released (no native reference cycle), and a view kept alone keeps filtering")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a CollectionViewSource with Filter event handlers and its view are destroyed once released (no native reference cycle), and a view kept alone accepts every item once the CollectionViewSource is gone, as WPF's FilterStub does")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CollectionViewSourceDescriptorPropertySystem)

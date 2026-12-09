@@ -58,16 +58,14 @@ namespace DirectUI
         _Check_return_ HRESULT get_LiveFilteringPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
         _Check_return_ HRESULT get_LiveGroupingPropertiesImpl(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue);
 
-        // While the Filter event has handlers, a VectorCollectionView filters through them instead of its Filter
-        // delegate; an app view's Filter is set to a delegate that raises them.
+        // While the Filter event has handlers, View's Filter is a delegate that raises them (EnsureFilterWrapper).
         _Check_return_ HRESULT AddFilterEventHandler(_In_ xaml_data::IFilterEventHandler* pHandler, _Out_ EventRegistrationToken* pToken);
         _Check_return_ HRESULT RemoveFilterEventHandler(EventRegistrationToken token);
         bool HasFilterEventHandlers() const;
 
-        // Null when there are no handlers. The view holds them, not this.
+        // Null when there are no handlers.
         IFilterEventSource* GetFilterEventsIfHandled() const;
         static _Check_return_ HRESULT RaiseFilterEvent(_In_ IFilterEventSource* pEvents, _In_opt_ IInspectable* pSender, _In_opt_ IInspectable* pItem, _Out_ bool* pIsAccepted);
-        static void WalkFilterEvents(_In_ IFilterEventSource* pEvents, EReferenceTrackerWalkType walkType);
 
         _Check_return_ HRESULT OnShapingDescriptionsChanged();
         _Check_return_ HRESULT OnSortDescriptionsChanged();
@@ -103,7 +101,6 @@ namespace DirectUI
         _Check_return_ HRESULT CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange);
         _Check_return_ HRESULT CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView);
         _Check_return_ HRESULT EnsureFilterWrapper();
-        _Check_return_ HRESULT IsForwardedFilter(_In_ xaml_data::ICollectionViewShaping* pShaping, _Out_ bool* pIsForwarded);
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
         _Check_return_ HRESULT OnCultureChanged(_In_ const PropertyChangedParams& args);
@@ -141,8 +138,8 @@ namespace DirectUI
         bool m_isApplyingToView = false;
 
         ctl::ComPtr<FilterEventSource> m_spFilterEventSource;
-        // An app view's Filter while the Filter event has handlers. It refers to this weakly and reads the handlers on
-        // each call, so a replaced view that keeps it filters with the current handlers while this lives.
+        // View's Filter while the Filter event has handlers. It refers to this weakly and reads the handlers on each
+        // call, so a replaced view that keeps it filters with the current handlers while this lives.
         ctl::ComPtr<xaml_data::ICollectionViewFilter> m_spFilterWrapper;
 
         // View, when it can be shaped.
@@ -153,9 +150,11 @@ namespace DirectUI
         // The last EnsureView failed for a factory source before publishing its view; View is unchanged.
         bool m_isFactoryViewPending = false;
 
-        // While any deferral is open, the shaping view holds one of its own (m_spViewDeferral).
+        // While any deferral is open, the shaping view holds one of its own (m_spViewDeferral), and View is not
+        // replaced: m_isViewPending creates the new one when the last closes.
         UINT m_deferRefreshLevel = 0;
         bool m_isRefreshPending = false;
+        bool m_isViewPending = false;
         Microsoft::WRL::ComPtr<wf::IClosable> m_spViewDeferral;
 
         // Copied to each view.

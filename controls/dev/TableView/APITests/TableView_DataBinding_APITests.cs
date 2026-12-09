@@ -1281,8 +1281,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var cvs = MakeShapingSource(out items);
-                ((ICollectionViewShaping)cvs.View).Filter = item => ((ShapedPerson)item).Role != "Architect";
                 cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                ((ICollectionViewShaping)cvs.View).Filter = item => ((ShapedPerson)item).Role != "Architect";
                 cvs.View.VectorChanged += (sender, args) => changes.Add(args.CollectionChange);
                 tableView = CreateBindingTable(cvs.View);
                 LoadContent(tableView);
@@ -1618,7 +1618,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a header sort survives IsSourceGrouped turned off under a CollectionViewSource DeferRefresh: the new view gets the CollectionViewSource's rules at once, so the closing deferral does not clear the sort re-applied to it.")]
+        [TestProperty("Description", "Verifies a header sort survives IsSourceGrouped turned off under a CollectionViewSource DeferRefresh: View is replaced once, when the deferral closes, by a view that has the CollectionViewSource's rules, and the TableView re-applies its sort to it.")]
         public void VerifyHeaderSortSurvivesIsSourceGroupedRebuildUnderDeferral()
         {
             TableView tableView = null;
@@ -1640,13 +1640,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+                var groupedView = cvs.View;
                 using (cvs.DeferRefresh())
                 {
                     cvs.IsSourceGrouped = false;
-                    Verify.AreSame(cvs.View, tableView.ItemsSource, "Precondition: the binding shows the new flat View.");
-                    Verify.AreEqual(1, ((ICollectionViewShaping)cvs.View).SortDescriptions.Count, "The header sort is written to the new view.");
+                    Verify.AreSame(groupedView, cvs.View, "Under the deferral, View is still the grouped view.");
+                    Verify.AreSame(groupedView, tableView.ItemsSource, "So is the binding's.");
                 }
 
+                Verify.AreNotSame(groupedView, cvs.View, "Closing the deferral publishes the new flat View.");
+                Verify.AreSame(cvs.View, tableView.ItemsSource, "The binding shows it.");
                 var shaping = (ICollectionViewShaping)cvs.View;
                 Verify.AreEqual(1, shaping.SortDescriptions.Count, "Closing the deferral keeps the header sort.");
                 Verify.AreEqual("Key", shaping.SortDescriptions[0].PropertyName);

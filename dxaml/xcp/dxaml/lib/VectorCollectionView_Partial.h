@@ -14,14 +14,6 @@ namespace DirectUI
     class GroupDescription;
     class VectorCollectionView;
     struct ShapingSortState;
-    struct IFilterEventSource;
-
-    // Their sender is the CollectionViewSource, while it lives.
-    struct ShapingFilterEvents
-    {
-        ctl::ComPtr<IFilterEventSource> spEvents;
-        ctl::ComPtr<IInspectable> spSender;
-    };
 
     // PropertyGroupDescription.NamesMatch and GroupNameFromItem, as the view evaluates them.
     _Check_return_ HRESULT ShapingNamesMatch(xaml_data::CollectionViewStringComparison comparison, _In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ bool* pMatch);
@@ -89,8 +81,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT get_CollectionGroupsImpl(_Out_ wfc::IObservableVector<IInspectable *> **value) override;
 
-        // Gives the view descriptor collections of its own; pHost publishes it as View and copies its rules into it.
-        _Check_return_ HRESULT EnableShaping(_In_ CollectionViewSource* pHost);
+        // Gives the view descriptor collections of its own; the CollectionViewSource that publishes it as View copies its
+        // rules into them.
+        _Check_return_ HRESULT EnableShaping();
 
         // The view presents its own output list.
         bool IsShaped() const
@@ -126,11 +119,6 @@ namespace DirectUI
 
         // A Culture is a BCP-47 language tag; empty means the user's locale.
         static _Check_return_ HRESULT ValidateCulture(_In_opt_ HSTRING value);
-
-        // The view holds the host's handlers and the host only weakly, so the two form no cycle. A replaced view keeps
-        // them.
-        void SetFilterEvents(_In_opt_ IFilterEventSource* pEvents);
-        IFilterEventSource* GetFilterEvents() const;
 
         _Check_return_ HRESULT OnSortDescriptionsChanged();
         _Check_return_ HRESULT OnShapingRulesChanged();
@@ -202,8 +190,7 @@ namespace DirectUI
         _Check_return_ HRESULT ProcessCollectionChangedWithAdjustedIndex(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT ProcessGroupedCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT CheckGroupOrderAfterChange(_Inout_ bool* pIsApplied);
-        _Check_return_ HRESULT GetFilterEvents(_Out_ ShapingFilterEvents* pEvents);
-        _Check_return_ HRESULT PassesFilter(_In_opt_ IInspectable* pItem, const ShapingFilterEvents& events, _Out_ bool* pIsAccepted);
+        static _Check_return_ HRESULT PassesFilter(_In_opt_ xaml_data::ICollectionViewFilter* pFilter, _In_opt_ IInspectable* pItem, _Out_ bool* pIsAccepted);
         _Check_return_ HRESULT CreateShapingDescriptions(
             _Outptr_ wfc::IVector<xaml_data::SortDescription*>** ppSortDescriptions,
             _Outptr_ wfc::IVector<xaml_data::GroupDescription*>** ppGroupDescriptions);
@@ -288,8 +275,6 @@ namespace DirectUI
         ctl::EventPtr<VectorChangedEventCallback> m_epVectorChangedHandler;
 
         bool m_isShapingEnabled = false;
-        ctl::WeakRefPtr m_hostRef;
-        ctl::ComPtr<IFilterEventSource> m_spFilterEvents;
 
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<xaml_data::GroupDescription*>> m_tpGroupDescriptions;
@@ -339,6 +324,8 @@ namespace DirectUI
 
         // While a recompute or live restore runs, it places the currency instead of CollectionView.
         CurrencyScope* m_pCurrencyScope = nullptr;
+        // The first item into an empty view moved currency before it; its properties are raised after the change.
+        bool m_isFirstItemCurrencyRaisePending = false;
 
         // The state (observers per source item, dirty items) exists while any live feature is on.
         bool m_isLiveSorting = false;

@@ -54,8 +54,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Report("SortInt2.Refresh", n, Median(() => ((ICollectionViewShaping)intView).Refresh()));
 
                     var filtered = new CollectionViewSource { Source = rows };
-                    ((ICollectionViewShaping)filtered.View).Filter = item => ((BenchRow)item).Score % 2 == 0;
                     filtered.SortDescriptions.Add(new SortDescription(nameof(BenchRow.Name), CollectionViewSortDirection.Ascending));
+                    ((ICollectionViewShaping)filtered.View).Filter = item => ((BenchRow)item).Score % 2 == 0;
                     var filteredView = filtered.View;
                     Report("FilterSortString.Refresh", n, Median(() => ((ICollectionViewShaping)filteredView).Refresh()));
                 });

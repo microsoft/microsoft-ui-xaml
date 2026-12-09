@@ -339,25 +339,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the Filter event keeps filtering after a GC when the app keeps only the View, as WPF's view keeps the CollectionViewSource through the wrapped filter.")]
-        public void VerifyFilterEventSurvivesGCWhenOnlyViewIsHeld()
+        [TestProperty("Description", "Verifies a View the app keeps alone does not keep its CollectionViewSource alive, and once it is collected the view's Filter wrapper accepts every item, as WPF's FilterStub does, while the view keeps its sort.")]
+        public void VerifyFilterEventEndsWhenOnlyViewIsHeld()
         {
+            var tracked = new Dictionary<string, WeakReference>();
             ObservableCollection<EngineRow> rows = null;
             ICollectionView view = null;
             RunOnUIThread.Execute(() =>
             {
                 rows = MakeEngineRows();
-                view = CreateViewWithFilterEvent(rows);
+                view = CreateViewWithFilterEvent(rows, tracked);
                 Verify.AreEqual(rows.Count(r => r.Score >= 20), view.Count, "Precondition: the event filters.");
+                Verify.IsNotNull(((ICollectionViewShaping)view).Filter, "Precondition: the view's Filter is the event's wrapper.");
             });
 
-            TableViewLifetimeTestHelpers.CollectGarbage();
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
 
             RunOnUIThread.Execute(() =>
             {
                 rows.Add(new EngineRow(70, "Low", 1, "X"));
                 ((ICollectionViewShaping)view).Refresh();
-                Verify.AreEqual(rows.Count(r => r.Score >= 20), view.Count, "The event still filters after a GC.");
+                Verify.AreEqual(rows.Count, view.Count, "Without the CollectionViewSource, the view accepts every item.");
+                Verify.AreEqual(string.Join(" ", rows.OrderBy(r => r.Name, StringComparer.CurrentCulture).Select(r => r.Name)), EngineNames(view), "It keeps its sort.");
             });
         }
 
@@ -371,10 +374,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static ICollectionView CreateViewWithFilterEvent(ObservableCollection<EngineRow> rows)
+        private static ICollectionView CreateViewWithFilterEvent(ObservableCollection<EngineRow> rows, Dictionary<string, WeakReference> tracked)
         {
             var cvs = new CollectionViewSource { Source = rows };
+            cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
             cvs.Filter += (sender, args) => args.Accepted = ((EngineRow)args.Item).Score >= 20;
+            tracked["CollectionViewSource"] = new WeakReference(cvs);
             return cvs.View;
         }
 
@@ -1863,12 +1868,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             switch (callback)
             {
                 case "Filter":
+                    cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
                     shaping.Filter = item =>
                     {
                         thrower.Check();
                         return ((EngineRow)item).Score != 9;
                     };
-                    cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
                     break;
                 case "CustomSort":
                     shaping.CustomSort = (left, right) =>
@@ -2857,9 +2862,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             CollectionViewSource cvs = null;
             var tableView = PlaceLive(list, s =>
             {
-                ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 35;
                 s.IsLiveFilteringRequested = true;
                 s.LiveFilteringProperties.Add("Score");
+                ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 35;
             }, out cvs);
             Verify.AreEqual("A B C", RowLabelsOf(tableView), "Precondition: D is filtered out.");
 
@@ -2882,10 +2887,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = MakeLiveFlat();
             var tableView = PlaceLive(list, s =>
             {
-                ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 100;
                 s.IsLiveFilteringRequested = true;
                 s.LiveFilteringProperties.Add("Score");
                 s.IsLiveSortingRequested = true;
+                ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 100;
             }, out _);
 
             var events = new List<string>();
@@ -3049,6 +3054,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     m_cvs.LiveFilteringProperties.Add("Score");
                 }
 
+                // A rule change on the CollectionViewSource replaces the view's Filter, so it is set after each.
+                SetViewFilter(m_cvs);
                 Verify.IsNotNull(m_cvs.View);
             }
 
@@ -3108,12 +3115,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     m_descending = !m_descending;
                     m_cvs.SortDescriptions[0] = new SortDescription("Score", m_descending ? CollectionViewSortDirection.Descending : CollectionViewSortDirection.Ascending);
+                    SetViewFilter(m_cvs);
                     return "flip sort";
                 }
                 if (roll < 90)
                 {
                     m_threshold = m_random.Next(6);
-                    ((ICollectionViewShaping)m_cvs.View).Filter = MakeFilter(m_threshold);
+                    SetViewFilter(m_cvs);
                     return $"filter >= {m_threshold}";
                 }
                 if (roll < 94)
@@ -3124,6 +3132,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         m_cvs.SortDescriptions.Clear();
                         AddSortDescriptions(m_cvs);
                     }
+                    SetViewFilter(m_cvs);
                     return $"second key {m_secondKey}";
                 }
                 ((ICollectionViewShaping)m_cvs.View).Refresh();
@@ -3198,7 +3207,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             private void ApplyRules(CollectionViewSource cvs)
             {
                 AddSortDescriptions(cvs);
-                ((ICollectionViewShaping)cvs.View).Filter = MakeFilter(m_threshold);
                 if (m_levels >= 1)
                 {
                     // Levels 3: two levels, the teams ordered by their item count (which changes with the items).
@@ -3216,7 +3224,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     bucket.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Descending));
                     cvs.GroupDescriptions.Add(bucket);
                 }
+                SetViewFilter(cvs);
             }
+
+            private void SetViewFilter(CollectionViewSource cvs) => ((ICollectionViewShaping)cvs.View).Filter = MakeFilter(m_threshold);
 
             private void AddSortDescriptions(CollectionViewSource cvs)
             {

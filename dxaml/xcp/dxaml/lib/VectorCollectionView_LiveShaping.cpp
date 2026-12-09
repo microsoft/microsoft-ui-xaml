@@ -441,11 +441,6 @@ void VectorCollectionView::OnReferenceTrackerWalk(INT walkType)
 {
     const auto walkTypeAsEnum = static_cast<EReferenceTrackerWalkType>(walkType);
 
-    if (m_spFilterEvents)
-    {
-        CollectionViewSource::WalkFilterEvents(m_spFilterEvents.Get(), walkTypeAsEnum);
-    }
-
     if (m_spSortState)
     {
         m_spSortState->references.ReferenceTrackerWalk(walkTypeAsEnum);
@@ -835,9 +830,8 @@ void VectorCollectionView::ReleaseShapingState()
 {
     std::shared_ptr<ShapingSortState> spSortState;
     ctl::ComPtr<xaml_data::ICollectionViewGroup> spGroupRoot;
-    ctl::ComPtr<IFilterEventSource> spFilterEvents;
     ctl::ComPtr<wfc::IObservableVector<HSTRING>> spLiveProperties[3];
-    if (!m_spSortState && !m_spGroupRoot && !m_spFilterEvents &&
+    if (!m_spSortState && !m_spGroupRoot &&
         !m_spLiveSortingProperties && !m_spLiveFilteringProperties && !m_spLiveGroupingProperties)
     {
         return;
@@ -847,7 +841,6 @@ void VectorCollectionView::ReleaseShapingState()
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         spSortState = std::move(m_spSortState);
         spGroupRoot = std::move(m_spGroupRoot);
-        spFilterEvents = std::move(m_spFilterEvents);
         spLiveProperties[0] = std::move(m_spLiveSortingProperties);
         spLiveProperties[1] = std::move(m_spLiveFilteringProperties);
         spLiveProperties[2] = std::move(m_spLiveGroupingProperties);
@@ -965,22 +958,6 @@ _Check_return_ HRESULT VectorCollectionView::OnLivePropertyChanged(_In_ LiveProp
 
 namespace
 {
-    // Measured live restore costs (amd64fre; see the design note's Performance section). Consumers follow a move item
-    // by item but rebuild on a Reset, so moves are preferred until they cost twice a Reset, or while they fit a budget
-    // of a few frames.
-    constexpr DOUBLE c_nsPerShiftedItem = 14;
-    constexpr DOUBLE c_nsPerChange = 30000;
-    constexpr DOUBLE c_nsPerResortedItem = 1400;
-    constexpr DOUBLE c_nsPerRecomputedItem = 13000;
-    constexpr DOUBLE c_changeBudgetNs = 50000000;
-
-    // changeCount single changes (a move is two), each shifting itemsShifted items, against a Reset that costs resetNs.
-    bool AreChangesPreferred(UINT64 changeCount, UINT itemsShifted, DOUBLE resetNs)
-    {
-        const DOUBLE changesNs = static_cast<DOUBLE>(changeCount) * (itemsShifted * c_nsPerShiftedItem + c_nsPerChange);
-        return changesNs <= std::max(2 * resetNs, c_changeBudgetNs);
-    }
-
     // Marks a longest increasing subsequence of values: the items a reorder leaves in place.
     std::vector<bool> MarkLongestIncreasingRun(const std::vector<UINT>& values)
     {
@@ -1044,7 +1021,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
 {
     auto spState = m_spLiveShaping;
     auto spSort = m_spSortState;
-    ShapingFilterEvents filterEvents;
+    ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
     std::vector<bool> isSortDirty;
     const UINT sourceChangeCount = m_sourceListChangeCount;
     UINT dirtyCount = 0;
@@ -1107,9 +1084,9 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
     // Currency follows the current item through its moves.
     CurrencyScope currency;
     IFC_RETURN(BeginLiveCurrency(&currency));
-    IFC_RETURN(GetFilterEvents(&filterEvents));
+    spFilter = m_tpFilter.Get();
 
-    const bool hasFilter = !!filterEvents.spEvents || !!m_tpFilter;
+    const bool hasFilter = !!spFilter;
 
     // Re-evaluates only the changed items, re-sorts once on the cached keys, then raises the fewest moves or a Reset.
     auto resortFlat = [&]() -> HRESULT
@@ -1150,7 +1127,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     bool isAccepted = true;
                     if ((flags & LiveShapingFlag_Filtering) && isFiltering)
                     {
-                        IFC_RETURN(PassesFilter(entry.item.Get(), filterEvents, &isAccepted));
+                        IFC_RETURN(PassesFilter(spFilter.Get(), entry.item.Get(), &isAccepted));
                     }
                     if (!isAccepted)
                     {
@@ -1179,7 +1156,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     bool isAccepted = false;
                     entry.sourceIndex = sourceIndex;
                     IFC_RETURN(m_tpSourceList->GetAt(sourceIndex, entry.item.ReleaseAndGetAddressOf()));
-                    IFC_RETURN(PassesFilter(entry.item.Get(), filterEvents, &isAccepted));
+                    IFC_RETURN(PassesFilter(spFilter.Get(), entry.item.Get(), &isAccepted));
                     if (isAccepted)
                     {
                         SortKeys keys;
@@ -1411,7 +1388,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             {
                 if (isFiltering)
                 {
-                    IFC_RETURN(PassesFilter(pItem, filterEvents, &isAccepted));
+                    IFC_RETURN(PassesFilter(spFilter.Get(), pItem, &isAccepted));
                 }
 
                 if (!isAccepted || (isInView && !isResorting))
@@ -1512,7 +1489,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             {
                 if (isFiltering)
                 {
-                    IFC_RETURN(PassesFilter(pItem, filterEvents, &isAccepted));
+                    IFC_RETURN(PassesFilter(spFilter.Get(), pItem, &isAccepted));
                 }
 
                 if (!isAccepted || (isInView && !isResorting && !isRegrouping))

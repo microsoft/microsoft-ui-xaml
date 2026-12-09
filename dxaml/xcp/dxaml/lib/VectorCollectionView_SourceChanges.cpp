@@ -162,9 +162,9 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
                 bool isAccepted = true;
 
                 IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
-                ShapingFilterEvents filterEvents;
-                IFC_RETURN(GetFilterEvents(&filterEvents));
-                IFC_RETURN(PassesFilter(spItem.Get(), filterEvents, &isAccepted));
+                ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
+                spFilter = m_tpFilter.Get();
+                IFC_RETURN(PassesFilter(spFilter.Get(), spItem.Get(), &isAccepted));
                 if (!isAccepted)
                 {
                     return S_OK;
@@ -286,9 +286,9 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
                 bool isAccepted = true;
                 std::vector<ctl::ComPtr<IInspectable>> names;
                 IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
-                ShapingFilterEvents filterEvents;
-                IFC_RETURN(GetFilterEvents(&filterEvents));
-                IFC_RETURN(PassesFilter(spItem.Get(), filterEvents, &isAccepted));
+                ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
+                spFilter = m_tpFilter.Get();
+                IFC_RETURN(PassesFilter(spFilter.Get(), spItem.Get(), &isAccepted));
                 if (!isAccepted)
                 {
                     return S_OK;
@@ -365,15 +365,63 @@ _Check_return_ HRESULT VectorCollectionView::ProcessGroupedCollectionChanged(wfc
     return S_OK;
 }
 
+// Groups ordered by ItemCount that a change left out of order: one group is moved back into place (its removal and
+// insertion raised, currency following its item) while that costs less than a recompute; otherwise *pIsApplied is
+// cleared so the change is applied by a recompute.
 _Check_return_ HRESULT VectorCollectionView::CheckGroupOrderAfterChange(_Inout_ bool* pIsApplied)
 {
     auto pRoot = static_cast<CollectionViewGroupRoot*>(static_cast<CollectionViewGroupInternal*>(m_spGroupRoot.Get()));
-    if (*pIsApplied && m_isGrouping && pRoot && pRoot->HasVariableGroupOrder())
+    if (!*pIsApplied || !m_isGrouping || !pRoot || !pRoot->HasVariableGroupOrder())
     {
-        bool isValid = true;
-        BusyScope busy(m_shapeBusyDepth);
-        IFC_RETURN(pRoot->IsGroupOrderValid(pRoot, 0, &isValid));
-        *pIsApplied = isValid;
+        return S_OK;
     }
+
+    UINT invalidCount = 0;
+    CollectionViewGroupRoot::GroupMove move;
+    {
+        BusyScope busy(m_shapeBusyDepth);
+        IFC_RETURN(pRoot->FindGroupOrderMove(pRoot, 0, &invalidCount, &move));
+    }
+    if (invalidCount == 0)
+    {
+        return S_OK;
+    }
+
+    UINT size = 0;
+    UINT depth = 0;
+    IFC_RETURN(get_Size(&size));
+    for (auto pGroup = move.pParent; pGroup && !pGroup->IsRoot(); pGroup = pGroup->GetParentNoRef())
+    {
+        ++depth;
+    }
+    // The group and its leaves leave and join each list above them, the view's items included.
+    const UINT64 changeCount = move.pParent ? 2 + 2ull * move.pParent->Subgroups()[move.from]->LeafCount() * (depth + 1) : 0;
+    if (invalidCount > 1 || !move.pParent || !AreChangesPreferred(changeCount, size, size * c_nsPerRecomputedItem))
+    {
+        *pIsApplied = false;
+        return S_OK;
+    }
+
+    const UINT sourceChangeCount = m_sourceListChangeCount;
+    CurrencyScope currency;
+    const bool isCurrencyScoped = !m_pCurrencyScope;
+    if (isCurrencyScoped)
+    {
+        IFC_RETURN(BeginLiveCurrency(&currency));
+    }
+
+    HRESULT hr = S_OK;
+    {
+        BusyScope busy(m_shapeBusyDepth);
+        hr = MoveGroup(move.pParent, move.from, move.to);
+    }
+    if (isCurrencyScoped)
+    {
+        KeepFirstFailure(&hr, EndLiveCurrency(&currency));
+    }
+    IFC_RETURN(hr);
+
+    // A handler changed the source while the move was raised: recompute fully.
+    *pIsApplied = (sourceChangeCount == m_sourceListChangeCount);
     return S_OK;
 }
