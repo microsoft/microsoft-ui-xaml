@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "providerId": "2c7156ab-f447-5ea7-9560-52beca9a7165",
+  "startEvent": "ActionStart/Start",
+  "stopEvent": "ActionStop/Stop",
+  "correlationField": "CorrelationId",
+  "stageField": "Stage",
+  "detailFields": ["RunId", "RequestId", "Outcome"]
+}

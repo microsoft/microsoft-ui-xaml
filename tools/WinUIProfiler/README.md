@@ -1520,20 +1520,34 @@ action. Configure the application's provider in the existing marker capture
 configuration **before recording**. Events omitted from a saved recording
 cannot be recovered by adding an analysis configuration afterward.
 
-Example analysis configuration (replace the provider ID and field/event names
-with the contract your app actually records):
+The cooperative navigation sample from the scenario-runner feature is a runnable
+WinUI producer. Its checked-in `markers.json` enables its application events during
+recording, and `interactions.json` maps those actual events for this reader:
 
 ```json
 {
   "schemaVersion": 1,
-  "providerId": "11223344-5566-7788-99aa-bbccddeeff00",
-  "startEvent": "Work/Start",
-  "stopEvent": "Work/Stop",
-  "correlationField": "InteractionId",
+  "providerId": "2c7156ab-f447-5ea7-9560-52beca9a7165",
+  "startEvent": "ActionStart/Start",
+  "stopEvent": "ActionStop/Stop",
+  "correlationField": "CorrelationId",
   "stageField": "Stage",
-  "detailFields": ["Reason", "Rebuilds"]
+  "detailFields": ["RunId", "RequestId", "Outcome"]
 }
 ```
+
+Record the sample using its README's profiled command, then use the recording
+path returned in the runner's summary:
+
+```powershell
+& $cli interactions <recording.sqlite> --config .\Samples\CooperativeNavigation\interactions.json --count 0 --json
+```
+
+The resulting `out`/`back` intervals come from real `Frame.Navigate`/`GoBack`
+actions acknowledged after page load, layout and state checks. `RunId` and
+`RequestId` connect each interval to the runner's result ledger. This is layout
+completion, not presentation. For another app, map its actual recorded contract;
+this reader does not invent a provider or require hand-entered timing values.
 
 Use a unique correlation ID for each interaction. Numeric, string and GUID IDs
 remain exact; a numeric ID and a string containing that number are distinct.
