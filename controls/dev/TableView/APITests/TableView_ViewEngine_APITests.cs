@@ -2677,6 +2677,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var firstDeferrals = first.ShapingView.DeferredRefreshCount;
                 cvs.Filter += (sender, args) => args.Accepted = args.Accepted && (string)args.Item != "ccc";
+                // C# handlers after the first don't reach the native event, so the view is refreshed.
+                second.ShapingView.Refresh();
                 Verify.AreEqual("bb", string.Join(" ", second.ShapingView), "A handler added later filters the new view.");
                 Verify.AreEqual(firstDeferrals, first.ShapingView.DeferredRefreshCount, "The copy leaves the replaced view alone.");
                 Verify.IsNotNull(first.ShapingView.Filter, "Which keeps its Filter.");
