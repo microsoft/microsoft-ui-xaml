@@ -7,6 +7,7 @@
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualStateGroup.Transitions>
+                        <VisualTransition From="A" To="PolicyProbe" GeneratedDuration="1:00:00"/>
                         <VisualTransition From="A" To="B">
                             <Storyboard>
                                 <DoubleAnimationUsingKeyFrames
@@ -20,6 +21,11 @@
                     </VisualStateGroup.Transitions>
                     <VisualState x:Name="A"/>
                     <VisualState x:Name="B"/>
+                    <VisualState x:Name="PolicyProbe">
+                        <VisualState.Setters>
+                            <Setter Target="Marker.Opacity" Value="0.5"/>
+                        </VisualState.Setters>
+                    </VisualState>
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Border x:Name="Marker" Width="96" Height="12"/>

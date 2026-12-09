@@ -21,6 +21,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             ContentControl control = null;
             FrameworkElement marker = null;
+            bool probeCompletedImmediately = false;
+            bool skippedByPolicy = false;
             try
             {
                 RunOnUIThread.Execute(() =>
@@ -29,25 +31,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     // Inspect the animated element, not the group: enumerating the states would fault in the XBF.
                     marker = control.FindVisualChildByName("Marker");
                     Verify.IsNotNull(marker);
+                    // This independent, nonempty state uses a generated transition, not the explicit
+                    // transition under test. It observes WinUI's effective policy, including test overrides.
+                    Verify.IsTrue(VisualStateManager.GoToState(control, "A", false));
+                    Verify.IsTrue(VisualStateManager.GoToState(control, "PolicyProbe", true));
+                });
+                Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The policy probe must produce a frame.");
+                RunOnUIThread.Execute(() =>
+                {
+                    probeCompletedImmediately = marker.Opacity == 0.5;
                     Verify.IsTrue(VisualStateManager.GoToState(control, "A", false));
                     Verify.IsTrue(VisualStateManager.GoToState(control, "B", true));
                 });
                 Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The transition must produce a frame.");
-                bool motionDisabled = false;
                 RunOnUIThread.Execute(() =>
                 {
-                    if (marker.Width == 96.0 && !new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+                    if (probeCompletedImmediately && marker.Width == 96.0)
                     {
-                        motionDisabled = true;
+                        skippedByPolicy = true;
                         return;
                     }
-
                     Verify.AreEqual(24.0, marker.Width, "The one-hour transition must still be active.");
                     Verify.IsTrue(VisualStateManager.GoToState(control, "B", false));
                 });
-                if (motionDisabled)
+                if (skippedByPolicy)
                 {
-                    Log.Result(TestResult.Skipped, "System animation policy completed the transition before the second request.");
+                    Log.Result(TestResult.Skipped, "WinUI completed the independent transition immediately; there is no active transition to interrupt.");
                     return;
                 }
                 Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The repeated request must produce a frame.");
