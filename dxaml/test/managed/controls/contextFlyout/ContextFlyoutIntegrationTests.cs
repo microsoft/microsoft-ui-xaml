@@ -617,15 +617,22 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
         [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer()
         {
-            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: false);
-            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: true);
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: false, scrollInnerListAway: false);
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: true, scrollInnerListAway: false);
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: false, scrollInnerListAway: true);
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: true, scrollInnerListAway: true);
+
+            // A StackPanel items panel (not a modern panel) applies the list's own scroll differently.
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: false, scrollInnerListAway: true, stackPanelItemsPanel: true);
+            VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(listFullyOutOfView: true, scrollInnerListAway: true, stackPanelItemsPanel: true);
         }
 
-        private void VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(bool listFullyOutOfView)
+        private void VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer(bool listFullyOutOfView, bool scrollInnerListAway, bool stackPanelItemsPanel = false)
         {
-            Log.Comment($">> VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer listFullyOutOfView={listFullyOutOfView}");
+            Log.Comment($">> VerifyShiftF10BringsListViewItemIntoViewInOuterScrollViewer listFullyOutOfView={listFullyOutOfView}, scrollInnerListAway={scrollInnerListAway}, stackPanelItemsPanel={stackPanelItemsPanel}");
 
             ScrollViewer outerScrollViewer = null;
+            ScrollViewer innerScrollViewer = null;
             ListView listView = null;
             MenuFlyout menuFlyout = null;
             AutoResetEvent menuFlyoutOpenedEvent = new AutoResetEvent(false);
@@ -638,17 +645,31 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
                     ItemsSource = Enumerable.Range(0, 50).Select(i => $"Item {i}").ToList()
                 };
 
+                if (stackPanelItemsPanel)
+                {
+                    listView.ItemsPanel = (ItemsPanelTemplate)XamlReader.Load(
+                        "<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><StackPanel /></ItemsPanelTemplate>");
+                }
+
                 menuFlyout = new MenuFlyout();
                 menuFlyout.Items.Add(new MenuFlyoutItem() { Text = "Item #1" });
                 menuFlyout.Opened += delegate { menuFlyoutOpenedEvent.Set(); };
 
-                listView.ContainerContentChanging += (sender, args) =>
+                if (stackPanelItemsPanel)
                 {
-                    if (args.ItemIndex == 0)
+                    // A non-virtualizing panel never raises ContainerContentChanging, so put the flyout on the list.
+                    listView.ContextFlyout = menuFlyout;
+                }
+                else
+                {
+                    listView.ContainerContentChanging += (sender, args) =>
                     {
-                        args.ItemContainer.ContextFlyout = menuFlyout;
-                    }
-                };
+                        if (args.ItemIndex == 0)
+                        {
+                            args.ItemContainer.ContextFlyout = menuFlyout;
+                        }
+                    };
+                }
 
                 // 500px spacers around the 200px list: the outer extent is 1200px for a 300px viewport.
                 var panel = new StackPanel();
@@ -683,6 +704,17 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
             TestServices.WindowHelper.WaitForIdle();
             Verify.IsTrue(focused, "Item 0 should take keyboard focus");
 
+            if (scrollInnerListAway)
+            {
+                // Item 0 also leaves the list's own viewport, so both scrollers must bring it back.
+                UIExecutor.Execute(() =>
+                {
+                    innerScrollViewer = listView.FindElementOfTypeInSubtree<ScrollViewer>();
+                    innerScrollViewer.ChangeView(null, innerScrollViewer.ScrollableHeight, null, true);
+                });
+                TestServices.WindowHelper.WaitForIdle();
+            }
+
             // Scrolling the outer viewer doesn't move focus: item 0 stays focused but is no longer in view.
             UIExecutor.Execute(() =>
             {
@@ -700,16 +732,29 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
             Log.Comment("Hit Shift-F10 on the focused ListViewItem");
             TestServices.KeyboardHelper.PressKeySequence("$d$_shift#$d$_f10#$u$_f10#$u$_shift");
             TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                var container = listView.ContainerFromIndex(0);
+                Log.Comment($"After Shift-F10: outer offset={outerScrollViewer.VerticalOffset}, inner offset={innerScrollViewer?.VerticalOffset}, " +
+                    $"item 0 container realized={container != null}, focused element is item 0={ReferenceEquals(FocusManager.GetFocusedElement(listView.XamlRoot), container)}");
+                IsListViewItemFullyInViewport(listView, outerScrollViewer, 0);
+            });
             Verify.IsTrue(menuFlyoutOpenedEvent.WaitOne(TimeSpan.FromSeconds(5)), "Wait for menuFlyoutOpenedEvent");
 
             bool itemFullyVisibleAfter = false;
+            bool itemFullyVisibleInList = true;
+            bool flyoutTargetIsItem0 = false;
             UIExecutor.Execute(() =>
             {
                 itemFullyVisibleAfter = IsListViewItemFullyInViewport(listView, outerScrollViewer, 0);
+                itemFullyVisibleInList = innerScrollViewer == null || IsListViewItemFullyInViewport(listView, innerScrollViewer, 0);
+                flyoutTargetIsItem0 = ReferenceEquals(menuFlyout.Target, listView.ContainerFromIndex(0));
                 menuFlyout.Hide();
             });
             TestServices.WindowHelper.WaitForIdle();
 
+            Verify.IsTrue(flyoutTargetIsItem0, "The flyout should be anchored to the focused item");
+            Verify.IsTrue(itemFullyVisibleInList, "Shift-F10 should bring the focused item into view of the list itself");
             Verify.IsTrue(itemFullyVisibleAfter, "Shift-F10 should bring the focused item into view of the outer ScrollViewer too, so the flyout is not anchored off-screen");
         }
 
@@ -811,6 +856,386 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
             Verify.IsTrue(targetHoldsFocusedItem, "The flyout should be anchored to a container holding the focused item");
             Verify.IsTrue(offsetAfter < offsetBefore, "Shift-F10 should scroll the list towards the focused item");
             Verify.IsTrue(targetFullyVisible, "The container the flyout is anchored to should be fully in view");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that Shift+F10 still shows the flyout when the focused item's container went stale and only that original container had a ContextFlyout. Regression test for microsoft-ui-xaml#12284.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyShiftF10ShowsFlyoutOfOriginalContainerAfterItemsInsertedAbove()
+        {
+            VerifyShiftF10AfterItemsInsertedAbove(flyoutOnList: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that Shift+F10 shows the ListView's ContextFlyout on the realized container after items were inserted above the focused, scrolled-away item. Regression test for microsoft-ui-xaml#12284.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyShiftF10ShowsListFlyoutAfterItemsInsertedAbove()
+        {
+            VerifyShiftF10AfterItemsInsertedAbove(flyoutOnList: true);
+        }
+
+        private void VerifyShiftF10AfterItemsInsertedAbove(bool flyoutOnList)
+        {
+            Log.Comment($">> VerifyShiftF10AfterItemsInsertedAbove flyoutOnList={flyoutOnList}");
+
+            ListView listView = null;
+            ScrollViewer scrollViewer = null;
+            ObservableCollection<string> items = null;
+            MenuFlyout menuFlyout = null;
+            object flyoutTarget = null;
+            AutoResetEvent menuFlyoutOpenedEvent = new AutoResetEvent(false);
+
+            UIExecutor.Execute(() =>
+            {
+                items = new ObservableCollection<string>(Enumerable.Range(0, 500).Select(i => $"Item {i}"));
+                listView = new ListView()
+                {
+                    Width = 300,
+                    Height = 300,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    ItemsSource = items
+                };
+
+                menuFlyout = new MenuFlyout();
+                menuFlyout.Items.Add(new MenuFlyoutItem() { Text = "Item #1" });
+                menuFlyout.Opened += (s, e) =>
+                {
+                    flyoutTarget = ((MenuFlyout)s).Target;
+                    menuFlyoutOpenedEvent.Set();
+                };
+
+                if (flyoutOnList)
+                {
+                    listView.ContextFlyout = menuFlyout;
+                }
+                else
+                {
+                    // Only the first container realized for item 0 gets a flyout. After the insert, the container
+                    // realized for that item at index 5 has none, so the original container's flyout must be used.
+                    bool assigned = false;
+                    listView.ContainerContentChanging += (sender, args) =>
+                    {
+                        if (!assigned && args.ItemIndex == 0)
+                        {
+                            assigned = true;
+                            args.ItemContainer.ContextFlyout = menuFlyout;
+                        }
+                    };
+                }
+
+                TestServices.WindowHelper.WindowContent = listView;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            bool focused = false;
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = listView.FindElementOfTypeInSubtree<ScrollViewer>();
+                focused = ((ListViewItem)listView.ContainerFromIndex(0)).Focus(FocusState.Keyboard);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsTrue(focused, "Item 0 should take keyboard focus");
+
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    items.Insert(0, $"New {i}");
+                }
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Log.Comment("Hit Shift-F10 on the focused item whose container is no longer mapped to an index");
+            TestServices.KeyboardHelper.PressKeySequence("$d$_shift#$d$_f10#$u$_f10#$u$_shift");
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsTrue(menuFlyoutOpenedEvent.WaitOne(TimeSpan.FromSeconds(5)), "Wait for menuFlyoutOpenedEvent");
+
+            bool targetHoldsFocusedItem = false;
+            bool targetFullyVisible = false;
+            UIExecutor.Execute(() =>
+            {
+                var target = flyoutTarget as ListViewItem;
+                targetHoldsFocusedItem = target != null && Equals(target.Content, "Item 0");
+                targetFullyVisible = targetHoldsFocusedItem && ReferenceEquals(target, listView.ContainerFromIndex(5)) && IsListViewItemFullyInViewport(listView, scrollViewer, 5);
+                menuFlyout.Hide();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Verify.IsTrue(targetHoldsFocusedItem, "The flyout should be anchored to a container holding the focused item");
+            Verify.IsTrue(targetFullyVisible, "The container the flyout is anchored to should be fully in view");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that Shift+F10 shows the flyout on the right item when the collection gains items above it while the list is scrolled to it. Regression test for microsoft-ui-xaml#12284.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyShiftF10TargetsTheFocusedItemWhenItemsAreInsertedDuringScroll()
+        {
+            VerifyShiftF10WhenCollectionChangesDuringScroll(removeFocusedItem: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that Shift+F10 doesn't show a flyout for another item when the focused item is removed while the list is scrolled to it. Regression test for microsoft-ui-xaml#12284.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyShiftF10ShowsNoFlyoutWhenFocusedItemIsRemovedDuringScroll()
+        {
+            VerifyShiftF10WhenCollectionChangesDuringScroll(removeFocusedItem: true);
+        }
+
+        private void VerifyShiftF10WhenCollectionChangesDuringScroll(bool removeFocusedItem)
+        {
+            Log.Comment($">> VerifyShiftF10WhenCollectionChangesDuringScroll removeFocusedItem={removeFocusedItem}");
+
+            ListView listView = null;
+            ScrollViewer scrollViewer = null;
+            ObservableCollection<string> items = null;
+            MenuFlyout menuFlyout = null;
+            object flyoutTarget = null;
+            AutoResetEvent menuFlyoutOpenedEvent = new AutoResetEvent(false);
+            bool changeOnScroll = false;
+            bool changedDuringScroll = false;
+            bool changedBeforeFlyoutOpened = false;
+
+            UIExecutor.Execute(() =>
+            {
+                items = new ObservableCollection<string>(Enumerable.Range(0, 500).Select(i => $"Item {i}"));
+                listView = new ListView()
+                {
+                    Width = 300,
+                    Height = 300,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    ItemsSource = items
+                };
+
+                menuFlyout = new MenuFlyout();
+                menuFlyout.Items.Add(new MenuFlyoutItem() { Text = "Item #1" });
+                menuFlyout.Opened += (s, e) =>
+                {
+                    changedBeforeFlyoutOpened = changedDuringScroll;
+                    flyoutTarget = ((MenuFlyout)s).Target;
+                    menuFlyoutOpenedEvent.Set();
+                };
+
+                if (removeFocusedItem)
+                {
+                    // Only on the container of the item that is removed: a list-level flyout would still open on
+                    // the list when the item declines the request, which is expected.
+                    bool assigned = false;
+                    listView.ContainerContentChanging += (sender, args) =>
+                    {
+                        if (!assigned && args.ItemIndex == 0)
+                        {
+                            assigned = true;
+                            args.ItemContainer.ContextFlyout = menuFlyout;
+                        }
+                    };
+                }
+                else
+                {
+                    listView.ContextFlyout = menuFlyout;
+                }
+
+                // An app can change the collection from LayoutUpdated, which UpdateLayout raises synchronously, so it
+                // can run while the list is scrolled to the item. Arm when F10 goes down, then change the collection
+                // on the next LayoutUpdated, which is inside that scroll.
+                listView.PreviewKeyDown += (s, e) =>
+                {
+                    if (e.Key == global::Windows.System.VirtualKey.F10)
+                    {
+                        changeOnScroll = true;
+                    }
+                };
+
+                listView.LayoutUpdated += (s, e) =>
+                {
+                    if (changeOnScroll)
+                    {
+                        changeOnScroll = false;
+                        changedDuringScroll = true;
+                        if (removeFocusedItem)
+                        {
+                            items.RemoveAt(0);
+                        }
+                        else
+                        {
+                            items.Insert(0, "Inserted during layout");
+                        }
+                    }
+                };
+
+                TestServices.WindowHelper.WindowContent = listView;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            bool focused = false;
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = listView.FindElementOfTypeInSubtree<ScrollViewer>();
+                focused = ((ListViewItem)listView.ContainerFromIndex(0)).Focus(FocusState.Keyboard);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsTrue(focused, "Item 0 should take keyboard focus");
+
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Log.Comment("Hit Shift-F10 on the focused, scrolled-away item");
+            TestServices.KeyboardHelper.PressKeySequence("$d$_shift#$d$_f10#$u$_f10#$u$_shift");
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsTrue(changedDuringScroll, "Precondition: the collection must change while the list scrolls to the item");
+
+            if (removeFocusedItem)
+            {
+                bool opened = menuFlyoutOpenedEvent.WaitOne(TimeSpan.FromSeconds(2));
+                UIExecutor.Execute(() =>
+                {
+                    Log.Comment($"Flyout opened={opened}, target content={(flyoutTarget as ListViewItem)?.Content}, first item now={items[0]}, count={items.Count}");
+                });
+                Verify.IsFalse(opened, "No flyout should open for an item that no longer exists");
+                return;
+            }
+
+            Verify.IsTrue(menuFlyoutOpenedEvent.WaitOne(TimeSpan.FromSeconds(5)), "Wait for menuFlyoutOpenedEvent");
+            Verify.IsTrue(changedBeforeFlyoutOpened, "Precondition: the collection must change before the flyout opens, while the list scrolls to the item");
+
+            bool targetHoldsFocusedItem = false;
+            bool targetFullyVisible = false;
+            UIExecutor.Execute(() =>
+            {
+                var target = flyoutTarget as ListViewItem;
+                targetHoldsFocusedItem = target != null && Equals(target.Content, "Item 0");
+                int index = items.IndexOf("Item 0");
+                targetFullyVisible = targetHoldsFocusedItem && ReferenceEquals(target, listView.ContainerFromIndex(index)) && IsListViewItemFullyInViewport(listView, scrollViewer, index);
+                menuFlyout.Hide();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Verify.IsTrue(targetHoldsFocusedItem, "The flyout should be anchored to the item that had focus, not to another item");
+            Verify.IsTrue(targetFullyVisible, "The container the flyout is anchored to should be fully in view");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that Shift+F10 brings a focused item into view when its ListView sits inside a row of an outer ListView that was scrolled far away. Regression test for microsoft-ui-xaml#12284.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyShiftF10BringsItemIntoViewInsideScrolledAwayOuterListViewRow()
+        {
+            const int focusedRow = 100;
+            ListView outerList = null;
+            ListView innerList = null;
+            ScrollViewer outerScrollViewer = null;
+            ScrollViewer innerScrollViewer = null;
+            MenuFlyout menuFlyout = null;
+            object flyoutTarget = null;
+            AutoResetEvent menuFlyoutOpenedEvent = new AutoResetEvent(false);
+
+            UIExecutor.Execute(() =>
+            {
+                menuFlyout = new MenuFlyout();
+                menuFlyout.Items.Add(new MenuFlyoutItem() { Text = "Item #1" });
+                menuFlyout.Opened += (s, e) =>
+                {
+                    flyoutTarget = ((MenuFlyout)s).Target;
+                    menuFlyoutOpenedEvent.Set();
+                };
+
+                outerList = new ListView()
+                {
+                    Width = 300,
+                    Height = 300,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    ItemsSource = Enumerable.Range(0, 200).Select(i => $"Row {i}").ToList(),
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><StackPanel><TextBlock Text='{Binding}' /><ListView Height='120' /></StackPanel></DataTemplate>")
+                };
+
+                outerList.ContainerContentChanging += (sender, args) =>
+                {
+                    // Containers are recycled between rows, so set the inner list up on every preparation.
+                    var inner = args.ItemContainer.FindElementOfTypeInSubtree<ListView>();
+                    if (!args.InRecycleQueue && inner != null)
+                    {
+                        inner.ItemsSource = Enumerable.Range(0, 20).Select(i => $"Inner {args.ItemIndex}.{i}").ToList();
+                        inner.ContextFlyout = args.ItemIndex == focusedRow ? menuFlyout : null;
+                    }
+                };
+
+                TestServices.WindowHelper.WindowContent = outerList;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            // A row in the middle: moving the outer list to its top can't accidentally bring it into view.
+            UIExecutor.Execute(() =>
+            {
+                outerList.ScrollIntoView(outerList.Items[focusedRow]);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            bool focused = false;
+            UIExecutor.Execute(() =>
+            {
+                outerScrollViewer = outerList.FindElementOfTypeInSubtree<ScrollViewer>();
+                innerList = ((ListViewItem)outerList.ContainerFromIndex(focusedRow)).FindElementOfTypeInSubtree<ListView>();
+                innerScrollViewer = innerList.FindElementOfTypeInSubtree<ScrollViewer>();
+                focused = ((ListViewItem)innerList.ContainerFromIndex(0)).Focus(FocusState.Keyboard);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsTrue(focused, "Inner item 0 should take keyboard focus");
+
+            // Far enough that the focused row is well beyond the outer list's cache.
+            UIExecutor.Execute(() =>
+            {
+                outerScrollViewer.ChangeView(null, outerScrollViewer.ScrollableHeight, null, true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            bool visibleBefore = true;
+            bool stillFocused = false;
+            UIExecutor.Execute(() =>
+            {
+                visibleBefore = IsListViewItemFullyInViewport(innerList, outerScrollViewer, 0);
+                stillFocused = ReferenceEquals(FocusManager.GetFocusedElement(outerList.XamlRoot), innerList.ContainerFromIndex(0));
+            });
+            Verify.IsTrue(stillFocused, "Precondition: the inner item should keep focus while its row is scrolled away");
+            Verify.IsFalse(visibleBefore, "Precondition: the focused inner item must be out of view");
+
+            Log.Comment("Hit Shift-F10 on the focused inner item");
+            TestServices.KeyboardHelper.PressKeySequence("$d$_shift#$d$_f10#$u$_f10#$u$_shift");
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                var container = innerList.ContainerFromIndex(0);
+                Log.Comment($"After Shift-F10: outer offset={outerScrollViewer.VerticalOffset}, inner offset={innerScrollViewer.VerticalOffset}, " +
+                    $"inner item 0 realized={container != null}, focused element is inner item 0={ReferenceEquals(FocusManager.GetFocusedElement(outerList.XamlRoot), container)}");
+                IsListViewItemFullyInViewport(innerList, outerScrollViewer, 0);
+            });
+            Verify.IsTrue(menuFlyoutOpenedEvent.WaitOne(TimeSpan.FromSeconds(5)), "Wait for menuFlyoutOpenedEvent");
+
+            bool targetIsInnerItem0 = false;
+            bool visibleInOuter = false;
+            bool visibleInInner = false;
+            UIExecutor.Execute(() =>
+            {
+                targetIsInnerItem0 = ReferenceEquals(flyoutTarget, innerList.ContainerFromIndex(0));
+                visibleInOuter = IsListViewItemFullyInViewport(innerList, outerScrollViewer, 0);
+                visibleInInner = IsListViewItemFullyInViewport(innerList, innerScrollViewer, 0);
+                menuFlyout.Hide();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Verify.IsTrue(targetIsInnerItem0, "The flyout should be anchored to the focused inner item");
+            Verify.IsTrue(visibleInInner, "The focused item should be in view of the inner list");
+            Verify.IsTrue(visibleInOuter, "The focused item should be in view of the outer list, so the flyout is not anchored off-screen");
         }
 
         private static bool IsListViewItemFullyInViewport(ListView listView, ScrollViewer scrollViewer, int index)
