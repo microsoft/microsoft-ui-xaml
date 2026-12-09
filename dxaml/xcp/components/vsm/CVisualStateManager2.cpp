@@ -492,21 +492,39 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
     std::vector<VisualStateToken> previousSelections;
     if (forceUpdate)
     {
-        auto previousDataSource = CreateVisualStateManagerDataSource(groupCollection);
-        for (const auto& map : previousDataSource->GetStateTriggerVariantMaps())
+        // Faulted-in groups keep their maps on each CVisualStateGroup and clear the collection-level vector.
+        bool hasExistingMaps = !groupCollectionMap.empty();
+        if (!hasExistingMaps && groupCollection->GetFaultedInChildren())
         {
-            map->DisableEvaluations();
-            if (auto selection = map->SelectedItem())
+            for (auto group : *groupCollection)
             {
-                int stateIndex = -1;
-                int groupIndex = -1;
-                if (previousDataSource->TryGetVisualState(*selection, &stateIndex, &groupIndex))
+                if (static_cast<CVisualStateGroup*>(group)->m_pStateTriggerVariantMap)
                 {
-                    int currentStateIndex = previousDataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
-                    if (currentStateIndex == stateIndex ||
-                        (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+                    hasExistingMaps = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasExistingMaps)
+        {
+            auto previousDataSource = CreateVisualStateManagerDataSource(groupCollection);
+            for (const auto& map : previousDataSource->GetStateTriggerVariantMaps())
+            {
+                // Stop the retiring map from lazily re-evaluating inside SelectedItem().
+                map->DisableEvaluations();
+                if (auto selection = map->SelectedItem())
+                {
+                    int stateIndex = -1;
+                    int groupIndex = -1;
+                    if (previousDataSource->TryGetVisualState(*selection, &stateIndex, &groupIndex))
                     {
-                        previousSelections.push_back(*selection);
+                        int currentStateIndex = previousDataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
+                        if (currentStateIndex == stateIndex ||
+                            (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+                        {
+                            previousSelections.push_back(*selection);
+                        }
                     }
                 }
             }
@@ -557,23 +575,67 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
                 static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
     IFC_RETURN(actuator.InitializeStateTriggers(pControl));
 
+    if (previousSelections.empty())
+    {
+        return S_OK;
+    }
+
+    // Rebuilt maps start with no selection, so a trigger state applied with the previous qualifier context
+    // will not be cleared by a selection-changed callback if no state qualifies now. Clear it explicitly.
+    std::vector<int> groupsWithSelection;
+    bool resetAnyGroup = false;
+    for (const auto& map : dataSource->GetStateTriggerVariantMaps())
+    {
+        if (auto selection = map->SelectedItem())
+        {
+            int stateIndex = -1;
+            int groupIndex = -1;
+            if (dataSource->TryGetVisualState(*selection, &stateIndex, &groupIndex))
+            {
+                groupsWithSelection.push_back(groupIndex);
+            }
+        }
+    }
+
     for (auto selection : previousSelections)
     {
         int stateIndex = -1;
         int groupIndex = -1;
-        if (dataSource->TryGetVisualState(selection, &stateIndex, &groupIndex))
+        if (!dataSource->TryGetVisualState(selection, &stateIndex, &groupIndex) ||
+            std::find(groupsWithSelection.begin(), groupsWithSelection.end(), groupIndex) != groupsWithSelection.end())
         {
-            int currentStateIndex = dataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
-            if (currentStateIndex == stateIndex ||
-                (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+            continue;
+        }
+
+        int currentStateIndex = dataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
+        if (currentStateIndex == stateIndex ||
+            (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+        {
+            // Match VariantMap::Evaluate, which ignores selection-changed callback failures, so that
+            // a failing CustomVisualStateManager cannot fail the control's Enter.
+            HRESULT hr = OnStateTriggerSelectionChanged(pControl, VisualStateToken(), selection, false);
+            if (FAILED(hr))
             {
-                std::shared_ptr<StateTriggerVariantMap> map;
-                IFC_RETURN(dataSource->TryGetOrCreateStateTriggerVariantMap(stateIndex, &map));
-                if (!map->SelectedItem())
-                {
-                    IFC_RETURN(OnStateTriggerSelectionChanged(pControl, VisualStateToken(), selection, false));
-                }
+                VSMLOG(L"[VSM]: StateTrigger reconciliation failed to reset visual state group %d: %d", groupIndex, hr);
             }
+            resetAnyGroup = true;
+        }
+    }
+
+    if (resetAnyGroup)
+    {
+        // States selected by the rebuilt maps were applied before the stale groups were reset above. A reset
+        // can clear a value that one of those states also sets, so reapply the setters of every applied state,
+        // as live evaluation would leave them. The setters are reapplied through deferred animated-value
+        // operations, which are flushed before the next frame. Storyboard values are not reapplied.
+        // The reset may have faulted in the groups, so use a new data source.
+        auto refreshDataSource = CreateVisualStateManagerDataSource(groupCollection);
+        VisualStateManagerActuator refreshActuator(
+            static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), refreshDataSource.get());
+        HRESULT hr = refreshActuator.RefreshAllAppliedPropertySetters();
+        if (FAILED(hr))
+        {
+            VSMLOG(L"[VSM]: StateTrigger reconciliation failed to refresh applied setters: %d", hr);
         }
     }
 

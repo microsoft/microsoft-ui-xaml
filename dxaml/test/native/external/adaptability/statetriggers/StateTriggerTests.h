@@ -47,7 +47,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTree)
-                TEST_METHOD_PROPERTY(L"Description", L"Adaptive width and height triggers wait for the control's visual tree before applying setters.")
+                TEST_METHOD_PROPERTY(L"Description", L"Adaptive width and height setters applied off-tree with the fallback window size are removed when the control enters a tree whose window does not satisfy the triggers.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTreeCustomVSM)
+                TEST_METHOD_PROPERTY(L"Description", L"With a CustomVisualStateManager, an adaptive state applied off-tree is reset through GoToStateCore when the control enters the tree.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTreeManualState)
+                TEST_METHOD_PROPERTY(L"Description", L"A state chosen with GoToState off-tree, after an adaptive state was applied, is kept when the control enters the tree.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTreeSharedTarget)
+                TEST_METHOD_PROPERTY(L"Description", L"Resetting a stale adaptive state on entering the tree does not clear a value that a still-active state in another group sets on the same target.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(UserControl_Groups)
