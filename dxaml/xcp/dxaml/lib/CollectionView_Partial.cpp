@@ -545,8 +545,11 @@ CollectionView::ProcessCollectionChange(_In_ wfc::IVectorChangedEventArgs *pArgs
         IFC(AdjustCurrencyForChange(pArgs, false /* isRaised */, &isRaisePending, &isHandled));
         if (isHandled)
         {
-            IFC(RaiseVectorChanged(pArgs));
-            IFC(AdjustCurrencyForChange(pArgs, true /* isRaised */, &isRaisePending, &isHandled));
+            // The currency is placed even when a VectorChanged handler fails; the first failure is returned.
+            const HRESULT hrRaise = RaiseVectorChanged(pArgs);
+            const HRESULT hrAdjust = AdjustCurrencyForChange(pArgs, true /* isRaised */, &isRaisePending, &isHandled);
+            IFC(hrRaise);
+            IFC(hrAdjust);
             goto Cleanup;
         }
     }

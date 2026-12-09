@@ -1103,6 +1103,8 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
         auto pOutput = static_cast<InternalList*>(m_tpInternalList.Get());
         auto& slots = spSort->flatSlots;
         const bool isFiltering = m_isLiveFiltering && hasFilter;
+        // Changes app code makes while the items are evaluated are newer: their items stay marked.
+        const UINT64 evaluatedChangeSerial = m_liveChangeSerial;
         std::vector<Entry> entries;
         std::vector<UINT> leavingSourceIndices;
         std::vector<UINT> leavingSlots;
@@ -1263,11 +1265,18 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             return S_OK;
         }
 
+        spState->sortDirtyCount = 0;
         for (auto& spItem : spState->items)
         {
-            spItem->dirtyFlags = 0;
+            if (spItem->dirtySerial <= evaluatedChangeSerial)
+            {
+                spItem->dirtyFlags = 0;
+            }
+            else if (spItem->dirtyFlags & LiveShapingFlag_Sorting)
+            {
+                ++spState->sortDirtyCount;
+            }
         }
-        spState->sortDirtyCount = 0;
 
         // The fewest changes that reach the new order: the items outside the longest run still in order move.
         std::vector<UINT> oldPositions;

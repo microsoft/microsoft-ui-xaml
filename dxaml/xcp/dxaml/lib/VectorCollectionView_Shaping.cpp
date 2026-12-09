@@ -44,6 +44,11 @@ HRESULT VectorCollectionView::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
     return VectorCollectionViewGenerated::QueryInterfaceImpl(iid, ppObject);
 }
 
+_Check_return_ HRESULT VectorCollectionView::ContainShapingRaiseFailure(HRESULT hr)
+{
+    return ContainRaiseFailure(hr);
+}
+
 _Check_return_ HRESULT VectorCollectionView::EnableShaping()
 {
     if (!m_tpSortDescriptions)
@@ -764,16 +769,17 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOrDefer(bool isSkippedWhenUn
     CurrencyScope currency;
     IFC_RETURN(BeginRefreshCurrency(&currency, !isSkippedWhenUnchanged));
     {
+        // The currency changes too, so a Refresh from their handlers runs once this one ends (RunPendingRecompute).
         BusyScope busy(m_shapeBusyDepth);
         hr = RefreshOverride(isSkippedWhenUnchanged);
-    }
-    if (FAILED(hr))
-    {
-        m_areSourceIndicesValid = false;
-        IFC_RETURN(hr);
-    }
+        if (FAILED(hr))
+        {
+            m_areSourceIndicesValid = false;
+            IFC_RETURN(hr);
+        }
 
-    IFC_RETURN(EndRefreshCurrency(&currency));
+        IFC_RETURN(EndRefreshCurrency(&currency));
+    }
 
     IFC_RETURN(RunPendingRecompute());
     IFC_RETURN(raiseFailure.Result());

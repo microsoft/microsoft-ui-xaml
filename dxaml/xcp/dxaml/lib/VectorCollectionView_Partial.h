@@ -167,6 +167,10 @@ namespace DirectUI
         // Announced as a Reset, after PropertyChanged("CollectionGroups") when grouping starts or stops.
         _Check_return_ HRESULT RetargetSource(_In_ wfc::IVector<IInspectable *> *pSource, bool isGroupingChanged = false);
 
+    private:
+        // ShapingEngine::ContainRaiseFailure, for the files that do not include the engine's internals.
+        static _Check_return_ HRESULT ContainShapingRaiseFailure(HRESULT hr);
+
     protected:
 
         _Check_return_ HRESULT SetSource(_In_ wfc::IVector<IInspectable *> *pSource);
@@ -266,6 +270,9 @@ namespace DirectUI
         void EnterCurrencyScope(_Inout_ CurrencyScope* pScope);
         static void LeaveCurrencyScope(_Inout_ CurrencyScope* pScope);
         _Check_return_ HRESULT PlaceCurrencyAfterRefresh(_Inout_ CurrencyScope* pScope);
+        // CollectionView::SetCurrentIndexAt for a change the view makes: the position and item are set before any
+        // notification, and a handler that fails does not stop the others.
+        _Check_return_ HRESULT MoveCurrencyAndRaise(INT newIndex);
 
     private:
 

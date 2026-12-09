@@ -265,17 +265,18 @@ HRESULT VectorCollectionView::RetargetSource(_In_ wfc::IVector<IInspectable *> *
         SetPtrValueWithQIOrNull(m_tpSupportIncrementalLoading, m_tpSourceList.Get());
     }
 
-    // Consumers react to CollectionGroups before the Reset, so they read the new items with the new groups.
+    // Consumers react to CollectionGroups before the Reset, so they read the new items with the new groups. A handler
+    // that fails does not stop the switch: the failure is returned once the view is consistent (StartShaping).
     if (isGroupingChanged)
     {
-        IFC_RETURN(RaisePropertyChanged(STR_LEN_PAIR(L"CollectionGroups")));
+        IFC_RETURN(ContainShapingRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CollectionGroups"))));
     }
 
     IFC_RETURN(ctl::ComObject<VectorChangedEventArgs>::CreateInstance(spArgs.ReleaseAndGetAddressOf()));
     spArgs.CastTo(&pArgs);
     IFC_RETURN(pArgs->put_CollectionChange(wfc::CollectionChange_Reset));
     IFC_RETURN(pArgs->put_Index(0));
-    IFC_RETURN(ProcessCollectionChange(spArgs.Get()));
+    IFC_RETURN(ContainShapingRaiseFailure(ProcessCollectionChange(spArgs.Get())));
     return S_OK;
 }
 

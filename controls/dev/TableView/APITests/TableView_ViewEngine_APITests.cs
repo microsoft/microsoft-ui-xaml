@@ -1938,6 +1938,306 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CurrentChanged handler that refreshes the view on each recompute stops after the recompute limit with InvalidOperationException, and one that refreshes once recomputes once more without an error.")]
+        public void VerifyCurrentChangedRefreshIsBounded()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                var view = cvs.View;
+                var shaping = (ICollectionViewShaping)view;
+                var refreshes = 0;
+                var isEndless = true;
+                view.CurrentChanged += (sender, args) =>
+                {
+                    if (isEndless || refreshes == 0)
+                    {
+                        refreshes++;
+                        shaping.Refresh();
+                    }
+                };
+
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => shaping.Refresh()), "A handler that always refreshes is stopped.");
+                Verify.IsLessThanOrEqual(refreshes, 10, "The recomputes stop.");
+                Verify.AreEqual("Ada Lin Eve Kai Bo", EngineNames(view), "The view keeps its sorted items.");
+
+                isEndless = false;
+                refreshes = 0;
+                Verify.AreEqual("no exception", ThrownTypeName(() => shaping.Refresh()), "A handler that refreshes once is not stopped.");
+                Verify.AreEqual(1, refreshes, "It refreshed once.");
+                Verify.AreEqual("Ada Lin Eve Kai Bo", EngineNames(view), "The view is sorted.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a descriptor collection tells its view of a change before the app's VectorChanged handlers: a handler of SortDescriptions.Clear() sees the view in source order, so RemoveAt(0) removes the item it sees first, and a handler that throws does not stop the view from sorting.")]
+        public void VerifyDescriptionHandlersSeeTheReshapedView()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var z = new EngineRow(1, "z", 0, "X");
+                var a = new EngineRow(2, "a", 0, "X");
+                var rows = new ObservableCollection<EngineRow> { z, a };
+                var view = new CollectionViewSource { Source = rows }.View;
+                var shaping = (ICollectionViewShaping)view;
+                shaping.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                Verify.AreEqual("a z", EngineNames(view), "Precondition: sorted by Name.");
+
+                object seenFirst = null;
+                shaping.SortDescriptions.VectorChanged += (sender, args) =>
+                {
+                    if (seenFirst == null && shaping.SortDescriptions.Count == 0)
+                    {
+                        seenFirst = view[0];
+                        view.RemoveAt(0);
+                    }
+                };
+                shaping.SortDescriptions.Clear();
+                Verify.AreSame(z, seenFirst, "The handler sees the view in source order.");
+                Verify.IsFalse(rows.Contains((EngineRow)seenFirst), "RemoveAt(0) removed the item the handler saw at 0.");
+                Verify.AreEqual("a", EngineNames(view), "The view follows the source.");
+
+                var sorted = new CollectionViewSource { Source = MakeEngineRows() }.View;
+                var sortedShaping = (ICollectionViewShaping)sorted;
+                var thrower = new ThrowOnce { IsArmed = true };
+                sortedShaping.SortDescriptions.VectorChanged += (sender, args) => thrower.Check();
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => sortedShaping.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending))),
+                    "The handler's exception reaches the caller.");
+                Verify.AreEqual(1, thrower.Count, "Precondition: the handler threw.");
+                Verify.AreEqual("Ada Lin Eve Kai Bo", EngineNames(sorted), "The view sorted anyway.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies grouping that starts while a PropertyChanged(CollectionGroups) or VectorChanged handler of the view throws still finishes: the view raises its Reset and CurrentChanged, is grouped, and the exception reaches the caller.")]
+        public void VerifyGroupingFinishesWhenViewHandlerThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var handler in new[] { "CollectionGroups", "VectorChanged" })
+                {
+                    var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                    cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                    var view = cvs.View;
+                    var thrower = new ThrowOnce();
+                    var resets = 0;
+                    var currentChanged = 0;
+                    ((INotifyPropertyChanged)view).PropertyChanged += (sender, args) =>
+                    {
+                        if (handler == "CollectionGroups" && args.PropertyName == "CollectionGroups")
+                        {
+                            thrower.Check();
+                        }
+                    };
+                    view.VectorChanged += (sender, args) =>
+                    {
+                        if (args.CollectionChange == CollectionChange.Reset)
+                        {
+                            resets++;
+                        }
+                        if (handler == "VectorChanged")
+                        {
+                            thrower.Check();
+                        }
+                    };
+                    view.CurrentChanged += (sender, args) => currentChanged++;
+
+                    thrower.IsArmed = true;
+                    Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.GroupDescriptions.Add(new PropertyGroupDescription("Team"))),
+                        $"{handler}: the handler's exception reaches the caller.");
+                    Verify.AreEqual(1, thrower.Count, $"{handler}: precondition: the handler threw.");
+                    Verify.AreEqual(1, resets, $"{handler}: the view raised its Reset.");
+                    Verify.AreEqual(1, currentChanged, $"{handler}: the view raised CurrentChanged.");
+                    Verify.AreEqual(3, view.CollectionGroups.Count, $"{handler}: the view is grouped.");
+                    Verify.AreEqual("Ada Eve Lin Kai Bo", EngineNames(view), $"{handler}: the view presents the grouped items.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a shaped view places its currency even when a handler throws: a source Replace of the current item whose VectorChanged handler throws makes the replacement current, and a live filter removing the current last row whose CurrentPosition handler throws moves CurrentItem with CurrentPosition.")]
+        public void VerifyShapedCurrencyIsPlacedWhenHandlersThrow()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = MakeEngineRows();
+                var cvs = new CollectionViewSource { Source = rows };
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                var view = cvs.View;
+                Verify.IsTrue(view.MoveCurrentToPosition(3), "Precondition: Kai is current.");
+                var thrower = new ThrowOnce();
+                view.VectorChanged += (sender, args) => thrower.Check();
+                var replacement = new EngineRow(6, "Max", 30, "X");
+                using (var unhandled = new UnhandledErrors())
+                {
+                    thrower.IsArmed = true;
+                    rows[0] = replacement;
+                    Verify.AreEqual(1, thrower.Count, "Precondition: the VectorChanged handler threw.");
+                    Verify.AreEqual(1, unhandled.Messages.Count, "The failure is reported.");
+                }
+                Verify.AreEqual("Ada Lin Eve Max Bo", EngineNames(view), "Precondition: the replacement took Kai's place.");
+                Verify.AreSame(replacement, view.CurrentItem, "The replacement is current.");
+                Verify.AreEqual(3, view.CurrentPosition, "At Kai's place.");
+            });
+
+            ObservableCollection<EngineRow> liveRows = null;
+            ICollectionView liveView = null;
+            var positionThrower = new ThrowOnce();
+            UnhandledErrors liveUnhandled = null;
+            RunOnUIThread.Execute(() =>
+            {
+                liveRows = MakeEngineRows();
+                var cvs = new CollectionViewSource { Source = liveRows, IsLiveFilteringRequested = true };
+                cvs.LiveFilteringProperties.Add("Team");
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                cvs.Filter += (sender, args) => args.Accepted = ((EngineRow)args.Item).Team != "Q";
+                liveView = cvs.View;
+                Verify.IsTrue(liveView.MoveCurrentToLast(), "Precondition: Bo is current.");
+                var removed = (EngineRow)liveView.CurrentItem;
+                ((INotifyPropertyChanged)liveView).PropertyChanged += (sender, args) =>
+                {
+                    if (args.PropertyName == "CurrentPosition")
+                    {
+                        positionThrower.Check();
+                    }
+                };
+                liveUnhandled = new UnhandledErrors();
+                positionThrower.IsArmed = true;
+                removed.Team = "Q";
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                liveUnhandled.Dispose();
+                Verify.AreEqual(1, positionThrower.Count, "Precondition: the CurrentPosition handler threw in the live restore.");
+                Verify.AreEqual("Ada Lin Eve Kai", EngineNames(liveView), "Precondition: the live filter removed the current row.");
+                Verify.AreEqual(3, liveView.CurrentPosition, "Currency moved to the last row.");
+                Verify.AreSame(liveView[3], liveView.CurrentItem, "CurrentItem is the row at CurrentPosition.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a factory whose CreateView sets the CollectionViewSource's Source publishes the new Source's view, and later rules reach that view, not the factory's.")]
+        public void VerifyFactoryCreateViewThatSetsSourceIsSuperseded()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                var rows = MakeEngineRows();
+                var cvs = new CollectionViewSource();
+                var isSourceSet = false;
+                factory.CreatingView = () =>
+                {
+                    isSourceSet = true;
+                    cvs.Source = rows;
+                };
+                cvs.Source = factory;
+                var view = cvs.View;
+                Verify.IsTrue(isSourceSet, "Precondition: CreateView set the Source.");
+                Verify.IsNotNull(view, "A view is published.");
+                Verify.IsFalse(view == factory.View, "It is the new Source's view.");
+
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                Verify.AreEqual("Ada Lin Eve Kai Bo", EngineNames(cvs.View), "A rule reaches the published view.");
+                Verify.AreEqual(0, factory.ShapingView.SortDescriptions.Count, "Not the factory's view.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a handler of an app view's LiveSortingProperties that removes a property from the CollectionViewSource's list while it is copied does not fail the copy: the view is published with the list as it is then.")]
+        public void VerifyLivePropertiesShrunkWhileCopiedAreCopied()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = new AppLiveShapingView(new object[] { "bb", "a" }, canChangeLiveSorting: true, canChangeLiveFiltering: false, canChangeLiveGrouping: false);
+                var cvs = new CollectionViewSource { IsLiveSortingRequested = true };
+                cvs.LiveSortingProperties.Add("Length");
+                cvs.LiveSortingProperties.Add("Chars");
+                var isArmed = true;
+                view.LiveSortingProperties.VectorChanged += (sender, args) =>
+                {
+                    if (isArmed && args.CollectionChange == CollectionChange.ItemInserted)
+                    {
+                        isArmed = false;
+                        cvs.LiveSortingProperties.RemoveAt(1);
+                    }
+                };
+
+                var factory = new AppShapingViewFactory(view);
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.Source = factory), "The copy does not fail.");
+                Verify.IsFalse(isArmed, "Precondition: the handler shrank the list.");
+                Verify.AreSame(view, cvs.View, "The view is published.");
+                Verify.AreEqual("Length", string.Join(" ", view.LiveSortingProperties), "With the list as it is now.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Filter handler whose add throws (the view cannot filter, or filtering with it throws) is removed again, as the caller gets no token to remove it: the view does not filter with it later.")]
+        public void VerifyFilterHandlerWhoseAddThrowsIsRemoved()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new AppShapingViewFactory(new object[] { "bb", "a", "ccc" });
+                factory.ShapingView.CanFilterValue = false;
+                var cvs = new CollectionViewSource { Source = factory };
+                var calls = 0;
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => cvs.Filter += (sender, args) =>
+                {
+                    calls++;
+                    args.Accepted = ((string)args.Item).Length > 1;
+                }), "A filter the view cannot apply throws.");
+                factory.ShapingView.CanFilterValue = true;
+                cvs.Refresh();
+                Verify.IsNull(factory.ShapingView.Filter, "Once the view can filter, it gets no Filter: the handler was removed.");
+                Verify.AreEqual("bb a ccc", string.Join(" ", factory.ShapingView), "The view does not filter.");
+                Verify.AreEqual(0, calls, "The handler never ran.");
+
+                var rows = MakeEngineRows();
+                var listCvs = new CollectionViewSource { Source = rows };
+                var view = listCvs.View;
+                var thrower = new ThrowOnce { IsArmed = true };
+                var filterCalls = 0;
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => listCvs.Filter += (sender, args) =>
+                {
+                    filterCalls++;
+                    thrower.Check();
+                }), "A handler that throws while the view filters throws from the add.");
+                Verify.AreEqual(1, thrower.Count, "Precondition: the handler threw.");
+                filterCalls = 0;
+                rows.Add(new EngineRow(6, "New", 50, "X"));
+                Verify.AreEqual(0, filterCalls, "The handler was removed, so a source change does not run it.");
+                Verify.AreEqual("Kai Ada Lin Bo Eve New", EngineNames(view), "The view does not filter.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a valid Culture a property changed callback sets while an invalid Culture is undone stays and reaches the view.")]
+        public void VerifyCultureSetWhileInvalidCultureIsUndoneIsApplied()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = new CollectionViewSource { Source = MakeEngineRows() };
+                cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                var shaping = (ICollectionViewShaping)cvs.View;
+                var isArmed = true;
+                cvs.RegisterPropertyChangedCallback(CollectionViewSource.CultureProperty, (sender, property) =>
+                {
+                    if (isArmed && string.IsNullOrEmpty(cvs.Culture))
+                    {
+                        isArmed = false;
+                        cvs.Culture = "de-DE";
+                    }
+                });
+
+                cvs.SetValue(CollectionViewSource.CultureProperty, "not a culture!");
+                Verify.IsFalse(isArmed, "Precondition: the callback set a Culture while the invalid one was undone.");
+                Verify.AreEqual("de-DE", cvs.Culture, "The Culture the callback set stays.");
+                Verify.AreEqual("de-DE", shaping.Culture, "And reaches the view.");
+            });
+        }
+
         #endregion
 
         #region Live restore cost
@@ -2013,6 +2313,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     row.Score = random.Next(1_000_000);
                 }
             }, "Reset=1 Removed=0 Inserted=0", "A shuffle of 3000 rows: one Reset.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a live restore that re-sorts all rows at once keeps an earlier row marked when app code (a Filter) changes its key after the restore read it: as for any change made during a restore, the next live change places it.")]
+        public void VerifyMassLiveRestoreKeepsChangesMadeWhileItRuns()
+        {
+            ObservableCollection<EngineRow> rows = null;
+            ICollectionView view = null;
+            var isArmed = false;
+            RunOnUIThread.Execute(() =>
+            {
+                rows = new ObservableCollection<EngineRow>(Enumerable.Range(0, 3000).Select(i => new EngineRow(i, $"r{i}", i, "X")));
+                var cvs = new CollectionViewSource { Source = rows, IsLiveSortingRequested = true, IsLiveFilteringRequested = true };
+                cvs.LiveFilteringProperties.Add("Score");
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var first = rows[0];
+                var last = rows[rows.Count - 1];
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (isArmed && item == last)
+                    {
+                        isArmed = false;
+                        first.Score = -1;
+                    }
+                    return true;
+                };
+
+                // Reverses the order; r0 is read first and re-keyed by the Filter when r2999 is read.
+                isArmed = true;
+                foreach (var row in rows)
+                {
+                    row.Score = rows.Count - row.Id;
+                }
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(isArmed, "Precondition: the Filter changed r0 during the restore.");
+                rows[1500].Score = 100000;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(string.Join(" ", rows.OrderBy(row => row.Score).Select(row => row.Name)), EngineNames(view), "The view is sorted by the current keys.");
+            });
         }
 
         [TestMethod]
@@ -3552,7 +3898,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         public AppShapingView ShapingView => (AppShapingView)View;
 
-        public ICollectionView CreateView() => View;
+        // Run once, by the next CreateView, before it returns.
+        public Action CreatingView { get; set; }
+
+        public ICollectionView CreateView()
+        {
+            var creatingView = CreatingView;
+            CreatingView = null;
+            creatingView?.Invoke();
+            return View;
+        }
 
         public IEnumerator<object> GetEnumerator() => View.GetEnumerator();
 

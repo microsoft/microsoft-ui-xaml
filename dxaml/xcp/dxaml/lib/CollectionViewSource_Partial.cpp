@@ -211,6 +211,12 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
 #endif
         IFC(CollectionViewManager::GetViewRecord(pNewSource, this, isShapingRequested, &pView, &isShapeable));
 
+        // A factory's CreateView can set Source, whose view is published already.
+        if (isSuperseded())
+        {
+            goto Cleanup;
+        }
+
         // A view should have been created by now, or we would have failed
         // if the source is not supported
         IFCEXPECT(pView);

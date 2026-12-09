@@ -59,6 +59,8 @@ namespace
     protected:
         ShapingDescriptionCollection() = default;
 
+        // The owner hears the change before the app's handlers, so they see the owner (a view's output) up to date;
+        // a handler that fails does not stop the owner, and the first failure is returned.
         _Check_return_ HRESULT RaiseVectorChanged(_In_ wfc::CollectionChange action, UINT index) override
         {
             if (m_kind == DescriptionsKind::SortDescriptions)
@@ -66,8 +68,18 @@ namespace
                 IFC_RETURN(SealSortDescriptions(action, index));
             }
 
-            IFC_RETURN(ObservableTrackerCollection<T>::RaiseVectorChanged(action, index));
+            const HRESULT hrOwner = NotifyOwner();
+            const HRESULT hrRaise = ObservableTrackerCollection<T>::RaiseVectorChanged(action, index);
+            IFC_RETURN(hrOwner);
+            IFC_RETURN(hrRaise);
+            return S_OK;
+        }
 
+    private:
+        enum class OwnerKind { Source, View, GroupDescription };
+
+        _Check_return_ HRESULT NotifyOwner()
+        {
             if (!m_ownerRef)
             {
                 return S_OK;
@@ -106,9 +118,6 @@ namespace
 
             return S_OK;
         }
-
-    private:
-        enum class OwnerKind { Source, View, GroupDescription };
 
         _Check_return_ HRESULT SealSortDescriptions(_In_ wfc::CollectionChange action, UINT index)
         {
@@ -302,11 +311,19 @@ namespace
 
         if (isRequested && pFrom)
         {
+            // A handler of the view's list can change pFrom: the copy stops if it shrinks (as CopyDescriptions).
             ctl::ComPtr<wfc::IVector<HSTRING>> spFromList;
+            UINT initialCount = 0;
             IFC_RETURN(ctl::do_query_interface(spFromList, pFrom));
-            IFC_RETURN(spFromList->get_Size(&count));
-            for (UINT i = 0; i < count; ++i)
+            IFC_RETURN(spFromList->get_Size(&initialCount));
+            for (UINT i = 0; i < initialCount; ++i)
             {
+                IFC_RETURN(spFromList->get_Size(&count));
+                if (i >= count)
+                {
+                    break;
+                }
+
                 wrl_wrappers::HString path;
                 IFC_RETURN(spFromList->GetAt(i, path.GetAddressOf()));
                 IFC_RETURN(spPropertyList->Append(path.Get()));
@@ -392,10 +409,43 @@ _Check_return_ HRESULT SortDescription::OnPropertyChanged2(_In_ const PropertyCh
         return S_OK;
     }
 
-    // Only markup, a binding or a style reaches here (the setters check first): undo rather than fail the binding.
-    IFC_RETURN(RestorePreviousValue(this, args, &m_isRestoringValue, isValid
+    // Only markup, a binding or a style reaches here (the setters check first): undo rather than fail the binding. A
+    // property changed callback of the restore can set the property again, unseen above: that is undone too.
+    const WCHAR* pMessage = isValid
         ? L"A SortDescription cannot be changed once a SortDescriptions collection holds it; the change was undone."
-        : L"SortDescription.Direction must be Ascending or Descending; the change was undone."));
+        : L"SortDescription.Direction must be Ascending or Descending; the change was undone.";
+    constexpr UINT c_maxRestores = 8;
+    for (UINT pass = 0; pass < c_maxRestores; ++pass)
+    {
+        bool isRejected = false;
+        IFC_RETURN(RestorePreviousValue(this, args, &m_isRestoringValue, pMessage));
+
+        if (index == KnownPropertyIndex::SortDescription_Direction)
+        {
+            xaml_data::CollectionViewSortDirection direction = xaml_data::CollectionViewSortDirection_Ascending;
+            uint32_t previous = 0;
+            IFC_RETURN(get_Direction(&direction));
+            isRejected = !IsValidSortDirection(direction) ||
+                (m_isSealed && SUCCEEDED(args.m_pOldValue->GetEnum(previous)) && static_cast<uint32_t>(direction) != previous);
+        }
+        else if (m_isSealed)
+        {
+            wrl_wrappers::HString name;
+            wrl_wrappers::HString previous;
+            IFC_RETURN(get_PropertyName(name.GetAddressOf()));
+            if (SUCCEEDED(CValueBoxer::UnboxValue(args.m_pOldValue, previous.GetAddressOf())))
+            {
+                INT32 comparison = 0;
+                IFC_RETURN(WindowsCompareStringOrdinal(name.Get(), previous.Get(), &comparison));
+                isRejected = (comparison != 0);
+            }
+        }
+
+        if (!isRejected)
+        {
+            break;
+        }
+    }
     return S_OK;
 }
 
@@ -452,22 +502,30 @@ _Check_return_ HRESULT PropertyGroupDescription::OnPropertyChanged2(_In_ const P
 {
     IFC_RETURN(PropertyGroupDescriptionGenerated::OnPropertyChanged2(args));
 
-    if (m_isRestoringValue)
-    {
-        return S_OK;
-    }
-
     switch (args.m_pDP->GetIndex())
     {
     case KnownPropertyIndex::PropertyGroupDescription_StringComparison:
         {
+            if (m_isRestoringValue)
+            {
+                return S_OK;
+            }
+
             xaml_data::CollectionViewStringComparison value = xaml_data::CollectionViewStringComparison_Ordinal;
             IFC_RETURN(get_StringComparison(&value));
             if (!IsValidStringComparison(value))
             {
+                uint32_t previous = 0;
+                const bool hasPrevious = SUCCEEDED(args.m_pOldValue->GetEnum(previous));
                 IFC_RETURN(RestorePreviousValue(this, args, &m_isRestoringValue,
                     L"PropertyGroupDescription.StringComparison is not a CollectionViewStringComparison; the change was undone."));
-                return S_OK;
+
+                // A property changed callback of the restore can set a valid value, unseen above: it is applied.
+                IFC_RETURN(get_StringComparison(&value));
+                if ((hasPrevious && static_cast<uint32_t>(value) == previous) || !IsValidStringComparison(value))
+                {
+                    return S_OK;
+                }
             }
             IFC_RETURN(OnPropertiesChanged({ L"StringComparison" }));
         }
@@ -823,11 +881,26 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
         IFC_RETURN(AsFrameworkView(pView)->EnableShaping());
     }
 
-    // A deferral app code opened while the view was created defers the view too.
+    // A deferral app code opened while the view was created defers the view too. A factory's view runs app code in
+    // DeferRefresh: its deferral is kept only while this still shapes that view and holds none, else it is closed.
     if (m_deferRefreshLevel > 0)
     {
+        Microsoft::WRL::ComPtr<wf::IClosable> spViewDeferral;
         IFC_RETURN(ctl::do_query_interface(spShaping, pView));
-        IFC_RETURN(spShaping->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
+        IFC_RETURN(spShaping->DeferRefresh(spViewDeferral.ReleaseAndGetAddressOf()));
+        const bool isTarget = m_tpShapingView.Get() == pView;
+        if (isTarget && m_deferRefreshLevel > 0 && !m_spViewDeferral)
+        {
+            m_spViewDeferral = std::move(spViewDeferral);
+        }
+        else if (spViewDeferral)
+        {
+            IFC_RETURN(spViewDeferral->Close());
+        }
+        if (!isTarget)
+        {
+            return S_OK;
+        }
     }
 
     // A copy still running into a replaced view must not hold this one back.
@@ -1430,8 +1503,22 @@ _Check_return_ HRESULT CollectionViewSource::OnCultureChanged(_In_ const Propert
     IFC_RETURN(get_Culture(culture.GetAddressOf()));
     if (FAILED(VectorCollectionView::ValidateCulture(culture.Get())))
     {
+        wrl_wrappers::HString previous;
+        INT32 comparison = 0;
+        if (FAILED(CValueBoxer::UnboxValue(args.m_pOldValue, previous.GetAddressOf())))
+        {
+            previous.Release();
+        }
         IFC_RETURN(RestorePreviousValue(this, args, &m_isRestoringCulture, L"CollectionViewSource.Culture must be a BCP-47 language tag; the change was undone."));
-        return S_OK;
+
+        // A property changed callback of the restore can set a valid Culture, unseen above: it is applied.
+        wrl_wrappers::HString restored;
+        IFC_RETURN(get_Culture(restored.GetAddressOf()));
+        IFC_RETURN(WindowsCompareStringOrdinal(restored.Get(), previous.Get(), &comparison));
+        if (comparison == 0 || FAILED(VectorCollectionView::ValidateCulture(restored.Get())))
+        {
+            return S_OK;
+        }
     }
 
     IFC_RETURN(OnRulesChanged(c_cultureRules));
@@ -1540,8 +1627,24 @@ _Check_return_ HRESULT CollectionViewSource::AddFilterEventHandler(_In_ xaml_dat
     }
 
     IFC_RETURN(m_spFilterEventSource->AddHandler(pHandler));
+
+    // The caller gets no token when this fails, so it could not remove the handler: it is removed here. (WPF keeps it,
+    // but .NET can remove a delegate without a token.)
+    const HRESULT hr = OnFilterEventHandlersChanged();
+    if (FAILED(hr))
+    {
+        Microsoft::WRL::ComPtr<IRestrictedErrorInfo> spErrorInfo;
+        IGNOREHR(::GetRestrictedErrorInfo(&spErrorInfo));
+        IGNOREHR(m_spFilterEventSource->RemoveHandler(pHandler));
+        IGNOREHR(OnFilterEventHandlersChanged());
+        if (spErrorInfo)
+        {
+            IGNOREHR(::SetRestrictedErrorInfo(spErrorInfo.Get()));
+        }
+        return hr;
+    }
+
     pToken->value = reinterpret_cast<INT64>(pHandler);
-    IFC_RETURN(OnFilterEventHandlersChanged());
     return S_OK;
 }
 
@@ -1666,7 +1769,8 @@ _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
     return S_OK;
 }
 
-// Deferrals taken here and on View share one level: the first one also defers View.
+// Deferrals taken here and on View share one level: the first one also defers View. A factory's view runs app code in
+// DeferRefresh: its deferral is kept only while this still shapes that view and holds none, else it is closed.
 _Check_return_ HRESULT CollectionViewSource::DeferRefreshImpl(_Outptr_ wf::IClosable** ppReturnValue)
 {
     Microsoft::WRL::ComPtr<CollectionViewRefreshDeferral<CollectionViewSource>> spDeferral;
@@ -1674,9 +1778,19 @@ _Check_return_ HRESULT CollectionViewSource::DeferRefreshImpl(_Outptr_ wf::IClos
 
     if (m_deferRefreshLevel == 0 && m_tpShapingView)
     {
+        ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get();
         ctl::ComPtr<xaml_data::ICollectionViewShaping> spShaping;
-        IFC_RETURN(ctl::do_query_interface(spShaping, m_tpShapingView.Get()));
-        IFC_RETURN(spShaping->DeferRefresh(m_spViewDeferral.ReleaseAndGetAddressOf()));
+        Microsoft::WRL::ComPtr<wf::IClosable> spViewDeferral;
+        IFC_RETURN(ctl::do_query_interface(spShaping, spView.Get()));
+        IFC_RETURN(spShaping->DeferRefresh(spViewDeferral.ReleaseAndGetAddressOf()));
+        if (m_tpShapingView.Get() == spView.Get() && m_deferRefreshLevel == 0 && !m_spViewDeferral)
+        {
+            m_spViewDeferral = std::move(spViewDeferral);
+        }
+        else if (spViewDeferral)
+        {
+            IFC_RETURN(spViewDeferral->Close());
+        }
     }
 
     ++m_deferRefreshLevel;

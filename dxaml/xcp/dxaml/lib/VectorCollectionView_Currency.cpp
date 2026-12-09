@@ -103,6 +103,50 @@ _Check_return_ HRESULT VectorCollectionView::PlaceCurrencyAfterRefresh(_Inout_ C
     return S_OK;
 }
 
+_Check_return_ HRESULT VectorCollectionView::MoveCurrencyAndRaise(INT newIndex)
+{
+    ctl::ComPtr<IInspectable> spOldItem;
+    ctl::ComPtr<IInspectable> spNewItem;
+    INT oldPosition = -1;
+    BOOLEAN wasBeforeFirst = FALSE;
+    BOOLEAN wasAfterLast = FALSE;
+    UINT size = 0;
+
+    IFC_RETURN(get_CurrentItemImpl(spOldItem.ReleaseAndGetAddressOf()));
+    IFC_RETURN(get_CurrentPositionImpl(&oldPosition));
+    IFC_RETURN(get_IsCurrentBeforeFirstImpl(&wasBeforeFirst));
+    IFC_RETURN(get_IsCurrentAfterLastImpl(&wasAfterLast));
+    IFC_RETURN(get_Size(&size));
+
+    const INT position = (newIndex < 0) ? -1 : std::min(newIndex, static_cast<INT>(size));
+    if (position >= 0 && position < static_cast<INT>(size))
+    {
+        IFC_RETURN(GetAt(static_cast<UINT>(position), spNewItem.ReleaseAndGetAddressOf()));
+    }
+    SetCurrentNoRaise(spNewItem.Get(), position, size);
+
+    const BOOLEAN isAfterLast = (position >= static_cast<INT>(size));
+    const BOOLEAN isBeforeFirst = (position < 0);
+    if (position != oldPosition)
+    {
+        IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CurrentPosition"))));
+    }
+    if (spNewItem.Get() != spOldItem.Get())
+    {
+        IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CurrentItem"))));
+    }
+    if (isAfterLast != wasAfterLast)
+    {
+        IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentAfterLast"))));
+    }
+    if (isBeforeFirst != wasBeforeFirst)
+    {
+        IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"IsCurrentBeforeFirst"))));
+    }
+    IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanged()));
+    return S_OK;
+}
+
 _Check_return_ HRESULT VectorCollectionView::EndRefreshCurrency(_Inout_ CurrencyScope* pScope)
 {
     ctl::ComPtr<IInspectable> spNowItem;
@@ -138,7 +182,7 @@ _Check_return_ HRESULT VectorCollectionView::EndRefreshCurrency(_Inout_ Currency
         // A Reset handler moved it before the first item (a synchronized Selector clearing its selection): placed
         // again so the Selector reselects the item. A handler's MoveCurrentTo an item is respected.
         IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
-        IFC_RETURN(SetCurrentIndexAt(pScope->placedPosition, nullptr));
+        IFC_RETURN(MoveCurrencyAndRaise(pScope->placedPosition));
         return S_OK;
     }
 
@@ -203,7 +247,7 @@ _Check_return_ HRESULT VectorCollectionView::EndLiveCurrency(_Inout_ CurrencySco
         if (spNowItem.Get() != pScope->spItem.Get())
         {
             IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
-            IFC_RETURN(SetCurrentIndexAt(static_cast<INT>(index), nullptr));
+            IFC_RETURN(MoveCurrencyAndRaise(static_cast<INT>(index)));
         }
         else if (nowPosition != static_cast<INT>(index))
         {
@@ -216,7 +260,7 @@ _Check_return_ HRESULT VectorCollectionView::EndLiveCurrency(_Inout_ CurrencySco
     INT target = (pScope->detachedPosition >= 0) ? pScope->detachedPosition : pScope->position;
     target = std::min(target, static_cast<INT>(size) - 1);
     IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
-    IFC_RETURN(SetCurrentIndexAt(target, nullptr));
+    IFC_RETURN(MoveCurrencyAndRaise(target));
     return S_OK;
 }
 
@@ -361,7 +405,7 @@ _Check_return_ HRESULT VectorCollectionView::AdjustCurrencyForChange(_In_ wfc::I
         {
             // The replacement becomes current.
             IFC_RETURN(ContainRaiseFailure(RaiseCurrentChanging()));
-            IFC_RETURN(SetCurrentIndexAt(changeIndex, nullptr));
+            IFC_RETURN(MoveCurrencyAndRaise(changeIndex));
             *pIsHandled = true;
         }
         else if (changeIndex == nowPosition)
