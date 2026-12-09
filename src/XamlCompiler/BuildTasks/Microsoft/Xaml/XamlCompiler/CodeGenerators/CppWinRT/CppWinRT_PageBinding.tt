@@ -64,6 +64,7 @@
                         {
 <#              foreach (var ba in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy)) { #>
                             <#=ba.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(ba)#>;
+                            <#=ba.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#              }#>
                             <#=element.ObjectCodeName#> = nullptr;
                         }
@@ -229,6 +230,9 @@
 <#      if (bindElement.CanBeInstantiatedLater) { #>
 <#          foreach (var ba in bindElement.BindAssignments) { #>
         <#=ba.MemberType#> <#=ba.ObjectDeferredAssignmentCodeName#> <#=ba.MemberType.IsNullable ? "{nullptr}" : "{}"#>;
+<#              if (ba.HasDeferredValueProxy) { #>
+        bool <#=ba.ObjectDeferredAssignmentIsSetCodeName#> { false };
+<#              } #>
 <#          } #>
 <#      } #>
 <#  } #>
@@ -786,8 +790,12 @@
 <#+         }#>
             }
 <#+     } else { #>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-            if (<#=element.ObjectCodeName#>)
+<#+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+         var guards = new List<string>(); #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add(element.ObjectCodeName); } #>
+<#+         if (!includeDeferredSet && ba.HasDeferredValueProxy) { guards.Add(ba.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName()); } #>
+<#+         if (guards.Count > 0) {#>
+            if (<#=string.Join(" && ", guards)#>)
             {
 <#+             PushIndent();#>
 <#+         }#>
@@ -797,13 +805,16 @@
 <#+         } else {#>
             Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(<#=element.ReferenceExpression#>, <#=potentiallyBoxedValue#>);
 <#+         }#>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
+<#+         if (guards.Count > 0) {#>
 <#+             PopIndent();#>
             }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { #>
             else
             {
                 <#=ba.ObjectDeferredAssignmentCodeName#> = <#=potentiallyBoxedValue#>;
+<#+                 if (ba.HasDeferredValueProxy) { #>
+                <#=ba.ObjectDeferredAssignmentIsSetCodeName#> = true;
+<#+                 }#>
             }
 <#+             }#>
 <#+         }#>

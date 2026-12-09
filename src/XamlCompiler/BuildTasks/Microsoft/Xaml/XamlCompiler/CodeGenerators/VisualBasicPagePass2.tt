@@ -385,6 +385,10 @@ End Namespace
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             Private <#=bindAssignment.ObjectDeferredAssignmentCodeName#> As <#=bindAssignment.MemberType#>
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+            Private <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> As Global.System.Boolean
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -828,6 +832,7 @@ End Namespace
 <#+                         foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                         {#>
                             Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>
+                            Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
 <#+                         }#>
                             Me.<#=element.ObjectCodeName#> = Nothing
                         End If
@@ -1509,8 +1514,12 @@ End Namespace
 <#+             }#>
                 End If
 <#+         } else { #>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
-                If <#=objRef#> IsNot Nothing Then
+<#+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+             var guards = new List<string>(); #>
+<#+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " IsNot Nothing"); } #>
+<#+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("Me." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.VBName()); } #>
+<#+             if (guards.Count > 0) { #>
+                If <#=string.Join(" AndAlso ", guards)#> Then
 <#+             PushIndent();#>
 <#+             }#>
 <#+             if (bindAssignment.MemberType.IsNullable) { #>
@@ -1518,11 +1527,14 @@ End Namespace
 <#+             } else {#>
                 XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>)
 <#+             }#>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+             if (guards.Count > 0) { #>
 <#+                 PopIndent();#>
-<#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+                 if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { #>
                 Else
                     Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
+<#+                     if (bindAssignment.HasDeferredValueProxy) { #>
+                    Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
+<#+                     }#>
 <#+                 }#>
                 End If
 <#+             }#>

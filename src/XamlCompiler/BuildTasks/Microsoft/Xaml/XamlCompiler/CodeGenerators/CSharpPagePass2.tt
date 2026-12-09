@@ -456,6 +456,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             private <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+            private global::System.Boolean <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>;
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -937,6 +941,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                         {#>
                             this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                            this.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#+                         }#>
                             this.<#=element.ObjectCodeName#> = null;
                         }
@@ -1757,8 +1762,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
                 }
 <#+         } else { #>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
-                if (<#=objRef#> != null)
+<#+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+             var guards = new List<string>(); #>
+<#+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " != null"); } #>
+<#+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CSharpName()); } #>
+<#+             if (guards.Count > 0) { #>
+                if (<#=string.Join(" && ", guards)#>)
                 {
 <#+                 PushIndent();#>
 <#+             }#>
@@ -1767,15 +1776,18 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             } else {#>
                 XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>);
 <#+             }#>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+             if (guards.Count > 0) { #>
 <#+                 PopIndent();#>
                 }
-<#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             }#>
+<#+             if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { #>
                 else
                 {
                     this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-                }
+<#+                 if (bindAssignment.HasDeferredValueProxy) { #>
+                    this.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#+                 }#>
+                }
 <#+             }#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>

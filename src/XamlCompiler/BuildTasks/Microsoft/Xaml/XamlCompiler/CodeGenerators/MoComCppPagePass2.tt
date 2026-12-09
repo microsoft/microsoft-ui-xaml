@@ -588,6 +588,7 @@ public:
 <#+                 foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                 {#>
                     this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                    this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#+                 }#>
                     this-><#=element.ObjectCodeName#> = nullptr;
                 }
@@ -917,6 +918,10 @@ private:
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
     <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+    bool <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = false;
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -1546,8 +1551,12 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
         }
 <#+     } else { #>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-        if (this-><#=element.ObjectCodeName#> != nullptr)
+<#+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+         var guards = new List<string>(); #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add("this->" + element.ObjectCodeName + " != nullptr"); } #>
+<#+         if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this->" + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CppCXName()); } #>
+<#+         if (guards.Count > 0) {#>
+        if (<#=string.Join(" && ", guards)#>)
         {
 <#+             PushIndent();#>
 <#+         }#>
@@ -1557,13 +1566,16 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         } else {#>
         Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=value#>);
 <#+         }#>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
+<#+         if (guards.Count > 0) {#>
 <#+             PopIndent();#>
         }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { #>
         else
         {
             this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+                 if (bindAssignment.HasDeferredValueProxy) { #>
+            this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
+<#+                 }#>
         }
 <#+             }#>
 <#+         }#>

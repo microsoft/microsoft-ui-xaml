@@ -850,6 +850,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferred
 
 this.Write(";\r\n");
 
+                         if (bindAssignment.HasDeferredValueProxy)
+                         {
+this.Write("            private global::System.Boolean ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(";\r\n");
+
+                         }
                      }
                  }
              }
@@ -1697,7 +1706,11 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(bindAssignment)));
 
-this.Write(";\r\n");
+this.Write(";\r\n                            this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = true;\r\n");
 
                          }
 this.Write("                            this.");
@@ -3227,12 +3240,16 @@ this.Write(");\r\n");
 this.Write("                }\r\n");
 
          } else { 
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+             var guards = new List<string>(); 
+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " != null"); } 
+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CSharpName()); } 
+             if (guards.Count > 0) { 
 this.Write("                if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(" && ", guards)));
 
-this.Write(" != null)\r\n                {\r\n");
+this.Write(")\r\n                {\r\n");
 
                  PushIndent();
              }
@@ -3279,11 +3296,12 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(");\r\n");
 
              }
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             if (guards.Count > 0) { 
                  PopIndent();
 this.Write("                }\r\n");
 
-                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+             }
+             if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { 
 this.Write("                else\r\n                {\r\n                    this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
@@ -3292,9 +3310,18 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
-this.Write(";\r\n                }\r\n");
+this.Write(";\r\n");
+
+                 if (bindAssignment.HasDeferredValueProxy) { 
+this.Write("                    this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = true;\r\n");
 
                  }
+this.Write("                }\r\n");
+
              }
          }
          Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 

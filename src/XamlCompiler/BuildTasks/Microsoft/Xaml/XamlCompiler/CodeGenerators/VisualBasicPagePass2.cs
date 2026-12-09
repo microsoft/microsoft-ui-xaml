@@ -783,6 +783,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
 
 this.Write("\r\n");
 
+                         if (bindAssignment.HasDeferredValueProxy)
+                         {
+this.Write("            Private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" As Global.System.Boolean\r\n");
+
+                         }
                      }
                  }
              }
@@ -1656,7 +1665,11 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(bindAssignment)));
 
-this.Write("\r\n");
+this.Write("\r\n                            Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = True\r\n");
 
                          }
 this.Write("                            Me.");
@@ -3052,12 +3065,16 @@ this.Write(")\r\n");
 this.Write("                End If\r\n");
 
          } else { 
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+             var guards = new List<string>(); 
+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " IsNot Nothing"); } 
+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("Me." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.VBName()); } 
+             if (guards.Count > 0) { 
 this.Write("                If ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(" AndAlso ", guards)));
 
-this.Write(" IsNot Nothing Then\r\n");
+this.Write(" Then\r\n");
 
              PushIndent();
              }
@@ -3104,9 +3121,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(")\r\n");
 
              }
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             if (guards.Count > 0) { 
                  PopIndent();
-                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+                 if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { 
 this.Write("                Else\r\n                    Me.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
@@ -3117,6 +3134,14 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write("\r\n");
 
+                     if (bindAssignment.HasDeferredValueProxy) { 
+this.Write("                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = True\r\n");
+
+                     }
                  }
 this.Write("                End If\r\n");
 
