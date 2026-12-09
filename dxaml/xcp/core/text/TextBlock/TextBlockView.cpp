@@ -111,11 +111,10 @@ _Check_return_ HRESULT TextBlockView::TextRangeToTextBounds(
             XUINT32 actualHitTestMetricsCount = 0;
             std::vector<DWRITE_HIT_TEST_METRICS> hitTestMetrics(lineCount * maxBidiReorderingDepth);
 
-            if (startOffset >= PlaceHolderPositionsForInlines)
-            {
-                startOffset = startOffset - PlaceHolderPositionsForInlines;
-                endOffset = endOffset - PlaceHolderPositionsForInlines;
-            }
+            // Map both ends to character indices. The positions before the first character, the starts of the
+            // TextBlock and of its text, map to the first character.
+            startOffset = static_cast<XUINT32>(GetCharacterIndex(static_cast<int>(startOffset)));
+            endOffset = static_cast<XUINT32>(GetCharacterIndex(static_cast<int>(endOffset)));
             
             hr = dwriteTextLayout->HitTestTextRange(startOffset, endOffset - startOffset, 0, 0, hitTestMetrics.data(), lineCount*maxBidiReorderingDepth, &actualHitTestMetricsCount);
             // Try once more by resizing hitTestMetrics to the actual size before giving up
@@ -552,20 +551,20 @@ _Check_return_ HRESULT TextBlockView::TextPositionToPixelPosition(
             return S_OK;
         }
 
-        DWRITE_HIT_TEST_METRICS hitTestMetrics = {};
-        if (iTextPosition >= PlaceHolderPositionsForInlines)
+        // The positions before the first character, the starts of the TextBlock and of its text, all map to the
+        // leading edge of the first character: there is no previous character to take the trailing edge of.
+        const bool useTrailingEdge = (gravity & CharacterBackward) && iTextPosition > PlaceHolderPositionsForInlines;
+        XUINT32 characterIndex = static_cast<XUINT32>(GetCharacterIndex(static_cast<int>(iTextPosition)));
+        if (useTrailingEdge)
         {
-            iTextPosition = iTextPosition - PlaceHolderPositionsForInlines;
+            --characterIndex;
         }
-        if ((gravity & CharacterBackward) && iTextPosition > 0)
-        {
-            --iTextPosition;
-        }
-        
-        XPOINTF logicalCoordinate;
-        IFC_RETURN(dwriteTextLayout->HitTestTextPosition(iTextPosition, false, &logicalCoordinate.x, &logicalCoordinate.y, &hitTestMetrics)); 
 
-        if(gravity & CharacterBackward)
+        DWRITE_HIT_TEST_METRICS hitTestMetrics = {};
+        XPOINTF logicalCoordinate;
+        IFC_RETURN(dwriteTextLayout->HitTestTextPosition(characterIndex, false, &logicalCoordinate.x, &logicalCoordinate.y, &hitTestMetrics)); 
+
+        if (useTrailingEdge)
         {
             // When character gravity backward, we need to include the character width to show the selection grippers at the correct place.
             if (hitTestMetrics.bidiLevel % 2 == 0) 

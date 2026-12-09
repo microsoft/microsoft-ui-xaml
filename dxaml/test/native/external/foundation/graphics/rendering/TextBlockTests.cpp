@@ -363,6 +363,130 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: verify that TextPointer.GetCharacterRect gives the same
+        // rects for plain Text (fast path) as for a Run (slow path).
+        //------------------------------------------------------------------------
+        void TextBlockTests::GetCharacterRectMatchesRunContent()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='text' Text='Ag'/>"
+                    L"  <TextBlock x:Name='run'><Run Text='Ag'/></TextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto text = safe_cast<TextBlock^>(rootPanel->FindName(L"text"));
+                auto run = safe_cast<TextBlock^>(rootPanel->FindName(L"run"));
+
+                // Offsets 0 to 2 are before "A" (the starts of the TextBlock and of its text), 3 is between "A" and "g", 4 is after "g".
+                for (LogicalDirection direction : { LogicalDirection::Forward, LogicalDirection::Backward })
+                {
+                    float previousX = 0.0f;
+                    for (int offset = 0; offset <= 4; offset++)
+                    {
+                        const wf::Rect textRect = text->ContentStart->GetPositionAtOffset(offset, LogicalDirection::Forward)->GetCharacterRect(direction);
+                        const wf::Rect runRect = run->ContentStart->GetPositionAtOffset(offset, LogicalDirection::Forward)->GetCharacterRect(direction);
+                        LOG_OUTPUT(L"%s offset %d: Text %f,%f h %f; Run %f,%f h %f",
+                            direction == LogicalDirection::Forward ? L"Forward" : L"Backward", offset,
+                            textRect.X, textRect.Y, textRect.Height, runRect.X, runRect.Y, runRect.Height);
+                        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runRect.X - textRect.X), tolerance, L"Text and Run give the same x");
+                        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runRect.Y - textRect.Y), tolerance, L"Text and Run give the same y");
+                        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runRect.Height - textRect.Height), tolerance, L"Text and Run give the same height");
+                        VERIFY_IS_GREATER_THAN_OR_EQUAL(textRect.X, previousX - tolerance, L"x never decreases along left-to-right text");
+                        previousX = textRect.X;
+                    }
+                }
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that a UI Automation text range that starts at the
+        // beginning of plain Text (fast path) reports the bounds of its own
+        // characters, as the same range of a Run (slow path) does.
+        //------------------------------------------------------------------------
+        void TextBlockTests::TextRangeBoundsMatchRunContent()
+        {
+            TestCleanupWrapper cleanup;
+
+            // The bounds are in screen pixels.
+            const double tolerance = 0.5;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. "Alpha" fills the first line, "Beta" the second.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='Width' Value='60'/>"
+                    L"      <Setter Property='TextWrapping' Value='Wrap'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='text' Text='Alpha Beta'/>"
+                    L"  <TextBlock x:Name='run'><Run Text='Alpha Beta'/></TextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                // The range from the start of the text to charactersFromEnd characters before its end.
+                auto getRange = [&](Platform::String^ name, int charactersFromEnd)
+                {
+                    auto peer = FrameworkElementAutomationPeer::CreatePeerForElement(safe_cast<TextBlock^>(rootPanel->FindName(name)));
+                    auto textProvider = safe_cast<xaml_automation::Provider::ITextProvider^>(peer->GetPattern(PatternInterface::Text));
+                    auto range = textProvider->DocumentRange->Clone();
+                    range->MoveEndpointByUnit(xaml_automation::Text::TextPatternRangeEndpoint::End, xaml_automation::Text::TextUnit::Character, -charactersFromEnd);
+                    return range;
+                };
+
+                // "Alpha" and "Alph".
+                for (int charactersFromEnd : { 5, 6 })
+                {
+                    auto textRange = getRange(L"text", charactersFromEnd);
+                    auto runRange = getRange(L"run", charactersFromEnd);
+                    Platform::Array<double>^ textBounds = nullptr;
+                    Platform::Array<double>^ runBounds = nullptr;
+                    textRange->GetBoundingRectangles(&textBounds);
+                    runRange->GetBoundingRectangles(&runBounds);
+                    LOG_OUTPUT(L"'%s': Text %u rects, first %f wide; Run %u rects, first %f wide",
+                        runRange->GetText(-1)->Data(),
+                        textBounds->Length / 4, textBounds->Length >= 4 ? textBounds[2] : 0.0,
+                        runBounds->Length / 4, runBounds->Length >= 4 ? runBounds[2] : 0.0);
+                    VERIFY_ARE_EQUAL(runRange->GetText(-1), textRange->GetText(-1), L"Text and Run ranges hold the same characters");
+                    VERIFY_ARE_EQUAL(4u, runBounds->Length, L"The Run range is one rect, on the first line");
+                    VERIFY_ARE_EQUAL(runBounds->Length, textBounds->Length, L"Text and Run give the same number of rects");
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runBounds[0] - textBounds[0]), tolerance, L"Text and Run give the same x");
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runBounds[2] - textBounds[2]), tolerance, L"Text and Run give the same width");
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(runBounds[3] - textBounds[3]), tolerance, L"Text and Run give the same height");
+                }
+            });
+        }
+
+        //------------------------------------------------------------------------
         // Test case: verify the AcutalWidth and AcutalHeight are including Padding
         //------------------------------------------------------------------------
         void TextBlockTests::ActualSizeIncludePadding()

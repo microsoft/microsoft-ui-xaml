@@ -60,6 +60,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(GetCharacterRectMatchesRunContent)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that TextPointer.GetCharacterRect gives the same rects on the fast path as on the slow path, including before the first character.")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TextRangeBoundsMatchRunContent)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a UI Automation text range from the start of the text gives the same bounds on the fast path as on the slow path.")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestTextLineBounds)
                 TEST_METHOD_PROPERTY(L"Description", L"Test TextLineBounds on the fast path")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
