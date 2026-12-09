@@ -9,8 +9,14 @@
 class CCoreServices;
 class CommonResourceProvider;
 
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Parser {
+    class ModernResourceProviderUnitTests;
+} } } } }
+
 class ModernResourceProvider final : public IPALResourceProvider, private CReferenceCount
 {
+    friend class Microsoft::UI::Xaml::Tests::Parser::ModernResourceProviderUnitTests;
+
 public:
     ~ModernResourceProvider();
 
