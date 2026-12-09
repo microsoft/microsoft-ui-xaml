@@ -7,6 +7,7 @@
 #include <Microsoft.UI.Xaml.coretypes.h>
 #include <vector>
 #include <ExternalDependency.h>
+#include <wrl/wrappers/corewrappers.h>
 
 namespace Private {
     class XamlTypeInfoProvider;
@@ -41,7 +42,15 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
             _In_ HSTRING fullName,
             _COM_Outptr_ xaml_markup::IXamlType** ppXamlType);
 
+        // Replaces the host Application metadata provider without tearing down extension providers
+        // (such as Microsoft.UI.Xaml.Phone.dll) whose cached XamlType instances persist across restart.
+        // Returns the previous host provider so the caller can release it outside any locks.
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> SetHostMetadataProvider(
+            _In_opt_ IInspectable* hostMetadataProvider);
+
     private:
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> GetHostMetadataProvider();
+
         HRESULT GetXamlTypeByFullNameWorker(
             _In_ HSTRING fullName,
             _COM_Outptr_ xaml_markup::IXamlType** ppXamlType);
@@ -50,6 +59,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         unsigned int m_moduleCount;
         PFNTELEMETRYPROC m_pfnCacheExtensionsTelemetry;
         std::vector<::Private::XamlTypeInfoProvider> m_providers;
+        wrl::Wrappers::SRWLock m_hostMetadataProviderLock;
         wrl::ComPtr<xaml_markup::IXamlMetadataProvider> m_hostMetadataProvider;
         bool m_providersInitialized = false;
 

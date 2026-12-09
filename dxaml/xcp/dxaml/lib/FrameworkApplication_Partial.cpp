@@ -36,6 +36,7 @@ using DirectUI::Application;
 
 // A per-process FrameworkApplication instance, used for Application.Current. Xaml has a reference on this object.
 static FrameworkApplication* g_pApplication = NULL;
+static std::atomic<uint64_t> g_applicationGeneration{ 1 };
 
 //
 // A per-process FrameworkApplication instance. Used in the scenario where an app instantiates an Application object and
@@ -427,6 +428,19 @@ FrameworkApplication* FrameworkApplication::GetCurrentNoRef()
     return g_pApplication;
 }
 
+uint64_t FrameworkApplication::GetCurrentGeneration()
+{
+    return g_applicationGeneration.load(std::memory_order_acquire);
+}
+
+FrameworkApplication* FrameworkApplication::GetCurrentNoRefWithGeneration(_Out_ uint64_t* pGeneration)
+{
+    CApplicationLock lock;
+
+    *pGeneration = g_applicationGeneration.load(std::memory_order_relaxed);
+    return g_pApplication;
+}
+
 /* static */ bool FrameworkApplication::InitializeFromPreviousApplication()
 {
     CApplicationLock lock;
@@ -438,6 +452,7 @@ FrameworkApplication* FrameworkApplication::GetCurrentNoRef()
     {
         g_pApplication = previousApplication.Get();
         ctl::addref_interface(g_pApplication);
+        g_applicationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     }
 
@@ -455,6 +470,7 @@ void FrameworkApplication::ReleaseCurrent()
         IFCFAILFAST(ctl::AsWeak(g_pApplication, &g_previousApplicationWeak));
         
         ctl::release_interface(g_pApplication);
+        g_applicationGeneration.fetch_add(1, std::memory_order_release);
     }
 }
 
@@ -595,6 +611,7 @@ FrameworkApplication::~FrameworkApplication()
     if (g_pApplication == this)
     {
         g_pApplication = NULL;
+        g_applicationGeneration.fetch_add(1, std::memory_order_release);
     }
 
     if (m_pDebugSettings)
@@ -614,6 +631,7 @@ _Check_return_ HRESULT FrameworkApplication::Initialize()
 
         g_pApplication = this;
         ctl::addref_interface(this);
+        g_applicationGeneration.fetch_add(1, std::memory_order_release);
     }
 
     IFC_RETURN(ctl::ComObject<DirectUI::DebugSettings>::CreateInstance(&m_pDebugSettings));
@@ -683,6 +701,7 @@ void FrameworkApplication::GlobalDeinit()
             CApplicationLock lock;
 
             ctl::release_interface(g_pApplication);
+            g_applicationGeneration.fetch_add(1, std::memory_order_release);
             
             // Properly releasing the weakptr here requires vccorlib to be loaded, because it's handled
             // by vccorlib140[d]!Platform::Details::ControlBlock.  But this function is called during DLL

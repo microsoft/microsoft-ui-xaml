@@ -32,7 +32,7 @@ struct XamlIslandTestHelper
 
     void StartAppOnCurrentThread(RO_INIT_TYPE initType = RO_INIT_SINGLETHREADED)
     {
-        VERIFY_SUCCEEDED(::RoInitialize(initType));
+        m_roInit.Initialize(initType);
 
         m_testThreadDqc = Microsoft::UI::Dispatching::DispatcherQueueController::CreateOnCurrentThread();
         LOG_OUTPUT(L"> Creating Application object...");
@@ -48,7 +48,7 @@ struct XamlIslandTestHelper
 
         m_uiThreadHandle = RunOnNewThread([&, initType]()
             {
-                VERIFY_SUCCEEDED(::RoInitialize(initType));
+                ScopedRoInitialize uiRoInit(initType);
 
                 // Note: even if the XamlIslandTestHelper doesn't manage the hwnds with the islands, we need this hwnd.
                 // The scenario is a single UI thread with multiple hwnds that are managed by IslandHelpers. We manage the
@@ -60,9 +60,8 @@ struct XamlIslandTestHelper
 
                 m_uiThreadDqc = Microsoft::UI::Dispatching::DispatcherQueueController::CreateOnCurrentThread();
                 m_uiThreadDq = m_uiThreadDqc->DispatcherQueue;
-                uiThreadReady.Set();
-
                 m_initialWindowsXamlManager = Microsoft::UI::Xaml::Hosting::WindowsXamlManager::InitializeForCurrentThread();
+                uiThreadReady.Set();
 
                 // Note: This call lets DispatcherQueue run the message pump and turns this UI thread into a "live app" that
                 // responds to input and messages. It exits when we receive the WM_QUIT message posted at the end of the test.
@@ -70,7 +69,22 @@ struct XamlIslandTestHelper
 
                 LOG_OUTPUT(L"  > Event loop has finished, shut down the DispatcherQueue.");
 
+                if (m_childSiteLink)
+                {
+                    CloseObject(m_childSiteLink);
+                    m_childSiteLink = nullptr;
+                }
+
+                if (m_topLevelHwnd)
+                {
+                    ::DestroyWindow(m_topLevelHwnd);
+                    m_topLevelHwnd = NULL;
+                }
+
+                m_initialWindowsXamlManager = nullptr;
                 m_uiThreadDqc->ShutdownQueue();
+                m_uiThreadDqc = nullptr;
+                m_uiThreadDq = nullptr;
 
                 LOG_OUTPUT(L"  > Exiting UI Thread.");
             });
@@ -98,17 +112,14 @@ struct XamlIslandTestHelper
     {
         VERIFY_IS_FALSE(m_isClosed);
 
-        if (m_childSiteLink)
-        {
-            CloseObject(m_childSiteLink);
-            m_childSiteLink = nullptr;
-        }
-
         if (m_uiThreadHandle)
         {
             LOG_OUTPUT(L"> Sending WM_QUIT to make UI thread exit.");
-            ::DestroyWindow(m_topLevelHwnd);
-            ::PostMessage(m_topLevelHwnd, WM_QUIT, 0, 0);
+            const DWORD uiThreadId = ::GetThreadId(m_uiThreadHandle.get());
+            if (uiThreadId != 0)
+            {
+                ::PostThreadMessage(uiThreadId, WM_QUIT, 0, 0);
+            }
 
             WaitForSingleObjectWithTimeout(m_uiThreadHandle);
             m_uiThreadHandle = nullptr;
@@ -120,6 +131,7 @@ struct XamlIslandTestHelper
             m_testThreadDqc->ShutdownQueue();
             m_application->Cleanup();
             m_application = nullptr;
+            m_testThreadDqc = nullptr;
         }
 
         m_isClosed = true;
@@ -195,6 +207,8 @@ struct XamlIslandTestHelper
         }
     }
 
+    // Declared before WinRT members so reverse-order destruction releases all WinRT objects before RoUninitialize().
+    ScopedRoInitialize m_roInit;
     HWND m_topLevelHwnd{ NULL };
     wil::unique_handle m_uiThreadHandle;
     XamlIslandTests_ApplicationWithMuxc^ m_application;

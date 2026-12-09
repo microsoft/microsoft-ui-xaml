@@ -12,6 +12,7 @@
 #include <XamlOneCoreTransforms.h>
 #include <DependencyLocator.h>
 #include <FrameworkTheming.h>
+#include <MetadataAPI.h>
 
 #include "FrameworkApplication_Partial.h"
 #include <AppModel.h>
@@ -526,11 +527,12 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
     // Conveniently, we know when the last instance is going away because we're tracking the XamlCore instance count in
     // s_instancesInProcess.
     //
+    bool lastInstanceInProcess = false;
     {
         CApplicationLock applicationLock;
 
         --s_instancesInProcess;
-        const bool lastInstanceInProcess = (s_instancesInProcess == 0);
+        lastInstanceInProcess = (s_instancesInProcess == 0);
 
         if (lastInstanceInProcess)
         {
@@ -549,6 +551,13 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
             // holding the lock removes both the redundant per-thread teardown and the race. See AB#57997833.
             ActivationFactoryCache::GetActivationFactoryCache()->ResetCache();
         }
+    }
+
+    if (lastInstanceInProcess)
+    {
+        // Release the cached metadata provider wrapper outside CApplicationLock so any released Application is not
+        // pinned across XAML shutdown, while preserving custom types and custom DependencyProperties.
+        MetadataAPI::ResetMetadataProviderIfNoApplication();
     }
 
     DependencyLocator::UninitializeThread();
