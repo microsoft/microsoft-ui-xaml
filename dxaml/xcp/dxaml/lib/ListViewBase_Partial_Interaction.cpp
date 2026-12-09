@@ -714,6 +714,26 @@ IFACEMETHODIMP ListViewBase::OnKeyDown(
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_Key(&key));
 
+    // Alt+navigation keys belong to the app and the system (e.g. Alt+Left/Right for back/forward), not to the list.
+    // Leave them unhandled. Alt+Shift+Arrow keyboard reordering is handled by the item before it reaches us.
+    if ((key == wsy::VirtualKey_Home ||
+         key == wsy::VirtualKey_End ||
+         key == wsy::VirtualKey_PageUp ||
+         key == wsy::VirtualKey_PageDown ||
+         key == wsy::VirtualKey_Left ||
+         key == wsy::VirtualKey_Up ||
+         key == wsy::VirtualKey_Right ||
+         key == wsy::VirtualKey_Down) &&
+        !XboxUtility::IsGamepadNavigationDirection(originalKey) &&
+        !XboxUtility::IsGamepadPageNavigationDirection(originalKey))
+    {
+        IFC_RETURN(GetKeyboardModifiers(&modifiers));
+        if (IsFlagSet(modifiers, wsy::VirtualKeyModifiers_Menu))
+        {
+            return S_OK;
+        }
+    }
+
     // If gamepad keys, we want to handle keys that come from items, headers, listview etc.
     // For Keyboard home/end/page keys, if the key came from something other than an item, we scroll the ScrollViewer.
     if (!handleEvent && !XboxUtility::IsGamepadNavigationDirection(originalKey) && !XboxUtility::IsGamepadPageNavigationDirection(originalKey))

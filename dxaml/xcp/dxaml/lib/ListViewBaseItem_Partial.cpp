@@ -2103,6 +2103,14 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
                     IsFlagSet(modifiers, wsy::VirtualKeyModifiers_Shift)
                     )
                 {
+                    // Only claim the gesture when the list can reorder. Otherwise leave it to the app.
+                    BOOLEAN isReorderingActive = FALSE;
+                    IFC_RETURN(spListView->IsItemReorderingActive(&isReorderingActive));
+                    if (!isReorderingActive)
+                    {
+                        break;
+                    }
+
                     xaml::FlowDirection flowDirection;
                     xaml_controls::Orientation panelOrientation;
                     ListViewBase::KeyboardReorderDirection keyboardReorderDirection;
