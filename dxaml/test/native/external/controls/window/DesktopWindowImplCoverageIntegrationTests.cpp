@@ -107,7 +107,16 @@ namespace
     {
         if (::GetForegroundWindow() != hwnd)
         {
-            ::SetForegroundWindow(hwnd);
+            // A local ::SetForegroundWindow is refused under the foreground lock; the test infra server can obtain foreground
+            // rights and retries.
+            try
+            {
+                test_infra::IslandHelper::SetForegroundWindow(reinterpret_cast<UINT64>(hwnd));
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"IslandHelper::SetForegroundWindow failed: 0x%08x", e->HResult);
+            }
         }
         return PollUntil([hwnd]() { return ::GetForegroundWindow() == hwnd; }, 2000);
     }
