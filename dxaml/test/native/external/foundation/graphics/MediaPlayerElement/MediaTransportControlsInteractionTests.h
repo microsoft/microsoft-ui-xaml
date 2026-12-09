@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <Versioning.h>
+
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Graphics { namespace Media {
 
@@ -37,6 +39,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(RepeatButtonCyclesRepeatModeForItemAndPlaybackList)
                 TEST_METHOD_PROPERTY(L"Description", L"The repeat button toggles looping for a single item and cycles One/All/None for a MediaPlaybackList, and its name follows the repeat mode.")
+                                TEST_METHOD_PROPERTY(L"TestPass:MinOSVer", WINDOWS_OS_VERSION_19H1) // RS5 rejects the repeat mode change request the button sends (E_INVALIDARG)
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VolumeSliderSetsVolumeMutesAtZeroAndFollowsMouseWheel)
