@@ -116,6 +116,7 @@ namespace DirectUI
         ctl::ComPtr<xaml::IAtlasRequestCallback> GetAtlasRequestCallback();
         _Check_return_ HRESULT ProcessMessage(_In_ MSG& msg, _Out_ bool* pHandled);
         DirectUI::WindowImpl* GetWindowImpl();
+        void CloseForCoreShutdown();
         void UnPeg();
 
         // --------------------------------------------------

@@ -343,7 +343,17 @@ _Check_return_ HRESULT MetadataAPI::TryGetMetadataProvider(_Outptr_result_mayben
     }
 
     uint64_t currentAppGeneration = 0;
-    FrameworkApplication* currentAppNoRef = FrameworkApplication::GetCurrentNoRefWithGeneration(&currentAppGeneration);
+    ctl::ComPtr<FrameworkApplication> currentApp;
+    FrameworkApplication::GetCurrentWithGeneration(&currentApp, &currentAppGeneration);
+    auto deferCurrentAppRelease = wil::scope_exit([&]()
+    {
+        if (currentApp)
+        {
+            // Release outside all enclosing CStaticLock scopes so an off-thread final release
+            // cannot acquire ReferenceTrackerManager::s_lock while holding CStaticLock.
+            CStaticLock::DeferRelease(ctl::iunknown_cast(currentApp.Detach()));
+        }
+    });
 
     IInspectable* pMetadataProviderInspectableInnerNoRef = storage->m_overriddenMetadataProvider.Get();
     if (!pMetadataProviderInspectableInnerNoRef)
@@ -352,9 +362,9 @@ _Check_return_ HRESULT MetadataAPI::TryGetMetadataProvider(_Outptr_result_mayben
         // We'll try the following in order, stopping when we find a non-null object:
         //     - Application instance
         //     - XamlRenderingBackgroundTask instance
-        if (currentAppNoRef)
+        if (currentApp)
         {
-            pMetadataProviderInspectableInnerNoRef = ctl::as_iinspectable(currentAppNoRef);
+            pMetadataProviderInspectableInnerNoRef = ctl::as_iinspectable(currentApp.Get());
         }
         else if (BackgroundTaskFrameworkContext::GetMetadataProviderNoRef())
         {
@@ -368,7 +378,12 @@ _Check_return_ HRESULT MetadataAPI::TryGetMetadataProvider(_Outptr_result_mayben
     if (storage->m_metadataProvider != nullptr)
     {
         auto* xamlLibProvider = static_cast<xaml_phone_xti::XamlLibMetadataProvider*>(storage->m_metadataProvider.Get());
-        (void)xamlLibProvider->SetHostMetadataProvider(pMetadataProviderInspectableInnerNoRef);
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> oldHostProvider =
+            xamlLibProvider->SetHostMetadataProvider(pMetadataProviderInspectableInnerNoRef);
+        if (oldHostProvider)
+        {
+            CStaticLock::DeferRelease(oldHostProvider.Detach());
+        }
         storage->m_metadataProviderApplicationGeneration = currentAppGeneration;
 
         IFC_RETURN(storage->m_metadataProvider.CopyTo(ppMetadataProvider));
@@ -396,21 +411,22 @@ _Check_return_ HRESULT MetadataAPI::TryGetMetadataProvider(_Outptr_result_mayben
 
 void MetadataAPI::ResetMetadataProviderIfNoApplication()
 {
-    wrl::ComPtr<xaml_markup::IXamlMetadataProvider> oldHostProvider;
+    // Acquire CStaticLock before CApplicationLock to match TryGetMetadataProvider's lock order.
+    // Only clear the inner host provider; keep XamlLibMetadataProvider and its extension providers
+    // alive so persisted Phone custom types and DPs remain valid across XAML shutdown and restart.
+    DynamicMetadataStorageInstanceWithLock storage;
+    if (!FrameworkApplication::GetCurrentNoRef() &&
+        storage->m_metadataProvider != nullptr &&
+        storage->m_isXamlLibMetadataProvider &&
+        storage->m_overriddenMetadataProvider == nullptr)
     {
-        // Acquire CStaticLock before CApplicationLock to match TryGetMetadataProvider's lock order.
-        // Only clear the inner host provider; keep XamlLibMetadataProvider and its extension providers
-        // alive so persisted Phone custom types and DPs remain valid across XAML shutdown and restart.
-        DynamicMetadataStorageInstanceWithLock storage;
-        if (!FrameworkApplication::GetCurrentNoRef() &&
-            storage->m_metadataProvider != nullptr &&
-            storage->m_isXamlLibMetadataProvider &&
-            storage->m_overriddenMetadataProvider == nullptr)
+        auto* xamlLibProvider = static_cast<xaml_phone_xti::XamlLibMetadataProvider*>(storage->m_metadataProvider.Get());
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> oldHostProvider =
+            xamlLibProvider->SetHostMetadataProvider(nullptr);
+        if (oldHostProvider)
         {
-            auto* xamlLibProvider = static_cast<xaml_phone_xti::XamlLibMetadataProvider*>(storage->m_metadataProvider.Get());
-            oldHostProvider = xamlLibProvider->SetHostMetadataProvider(nullptr);
-            storage->m_metadataProviderApplicationGeneration = 0;
+            CStaticLock::DeferRelease(oldHostProvider.Detach());
         }
+        storage->m_metadataProviderApplicationGeneration = 0;
     }
-    // Release oldHostProvider outside both locks.
 }

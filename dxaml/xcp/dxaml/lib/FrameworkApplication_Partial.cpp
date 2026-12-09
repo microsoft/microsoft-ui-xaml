@@ -433,12 +433,15 @@ uint64_t FrameworkApplication::GetCurrentGeneration()
     return g_applicationGeneration.load(std::memory_order_acquire);
 }
 
-FrameworkApplication* FrameworkApplication::GetCurrentNoRefWithGeneration(_Out_ uint64_t* pGeneration)
+void FrameworkApplication::GetCurrentWithGeneration(
+    _Outptr_result_maybenull_ FrameworkApplication** ppApplication,
+    _Out_ uint64_t* pGeneration)
 {
     CApplicationLock lock;
 
     *pGeneration = g_applicationGeneration.load(std::memory_order_relaxed);
-    return g_pApplication;
+    *ppApplication = g_pApplication;
+    ctl::addref_interface(*ppApplication);
 }
 
 /* static */ bool FrameworkApplication::InitializeFromPreviousApplication()

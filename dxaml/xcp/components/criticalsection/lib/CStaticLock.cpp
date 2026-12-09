@@ -3,11 +3,18 @@
 
 #include "precomp.h"
 #include "CStaticLock.h"
+#include <vector>
 
 using namespace DirectUI;
 
 CRITICAL_SECTION g_csStatic;
 bool CStaticLock::s_fStaticCSInitialized = false;
+
+namespace
+{
+    thread_local uint32_t t_staticLockDepth = 0;
+    thread_local std::vector<IUnknown*> t_deferredReleases;
+}
 
 // Called from DllMain when our DLL is loaded. This does lightweight init
 // of a synchronization primitive needed to support a global StaticStore singleton.
@@ -42,16 +49,45 @@ void CStaticLock::Lock()
 {
     ASSERT(CStaticLock::IsInitialized());
     EnterCriticalSection(&g_csStatic);
+    ++t_staticLockDepth;
 }
 
 CStaticLock::~CStaticLock()
 {
+    std::vector<IUnknown*> deferredReleases;
+    if (t_staticLockDepth == 1 && !t_deferredReleases.empty())
+    {
+        deferredReleases.swap(t_deferredReleases);
+    }
+
     Unlock();
+
+    for (IUnknown* pObject : deferredReleases)
+    {
+        pObject->Release();
+    }
 }
 
 void CStaticLock::Unlock()
 {
+    ASSERT(t_staticLockDepth > 0);
+    --t_staticLockDepth;
     LeaveCriticalSection(&g_csStatic);
+}
+
+void CStaticLock::DeferRelease(_In_opt_ IUnknown* pObject)
+{
+    if (pObject != nullptr)
+    {
+        if (t_staticLockDepth > 0)
+        {
+            t_deferredReleases.push_back(pObject);
+        }
+        else
+        {
+            pObject->Release();
+        }
+    }
 }
 
 bool CStaticLock::IsOwnedByCurrentThread()

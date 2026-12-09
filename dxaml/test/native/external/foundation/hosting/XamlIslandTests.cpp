@@ -4446,8 +4446,9 @@ void XamlIslandTests::RestartWithNewApplicationRefreshesMetadataProvider()
                 weakApp = Platform::WeakReference(app);
                 auto wxm = WindowsXamlManager::InitializeForCurrentThread();
 
-                // Give the Application an owned Window with XAML content that closes before XAML shuts down,
-                // verifying Application teardown inside XamlCore::Close safely releases closed Window members.
+                // Give the Application an owned Window with XAML content that is never activated or closed
+                // before XAML shuts down, verifying XamlCore::Close tears down unclosed DesktopWindowImpl
+                // instances before DXamlCore is deleted and Application release does not touch a deleted core.
                 auto window = ref new Window();
                 auto windowContent = ref new Grid();
                 auto button = ref new Button();
@@ -4455,7 +4456,6 @@ void XamlIslandTests::RestartWithNewApplicationRefreshesMetadataProvider()
                 windowContent->Children->Append(button);
                 window->Content = windowContent;
                 app->SetOwnedWindow(window);
-                window->Close();
                 button = nullptr;
                 windowContent = nullptr;
                 window = nullptr;

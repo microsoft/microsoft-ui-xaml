@@ -453,6 +453,30 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
         CCoreServices* pCoreHandle = pCore->GetHandle();
         ASSERT(pCoreHandle); // Unexpected that we'd not have a valid CCoreServices at this point.
 
+        // Close all outstanding desktop Window instances before closing XamlIslandRootCollection
+        // and deleting DXamlCore. Closing a Window's private DesktopWindowXamlSource alone leaves
+        // DesktopWindowImpl unclosed, so a later release of the Window (e.g. when a native Application
+        // holding an unactivated or unclosed Window is released after core teardown) would run
+        // DesktopWindowImpl::Shutdown() against a deleted DXamlCore.
+        if (!pCore->m_handleToDesktopWindowMap.empty())
+        {
+            std::vector<HWND> hwndsToClose;
+            hwndsToClose.reserve(pCore->m_handleToDesktopWindowMap.size());
+            for (const auto& [hwnd, window] : pCore->m_handleToDesktopWindowMap)
+            {
+                hwndsToClose.push_back(hwnd);
+            }
+
+            for (HWND hwnd : hwndsToClose)
+            {
+                auto iter = pCore->m_handleToDesktopWindowMap.find(hwnd);
+                if (iter != pCore->m_handleToDesktopWindowMap.end())
+                {
+                    iter->second->CloseForCoreShutdown();
+                }
+            }
+        }
+
         // Close all the outstanding DesktopWindowXamlSource and XamlIsland instances.  This releases
         // ContentIsland and related IXP objects before we shut everything down.
         if (CXamlIslandRootCollection* xamlIslandRootCollection = pCoreHandle->GetXamlIslandRootCollection())

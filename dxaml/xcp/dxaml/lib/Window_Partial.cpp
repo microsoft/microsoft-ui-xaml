@@ -292,6 +292,14 @@ _Check_return_ HRESULT Window::CloseImpl()
     return S_OK;
 }
 
+void Window::CloseForCoreShutdown()
+{
+    if (m_spWindowImpl)
+    {
+        m_spWindowImpl->CloseForCoreShutdown();
+    }
+}
+
 // ----------------------------------------------------------------------
 //                              IWindow3
 // ----------------------------------------------------------------------
