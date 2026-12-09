@@ -159,9 +159,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         storyboard.Completed += onCompleted;
                         tabView.SelectedIndex = 1;
                     });
-                    RunOnUIThread.WaitForTick();
-                    Verify.IsFalse(completed.WaitOne(0), "Entering the state starts its one-hour storyboard.");
-                    RunOnUIThread.Execute(() => tabView.SelectedIndex = 2);
+                    Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The running storyboard must produce a frame.");
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(ClockState.Active, storyboard.GetCurrentState());
+                        Verify.IsFalse(completed.WaitOne(0), "The storyboard must still be running before the repeated request.");
+                        tabView.SelectedIndex = 2;
+                    });
                     Verify.IsTrue(completed.WaitOne(DefaultWaitTimeInMS), "The repeated non-animated request must complete the running storyboard.");
                 }
                 finally
