@@ -1,0 +1,18 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+namespace InkLabCpp
+{
+    [default_interface]
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+    }
+
+    // InkToolbarCustomPen sample: a flat rectangular nib, rotated 45 degrees, that ignores pressure.
+    runtimeclass CalligraphyPen : Microsoft.UI.Xaml.Controls.InkToolbarCustomPen
+    {
+        CalligraphyPen();
+        Int32 CreateCount{ get; };
+    }
+}

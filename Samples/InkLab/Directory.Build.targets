@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- Only the fre flavour of the product is built here, so a Debug sample (amd64chk) must still
+         stage from amd64fre rather than silently launching on the stale package binaries. -->
+    <InkLabBinDir Condition="Exists('$(ArtifactsBinDir)Product\')">$(ArtifactsBinDir)</InkLabBinDir>
+    <InkLabBinDir Condition="'$(InkLabBinDir)' == ''">$([System.String]::Copy('$(ArtifactsBinDir)').Replace('chk\','fre\'))</InkLabBinDir>
+    <!-- Point the app at another product build with /p:InkLabProductDir=<dir>\ (and InkLabSymbolsDir), or
+         set /p:InkLabStageProduct=false to run purely on the binaries from the restored WinUI package. -->
+    <InkLabProductDir Condition="'$(InkLabProductDir)' == ''">$(InkLabBinDir)Product\</InkLabProductDir>
+    <InkLabSymbolsDir Condition="'$(InkLabSymbolsDir)' == ''">$(InkLabBinDir)Symbols\Product\</InkLabSymbolsDir>
+  </PropertyGroup>
+
+  <!--
+    The sample restores WinUI from the locally produced package, which lags the working tree. Restage
+    the current product build so every binary in the output folder comes from one build - a mismatch
+    surfaces as an InvalidCastException during startup.
+  -->
+  <Target Name="StageLocalWinUIProduct" AfterTargets="Build" Condition="'$(InkLabStageProduct)' != 'false'">
+    <Error Condition="!Exists('$(InkLabProductDir)')"
+           Text="InkLab: no local product build at '$(InkLabProductDir)'. Build the product first." />
+    <ItemGroup>
+      <InkLabProductFile Include="$(InkLabProductDir)*.dll;$(InkLabProductDir)*.winmd;$(InkLabProductDir)*.pri" />
+      <InkLabProductFile Include="$(InkLabSymbolsDir)Microsoft.UI.Xaml.Controls.pdb"
+                          Condition="Exists('$(InkLabSymbolsDir)Microsoft.UI.Xaml.Controls.pdb')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(InkLabProductFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="InkLab: staged local product binaries from $(InkLabProductDir)" />
+  </Target>
+
+  <!--
+    The locally produced WinUI package ships an empty runtimes-framework\package.appxfragment, so the
+    self-contained reg-free manifest gets no Microsoft.UI.Xaml*.dll classes and startup fails with
+    CLASS_E_CLASSNOTAVAILABLE activating XamlControlsXamlMetaDataProvider. Build a fragment from the
+    package's LiftedWinRTClassRegistrations.xml (WinUI servers only; IXP has its own fragment).
+  -->
+  <UsingTask TaskName="InkLabWriteWinUIFragment" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Registrations ParameterType="System.String" Required="true" />
+      <OutFragment ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Xml.Linq" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        XNamespace ns = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+        var servers = XDocument.Load(Registrations).Descendants(ns + "InProcessServer")
+            .Where(s => ((string)s.Element(ns + "Path") ?? "").StartsWith("Microsoft.UI.Xaml", System.StringComparison.OrdinalIgnoreCase))
+            .Select(s => new XElement(ns + "Extension", new XAttribute("Category", "windows.activatableClass.inProcessServer"), s));
+        new XDocument(new XElement(ns + "Fragment", new XElement(ns + "Extensions", servers))).Save(OutFragment);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AddWinUIRegFreeFragment"
+          AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          BeforeTargets="CreateWinRTRegistration">
+    <ItemGroup>
+      <_InkLabRegistrations Include="%(WindowsAppSdkComponentPackages.Identity)build\native\LiftedWinRTClassRegistrations.xml"
+                               Condition="Exists('%(WindowsAppSdkComponentPackages.Identity)build\native\LiftedWinRTClassRegistrations.xml')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_InkLabRegistrationsFile>@(_InkLabRegistrations)</_InkLabRegistrationsFile>
+      <_InkLabFragment>$(IntermediateOutputPath)WinUI.appxfragment</_InkLabFragment>
+    </PropertyGroup>
+    <Warning Condition="'$(_InkLabRegistrationsFile)' == ''" Text="InkLab: LiftedWinRTClassRegistrations.xml not found; WinUI classes will not be registered." />
+    <InkLabWriteWinUIFragment Condition="'$(_InkLabRegistrationsFile)' != ''"
+                                 Registrations="$(_InkLabRegistrationsFile)" OutFragment="$(_InkLabFragment)" />
+    <ItemGroup Condition="'$(_InkLabRegistrationsFile)' != ''">
+      <MicrosoftWindowsAppSDKAppxFragmentFiles Include="$(_InkLabFragment)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publish output is what gets zipped and handed round, so it needs the same restaging. -->
+  <Target Name="StageLocalWinUIProductForPublish" AfterTargets="Publish" Condition="'$(InkLabStageProduct)' != 'false'">
+    <ItemGroup>
+      <InkLabPublishFile Include="$(InkLabProductDir)*.dll;$(InkLabProductDir)*.winmd;$(InkLabProductDir)*.pri" />
+    </ItemGroup>
+    <Copy SourceFiles="@(InkLabPublishFile)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="InkLab: staged local product binaries into $(PublishDir)" />
+  </Target>
+
+  <Target Name="InkLabReportApiGating" BeforeTargets="PrepareForBuild">
+    <Message Importance="high" Text="InkLab: INK_CONTAINER_PARITY=$(InkContainerParity) INK_STENCIL_PARITY=$(InkStencilParity) (InkLabParity=$(InkLabParity))" />
+  </Target>
+
+</Project>
