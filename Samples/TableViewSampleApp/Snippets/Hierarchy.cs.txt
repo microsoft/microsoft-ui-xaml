@@ -1,9 +1,16 @@
+// A Refresh recomputes the whole tree, so the filter waits until typing pauses instead of running per keystroke.
+private readonly DispatcherQueueTimer _filterTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+
 // The CollectionViewSource and its HierarchyDescription and SortDescriptions are declared in the page's markup.
 InitializeComponent();
 Processes.Source = ProcessList;
 ProcessTable.ItemsSource = Processes.View;
 // A ListView over the same view shows the tree's nodes depth first.
 ViewList.ItemsSource = Processes.View;
+
+_filterTimer.Interval = TimeSpan.FromMilliseconds(250);
+_filterTimer.IsRepeating = false;
+_filterTimer.Tick += (_, _) => ApplyFilter();
 
 // One flat list: each child process records its parent's id in ParentPid.
 public ObservableCollection<ProcessItem> ProcessList { get; } = new();
@@ -13,6 +20,13 @@ private void OnProcessFilter(object sender, FilterEventArgs e) =>
     e.Accepted = Query.Length == 0 || ((ProcessItem)e.Item).Name.Contains(Query, StringComparison.CurrentCultureIgnoreCase);
 
 private void OnFilterChanged(object sender, TextChangedEventArgs e)
+{
+    // Restarted on each keystroke.
+    _filterTimer.Stop();
+    _filterTimer.Start();
+}
+
+private void ApplyFilter()
 {
     Processes.Refresh();
 }

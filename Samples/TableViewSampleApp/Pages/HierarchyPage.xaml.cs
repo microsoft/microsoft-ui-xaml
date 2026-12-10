@@ -5,6 +5,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
@@ -23,6 +24,11 @@ public sealed partial class HierarchyPage : SamplePageBase
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private int _nextPid = 30_000;
 
+    // <snippet>
+    // A Refresh recomputes the whole tree, so the filter waits until typing pauses instead of running per keystroke.
+    private readonly DispatcherQueueTimer _filterTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+    // </snippet>
+
     public HierarchyPage()
     {
         Reload();
@@ -38,6 +44,12 @@ public sealed partial class HierarchyPage : SamplePageBase
         ProcessTable.SelectionChanged += (_, _) => RefreshReadouts();
         _timer.Tick += (_, _) => Tick();
         TrackTimer(_timer, () => LiveToggle.IsOn);
+        // <snippet>
+        _filterTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _filterTimer.IsRepeating = false;
+        _filterTimer.Tick += (_, _) => ApplyFilter();
+        // </snippet>
+        TrackTimer(_filterTimer);
         InitializeSample(Status);
     }
 
@@ -80,8 +92,15 @@ public sealed partial class HierarchyPage : SamplePageBase
             return; // snippet:skip
         } // snippet:skip
 
+        // Restarted on each keystroke.
+        _filterTimer.Stop();
+        _filterTimer.Start();
+    }
+
+    private void ApplyFilter()
+    {
         Processes.Refresh();
-        SetLastAction(Query.Length == 0 ? "Filter cleared" : "Filter: " + Query);
+        SetLastAction(Query.Length == 0 ? "Filter cleared" : "Filter: " + Query); // snippet:skip
     }
     // </snippet>
 
