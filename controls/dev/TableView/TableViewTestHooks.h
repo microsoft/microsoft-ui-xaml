@@ -30,6 +30,7 @@ public:
 
     static uint32_t GetRowHierarchyRestampCount();
     static void ExpandRowSubtree(winrt::IInspectable const& tableView, winrt::IInspectable const& row);
+    static bool IsTreeRow(winrt::IInspectable const& row);
     // Called by TableView each time it restamps its realized rows.
     static void NoteRowHierarchyRestamp();
 };

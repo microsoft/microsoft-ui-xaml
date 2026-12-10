@@ -133,12 +133,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var ada = FindTreeRow(tableView, "Ada");
-                Verify.AreEqual(1, ada.Level, "Ada is a root.");
+                Verify.AreEqual(0, ada.Level, "Ada is a root: Level is the 0-based depth.");
                 Verify.IsTrue(ada.IsExpandable, "Ada has children.");
                 Verify.IsTrue(ada.IsExpanded, "Ada is expanded after ExpandAllRows.");
 
                 var dan = FindTreeRow(tableView, "Dan");
-                Verify.AreEqual(3, dan.Level, "Dan is a grandchild.");
+                Verify.AreEqual(2, dan.Level, "Dan is a grandchild.");
+                Verify.AreEqual(3, GetRowPeer(dan).GetLevel(), "UIA reports Level + 1, as for TreeViewItem.");
                 Verify.IsFalse(dan.IsExpandable, "Dan is a leaf.");
             });
         }
@@ -1135,7 +1136,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     foreach (var name in new[] { "Ada", "Ben", "Dan" })
                     {
                         var row = FindTreeRow(table, name);
-                        var indent = (grouped ? 16.0 : 0.0) + (row.Level - 1) * 16.0;
+                        var indent = (grouped ? 16.0 : 0.0) + row.Level * 16.0;
                         Verify.AreEqual(indent + 24.0, GetRowCell(row, 0).Padding.Left,
                             $"ParentBy cell reservation stays unchanged: {name}, {grouped}, {flow}, {density}.");
                         Verify.AreEqual(indent, GetChevron(table, name).Margin.Left,
@@ -1713,7 +1714,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(141, GetProjectedCount(tableView), "Top, its children and their children.");
                 var repeater = GetRowsRepeater(tableView);
                 var shownChildren = GetRealizedRows(tableView)
-                    .Where(r => repeater.GetElementIndex(r) >= 0 && r.Level == 2)
+                    .Where(r => repeater.GetElementIndex(r) >= 0 && r.Level == 1)
                     .Select(r => NameOf(r.DataContext))
                     .OrderBy(n => n)
                     .ToList();

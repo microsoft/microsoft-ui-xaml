@@ -3170,7 +3170,7 @@ void TableView::OnRowElementIndexChanged(
 
     // ...and so must hierarchy state: a moved row may be at a new depth. Only tree rows have one; a flat or grouped
     // data row keeps its Level 0 and lead-cell padding through an index change.
-    if (IsHierarchicalRowSource() || rowImpl->Level() > 0)
+    if (IsHierarchicalRowSource() || rowImpl->IsTreeRow())
     {
         RefreshRowHierarchyState(row, args.NewIndex());
     }
@@ -3191,7 +3191,7 @@ void TableView::RefreshRowHierarchyState(winrt::TableViewRow const& row, int32_t
 
     auto const rowImpl = winrt::get_self<TableViewRow>(row);
 
-    // Ask the source whether it is a tree: a leaf root (Level 1, not expandable) looks like a
+    // Ask the source whether it is a tree: a leaf root (Level 0, not expandable) looks like a
     // grouped data row but must still reserve chevron width. Flat and grouped rows carry no tree
     // state, so their row info (for grouped rows, a scan of the headers after a change) is not read.
     const bool isHierarchicalRow =
@@ -3204,12 +3204,14 @@ void TableView::RefreshRowHierarchyState(winrt::TableViewRow const& row, int32_t
         TryGetRowInfo(index, rowInfo) && rowInfo.Kind == TableViewRowKind::Data;
     if (!hasRowInfo)
     {
-        rowImpl->SetHierarchyStateInternal(0, false, false);
+        rowImpl->SetHierarchyStateInternal(false, 0, false, false);
         return;
     }
 
+    // TableViewRowInfo.Level is 1-based (0: not a tree row); TableViewRow.Level is the 0-based depth.
     rowImpl->SetHierarchyStateInternal(
-        (std::max)(1, rowInfo.Level),
+        true,
+        (std::max)(1, rowInfo.Level) - 1,
         rowInfo.IsExpandable,
         rowInfo.IsExpanded);
 }

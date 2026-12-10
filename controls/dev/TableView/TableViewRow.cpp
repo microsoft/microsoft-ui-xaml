@@ -890,7 +890,7 @@ void TableViewRow::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
     }
 
     // Unmodified only: Ctrl+arrow is focus-without-select; Shift/Alt chords belong to the app.
-    if (!args.Handled() && Level() > 0 && IsRowItselfFocused() &&
+    if (!args.Handled() && m_isTreeRow && IsRowItselfFocused() &&
         !IsKeyDown(winrt::VirtualKey::Control) &&
         !IsKeyDown(winrt::VirtualKey::Shift) &&
         !IsKeyDown(winrt::VirtualKey::Menu))
@@ -1405,10 +1405,9 @@ void TableViewRow::SetIsSelectedInternal(bool isSelected)
     UpdateVisualState(true /* useTransitions */);
 }
 
-void TableViewRow::SetHierarchyStateInternal(int32_t level, bool isExpandable, bool isExpanded)
+void TableViewRow::SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool isExpandable, bool isExpanded)
 {
-    const int32_t previousLevel = Level();
-    const bool isTreeRelated = level > 0 || previousLevel > 0;
+    const bool isTreeRelated = isTreeRow || m_isTreeRow;
 
     // A change is announced only for the item the row showed before; a recycled row moving to another item is not a
     // state change any client saw. The item is held, so a new object at a freed address cannot pass for it.
@@ -1424,9 +1423,10 @@ void TableViewRow::SetHierarchyStateInternal(int32_t level, bool isExpandable, b
         m_hierarchyStampedItem.set(nullptr);
     }
     const winrt::ExpandCollapseState oldState = HierarchyExpandCollapseState();
+    m_isTreeRow = isTreeRow;
 
     // Guarded: setters box before SetValue, and re-preparing onto the same node is the common case.
-    if (previousLevel != level)
+    if (Level() != level)
     {
         Level(level);
     }
@@ -1466,7 +1466,7 @@ void TableViewRow::SetHierarchyStateInternal(int32_t level, bool isExpandable, b
 // Computed here, not on the peer, so transitions are measurable without forcing a peer.
 winrt::ExpandCollapseState TableViewRow::HierarchyExpandCollapseState()
 {
-    if (Level() <= 0 || !IsExpandable())
+    if (!m_isTreeRow || !IsExpandable())
     {
         return winrt::ExpandCollapseState::LeafNode;
     }
@@ -1517,8 +1517,7 @@ bool TableViewRow::IsRowItselfFocused()
 // tree row has no gutter and needs no hierarchy state: only the lead cell's padding is kept.
 void TableViewRow::ApplyHierarchyAffordance()
 {
-    const int32_t level = Level();
-    const bool isHierarchical = level > 0;
+    const bool isHierarchical = m_isTreeRow;
 
     if (isHierarchical || m_hierarchyStatesApplied)
     {
@@ -1600,32 +1599,22 @@ winrt::FrameworkElement TableViewRow::EnsureExpanderGutter()
     return gutter;
 }
 
-// Level is the 1-based tree depth (0: not a tree row); a root gets no indent beyond the gutter.
+// Level is the 0-based tree depth; a root gets no indent beyond the gutter. A tree is never grouped
+// (CollectionViewSource refuses grouping with a hierarchy), so there is no group header offset to add.
 double TableViewRow::HierarchyIndent()
 {
-    const int32_t level = Level();
-    if (level <= 0)
+    if (!m_isTreeRow)
     {
         return 0.0;
     }
 
     double indentSize = TableViewDetails::c_defaultRowIndentSize;
-    double baseIndent = 0.0;
     if (auto const owner = GetOwningTableView())
     {
-        auto const ownerImpl = winrt::get_self<TableView>(owner);
-
-        indentSize = ownerImpl->GetRowIndentSize();
-
-        // Under a group header, roots are indented by its gutter + spacing (not its Padding);
-        // ungrouped roots stay flush.
-        if (ownerImpl->IsGroupedRowSource())
-        {
-            baseIndent = ownerImpl->GetGroupHeaderContentOffset();
-        }
+        indentSize = winrt::get_self<TableView>(owner)->GetRowIndentSize();
     }
 
-    return baseIndent + (level - 1) * indentSize;
+    return (std::max)(0, Level()) * indentSize;
 }
 
 // Reserves lead-cell wrapper space for hierarchy chevrons or flat section-row text alignment.
@@ -1643,7 +1632,7 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
         return;
     }
 
-    const bool isHierarchical = Level() > 0;
+    const bool isHierarchical = m_isTreeRow;
     auto const owner = GetOwningTableView();
     auto const ownerImpl = owner ? winrt::get_self<TableView>(owner) : nullptr;
     const bool alignSectionContent = !isHierarchical && ownerImpl && ownerImpl->IsGroupedRowSource();
@@ -1789,7 +1778,7 @@ void TableViewRow::UpdateExpanderGutterClip()
     }
 
     // Every column hidden: clip away and disable hit-testing until the next arrange.
-    if (Level() > 0 && m_cellsArranged && m_leadCellWidth < 0.0)
+    if (m_isTreeRow && m_cellsArranged && m_leadCellWidth < 0.0)
     {
         auto geometry = gutter.Clip();
         if (!geometry)
@@ -1812,7 +1801,7 @@ void TableViewRow::UpdateExpanderGutterClip()
     }
 
     // Not arranged yet (or flat): leave the gutter unclipped until the first arrange reports a slot.
-    if (Level() <= 0 || m_leadCellWidth < 0.0 || m_cellsArrangedHeight <= 0.0)
+    if (!m_isTreeRow || m_leadCellWidth < 0.0 || m_cellsArrangedHeight <= 0.0)
     {
         if (gutter.Clip())
         {
@@ -2648,7 +2637,7 @@ void TableViewRow::RefreshFrozenColumnLayout(double horizontalOffset, double lea
         // Same gate as ApplyHierarchyAffordance: flat rows skip this on every scroll pass, but a
         // row leaving a tree still resets its gutter Translation.
         auto const gutter = m_rowExpanderGutter.get();
-        if (gutter && (Level() > 0 || gutter.Translation().x != 0.0f))
+        if (gutter && (m_isTreeRow || gutter.Translation().x != 0.0f))
         {
             SyncExpanderGutterWithLeadCell(host);
         }
@@ -2666,7 +2655,7 @@ void TableViewRow::SyncExpanderGutterWithLeadCell(winrt::Panel const& host)
     }
 
     float offset = 0.0f;
-    if (Level() > 0)
+    if (m_isTreeRow)
     {
         auto const children = host.Children();
         for (uint32_t i = 0; i < children.Size(); ++i)

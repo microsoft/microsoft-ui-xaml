@@ -640,7 +640,8 @@ namespace MUXControlsTestApp
             {
                 var employee = row.DataContext as HierarchyTestEmployee;
                 string mark = row.IsExpandable ? (row.IsExpanded ? "-" : "+") : string.Empty;
-                return (employee == null ? "?" : employee.Name) + row.Level + mark;
+                // The 1-based depth (Level is 0-based), as UI Automation reports it.
+                return (employee == null ? "?" : employee.Name) + (row.Level + 1) + mark;
             }
 
             var header = element as TableViewGroupHeader ?? FindDescendant<TableViewGroupHeader>(element);

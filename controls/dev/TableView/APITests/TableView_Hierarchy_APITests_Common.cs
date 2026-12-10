@@ -521,9 +521,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return cvs;
         }
 
-        // Projected rows as one space-separated string. Data row: Name, then Level and a state mark
-        // when Level > 0 ('+' collapsed, '-' expanded, nothing for a leaf). Group header: [key].
-        // Example: "Ada1- Ben2+ Cy2 Eve1+ Gus1".
+        // Projected rows as one space-separated string. Data row: Name and, for a tree row, its 1-based depth
+        // (TableViewRow.Level + 1, the UIA level) and a state mark ('+' collapsed, '-' expanded, nothing for a
+        // leaf). Group header: [key]. Example: "Ada1- Ben2+ Cy2 Eve1+ Gus1".
         internal static string TreeLabels(TableView tableView)
         {
             var parts = new List<string>();
@@ -550,13 +550,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         internal static string RowLabel(TableViewRow row)
         {
             var name = NameOf(row.DataContext);
-            if (row.Level == 0)
+            if (!Microsoft.UI.Private.Controls.TableViewTestHooks.IsTreeRow(row))
             {
+                Verify.AreEqual(0, row.Level, $"Row {name} is not a tree row, so its Level is 0.");
                 return name;
             }
 
             var mark = row.IsExpandable ? (row.IsExpanded ? "-" : "+") : "";
-            return $"{name}{row.Level}{mark}";
+            return $"{name}{row.Level + 1}{mark}";
         }
 
         internal static void VerifyTree(TableView tableView, string expected, string context)

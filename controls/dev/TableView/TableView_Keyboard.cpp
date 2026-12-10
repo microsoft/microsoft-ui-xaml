@@ -4068,7 +4068,7 @@ bool TableView::TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args)
 
         // Treegrid level: forward expands a collapsed node else drills in; backward collapses an
         // expanded node else moves to the parent. Shift chords keep the plain drill.
-        if (row.Level() > 0 && !IsKeyDown(winrt::VirtualKey::Shift))
+        if (winrt::get_self<TableViewRow>(row)->IsTreeRow() && !IsKeyDown(winrt::VirtualKey::Shift))
         {
             if (drillIn && row.IsExpandable() && !row.IsExpanded())
             {

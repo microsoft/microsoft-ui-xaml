@@ -98,7 +98,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string StatusText = "StatusTextBlock";
 
         // Read-only TextBox describing HierarchyTable, as "key=value" fields joined by ';':
-        //   tree=<projection label>   rows in order as Name + Level + mark ('+' collapsed, '-' expanded,
+        //   tree=<projection label>   rows in order as Name + depth + mark ('+' collapsed, '-' expanded,
         //                             nothing for a leaf); group headers as [key]
         //   rtl=<projection label>    the same for HierarchyRtlTable
         //   selected=<name|none>      HierarchyTable.SelectedItem
@@ -190,7 +190,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         //   |  +- Dan
         //   +- Cy
         //
-        // Roots start collapsed. Level is 1-based for tree rows (roots are 1).
+        // Roots start collapsed. Labels give the 1-based depth (TableViewRow.Level + 1; roots are 1).
 
         internal static readonly int[] HierarchyIds = { 1, 2, 3, 4, 5, 6, 7 };
         internal static readonly int?[] HierarchyManagerIds = { null, 1, 1, 2, null, 5, 99 };

@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "common.h"
 #include "TableView.h"
+#include "TableViewRow.h"
 #include "TableViewTestHooks.h"
 
 #include <atomic>
@@ -170,4 +171,10 @@ void TableViewTestHooks::ExpandRowSubtree(winrt::IInspectable const& tableView, 
     {
         table->ExpandRowSubtree(row.as<winrt::UIElement>());
     }
+}
+
+bool TableViewTestHooks::IsTreeRow(winrt::IInspectable const& row)
+{
+    auto const tableViewRow = row.try_as<winrt::TableViewRow>();
+    return tableViewRow && winrt::get_self<TableViewRow>(tableViewRow)->IsTreeRow();
 }

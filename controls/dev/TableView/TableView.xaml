@@ -472,7 +472,7 @@
                                 </VisualState>
                             </VisualStateGroup>
 
-                            <!-- Hierarchy groups. Inert for flat/grouped sources (Level 0). -->
+                            <!-- Hierarchy groups. Inert for flat/grouped sources (no tree rows). -->
                             <VisualStateGroup x:Name="RowExpansionStates">
                                 <VisualState x:Name="RowCollapsed">
                                     <VisualState.Setters>

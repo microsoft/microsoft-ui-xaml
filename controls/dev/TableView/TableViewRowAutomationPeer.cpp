@@ -153,9 +153,8 @@ void TableViewRowAutomationPeer::ShowContextMenuCore()
 
 bool TableViewRowAutomationPeer::IsHierarchicalRow() const
 {
-    // Level: 0 for flat/grouped, 1-based for tree rows.
     auto const row = GetRow();
-    return row && row.Level() > 0;
+    return row && winrt::get_self<TableViewRow>(row)->IsTreeRow();
 }
 
 winrt::TableView TableViewRowAutomationPeer::GetOwningTableView()
@@ -955,10 +954,10 @@ int32_t TableViewRowAutomationPeer::ComputeLevel()
         return provided;
     }
 
-    // Tree Level is already 1-based; 0 (neither a tree row nor under nested groups) is UIA's "not specified".
-    if (auto const row = GetRow(); row && row.Level() > 0)
+    // UIA levels are 1-based (0 is "not specified"): a tree row's 0-based Level plus one, as TreeViewItem's.
+    if (auto const row = GetRow(); row && winrt::get_self<TableViewRow>(row)->IsTreeRow())
     {
-        return row.Level();
+        return row.Level() + 1;
     }
     auto const tableView = GetOwningTableView();
     return tableView ? LevelAt(tableView, GetRowIndex()) : 0;

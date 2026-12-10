@@ -73,7 +73,10 @@ public:
     void SetIsSelectedInternal(bool isSelected);
 
     // Owner-only writer for the read-only hierarchy DPs. Level 0 clears (flat/grouped sources).
-    void SetHierarchyStateInternal(int32_t level, bool isExpandable, bool isExpanded);
+    // level: the 0-based tree depth; 0 for a row that is not a tree row.
+    void SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool isExpandable, bool isExpanded);
+    // A row of a tree (hierarchical) source, at any Level.
+    bool IsTreeRow() const noexcept { return m_isTreeRow; }
 
     // Re-applies indent and chevron; template apply and cell rebuild both discard prior layout.
     void ApplyHierarchyAffordance();
@@ -247,6 +250,7 @@ private:
     bool m_rowExpanderGutterResolved{ false };
     // The hierarchy visual states were last set for a tree row; a flat row that never was one skips them.
     bool m_hierarchyStatesApplied{ false };
+    bool m_isTreeRow{ false };
     // The item the hierarchy state was last stamped for (tree rows only): a change of state is announced to UI
     // Automation only for the same item, never for a recycled row moving to another one.
     tracker_ref<winrt::IInspectable> m_hierarchyStampedItem{ this };
