@@ -97,8 +97,12 @@ public:
 
     // ExpandCollapsePattern state: LeafNode unless an expandable tree row.
     winrt::ExpandCollapseState HierarchyExpandCollapseState();
-    // A cleared row forgets its item; prepared again for it, it counts as a new item.
-    void ReleaseHierarchyStamp() { m_hierarchyStampedItem.set(nullptr); }
+    // A cleared row forgets its item; prepared again for it, it counts as a new item. A press on its chevron ends with it.
+    void ReleaseHierarchyStamp()
+    {
+        m_hierarchyStampedItem.set(nullptr);
+        m_isGutterPressed = false;
+    }
 
     // Used by automation peers to enumerate live cells after template application.
     winrt::Panel GetCellsHostPanelInternal() const { return m_cellsHost.get(); }

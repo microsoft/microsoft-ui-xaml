@@ -1415,6 +1415,11 @@ void TableViewRow::SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool
     {
         m_hierarchyStampedItem.set(nullptr);
     }
+    if (!isSameItem)
+    {
+        // A press on the chevron of the item the row showed before must not toggle the item it shows now.
+        m_isGutterPressed = false;
+    }
     const winrt::ExpandCollapseState oldState = HierarchyExpandCollapseState();
     m_isTreeRow = isTreeRow;
 

@@ -2292,6 +2292,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a chevron press does not carry over to the item a recycled row shows next: the row pressed leaves the view, and the release on whichever row now shows an expandable item toggles nothing.")]
+        public void VerifyChevronPressDoesNotSurviveRecycling()
+        {
+            var list = MakeTree();
+            RunOnUIThread.Execute(() => list.Remove(Named(list, "Cy")));
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.PressRowExpander(FindTreeRow(tableView, "Ada"), 1), "Pointer 1 presses Ada's chevron.");
+                // Ben becomes a root in Ada's place, shown by a recycled row.
+                list.Remove(Named(list, "Ada"));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ben1+ Eve1+ Gus1", "Ada left; her child is a root");
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    Verify.IsFalse(Microsoft.UI.Private.Controls.TableViewTestHooks.ReleaseRowExpander(row, 1), $"The release on {NameOf(row.DataContext)} was not pressed on it.");
+                }
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ben1+ Eve1+ Gus1", "nothing toggled"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies Left on a child selects its parent even when a focus handler inserts a row above it while focus moves.")]
         public void VerifyLeftToParentSelectsParentAfterFocusHandlerShiftsRows()
         {
