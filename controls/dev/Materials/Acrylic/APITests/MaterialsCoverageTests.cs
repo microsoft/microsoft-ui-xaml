@@ -443,15 +443,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        // Scenario: host a MicaBackdrop in a SystemBackdropElement in the test content and read the displayed screen pixel at
-        //           its center: first for a backdrop created with Kind=BaseAlt, then for a new one with the default Kind (Base),
-        //           then change Kind of that connected backdrop to BaseAlt and back to Base.
-        // Expected: the two kinds render differently (checked first, as a precondition); changing Kind on the connected
-        //           backdrop repaints it like a backdrop created with that Kind.
+        // Scenario (Windows 11 only; Mica is not available on Windows 10, where the test logs and returns): host a MicaBackdrop
+        //           in a SystemBackdropElement in the active test window and read the displayed screen pixel at its center:
+        //           first for the empty host, then for a backdrop created with Kind=BaseAlt, then for a new one with the default
+        //           Kind (Base), then change Kind of that connected backdrop to BaseAlt and back to Base.
+        // Expected: the backdrop paints the host, and the two kinds render differently (both checked first, as
+        //           preconditions); changing Kind on the connected backdrop repaints it like a backdrop created with that Kind.
         // A failure means: Kind changes are not applied to a MicaBackdrop that is already in use.
         [TestMethod]
         public void MicaBackdropKindChangeRepaintsConnectedBackdrop()
         {
+            // UniversalApiContract 14 is Windows 11, the first version with Mica.
+            if (!PlatformConfiguration.IsOsVersionGreaterThan(OSVersion.TwentyOneH1))
+            {
+                Log.Warning("Mica requires Windows 11; the rendered Kind-change check does not apply to this OS.");
+                return;
+            }
+
             SystemBackdropElement host = null;
             MicaBackdrop mica = null;
             (int X, int Y) center = default;
@@ -459,7 +467,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Log.Comment("MicaController.IsSupported() = " + MicaController.IsSupported());
-                Verify.IsTrue(MicaController.IsSupported(), "Environment precondition: Mica is supported on this machine");
+                Verify.IsTrue(MicaController.IsSupported(), "Environment precondition: Mica is supported on this Windows 11 machine");
+                // Mica draws its inactive fallback color while the window is not active; keep the test window active.
+                MUXControlsTestApp.App.CurrentWindow.Activate();
                 host = new SystemBackdropElement
                 {
                     Width = 200,
@@ -474,12 +484,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
+                RunOnUIThread.Execute(() => center = GetScreenPixelAtCenter(host));
+                Color emptyPixel = ReadSettledScreenPixel(center, "the empty SystemBackdropElement");
+
                 RunOnUIThread.Execute(() =>
-                {
-                    center = GetScreenPixelAtCenter(host);
-                    CallProduct("Connecting a BaseAlt MicaBackdrop", () => host.SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt });
-                });
-                Color baseAltPixel = ReadSettledScreenPixel(center, "a new BaseAlt backdrop");
+                    CallProduct("Connecting a BaseAlt MicaBackdrop", () => host.SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt }));
+                Color baseAltPixel = ReadSettledScreenPixel(center, "a new BaseAlt backdrop", emptyPixel);
+                Verify.IsFalse(ColorsMatch(baseAltPixel, emptyPixel), string.Format(CultureInfo.InvariantCulture,
+                    "Precondition: the BaseAlt Mica ({0}) paints over the empty host ({1})", baseAltPixel, emptyPixel));
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -487,7 +499,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(MicaKind.Base, mica.Kind, "Default Kind");
                     CallProduct("Connecting a Base MicaBackdrop", () => host.SystemBackdrop = mica);
                 });
-                Color basePixel = ReadSettledScreenPixel(center, "a new Base backdrop");
+                Color basePixel = ReadSettledScreenPixel(center, "a new Base backdrop", baseAltPixel);
                 Verify.IsFalse(ColorsMatch(basePixel, baseAltPixel), string.Format(CultureInfo.InvariantCulture,
                     "Precondition: Base ({0}) and BaseAlt ({1}) Mica render differently on this machine", basePixel, baseAltPixel));
 
@@ -630,11 +642,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Color lastPixel = default;
                     var transitionPixels = new List<Color>();
+                    int unreadableFrames = 0;
                     bool repainted = WaitForFrameCondition(() =>
                         {
                             lastPixel = ReadScreenPixel(center);
                             if (!ReferenceEquals(settled, api.CompositionBrush))
                             {
+                                return false;
+                            }
+                            if (lastPixel.A != 255)
+                            {
+                                unreadableFrames++;
                                 return false;
                             }
                             if (ColorsMatch(lastPixel, repaintColor))
@@ -648,6 +666,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             return false;
                         });
                     Verify.IsTrue(repainted, "The settled fallback brush should paint the new FallbackColor (last screen pixel " + lastPixel + ")");
+                    Verify.AreEqual(0, unreadableFrames, "The screen pixel could be read in every frame of the repaint");
                     // With animations off the color change is not animated (AcrylicBrush::MakeColorAnimation uses the shortest
                     // allowed duration), so the rendered frames jump from the old color to the new one. One or two frames in
                     // between are tolerated for frame timing; an animated transition shows a color ramp over many frames.
@@ -891,17 +910,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return actual.A == 255 && Math.Abs(actual.R - expected.R) <= 2 && Math.Abs(actual.G - expected.G) <= 2 && Math.Abs(actual.B - expected.B) <= 2;
         }
 
-        // Waits until the displayed screen pixel at 'point' is readable and has not changed for SettledFrameCount rendered
-        // frames (a newly connected system backdrop fades in), and returns it.
-        private static Color ReadSettledScreenPixel((int X, int Y) point, string what)
+        // Waits until the displayed screen pixel at 'point' is readable, differs from 'previous' (when given: the state the
+        // screen is changing from), and has not changed for SettledFrameCount rendered frames (a newly connected system
+        // backdrop fades in), and returns it.
+        private static Color ReadSettledScreenPixel((int X, int Y) point, string what, Color? previous = null)
         {
-            const int SettledFrameCount = 10;
+            const int SettledFrameCount = 20;
             Color candidate = default;
             int sameFrames = 0;
+            bool leftPrevious = previous == null;
             bool settled = WaitForFrameCondition(() =>
             {
                 var pixel = ReadScreenPixel(point);
-                if (pixel.A == 255 && ColorsMatch(pixel, candidate))
+                if (!leftPrevious)
+                {
+                    leftPrevious = pixel.A == 255 && !ColorsMatch(pixel, previous.Value);
+                    if (!leftPrevious)
+                    {
+                        return false;
+                    }
+                }
+
+                if (pixel.A == 255 && candidate.A == 255 && ColorsMatch(pixel, candidate))
                 {
                     sameFrames++;
                 }
@@ -912,7 +942,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 return sameFrames >= SettledFrameCount;
             });
-            Verify.IsTrue(settled, string.Format(CultureInfo.InvariantCulture, "The screen pixel ({0},{1}) should settle for {2} (last {3})", point.X, point.Y, what, candidate));
+            Verify.IsTrue(settled, string.Format(CultureInfo.InvariantCulture, "The screen pixel ({0},{1}) should settle for {2} (last {3}, changed from the previous state: {4})",
+                point.X, point.Y, what, candidate, leftPrevious));
             Log.Comment(string.Format(CultureInfo.InvariantCulture, "Settled screen pixel for {0}: {1}", what, candidate));
             return candidate;
         }
@@ -930,6 +961,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 lastPixel = ReadScreenPixel(center);
                 return ColorsMatch(lastPixel, expectedPixel);
             });
+            if (!repainted)
+            {
+                // Tells a missing repaint apart from an environment change (window deactivated, covered, wallpaper change).
+                RunOnUIThread.Execute(() => Log.Comment(string.Format(CultureInfo.InvariantCulture, "After the timeout: screen pixel {0}, test window visible {1}",
+                    ReadScreenPixel(center), MUXControlsTestApp.App.CurrentWindow.Visible)));
+            }
             Verify.IsTrue(repainted, string.Format(CultureInfo.InvariantCulture,
                 "Changing Kind to {0} on the connected backdrop should paint it like a new {0} backdrop ({1}); last screen pixel {2}", kind, expectedPixel, lastPixel));
         }
