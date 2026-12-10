@@ -238,6 +238,16 @@ IFACEMETHODIMP DirectUI::FrameworkElementGenerated::get_IsLoaded(_Out_ BOOLEAN* 
 Cleanup:
     RRETURN(hr);
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkElementGenerated::get_IsLoaded2(_Out_ BOOLEAN* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<FrameworkElement*>(this)->get_IsLoaded2Impl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
 _Check_return_ HRESULT DirectUI::FrameworkElementGenerated::get_IsTextScaleFactorEnabledInternal(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElement_IsTextScaleFactorEnabledInternal, pValue));
@@ -710,6 +720,63 @@ IFACEMETHODIMP DirectUI::FrameworkElementGenerated::remove_Loaded(EventRegistrat
 Cleanup:
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT DirectUI::FrameworkElementGenerated::GetLoaded2EventSourceNoRef(_Outptr_ Loaded2EventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::FrameworkElement_Loaded2, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<Loaded2EventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::FrameworkElement_Loaded2, this, /* bUseEventManager */ true);
+        IFC(StoreEventSource(KnownEventIndex::FrameworkElement_Loaded2, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkElementGenerated::add_Loaded2(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    Loaded2EventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetLoaded2EventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkElementGenerated::remove_Loaded2(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    Loaded2EventSourceType* pEventSource = nullptr;
+    ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetLoaded2EventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::FrameworkElement_Loaded2));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+#endif
 _Check_return_ HRESULT DirectUI::FrameworkElementGenerated::GetLoadingEventSourceNoRef(_Outptr_ LoadingEventSourceType** ppEventSource)
 {
     HRESULT hr = S_OK;
@@ -875,6 +942,63 @@ IFACEMETHODIMP DirectUI::FrameworkElementGenerated::remove_Unloaded(EventRegistr
 Cleanup:
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT DirectUI::FrameworkElementGenerated::GetUnloaded2EventSourceNoRef(_Outptr_ Unloaded2EventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::FrameworkElement_Unloaded2, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<Unloaded2EventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::FrameworkElement_Unloaded2, this, /* bUseEventManager */ true);
+        IFC(StoreEventSource(KnownEventIndex::FrameworkElement_Unloaded2, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkElementGenerated::add_Unloaded2(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    Unloaded2EventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetUnloaded2EventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkElementGenerated::remove_Unloaded2(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    Unloaded2EventSourceType* pEventSource = nullptr;
+    ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetUnloaded2EventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::FrameworkElement_Unloaded2));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+#endif
 
 // Methods.
 IFACEMETHODIMP DirectUI::FrameworkElementGenerated::ArrangeOverride(ABI::Windows::Foundation::Size finalSize, _Out_ ABI::Windows::Foundation::Size* pReturnValue)

@@ -1835,11 +1835,29 @@ namespace Microsoft.UI.Xaml
             get;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.Boolean IsLoaded2
+        {
+            get;
+        }
+
         [EventFlags(UseEventManager = true)]
         public event Microsoft.UI.Xaml.RoutedEventHandler Loaded;
 
         [EventFlags(UseEventManager = true)]
         public event Microsoft.UI.Xaml.RoutedEventHandler Unloaded;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [EventFlags(UseEventManager = true)]
+        public event Microsoft.UI.Xaml.RoutedEventHandler Loaded2;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [EventFlags(UseEventManager = true)]
+        public event Microsoft.UI.Xaml.RoutedEventHandler Unloaded2;
 
         [TypeTable(IsExcludedFromCore = true)]
         [EventHandlerType(EventHandlerKind.TypedSenderAndArgs)]

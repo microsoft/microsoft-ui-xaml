@@ -29,7 +29,12 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IFrameworkElementFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsLoaded2)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLoaded2(pValue); }
         IFACEMETHOD(SetThemeResourceBinding)(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pProperty, _In_ HSTRING resourceKey) override { return This()->SetThemeResourceBinding(pProperty, resourceKey); }
+        IFACEMETHOD(add_Loaded2)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Loaded2(pValue, pToken); }
+        IFACEMETHOD(remove_Loaded2)(EventRegistrationToken token) override { return This()->remove_Loaded2(token); }
+        IFACEMETHOD(add_Unloaded2)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Unloaded2(pValue, pToken); }
+        IFACEMETHOD(remove_Unloaded2)(EventRegistrationToken token) override { return This()->remove_Unloaded2(token); }
     };
 }
 #pragma endregion
@@ -73,6 +78,12 @@ namespace DirectUI
         // Event source typedefs.
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> LoadedEventSourceType;
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> UnloadedEventSourceType;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> Loaded2EventSourceType;
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> Unloaded2EventSourceType;
+#endif
         typedef CEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::FrameworkElement*, ABI::Microsoft::UI::Xaml::DataContextChangedEventArgs*>, ABI::Microsoft::UI::Xaml::IFrameworkElement, ABI::Microsoft::UI::Xaml::IDataContextChangedEventArgs> DataContextChangedEventSourceType;
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::ISizeChangedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::ISizeChangedEventArgs> SizeChangedEventSourceType;
         typedef CEventSource<ABI::Windows::Foundation::IEventHandler<IInspectable*>, IInspectable, IInspectable> LayoutUpdatedEventSourceType;
@@ -125,6 +136,7 @@ namespace DirectUI
         IFACEMETHOD(get_HorizontalAlignment)(_Out_ ABI::Microsoft::UI::Xaml::HorizontalAlignment* pValue) override;
         IFACEMETHOD(put_HorizontalAlignment)(ABI::Microsoft::UI::Xaml::HorizontalAlignment value) override;
         IFACEMETHOD(get_IsLoaded)(_Out_ BOOLEAN* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLoaded2(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT get_IsTextScaleFactorEnabledInternal(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT put_IsTextScaleFactorEnabledInternal(BOOLEAN value);
         IFACEMETHOD(get_Language)(_Out_ HSTRING* pValue) override;
@@ -177,6 +189,11 @@ namespace DirectUI
         _Check_return_ HRESULT GetLoadedEventSourceNoRef(_Outptr_ LoadedEventSourceType** ppEventSource);
         IFACEMETHOD(add_Loaded)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_Loaded)(EventRegistrationToken token) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT GetLoaded2EventSourceNoRef(_Outptr_ Loaded2EventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_Loaded2(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_Loaded2(EventRegistrationToken token);
+#endif
         _Check_return_ HRESULT GetLoadingEventSourceNoRef(_Outptr_ LoadingEventSourceType** ppEventSource);
         IFACEMETHOD(add_Loading)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::FrameworkElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_Loading)(EventRegistrationToken token) override;
@@ -186,6 +203,11 @@ namespace DirectUI
         _Check_return_ HRESULT GetUnloadedEventSourceNoRef(_Outptr_ UnloadedEventSourceType** ppEventSource);
         IFACEMETHOD(add_Unloaded)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_Unloaded)(EventRegistrationToken token) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT GetUnloaded2EventSourceNoRef(_Outptr_ Unloaded2EventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_Unloaded2(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_Unloaded2(EventRegistrationToken token);
+#endif
 
         // Methods.
         IFACEMETHOD(ArrangeOverride)(ABI::Windows::Foundation::Size finalSize, _Out_ ABI::Windows::Foundation::Size* pReturnValue) override;
