@@ -157,10 +157,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         // Scenario: write values of the wrong type through the IList<object> view, and use out-of-range indexes on both the
         //           typed and the IInspectable views (SetAt at Count, InsertAt past Count, RemoveAt at Count); repeat the
-        //           out-of-range calls through the typed IVector ABI to check the exact HRESULT.
-        // Expected: writing a wrong type fails with E_NOINTERFACE (InvalidCastException); looking up a wrong type (IndexOf)
-        //           either reports "not found" or rejects the type; out-of-range indexes fail with E_BOUNDS
-        //           (ArgumentOutOfRangeException); and no failed call changes the items or raises VectorChanged.
+        //           out-of-range calls through the typed IVector ABI to check the exact HRESULT; then store a null item and
+        //           look up values of other types again.
+        // Expected: writing a wrong type fails with E_NOINTERFACE (InvalidCastException); looking up a wrong type (IndexOf,
+        //           Contains) either reports "not found" or rejects the type, and never reports the position of a stored
+        //           null item; out-of-range indexes fail with E_BOUNDS (ArgumentOutOfRangeException); and no failed call
+        //           changes the items or raises VectorChanged. A null item is stored, counted, read back and found as null.
         // A failure means: the vector accepts foreign objects or indexes outside [0, Count], corrupting the item list.
         [TestMethod]
         [TestProperty("Description", "Verifies SelectorBar.Items rejects wrong item types and out-of-range indexes without changing the collection or raising VectorChanged.")]
@@ -185,17 +187,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     // IndexOf is a lookup: the contract allows "not found" for a value that cannot be in the vector. The
                     // product currently rejects it with E_NOINTERFACE (ObservableVector<T>::IndexOf calls value.as<T>() in
                     // Vector.h), so either outcome is accepted, but nothing may change.
-                    int foreignIndex = -2;
-                    Exception indexOfError = Capture(() => foreignIndex = objects.IndexOf("A"));
-                    if (indexOfError == null)
-                    {
-                        Verify.AreEqual(-1, foreignIndex, "IndexOf of a string reports not found");
-                    }
-                    else
-                    {
-                        Verify.IsTrue(indexOfError is InvalidCastException || indexOfError.HResult == E_NOINTERFACE,
-                            "IndexOf of a string either reports not found or rejects the type (E_NOINTERFACE)");
-                    }
+                    VerifyForeignLookupNotFound(objects, "A", "a string");
                     VerifyItems("A,B", typed, objects, "after wrong-type calls");
 
                     VerifyOutOfRange(() => typed[2] = Item("X"), "typed SetAt(Count)");
@@ -216,6 +208,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyItems("A,B", typed, objects, "after ABI out-of-range calls");
 
                     recorder.Verify("", "failed calls");
+
+                    // A vector may hold null items. A value of another type is never equal to a null item, so looking it
+                    // up must not report the null item's position.
+                    VerifySucceeds(() => typed.Insert(1, null), "InsertAt(1) of a null item");
+                    recorder.Verify("ItemInserted@1", "InsertAt of a null item");
+                    Verify.AreEqual(3, typed.Count, "The null item is counted");
+                    Verify.AreEqual(3, objects.Count, "The IInspectable view counts the null item");
+                    Verify.IsNull(typed[1], "The typed view returns the null item");
+                    Verify.IsNull(objects[1], "The IInspectable view returns the null item");
+                    Verify.AreEqual(1, typed.IndexOf(null), "Typed IndexOf finds the null item");
+                    VerifyForeignLookupNotFound(objects, "A", "a string, with a null item stored");
+                    VerifyForeignLookupNotFound(objects, 42, "a boxed integer, with a null item stored");
+                    VerifySucceeds(() => typed.RemoveAt(1), "RemoveAt(1) of the null item");
+                    VerifyItems("A,B", typed, objects, "after removing the null item");
+                    recorder.Verify("ItemRemoved@1", "RemoveAt of the null item");
                 }
                 finally
                 {
@@ -514,6 +521,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsNotNull(caught, context + " must throw");
             Verify.IsTrue(caught is InvalidCastException || caught.HResult == E_NOINTERFACE,
                 context + " fails because the value is not a SelectorBarItem (E_NOINTERFACE)");
+        }
+
+        // IndexOf/Contains of a value that is not a SelectorBarItem: either "not found" or a rejected type (E_NOINTERFACE),
+        // never a position.
+        private static void VerifyForeignLookupNotFound(IList<object> objects, object foreign, string context)
+        {
+            int index = -2;
+            Exception indexOfError = Capture(() => index = objects.IndexOf(foreign));
+            if (indexOfError == null)
+            {
+                Verify.AreEqual(-1, index, "IndexOf of " + context + " reports not found");
+            }
+            else
+            {
+                Verify.IsTrue(indexOfError is InvalidCastException || indexOfError.HResult == E_NOINTERFACE,
+                    "IndexOf of " + context + " either reports not found or rejects the type (E_NOINTERFACE)");
+            }
+
+            bool contains = false;
+            Exception containsError = Capture(() => contains = objects.Contains(foreign));
+            if (containsError == null)
+            {
+                Verify.IsFalse(contains, "Contains of " + context + " is false");
+            }
+            else
+            {
+                Verify.IsTrue(containsError is InvalidCastException || containsError.HResult == E_NOINTERFACE,
+                    "Contains of " + context + " either is false or rejects the type (E_NOINTERFACE)");
+            }
         }
 
         private static void VerifyOutOfRange(Action action, string context)
