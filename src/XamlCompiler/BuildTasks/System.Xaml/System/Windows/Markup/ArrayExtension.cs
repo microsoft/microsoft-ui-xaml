@@ -103,14 +103,6 @@ namespace System.Windows.Markup
             get { return _arrayList; }
         }
 
-        /// <summary>
-        ///  The XAML compiler never evaluates markup extensions: creating an array of an arbitrary type isn't Native AOT compatible.
-        /// </summary>
-        public override object ProvideValue(IServiceProvider serviceProvider)
-        {
-            throw new NotSupportedException();
-        }
-
         private ArrayList _arrayList = new ArrayList();
         private Type      _arrayType;
 
