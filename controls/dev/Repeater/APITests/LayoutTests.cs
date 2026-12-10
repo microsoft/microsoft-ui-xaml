@@ -2817,8 +2817,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
         // Scenario: initialize a custom non-virtualizing layout with an app-defined VirtualizingLayoutContext (the layout
         //           receives the context's non-virtualizing adapter), then drop the app context and let it be collected.
-        // Expected: the layout gets a NonVirtualizingLayoutContext adapter, not the app context; after the app context is
-        //           collected, reading LayoutState from the adapter kept by the layout returns null instead of failing.
+        // Expected: two layouts initialized with the same app context get the same NonVirtualizingLayoutContext adapter;
+        //           after the app context is collected, reading LayoutState from the adapter kept by the layout returns
+        //           null instead of failing.
         //           LayoutState is not read or written while the app context lives: the adapter forwards to the context,
         //           which ignores the app's LayoutStateCore override (product concern PC-CONTEXT-PROPERTY-OVERRIDES).
         // A failure means: a non-virtualizing layout that outlives the virtualizing context it was initialized with could
@@ -2828,15 +2829,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         public void VerifyNonVirtualizingAdapterReportsNoStateAfterAppContextIsCollected()
         {
             AdapterCapturingNonVirtualizingLayout layout = null;
+            AdapterCapturingNonVirtualizingLayout secondLayout = null;
             WeakReference appContextRef = null;
             Exception initializeException = null;
 
             RunOnUIThread.Execute(() =>
             {
                 layout = new AdapterCapturingNonVirtualizingLayout();
+                secondLayout = new AdapterCapturingNonVirtualizingLayout();
                 try
                 {
-                    appContextRef = InitializeWithAppVirtualizingContext(layout);
+                    appContextRef = InitializeWithAppVirtualizingContext(layout, secondLayout);
                 }
                 catch (Exception e)
                 {
@@ -2846,6 +2849,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             Verify.IsNull(initializeException, "InitializeForContext with an app-defined VirtualizingLayoutContext succeeds: " + initializeException?.Message);
             Verify.IsNotNull(layout.Context, "The layout received a non-virtualizing context.");
+            Verify.AreSame(layout.Context, secondLayout.Context, "Both layouts received the context's one non-virtualizing adapter.");
 
             IdleSynchronizer.Wait();
             for (int i = 0; i < 10 && appContextRef.IsAlive; i++)
@@ -2877,11 +2881,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
         // Kept out of the caller so that no local keeps the app context alive.
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static WeakReference InitializeWithAppVirtualizingContext(AdapterCapturingNonVirtualizingLayout layout)
+        private static WeakReference InitializeWithAppVirtualizingContext(AdapterCapturingNonVirtualizingLayout layout, AdapterCapturingNonVirtualizingLayout secondLayout)
         {
             var appContext = new CustomVirtualizingLayoutContext(0);
             layout.InitializeForContext(appContext);
-            Verify.IsFalse(ReferenceEquals(appContext, layout.Context), "The layout received an adapter, not the app context.");
+            secondLayout.InitializeForContext(appContext);
             return new WeakReference(appContext);
         }
 
