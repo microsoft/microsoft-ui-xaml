@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 
 //------------------------------------------------------------------------
 //
@@ -201,6 +202,18 @@ XFLOAT TextFormatting::GetScaledFontSize(XFLOAT fontScale) const
     // s_o = s_i + max(-2.5 ln s_i + 15, 0) (f - 1)
     //
     return (XFLOAT)(inputFontSize + std::max(-exp(1) * log(inputFontSize) + 18, 0.0) * (fontScale - 1));
+}
+
+XFLOAT TextFormatting::GetScaledLineHeight(XFLOAT lineHeight, XFLOAT fontScale) const
+{
+    if (lineHeight <= 0 || !m_isTextScaleFactorEnabled || m_eFontSize <= 0 ||
+        !OptionalChangeState::IsLineHeightTextScalingEnabled())
+    {
+        return lineHeight;
+    }
+
+    // Match actual font enlargement, including nonlinear scaling and sub-one font sizes.
+    return lineHeight * (GetScaledFontSize(fontScale) / GetScaledFontSize(1.0f));
 }
 
 

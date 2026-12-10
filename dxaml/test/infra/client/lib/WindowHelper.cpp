@@ -2125,6 +2125,10 @@ std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChanges
             {
                 changeId = xaml_settings::XamlChangeId_CollectionMoveNotifications;
             }
+            else if (_wcsicmp(name.c_str(), L"LineHeightTextScaling") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_LineHeightTextScaling;
+            }
 
             if (changeId == xaml_settings::XamlChangeId__Reserved)
             {
