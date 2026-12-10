@@ -29,12 +29,34 @@ namespace MUXControlsTestApp
 
         private void OnRatingPointerMoved(object sender, PointerRoutedEventArgs e)
         {
+            // The state is written first: the test waits for the image report to change and then reads the state.
+            CoverageImageRatingState.Text = DescribeCommonState();
             CoverageImageRatingForeground.Text = DescribeForegroundImages();
         }
 
         private void OnRatingPointerExited(object sender, PointerRoutedEventArgs e)
         {
+            CoverageImageRatingState.Text = DescribeCommonState();
             CoverageImageRatingForeground.Text = "none";
+        }
+
+        // Name of the current state of the "CommonStates" group declared on the rating's template root.
+        private string DescribeCommonState()
+        {
+            var root = FindDescendantByName(CoverageImageRating, "LayoutRoot") as FrameworkElement;
+            if (root == null)
+            {
+                return "no template root";
+            }
+
+            foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+            {
+                if (group.Name == "CommonStates")
+                {
+                    return group.CurrentState?.Name ?? "no current state";
+                }
+            }
+            return "no CommonStates group";
         }
 
         // Distinct file names of the foreground item images, in item order, e.g. "rating_set.png".

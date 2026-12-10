@@ -26,5 +26,10 @@
              rating; "none" when the pointer is not over it. -->
         <TextBlock x:Name="CoverageImageRatingForeground" Text="none"
             AutomationProperties.AutomationId="CoverageImageRatingForeground"/>
+
+        <!-- Current state of the rating's CommonStates visual state group (from its control template), updated
+             when the pointer moves over or leaves the rating. -->
+        <TextBlock x:Name="CoverageImageRatingState" Text="none"
+            AutomationProperties.AutomationId="CoverageImageRatingState"/>
     </StackPanel>
 </local:TestPage>

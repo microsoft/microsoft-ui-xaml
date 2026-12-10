@@ -293,7 +293,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUI(() =>
             {
                 rating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "G", DisabledGlyph = "D" }, Value = 3 };
-                noDisabledGlyph = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "H" }, Value = 2 };
+                // Distinct Glyph, PlaceholderGlyph and UnsetGlyph and no DisabledGlyph: per RatingControl::GetAppropriateGlyph
+                // a disabled item falls back to the Set glyph (Glyph), not to the placeholder or unset glyph.
+                noDisabledGlyph = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "H", PlaceholderGlyph = "p", UnsetGlyph = "u" }, Value = 2 };
                 var host = new StackPanel();
                 host.Children.Add(rating);
                 host.Children.Add(noDisabledGlyph);
@@ -302,11 +304,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 VerifyTexts(TextItems(rating, ForegroundPanelName), "G", "Enabled: foreground glyphs");
                 VerifyTexts(TextItems(noDisabledGlyph, ForegroundPanelName), "H", "Enabled: foreground glyphs (no DisabledGlyph)");
-
-                noDisabledGlyph.IsEnabled = false;
+                VerifyTexts(TextItems(noDisabledGlyph, BackgroundPanelName), "u", "Enabled: background glyphs show UnsetGlyph (no DisabledGlyph)");
             });
 
             SetIsEnabledAndWaitForGlyphs(rating, false, "D");
+            SetIsEnabledAndWaitForGlyphs(noDisabledGlyph, false, "H");
 
             RunOnUI(() =>
             {
@@ -315,7 +317,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(3.0, rating.Value, "Disabling does not change the value");
                 VerifyFilledItems(foreground.Cast<UIElement>().ToList(), 3, "Disabled, value 3");
                 Verify.IsFalse(noDisabledGlyph.IsEnabled, "Precondition: the second rating is disabled");
-                VerifyTexts(TextItems(noDisabledGlyph, ForegroundPanelName), "H", "Disabled without DisabledGlyph: falls back to Glyph");
+                VerifyTexts(TextItems(noDisabledGlyph, ForegroundPanelName), "H", "Disabled without DisabledGlyph: every foreground item falls back to Glyph, not PlaceholderGlyph or UnsetGlyph");
+                VerifyTexts(TextItems(noDisabledGlyph, BackgroundPanelName), "u", "Disabled without DisabledGlyph: background items keep UnsetGlyph");
+                VerifyFilledItems(TextItems(noDisabledGlyph, ForegroundPanelName).Cast<UIElement>().ToList(), 2, "Disabled without DisabledGlyph, value 2");
             });
 
             SetIsEnabledAndWaitForGlyphs(rating, true, "G");

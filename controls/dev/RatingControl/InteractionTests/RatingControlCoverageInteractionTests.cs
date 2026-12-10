@@ -125,7 +125,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "With an image rating that has distinct Image, PlaceholderImage and UnsetImage but no pointer-over images, hovering shows PlaceholderImage while the rating is unset (placeholder value) and Image once a value is set.")]
+        [TestProperty("Description", "With an image rating that has distinct Image, PlaceholderImage and UnsetImage but no pointer-over images, hovering enters the pointer-over visual state and shows PlaceholderImage while the rating is unset (placeholder value) and Image once a value is set; leaving returns to the Placeholder/Set state.")]
         public void CheckRatingInputMouseHoverOnSetImageRatingShowsImage()
         {
             using (var setup = new TestSetupHelper("RatingControlCoverage Tests"))
@@ -133,14 +133,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 UIObject rating = FindElement.ById("CoverageImageRating");
                 Verify.IsNotNull(rating, "CoverageImageRating");
                 var foreground = new TextBlock(FindElement.ById("CoverageImageRatingForeground"));
+                var state = new TextBlock(FindElement.ById("CoverageImageRatingState"));
                 var rangeValue = new RangeValueImplementation(rating);
                 Verify.AreEqual(0.0, rangeValue.Value, "Precondition: the rating is unset");
                 Verify.AreEqual("none", foreground.DocumentText, "Precondition: the pointer is not over the rating");
 
+                // Unset rating with a placeholder value: RatingControl::UpdateRatingItemsAppearance enters the
+                // "PointerOverUnselected" state (the "PointerOverPlaceholder" state is only used when there is no
+                // placeholder value) and shows the pointer-over-placeholder images, which fall back to PlaceholderImage.
                 Verify.AreEqual("rating_placeholder.png", HoverAndReadText(rating, foreground, "none"),
                     "Unset rating with a placeholder value: the pointer-over items fall back to PlaceholderImage");
+                Verify.AreEqual("PointerOverUnselected", state.DocumentText,
+                    "Unset rating with a placeholder value: hovering enters the pointer-over state");
 
                 MoveAwayAndWaitForText(foreground, "none");
+                Verify.AreEqual("Placeholder", state.DocumentText, "Leaving the unset rating returns to the Placeholder state");
 
                 rangeValue.SetValue(2);
                 Wait.ForIdle();
@@ -148,8 +155,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual("rating_set.png", HoverAndReadText(rating, foreground, "none"),
                     "Set rating: the pointer-over items fall back to Image, not PlaceholderImage or UnsetImage");
+                Verify.AreEqual("PointerOverSet", state.DocumentText, "Set rating: hovering enters the PointerOverSet state");
 
                 MoveAwayAndWaitForText(foreground, "none");
+                Verify.AreEqual("Set", state.DocumentText, "Leaving the set rating returns to the Set state");
             }
         }
 
