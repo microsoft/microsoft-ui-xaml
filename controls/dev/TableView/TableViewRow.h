@@ -72,8 +72,8 @@ public:
     // which clears it without transitions.
     void SetIsSelectedInternal(bool isSelected);
 
-    // Owner-only writer for the read-only hierarchy DPs. Level 0 clears (flat/grouped sources).
-    // level: the 0-based tree depth; 0 for a row that is not a tree row.
+    // Owner-only writer for the read-only hierarchy DPs. level is the 0-based tree depth; a row that is not a tree row
+    // (flat and grouped sources) is cleared with isTreeRow false and Level 0.
     void SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool isExpandable, bool isExpanded);
     // The tree row's own keys (*), with the modifier state given; true when handled.
     bool TryHandleTreeRowKey(winrt::VirtualKey key, bool isControlDown, bool isShiftDown, bool isMenuDown);
