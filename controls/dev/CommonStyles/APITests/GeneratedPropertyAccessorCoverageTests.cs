@@ -478,7 +478,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 buttonInteraction.InvokeMode = ButtonInteractionInvokeMode.Hover;
                 Verify.AreEqual(ButtonInteractionInvokeMode.Hover, buttonInteraction.InvokeMode, "ButtonInteraction.InvokeMode set");
                 Verify.AreEqual(1, changedProperties.Count, "PropertyChanged is raised once while subscribed and not after unsubscribing");
-                Verify.AreEqual("InvokeMode", changedProperties[0], "PropertyChanged names InvokeMode");
+                Verify.AreEqual("InvokeMode", changedProperties.Count > 0 ? changedProperties[0] : "<none>", "PropertyChanged names InvokeMode");
 
                 // Subscribing again after the last handler was removed must not revive the earlier registration: one
                 // change is delivered exactly once to the new handler.
@@ -1018,7 +1018,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: item-level events of loaded controls raised through public APIs - NavigationView.ItemInvoked through the
         // item's SelectionItem pattern (NavigationViewItemAutomationPeer::Select invokes the item), NavigationView
         // Expanding/Collapsed through NavigationViewItem.IsExpanded, BreadcrumbBar.ItemClicked through the item's Invoke
-        // pattern, and RefreshContainer.RefreshRequested through RequestRefresh (the deferral completes when no handler takes it).
+        // pattern, RefreshContainer.RefreshRequested through RequestRefresh (the deferral completes when no handler takes it),
+        // and TreeView.ItemInvoked through the Invoke pattern of the item's list-item peer (an item click).
         // Expected: the unsubscribe contract for each, delivered exactly once per raise.
         [TestMethod]
         public void VerifyItemAndRefreshEventsStopAfterUnsubscribe()
@@ -1030,6 +1031,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             BreadcrumbBar breadcrumbBar = null;
             BreadcrumbBarItem rootCrumb = null;
             RefreshContainer refreshContainer = null;
+            TreeView treeView = null;
+            TreeViewNode treeNode = null;
+            TreeViewItem treeItem = null;
 
             RunOnUIThread.Execute(() =>
             {
@@ -1061,16 +1065,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 panel.Children.Add(navigationView);
                 panel.Children.Add(breadcrumbBar);
                 panel.Children.Add(refreshContainer);
+                treeNode = new TreeViewNode { Content = "Node" };
+                treeView = new TreeView { Height = 100 };
+                treeView.RootNodes.Add(treeNode);
+                panel.Children.Add(treeView);
                 Content = panel;
                 Content.UpdateLayout();
 
                 rootCrumb = FindDescendants<BreadcrumbBarItem>(breadcrumbBar).FirstOrDefault(item => "Root".Equals(item.Content));
             });
             IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => treeItem = treeView.ContainerFromNode(treeNode) as TreeViewItem);
 
             try
             {
                 Verify.IsNotNull(rootCrumb, "BreadcrumbBar realized an item for \"Root\"");
+                Verify.IsNotNull(treeItem, "TreeView realized a TreeViewItem for its root node");
 
                 VerifyUnsubscribeStopsDelivery(new EventCase("NavigationView.ItemInvoked", () => navigationView,
                     h => { TypedEventHandler<NavigationView, NavigationViewItemInvokedEventArgs> d = (s, e) => h(s); navigationView.ItemInvoked += d; return d; },
@@ -1105,6 +1115,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     h => { TypedEventHandler<RefreshContainer, RefreshRequestedEventArgs> d = (s, e) => h(s); refreshContainer.RefreshRequested += d; return d; },
                     d => refreshContainer.RefreshRequested -= (TypedEventHandler<RefreshContainer, RefreshRequestedEventArgs>)d,
                     () => refreshContainer.RequestRefresh()) { ExactlyOnce = true });
+
+                // The TreeView's inner list has IsItemClickEnabled set (TreeViewList.cpp), so the item's peer exposes the
+                // Invoke pattern of ListViewBaseItemAutomationPeer, which raises ItemClick -> TreeView::OnItemClick.
+                VerifyUnsubscribeStopsDelivery(new EventCase("TreeView.ItemInvoked", () => treeView,
+                    h => { TypedEventHandler<TreeView, TreeViewItemInvokedEventArgs> d = (s, e) => h(s); treeView.ItemInvoked += d; return d; },
+                    d => treeView.ItemInvoked -= (TypedEventHandler<TreeView, TreeViewItemInvokedEventArgs>)d,
+                    () =>
+                    {
+                        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(treeItem);
+                        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    }) { ExactlyOnce = true });
             }
             finally
             {
