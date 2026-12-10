@@ -454,7 +454,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void MicaBackdropKindChangeRepaintsConnectedBackdrop()
         {
             // UniversalApiContract 14 is Windows 11, the first version with Mica.
-            if (!PlatformConfiguration.IsOsVersionGreaterThan(OSVersion.TwentyOneH1))
+            if (!PlatformConfiguration.IsOsVersionGreaterThanOrEqual(OSVersion.TwentyOneH1))
             {
                 Log.Warning("Mica requires Windows 11; the rendered Kind-change check does not apply to this OS.");
                 return;
@@ -500,6 +500,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     CallProduct("Connecting a Base MicaBackdrop", () => host.SystemBackdrop = mica);
                 });
                 Color basePixel = ReadSettledScreenPixel(center, "a new Base backdrop", baseAltPixel);
+                Verify.IsFalse(ColorsMatch(basePixel, emptyPixel), string.Format(CultureInfo.InvariantCulture,
+                    "Precondition: the Base Mica ({0}) paints over the empty host ({1})", basePixel, emptyPixel));
                 Verify.IsFalse(ColorsMatch(basePixel, baseAltPixel), string.Format(CultureInfo.InvariantCulture,
                     "Precondition: Base ({0}) and BaseAlt ({1}) Mica render differently on this machine", basePixel, baseAltPixel));
 
@@ -665,7 +667,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             }
                             return false;
                         });
-                    Verify.IsTrue(repainted, "The settled fallback brush should paint the new FallbackColor (last screen pixel " + lastPixel + ")");
+                    Verify.IsTrue(repainted, string.Format(CultureInfo.InvariantCulture,
+                        "The settled fallback brush should paint the new FallbackColor (last screen pixel {0}, unreadable frames {1})", lastPixel, unreadableFrames));
                     Verify.AreEqual(0, unreadableFrames, "The screen pixel could be read in every frame of the repaint");
                     // With animations off the color change is not animated (AcrylicBrush::MakeColorAnimation uses the shortest
                     // allowed duration), so the rendered frames jump from the old color to the new one. One or two frames in
