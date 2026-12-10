@@ -92,8 +92,20 @@ namespace DirectUI
                 _In_ HSTRING strCalendarIdentifier,
                 _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
 
+            _Check_return_ HRESULT GetCachedFormatter(
+                _In_ HSTRING strFormat,
+                _In_ HSTRING strCalendarIdentifier,
+                _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
+                _Inout_opt_ wrl_wrappers::HString* pstrCachedFormat,
+                _Inout_ wrl_wrappers::HString& strCachedCalendarIdentifier,
+                _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter);
 
             void ClearCachedFormatters();
+
+            _Check_return_ HRESULT OnLoaded(_In_ IInspectable* sender, _In_ xaml::IRoutedEventArgs* args);
+            _Check_return_ HRESULT OnUnloaded(_In_ IInspectable* sender, _In_ xaml::IRoutedEventArgs* args);
+            _Check_return_ HRESULT AttachActivationHandler();
+            void DetachActivationHandler();
 
             // Clears everything and refreshes the helper objects. After that, generates and
             // sets the itemssources to selectors.
@@ -351,6 +363,11 @@ namespace DirectUI
             ctl::EventPtr<ButtonBaseClickEventCallback> m_epFlyoutButtonClickHandler;
 
             ctl::EventPtr<WindowActivatedEventCallback> m_windowActivatedHandler;
+            ctl::EventPtr<FrameworkElementLoadedEventCallback> m_loadedEventHandler;
+            ctl::EventPtr<FrameworkElementUnloadedEventCallback> m_unloadedEventHandler;
+            ctl::WeakRefPtr m_weakActivationWindow;
+            ctl::WeakRefPtr m_weakActivationXamlRoot;
+            EventRegistrationToken m_xamlRootInputActivationChangedToken{};
 
             // See the comment of AllowReactionToSelectionChange method for use of this variable.
             BOOLEAN m_reactionToSelectionChangeAllowed;
@@ -374,6 +391,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingDate{ false };
-            bool* m_pFlyoutButtonContentUpdated{ nullptr };
+            bool m_flyoutButtonContentUpdated{ false };
     };
 }

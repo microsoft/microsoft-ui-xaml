@@ -763,6 +763,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 legacyPicker.CalendarIdentifier = global::Windows.Globalization.CalendarIdentifiers.Japanese;
                 Verify.AreEqual(FormatDate(d3, "shortdate", global::Windows.Globalization.CalendarIdentifiers.Japanese), legacyButton.Content as string);
+
+                // Templating off-tree and moving through Loaded/Unloaded/Loaded cycles keeps updates working cleanly.
+                var offTreePicker = new DatePicker { SelectedDate = d1 };
+                offTreePicker.ApplyTemplate();
+                Content = offTreePicker;
+                Content.UpdateLayout();
+                Content = null;
+                Content = offTreePicker;
+                Content.UpdateLayout();
+                offTreePicker.SelectedDate = d2;
+                var offTreeDay = (TextBlock)GetVisualChildByName(offTreePicker, "DayTextBlock");
+                Verify.IsNotNull(offTreeDay);
+                Verify.AreEqual(FormatDate(d2, "day", global::Windows.Globalization.CalendarIdentifiers.Gregorian), offTreeDay.Text);
             });
         }
 
@@ -913,6 +926,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 legacyPicker.ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwentyFourHour;
                 Verify.AreEqual(FormatTime(t2, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwentyFourHour), legacyButton.Content as string);
+
+                // Unload and reload cycle must cleanly detach and reattach activation handling.
+                Content = null;
+                Content = legacyPicker;
+                Content.UpdateLayout();
+                legacyPicker.SelectedTime = t1;
+                Verify.AreEqual(FormatTime(t1, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwentyFourHour), legacyButton.Content as string);
             });
         }
 

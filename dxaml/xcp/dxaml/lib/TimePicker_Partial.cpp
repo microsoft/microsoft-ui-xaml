@@ -12,6 +12,7 @@
 #include "Border.g.h"
 #include "TimePickerAutomationPeer.g.h"
 #include "Window.g.h"
+#include "XamlRoot.g.h"
 #include <xstrutil.h>
 #include "AutomationProperties.h"
 #include "localizedResource.h"
@@ -72,15 +73,14 @@ TimePicker::~TimePicker()
         IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
     }
 
-    if (m_windowActivatedHandler && DXamlCore::GetCurrent())
+    if (m_unloadedEventHandler)
     {
-        Window* window = nullptr;
-        // Setting onlyForDesktopWindowXamlSource here to avoid the failfast described in the function's impl.
-        IGNOREHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
-        if (window)
-        {
-            IGNOREHR(m_windowActivatedHandler.DetachEventHandler(ctl::iinspectable_cast(window)));
-        }
+        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
+    }
+
+    if (DXamlCore::GetCurrent())
+    {
+        DetachActivationHandler();
     }
 }
 
@@ -103,19 +103,36 @@ _Check_return_ HRESULT TimePicker::PrepareState()
     IFC_RETURN(RefreshSetup());
 
     IFC_RETURN(m_loadedEventHandler.AttachEventHandler(this, std::bind(&TimePicker::OnLoaded, this, _1, _2)));
+    IFC_RETURN(m_unloadedEventHandler.AttachEventHandler(this, std::bind(&TimePicker::OnUnloaded, this, _1, _2)));
 
     return S_OK;
 }
 
 _Check_return_ HRESULT TimePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
 {
+    IFC_RETURN(AttachActivationHandler());
+    return S_OK;
+}
+
+_Check_return_ HRESULT TimePicker::OnUnloaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
+{
+    DetachActivationHandler();
+    return S_OK;
+}
+
+_Check_return_ HRESULT TimePicker::AttachActivationHandler()
+{
+    DetachActivationHandler();
+
     Window* window = nullptr;
     IFC_RETURN(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
+
+    ctl::WeakRefPtr weakInstance;
+    IFC_RETURN(ctl::AsWeak(this, &weakInstance));
+
     if (window)
     {
-        ctl::WeakRefPtr weakInstance;
-        IFC_RETURN(ctl::AsWeak(this, &weakInstance));
-
+        IFC_RETURN(ctl::AsWeak(window, &m_weakActivationWindow));
         IFC_RETURN(m_windowActivatedHandler.AttachEventHandler(
             window,
             [weakInstance](IInspectable*, xaml::IWindowActivatedEventArgs*) mutable
@@ -129,8 +146,65 @@ _Check_return_ HRESULT TimePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ 
                 return S_OK;
             }));
     }
+    else
+    {
+        ctl::ComPtr<XamlRoot> xamlRoot = XamlRoot::GetImplementationForElementStatic(this);
+        if (xamlRoot)
+        {
+            IFC_RETURN(ctl::AsWeak(xamlRoot.Get(), &m_weakActivationXamlRoot));
+            auto callback = wrl::Callback<wf::ITypedEventHandler<xaml::XamlRoot*, xaml::XamlRootChangedEventArgs*>>(
+                [weakInstance](xaml::IXamlRoot* sender, xaml::IXamlRootChangedEventArgs*) mutable -> HRESULT
+                {
+                    ctl::ComPtr<TimePicker> instance = weakInstance.AsOrNull<TimePicker>();
+                    if (instance != nullptr && sender != nullptr)
+                    {
+                        ctl::ComPtr<XamlRoot> spXamlRoot;
+                        if (SUCCEEDED(sender->QueryInterface(IID_PPV_ARGS(&spXamlRoot))) && spXamlRoot)
+                        {
+                            BOOLEAN isInputActive = FALSE;
+                            IFC_RETURN(spXamlRoot->get_IsInputActive(&isInputActive));
+                            if (isInputActive)
+                            {
+                                instance->ClearCachedFormatters();
+                                IFC_RETURN(instance->RefreshSetup());
+                            }
+                        }
+                    }
+                    return S_OK;
+                });
+            IFC_RETURN(xamlRoot->add_InputActivationChanged(callback.Get(), &m_xamlRootInputActivationChangedToken));
+        }
+    }
 
     return S_OK;
+}
+
+void TimePicker::DetachActivationHandler()
+{
+    if (m_windowActivatedHandler)
+    {
+        ctl::ComPtr<Window> window = m_weakActivationWindow.AsOrNull<Window>();
+        if (window)
+        {
+            IGNOREHR(m_windowActivatedHandler.DetachEventHandler(ctl::iinspectable_cast(window.Get())));
+        }
+        else
+        {
+            m_windowActivatedHandler = ctl::EventPtr<WindowActivatedEventCallback>();
+        }
+        m_weakActivationWindow.Reset();
+    }
+
+    if (m_xamlRootInputActivationChangedToken.value != 0)
+    {
+        ctl::ComPtr<xaml::IXamlRoot> xamlRoot = m_weakActivationXamlRoot.AsOrNull<xaml::IXamlRoot>();
+        if (xamlRoot)
+        {
+            IGNOREHR(xamlRoot.Cast<XamlRoot>()->remove_InputActivationChanged(m_xamlRootInputActivationChangedToken));
+        }
+        m_xamlRootInputActivationChangedToken.value = 0;
+        m_weakActivationXamlRoot.Reset();
+    }
 }
 
 // Called when the IsEnabled property changes.
@@ -368,13 +442,13 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
                 {
                     m_isPropagatingTime = true;
-                    auto prevFlyoutButtonContentUpdated = m_pFlyoutButtonContentUpdated;
-                    m_pFlyoutButtonContentUpdated = &flyoutButtonContentUpdated;
-                    auto scopeGuard = wil::scope_exit([this, prevFlyoutButtonContentUpdated]() {
+                    m_flyoutButtonContentUpdated = false;
+                    auto scopeGuard = wil::scope_exit([this]() {
                         m_isPropagatingTime = false;
-                        m_pFlyoutButtonContentUpdated = prevFlyoutButtonContentUpdated;
+                        m_flyoutButtonContentUpdated = false;
                     });
                     IFC_RETURN(put_Time(targetTime));
+                    flyoutButtonContentUpdated = m_flyoutButtonContentUpdated;
                 }
             }
 
@@ -458,8 +532,7 @@ TimePicker::OnTimeChanged(
     // The Time might have changed due to a change in the time zone.
     // To account for this we need to re-create m_tpCalendar (which internally uses the time zone as it was at the time of its creation).
     IFC_RETURN(CreateNewCalendar(strClockIdentifier.Get(), &spCalendar));
-    m_tpCalendar.Clear();
-    SetPtrValue(m_tpCalendar, spCalendar.Get());
+    IFC_RETURN(SetCalendar(spCalendar.Get()));
 
     IFC_RETURN(CheckAndCoerceTime(newValue, &coercedTime));
 
@@ -1074,10 +1147,7 @@ TimePicker::UpdateFlyoutButtonContent()
     }
     IFC_RETURN(RefreshFlyoutButtonAutomationName());
 
-    if (m_pFlyoutButtonContentUpdated)
-    {
-        *m_pFlyoutButtonContentUpdated = true;
-    }
+    m_flyoutButtonContentUpdated = true;
 
     return S_OK;
 }
@@ -1204,14 +1274,37 @@ _Check_return_ HRESULT TimePicker::GetCachedFormatterWithClock(
         && strClockIdentifier == strCachedClockIdentifier))
     {
         ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
+        wrl_wrappers::HString strClockCopy;
 
-        tpFormatter.Clear();
         IFC_RETURN(CreateNewFormatterWithClock(strFormat, strClockIdentifier, &spFormatter));
+        IFC_RETURN(::WindowsDuplicateString(strClockIdentifier, strClockCopy.ReleaseAndGetAddressOf()));
+
         SetPtrValue(tpFormatter, spFormatter.Get());
-        IFC_RETURN(::WindowsDuplicateString(strClockIdentifier, strCachedClockIdentifier.ReleaseAndGetAddressOf()));
+        strCachedClockIdentifier.Attach(strClockCopy.Detach());
     }
 
     IFC_RETURN(tpFormatter.CopyTo(ppDateFormatter));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT TimePicker::SetCalendar(_In_ wg::ICalendar* pCalendar)
+{
+    ctl::ComPtr<wg::ITimeZoneOnCalendar> spTimeZoneOnCalendar;
+    wrl_wrappers::HString strTimeZone;
+
+    if (SUCCEEDED(pCalendar->QueryInterface(IID_PPV_ARGS(&spTimeZoneOnCalendar))) && spTimeZoneOnCalendar)
+    {
+        IFC_RETURN(spTimeZoneOnCalendar->GetTimeZone(strTimeZone.GetAddressOf()));
+        if (!m_strCalendarTimeZone.IsEmpty() && strTimeZone != m_strCalendarTimeZone)
+        {
+            ClearCachedFormatters();
+        }
+        m_strCalendarTimeZone.Attach(strTimeZone.Detach());
+    }
+
+    m_tpCalendar.Clear();
+    SetPtrValue(m_tpCalendar, pCalendar);
 
     return S_OK;
 }
@@ -1830,8 +1923,7 @@ TimePicker::RefreshSetup()
     // Clock identifier change may have rendered m_tpCalendar stale.
     IFC(CreateNewCalendar(strClockIdentifier.Get(), &spCalendar));
     IFC(SetSentinelDate(spCalendar.Get()));
-    m_tpCalendar.Clear();
-    SetPtrValue(m_tpCalendar, spCalendar.Get());
+    IFC(SetCalendar(spCalendar.Get()));
 
     IFC(ClearSelectors());
     IFC(UpdateOrderAndLayout());
