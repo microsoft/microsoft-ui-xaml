@@ -381,22 +381,17 @@ _Check_return_ HRESULT XcpCheckLeaks(unsigned int leakThresholdForSummary)
     pHeader = g_RootCheckBlock.pNext;
     while (pHeader != &g_RootCheckBlock)
     {
-        if (static_cast<void*>(pHeader+1) != static_cast<void*>(g_pCheckedMemoryChainLock))
+        // Count ignored leaks.  Yes, yes, this sounds contradictory but we want
+        // to make sure this number doesn't get out of hand.
+        if (pHeader->allocationClass & AllocationIgnoreLeak)
         {
-            // Count ignored leaks.  Yes, yes, this sounds contradictory but we want
-            // to make sure this number doesn't get out of hand.
-            if (pHeader->allocationClass & AllocationIgnoreLeak)
-            {
-                cIgnoredBlocks++;
-                cIgnoredBytes += pHeader->cSize;
-            }
-            else
-            {
-                // (We count anything except the memory chain critical section which we
-                // expect to leave allocated)
-                cLeakedMemoryBlocks++;
-                cLeakedMemoryBytes += pHeader->cSize;
-            }
+            cIgnoredBlocks++;
+            cIgnoredBytes += pHeader->cSize;
+        }
+        else
+        {
+            cLeakedMemoryBlocks++;
+            cLeakedMemoryBytes += pHeader->cSize;
         }
         pHeader = pHeader->pNext;
     }
@@ -454,64 +449,61 @@ _Check_return_ HRESULT XcpCheckLeaks(unsigned int leakThresholdForSummary)
     pHeader = g_RootCheckBlock.pNext;
     while (pHeader != &g_RootCheckBlock)
     {
-        if (static_cast<void*>(pHeader+1) != static_cast<void*>(g_pCheckedMemoryChainLock))
+        if (!(pHeader->allocationClass & AllocationIgnoreLeak))
         {
-            if (!(pHeader->allocationClass & AllocationIgnoreLeak))
+            // Lookup the symbol of the VTable to help figure out what the object is
+            ICallingMethod* pCallingMethods = NULL;
+            if (pHeader->cSize >= sizeof(void*))
             {
-                // Lookup the symbol of the VTable to help figure out what the object is
-                ICallingMethod* pCallingMethods = NULL;
-                if (pHeader->cSize >= sizeof(void*))
-                {
-                    XUINT64 caller = (XUINT64) (((void**) (pHeader+1))[0]);
-                    GetPALDebuggingServices()->GetCallerSourceLocations(1, &caller, &pCallingMethods);
-                    if (pCallingMethods)
-                    {
-                        // Since we are looking for VTables, just end the string at the first Colon.
-                        WCHAR *pColon = xstrchr(pCallingMethods[0].szSymbolName, xstrlen(pCallingMethods[0].szSymbolName), L':');
-                        if (pColon)
-                        {
-                            pColon[0] = L'\0';
-                        }
-                    }
-                }
-
-                LOG(L"Leaked memory at 0x%08Ix, length 0x%08I64x, allocation class %s, section %d, index %i, %s%s %s",
-                    pHeader+1, // Address of content
-                    pHeader->cSize,
-                    AllocationClassName(DebugAllocationClass(pHeader->allocationClass)),
-                    pHeader->section,
-                    pHeader->index,
-                    pCallingMethods ? L"Type " : L"",
-                    pCallingMethods ? pCallingMethods[0].szSymbolName : L"",
-                    pHeader->pCallers ? L", Call stack:" : L""
-                );
-
+                XUINT64 caller = (XUINT64) (((void**) (pHeader+1))[0]);
+                GetPALDebuggingServices()->GetCallerSourceLocations(1, &caller, &pCallingMethods);
                 if (pCallingMethods)
                 {
-                    GetPALDebuggingServices()->FreeCallingMethods(pCallingMethods);
-                    pCallingMethods = nullptr;
+                    // Since we are looking for VTables, just end the string at the first Colon.
+                    WCHAR *pColon = xstrchr(pCallingMethods[0].szSymbolName, xstrlen(pCallingMethods[0].szSymbolName), L':');
+                    if (pColon)
+                    {
+                        pColon[0] = L'\0';
+                    }
                 }
+            }
 
-                if (!runningInModernTestProcess)
-                {
-                    PrintAllocationStack(pHeader->cCallers, pHeader->pCallers);
-                }
+            LOG(L"Leaked memory at 0x%08Ix, length 0x%08I64x, allocation class %s, section %d, index %i, %s%s %s",
+                pHeader+1, // Address of content
+                pHeader->cSize,
+                AllocationClassName(DebugAllocationClass(pHeader->allocationClass)),
+                pHeader->section,
+                pHeader->index,
+                pCallingMethods ? L"Type " : L"",
+                pCallingMethods ? pCallingMethods[0].szSymbolName : L"",
+                pHeader->pCallers ? L", Call stack:" : L""
+            );
 
-                // Display the internal content of the leak memory
-                if ( GetPALDebuggingServices()->GetTraceFlags() & TraceLeakHexDump )
-                {
-                    Dump(pHeader+1, pHeader->cSize, 8);
-                }
+            if (pCallingMethods)
+            {
+                GetPALDebuggingServices()->FreeCallingMethods(pCallingMethods);
+                pCallingMethods = nullptr;
+            }
 
-                // Display the owners of the leak memory
-                FindOwners(pHeader);
+            if (!runningInModernTestProcess)
+            {
+                PrintAllocationStack(pHeader->cCallers, pHeader->pCallers);
+            }
 
-                // Display AddRef/Release call stack, if there is one.
-                if (pHeader->pAddRefHead)
-                {
-                    // Printout any AddRef/Release
-                    PrintAddRefReleaseStack(pHeader);
-                }
+            // Display the internal content of the leak memory
+            if ( GetPALDebuggingServices()->GetTraceFlags() & TraceLeakHexDump )
+            {
+                Dump(pHeader+1, pHeader->cSize, 8);
+            }
+
+            // Display the owners of the leak memory
+            FindOwners(pHeader);
+
+            // Display AddRef/Release call stack, if there is one.
+            if (pHeader->pAddRefHead)
+            {
+                // Printout any AddRef/Release
+                PrintAddRefReleaseStack(pHeader);
             }
         }
         pHeader = pHeader->pNext;
@@ -539,8 +531,7 @@ _Check_return_ HRESULT XcpCheckLeaks(unsigned int leakThresholdForSummary)
             pHeader = g_RootCheckBlock.pNext;
             while (pHeader != &g_RootCheckBlock)
             {
-                if ((static_cast<void*>(pHeader+1) != static_cast<void*>(g_pCheckedMemoryChainLock)) &&
-                    !(pHeader->allocationClass & AllocationIgnoreLeak))
+                if (!(pHeader->allocationClass & AllocationIgnoreLeak))
                 {
                     // Don't include the block list itself in the search...
                     if (blocks != static_cast<void*>(pHeader + 1))

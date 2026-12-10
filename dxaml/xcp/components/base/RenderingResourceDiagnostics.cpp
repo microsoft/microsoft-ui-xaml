@@ -80,8 +80,8 @@ namespace RenderingResourceDiagnostics
         ASSERT(HasLifetime(index));
         auto& counters = g_counters[index];
         counters.destroyed.fetch_add(1, std::memory_order_relaxed);
-        ASSERT(counters.live.load(std::memory_order_relaxed) != 0);
-        counters.live.fetch_sub(1, std::memory_order_relaxed);
+        [[maybe_unused]] const auto previousLive = counters.live.fetch_sub(1, std::memory_order_relaxed);
+        ASSERT(previousLive != 0);
         if (XamlProfilerTracing::IsProfilerEnabled())
         {
             XamlProfilerTracing::GraphicsResourceDestroyed(index, ResourceNames[index], HasLifetime(index));

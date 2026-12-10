@@ -118,13 +118,13 @@ struct  ObjectOwnerBlock
     void       *owner;      // Base address of object's owner
 };
 
-extern wil::critical_section* g_pCheckedMemoryChainLock;
-
+// The checked memory chain lock is statically initialized and always active.
+// These entry points are retained as no-ops for existing callers.
 void InitCheckedMemoryChainLock();
 
 void DeleteCheckedMemoryChainLock();
 
-wil::cs_leave_scope_exit EnterCheckedMemoryChainLock();
+wil::rwlock_release_exclusive_scope_exit EnterCheckedMemoryChainLock();
 
 extern LONG  g_AllocationCount;
 extern void  *g_pLastFreedMemory;

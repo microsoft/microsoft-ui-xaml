@@ -6,6 +6,8 @@
 #include <RenderingResourceDiagnostics.h>
 #include <XamlProfilerTracing.h>
 #include <array>
+#include <atomic>
+#include <functional>
 #include <thread>
 
 namespace RenderingResourceDiagnosticsTests
@@ -106,11 +108,15 @@ namespace RenderingResourceDiagnosticsTests
         VERIFY_ARE_EQUAL(uint64_t{0}, creationOnly.destroyed);
     }
 
-    void CountOnWorker()
+    void CountOnWorker(std::atomic<uint32_t>& failedCreations)
     {
         for (uint32_t index = 0; index < 1000; ++index)
         {
-            LogResourceCreated(ResourceKind::D2DGeometryWrapper);
+            if (!LogResourceCreated(ResourceKind::D2DGeometryWrapper))
+            {
+                failedCreations.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
             LogResourceDestroyed(ResourceKind::D2DGeometryWrapper);
         }
     }
@@ -118,15 +124,17 @@ namespace RenderingResourceDiagnosticsTests
     void CounterTests::ConcurrentUpdates()
     {
         const auto before = Read(ResourceKind::D2DGeometryWrapper);
+        std::atomic<uint32_t> failedCreations{0};
         std::array<std::thread, 4> workers{
-            std::thread(CountOnWorker),
-            std::thread(CountOnWorker),
-            std::thread(CountOnWorker),
-            std::thread(CountOnWorker)};
+            std::thread(CountOnWorker, std::ref(failedCreations)),
+            std::thread(CountOnWorker, std::ref(failedCreations)),
+            std::thread(CountOnWorker, std::ref(failedCreations)),
+            std::thread(CountOnWorker, std::ref(failedCreations))};
         for (auto& worker : workers)
         {
             worker.join();
         }
+        VERIFY_ARE_EQUAL(uint32_t{0}, failedCreations.load(std::memory_order_relaxed));
         const auto after = Read(ResourceKind::D2DGeometryWrapper);
         VERIFY_ARE_EQUAL(before.created + 4000, after.created);
         VERIFY_ARE_EQUAL(before.destroyed + 4000, after.destroyed);
