@@ -192,6 +192,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 disabledSubItem = new MenuFlyoutSubItem { Text = "Disabled" };
                 disabledSubItem.Items.Add(new RadioMenuFlyoutItem { Text = "Disabled radio", GroupName = "CheckStatesStyleGroupB", IsChecked = true });
+                // The local false is set before the style, so the property never goes from true to false. Turning it off
+                // after it was on does not detach the product's Loaded handler, so the sub item still shows Checked
+                // (product concern PC-6 in the PR description). That order is not tested here.
                 RadioMenuFlyoutItem.SetAreCheckStatesEnabled(disabledSubItem, false);
                 disabledSubItem.Style = radioSubItemStyle;
                 Verify.IsFalse(RadioMenuFlyoutItem.GetAreCheckStatesEnabled(disabledSubItem), "A local false value wins over the style.");
@@ -229,11 +232,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     VerifySubItemCheckState(styledSubItem, "Checked", 1.0, "RadioMenuFlyoutSubItemStyle with a checked radio item");
 
+                    // Same content and template as styledSubItem (which is Checked above), but with check states off the
+                    // sub item is never put in a check state: CurrentState stays unset (null). "Unchecked" is accepted too.
                     var checkedStates = GetCheckedStatesGroup(disabledSubItem);
-                    if (checkedStates != null)
-                    {
-                        Verify.AreNotEqual("Checked", checkedStates.CurrentState?.Name, "With AreCheckStatesEnabled false the sub item is not put in the Checked state.");
-                    }
+                    var disabledState = checkedStates?.CurrentState?.Name;
+                    Log.Comment("CheckedStates of the disabled sub item: " + (disabledState ?? "(not set)"));
+                    Verify.IsTrue(checkedStates != null && (disabledState == null || disabledState == "Unchecked"),
+                        "With AreCheckStatesEnabled false the sub item is not put in the Checked state, actual: " + (disabledState ?? "(not set)"));
                     var checkGlyph = disabledSubItem.FindVisualChildByName("CheckGlyph");
                     Verify.IsNotNull(checkGlyph, "CheckGlyph template part");
                     if (checkGlyph != null)

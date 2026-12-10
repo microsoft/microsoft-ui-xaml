@@ -1256,6 +1256,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUI(() =>
                 {
+                    // Turn CanTearOutTabs off while the TabView is still loaded. Unloading it does not remove its caption
+                    // region (TabView::OnUnloaded does not update the region; product concern PC-4 in the PR description),
+                    // and a stale caption region would break later tests in the same window.
                     if (tabView != null)
                     {
                         tabView.CanTearOutTabs = false;
@@ -1268,7 +1271,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static string[] GetCaptionRegions(Microsoft.UI.Input.InputNonClientPointerSource source)
         {
-            return source.GetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Caption)
+            // InputNonClientPointerSource can report "no regions" as a null array.
+            return (source.GetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Caption) ?? Array.Empty<global::Windows.Graphics.RectInt32>())
                 .Select(r => string.Format(global::System.Globalization.CultureInfo.InvariantCulture, "({0},{1},{2},{3})", r.X, r.Y, r.Width, r.Height))
                 .ToArray();
         }

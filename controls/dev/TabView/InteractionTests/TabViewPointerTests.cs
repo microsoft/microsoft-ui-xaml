@@ -69,8 +69,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     "TabDragCompleted reports DropResult None, the dragged data item and its tab when nothing accepted the drop.");
                 Verify.AreEqual("DragItem1;DragItem1", GetText("DroppedOutsideTextBlock"),
                     "TabDroppedOutside reports the dragged data item and its tab.");
-                Verify.AreEqual("DragItem0,DragItem1,DragItem2", GetText("SourceTabsTextBlock"), "A tab dropped outside stays in the TabView.");
-                Verify.IsNotNull(FindElement.ByName("DragItem1"), "The DragItem1 tab is still in the TabView.");
+                VerifySourceTabs("A tab dropped outside stays in the TabView.");
             }
         }
 
@@ -94,7 +93,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     "TabDragStarting was raised for DragItem2 and reports the Cancel value set by the handler.");
                 Verify.AreEqual("none", GetText("DragCompletedTextBlock"), "A canceled drag does not raise TabDragCompleted.");
                 Verify.AreEqual("none", GetText("DroppedOutsideTextBlock"), "A canceled drag does not raise TabDroppedOutside.");
-                Verify.AreEqual("DragItem0,DragItem1,DragItem2", GetText("SourceTabsTextBlock"), "The tabs are unchanged.");
+                VerifySourceTabs("The tabs are unchanged.");
             }
         }
 
@@ -161,6 +160,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             TextBlock textBlock = FindElement.ByName<TextBlock>(name);
             Verify.IsNotNull(textBlock, name);
             return textBlock?.DocumentText;
+        }
+
+        // Checks the tabs that SourceTabs actually exposes in the UIA tree: DragItem0, DragItem1 and DragItem2, in order.
+        private static void VerifySourceTabs(string message)
+        {
+            UIObject sourceTabs = FindElement.ByName("SourceTabs");
+            Verify.IsNotNull(sourceTabs, "SourceTabs");
+            if (sourceTabs == null)
+            {
+                return;
+            }
+
+            var tabNames = new global::System.Collections.Generic.List<string>();
+            foreach (UIObject element in sourceTabs.Descendants)
+            {
+                if (element.ControlType == ControlType.TabItem)
+                {
+                    tabNames.Add(element.Name);
+                }
+            }
+            Verify.AreEqual("DragItem0,DragItem1,DragItem2", string.Join(",", tabNames), message);
         }
     }
 }

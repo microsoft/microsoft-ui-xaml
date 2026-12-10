@@ -18,7 +18,6 @@ namespace MUXControlsTestApp
         {
             this.InitializeComponent();
             SourceTabs.TabItemsSource = _sourceItems;
-            UpdateSourceTabsTextBlock();
         }
 
         private void SourceTabs_TabDragStarting(TabView sender, TabViewTabDragStartingEventArgs args)
@@ -38,24 +37,17 @@ namespace MUXControlsTestApp
         private void SourceTabs_TabDragCompleted(TabView sender, TabViewTabDragCompletedEventArgs args)
         {
             DragCompletedTextBlock.Text = string.Format(CultureInfo.InvariantCulture, "{0};{1};{2}", args.DropResult, args.Item, GetTabName(args.Tab));
-            UpdateSourceTabsTextBlock();
         }
 
         private void SourceTabs_TabDroppedOutside(TabView sender, TabViewTabDroppedOutsideEventArgs args)
         {
             DroppedOutsideTextBlock.Text = string.Format(CultureInfo.InvariantCulture, "{0};{1}", args.Item, GetTabName(args.Tab));
-            UpdateSourceTabsTextBlock();
         }
 
         private void CloseTabs_TabCloseRequested(TabView sender, TabViewTabCloseRequestedEventArgs args)
         {
             var name = GetTabName(args.Tab);
             CloseRequestsTextBlock.Text = CloseRequestsTextBlock.Text == "none" ? name : CloseRequestsTextBlock.Text + "," + name;
-        }
-
-        private void UpdateSourceTabsTextBlock()
-        {
-            SourceTabsTextBlock.Text = string.Join(",", _sourceItems);
         }
 
         private static string GetTabName(TabViewItem tab)
