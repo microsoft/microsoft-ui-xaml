@@ -115,7 +115,7 @@ namespace RenderingBackend
     uint64_t g_layerBitmapAllocs = 0;
     // D2D calls issued inside the prepass layer batch (diagnostics): layers, SetTransform, redundant SetTransform,
     // axis-aligned clips, PushLayer, SetDpi, SetTarget. Read and reset by the stats writer.
-    uint64_t g_batchCounts[7] = {};
+    uint64_t g_batchCounts[9] = {}; // [7] rounded-clip layers, [8] geometry-clip layers
 
     namespace
     {
@@ -758,7 +758,15 @@ namespace RenderingBackend
                 // Layerless: D2D allocates and pools the intermediate surface, so no ID2D1Layer is created.
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr,
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), clamped, nullptr, D2D1_LAYER_OPTIONS1_NONE);
-                m_context->PushLayer(&parameters, nullptr);
+                m_layerSkip[m_depth] = 0;
+                if (InLayerBatch() && DiagNoPushLayerEnabled())
+                {
+                    m_layerSkip[m_depth] = 1;
+                }
+                else
+                {
+                    m_context->PushLayer(&parameters, nullptr);
+                }
                 if (InLayerBatch())
                 {
                     ++g_batchCounts[4];
@@ -789,10 +797,20 @@ namespace RenderingBackend
                 ID2D1Geometry* mask = GetClipGeometry(clip, radiusX, radiusY);
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(ToD2D(clip), mask,
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
-                m_context->PushLayer(&parameters, nullptr);
+                m_layerSkip[m_depth] = 0;
+                if (InLayerBatch() && DiagNoPushLayerEnabled())
+                {
+                    m_context->PushAxisAlignedClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    m_layerSkip[m_depth] = 2;
+                }
+                else
+                {
+                    m_context->PushLayer(&parameters, nullptr);
+                }
                 if (InLayerBatch())
                 {
                     ++g_batchCounts[4];
+                    ++g_batchCounts[7];
                 }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
@@ -822,10 +840,20 @@ namespace RenderingBackend
                 const D2D1_RECT_F content = geometry ? ToD2D(bounds) : D2D1::RectF(0, 0, 0, 0);
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(content, geometry.Get(),
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
-                m_context->PushLayer(&parameters, nullptr);
+                m_layerSkip[m_depth] = 0;
+                if (InLayerBatch() && DiagNoPushLayerEnabled())
+                {
+                    m_context->PushAxisAlignedClip(content, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    m_layerSkip[m_depth] = 2;
+                }
+                else
+                {
+                    m_context->PushLayer(&parameters, nullptr);
+                }
                 if (InLayerBatch())
                 {
                     ++g_batchCounts[4];
+                    ++g_batchCounts[8];
                 }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
@@ -1440,6 +1468,13 @@ namespace RenderingBackend
             static bool DiagNoLayerStateEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_STATE", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            // Diagnostics: inside the layer batch, skip opacity layers and turn mask layers into axis-aligned clips.
+            static bool DiagNoPushLayerEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_PUSHLAYER", nullptr, 0) != 0;
                 return enabled;
             }
 
@@ -2997,6 +3032,19 @@ namespace RenderingBackend
                     return;
                 }
                 m_clipState = m_savedClipStates[m_depth];
+                if (expected == StackEntry::Layer || expected == StackEntry::RoundedClip || expected == StackEntry::GeometryClip)
+                {
+                    const uint8_t skip = m_layerSkip[m_depth];
+                    m_layerSkip[m_depth] = 0;
+                    if (skip != 0)
+                    {
+                        if (skip == 2)
+                        {
+                            m_context->PopAxisAlignedClip();
+                        }
+                        return;
+                    }
+                }
                 if (expected == StackEntry::Clip || expected == StackEntry::PerspectiveFailed)
                 {
                     m_context->PopAxisAlignedClip();
@@ -4418,6 +4466,7 @@ namespace RenderingBackend
             uint32_t m_damageGeometryObjects = 0;
 
             StackEntry m_stack[MaxStackDepth]{};
+            uint8_t m_layerSkip[MaxStackDepth]{}; // diagnostics: 1 = layer skipped, 2 = replaced by an axis-aligned clip
             uint32_t m_depth = 0;
             uint32_t m_overflowDepth = 0;
 

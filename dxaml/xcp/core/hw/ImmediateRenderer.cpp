@@ -54,7 +54,7 @@ using Microsoft::WRL::ComPtr;
 namespace RenderingBackend
 {
     extern uint64_t g_layerBitmapAllocs; // D2DPainter.cpp
-    extern uint64_t g_batchCounts[7]; // D2DPainter.cpp
+    extern uint64_t g_batchCounts[9]; // D2DPainter.cpp
 }
 
 namespace
@@ -6306,9 +6306,9 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 g_prepassFrames = 0;
                 g_prepassRecordTicks = g_prepassFlushTicks = 0;
                 {
-                    uint64_t (&bc)[7] = RenderingBackend::g_batchCounts;
-                    fprintf(statsFile, " | batch-calls layers %llu xform %llu redundant %llu clip %llu pushlayer %llu dpi %llu target %llu",
-                        bc[0], bc[1], bc[2], bc[3], bc[4], bc[5], bc[6]);
+                    uint64_t (&bc)[9] = RenderingBackend::g_batchCounts;
+                    fprintf(statsFile, " | batch-calls layers %llu xform %llu redundant %llu clip %llu pushlayer %llu (rounded %llu geometry %llu) dpi %llu target %llu",
+                        bc[0], bc[1], bc[2], bc[3], bc[4], bc[7], bc[8], bc[5], bc[6]);
                     std::fill(std::begin(bc), std::end(bc), 0ull);
                 }
                 const uint64_t q0 = WalkPhaseTimer::Now();
