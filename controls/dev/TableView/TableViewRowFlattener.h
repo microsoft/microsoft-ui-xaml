@@ -134,7 +134,7 @@ public:
         bool IsFilterContext{ false };
         // Null for a framework view's row read in bulk (ICollectionViewNodeBatch) unless it has or shows children or has no key.
         tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode> Node;
-        // The node's PropertyChanged (HasChildren), followed while the row exists.
+        // The node's PropertyChanged (HasChildren, IsFilterContext), followed while the row exists.
         winrt::event_token NodeToken{};
         // The node's Children, read and followed only while the row is expanded.
         tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> Children;
@@ -316,11 +316,12 @@ private:
     void SubscribeToChildren(NodeRow& row);
     // Both of a row's subscriptions.
     void UnsubscribeFromChildren(NodeRow& row);
-    void OnNodeHasChildrenChanged(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node);
+    // A node's HasChildren or IsFilterContext changed (its PropertyChanged).
+    void OnNodeStateChanged(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node);
     // A framework view's list (cookie: its ABI pointer) reported that the node at index changed HasChildren.
     void OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_t index);
-    // Applies a row's new HasChildren (OnNodeHasChildrenChanged, OnNodeRowHasChildrenChanged).
-    void ApplyHasChildren(int32_t row, bool hasChildren);
+    // Applies a row's new HasChildren and IsFilterContext (OnNodeStateChanged, OnNodeRowHasChildrenChanged).
+    void ApplyNodeState(int32_t row, bool hasChildren, bool isFilterContext);
     // False when the list does not take the handler (StopNodeRows then).
     bool AddRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token);
     static void RemoveRowsHandler(winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list, EventRegistrationToken& token) noexcept;
@@ -441,10 +442,11 @@ private:
     bool m_groupRowsPending{ false };
     bool m_groupRowsProfiled{ false };
 
-    // The one handler of every row's node PropertyChanged (HasChildren).
+    // The one handler of every row's node PropertyChanged (HasChildren, IsFilterContext).
     winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventHandler m_nodePropertyChangedHandler{ nullptr };
     // The view's lists are the framework's (ICollectionViewNodeBatch): rows are read in bulk and follow HasChildren through
-    // their lists, so a leaf row holds no node object and follows nothing.
+    // their lists, so a leaf row holds no node object and follows nothing. A row that holds its node follows its
+    // IsFilterContext through PropertyChanged.
     bool m_hasNodeRows{ false };
     // CollectionNodes' ICollectionViewNodeBatch; null for an app's view.
     tracker_com_ref<ICollectionViewNodeBatch> m_viewNodeRows;

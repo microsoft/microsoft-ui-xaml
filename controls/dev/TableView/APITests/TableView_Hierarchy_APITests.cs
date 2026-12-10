@@ -577,6 +577,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a collapsed parent replaced by an item of the same key that fails the view's filter, while its children still match, becomes a context row and expands so the matches show, as a rebuild shows it.")]
+        public void VerifyReplacedParentThatBecomesContextShowsItsMatches()
+        {
+            ObservableCollection<TreeEmployee> list = null;
+            object view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                list = MakeTree();
+                var cvs = MakeShapingView(list);
+                ((ICollectionViewShaping)cvs.View).Filter = o => ((TreeEmployee)o).Dept != "Hidden";
+                view = cvs.View;
+            });
+            var tableView = Place(view);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, Roots, "everything matches, collapsed");
+                var ada = Named(list, "Ada");
+                list[list.IndexOf(ada)] = new TreeEmployee { Id = ada.Id, Name = "Ada2", Dept = "Hidden" };
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada21- Ben2+ Cy2 Eve1+ Gus1", "Ada2 is kept as context for Ben and Cy, and expanded to show them");
+                Verify.AreEqual("Ada2* Ben Dan Cy Eve Fay Gus", NodeLabels(view), "Precondition: the view keeps Ada2 as context.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a view cannot group and build a hierarchy at once: adding the second rule throws, whichever comes first.")]
         public void VerifyGroupingWithHierarchyThrows()
         {

@@ -873,14 +873,18 @@ bool TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
 
 void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
 {
-    // The framework view's rows follow HasChildren through their lists (ICollectionViewNodeBatch).
-    if (row.NodeToken.value || !row.Node || m_hasNodeRows)
+    if (row.NodeToken.value || !row.Node)
     {
         return;
     }
     auto const notify = row.Node.get().try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>();
     if (!notify)
     {
+        // The framework view's rows follow HasChildren through their lists (ICollectionViewNodeBatch).
+        if (m_hasNodeRows)
+        {
+            return;
+        }
         // An app's node that does not raise HasChildren: its Children list says when the chevron changes.
         if (!row.Children)
         {
@@ -895,10 +899,19 @@ void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
         std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
         m_nodePropertyChangedHandler = [weakThis](winrt::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
         {
-            winrt::IInspectable owner{ nullptr };
-            if (auto strongThis = weakThis.lock(); strongThis && args.PropertyName() == L"HasChildren" && (owner = strongThis->m_pinOwner()))
+            auto const strongThis = weakThis.lock();
+            if (!strongThis)
             {
-                strongThis->OnNodeHasChildrenChanged(sender.try_as<ViewNode>());
+                return;
+            }
+            // A framework view's lists report HasChildren (OnNodeRowHasChildrenChanged); its node reports only
+            // IsFilterContext here, which no list does. An empty name is every property.
+            auto const name = args.PropertyName();
+            const bool isFollowed = name.empty() || name == L"IsFilterContext" || (name == L"HasChildren" && !strongThis->m_hasNodeRows);
+            winrt::IInspectable owner{ nullptr };
+            if (isFollowed && (owner = strongThis->m_pinOwner()))
+            {
+                strongThis->OnNodeStateChanged(sender.try_as<ViewNode>());
             }
         };
     }
@@ -956,12 +969,14 @@ void TableViewRowFlattener::UnsubscribeFromChildren(NodeRow& row)
 }
 
 // A collapsed row learns from its node, not from a Children list, that its chevron must appear or go; one meant to be
-// expanded is expanded when its first child arrives.
-void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
+// expanded is expanded when its first child arrives. A row the filter now keeps only for its descendants is expanded, and
+// one that matches again follows its intent, as a rebuild would show them (a framework node reports IsFilterContext only
+// here: a same-key Replace that changes whether the item matches moves no node).
+void TableViewRowFlattener::OnNodeStateChanged(ViewNode const& node)
 {
     AssertOnUiThread();
     int32_t row = -1;
-    if (!m_treeRowsAttached || m_treeRowsStale || !TryGetIndexForNode(node, row))
+    if (!node || !m_treeRowsAttached || m_treeRowsStale || !TryGetIndexForNode(node, row))
     {
         return;
     }
@@ -973,6 +988,7 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
 
     auto const keepAlive = shared_from_this();
     bool hasChildren = false;
+    bool isFilterContext = false;
     {
         // App code: a getter that changes the tree (clears the roots) waits for the rebuild below, so the rows do not move
         // under the index found above.
@@ -982,6 +998,7 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
         try
         {
             hasChildren = node.HasChildren();
+            isFilterContext = node.IsFilterContext();
         }
         catch (...)
         {
@@ -993,7 +1010,7 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
         RebuildTreeRows();
         return;
     }
-    ApplyHasChildren(row, hasChildren);
+    ApplyNodeState(row, hasChildren, isFilterContext);
 }
 
 // The framework view's report, through the list the node is in (cookie: the list's ABI pointer, AddRowsHandler). The row
@@ -1059,10 +1076,11 @@ void TableViewRowFlattener::OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_
     {
         nodeRow.Node.set(list.GetAt(index).as<ViewNode>());
         InvalidateNodeKeyIndex();
+        SubscribeToNode(nodeRow);
     }
-    ApplyHasChildren(row, hasChildren);
+    ApplyNodeState(row, hasChildren, data.IsFilterContext != FALSE);
 }
-void TableViewRowFlattener::ApplyHasChildren(int32_t row, bool hasChildren)
+void TableViewRowFlattener::ApplyNodeState(int32_t row, bool hasChildren, bool isFilterContext)
 {
     auto const keepAlive = shared_from_this();
     bool applied = true;
@@ -1073,6 +1091,7 @@ void TableViewRowFlattener::ApplyHasChildren(int32_t row, bool hasChildren)
         {
             auto& nodeRow = m_nodeRows[row];
             nodeRow.HasChildren = hasChildren;
+            nodeRow.IsFilterContext = isFilterContext;
             auto const key = nodeRow.NodeKey;
             if (nodeRow.IsExpanded != EffectiveExpanded(key, nodeRow.HasChildren, nodeRow.IsFilterContext))
             {
