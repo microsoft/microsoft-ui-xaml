@@ -11909,23 +11909,35 @@ void CCoreServices::NotifyMutableStyleValueChangedListeners(
 {
     ASSERT(pStyle && (pStyle->HasMutableSetters() || DXamlServices::ShouldStoreSourceInformation()));
 
-    auto resultItr = m_appliedStyleTables.find(xref::get_weakref(pStyle));
+    auto styleWeakRef = xref::get_weakref(pStyle);
+    auto resultItr = m_appliedStyleTables.find(styleWeakRef);
     if (resultItr != m_appliedStyleTables.end())
     {
-        std::size_t expiredElements = 0;
-        auto& listeners = resultItr->second;
-        for (auto& elementWeakRef : listeners)
+        // NotifyMutableStyleValueChanged below runs an app property-changed callback synchronously. That callback
+        // can change a Style (adding/removing listeners, even applying this same Style to new elements), which
+        // mutates m_appliedStyleTables and its listener vectors while we'd otherwise still be iterating them.
+        // m_appliedStyleTables is vector-backed (containers::vector_map), so any such change - even one for an
+        // unrelated Style - can reallocate the backing storage and invalidate resultItr/listeners outright, not
+        // just the loop's iterators. Notify from a snapshot copy, then re-find the entry before the cleanup below
+        // runs against current state.
+        std::vector<xref::weakref_ptr<CFrameworkElement>> listenersSnapshot = resultItr->second;
+        for (auto& elementWeakRef : listenersSnapshot)
         {
             auto element = elementWeakRef.lock();
             if (element)
             {
                 element->NotifyMutableStyleValueChanged(propertyIndex);
             }
-            else
-            {
-                ++expiredElements;
-            }
         }
+
+        resultItr = m_appliedStyleTables.find(styleWeakRef);
+    }
+
+    if (resultItr != m_appliedStyleTables.end())
+    {
+        auto& listeners = resultItr->second;
+        const std::size_t expiredElements = static_cast<std::size_t>(
+            std::count_if(listeners.begin(), listeners.end(), [](auto& listener) { return listener.expired(); }));
 
         // If the number of expired listeners is greater than half (arbitrarily chosen) the number of total listeners,
         // do some cleanup
