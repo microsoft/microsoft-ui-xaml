@@ -554,7 +554,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Calls TryGetItemIndex and StartBringItemIntoView on an ItemsView that has no template parts, and verifies they fail while the same calls succeed on a loaded ItemsView.")]
+        [TestProperty("Description", "Calls TryGetItemIndex and StartBringItemIntoView on an ItemsView that has no template parts, and TryGetItemIndex on one templated outside the visual tree, and verifies they fail while the same calls succeed on a loaded ItemsView.")]
         public void VerifyItemsViewApisWithoutTemplateParts()
         {
             const int itemCount = 20;
@@ -572,6 +572,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(-1, index, "TryGetItemIndex outputs -1 without template parts");
 
                 VerifyThrowsHResult(() => untemplatedItemsView.StartBringItemIntoView(0, null), E_INVALID_OPERATION, "StartBringItemIntoView without an ItemsRepeater part");
+
+                Log.Comment("An ItemsView templated outside the visual tree has its template parts, but no XamlRoot and no laid-out item.");
+                var detachedItemsView = new ItemsView() { ItemsSource = CreateStringItems(itemCount), Template = LoadItemsViewTemplate() };
+                Verify.IsTrue(detachedItemsView.ApplyTemplate(), "Precondition: the template is applied outside the visual tree");
+                Verify.IsNotNull(ItemsViewTestHooks.GetItemsRepeaterPart(detachedItemsView), "Precondition: the detached ItemsView has an ItemsRepeater part");
+                Verify.IsNotNull(detachedItemsView.ScrollView, "Precondition: the detached ItemsView has a ScrollView part");
+                Verify.IsNull(detachedItemsView.XamlRoot, "Precondition: the detached ItemsView has no XamlRoot");
+
+                index = 42;
+                Verify.IsFalse(detachedItemsView.TryGetItemIndex(0.5, 0.5, out index), "TryGetItemIndex returns false while no item is laid out");
+                Verify.AreEqual(-1, index, "TryGetItemIndex outputs -1 while no item is laid out");
 
                 itemsView = CreateItemsView(CreateStringItems(itemCount), ItemsViewSelectionMode.Single);
             });

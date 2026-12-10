@@ -561,6 +561,191 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("TestSuite", "B")]
+        [TestProperty("Description", "Moves the current item with arrow keys past the edges of the viewport of a StackLayout and a UniformGridLayout whose ItemsRepeater caches no items, and verifies each key moves focus to the adjacent item.")]
+        public void ArrowKeysMoveToAdjacentItemsOutsideTheViewportWithoutCache()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                // On the Summary page, a vertical StackLayout gets a VerticalCacheLength of 0, so only the items in the
+                // viewport are realized and moving to the next item outside the viewport must realize it first.
+                SetUpSummaryItemsView("Single", "StackLayout", c_lightweightSquareItemContainerTemplate, "List<Entity>");
+                string initialExceptionReport = GetEditValue("txtExceptionReport");
+                SetEditValue("txtItemsRepeaterVerticalCacheLength", "0");
+                InvokeButton("btnSetItemsRepeaterVerticalCacheLength");
+
+                InputHelper.LeftClick(GetItemContainerUIObject(0));
+                Verify.AreEqual(0, GetFocusedItemIndex(), "Clicking item 0 gives it keyboard focus");
+                int lastOnScreenIndex = GetLastEntirelyOnScreenItemIndex();
+                Verify.IsGreaterThan(lastOnScreenIndex, 0, "Precondition: several items are on screen");
+                Verify.IsFalse(GetRealizedItemContainers().ContainsKey(lastOnScreenIndex + 2), "Precondition: items below the viewport are not realized");
+
+                Log.Comment("StackLayout: Down past the bottom of the viewport.");
+                int downCount = 2 * (lastOnScreenIndex + 1) + 1;
+                for (int expectedIndex = 1; expectedIndex <= downCount; expectedIndex++)
+                {
+                    KeyboardHelper.PressKey(Key.Down);
+                    Verify.AreEqual(expectedIndex, GetFocusedItemIndex(), $"Down #{expectedIndex} moves focus to the next item");
+                }
+
+                Log.Comment("StackLayout: Up past the top of the viewport.");
+                for (int expectedIndex = downCount - 1; expectedIndex >= 0; expectedIndex--)
+                {
+                    KeyboardHelper.PressKey(Key.Up);
+                    Verify.AreEqual(expectedIndex, GetFocusedItemIndex(), $"Up moves focus to the previous item {expectedIndex}");
+                }
+
+                Log.Comment("UniformGridLayout without cache: Down from the last row that is entirely on screen.");
+                SelectComboBoxItem("cmbLayout", "UniformGridLayout");
+                SetEditValue("txtItemsRepeaterVerticalCacheLength", "0");
+                InvokeButton("btnSetItemsRepeaterVerticalCacheLength");
+                InputHelper.LeftClick(GetItemContainerUIObject(0));
+                Verify.AreEqual(0, GetFocusedItemIndex(), "Clicking item 0 gives it keyboard focus");
+                int columnCount = GetOnScreenItemCountInRowOfItem0();
+                Verify.IsGreaterThan(columnCount, 1, "Precondition: the UniformGridLayout shows several items per row");
+                lastOnScreenIndex = GetLastEntirelyOnScreenItemIndex();
+                int lastRowFirstIndex = lastOnScreenIndex - (lastOnScreenIndex % columnCount);
+                Verify.IsGreaterThan(lastRowFirstIndex, 0, "Precondition: several rows are on screen");
+
+                InputHelper.LeftClick(GetItemContainerUIObject(lastRowFirstIndex));
+                Verify.AreEqual(lastRowFirstIndex, GetFocusedItemIndex(), $"Clicking item {lastRowFirstIndex} gives it keyboard focus");
+
+                // The row below may not be realized yet: the ItemsView then lets the ScrollView scroll and a further Down press
+                // moves focus. At most three presses are allowed.
+                int expectedItemBelow = lastRowFirstIndex + columnCount;
+                int focusedIndex = lastRowFirstIndex;
+                for (int pressCount = 1; pressCount <= 3 && focusedIndex == lastRowFirstIndex; pressCount++)
+                {
+                    KeyboardHelper.PressKey(Key.Down);
+                    focusedIndex = GetFocusedItemIndex();
+                    Log.Comment($"Down #{pressCount}: focused item {focusedIndex}");
+                }
+                Verify.AreEqual(expectedItemBelow, focusedIndex, $"Down moves focus from item {lastRowFirstIndex} to the item below it");
+
+                KeyboardHelper.PressKey(Key.Up);
+                Verify.AreEqual(lastRowFirstIndex, GetFocusedItemIndex(), $"Up moves focus back to item {lastRowFirstIndex}");
+
+                Verify.AreEqual(initialExceptionReport, GetEditValue("txtExceptionReport"), "No exception was reported by the test page");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "B")]
+        [TestProperty("Description", "Moves the columns of a UniformGridLayout by changing its ItemsJustification after an item became current, and verifies Down moves focus to the item below the current item's new position.")]
+        public void DownFollowsCurrentItemMovedByItemsJustificationChange()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpSummaryItemsView("Single", "UniformGridLayout", c_lightweightSquareItemContainerTemplate, "List<Entity>");
+                string initialExceptionReport = GetEditValue("txtExceptionReport");
+
+                // Tabbing into the ItemsView focuses its current item only with TabNavigation=Once, and only when the ItemsView
+                // itself is not a tab stop (the Summary page makes it one by default).
+                SelectComboBoxItem("cmbTabNavigation", "Once");
+                CheckBox chkIsTabStop = new CheckBox(FindElement.ById("chkIsTabStop"));
+                Verify.IsNotNull(chkIsTabStop, "Verifying that chkIsTabStop was found");
+                chkIsTabStop.Uncheck();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.Off, chkIsTabStop.ToggleState, "Precondition: the ItemsView is not a tab stop");
+
+                int columnCount = GetOnScreenItemCountInRowOfItem0();
+                Verify.IsGreaterThan(columnCount, 2, "Precondition: the UniformGridLayout shows at least three items per row");
+
+                InputHelper.LeftClick(GetItemContainerUIObject(1));
+                Verify.AreEqual(1, GetFocusedItemIndex(), "Clicking item 1 makes it the focused, current item");
+                Rectangle item1RectBefore = GetItemContainerUIObject(1).BoundingRectangle;
+
+                try
+                {
+                    Log.Comment("Justifying the items to the end of each row moves every column to the right.");
+                    SelectComboBoxItem("cmbUniformGridLayoutItemsJustification", "End");
+                    Rectangle item1RectAfter = GetItemContainerUIObject(1).BoundingRectangle;
+                    Rectangle item0RectAfter = GetItemContainerUIObject(0).BoundingRectangle;
+                    Log.Comment($"Item 1 bounds before: {item1RectBefore}, after: {item1RectAfter}; item 0 bounds after: {item0RectAfter}");
+                    Verify.AreEqual(item1RectBefore.Y, item1RectAfter.Y, "Precondition: item 1 stays on the first row");
+                    Verify.IsGreaterThan(item1RectAfter.X - item1RectBefore.X, item1RectBefore.X + item1RectBefore.Width / 2 - (item0RectAfter.X + item0RectAfter.Width / 2),
+                        "Precondition: item 1 moved right by more than the distance between its old center and the new center of item 0");
+
+                    // The CheckBox immediately precedes the ItemsView in tab order. Clicking it twice focuses it with the mouse and
+                    // restores its original toggle state.
+                    CheckBox chkItemsViewDataSource = new CheckBox(FindElement.ById("chkItemsViewDataSource"));
+                    Verify.IsNotNull(chkItemsViewDataSource, "Verifying that chkItemsViewDataSource was found");
+                    ToggleState initialToggleState = chkItemsViewDataSource.ToggleState;
+                    InputHelper.LeftClick(chkItemsViewDataSource);
+                    InputHelper.LeftClick(chkItemsViewDataSource);
+                    Wait.ForIdle();
+                    Verify.AreEqual(initialToggleState, chkItemsViewDataSource.ToggleState, "The CheckBox toggle state is restored");
+
+                    KeyboardHelper.PressKey(Key.Tab);
+                    Verify.AreEqual(1, GetFocusedItemIndex(), "Tabbing into the ItemsView focuses the current item 1");
+
+                    KeyboardHelper.PressKey(Key.Down);
+                    Verify.AreEqual(1 + columnCount, GetFocusedItemIndex(), "Down moves focus to the item below item 1 at its new position");
+                }
+                finally
+                {
+                    SelectComboBoxItem("cmbUniformGridLayoutItemsJustification", "Start");
+                }
+
+                Verify.AreEqual(initialExceptionReport, GetEditValue("txtExceptionReport"), "No exception was reported by the test page");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "B")]
+        [TestProperty("Description", "Focuses a ToggleButton inside an item with the mouse and verifies that arrow keys do not move focus while there is no current item, and that they navigate from the current item, bringing it back into view, after it was scrolled out of view.")]
+        public void ArrowKeysNavigateFromCurrentItemWhileInnerToggleButtonHasFocus()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToInteractiveTests" }))
+            {
+                // UniformGridLayout lays the items out left to right: Left/Right use the index-based search and Up/Down the
+                // geometric search for the next item.
+                SelectComboBoxItem("cmbSelectionMode", "Single");
+                SelectComboBoxItem("cmbLayout", "UniformGridLayout");
+                SelectComboBoxItem("cmbItemTemplate", "Entity DataTemplate (ItemContainer with ToggleButton)");
+                SelectComboBoxItem("cmbItemsSource", "Large List<Entity>");
+
+                try
+                {
+                    int columnCount = GetOnScreenItemCountInRowOfItem0();
+                    Verify.IsGreaterThan(columnCount, 1, "Precondition: the UniformGridLayout shows several items per row");
+
+                    // Clicking a ToggleButton inside an item focuses the ToggleButton without making its item the current item:
+                    // the ToggleButton handles the pointer input, so the ItemContainer does not process the click.
+                    Log.Comment("No current item: arrow keys pressed on the ToggleButton of item 1 do not move focus.");
+                    UIObject toggleButtonOfItem1 = GetInnerToggleButton(GetItemContainerUIObject(1));
+                    InputHelper.LeftClick(toggleButtonOfItem1);
+                    VerifyHasKeyboardFocus(toggleButtonOfItem1, "Clicking the ToggleButton of item 1 gives it focus");
+                    KeyboardHelper.PressKey(Key.Right);
+                    VerifyHasKeyboardFocus(toggleButtonOfItem1, "Right does not move focus while there is no current item");
+                    KeyboardHelper.PressKey(Key.Down);
+                    VerifyHasKeyboardFocus(toggleButtonOfItem1, "Down does not move focus while there is no current item");
+
+                    Log.Comment("Making item 0 the current item, then scrolling it out of view.");
+                    ScrollInteractiveItemsViewTo(0);
+                    InputHelper.LeftClick(GetItemContainerUIObject(0));
+                    Verify.AreEqual(0, GetFocusedItemIndex(), "Clicking item 0 gives it keyboard focus");
+                    int focusedOwnerIndex = FocusToggleButtonOfOnScreenItemAfterScrollingAway(currentItemIndex: 0);
+
+                    KeyboardHelper.PressKey(Key.Down);
+                    Verify.AreEqual(columnCount, GetFocusedItemIndex(), $"Down moves focus to the item below the current item 0, not below item {focusedOwnerIndex} whose ToggleButton had focus");
+
+                    Log.Comment($"Scrolling the current item {columnCount} out of view.");
+                    focusedOwnerIndex = FocusToggleButtonOfOnScreenItemAfterScrollingAway(currentItemIndex: columnCount);
+
+                    KeyboardHelper.PressKey(Key.Right);
+                    Verify.AreEqual(columnCount + 1, GetFocusedItemIndex(), $"Right moves focus to the item after the current item {columnCount}, not after item {focusedOwnerIndex} whose ToggleButton had focus");
+                    Verify.AreEqual(columnCount + 1, GetCurrentItemIndex(), "The focused item is the current item");
+                }
+                finally
+                {
+                    SelectComboBoxItem("cmbItemsSource", "null");
+                    SelectComboBoxItem("cmbLayout", "null");
+                }
+            }
+        }
+
         // Helpers
 
         private void SetUpSummaryItemsView(string selectionMode, string layout, string itemTemplate, string itemsSource)
@@ -629,7 +814,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // The realized ItemContainers are the automation children of the ScrollPresenter. Each is keyed by the item index it
-        // displays (see GetDisplayedItemIndex), so the lookup does not depend on the order of the automation children.
+        // displays (see TryGetDisplayedItemIndex), so the lookup does not depend on the order of the automation children.
+        // A container that displays no item index (a recycled container that is not bound to an item) is skipped.
         private static Dictionary<int, UIObject> GetRealizedItemContainers()
         {
             UIObject scrollPresenter = FindElement.ById("PART_ScrollPresenter");
@@ -639,7 +825,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 if (child.ClassName.EndsWith("ItemContainer", StringComparison.Ordinal))
                 {
-                    int itemIndex = GetDisplayedItemIndex(child);
+                    int itemIndex;
+                    if (!TryGetDisplayedItemIndex(child, out itemIndex))
+                    {
+                        Log.Comment("Skipping an ItemContainer that displays no item index");
+                        continue;
+                    }
                     Verify.IsFalse(realizedItems.ContainsKey(itemIndex), $"Item {itemIndex} is displayed by a single ItemContainer");
                     realizedItems.Add(itemIndex, child);
                 }
@@ -648,20 +839,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // On the Summary page, the Entity item templates and the ItemContainer items display the item Id, which is the item
-        // index, in a TextBlock.
+        // index, in a TextBlock. On the Interactive page, the item templates display the Entity Description, "<index> - <text>".
         private static int GetDisplayedItemIndex(UIObject itemContainer)
+        {
+            int itemIndex;
+            Verify.IsTrue(TryGetDisplayedItemIndex(itemContainer, out itemIndex), "The ItemContainer displays its item index in a TextBlock");
+            return itemIndex;
+        }
+
+        private static bool TryGetDisplayedItemIndex(UIObject itemContainer, out int itemIndex)
         {
             foreach (UIObject child in itemContainer.Children)
             {
-                int itemIndex;
-                if (child.ClassName == "TextBlock" &&
-                    int.TryParse(child.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out itemIndex))
+                if (child.ClassName == "TextBlock")
                 {
-                    return itemIndex;
+                    string text = child.Name;
+                    int separatorIndex = text.IndexOf(" - ", StringComparison.Ordinal);
+                    string indexText = separatorIndex >= 0 ? text.Substring(0, separatorIndex) : text;
+                    if (int.TryParse(indexText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out itemIndex))
+                    {
+                        return true;
+                    }
                 }
             }
-            Verify.IsTrue(false, "The ItemContainer displays its item index in a TextBlock");
-            return -1;
+            itemIndex = -1;
+            return false;
         }
 
         // Keyboard navigation moves keyboard focus to the new current item. The focused item is read through UI Automation, which
@@ -742,6 +944,136 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 KeyboardHelper.ReleaseModifierKey(ModifierKey.Control, true, false);
                 Wait.ForIdle();
             }
+        }
+
+        // Counts the on-screen items that share item 0's row.
+        private static int GetOnScreenItemCountInRowOfItem0()
+        {
+            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers();
+            Verify.IsTrue(realizedItems.ContainsKey(0), "Precondition: item 0 is realized");
+            Rectangle item0Rect = realizedItems[0].BoundingRectangle;
+            Verify.IsFalse(IsEmptyRectangle(item0Rect), "Precondition: item 0 is on screen");
+            int itemCount = 0;
+            while (realizedItems.ContainsKey(itemCount) &&
+                   !IsEmptyRectangle(realizedItems[itemCount].BoundingRectangle) &&
+                   Math.Abs(realizedItems[itemCount].BoundingRectangle.Y - item0Rect.Y) <= 1)
+            {
+                itemCount++;
+            }
+            Log.Comment($"Items in the first row: {itemCount}");
+            return itemCount;
+        }
+
+        // Returns the highest index of the realized items that are entirely within the bounds of the Summary page's ItemsView.
+        private static int GetLastEntirelyOnScreenItemIndex()
+        {
+            UIObject itemsView = FindElement.ById("markupItemsView");
+            Verify.IsNotNull(itemsView, "Verifying that markupItemsView was found");
+            Rectangle itemsViewRect = itemsView.BoundingRectangle;
+            int lastIndex = -1;
+            foreach (KeyValuePair<int, UIObject> realizedItem in GetRealizedItemContainers())
+            {
+                Rectangle itemRect = realizedItem.Value.BoundingRectangle;
+                if (!IsEmptyRectangle(itemRect) && itemsViewRect.Contains(itemRect) && realizedItem.Key > lastIndex)
+                {
+                    lastIndex = realizedItem.Key;
+                }
+            }
+            Log.Comment($"Last item entirely on screen: {lastIndex}");
+            return lastIndex;
+        }
+
+        // Returns the ToggleButton of an item of the Interactive page's "ItemContainer with ToggleButton" template.
+        private static UIObject GetInnerToggleButton(UIObject itemContainer)
+        {
+            UIObject toggleButton = FindDescendantByClassName(itemContainer, "ToggleButton");
+            Verify.IsNotNull(toggleButton, "The ItemContainer contains a ToggleButton");
+            return toggleButton;
+        }
+
+        private static UIObject FindDescendantByClassName(UIObject parent, string className)
+        {
+            foreach (UIObject child in parent.Children)
+            {
+                if (child.ClassName == className)
+                {
+                    return child;
+                }
+                UIObject descendant = FindDescendantByClassName(child, className);
+                if (descendant != null)
+                {
+                    return descendant;
+                }
+            }
+            return null;
+        }
+
+        private static void VerifyHasKeyboardFocus(UIObject element, string message)
+        {
+            Wait.ForIdle();
+            UIObject focusedElement = UIObject.Focused;
+            Log.Comment($"Focused element: class {focusedElement?.ClassName}, name {focusedElement?.Name}");
+            Verify.IsTrue(element.HasKeyboardFocus, message);
+        }
+
+        // Scrolls the Interactive page's ItemsView without animation through the page's ScrollTo button.
+        private void ScrollInteractiveItemsViewTo(int verticalOffset)
+        {
+            string verticalOffsetText = verticalOffset.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            SetEditValueIfDifferent("txtScrollViewHorizontalOffset", "0");
+            SetEditValueIfDifferent("txtScrollViewVerticalOffset", verticalOffsetText);
+            InvokeButton("btnScrollViewScrollTo");
+            Verify.AreEqual(verticalOffsetText, GetEditValue("txtScrollViewVerticalOffset"), $"The ItemsView is scrolled to vertical offset {verticalOffsetText}");
+        }
+
+        private void SetEditValueIfDifferent(string editId, string value)
+        {
+            if (GetEditValue(editId) != value)
+            {
+                SetEditValue(editId, value);
+            }
+        }
+
+        // Moves focus out of the ItemsView, so its ItemsRepeater can recycle the current item, and scrolls far away from that
+        // item. Then focuses, with the mouse, the ToggleButton of the first item that is entirely on screen, which leaves the
+        // current item unchanged. Returns the index of the item that owns the focused ToggleButton.
+        private int FocusToggleButtonOfOnScreenItemAfterScrollingAway(int currentItemIndex)
+        {
+            const int scrolledAwayVerticalOffset = 4000;
+
+            UIObject buttonBefore = FindElement.ByName("btnBefore");
+            Verify.IsNotNull(buttonBefore, "Verifying that btnBefore was found");
+            InputHelper.LeftClick(buttonBefore);
+            VerifyHasKeyboardFocus(buttonBefore, "Clicking btnBefore moves focus out of the ItemsView");
+
+            ScrollInteractiveItemsViewTo(scrolledAwayVerticalOffset);
+            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers();
+            Verify.IsFalse(realizedItems.ContainsKey(currentItemIndex), $"Precondition: the current item {currentItemIndex} is no longer realized");
+
+            UIObject itemsView = FindElement.ByName("itemsView");
+            Verify.IsNotNull(itemsView, "Verifying that itemsView was found");
+            Rectangle itemsViewRect = itemsView.BoundingRectangle;
+            Log.Comment($"ItemsView bounds: {itemsViewRect}");
+            List<int> realizedIndexes = new List<int>(realizedItems.Keys);
+            realizedIndexes.Sort();
+            var candidateBounds = new System.Text.StringBuilder();
+            foreach (int itemIndex in realizedIndexes)
+            {
+                // Realized items outside the viewport, and parts of items clipped by the viewport, have empty UIA bounds.
+                UIObject toggleButton = GetInnerToggleButton(realizedItems[itemIndex]);
+                Rectangle toggleButtonRect = toggleButton.BoundingRectangle;
+                if (!IsEmptyRectangle(toggleButtonRect) && itemsViewRect.Contains(toggleButtonRect))
+                {
+                    Log.Comment($"Clicking the ToggleButton of item {itemIndex} at {toggleButtonRect}");
+                    InputHelper.LeftClick(toggleButton);
+                    VerifyHasKeyboardFocus(toggleButton, $"Clicking the ToggleButton of item {itemIndex} gives it focus");
+                    return itemIndex;
+                }
+                candidateBounds.AppendLine($"Item {itemIndex}: {realizedItems[itemIndex].BoundingRectangle}, ToggleButton: {toggleButtonRect}");
+            }
+            Log.Comment(candidateBounds.ToString());
+            Verify.IsTrue(false, "The ToggleButton of a realized item is on screen after scrolling");
+            return -1;
         }
     }
 }
