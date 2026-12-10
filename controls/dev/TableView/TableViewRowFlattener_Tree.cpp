@@ -1545,6 +1545,13 @@ void TableViewRowFlattener::OnViewItemsChanged(winrt::Windows::Foundation::Colle
         return;
     }
 
+    using winrt::Windows::Foundation::Collections::CollectionChange;
+    if (!m_removedNodeKeys.empty() &&
+        (args.CollectionChange() == CollectionChange::ItemInserted || args.CollectionChange() == CollectionChange::ItemChanged))
+    {
+        KeepRemovedKeyOf(args.Index());
+    }
+
     if (m_treeRowsStale)
     {
         RebuildTreeRows();
@@ -1649,6 +1656,28 @@ void TableViewRowFlattener::QueueForgetRemovedKeys()
     if (!m_forgetQueued)
     {
         m_removedNodeKeys.clear();
+    }
+}
+
+// An item the view adds (or replaces) with the key of a row removed this turn is that row moved, not deleted: a same-key
+// reparent recreates the node, under a collapsed row it shows no row, and its intent is kept by key.
+void TableViewRowFlattener::KeepRemovedKeyOf(uint32_t viewIndex)
+{
+    if (!m_hierarchy)
+    {
+        return;
+    }
+    try
+    {
+        auto const item = m_view.get().GetAt(viewIndex);
+        if (auto const node = m_hierarchy.get().NodeFromItem(item))
+        {
+            auto const key = NodeKeyFor(node, item);
+            std::erase_if(m_removedNodeKeys, [&key](RemovedNodeKey const& removed) { return removed.Key == key; });
+        }
+    }
+    catch (...)
+    {
     }
 }
 

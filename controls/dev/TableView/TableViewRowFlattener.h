@@ -363,6 +363,7 @@ private:
     void RaiseRowMetadataChanged() const;
     void QueueForgetRemovedKeys();
     bool IsNodeInView(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, winrt::hstring const& nodeKey) const;
+    void KeepRemovedKeyOf(uint32_t viewIndex);
 
     // Tracker references, so the GC sees the edges into the view, its groups, their keys and the rows: a view whose
     // Filter captures the page that holds the table, or a group whose key is that page, must not keep them alive. Their
