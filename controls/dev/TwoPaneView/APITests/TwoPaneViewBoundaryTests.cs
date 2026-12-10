@@ -172,10 +172,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Pane1 = new Border(),
                         Pane2 = new Border()
                     };
-                    window = new Window
-                    {
-                        Content = new Grid { Name = "SimulatedWindow", Children = { view } }
-                    };
+                    window = new Window();
+                    window.Content = new Grid { Name = "SimulatedWindow", Children = { view } };
                     window.AppWindow.Resize(new SizeInt32(650, 600));
                     window.Activate();
                 });
