@@ -21,6 +21,19 @@ if (args is ["--run-comparison-tests"])
     return;
 }
 
+if (args is ["--metric-integration", var metricTarget, var metricPayloads, var metricArtifacts])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Metric integration requires Windows.");
+    await MetricCaptureIntegration.RunAsync(Path.GetFullPath(metricTarget), Path.GetFullPath(metricPayloads), Path.GetFullPath(metricArtifacts));
+    return;
+}
+
+if (args is ["--metric-tests"])
+{
+    await MetricHistoryTests.RunAsync();
+    return;
+}
+
 if (args is ["--capture-limitation-tests"])
 {
     await CaptureLimitationTests.RunAsync();
@@ -140,6 +153,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 LatencyTests.Run();
+await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
