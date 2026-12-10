@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TwoPaneViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TwoPaneViewBoundaryTests.cs" />
   </ItemGroup>
 </Project>
