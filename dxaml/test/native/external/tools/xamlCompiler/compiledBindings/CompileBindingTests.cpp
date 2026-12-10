@@ -155,5 +155,74 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(30.0, textBlock->FontSize);
             });
         }
+
+        void CompileBindingTestsCpp::DeferredBindingInheritedValueTest()
+        {
+            TestCleanupWrapper cleanup;
+
+            ::CustomTypes::XamlCompilerPage^ rootPage;
+            RunOnUIThread([&]()
+            {
+                rootPage = ref new ::CustomTypes::XamlCompilerPage();
+                Application::LoadComponent(
+                    rootPage,
+                    // This page is binplaced during the build process and is actually the XBF file.
+                    ref new ::Windows::Foundation::Uri("ms-appx:///resources/native/tools/XamlCompilerPage.xaml"),
+                    Primitives::ComponentResourceLocation::Application);
+
+                VERIFY_IS_NOT_NULL(rootPage);
+
+                rootPage->FontSize = 30;
+                TestServices::WindowHelper->WindowContent = rootPage;
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // The binding of the font size never produces a value, so the element inherits it from the page. Look for the element in the tree
+            // rather than with FindName, which would load it.
+            auto verifyInherited = [&](double expectedFontSize)
+            {
+                auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"inheritedTextBlock"));
+                VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_IS_TRUE(textBlock->ReadLocalValue(TextBlock::FontSizeProperty) == DependencyProperty::UnsetValue);
+                VERIFY_ARE_EQUAL(expectedFontSize, textBlock->FontSize);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
+            };
+
+            RunOnUIThread([&]()
+            {
+                verifyInherited(30.0);
+
+                rootPage->showInherited = false;
+                rootPage->UpdateBindings();
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(rootPage, L"inheritedTextBlock"));
+
+                rootPage->showInherited = true;
+                rootPage->UpdateBindings();
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // After being loaded again, the element must still follow the page and not have a local font size.
+            RunOnUIThread([&]()
+            {
+                verifyInherited(30.0);
+
+                rootPage->FontSize = 40;
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                verifyInherited(40.0);
+            });
+        }
     }
 }}}}}

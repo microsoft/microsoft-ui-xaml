@@ -24,6 +24,7 @@ XamlCompilerPage::XamlCompilerPage()
     showDeferred = true;
     deferredFontFamily = ref new Microsoft::UI::Xaml::Media::FontFamily(L"Consolas");
     deferredFontSize = 20;
+    showInherited = true;
 }
 
 void XamlCompilerPage::UpdateBindings()

@@ -18,6 +18,10 @@ namespace CustomTypes
         property bool showDeferred;
         property Microsoft::UI::Xaml::Media::FontFamily^ deferredFontFamily;
         property double deferredFontSize;
+        property bool showInherited;
+
+        // Never set, so bindings through it don't produce a value.
+        property Microsoft::UI::Xaml::Controls::TextBlock^ missingTextBlock;
 
         // Evaluates the bindings again, after the properties above have changed.
         void UpdateBindings();

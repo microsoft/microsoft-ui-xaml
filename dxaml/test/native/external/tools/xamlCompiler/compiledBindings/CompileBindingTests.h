@@ -41,6 +41,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(DeferredBindingInheritedValueTest)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that an x:Load element keeps inheriting a property whose binding never produced a value, also after it is unloaded and loaded again.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            END_TEST_METHOD()
+
             TEST_CLASS_SETUP(ClassSetup)
             TEST_METHOD_CLEANUP(TestCleanup)
 
