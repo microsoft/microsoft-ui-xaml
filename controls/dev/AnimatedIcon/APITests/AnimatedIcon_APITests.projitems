@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)AnimatedIconTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AnimatedIconTestSources.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AnimatedIconVisualSourcePart2CoverageTests.cs" />
   </ItemGroup>
 </Project>
