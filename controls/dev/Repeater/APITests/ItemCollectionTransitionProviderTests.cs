@@ -572,6 +572,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
+        // Scenario: with a LinedFlowLayoutItemCollectionTransitionProvider on an ItemsRepeater, clear the collection and add
+        //           new items in the same UI tick, so one transition batch holds Remove transitions caused by the Reset and
+        //           Add transitions for the new items.
+        // Expected: the Add transitions are started (animated) while the Remove transitions of the Reset are not
+        //           started; the provider still reports TransitionCompleted for every removed element, those elements are
+        //           recycled, and the repeater shows the new items.
+        // A failure means: after a Reset the old items would animate out on top of the new items animating in.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider skips Reset remove animations when the same batch has add animations, and still completes the removals.")]
+        public void VerifyLinedFlowLayoutProviderSkipsRemoveAnimationsOnResetWithAdds()
+        {
+            ItemsRepeater repeater = null;
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 4).Select(i => "Old #" + i));
+            var batches = new List<List<Tuple<ItemCollectionTransitionOperation, ItemCollectionTransitionTriggers, bool, UIElement>>>();
+            var completedRemoves = new List<Tuple<UIElement, bool>>();
+            var allRemovesCompleted = new ManualResetEvent(false);
+            List<UIElement> oldElements = null;
+            bool recording = false;
+            bool animationsEnabled = false;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    // There is no test hook to force animations on for this path: ItemCollectionTransitionProvider reads
+                    // SharedHelpers::IsAnimationsEnabled(), which is UISettings.AnimationsEnabled. The only animation
+                    // override hook, ScrollPresenterTestHooks.IsAnimationsEnabledOverride, is consulted by ScrollPresenter
+                    // alone. Like the other tests in this class, the animated expectations need system animations on.
+                    animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+                    Log.Comment("System animations enabled: " + animationsEnabled);
+
+                    var provider = new LinedFlowLayoutItemCollectionTransitionProviderDerived();
+                    provider.AfterStartTransitions = (transitions) =>
+                    {
+                        if (recording)
+                        {
+                            batches.Add(transitions.Select(t => Tuple.Create(t.Operation, t.Triggers, t.HasStarted, t.HasStarted ? t.Start().Element : null)).ToList());
+                        }
+                    };
+                    provider.TransitionCompleted += (sender, args) =>
+                    {
+                        if (recording && oldElements != null && args.Transition.Operation == ItemCollectionTransitionOperation.Remove && oldElements.Contains(args.Element))
+                        {
+                            completedRemoves.Add(Tuple.Create(args.Element, args.Transition.HasStarted));
+                            if (completedRemoves.Select(c => c.Item1).Distinct().Count() == oldElements.Count)
+                            {
+                                allRemovesCompleted.Set();
+                            }
+                        }
+                    };
+
+                    repeater = new ItemsRepeater() {
+                        ItemsSource = data,
+                        ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+                        ItemTransitionProvider = provider,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+
+                if (!animationsEnabled)
+                {
+                    Log.Warning("System animations are off, so StartTransitions is never called and there is nothing to verify.");
+                    return;
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    oldElements = Enumerable.Range(0, 4).Select(i => repeater.TryGetElement(i)).ToList();
+                    Verify.IsTrue(oldElements.All(e => e != null), "The four old items are realized.");
+                    recording = true;
+                    data.Clear();
+                    for (int i = 0; i < 3; i++)
+                    {
+                        data.Add("New #" + i);
+                    }
+
+                    // Prepare the new elements now so that their Add transitions join the Remove transitions' batch.
+                    Content.UpdateLayout();
+                });
+
+                Verify.IsTrue(allRemovesCompleted.WaitOne(DefaultWaitTimeInMS), "TransitionCompleted is raised for every removed element.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var batch in batches)
+                    {
+                        Log.Comment("Batch: " + string.Join("; ", batch.Select(t => $"{t.Item1} {t.Item2} started={t.Item3}")));
+                    }
+
+                    var resetBatch = batches.FirstOrDefault(b => b.Any(t => t.Item1 == ItemCollectionTransitionOperation.Remove));
+                    Verify.IsNotNull(resetBatch, "A batch holds the Remove transitions.");
+                    var removes = resetBatch.Where(t => t.Item1 == ItemCollectionTransitionOperation.Remove).ToList();
+                    var adds = resetBatch.Where(t => t.Item1 == ItemCollectionTransitionOperation.Add).ToList();
+                    // A container can be prepared and cleared again within the same layout pass, which adds one Add and
+                    // one Remove to the batch. So the counts are lower bounds, tied together by the net change in
+                    // realized containers: 4 old items replaced by 3 new ones.
+                    Verify.IsGreaterThanOrEqual(removes.Count, 4, "At least one Remove transition per old item.");
+                    Verify.IsGreaterThanOrEqual(adds.Count, 3, "The same batch holds at least one Add transition per new item.");
+                    Verify.AreEqual(3 - 4, adds.Count - removes.Count, "Adds minus Removes equals the change in realized containers.");
+                    foreach (var remove in removes)
+                    {
+                        Verify.IsTrue((remove.Item2 & ItemCollectionTransitionTriggers.CollectionChangeReset) != 0, "The removal comes from the Reset.");
+                        Verify.IsFalse(remove.Item3, "Reset removals are not animated when items are added in the same batch.");
+                    }
+                    foreach (var add in adds)
+                    {
+                        Verify.IsTrue(add.Item3, "Add transitions are animated.");
+                        Verify.IsFalse(oldElements.Contains(add.Item4), "An added element is not one of the removed elements.");
+                    }
+                    var animatedAddElements = adds.Select(a => a.Item4).ToList();
+
+                    Verify.AreEqual(4, completedRemoves.Select(c => c.Item1).Distinct().Count());
+                    Verify.IsTrue(completedRemoves.All(c => !c.Item2), "The removals complete without having started.");
+                    foreach (var oldElement in oldElements)
+                    {
+                        Verify.AreEqual(-1, repeater.GetElementIndex(oldElement), "A removed element no longer represents an item.");
+                    }
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var element = repeater.TryGetElement(i) as TextBlock;
+                        Verify.IsNotNull(element);
+                        Verify.AreEqual("New #" + i, element.Text);
+                        Verify.IsTrue(animatedAddElements.Contains(element), $"The element of new item {i} was animated in by an Add transition of the reset batch.");
+                    }
+                    Verify.IsNull(repeater.TryGetElement(3), "Only three items remain.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    recording = false;
+                    Content = null;
+                });
+            }
+        }
+
         struct CallInfo
         {
             public CallInfo(int index, ItemCollectionTransition transition)

@@ -1390,6 +1390,1065 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return 0;
         }
 
+        // Scenario: with the ItemsRepeater item log index (RepeaterTestHooks, DBG builds) set to item 0, focus item 0,
+        //           scroll it away (pinned pool), make it the anchor again with GetOrCreateElement, scroll back, scroll
+        //           away again and move focus to another item.
+        // Expected: GetOrCreateElement returns the pinned focused element itself (no new element, no ElementPrepared),
+        //           it keeps focus and index 0 and is placed at the top when scrolled back; once focus moves away it is
+        //           recycled. The item log index test hook round-trips and is restored to -1.
+        // A failure means: bring-into-view of a focused, scrolled-away item would recreate it (losing focus/state), or
+        //                  enabling the per-item diagnostics would change the repeater's behavior.
+        [TestMethod]
+        [TestProperty("Description", "Verifies GetOrCreateElement reuses a pinned focused element as anchor while the item log index test hook enables per-item diagnostics for that item.")]
+        public void VerifyPinnedAndAnchorTransitionsWithLogItemIndexSet()
+        {
+            const int loggedIndex = 0;
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 100).Select(i => "Item #" + i));
+            ScrollViewer scrollViewer = null;
+            ItemsRepeater repeater = null;
+            Button element0 = null;
+            var preparedIndexes = new List<int>();
+            TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> onPrepared = (sender, args) => preparedIndexes.Add(args.Index);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex(), "The item log index is off by default.");
+                // The log index makes the DBG-only per-item diagnostics run for item 0 during the scenario below. The trace
+                // text is not part of the contract and is not asserted.
+                global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(loggedIndex);
+                Log.Comment("Item log index supported (DBG build): " + (global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex() == loggedIndex));
+            });
+
+            try
+            {
+                StackLayout layout = null;
+                RunOnUIThread.Execute(() => layout = new StackLayout());
+                repeater = SetupRepeater(data, layout, out scrollViewer);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    element0 = (Button)repeater.TryGetElement(0);
+                    Verify.IsNotNull(element0);
+                });
+                FocusAndWaitForGotFocus(element0);
+
+                ScrollTo(scrollViewer, 5000);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(50), "Item 50 is realized after scrolling.");
+                    Verify.AreEqual(0, repeater.GetElementIndex(element0), "The focused element is pinned and keeps its index.");
+
+                    repeater.ElementPrepared += onPrepared;
+                    var anchor = repeater.GetOrCreateElement(0);
+                    Verify.AreSame(element0, anchor, "GetOrCreateElement returns the pinned focused element.");
+                    repeater.UpdateLayout();
+                    Verify.AreSame(element0, repeater.TryGetElement(0));
+                    Verify.AreEqual(0, repeater.GetElementIndex(element0));
+                    Verify.AreSame(element0, FocusManager.GetFocusedElement(repeater.XamlRoot), "The anchor keeps focus.");
+                });
+
+                ScrollTo(scrollViewer, 0);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Prepared indexes since GetOrCreateElement: " + string.Join(",", preparedIndexes));
+                    Verify.AreSame(element0, repeater.TryGetElement(0), "The same element is reused for item 0.");
+                    Verify.AreEqual("Item #0", element0.Content);
+                    Verify.IsFalse(preparedIndexes.Contains(0), "Item 0 was never re-prepared.");
+                    var offset = element0.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                    Verify.AreEqual(0.0, offset.Y, "Item 0 is at the top.");
+                    Verify.AreSame(element0, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                });
+
+                ScrollTo(scrollViewer, 5000);
+
+                Button element50 = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(0, repeater.GetElementIndex(element0), "Still focused, so still pinned.");
+                    element50 = (Button)repeater.TryGetElement(50);
+                    Verify.IsNotNull(element50);
+                });
+                FocusAndWaitForGotFocus(element50);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater.InvalidateMeasure();
+                    repeater.UpdateLayout();
+                    Verify.IsNull(repeater.TryGetElement(0), "Once unfocused, the scrolled-away element is no longer pinned.");
+                    Verify.AreEqual(-1, repeater.GetElementIndex(element0));
+                    Verify.AreSame(element50, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(-1);
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex(), "The item log index is restored.");
+                    if (repeater != null)
+                    {
+                        repeater.ElementPrepared -= onPrepared;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: with the item log index set to 2 on a keyed source and a removal-animating transition provider, do a
+        //           stable Reset, insert an item at 0, then remove the item at index 2.
+        // Expected: the Reset reuses every element for its key (no ElementPrepared); the insert raises ElementIndexChanged
+        //           i -> i + 1 for every realized element; the removed element is handed to the transition provider
+        //           (TransitionCompleted for a Remove) and then recycled while the others show their items. Enabling the
+        //           item log index diagnostics for index 2 does not change any of this.
+        // A failure means: elements would be recreated or bound to the wrong items around resets, inserts and animated
+        //                  removals while per-item diagnostics are enabled.
+        [TestMethod]
+        [TestProperty("Description", "Verifies element reuse across a keyed stable reset, index updates on insert and recycling after an animated removal while the item log index enables per-item diagnostics.")]
+        public void VerifyResetPoolIndexShiftsAndAnimatorWithLogItemIndexSet()
+        {
+            const int loggedIndex = 2;
+            var data = new WinRTCollection(Enumerable.Range(0, 6).Select(i => (object)("Item #" + i)));
+            ItemsRepeater repeater = null;
+            LinedFlowLayoutItemCollectionTransitionProvider provider = null;
+            UIElement removedElement = null;
+            var removeCompleted = new ManualResetEvent(false);
+            var preparedIndexes = new List<int>();
+            var indexChanges = new List<Tuple<UIElement, int, int>>();
+            TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> onPrepared = (sender, args) => preparedIndexes.Add(args.Index);
+            TypedEventHandler<ItemsRepeater, ItemsRepeaterElementIndexChangedEventArgs> onIndexChanged = (sender, args) => indexChanges.Add(Tuple.Create(args.Element, args.OldIndex, args.NewIndex));
+            TypedEventHandler<ItemCollectionTransitionProvider, ItemCollectionTransitionCompletedEventArgs> onTransitionCompleted = (sender, args) =>
+            {
+                if (removedElement != null && args.Element == removedElement && args.Transition.Operation == ItemCollectionTransitionOperation.Remove)
+                {
+                    removeCompleted.Set();
+                }
+            };
+
+            try
+            {
+                List<UIElement> before = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    // The log index makes the DBG-only per-item diagnostics run for index 2 during the scenario below. The
+                    // trace text is not part of the contract and is not asserted.
+                    global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(loggedIndex);
+                    Log.Comment("Item log index supported (DBG build): " + (global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex() == loggedIndex));
+
+                    provider = new LinedFlowLayoutItemCollectionTransitionProvider();
+                    provider.TransitionCompleted += onTransitionCompleted;
+                    repeater = new ItemsRepeater() {
+                        ItemsSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true),
+                        ItemTemplate = XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+                        ItemTransitionProvider = provider,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                    before = Enumerable.Range(0, 6).Select(i => repeater.TryGetElement(i)).ToList();
+                    Verify.IsTrue(before.All(e => e != null), "All six items are realized.");
+                    Verify.IsTrue(repeater.ItemsSourceView.HasKeyIndexMapping);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Stable reset: every element goes to the unique id reset pool and comes back for its key.");
+                    repeater.ElementPrepared += onPrepared;
+                    repeater.ElementIndexChanged += onIndexChanged;
+                    data.Reset();
+                    Verify.IsNull(repeater.TryGetElement(loggedIndex), "An element in the reset pool is not realized.");
+                    Verify.AreEqual(loggedIndex, repeater.GetElementIndex(before[loggedIndex]), "An element in the reset pool keeps its index.");
+                    repeater.UpdateLayout();
+                    for (int i = 0; i < 6; i++)
+                    {
+                        Verify.AreSame(before[i], repeater.TryGetElement(i), $"Element {i} is reused after the stable reset.");
+                    }
+                    Verify.AreEqual(0, preparedIndexes.Count, "No element is prepared for a stable reset with unchanged keys.");
+                    Verify.AreEqual(0, indexChanges.Count, "No index changes for a stable reset with unchanged keys.");
+
+                    Log.Comment("Insert at 0: every realized element moves one index down.");
+                    data.Insert(0, "Inserted");
+                    Log.Comment("Index changes: " + string.Join(",", indexChanges.Select(c => $"{c.Item2}->{c.Item3}")));
+                    Verify.AreEqual(6, indexChanges.Count);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var change = indexChanges.Single(c => c.Item1 == before[i]);
+                        Verify.AreEqual(i, change.Item2);
+                        Verify.AreEqual(i + 1, change.Item3);
+                    }
+                    repeater.UpdateLayout();
+                    Verify.AreEqual("Inserted", ((TextBlock)repeater.TryGetElement(0)).Text);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        Verify.AreSame(before[i], repeater.TryGetElement(i + 1));
+                    }
+
+                    Log.Comment("Remove the item at index 2 ('Item #1'): the element goes to the transition provider.");
+                    removedElement = repeater.TryGetElement(2);
+                    Verify.AreSame(before[1], removedElement);
+                    data.RemoveAt(2);
+                    Verify.AreEqual(-1, repeater.GetElementIndex(removedElement), "The removed element no longer has an index.");
+                });
+
+                Verify.IsTrue(removeCompleted.WaitOne(DefaultWaitTimeInMS), "TransitionCompleted is raised for the removed element.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater.UpdateLayout();
+                    Verify.AreEqual(-1, repeater.GetElementIndex(removedElement));
+                    for (int i = 0; i < data.Count; i++)
+                    {
+                        var element = repeater.TryGetElement(i) as TextBlock;
+                        Verify.IsNotNull(element, $"Item {i} is realized.");
+                        Verify.AreEqual((string)data[i], element.Text);
+                        Verify.AreNotSame(removedElement, element);
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(-1);
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex(), "The item log index is restored.");
+                    if (provider != null)
+                    {
+                        provider.TransitionCompleted -= onTransitionCompleted;
+                    }
+                    if (repeater != null)
+                    {
+                        repeater.ElementPrepared -= onPrepared;
+                        repeater.ElementIndexChanged -= onIndexChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: raise a Replace notification whose OldStartingIndex (2) differs from its NewStartingIndex (3), then a
+        //           valid Replace.
+        // Expected: the malformed Replace is rejected with E_FAIL without touching the realized elements; the valid
+        //           Replace that follows is applied.
+        // A failure means: a malformed Replace could be applied at the wrong index and corrupt element bookkeeping.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a Replace notification with different old and new starting indices is rejected with E_FAIL and leaves the repeater usable.")]
+        public void VerifyReplaceNotificationWithDifferentStartingIndicesThrows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var dataSource = new MismatchedReplaceItemsSource(Enumerable.Range(0, 10).ToList());
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = dataSource,
+                    ItemTemplate = XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                var elements = Enumerable.Range(0, 10).Select(i => repeater.TryGetElement(i)).ToList();
+                int notifications = 0;
+                TypedEventHandler<ItemsRepeater, ItemsRepeaterElementIndexChangedEventArgs> onIndexChanged = delegate { notifications++; };
+                TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> onClearing = delegate { notifications++; };
+                repeater.ElementIndexChanged += onIndexChanged;
+                repeater.ElementClearing += onClearing;
+
+                Verify.AreEqual(E_FAIL, CaptureHResult(() => dataSource.RaiseReplace(oldStartingIndex: 2, newStartingIndex: 3)));
+                Verify.AreEqual(0, notifications, "The rejected notification does not touch realized elements.");
+                repeater.UpdateLayout();
+                for (int i = 0; i < 10; i++)
+                {
+                    Verify.AreSame(elements[i], repeater.TryGetElement(i));
+                    Verify.AreEqual(i, repeater.GetElementIndex(elements[i]));
+                    Verify.AreEqual(i.ToString(), ((TextBlock)elements[i]).Text);
+                }
+
+                Log.Comment("A valid Replace is still applied after the rejected one.");
+                dataSource.Replace(index: 2, oldCount: 1, newCount: 1, reset: false);
+                repeater.UpdateLayout();
+                Verify.AreEqual("10000", ((TextBlock)repeater.TryGetElement(2)).Text);
+                Verify.AreEqual("3", ((TextBlock)repeater.TryGetElement(3)).Text);
+                Verify.AreSame(elements[3], repeater.TryGetElement(3));
+
+                repeater.ElementIndexChanged -= onIndexChanged;
+                repeater.ElementClearing -= onClearing;
+                Content = null;
+            });
+        }
+
+        // Scenario: on a keyed source, focus item 2 and move focus outside the repeater; while the element is losing focus
+        //           (its own LostFocus handler, before the event reaches the repeater) do a stable Reset that keeps item 2's
+        //           key, and again in a second repeater with a Reset that removes item 2's key.
+        // Expected: when the key is kept, the element is reused for item 2 and, once scrolled away, recycled (its focus
+        //           pin was released); when the key is removed, the element is cleared and every item shows its data.
+        //           Focus stays outside the repeater in both cases.
+        // A failure means: a focused container could stay pinned forever (leak) or be bound to a removed item when a
+        //                  keyed reset happens while focus leaves it.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the focus pin of an element that loses focus while it is in the unique id reset pool is released, whether its key survives the reset or not.")]
+        public void VerifyFocusPinReleasedWhenFocusLeavesElementInUniqueIdResetPool()
+        {
+            VerifyFocusLeavesElementDuringUniqueIdReset(removeFocusedKey: false);
+            VerifyFocusLeavesElementDuringUniqueIdReset(removeFocusedKey: true);
+        }
+
+        private void VerifyFocusLeavesElementDuringUniqueIdReset(bool removeFocusedKey)
+        {
+            Log.Comment("removeFocusedKey: " + removeFocusedKey);
+            var data = new WinRTCollection(Enumerable.Range(0, 100).Select(i => (object)("Item #" + i)));
+            object dataSource = null;
+            RunOnUIThread.Execute(() => dataSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true));
+            var repeater = SetupFocusTestRepeater(dataSource, "<Button Height='50' Content='{Binding}'/>", null, out var scrollViewer, out var outsideButton);
+            Button anchor = null;
+            bool resetDone = false;
+            int indexDuringReset = int.MinValue;
+            UIElement realizedDuringReset = null;
+            var cleared = new List<UIElement>();
+            RoutedEventHandler onAnchorLostFocus = (sender, args) =>
+            {
+                if (resetDone)
+                {
+                    return;
+                }
+
+                resetDone = true;
+                if (removeFocusedKey)
+                {
+                    var remaining = data.Where(item => (string)item != "Item #2").ToList();
+                    data.ResetWith(remaining);
+                }
+                else
+                {
+                    data.Reset();
+                }
+                indexDuringReset = repeater.GetElementIndex(anchor);
+                realizedDuringReset = repeater.TryGetElement(2);
+            };
+            TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> onClearing = (sender, args) => cleared.Add(args.Element);
+
+            RunOnUIThread.Execute(() =>
+            {
+                anchor = (Button)repeater.TryGetElement(2);
+                Verify.IsNotNull(anchor);
+            });
+            FocusAndWaitForGotFocus(anchor);
+
+            RunOnUIThread.Execute(() =>
+            {
+                anchor.LostFocus += onAnchorLostFocus;
+                repeater.ElementClearing += onClearing;
+            });
+            FocusAndWaitForGotFocus(outsideButton);
+
+            RunOnUIThread.Execute(() =>
+            {
+                anchor.LostFocus -= onAnchorLostFocus;
+                Verify.IsTrue(resetDone, "The reset ran while the element was losing focus.");
+                Verify.AreEqual(2, indexDuringReset, "During the reset the element was in the unique id reset pool with its index.");
+                Verify.IsNull(realizedDuringReset, "During the reset the element was not realized.");
+
+                repeater.UpdateLayout();
+                Verify.AreSame(outsideButton, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                if (removeFocusedKey)
+                {
+                    Verify.IsTrue(cleared.Contains(anchor), "The element of the removed key is cleared.");
+                    for (int i = 0; i < 10; i++)
+                    {
+                        var element = repeater.TryGetElement(i) as Button;
+                        if (element != null)
+                        {
+                            Verify.AreEqual((string)data[i], (string)element.Content, $"Item {i} shows its data.");
+                            Verify.AreNotEqual("Item #2", (string)element.Content);
+                        }
+                    }
+                    Verify.AreEqual("Item #3", (string)((Button)repeater.TryGetElement(2)).Content);
+                }
+                else
+                {
+                    Verify.IsFalse(cleared.Contains(anchor), "The element of a kept key is not cleared.");
+                    Verify.AreSame(anchor, repeater.TryGetElement(2), "The element is reused for its key.");
+                    Verify.AreEqual(2, repeater.GetElementIndex(anchor));
+                    Verify.AreEqual("Item #2", (string)anchor.Content);
+                }
+            });
+
+            ScrollTo(scrollViewer, 3000);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(repeater.TryGetElement(2), "Item 2 is not kept realized by a leaked focus pin.");
+                if (!removeFocusedKey)
+                {
+                    VerifyContainerRecycledAwayFrom(repeater, anchor, 2, data.Select(item => (string)item).ToList());
+                }
+                repeater.ElementClearing -= onClearing;
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: on a keyed source, focus item 2 and move focus outside the repeater; the element's LostFocus handler
+        //           does a stable Reset (keeping the key) and a repeater LostFocus handler that runs after the repeater's
+        //           own handling focuses the element again while it is still in the unique id reset pool.
+        // Expected: the element is reused for item 2 and focused; it stays pinned (realized) while focused and scrolled
+        //           away, and is recycled once focus leaves it.
+        // A failure means: a container refocused during a keyed reset could lose focus tracking (recycled while focused)
+        //                  or leak its pin.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an element refocused while it is in the unique id reset pool keeps focus tracking: it stays pinned while focused and is released afterwards.")]
+        public void VerifyRefocusingElementInUniqueIdResetPoolKeepsFocusTracking()
+        {
+            var data = new WinRTCollection(Enumerable.Range(0, 100).Select(i => (object)("Item #" + i)));
+            object dataSource = null;
+            RunOnUIThread.Execute(() => dataSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true));
+            var repeater = SetupFocusTestRepeater(dataSource, "<Button Height='50' Content='{Binding}'/>", null, out var scrollViewer, out var outsideButton);
+            Button anchor = null;
+            bool resetDone = false;
+            bool refocused = false;
+            bool refocusResult = false;
+            int indexAtRefocus = int.MinValue;
+            UIElement realizedAtRefocus = null;
+            var anchorGotFocus = new ManualResetEvent(false);
+            RoutedEventHandler onAnchorLostFocus = (sender, args) =>
+            {
+                if (!resetDone)
+                {
+                    resetDone = true;
+                    data.Reset();
+                }
+            };
+            RoutedEventHandler onRepeaterLostFocus = (sender, args) =>
+            {
+                if (resetDone && !refocused)
+                {
+                    refocused = true;
+                    indexAtRefocus = repeater.GetElementIndex(anchor);
+                    realizedAtRefocus = repeater.TryGetElement(2);
+                    refocusResult = anchor.Focus(FocusState.Programmatic);
+                }
+            };
+            RoutedEventHandler onAnchorGotFocus = (sender, args) => anchorGotFocus.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                anchor = (Button)repeater.TryGetElement(2);
+                Verify.IsNotNull(anchor);
+            });
+            FocusAndWaitForGotFocus(anchor);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    anchor.LostFocus += onAnchorLostFocus;
+                    // Registered after the repeater subscribed during its first layout, so it runs after the repeater
+                    // has processed the LostFocus.
+                    repeater.LostFocus += onRepeaterLostFocus;
+                    anchor.GotFocus += onAnchorGotFocus;
+                    Verify.IsTrue(outsideButton.Focus(FocusState.Programmatic));
+                });
+
+                Verify.IsTrue(anchorGotFocus.WaitOne(DefaultWaitTimeInMS), "Waiting for the element to be focused again.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(resetDone);
+                    Verify.IsTrue(refocused);
+                    Verify.IsTrue(refocusResult, "The element in the reset pool can take focus.");
+                    Verify.AreEqual(2, indexAtRefocus, "The element was refocused while in the reset pool with its index.");
+                    Verify.IsNull(realizedAtRefocus, "The element was not realized when it was refocused.");
+                    Verify.AreSame(anchor, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    Verify.AreSame(anchor, repeater.TryGetElement(2), "The focused element is reused for its key.");
+                    Verify.AreEqual("Item #2", (string)anchor.Content);
+                });
+
+                ScrollTo(scrollViewer, 3000);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(2, repeater.GetElementIndex(anchor), "The focused element stays pinned while scrolled away.");
+                    Verify.AreSame(anchor, repeater.TryGetElement(2));
+                    Verify.AreSame(anchor, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                });
+
+                FocusAndWaitForGotFocus(outsideButton);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater.InvalidateMeasure();
+                    repeater.UpdateLayout();
+                    Verify.IsNull(repeater.TryGetElement(2), "Once unfocused, the scrolled-away element is released.");
+                    Verify.AreEqual(-1, repeater.GetElementIndex(anchor));
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    anchor.LostFocus -= onAnchorLostFocus;
+                    repeater.LostFocus -= onRepeaterLostFocus;
+                    anchor.GotFocus -= onAnchorGotFocus;
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: focus item 0 and let the focus events settle; then in one UI tick focus item 1, switch the repeater's
+        //           Layout, lay out and focus item 0 again, before the queued focus events are dispatched.
+        // Expected: item 0 ends up focused and reused for index 0, each index has exactly one container, and after focus
+        //           leaves the repeater and the view scrolls away neither item 0 nor item 1 stays realized.
+        // A failure means: refocusing an element during a layout switch could leak a focus pin and keep a container
+        //                  realized forever.
+        [TestMethod]
+        [TestProperty("Description", "Verifies focus pins stay balanced when the previously focused item is focused again in the same tick as a Layout switch, before queued focus events run.")]
+        public void VerifyRefocusingPreviousItemDuringLayoutSwitchBalancesPins()
+        {
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 100).Select(i => "Item #" + i));
+            var repeater = SetupFocusTestRepeater(data, "<Button Height='50' Content='{Binding}'/>", null, out var scrollViewer, out var outsideButton);
+            Button item0 = null;
+            Button item1 = null;
+            var item0GotFocus = new ManualResetEvent(false);
+            RoutedEventHandler onItem0GotFocus = (sender, args) => item0GotFocus.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                item0 = (Button)repeater.TryGetElement(0);
+                item1 = (Button)repeater.TryGetElement(1);
+                Verify.IsNotNull(item0);
+                Verify.IsNotNull(item1);
+            });
+            FocusAndWaitForGotFocus(item0);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item0.GotFocus += onItem0GotFocus;
+                    Verify.IsTrue(item1.Focus(FocusState.Programmatic));
+                    repeater.Layout = new StackLayout();
+                    Content.UpdateLayout();
+                    Verify.AreSame(item0, repeater.TryGetElement(0), "The previously focused element is reused after the layout switch.");
+                    Verify.AreSame(item1, repeater.TryGetElement(1), "The focused element is reused after the layout switch.");
+                    Verify.IsTrue(item0.Focus(FocusState.Programmatic));
+                });
+
+                Verify.IsTrue(item0GotFocus.WaitOne(DefaultWaitTimeInMS), "Waiting for item 0 to get focus again.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(item0, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    Verify.AreSame(item0, repeater.TryGetElement(0));
+                    Verify.AreSame(item1, repeater.TryGetElement(1));
+                    int containersFor0 = 0;
+                    int containersFor1 = 0;
+                    for (int i = 0; i < VisualTreeHelper.GetChildrenCount(repeater); i++)
+                    {
+                        int index = repeater.GetElementIndex((UIElement)VisualTreeHelper.GetChild(repeater, i));
+                        containersFor0 += index == 0 ? 1 : 0;
+                        containersFor1 += index == 1 ? 1 : 0;
+                    }
+                    Verify.AreEqual(1, containersFor0, "One container for item 0.");
+                    Verify.AreEqual(1, containersFor1, "One container for item 1.");
+                });
+
+                FocusAndWaitForGotFocus(outsideButton);
+                ScrollTo(scrollViewer, 3000);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 is not kept realized by a leaked pin.");
+                    Verify.IsNull(repeater.TryGetElement(1), "Item 1 is not kept realized by a leaked pin.");
+                    VerifyContainerRecycledAwayFrom(repeater, item0, 0, data);
+                    VerifyContainerRecycledAwayFrom(repeater, item1, 1, data);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item0.GotFocus -= onItem0GotFocus;
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: focus item 0 and let the focus events settle; then in one UI tick focus item 1 and switch the
+        //           repeater's Layout (before the queued LostFocus/GotFocus run). Item 0 is not focused again: the focus
+        //           events settle with item 1 focused. Scroll far away while item 1 keeps focus, then move focus outside.
+        // Expected: after the switch both elements are reused for their items. Once the focus events ran, item 0 is no
+        //           longer pinned: scrolled away it is not realized (its container is recycled) while the focused item 1
+        //           stays realized for its item; after focus leaves the repeater item 1 is released too.
+        // A failure means: moving focus in the same tick as a Layout switch could leak the previously focused item's pin
+        //                  and keep its container realized forever.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the previously focused item's pin is released when focus moves to another item in the same tick as a Layout switch and the previous item is not focused again.")]
+        public void VerifyPreviousFocusPinReleasedAfterLayoutSwitchWithoutRefocus()
+        {
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 100).Select(i => "Item #" + i));
+            var repeater = SetupFocusTestRepeater(data, "<Button Height='50' Content='{Binding}'/>", null, out var scrollViewer, out var outsideButton);
+            Button item0 = null;
+            Button item1 = null;
+            var item0LostFocus = new ManualResetEvent(false);
+            var item1GotFocus = new ManualResetEvent(false);
+            RoutedEventHandler onItem0LostFocus = (sender, args) => item0LostFocus.Set();
+            RoutedEventHandler onItem1GotFocus = (sender, args) => item1GotFocus.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                item0 = (Button)repeater.TryGetElement(0);
+                item1 = (Button)repeater.TryGetElement(1);
+                Verify.IsNotNull(item0);
+                Verify.IsNotNull(item1);
+            });
+            FocusAndWaitForGotFocus(item0);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item0.LostFocus += onItem0LostFocus;
+                    item1.GotFocus += onItem1GotFocus;
+                    Verify.IsTrue(item1.Focus(FocusState.Programmatic));
+                    repeater.Layout = new StackLayout();
+                    Content.UpdateLayout();
+                    Verify.AreSame(item1, FocusManager.GetFocusedElement(repeater.XamlRoot), "Focus moved to item 1 synchronously.");
+                    Verify.AreSame(item0, repeater.TryGetElement(0), "The previously focused element is reused after the layout switch.");
+                    Verify.AreSame(item1, repeater.TryGetElement(1), "The focused element is reused after the layout switch.");
+                });
+
+                Verify.IsTrue(item0LostFocus.WaitOne(DefaultWaitTimeInMS), "Waiting for item 0 to lose focus.");
+                Verify.IsTrue(item1GotFocus.WaitOne(DefaultWaitTimeInMS), "Waiting for item 1 to get focus.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(item1, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    Verify.AreSame(item0, repeater.TryGetElement(0));
+                    Verify.AreSame(item1, repeater.TryGetElement(1));
+                    Verify.AreEqual("Item #0", (string)item0.Content);
+                    Verify.AreEqual("Item #1", (string)item1.Content);
+                    VerifyRealizedContainersShowTheirItems(repeater, data);
+                });
+
+                ScrollTo(scrollViewer, 3000);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 is not kept realized by a leaked focus pin.");
+                    VerifyContainerRecycledAwayFrom(repeater, item0, 0, data);
+                    Verify.AreSame(item1, FocusManager.GetFocusedElement(repeater.XamlRoot), "Item 1 keeps focus while scrolled away.");
+                    Verify.AreSame(item1, repeater.TryGetElement(1), "The focused item 1 stays pinned while scrolled away.");
+                    Verify.AreEqual(1, repeater.GetElementIndex(item1));
+                    Verify.AreEqual("Item #1", (string)item1.Content);
+                    VerifyRealizedContainersShowTheirItems(repeater, data);
+                });
+
+                FocusAndWaitForGotFocus(outsideButton);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater.InvalidateMeasure();
+                    repeater.UpdateLayout();
+                    Verify.IsNull(repeater.TryGetElement(1), "Once unfocused, the scrolled-away item 1 is released.");
+                    VerifyContainerRecycledAwayFrom(repeater, item1, 1, data);
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 stays released.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item0.LostFocus -= onItem0LostFocus;
+                    item1.GotFocus -= onItem1GotFocus;
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: on a keyed source, focus item 2 and let the focus events settle; then focus item 3. Item 2's own
+        //           LostFocus handler (which runs before the event reaches the repeater) switches the repeater's Layout:
+        //           focus is already on item 3, so item 2's element waits for its focus event while every element is in
+        //           the unique id reset pool, and the repeater then handles the focus events while item 2 is still there.
+        //           Let the layout and focus events settle with item 3 focused and, WITHOUT any further focus change,
+        //           scroll far away; then move focus outside the repeater.
+        // Expected: both elements are reused for their keys after the switch. Scrolled away, item 2 is not realized (its
+        //           container is recycled) while the focused item 3 stays realized for its item; once focus leaves the
+        //           repeater item 3 is released too.
+        // A failure means: switching the Layout of a keyed repeater while focus moves between items could keep the
+        //                  previously focused container pinned until some later, unrelated focus change.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the pin of an item that loses focus while a Layout switch puts it in the unique id reset pool is released when it leaves the pool, without another focus change.")]
+        public void VerifyFocusPinReleasedWhenLayoutSwitchesWhileItemLosesFocus()
+        {
+            var data = new WinRTCollection(Enumerable.Range(0, 100).Select(i => (object)("Item #" + i)));
+            var items = data.Select(item => (string)item).ToList();
+            object dataSource = null;
+            RunOnUIThread.Execute(() => dataSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true));
+            var repeater = SetupFocusTestRepeater(dataSource, "<Button Height='50' Content='{Binding}'/>", null, out var scrollViewer, out var outsideButton);
+            Button item2 = null;
+            Button item3 = null;
+            bool layoutSwitched = false;
+            object focusedDuringSwitch = null;
+            int item2IndexAfterSwitch = int.MinValue;
+            UIElement realized2AfterSwitch = null;
+            bool item3GotFocusSeen = false;
+            int item2IndexAtItem3GotFocus = int.MinValue;
+            UIElement realized2AtItem3GotFocus = null;
+            var item3GotFocus = new ManualResetEvent(false);
+            RoutedEventHandler onItem2LostFocus = (sender, args) =>
+            {
+                if (layoutSwitched)
+                {
+                    return;
+                }
+
+                layoutSwitched = true;
+                focusedDuringSwitch = FocusManager.GetFocusedElement(repeater.XamlRoot);
+                repeater.Layout = new StackLayout();
+                item2IndexAfterSwitch = repeater.GetElementIndex(item2);
+                realized2AfterSwitch = repeater.TryGetElement(2);
+            };
+            RoutedEventHandler onItem3GotFocus = (sender, args) =>
+            {
+                if (!item3GotFocusSeen)
+                {
+                    item3GotFocusSeen = true;
+                    item2IndexAtItem3GotFocus = repeater.GetElementIndex(item2);
+                    realized2AtItem3GotFocus = repeater.TryGetElement(2);
+                }
+                item3GotFocus.Set();
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(repeater.ItemsSourceView.HasKeyIndexMapping, "The source has unique ids.");
+                item2 = (Button)repeater.TryGetElement(2);
+                item3 = (Button)repeater.TryGetElement(3);
+                Verify.IsNotNull(item2);
+                Verify.IsNotNull(item3);
+            });
+            FocusAndWaitForGotFocus(item2);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item2.LostFocus += onItem2LostFocus;
+                    item3.GotFocus += onItem3GotFocus;
+                    Verify.IsTrue(item3.Focus(FocusState.Programmatic));
+                });
+
+                Verify.IsTrue(item3GotFocus.WaitOne(DefaultWaitTimeInMS), "Waiting for item 3 to get focus.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(layoutSwitched, "The Layout was switched while item 2 was losing focus.");
+                    Verify.AreSame(item3, focusedDuringSwitch, "Focus was already on item 3 when the Layout was switched.");
+                    Verify.AreEqual(2, item2IndexAfterSwitch, "After the switch item 2's element keeps its index in the reset pool.");
+                    Verify.IsNull(realized2AfterSwitch, "After the switch item 2's element is not realized.");
+                    Log.Comment($"At item 3's GotFocus: item 2's element index {item2IndexAtItem3GotFocus}, realized: {realized2AtItem3GotFocus != null}");
+                    Verify.IsTrue(item3GotFocusSeen, "Scenario precondition: item 3's GotFocus was raised.");
+                    Verify.AreEqual(2, item2IndexAtItem3GotFocus, "Scenario precondition: item 3's GotFocus was handled while item 2's element was still in the reset pool (index 2).");
+                    Verify.IsNull(realized2AtItem3GotFocus, "Scenario precondition: item 3's GotFocus was handled before the new layout realized item 2 again.");
+
+                    Verify.AreSame(item3, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    Verify.AreSame(item2, repeater.TryGetElement(2), "Item 2's element is reused for its key.");
+                    Verify.AreSame(item3, repeater.TryGetElement(3), "Item 3's element is reused for its key.");
+                    Verify.AreEqual("Item #2", (string)item2.Content);
+                    Verify.AreEqual("Item #3", (string)item3.Content);
+                    VerifyRealizedContainersShowTheirItems(repeater, items);
+                });
+
+                // No focus change from here until the checks below.
+                ScrollTo(scrollViewer, 3000);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(item3, FocusManager.GetFocusedElement(repeater.XamlRoot), "Item 3 keeps focus while scrolled away.");
+                    Verify.IsNull(repeater.TryGetElement(2), "Item 2 is released once it leaves the reset pool, without another focus change.");
+                    VerifyContainerRecycledAwayFrom(repeater, item2, 2, items);
+                    Verify.AreSame(item3, repeater.TryGetElement(3), "The focused item 3 stays pinned while scrolled away.");
+                    Verify.AreEqual(3, repeater.GetElementIndex(item3));
+                    Verify.AreEqual("Item #3", (string)item3.Content);
+                    VerifyRealizedContainersShowTheirItems(repeater, items);
+                });
+
+                FocusAndWaitForGotFocus(outsideButton);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater.InvalidateMeasure();
+                    repeater.UpdateLayout();
+                    Verify.IsNull(repeater.TryGetElement(3), "Once unfocused, the scrolled-away item 3 is released.");
+                    VerifyContainerRecycledAwayFrom(repeater, item3, 3, items);
+                    Verify.IsNull(repeater.TryGetElement(2), "Item 2 stays released.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    item2.LostFocus -= onItem2LostFocus;
+                    item3.GotFocus -= onItem3GotFocus;
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: on a keyed source whose items 0 and 1 have the same key, realize all items and do a stable Reset.
+        // Expected: the Reset is rejected with E_FAIL.
+        // A failure means: duplicate keys would silently map two items to one container during a stable reset.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a stable reset of a keyed source with duplicate unique ids is rejected with E_FAIL.")]
+        public void VerifyDuplicateUniqueIdsAreRejectedDuringStableReset()
+        {
+            var data = new WinRTCollection(new object[] { "A", "A", "B", "C" });
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true),
+                    ItemTemplate = XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                Verify.IsTrue(repeater.ItemsSourceView.HasKeyIndexMapping);
+                Verify.AreEqual(repeater.ItemsSourceView.KeyFromIndex(0), repeater.ItemsSourceView.KeyFromIndex(1), "Items 0 and 1 share a key.");
+                for (int i = 0; i < 4; i++)
+                {
+                    Verify.AreEqual((string)data[i], ((TextBlock)repeater.TryGetElement(i)).Text);
+                }
+
+                Exception caught = null;
+                try
+                {
+                    data.Reset();
+                }
+                catch (Exception e)
+                {
+                    caught = e;
+                }
+
+                Verify.IsNotNull(caught, "A stable reset with duplicate keys is rejected.");
+                Log.Comment($"Caught {caught.GetType().Name}: HResult=0x{caught.HResult:X8} '{caught.Message}'");
+                Verify.AreEqual(E_FAIL, caught.HResult);
+
+                Content = null;
+            });
+        }
+
+        // Scenario: remove the focused item (a) when it is the last item and containers are Buttons, (b) when containers
+        //           are StackPanels whose Button has focus, (c) when a transition provider animates the removal.
+        // Expected: focus stays on a Button of a remaining item inside the repeater, every realized container shows its
+        //           item, and once focus leaves and the view scrolls away no container stays realized (no leaked pin).
+        //           Which remaining item ends up focused is not asserted (product concern PC-FOCUS-ON-REMOVE).
+        // A failure means: removing the focused item could leave focus on a recycled container or leak focus pins.
+        [TestMethod]
+        [TestProperty("Description", "Verifies removing the focused item keeps focus on a remaining item inside the repeater and leaks no focus pin, for the last item, non-Control containers and animated removals.")]
+        public void VerifyRemovingFocusedItemKeepsFocusInRepeaterWithoutLeakingPins()
+        {
+            VerifyRemovingFocusedItem("Last Button item", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: false, removeLastItem: true);
+            VerifyRemovingFocusedItem("StackPanel container", "<StackPanel Height='50'><Button Content='{Binding}'/></StackPanel>", useTransitionProvider: false, removeLastItem: false);
+            VerifyRemovingFocusedItem("Animated removal", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: true, removeLastItem: false);
+        }
+
+        private void VerifyRemovingFocusedItem(string scenario, string itemContent, bool useTransitionProvider, bool removeLastItem)
+        {
+            Log.Comment("Scenario: " + scenario);
+            // Six 50px items fill the 300px viewport exactly, so every item is realized and nothing scrolls before the
+            // removal.
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 6).Select(i => "Item #" + i));
+            ItemCollectionTransitionProvider provider = null;
+            if (useTransitionProvider)
+            {
+                RunOnUIThread.Execute(() => provider = new LinedFlowLayoutItemCollectionTransitionProvider());
+            }
+            var repeater = SetupFocusTestRepeater(data, itemContent, provider, out var scrollViewer, out var outsideButton);
+
+            int removedIndex = removeLastItem ? data.Count - 1 : 2;
+            string removedItem = data[removedIndex];
+            Control focusTarget = null;
+            RunOnUIThread.Execute(() =>
+            {
+                for (int i = 0; i < data.Count; i++)
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(i), $"Item {i} is realized.");
+                }
+                focusTarget = GetFocusableControl(repeater.TryGetElement(removedIndex));
+                Verify.IsNotNull(focusTarget);
+            });
+            FocusAndWaitForGotFocus(focusTarget);
+
+            RunOnUIThread.Execute(() => data.RemoveAt(removedIndex));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var focused = FocusManager.GetFocusedElement(repeater.XamlRoot) as Button;
+                Log.Comment($"Focused after removing '{removedItem}': {(focused == null ? "null" : focused.Content)}");
+                Verify.IsNotNull(focused, "A Button has focus.");
+                UIElement container = focused;
+                while (container != null && VisualTreeHelper.GetParent(container) != repeater)
+                {
+                    container = VisualTreeHelper.GetParent(container) as UIElement;
+                }
+                Verify.IsNotNull(container, "Focus stays inside the repeater.");
+                int focusedIndex = repeater.GetElementIndex(container);
+                Verify.IsGreaterThanOrEqual(focusedIndex, 0, "The focused container represents a remaining item.");
+                Verify.AreEqual(data[focusedIndex], (string)focused.Content, "The focused container shows its item.");
+                Verify.AreNotEqual(removedItem, (string)focused.Content);
+                VerifyRealizedContainersShowTheirItems(repeater, data);
+            });
+
+            FocusAndWaitForGotFocus(outsideButton);
+
+            // Make the list scrollable and scroll to its end: unpinned containers of the first items must be recycled.
+            double scrollableHeight = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    data.Add("Added #" + i);
+                }
+                Content.UpdateLayout();
+                scrollableHeight = scrollViewer.ScrollableHeight;
+            });
+            IdleSynchronizer.Wait();
+            ScrollTo(scrollViewer, scrollableHeight);
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater.InvalidateMeasure();
+                repeater.UpdateLayout();
+                for (int i = 0; i < 5; i++)
+                {
+                    Verify.IsNull(repeater.TryGetElement(i), $"Item {i} is not kept realized by a leaked pin.");
+                }
+                VerifyRealizedContainersShowTheirItems(repeater, data);
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // The container no longer represents its original item: it is either unrealized (-1) or was recycled and reused
+        // for another realized item, which it then shows.
+        private static void VerifyContainerRecycledAwayFrom(ItemsRepeater repeater, Button container, int originalIndex, IList<string> data)
+        {
+            int index = repeater.GetElementIndex(container);
+            Log.Comment($"Container of item {originalIndex} now has index {index}.");
+            Verify.AreNotEqual(originalIndex, index, $"The container of item {originalIndex} no longer represents it.");
+            if (index >= 0)
+            {
+                Verify.AreSame(container, repeater.TryGetElement(index), "A reused container is the realized element of its new index.");
+                Verify.AreEqual(data[index], (string)container.Content, "A reused container shows its new item.");
+            }
+        }
+
+        private static void VerifyRealizedContainersShowTheirItems(ItemsRepeater repeater, IList<string> data)
+        {
+            for (int i = 0; i < data.Count; i++)
+            {
+                var element = repeater.TryGetElement(i);
+                if (element != null)
+                {
+                    var button = (element as Button) ?? (Button)((Panel)element).Children[0];
+                    Verify.AreEqual(data[i], (string)button.Content, $"Item {i} shows its data.");
+                }
+            }
+        }
+
+        private ItemsRepeater SetupFocusTestRepeater(object itemsSource, string itemContent, ItemCollectionTransitionProvider transitionProvider, out ScrollViewer scrollViewer, out Button outsideButton)
+        {
+            ItemsRepeater repeater = null;
+            ScrollViewer sv = null;
+            Button outside = null;
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater() {
+                    ItemsSource = itemsSource,
+                    ItemTemplate = XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" + itemContent + @"</DataTemplate>"),
+                    Layout = new StackLayout(),
+                    HorizontalCacheLength = 0.0,
+                    VerticalCacheLength = 0.0
+                };
+                if (transitionProvider != null)
+                {
+                    repeater.ItemTransitionProvider = transitionProvider;
+                }
+
+                sv = new ScrollViewer() { Content = repeater, Width = 200, Height = 300 };
+                outside = new Button() { Content = "Outside" };
+                var root = new StackPanel();
+                root.Children.Add(outside);
+                root.Children.Add(sv);
+                Content = root;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+            scrollViewer = sv;
+            outsideButton = outside;
+            return repeater;
+        }
+
+        private void FocusAndWaitForGotFocus(Control control)
+        {
+            var gotFocus = new ManualResetEvent(false);
+            RoutedEventHandler onGotFocus = (sender, args) => gotFocus.Set();
+            RunOnUIThread.Execute(() =>
+            {
+                control.GotFocus += onGotFocus;
+                if (FocusManager.GetFocusedElement(control.XamlRoot) == control)
+                {
+                    gotFocus.Set();
+                }
+                else
+                {
+                    Verify.IsTrue(control.Focus(FocusState.Programmatic), "Focus() succeeded.");
+                }
+            });
+            bool received = gotFocus.WaitOne(DefaultWaitTimeInMS);
+            RunOnUIThread.Execute(() => control.GotFocus -= onGotFocus);
+            Verify.IsTrue(received, "Waiting for GotFocus.");
+            IdleSynchronizer.Wait();
+        }
+
+        // Builds a Replace whose old and new starting indices differ (ViewManager::OnItemsSourceChanged rejects it). No
+        // public route produces such args from a test: every .NET NotifyCollectionChangedEventArgs Replace constructor
+        // takes a single starting index, its index properties are non-virtual, and CsWinRT creates the native WinRT
+        // args from those properties when the event crosses the ABI. RawNotificationItemsSource (used by
+        // VerifyInvalidReplaceNotificationsThrow) can only raise equal indices. So the old starting index is set on the
+        // args object; the Verify calls below fail loudly if the field ever changes instead of silently testing nothing.
+        private class MismatchedReplaceItemsSource : CustomItemsSource
+        {
+            public MismatchedReplaceItemsSource(List<int> source) : base(source) { }
+
+            public void RaiseReplace(int oldStartingIndex, int newStartingIndex)
+            {
+                var args = CollectionChangeEventArgsConverters.CreateNotifyArgs(
+                    global::System.Collections.Specialized.NotifyCollectionChangedAction.Replace,
+                    oldStartingIndex: newStartingIndex,
+                    oldItemsCount: 1,
+                    newStartingIndex: newStartingIndex,
+                    newItemsCount: 1);
+                var field = typeof(global::System.Collections.Specialized.NotifyCollectionChangedEventArgs).GetField(
+                    "_oldStartingIndex",
+                    global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic);
+                Verify.IsNotNull(field, "NotifyCollectionChangedEventArgs._oldStartingIndex exists.");
+                field.SetValue(args, oldStartingIndex);
+                Verify.AreEqual(oldStartingIndex, args.OldStartingIndex);
+                Verify.AreEqual(newStartingIndex, args.NewStartingIndex);
+                OnItemsSourceChanged(args);
+            }
+        }
+
         // Raises collection change notifications without modifying the underlying data.
         private class RawNotificationItemsSource : CustomItemsSource
         {
