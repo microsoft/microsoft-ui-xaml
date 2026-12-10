@@ -30,3 +30,8 @@ void XamlCompilerPage::UpdateBindings()
 {
     Bindings->Update();
 }
+
+void XamlCompilerPage::UnloadDeferredTextBlock()
+{
+    UnloadObject(deferredTextBlock);
+}

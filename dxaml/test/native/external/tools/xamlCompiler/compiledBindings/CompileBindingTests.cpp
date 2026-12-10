@@ -103,6 +103,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
                 VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
 
+                // Change the value of the element, and unload it without evaluating the bindings.
+                textBlock->FontSize = 25;
+                textBlock->Text = L"Changed";
+                rootPage->UnloadDeferredTextBlock();
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Loading it again without evaluating the bindings gives it the value it had when it was unloaded.
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+
+                rootPage->FindName(L"deferredTextBlock");
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+                VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_ARE_EQUAL(25.0, textBlock->FontSize);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Changed", textBlock->Text) == 0);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Consolas", textBlock->FontFamily->Source) == 0);
+
                 rootPage->showDeferred = false;
                 rootPage->UpdateBindings();
             });

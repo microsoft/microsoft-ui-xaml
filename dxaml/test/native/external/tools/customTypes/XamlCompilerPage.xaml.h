@@ -21,5 +21,8 @@ namespace CustomTypes
 
         // Evaluates the bindings again, after the properties above have changed.
         void UpdateBindings();
+
+        // Unloads deferredTextBlock through the generated helper, without evaluating the bindings.
+        void UnloadDeferredTextBlock();
     };
 }
