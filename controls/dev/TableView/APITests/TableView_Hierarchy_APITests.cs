@@ -2408,6 +2408,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => VerifyTree(tableView, "A1+ B1", "a later rebuild opens no node the failed walk reached"));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies TableViewRowIndentSize and TableViewRowExpanderSize overridden in the TableView's Resources set the chevron's indent and width and the lead cell's reservation alike, at every level.")]
+        public void VerifyIndentAndExpanderSizeOverridesApplyToChevronAndLeadCell()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                EnsureTabularControlsResources();
+                tableView = CreateTreeTable(MakeTree(), IdPath, ManagerPath);
+                tableView.Resources["TableViewRowIndentSize"] = 30.0;
+                tableView.Resources["TableViewRowExpanderSize"] = 40.0;
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var name in new[] { "Ada", "Ben", "Dan" })
+                {
+                    var row = FindTreeRow(tableView, name);
+                    var chevron = GetChevron(tableView, name);
+                    Verify.AreEqual(row.Level * 30.0, chevron.Margin.Left, $"{name}: the chevron is indented by Level * TableViewRowIndentSize.");
+                    Verify.AreEqual(40.0, chevron.ActualWidth, $"{name}: the chevron is TableViewRowExpanderSize wide.");
+                    Verify.AreEqual(row.Level * 30.0 + 40.0, GetRowCell(row, 0).Padding.Left,
+                        $"{name}: the lead cell reserves the chevron's indent and width.");
+                }
+            });
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the

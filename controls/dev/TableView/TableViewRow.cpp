@@ -1536,6 +1536,20 @@ void TableViewRow::ApplyHierarchyAffordance()
             gutter.Visibility(visibility);
         }
 
+        // The width the lead cell reserves (ApplyHierarchyIndentToCells), from the same resource lookup, so the two
+        // never disagree.
+        if (isHierarchical)
+        {
+            if (auto const owner = GetOwningTableView())
+            {
+                const double width = winrt::get_self<TableView>(owner)->GetRowExpanderSize();
+                if (gutter.Width() != width)
+                {
+                    gutter.Width(width);
+                }
+            }
+        }
+
         const winrt::Thickness gutterMargin{ indent, 0, 0, 0 };
         if (gutter.Margin().Left != gutterMargin.Left)
         {

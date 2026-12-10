@@ -267,6 +267,8 @@
         </Setter>
     </Style>
 
+    <!-- Width of a tree row's chevron gutter, which the first column reserves. Read from the TableView's scope, as
+         TableViewRowIndentSize: override it in an app's resources or in one TableView's Resources. -->
     <x:Double x:Key="TableViewRowExpanderSize">24</x:Double>
 
     <!-- Chevron glyph size on a tree row; scale it with TableViewRowExpanderSize. -->
@@ -542,7 +544,6 @@
                                          only when the row first shows a tree row, so flat rows never create it. -->
                                     <Border x:Name="PART_RowExpanderGutter"
                                             x:Load="False"
-                                            Width="{ThemeResource TableViewRowExpanderSize}"
                                             Background="Transparent"
                                             HorizontalAlignment="Left"
                                             VerticalAlignment="Stretch"
