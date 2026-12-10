@@ -613,4 +613,173 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void StyleWithXBindTests::MutableSetterNotificationSurvivesReentrantStyleChanges()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L" xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <Style x:Key='style' TargetType='TextBlock'>"
+                L"      <Setter Property='Text' Value='before' x:Name='setter' x:ConnectionId='0' />"
+                L"    </Style>"
+                L"  </StackPanel.Resources>"
+                L"</StackPanel>"));
+            auto style = safe_cast<Style^>(panel->Resources->Lookup(L"style"));
+            auto setter = safe_cast<Setter^>(panel->FindName(L"setter"));
+            auto first = ref new TextBlock();
+            auto middle = ref new TextBlock();
+            auto last = ref new TextBlock();
+            auto added = ref new TextBlock();
+            first->Style = style;
+            middle->Style = style;
+            last->Style = style;
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"before"), last->Text);
+
+            bool reentered = false;
+            auto token = middle->RegisterPropertyChangedCallback(TextBlock::TextProperty,
+                ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^)
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        // Keep the list's size unchanged so the old iteration deterministically skips last.
+                        middle->Style = nullptr;
+                        added->Style = style;
+                    }
+                }));
+            auto unregister = wil::scope_exit([&]()
+            {
+                middle->UnregisterPropertyChangedCallback(TextBlock::TextProperty, token);
+            });
+
+            setter->Value = L"after";
+            VERIFY_IS_TRUE(reentered);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), first->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L""), middle->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), last->Text,
+                L"Removing an earlier listener must not skip the last original listener");
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), added->Text,
+                L"A listener added during notification receives the current value when its Style is applied");
+
+            setter->Value = L"again";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), first->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L""), middle->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), last->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), added->Text);
+        });
+    }
+
+    void StyleWithXBindTests::MutableSetterNotificationSurvivesListenerGrowth()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L" xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <Style x:Key='style' TargetType='TextBlock'>"
+                L"      <Setter Property='Text' Value='before' x:Name='setter' x:ConnectionId='0' />"
+                L"    </Style>"
+                L"  </StackPanel.Resources>"
+                L"</StackPanel>"));
+            auto style = safe_cast<Style^>(panel->Resources->Lookup(L"style"));
+            auto setter = safe_cast<Setter^>(panel->FindName(L"setter"));
+            auto first = ref new TextBlock();
+            auto last = ref new TextBlock();
+            first->Style = style;
+            last->Style = style;
+            std::vector<TextBlock^> added;
+            bool reentered = false;
+            auto token = first->RegisterPropertyChangedCallback(TextBlock::TextProperty,
+                ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^)
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        for (unsigned int i = 0; i < 64; ++i)
+                        {
+                            auto element = ref new TextBlock();
+                            element->Style = style;
+                            added.push_back(element);
+                        }
+                    }
+                }));
+            auto unregister = wil::scope_exit([&]()
+            {
+                first->UnregisterPropertyChangedCallback(TextBlock::TextProperty, token);
+            });
+
+            setter->Value = L"after";
+            VERIFY_IS_TRUE(reentered);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), first->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), last->Text);
+            for (auto element : added)
+            {
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"after"), element->Text);
+            }
+
+            setter->Value = L"again";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), first->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), last->Text);
+            for (auto element : added)
+            {
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), element->Text);
+            }
+        });
+    }
+
+    void StyleWithXBindTests::MutableSetterNotificationSurvivesLastListenerRemoval()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L" xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <Style x:Key='style' TargetType='TextBlock'>"
+                L"      <Setter Property='Text' Value='before' x:Name='setter' x:ConnectionId='0' />"
+                L"    </Style>"
+                L"  </StackPanel.Resources>"
+                L"</StackPanel>"));
+            auto style = safe_cast<Style^>(panel->Resources->Lookup(L"style"));
+            auto setter = safe_cast<Setter^>(panel->FindName(L"setter"));
+            auto element = ref new TextBlock();
+            element->Style = style;
+            bool reentered = false;
+            auto token = element->RegisterPropertyChangedCallback(TextBlock::TextProperty,
+                ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^)
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        element->Style = nullptr;
+                    }
+                }));
+            auto unregister = wil::scope_exit([&]()
+            {
+                element->UnregisterPropertyChangedCallback(TextBlock::TextProperty, token);
+            });
+
+            setter->Value = L"after";
+            VERIFY_IS_TRUE(reentered);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L""), element->Text);
+
+            setter->Value = L"again";
+            element->Style = style;
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"again"), element->Text,
+                L"The Style can be applied again after its listener table was erased during notification");
+        });
+    }
+
 } } } } } }

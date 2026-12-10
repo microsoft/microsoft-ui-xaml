@@ -77,6 +77,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verify that destroyed elements that used a Style with mutable Setters do not keep allocations alive, and that live elements still get Setter changes")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(MutableSetterNotificationSurvivesReentrantStyleChanges)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that changing Styles from a property-changed callback does not skip a mutable Setter listener")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MutableSetterNotificationSurvivesListenerGrowth)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that applying a mutable Style to new elements during notification does not invalidate iteration")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MutableSetterNotificationSurvivesLastListenerRemoval)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that removing the last mutable Style listener during notification does not invalidate cleanup")
+        END_TEST_METHOD()
+
 #pragma endregion
 
     private:
