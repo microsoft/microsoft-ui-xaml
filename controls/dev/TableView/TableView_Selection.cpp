@@ -339,9 +339,11 @@ void TableView::ApplySelection(int32_t index, bool measureTip)
         // Capture the intentional selection by object identity. This is the single selection writer, so
         // every gesture / programmatic set / restore passes through here; the anchor otherwise moves only
         // in OnSelectionModelSelectionChanged (incremental clear outside a restore). A Reset-driven clear
-        // runs under the restore flag, keeping it for the identity restore.
-        m_stickySelectedItem.set(index >= 0 ? SelectedItemForIndex(index) : nullptr);
-        m_stickySelectedIdentity = (index >= 0 && m_stickySelectedItem.get()) ? HierarchyIdentityForIndex(index) : winrt::hstring{};
+        // runs under the restore flag, keeping it for the identity restore. Item and key are read from the
+        // model's final selection: a SelectionChanged handler may have selected another row meanwhile.
+        const int32_t selectedIndex = index >= 0 ? SelectedIndexInternal() : -1;
+        m_stickySelectedItem.set(selectedIndex >= 0 ? SelectedItemForIndex(selectedIndex) : nullptr);
+        m_stickySelectedIdentity = (selectedIndex >= 0 && m_stickySelectedItem.get()) ? HierarchyIdentityForIndex(selectedIndex) : winrt::hstring{};
 
         // The model raises SelectionChanged only when the selection actually moved; publish here too so
         // a rejected write still leaves the DPs agreeing with the model.

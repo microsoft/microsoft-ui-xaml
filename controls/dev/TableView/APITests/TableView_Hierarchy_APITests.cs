@@ -2156,6 +2156,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual("A", SelectedName(tableView), "A is still in the view, so it stays selected; C only took its old key."));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectionChanged handler that selects another row while a row is being selected keeps the selection's object and key together: a Reset that replaces the handler's row with one of the same key selects that one, not the row first asked for.")]
+        public void VerifySelectionChangedHandlerSelectionKeepsItsOwnKey()
+        {
+            ResettableCollection<TreeEmployee> list = null;
+            RunOnUIThread.Execute(() => list = new ResettableCollection<TreeEmployee>(MakeTree()));
+            var tableView = Place(list);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var redirected = false;
+                tableView.SelectionChanged += (s, e) =>
+                {
+                    if (!redirected && SelectedName(tableView) == "Ada")
+                    {
+                        redirected = true;
+                        tableView.Select(tableView.IndexOf(Named(list, "Eve")));
+                    }
+                };
+                tableView.Select(tableView.IndexOf(Named(list, "Ada")));
+                Verify.IsTrue(redirected, "Precondition: the handler selected Eve while Ada was being selected.");
+                Verify.AreEqual("Eve", SelectedName(tableView), "Precondition: Eve is selected.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var items = list.ToList();
+                var eve = Named(items, "Eve");
+                items[items.IndexOf(eve)] = new TreeEmployee { Id = eve.Id, Name = "Eve2", Dept = eve.Dept };
+                list.ReplaceAll(items);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("Eve2", SelectedName(tableView), "The selection follows Eve's key, not Ada's."));
+        }
+
         private static bool PressKey(TableView tableView, string name, global::Windows.System.VirtualKey key,
             global::Windows.System.VirtualKeyModifiers modifiers = global::Windows.System.VirtualKeyModifiers.None)
             => Microsoft.UI.Private.Controls.TableViewTestHooks.PressTreeRowKey(FindTreeRow(tableView, name), key, modifiers);
