@@ -4,6 +4,8 @@
 #pragma once
 
 #include <XamlTailored.h>
+#include <cmath>
+#include <memory>
 #include <tuple>
 
 using namespace std;
@@ -458,5 +460,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(rhs)->QueryInterface(IID_PPV_ARGS(&rhsUnknown)));
         return lhsUnknown.Get() == rhsUnknown.Get();
     }
+
+    // Synchronizes asynchronous OS mouse moves injected through InputHelper::MoveMouse with XAML routing.
+    // Watching both PointerEntered and PointerMoved at the root handles moves from outside the window
+    // (XCP_POINTERENTER) as well as intra-window moves (XCP_POINTERUPDATE), and guarantees enter/leave and
+    // descendant handlers have completed before WaitForIdle runs. Checking the center neighborhood filters out
+    // EnsureInputReady's top-left corner probes.
+    class PointerMoveWaiter
+    {
+    public:
+        // Must be called on the UI thread. May be called on multiple roots (e.g., main root and an open popup root).
+        void Attach(xaml::UIElement^ root)
+        {
+            auto state = m_state;
+            auto handler = ref new xaml_input::PointerEventHandler(
+                [state](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    auto target = state->target.Resolve<xaml::FrameworkElement>();
+                    if (target == nullptr)
+                    {
+                        return;
+                    }
+
+                    const auto pos = args->GetCurrentPoint(target)->Position;
+                    if (std::abs(pos.X - static_cast<float>(target->ActualWidth) / 2.0f) <= 4.0f
+                        && std::abs(pos.Y - static_cast<float>(target->ActualHeight) / 2.0f) <= 4.0f)
+                    {
+                        state->target = Platform::WeakReference();
+                        state->arrived->Set();
+                    }
+                });
+            root->AddHandler(xaml::UIElement::PointerEnteredEvent, handler, true /*handledEventsToo*/);
+            root->AddHandler(xaml::UIElement::PointerMovedEvent, handler, true /*handledEventsToo*/);
+        }
+
+        // Moves the mouse to the center of 'target' and waits for XAML to route the pointer there.
+        // Callers must move from a distinct location because zero-delta moves may be suppressed by Win32.
+        void MoveMouseAndWait(xaml::FrameworkElement^ target)
+        {
+            auto state = m_state;
+            RunOnUIThread([state, target]()
+            {
+                state->arrived->Reset();
+                state->target = Platform::WeakReference(target);
+            });
+            TestServices::InputHelper->MoveMouse(target);
+            state->arrived->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+    private:
+        struct State
+        {
+            Platform::WeakReference target;
+            std::shared_ptr<Event> arrived = std::make_shared<Event>();
+        };
+
+        std::shared_ptr<State> m_state = std::make_shared<State>();
+    };
 
 } } } } } }

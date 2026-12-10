@@ -439,6 +439,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         const auto november16 = MakeEnUsGregorianDate(2000, 11, 16);
         auto captureLostCount = std::make_shared<int>(0);
+        auto pointerPressed = std::make_shared<Event>();
+        auto pointerReleased = std::make_shared<Event>();
+        PointerMoveWaiter pointerMoves;
         xaml_controls::StackPanel^ root = nullptr;
         xaml_controls::Border^ outside = nullptr;
 
@@ -457,6 +460,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             outside->Height = 40;
             outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
             root->Children->InsertAt(0, outside);
+            pointerMoves.Attach(root);
             dayItem = FindRealizedDayItem(calendarView, november16);
             VERIFY_IS_NOT_NULL(dayItem);
             if (!dayItem)
@@ -465,9 +469,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             templateRoot = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(dayItem, L"DayItemRoot"));
             dayItem->AddHandler(xaml::UIElement::PointerPressedEvent, ref new xaml_input::PointerEventHandler(
-                [](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+                [pointerPressed](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
             {
                 safe_cast<xaml::UIElement^>(sender)->CapturePointer(args->Pointer);
+                pointerPressed->Set();
+            }), true);
+            dayItem->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                [pointerReleased](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerReleased->Set();
             }), true);
             dayItem->AddHandler(xaml::UIElement::PointerCaptureLostEvent, ref new xaml_input::PointerEventHandler(
                 [captureLostCount](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
@@ -490,8 +500,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         };
 
-        TestServices::InputHelper->MoveMouse(outside);
-        TestServices::WindowHelper->WaitForIdle();
+        pointerMoves.MoveMouseAndWait(outside);
         RunOnUIThread([&]()
         {
             // Before any pointer input the template may not have entered a CommonStates state yet (no current state).
@@ -500,8 +509,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         LOG_OUTPUT(L"Hovering the templated day item goes to PointerOver.");
-        TestServices::InputHelper->MoveMouse(dayItem);
-        TestServices::WindowHelper->WaitForIdle();
+        pointerMoves.MoveMouseAndWait(dayItem);
         verifyState(L"PointerOver");
 
         bool buttonDown = true;
@@ -512,7 +520,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 try { TestServices::InputHelper->MouseButtonUp(dayItem, 0, 0, MouseButton::Left); } catch (...) {}
             }
         });
+        pointerPressed->Reset();
         TestServices::InputHelper->MouseButtonDown(dayItem, 0, 0, MouseButton::Left);
+        pointerPressed->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         verifyState(L"Pressed");
 
@@ -522,19 +532,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, *captureLostCount); });
         verifyState(L"Normal");
 
+        pointerReleased->Reset();
         TestServices::InputHelper->MouseButtonUp(dayItem, 0, 0, MouseButton::Left);
         buttonDown = false;
+        pointerReleased->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"Leaving and entering again goes back to PointerOver; leaving goes to Normal.");
-        TestServices::InputHelper->MoveMouse(outside);
-        TestServices::WindowHelper->WaitForIdle();
+        pointerMoves.MoveMouseAndWait(outside);
         verifyState(L"Normal");
-        TestServices::InputHelper->MoveMouse(dayItem);
-        TestServices::WindowHelper->WaitForIdle();
+        pointerMoves.MoveMouseAndWait(dayItem);
         verifyState(L"PointerOver");
-        TestServices::InputHelper->MoveMouse(outside);
-        TestServices::WindowHelper->WaitForIdle();
+        pointerMoves.MoveMouseAndWait(outside);
         verifyState(L"Normal");
     }
 
@@ -543,6 +552,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         const auto november16 = MakeEnUsGregorianDate(2000, 11, 16);
         auto handledFlags = std::make_shared<std::vector<bool>>();
+        auto rightTapped = std::make_shared<Event>();
         xaml_controls::StackPanel^ root = nullptr;
         xaml_controls::Button^ button = nullptr;
 
@@ -558,9 +568,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             button->Content = L"Before";
             root->Children->InsertAt(0, button);
             calendarView->AddHandler(xaml::UIElement::RightTappedEvent, ref new xaml_input::RightTappedEventHandler(
-                [handledFlags](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
+                [handledFlags, rightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
             {
                 handledFlags->push_back(args->Handled);
+                rightTapped->Set();
             }), true);
             dayItem = FindRealizedDayItem(calendarView, november16);
             VERIFY_IS_NOT_NULL(dayItem);
@@ -575,7 +586,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         for (int click = 1; click <= 2; ++click)
         {
             LOG_OUTPUT(L"Right-click %d on the day item.", click);
+            rightTapped->Reset();
             TestServices::InputHelper->ClickMouseButton(MouseButton::Right, dayItem);
+            rightTapped->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
 
             RunOnUIThread([&]()
