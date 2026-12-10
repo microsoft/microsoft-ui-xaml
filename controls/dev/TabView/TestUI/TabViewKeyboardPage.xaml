@@ -1,0 +1,82 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.TabViewKeyboardPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Margin="12" ColumnSpacing="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Spacing="8" Width="260">
+            <CheckBox x:Name="HideKeyTab4CheckBox" AutomationProperties.Name="HideKeyTab4CheckBox" Content="Collapse KeyTab4"
+                      Checked="HideKeyTab4CheckBox_CheckChanged" Unchecked="HideKeyTab4CheckBox_CheckChanged" />
+            <CheckBox x:Name="CloseButtonOnPointerOverCheckBox" AutomationProperties.Name="CloseButtonOnPointerOverCheckBox" Content="Close buttons on pointer over"
+                      Checked="CloseButtonOnPointerOverCheckBox_CheckChanged" Unchecked="CloseButtonOnPointerOverCheckBox_CheckChanged" />
+            <CheckBox x:Name="RightToLeftCheckBox" AutomationProperties.Name="RightToLeftCheckBox" Content="Right to left"
+                      Checked="RightToLeftCheckBox_CheckChanged" Unchecked="RightToLeftCheckBox_CheckChanged" />
+            <Button x:Name="DisableOtherKeyTabsButton" AutomationProperties.Name="DisableOtherKeyTabsButton" Content="Disable all tabs but KeyTab0"
+                    Click="DisableOtherKeyTabsButton_Click" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Selected index:" />
+                <TextBlock x:Name="KeyTabsSelectedIndexTextBlock" AutomationProperties.Name="KeyTabsSelectedIndexTextBlock" Text="0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Iterable selected index:" />
+                <TextBlock x:Name="IterableTabsSelectedIndexTextBlock" AutomationProperties.Name="IterableTabsSelectedIndexTextBlock" Text="0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Add tab clicks:" />
+                <TextBlock x:Name="AddTabButtonClickCountTextBlock" AutomationProperties.Name="AddTabButtonClickCountTextBlock" Text="0" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="12">
+            <!-- All tabs fit in the available width, so every container is realized. Reordering is off so that
+                 Alt+Shift+Arrow does not move tabs. AddTabButtonClick only counts clicks; it does not add tabs. -->
+            <TabView x:Name="KeyTabs" AutomationProperties.Name="KeyTabs" Width="900" HorizontalAlignment="Left"
+                     TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False" AllowDropTabs="False"
+                     SelectionChanged="KeyTabs_SelectionChanged" AddTabButtonClick="KeyTabs_AddTabButtonClick">
+                <TabViewItem x:Name="KeyTab0" AutomationProperties.Name="KeyTab0" Header="Tab 0">
+                    <StackPanel Padding="12">
+                        <Button x:Name="KeyTab0ContentButton" AutomationProperties.Name="KeyTab0ContentButton" Content="Tab 0 content" />
+                    </StackPanel>
+                </TabViewItem>
+                <TabViewItem x:Name="KeyTab1" AutomationProperties.Name="KeyTab1" Header="Tab 1">
+                    <StackPanel Padding="12">
+                        <Button x:Name="KeyTab1ContentButton" AutomationProperties.Name="KeyTab1ContentButton" Content="Tab 1 content" />
+                    </StackPanel>
+                </TabViewItem>
+                <TabViewItem x:Name="KeyTab2" AutomationProperties.Name="KeyTab2" Header="Tab 2" IsClosable="False">
+                    <TextBlock Padding="12" Text="Tab 2 has no focusable content." />
+                </TabViewItem>
+                <TabViewItem x:Name="KeyTab3" AutomationProperties.Name="KeyTab3" Header="Tab 3" IsEnabled="False">
+                    <TextBlock Padding="12" Text="Tab 3 is disabled." />
+                </TabViewItem>
+                <TabViewItem x:Name="KeyTab4" AutomationProperties.Name="KeyTab4" Header="Tab 4">
+                    <TextBlock Padding="12" Text="Tab 4 can be collapsed." />
+                </TabViewItem>
+                <TabViewItem x:Name="KeyTab5" AutomationProperties.Name="KeyTab5" Header="Tab 5">
+                    <TextBlock Padding="12" Text="Tab 5 has no focusable content." />
+                </TabViewItem>
+            </TabView>
+
+            <!-- TabItemsSource is an IEnumerable<object> that is neither a list nor a vector. -->
+            <TabView x:Name="IterableTabs" AutomationProperties.Name="IterableTabs" Width="900" HorizontalAlignment="Left"
+                     TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False" AllowDropTabs="False"
+                     IsAddTabButtonVisible="False" SelectionChanged="IterableTabs_SelectionChanged">
+                <TabView.TabItemTemplate>
+                    <DataTemplate>
+                        <TabViewItem Header="{Binding}" AutomationProperties.Name="{Binding}">
+                            <TextBlock Padding="12" Text="{Binding}" />
+                        </TabViewItem>
+                    </DataTemplate>
+                </TabView.TabItemTemplate>
+            </TabView>
+        </StackPanel>
+    </Grid>
+</local:TestPage>

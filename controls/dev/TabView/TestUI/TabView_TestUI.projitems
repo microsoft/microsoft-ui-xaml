@@ -14,6 +14,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="$(MSBuildThisFileDirectory)TabViewKeyboardPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="$(MSBuildThisFileDirectory)MultipleTabViewPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -50,6 +54,9 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TabViewFocusPage.xaml.cs">
       <DependentUpon>TabViewFocusPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)TabViewKeyboardPage.xaml.cs">
+      <DependentUpon>TabViewKeyboardPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)MultipleTabViewPage.xaml.cs">
       <DependentUpon>MultipleTabViewPage.xaml</DependentUpon>
