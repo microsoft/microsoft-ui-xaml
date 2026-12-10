@@ -402,7 +402,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: Content mode, ItemsSource = ExtendedObservableCollection [a, b] with b expanded. (1) Set ItemsSource to a
         //   new collection with the same objects; (2) add c to it; (3) add d to the old collection; (4) Reset the new
         //   collection with equal items (ReplaceAll); (4b) set ItemsSource to [a, b, d] (same count, only the last item
-        //   differs); (5) set ItemsSource to a collection [b, a].
+        //   differs); (5) set ItemsSource to [b, a, d] (same items and count, only the order differs).
         // Expected: (1) and (4) keep the same TreeViewNode objects and b's IsExpanded and raise no row event; (2) adds a node
         //   for c; (3) changes nothing; (4b) the nodes and rows show a, b, d; (5) the nodes and rows follow the new order.
         // Failure means: TreeViewNode::AreChildrenNodesEqualToItemsSource no longer recognizes equal items (nodes would be
@@ -456,10 +456,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual("a,b,d", DescribeItems(treeView.RootNodes), "(4b) The nodes show the new last item d");
                     recorder.VerifyRowsMatchTree("(4b) After setting [a, b, d]");
 
-                    treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>() { b, a };
+                    treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>() { b, a, d };
                     Content.UpdateLayout();
-                    Verify.AreEqual("b,a", DescribeItems(treeView.RootNodes), "(5) The nodes follow the new order");
-                    recorder.VerifyRowsMatchTree("(5) After setting [b, a]");
+                    Verify.AreEqual("b,a,d", DescribeItems(treeView.RootNodes), "(5) The nodes follow the new order");
+                    recorder.VerifyRowsMatchTree("(5) After setting [b, a, d]");
                 }
                 finally
                 {
