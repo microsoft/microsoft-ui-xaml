@@ -1416,12 +1416,12 @@ void TableViewRow::SetHierarchyStateInternal(int32_t level, bool isExpandable, b
     if (isTreeRelated)
     {
         auto item = DataContext();
-        isSameItem = item && winrt::get_abi(item) == winrt::get_abi(m_hierarchyStampedItem);
-        m_hierarchyStampedItem = std::move(item);
+        isSameItem = item && winrt::get_abi(item) == winrt::get_abi(m_hierarchyStampedItem.get());
+        m_hierarchyStampedItem.set(item);
     }
     else
     {
-        m_hierarchyStampedItem = nullptr;
+        m_hierarchyStampedItem.set(nullptr);
     }
     const winrt::ExpandCollapseState oldState = HierarchyExpandCollapseState();
 

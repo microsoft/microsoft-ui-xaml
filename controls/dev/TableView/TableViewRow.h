@@ -87,7 +87,7 @@ public:
     // ExpandCollapsePattern state: LeafNode unless an expandable tree row.
     winrt::ExpandCollapseState HierarchyExpandCollapseState();
     // A cleared row forgets its item; prepared again for it, it counts as a new item.
-    void ReleaseHierarchyStamp() { m_hierarchyStampedItem = nullptr; }
+    void ReleaseHierarchyStamp() { m_hierarchyStampedItem.set(nullptr); }
 
     // Used by automation peers to enumerate live cells after template application.
     winrt::Panel GetCellsHostPanelInternal() const { return m_cellsHost.get(); }
@@ -249,7 +249,7 @@ private:
     bool m_hierarchyStatesApplied{ false };
     // The item the hierarchy state was last stamped for (tree rows only): a change of state is announced to UI
     // Automation only for the same item, never for a recycled row moving to another one.
-    winrt::IInspectable m_hierarchyStampedItem{ nullptr };
+    tracker_ref<winrt::IInspectable> m_hierarchyStampedItem{ this };
     // Transparent cell wrapper fill, created on first use and shared by this row's cells.
     winrt::Brush m_cellWrapperBackground{ nullptr };
     winrt::UIElement::PointerPressed_revoker m_gutterPointerPressedRevoker{};
