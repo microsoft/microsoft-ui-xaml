@@ -264,9 +264,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             const double idleStepTimeoutMs = 600;
             int maxUnsuccessfulWaits = (int)(idleStepTimeoutMs / normalStepTimeoutMs);
             int unsuccessfulWaits = 0;
-            double cumulatedWaitMs = 0;
             // While the State is still Idle, wait longer for the view change to start.
             double waitMs = stateTextBox.Value == "Idle" ? idleStepTimeoutMs : normalStepTimeoutMs;
+            // TryWait returns early on value changes, so the overall budget is measured rather than summed from the requested timeouts.
+            System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
             Wait.ForIdle();
             using (ValueChangedEventWaiter waiter = new ValueChangedEventWaiter(valueTextBox))
@@ -282,14 +283,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     {
                         unsuccessfulWaits++;
                     }
-                    cumulatedWaitMs += waitMs;
                     waitMs = normalStepTimeoutMs;
                     Wait.ForIdle();
                 }
-                while (stateTextBox.Value != "Idle" && cumulatedWaitMs < c_settleTimeoutMs && unsuccessfulWaits <= maxUnsuccessfulWaits);
+                while (stateTextBox.Value != "Idle" && stopwatch.ElapsedMilliseconds < c_settleTimeoutMs && unsuccessfulWaits <= maxUnsuccessfulWaits);
             }
 
-            Log.Comment(valueName + " settled at '" + valueTextBox.Value + "' with State '" + stateTextBox.Value + "' after " + cumulatedWaitMs.ToString(CultureInfo.InvariantCulture) + " ms");
+            Log.Comment(valueName + " settled at '" + valueTextBox.Value + "' with State '" + stateTextBox.Value + "' after " + stopwatch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms");
             Verify.AreEqual("Idle", stateTextBox.Value, "The ScrollPresenter reaches the Idle state after the view change");
             // The page writes the value with the app's current culture, which is also this process' culture on the test machine.
             return Convert.ToDouble(valueTextBox.Value, CultureInfo.CurrentCulture);
