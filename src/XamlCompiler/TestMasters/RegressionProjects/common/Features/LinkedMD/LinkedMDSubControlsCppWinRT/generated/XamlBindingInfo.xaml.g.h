@@ -9,8 +9,6 @@
 #pragma once
 
 #include <unknwn.h>
-#include <cstdint>
-#include <optional>
 
 // Undefine GetCurrentTime macro to prevent
 // conflict with Storyboard::GetCurrentTime
@@ -44,19 +42,7 @@ namespace winrt::LinkedMDSubControlsCppWinRT::implementation
         virtual ~IXamlBindings() {};
         virtual bool IsInitialized() = 0;
         virtual void Update() = 0;
-        virtual void UpdateStaticBindings() = 0;
         virtual bool SetDataRoot(IInspectable const& data) = 0;
-        virtual void DataContextChanged(IInspectable const& data)
-        {
-            if (SetDataRoot(data))
-            {
-                Update();
-            }
-            else
-            {
-                UpdateStaticBindings();
-            }
-        }
         virtual void StopTracking() = 0;
         virtual void Connect(int connectionId, IInspectable const& target) = 0;
         virtual void Recycle() = 0;
@@ -152,11 +138,6 @@ namespace winrt::LinkedMDSubControlsCppWinRT::implementation
             return this->_isInitialized;
         }
 
-        void UpdateStaticBindings() override
-        {
-            // Only DataTemplates with forward static bindings override this hook.
-        }
-
         void SubscribeForDataContextChanged(FrameworkElement const& object, XamlBindings& handler) override
         {
             this->_dataContextChangedToken = object.DataContextChanged({ &handler, &XamlBindings::DataContextChanged });
@@ -190,6 +171,7 @@ namespace winrt::LinkedMDSubControlsCppWinRT::implementation
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, INotifyPropertyChanged& cache, ::winrt::event_token& token);
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>& cache, ::winrt::event_token& token);
         void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, INotifyCollectionChanged& cache, ::winrt::event_token& token);
+        void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Interop::INotifyCollectionChanged>& cache, ::winrt::event_token& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, DependencyObject&  cache, int64_t& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject>& cache, int64_t& token);
 

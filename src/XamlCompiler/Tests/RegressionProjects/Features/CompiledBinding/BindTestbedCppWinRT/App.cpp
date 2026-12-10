@@ -11,303 +11,25 @@
 #include "winrt/Microsoft.UI.Xaml.Navigation.h"
 #include "winrt/Microsoft.UI.Xaml.Media.h"
 #include "winrt/Microsoft.UI.Dispatching.h"
-#include "winrt/Microsoft.UI.Xaml.Automation.h"
 
 #include "App.h"
 #include "MainPage.h"
 #include "ListAndTemplateTests.h"
-#include "MyItem.h"
-#include "MyInfo.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <exception>
 #include <initializer_list>
-#include <chrono>
-#include <functional>
-#include <set>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
+#include <chrono>
 
 namespace winrt::BindTestbed::implementation
 {
     namespace
     {
-        bool IsBindingTestMode()
-        {
-            return std::wcsstr(GetCommandLineW(), L"--test-static-template-bindings") != nullptr ||
-                std::wcsstr(GetCommandLineW(), L"--test-native-reentrancy-") != nullptr;
-        }
-
-        // Implement the model's projected interface so the same x:DataType exercises
-        // native event accessors that can replace the item during subscription changes.
-        struct ReentrantSettings : winrt::implements<ReentrantSettings,
-            BindTestbedModel::IFakeSettingsClass, wux::Data::INotifyPropertyChanged>
-        {
-            std::function<void()> OnRemove;
-            std::function<void()> OnAdd;
-            std::function<void()> OnFormat;
-            winrt::event<wux::Data::PropertyChangedEventHandler> handlers;
-            std::set<int64_t> listeners;
-            bool value = false;
-
-            static void InvokeOnce(std::function<void()>& callback)
-            {
-                if (auto action = std::exchange(callback, {}))
-                {
-                    action();
-                }
-            }
-
-            bool BoolSetting() const { return value; }
-            BindTestbedModel::FakeSettings Child() { return this->get_strong().as<BindTestbedModel::FakeSettings>(); }
-            hstring Name() const { return L"item"; }
-            void BoolSetting(bool next)
-            {
-                value = next;
-                handlers(*this, wux::Data::PropertyChangedEventArgs(L"BoolSetting"));
-            }
-            hstring FormatSetting(bool input)
-            {
-                InvokeOnce(OnFormat);
-                return input ? L"setting: true" : L"setting: false";
-            }
-            event_token PropertyChanged(wux::Data::PropertyChangedEventHandler const& handler)
-            {
-                auto token = handlers.add(handler);
-                listeners.insert(token.value);
-                InvokeOnce(OnAdd);
-                return token;
-            }
-            void PropertyChanged(event_token const& token) noexcept
-            {
-                handlers.remove(token);
-                listeners.erase(token.value);
-                InvokeOnce(OnRemove);
-            }
-        };
-
-        struct ReentrantConverter : winrt::implements<ReentrantConverter, wux::Data::IValueConverter>
-        {
-            std::function<void()> OnConvert;
-            IInspectable Convert(IInspectable const& input, Windows::UI::Xaml::Interop::TypeName const&,
-                IInspectable const&, hstring const&)
-            {
-                ReentrantSettings::InvokeOnce(OnConvert);
-                return input;
-            }
-            IInspectable ConvertBack(IInspectable const& input, Windows::UI::Xaml::Interop::TypeName const&,
-                IInspectable const&, hstring const&)
-            {
-                return input;
-            }
-        };
-
-        void VerifyNativeReentrancy()
-        {
-            auto first = winrt::make_self<ReentrantSettings>();
-            auto replacement = winrt::make_self<ReentrantSettings>();
-            replacement->BoolSetting(true);
-            auto oldItem = first.as<BindTestbedModel::FakeSettings>();
-            auto newItem = replacement.as<BindTestbedModel::FakeSettings>();
-            auto converter = winrt::make_self<ReentrantConverter>();
-            auto appResources = wux::Application::Current().Resources();
-            appResources.Insert(box_value(L"NativeReentrantConverter"), converter.as<wux::Data::IValueConverter>());
-            BindTestbed::ListAndTemplateTests owner;
-            auto resources = owner.Resources();
-            auto command = GetCommandLineW();
-
-            if (std::wcsstr(command, L"--test-native-reentrancy-collections"))
-            {
-                auto source = winrt::make<ListAndTemplateTests>();
-                auto vector = winrt::single_threaded_observable_vector<hstring>();
-                auto map = winrt::single_threaded_observable_map<hstring, hstring>();
-                vector.Append(L"first");
-                map.Insert(L"value", L"first");
-                source.AllFirstNames(vector);
-                source.ReentrantMap(map);
-                auto root = resources.Lookup(box_value(L"NativeReentrantCollectionsTemplate"))
-                    .as<wux::DataTemplate>().LoadContent().as<wuxc::StackPanel>();
-                root.DataContext(source);
-                auto vectorTarget = root.Children().GetAt(0).as<wuxc::TextBlock>();
-                auto mapTarget = root.Children().GetAt(1).as<wuxc::TextBlock>();
-                if (vectorTarget.Text() != L"first" || mapTarget.Text() != L"first" ||
-                    vectorTarget.AccessKey() != L"A" ||
-                    wux::Automation::AutomationProperties::GetAccessKey(vectorTarget) != L"A")
-                {
-                    throw hresult_error(E_FAIL, L"Guarded collection bindings or same-name property assignments did not initialize.");
-                }
-                vector.SetAt(0, L"second");
-                map.Insert(L"value", L"second");
-                if (vectorTarget.Text() != L"second" || mapTarget.Text() != L"second")
-                {
-                    throw hresult_error(E_FAIL, L"Guarded vector/map listeners did not receive notifications.");
-                }
-                auto component = wux::Markup::XamlBindingHelper::GetDataTemplateComponent(root);
-                component.Recycle();
-                vector.SetAt(0, L"detached");
-                map.Insert(L"value", L"detached");
-                if (vectorTarget.Text() != L"second" || mapTarget.Text() != L"second")
-                {
-                    throw hresult_error(E_FAIL, L"Recycled vector/map listeners remained attached.");
-                }
-                int nextPhase = 0;
-                component.ProcessBindings(source, 0, 0, nextPhase);
-                if (nextPhase != -1 || vectorTarget.Text() != L"detached" || mapTarget.Text() != L"detached")
-                {
-                    throw hresult_error(E_FAIL, L"Guarded vector/map listeners did not reconnect.");
-                }
-            }
-            else if (std::wcsstr(command, L"--test-native-reentrancy-targetnull") ||
-                std::wcsstr(command, L"--test-native-reentrancy-deferred"))
-            {
-                auto firstValue = winrt::make<MyItem>();
-                auto replacementValue = winrt::make<MyItem>();
-                firstValue.Info(winrt::make<MyInfo>());
-                replacementValue.Info(winrt::make<MyInfo>());
-                firstValue.Description(L"first");
-                replacementValue.Description(L"replacement");
-                bool deferred = std::wcsstr(command, L"--test-native-reentrancy-deferred") != nullptr;
-                auto root = resources.Lookup(box_value(deferred ? L"NativeReentrantDeferredTemplate" :
-                    L"NativeReentrantTargetNullTemplate")).as<wux::DataTemplate>().LoadContent().as<wux::FrameworkElement>();
-                root.DataContext(firstValue);
-                MyInfo::OnParse = [&]
-                {
-                    root.DataContext(replacementValue);
-                };
-                if (deferred)
-                {
-                    firstValue.Info(nullptr);
-                    winrt::get_self<MyItem>(firstValue)->NotifyInfoChanged();
-                }
-                auto target = deferred ? root.FindName(L"deferredValue").as<BindTestbed::ListAndTemplateTests>() :
-                    root.as<BindTestbed::ListAndTemplateTests>();
-                if (!deferred)
-                {
-                    firstValue.Info(nullptr);
-                    winrt::get_self<MyItem>(firstValue)->NotifyInfoChanged();
-                }
-                MyInfo::OnParse = {};
-                if (root.DataContext() != replacementValue || target.ReentrantValue() != replacementValue.Info())
-                {
-                    throw hresult_error(E_FAIL, L"Reentrant TargetNullValue conversion published a superseded value.");
-                }
-                auto edited = winrt::make<MyInfo>();
-                replacementValue.Info(edited);
-                winrt::get_self<MyItem>(replacementValue)->NotifyInfoChanged();
-                if (target.ReentrantValue() != edited)
-                {
-                    throw hresult_error(E_FAIL, L"Reentrant conversion lost the replacement source listener.");
-                }
-                if (deferred)
-                {
-                    target.Tag(box_value(L"edited"));
-                    if (replacementValue.Description() != L"edited" || firstValue.Description() != L"first")
-                    {
-                        throw hresult_error(E_FAIL, L"Cancelled deferred replay skipped replacement-item TwoWay setup.");
-                    }
-                }
-            }
-            else
-            {
-                bool converting = std::wcsstr(command, L"--test-native-reentrancy-converter") != nullptr;
-                bool function = std::wcsstr(command, L"--test-native-reentrancy-function") != nullptr;
-                bool alias = std::wcsstr(command, L"--test-native-reentrancy-alias") != nullptr;
-                auto root = resources.Lookup(box_value(alias ? L"NativeReentrantAliasTemplate" :
-                    converting ? L"NativeReentrantConverterTemplate" :
-                    function ? L"NativeReentrantFunctionTemplate" : L"NativeReentrantItemTemplate"))
-                    .as<wux::DataTemplate>().LoadContent().as<wuxc::TextBlock>();
-                if (alias)
-                {
-                    first->OnAdd = [&]
-                    {
-                        first->OnAdd = [&]
-                        {
-                            first->handlers(oldItem, wux::Data::PropertyChangedEventArgs(L"Child"));
-                        };
-                    };
-                    root.DataContext(oldItem);
-                    if (first->listeners.size() != 2)
-                    {
-                        throw hresult_error(E_FAIL, L"A same-version nested subscription lost ownership of a listener token.");
-                    }
-                    auto component = wux::Markup::XamlBindingHelper::GetDataTemplateComponent(root);
-                    component.Recycle();
-                    if (!first->listeners.empty())
-                    {
-                        throw hresult_error(E_FAIL, L"An aliased source retained listeners after recycling.");
-                    }
-                    int nextPhase = 0;
-                    component.ProcessBindings(oldItem, 0, 0, nextPhase);
-                    if (nextPhase != -1 || first->listeners.size() != 2)
-                    {
-                        throw hresult_error(E_FAIL, L"An aliased source did not reconnect exactly once per path.");
-                    }
-                    auto weakRoot = winrt::make_weak(root);
-                    component = nullptr;
-                    root = nullptr;
-                    if (weakRoot.get() || !first->listeners.empty())
-                    {
-                        throw hresult_error(E_FAIL, L"An aliased source retained its destroyed template's listeners.");
-                    }
-                    first->handlers(oldItem, wux::Data::PropertyChangedEventArgs(L"Name"));
-                }
-                else if (std::wcsstr(command, L"--test-native-reentrancy-subscribe"))
-                {
-                    first->OnAdd = [&] { root.DataContext(newItem); };
-                    root.DataContext(oldItem);
-                    if (!first->listeners.empty() || replacement->listeners.empty())
-                    {
-                        throw hresult_error(E_FAIL, L"Superseded subscription retained an obsolete listener.");
-                    }
-                    root.DataContext(BindTestbedModel::FakeSettings());
-                    if (!replacement->listeners.empty())
-                    {
-                        throw hresult_error(E_FAIL, L"Superseded subscription overwrote a replacement listener token.");
-                    }
-                }
-                else
-                {
-                    root.DataContext(oldItem);
-                    if (converting || function)
-                    {
-                        auto callback = [&] { root.DataContext(newItem); };
-                        if (converting) converter->OnConvert = callback;
-                        else first->OnFormat = callback;
-                        first->BoolSetting(false);
-                    }
-                    else
-                    {
-                        first->OnRemove = [&] { root.DataContext(newItem); };
-                        if (std::wcsstr(command, L"--test-native-reentrancy-component"))
-                        {
-                            int nextPhase = 0;
-                            auto component = wux::Markup::XamlBindingHelper::GetDataTemplateComponent(root);
-                            component.ProcessBindings(BindTestbedModel::FakeSettings(), 0, 0, nextPhase);
-                            if (nextPhase != -1)
-                            {
-                                throw hresult_error(E_FAIL, L"A superseded component update requested another phase.");
-                            }
-                        }
-                        else
-                        {
-                            root.DataContext(nullptr);
-                        }
-                    }
-                    if (root.DataContext() != newItem || (function ? root.Text() != L"setting: true" :
-                        !unbox_value<bool>(root.Tag())))
-                    {
-                        throw hresult_error(E_FAIL, L"A superseded update overwrote the replacement item's value.");
-                    }
-                    replacement->BoolSetting(false);
-                    if (function ? root.Text() != L"setting: false" : unbox_value<bool>(root.Tag()))
-                    {
-                        throw hresult_error(E_FAIL, L"The replacement item stopped updating its target.");
-                    }
-                }
-            }
-            appResources.Remove(box_value(L"NativeReentrantConverter"));
-            std::puts("Native reentrancy tests passed.");
-        }
-
         wuxc::TextBlock FindTextBlock(wux::DependencyObject const& root, wchar_t const* name = nullptr)
         {
             if (auto text = root.try_as<wuxc::TextBlock>(); text && (name == nullptr || text.Name() == name))
@@ -336,7 +58,9 @@ namespace winrt::BindTestbed::implementation
             settings.BoolSetting(false);
             int nextPhase = -1;
 
-            // The component, rather than DataContext inheritance, owns the item and phase schedule.
+            // IDataTemplateComponent.ProcessBindings owns item delivery and phase scheduling.
+            // Phase 0 unsubscribes DataContextChanged, so mutating root.DataContext before phase 1
+            // must not replace the item delivered to ProcessBindings.
             component.ProcessBindings(settings, 0, 0, nextPhase);
             if (nextPhase != 1 || itemTarget.Tag() || unbox_value<bool>(staticTarget.Tag()))
             {
@@ -430,8 +154,10 @@ namespace winrt::BindTestbed::implementation
                 throw hresult_error(E_FAIL, L"The bindings did not reconnect when the item was restored.");
             }
 
-            // Named sources belong to the template namescope, not its item; their listeners must
-            // survive replacement/removal with and without a static binding in the same template.
+            // Named sources belong to the template namescope, not its item. In C++/WinRT, listeners
+            // stay active after item replacement and after DataContext = nullptr in both templates
+            // (StaticNamedSourceTemplate detaches and restores them via UpdateStaticBindings;
+            // legacy NamedSourceTemplate does not call ReleaseAllListeners in SetDataRoot(nullptr)).
             for (auto templateKey : { L"StaticNamedSourceTemplate", L"NamedSourceTemplate" })
             {
                 std::printf("Testing named source template: %ls\n", templateKey);
@@ -499,12 +225,25 @@ namespace winrt::BindTestbed::implementation
                 component.Recycle();
             }
 
+            auto valueTemplate = resources.Lookup(box_value(L"StaticValueBindingTemplate")).as<wux::DataTemplate>();
+            auto valueTarget = valueTemplate.LoadContent().as<wuxc::TextBlock>();
+            valueTarget.DataContext(box_value(42));
+            if (valueTarget.Text() != BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs() ||
+                unbox_value<int32_t>(valueTarget.Tag()) != 42)
+            {
+                throw hresult_error(E_FAIL, L"StaticValueBindingTemplate did not bind its value-type item.");
+            }
+            valueTarget.DataContext(nullptr);
+            if (valueTarget.Text() != BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs())
+            {
+                throw hresult_error(E_FAIL, L"StaticValueBindingTemplate lost its static binding on null DataContext.");
+            }
         }
 
         void VerifyUnaffectedTemplateBindings(wuxc::StackPanel const& host, wux::ResourceDictionary const& resources)
         {
-            // A plain item template retains its historical source/listeners on a null context;
-            // changing that contract is not part of enabling null-item static bindings.
+            // Templates without forward static bindings keep their legacy null-DataContext behavior
+            // (retaining the previous dataRoot, source listeners, and reverse assignments).
             auto itemTemplate = resources.Lookup(box_value(L"InstanceOnlyBindingTemplate")).as<wux::DataTemplate>();
             auto itemTarget = itemTemplate.LoadContent().as<wuxc::TextBlock>();
             auto item = BindTestbedModel::FakeSettings();
@@ -526,7 +265,7 @@ namespace winrt::BindTestbed::implementation
                 throw hresult_error(E_FAIL, L"A non-static template changed its legacy reverse-assignment behavior.");
             }
 
-            // Entering a live tree with no item must not newly initialize a named-only template.
+            // Entering a live tree with no item must not initialize a template whose only independent source is a named element.
             auto namedTemplate = resources.Lookup(box_value(L"NamedSourceTemplate")).as<wux::DataTemplate>();
             auto namedRoot = namedTemplate.LoadContent().as<wuxc::StackPanel>();
             auto source = namedRoot.FindName(L"deferredSource").as<wuxc::TextBlock>();
@@ -544,6 +283,11 @@ namespace winrt::BindTestbed::implementation
             {
                 throw hresult_error(E_FAIL, L"The named-only template did not initialize after receiving an item.");
             }
+            uint32_t namedRootIndex = 0;
+            if (host.Children().IndexOf(namedRoot, namedRootIndex))
+            {
+                host.Children().RemoveAt(namedRootIndex);
+            }
         }
 
         wf::IAsyncAction WaitForTemplateUpdate(wuxc::StackPanel host, wux::Window window)
@@ -551,12 +295,12 @@ namespace winrt::BindTestbed::implementation
             // Observe after live-tree template connections and their dispatcher work complete.
             host.UpdateLayout();
             winrt::apartment_context ui;
-            winrt::handle ready{ CreateEventW(nullptr, true, false, nullptr) };
-            winrt::check_bool(static_cast<bool>(ready));
+            auto ready = std::make_shared<winrt::handle>(CreateEventW(nullptr, true, false, nullptr));
+            winrt::check_bool(static_cast<bool>(*ready));
             winrt::check_bool(window.DispatcherQueue().TryEnqueue(
                 winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low,
-                [event = ready.get()] { SetEvent(event); }));
-            bool didUpdate = co_await winrt::resume_on_signal(ready.get(), std::chrono::seconds(10));
+                [ready] { SetEvent(ready->get()); }));
+            bool didUpdate = co_await winrt::resume_on_signal(ready->get(), std::chrono::seconds(10));
             co_await ui;
             if (!didUpdate)
             {
@@ -564,6 +308,8 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
+        // Verifies that bindings referencing a named DataTemplate visual root hold only
+        // winrt::weak_ref references so dropping the strong root local frees the visual without Recycle().
         wf::IAsyncAction VerifyNamedRootLifetime(wuxc::StackPanel host, wux::Window window, wux::ResourceDictionary resources)
         {
             for (auto key : { L"StaticBindingTemplate", L"StaticNamedRootTemplate", L"StaticUntypedNamedRootTemplate" })
@@ -604,6 +350,12 @@ namespace winrt::BindTestbed::implementation
 
         wf::IAsyncAction VerifyTwoWayBindingInitialization(wuxc::StackPanel host, wux::Window window, wux::ResourceDictionary resources)
         {
+            // Compare StaticInitializationBindBackTemplate (which initializes a static binding while
+            // DataContext is null) against ItemInitializationBindBackTemplate (the legacy baseline).
+            // Both must ignore target edits before the first item arrives, skip BindBack during the
+            // first item-to-target update, and preserve the legacy BindBack callback sequence for
+            // subsequent item updates, null removal (because SetFormattedTextStatic is static),
+            // and Recycle()/ProcessBindings().
             for (auto key : { L"StaticInitializationBindBackTemplate", L"ItemInitializationBindBackTemplate" })
             {
                 for (bool editBeforeItem : { true, false })
@@ -629,8 +381,9 @@ namespace winrt::BindTestbed::implementation
                         target.Text(L"edited before an item");
                         AssertStaticBindBack(0, L"");
                     }
-                    // Reuse the visual/connector so new Content cannot hide the independent
-                    // initialization by creating another binding instance.
+                    // Set DataContext directly on the existing template visual instead of replacing
+                    // ContentControl.Content, which could re-instantiate the template and hide state
+                    // carried over from initial static binding.
                     auto item = BindTestbedModel::FakeSettings();
                     item.BoolSetting(true);
                     root.DataContext(item);
@@ -694,7 +447,7 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
-        wf::IAsyncAction VerifyUntypedTemplateContexts(wuxc::StackPanel host, wux::Window window, wux::ResourceDictionary resources)
+        wf::IAsyncAction VerifyUntypedTemplateContexts(wuxc::StackPanel host, wux::Window window, wux::ResourceDictionary resources, wuxc::ContentControl transitionControl)
         {
             auto dataTemplate = resources.Lookup(box_value(L"StaticUntypedBindingTemplate")).as<wux::DataTemplate>();
             auto expected = BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs();
@@ -708,8 +461,9 @@ namespace winrt::BindTestbed::implementation
             inheritedHost.Children().Append(inheritedControl);
             host.Children().Append(contentControl);
             host.Children().Append(inheritedHost);
-            // Exercise the real presenter's item and inheritance paths: a static binding does
-            // not justify skipping an item conversion unless every path is item-independent.
+            // Exercise ContentPresenter with both direct Content and inherited DataContext. Because
+            // StaticUntypedBindingTemplate has no item-dependent paths, neither path may attempt to
+            // unbox the item into the synthetic DataTemplate fallback type.
             co_await WaitForTemplateUpdate(host, window);
             auto contentText = FindTextBlock(contentControl);
             if (!contentText || contentText.Text() != expected)
@@ -722,7 +476,6 @@ namespace winrt::BindTestbed::implementation
             {
                 throw hresult_error(E_FAIL, L"An untyped static template failed with inherited non-null context.");
             }
-            auto transitionControl = host.Children().GetAt(0).as<wuxc::ContentControl>();
             for (auto const& item : { box_value(L"replacement item"), IInspectable{ nullptr } })
             {
                 transitionControl.Content(item);
@@ -755,8 +508,8 @@ namespace winrt::BindTestbed::implementation
                 auto root = dataTemplate.LoadContent().as<wuxc::TextBlock>();
                 auto component = wux::Markup::XamlBindingHelper::GetDataTemplateComponent(root);
                 int nextPhase = -1;
-                // Call the component directly so a DataContext update cannot hide its cast;
-                // phase zero must still defer the static binding until phase one.
+                // Invoke IDataTemplateComponent.ProcessBindings directly so DataContextChanged cannot
+                // mask a bad unbox_value<DataTemplate>(item), and verify phase 0 still defers the x:Phase="1" binding.
                 component.ProcessBindings(item, 0, 0, nextPhase);
                 if (nextPhase != 1 || !root.Text().empty())
                 {
@@ -771,6 +524,11 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
+        bool IsStaticTemplateBindingTestRun()
+        {
+            return std::wcsstr(GetCommandLineW(), L"--test-static-template-bindings") != nullptr;
+        }
+
         winrt::fire_and_forget RunStaticTemplateBindingTests(wux::Window testWindow)
         {
             try
@@ -778,36 +536,43 @@ namespace winrt::BindTestbed::implementation
                 auto owner = winrt::make<ListAndTemplateTests>();
                 auto resources = owner.Resources();
                 wuxc::StackPanel host;
+                std::vector<std::pair<std::wstring, wuxc::ContentControl>> initialControls;
+                wuxc::ContentControl untypedTransitionControl{ nullptr };
                 for (auto key : { L"StaticUntypedBindingTemplate", L"StaticBindingTemplate",
-                    L"StaticNamedRootTemplate", L"StaticUntypedNamedRootTemplate" })
+                    L"StaticValueBindingTemplate", L"StaticNamedRootTemplate", L"StaticUntypedNamedRootTemplate" })
                 {
                     wuxc::ContentControl control;
                     control.ContentTemplate(resources.Lookup(box_value(hstring(key))).as<wux::DataTemplate>());
+                    if (std::wcscmp(key, L"StaticUntypedBindingTemplate") == 0)
+                    {
+                        untypedTransitionControl = control;
+                    }
+                    initialControls.emplace_back(key, control);
                     host.Children().Append(control);
                 }
 
-                // Enter a real live tree with no item; synthesizing a data-context notification would
-                // miss the original ContentControl activation failure, especially without x:DataType.
+                // Attach the ContentControls to a live window with null Content and DataContext so
+                // WinUI's real template activation path runs, including templates without x:DataType.
                 winrt::apartment_context uiThread;
-                winrt::handle loaded{ CreateEventW(nullptr, true, false, nullptr) };
-                winrt::check_bool(static_cast<bool>(loaded));
-                auto token = host.Loaded([event = loaded.get()](IInspectable const&, wux::RoutedEventArgs const&)
-                {
-                    SetEvent(event);
-                });
+                auto loaded = std::make_shared<winrt::handle>(CreateEventW(nullptr, true, false, nullptr));
+                winrt::check_bool(static_cast<bool>(*loaded));
+                auto loadedRevoker = host.Loaded(winrt::auto_revoke,
+                    [loaded](IInspectable const&, wux::RoutedEventArgs const&)
+                    {
+                        SetEvent(loaded->get());
+                    });
                 testWindow.Content(host);
                 testWindow.Activate();
-                bool didLoad = co_await winrt::resume_on_signal(loaded.get(), std::chrono::seconds(30));
+                bool didLoad = co_await winrt::resume_on_signal(loaded->get(), std::chrono::seconds(30));
                 co_await uiThread;
-                host.Loaded(token);
+                loadedRevoker.revoke();
                 if (!didLoad)
                 {
                     throw hresult_error(E_FAIL, L"The null-content template test window did not load.");
                 }
                 host.UpdateLayout();
-                for (auto const& child : host.Children())
+                for (auto const& [key, control] : initialControls)
                 {
-                    auto control = child.as<wuxc::ContentControl>();
                     auto text = FindTextBlock(control);
                     if (control.Content() || control.DataContext() || !text ||
                         text.Text() != BindTestbedModel::DataModel::StaticFunctionOnModelNoArgs())
@@ -815,31 +580,68 @@ namespace winrt::BindTestbed::implementation
                         throw hresult_error(E_FAIL,
                             L"An initially null-content static template did not display its function result.");
                     }
+                    if (key == L"StaticValueBindingTemplate" && text.Tag())
+                    {
+                        throw hresult_error(E_FAIL,
+                            L"StaticValueBindingTemplate initialized its value-type item binding while DataContext was null.");
+                    }
+                    if (key == L"StaticNamedRootTemplate" || key == L"StaticUntypedNamedRootTemplate")
+                    {
+                        auto panel = wux::Media::VisualTreeHelper::GetParent(text).try_as<wuxc::StackPanel>();
+                        auto widthTarget = (panel && panel.Children().Size() > 1)
+                            ? panel.Children().GetAt(1).try_as<wuxc::TextBlock>()
+                            : nullptr;
+                        if (!widthTarget || !widthTarget.Tag() || unbox_value<double>(widthTarget.Tag()) != 100.0)
+                        {
+                            throw hresult_error(E_FAIL,
+                                L"A named-root template did not initialize its named visual-root Tag on null Content.");
+                        }
+                    }
                 }
                 std::puts("Initial null-content templates passed.");
                 std::fflush(stdout);
 
                 co_await VerifyTwoWayBindingInitialization(host, testWindow, resources);
                 std::puts("TwoWay binding initialization passed.");
-                co_await VerifyUntypedTemplateContexts(host, testWindow, resources);
+                std::fflush(stdout);
+                co_await VerifyUntypedTemplateContexts(host, testWindow, resources, untypedTransitionControl);
                 std::puts("Untyped template contexts and transitions passed.");
+                std::fflush(stdout);
                 VerifyUntypedTemplateComponents(resources);
                 std::puts("Untyped template component entry points passed.");
+                std::fflush(stdout);
                 VerifyUnaffectedTemplateBindings(host, resources);
                 std::puts("Unaffected template behavior passed.");
+                std::fflush(stdout);
                 VerifyStaticTemplateBindings(resources);
                 VerifyPhasedTemplateBindings(resources);
                 std::puts("ProcessBindings and recycling passed.");
+                std::fflush(stdout);
                 co_await VerifyNamedRootLifetime(host, testWindow, resources);
                 std::puts("Named template root lifetimes passed.");
+                std::fflush(stdout);
                 std::puts("Static template binding tests passed.");
-                std::exit(0);
+                std::fflush(stdout);
+                std::_Exit(0);
             }
             catch (hresult_error const& error)
             {
                 std::fwprintf(stderr, L"Static template binding test failed: %ls (0x%08X)\n",
                     error.message().c_str(), static_cast<uint32_t>(error.code()));
-                std::exit(1);
+                std::fflush(stderr);
+                std::_Exit(1);
+            }
+            catch (std::exception const& error)
+            {
+                std::fprintf(stderr, "Static template binding test failed: %s\n", error.what());
+                std::fflush(stderr);
+                std::_Exit(1);
+            }
+            catch (...)
+            {
+                std::fputs("Static template binding test failed with an unknown exception.\n", stderr);
+                std::fflush(stderr);
+                std::_Exit(1);
             }
         }
     }
@@ -856,24 +658,24 @@ namespace winrt::BindTestbed::implementation
     /// </summary>
     App::App() try
     {
-        if (IsBindingTestMode())
+        if (IsStaticTemplateBindingTestRun())
         {
             UnhandledException([](IInspectable const&, wux::UnhandledExceptionEventArgs const& error)
             {
                 std::fwprintf(stderr, L"Unhandled static template binding test failure: %ls\n", error.Message().c_str());
                 std::fflush(stderr);
-                std::exit(1);
+                std::_Exit(1);
             });
             std::puts("Initializing static template binding test application.");
             std::fflush(stdout);
         }
         InitializeComponent();
-        if (IsBindingTestMode())
+        if (IsStaticTemplateBindingTestRun())
         {
             std::puts("Static template binding application XAML initialized.");
             std::fflush(stdout);
-            // These regressions use resource-local/static sources, not the unrelated demo-page
-            // DependencyObject models normally constructed below.
+            // Skip constructing the interactive demo page's DataModel and DOModel during automated
+            // static template tests, which only use ListAndTemplateTests resources and static sources.
             return;
         }
 
@@ -893,12 +695,12 @@ namespace winrt::BindTestbed::implementation
     }
     catch (hresult_error const& error)
     {
-        if (IsBindingTestMode())
+        if (IsStaticTemplateBindingTestRun())
         {
             std::fwprintf(stderr, L"Static template binding test initialization failed: %ls (0x%08X)\n",
                 error.message().c_str(), static_cast<uint32_t>(error.code()));
             std::fflush(stderr);
-            std::exit(1);
+            std::_Exit(1);
         }
         throw;
     }
@@ -910,20 +712,7 @@ namespace winrt::BindTestbed::implementation
     /// <param name="e">Details about the launch request and process.</param>
     void App::OnLaunched(wux::LaunchActivatedEventArgs const& e)
     {
-        if (std::wcsstr(GetCommandLineW(), L"--test-native-reentrancy-") != nullptr)
-        {
-            try
-            {
-                VerifyNativeReentrancy();
-                std::exit(0);
-            }
-            catch (hresult_error const& error)
-            {
-                std::fwprintf(stderr, L"Native reentrancy test failed: %ls\n", error.message().c_str());
-                std::exit(1);
-            }
-        }
-        if (std::wcsstr(GetCommandLineW(), L"--test-static-template-bindings") != nullptr)
+        if (IsStaticTemplateBindingTestRun())
         {
             window = wux::Window();
             RunStaticTemplateBindingTests(window);

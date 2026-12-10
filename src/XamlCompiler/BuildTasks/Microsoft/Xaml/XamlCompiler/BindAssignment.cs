@@ -32,19 +32,87 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
+        // Parsed target-to-source callback path for a TwoWay binding with an explicit BindBack
+        // attribute. A TwoWay binding to a function cannot assign a value back through the function,
+        // so XAML requires a separate BindBack setter (for example,
+        // Text="{x:Bind model:Helpers.GetText(), Mode=TwoWay, BindBack=model:Helpers.SetText}").
+        // Property bindings use the same PathStep (inherited from BindAssignmentBase) for both the
+        // getter and the setter, so BindBackStep is null for property bindings.
         public BindPathStep BindBackStep { get; private set; }
-        internal bool NeedsDataRootForReverseAssignment =>
-            BindUniverse.NeedsStaticBindingsUpdate && ReverseAssignmentUsesDataRoot;
-        internal bool NeedsItemBindingInitialization =>
-            BindUniverse.NeedsStaticBindingsUpdate && IsTrackingTarget && UsesDataRoot(PathStep);
 
+        // True in a static-enabled DataTemplate when a TwoWay binding (IsTrackingTarget) writes back
+        // to the data item. Generated TwoWay callbacks guard the write-back with hasDataRoot so edits
+        // while DataContext is null do not write to a cleared reference or default(T) value type.
+        internal bool NeedsDataRootForReverseAssignment =>
+            BindUniverse.NeedsStaticBindingsUpdate && IsTrackingTarget && ReverseAssignmentUsesDataRoot;
+
+        // True in a static-enabled DataTemplate when an element can load later (x:Load="False" or
+        // x:DeferLoadStrategy="Lazy") and this binding's forward PathStep depends on the data item.
+        // While a deferred element is not yet in the visual tree, the generated bindings class caches
+        // its bound values in *DeferredValue fields and replays them when the element connects.
+        // This guard skips replaying cached item-dependent values if a static x:Load materializes
+        // the element while DataContext is null, preventing stale values from a removed item.
+        internal bool NeedsDataRootForDeferredReplay =>
+            BindUniverse.NeedsStaticBindingsUpdate &&
+            ConnectionIdElement.CanBeInstantiatedLater &&
+            UsesDataRoot(PathStep);
+
+        // True in a static-enabled DataTemplate when a TwoWay binding depends on the data item in
+        // either its forward PathStep or its reverse BindBackStep. Normally, generated TwoWay
+        // callbacks ignore target property changes until initialized becomes true after the first
+        // forward update, so initial control values are not written back to the source. Because
+        // UpdateStaticBindings sets initialized = true while DataContext is still null, item-dependent
+        // TwoWay callbacks check itemBindingsInitialized instead so edits before the first item binds
+        // do not trigger premature reverse writes.
+        internal bool NeedsItemBindingInitialization =>
+            BindUniverse.NeedsStaticBindingsUpdate && IsTrackingTarget &&
+            (UsesDataRoot(PathStep) || ReverseAssignmentUsesDataRoot);
+
+        // True when the reverse (target-to-source) side of a TwoWay binding depends on the data item.
+        // Function bindings use a separate BindBackStep setter while property bindings reuse PathStep
+        // for both getter and setter (leaving BindBackStep null), so BindBackStep ?? PathStep picks
+        // the reverse path in both cases. Forward and reverse paths can differ in item dependency:
+        //   {x:Bind FormatSetting(BoolSetting), Mode=TwoWay, BindBack=StaticHelper.SetText} -> false
+        //   {x:Bind StaticHelper.GetText(), Mode=TwoWay, BindBack=ItemReceiver.SetText}    -> true
         internal bool ReverseAssignmentUsesDataRoot => UsesDataRoot(BindBackStep ?? PathStep);
 
+        // Returns true if step, any ancestor in its path, or any function argument (Dependencies)
+        // originates from a StaticRootStep (a static class member such as model:DataModel.GetTitle()).
+        internal static bool UsesStaticRoot(BindPathStep step)
+        {
+            if (step == null)
+            {
+                return false;
+            }
+            if (step is StaticRootStep)
+            {
+                return true;
+            }
+            return (step.Parent != null && UsesStaticRoot(step.Parent)) ||
+                step.Dependencies.Any(UsesStaticRoot);
+        }
+
+        // Returns true when an x:Bind path depends on the binding scope's "data root" — the source
+        // object (for example, the bound DataTemplate item) where evaluating x:Bind paths begins.
+        // Consider a <DataTemplate x:DataType="local:Person">:
+        //   <StackPanel x:Name="templateRoot">
+        //     <TextBlock Text="{x:Bind Name}" />                        -> true  (reads Name on the data root)
+        //     <TextBlock Text="{x:Bind local:Helpers.GetGreeting()}" /> -> false (static root only)
+        //     <TextBlock Text="{x:Bind templateRoot.Width}" />          -> false (named template element, not the data root)
+        //     <TextBlock Text="{x:Bind local:Helpers.Format(Name)}" />  -> true  (static root, but Name depends on the data root)
+        //
+        // Notice from the last example that having a static root does not guarantee there is no data
+        // root dependency: walking Dependencies catches item-dependent arguments passed to a static or
+        // named receiver. Named template elements (RootNamedElementStep with UpdateCallParamOverride)
+        // belong to the template namescope (ElementRootStep, where IsElementRoot is true) rather than
+        // the data item, so they return false.
         internal static bool UsesDataRoot(BindPathStep step)
         {
-            // Named elements come from the namescope, but a function on a static or named
-            // receiver can still depend on the item through its arguments.
-            if (step is RootNamedElementStep)
+            if (step == null)
+            {
+                return false;
+            }
+            if (step is RootNamedElementStep namedStep && !string.IsNullOrEmpty(namedStep.UpdateCallParamOverride))
             {
                 return false;
             }

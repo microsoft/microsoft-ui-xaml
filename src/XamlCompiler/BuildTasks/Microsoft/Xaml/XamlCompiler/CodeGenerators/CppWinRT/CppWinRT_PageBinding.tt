@@ -13,76 +13,86 @@
         , public <#=Projection(ProjectInfo.RootNamespace)#>::implementation::IXamlBindingTracking
 <#  }#>
 {
-<#  if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#  if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {#>
         using Base = <#=Projection(ProjectInfo.RootNamespace)#>::implementation::<#=bindUniverse.DataRootType.NeedsBoxUnbox() ? "ValueTypeXamlBindings" : "ReferenceTypeXamlBindings"#><<#=bindUniverse.DataRootType#>, <#=GetBindingTrackingClassName(bindUniverse, Model.CodeInfo)#>>;
-
-        bool SetDataRoot(IInspectable const& data) override
-        {
-            auto version = ++this->_dataRootVersion;
-            // Only this affected template opts into cleanup and missing-item validity. Leave
-            // ordinary templates, pages and ControlTemplates on the shared legacy setter.
-            ReleaseAllListeners();
-            if (version != this->_dataRootVersion)
-            {
-                return false;
-            }
-<#      if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
-            // No forward path, argument or reverse receiver needs this untyped item.
-            // Do not convert it to the synthetic DataTemplate root, even when non-null.
-            return true;
-<#      } else {#>
-            this->_hasDataRoot = data != nullptr;
-            if (!this->_hasDataRoot)
-            {
-                this->ClearDataRoot();
-                return false;
-            }
-            return Base::SetDataRoot(data);
-<#      }#>
-        }
-
-        void DataContextChanged(IInspectable const& data) override
-        {
-            auto lifetime = this->shared_from_this();
-            auto version = this->_dataRootVersion + 1;
-            bool hasDataRoot = SetDataRoot(data);
-<#      Output_CheckUpdateVersion();#>
-            if (hasDataRoot)
-            {
-                Update();
-            }
-            else
-            {
-                UpdateStaticBindings();
-            }
-        }
 
 <#  }#>
 <#  if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+        bool SetDataRoot(IInspectable const& data) override
+        {
+<#          // Only DataTemplates with forward static bindings override SetDataRoot to detach#>
+<#          // listeners, clear the data root, and track missing-item validity. Ordinary templates,#>
+<#          // pages, and ControlTemplates keep the shared base setter.#>
+            ReleaseAllListeners();
+<#      if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
+<#          // No binding, function argument, BindBack receiver, or event uses the data item.#>
+<#          // Skip unboxing into the synthetic DataTemplate fallback type so any DataContext succeeds.#>
+            return true;
+<#      } else {#>
+<#          if (bindUniverse.NeedsHasDataRootForBindings) {#>
+<#          // Clear before ClearDataRoot() and Base::SetDataRoot(data) so an unboxing failure leaves _hasDataRoot false.#>
+            this->_hasDataRoot = false;
+<#          }#>
+            this->ClearDataRoot();
+            if (!data)
+            {
+                return false;
+            }
+<#          if (bindUniverse.NeedsHasDataRootForBindings) {#>
+            this->_hasDataRoot = Base::SetDataRoot(data);
+            return this->_hasDataRoot;
+<#          } else {#>
+            return Base::SetDataRoot(data);
+<#          }#>
+<#      }#>
+        }
+
+<#      // Override the base DataContextChanged subscription so when a DataTemplate activates or#>
+<#      // clears with a null DataContext, UpdateStaticBindings still evaluates and subscribes#>
+<#      // static and named-element x:Bind expressions without waiting for a non-null item.#>
+        void SubscribeForDataContextChanged(<#=Projection(KnownNamespaces.Xaml)#>::FrameworkElement const& object, <#=Projection(ProjectInfo.RootNamespace)#>::implementation::XamlBindings&) override
+        {
+            this->_dataContextChangedToken = object.DataContextChanged(
+                [weakThis{ this->weak_from_this() }](<#=Projection(KnownNamespaces.Xaml)#>::FrameworkElement const&, <#=Projection(KnownNamespaces.Xaml)#>::DataContextChangedEventArgs const& args)
+                {
+                    if (auto strongThis{ weakThis.lock() })
+                    {
+<#      if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
+                        strongThis->SetDataRoot(args.NewValue());
+                        strongThis->UpdateStaticBindings(strongThis->NOT_PHASED);
+<#      } else {#>
+                        if (strongThis->SetDataRoot(args.NewValue()))
+                        {
+                            strongThis->Update();
+                        }
+                        else
+                        {
+                            strongThis->UpdateStaticBindings(strongThis->NOT_PHASED);
+                        }
+<#      }#>
+                    }
+                });
+        }
+
+<#  }#>
+<#  if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
         void Update() override
         {
-<#      Output_VersionScope(true);#>
-<#      if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
-            UpdateStaticBindings();
-<#      } else {#>
-            Update_(this->GetDataRoot(), this->NOT_PHASED, version);
-<#      }#>
-<#      Output_CheckUpdateVersion();#>
-            this->_isInitialized = true;
-<#      if (bindUniverse.NeedsItemBindingInitialization) {#>
+            UpdateStaticBindings(this->NOT_PHASED);
+        }
+
+<#  } else if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#      // Set _itemBindingsInitialized after Base::Update() so first-item forward writes do not trigger TwoWay write-backs; |= preserves true until StopTracking().#>
+        void Update() override
+        {
+            Base::Update();
             this->_itemBindingsInitialized |= this->_hasDataRoot;
-<#      }#>
         }
 
         void StopTracking() override
         {
-<#      Output_VersionScope(true);#>
-            ReleaseAllListeners();
-<#      Output_CheckUpdateVersion();#>
-            this->_isInitialized = false;
-<#      if (bindUniverse.NeedsItemBindingInitialization) {#>
+            Base::StopTracking();
             this->_itemBindingsInitialized = false;
-<#      }#>
         }
 
 <#  }#>
@@ -102,7 +112,6 @@
 <#  }#>
         void Connect(int32_t connectionId, IInspectable const& target) override
         {
-<#  Output_VersionScope(true);#>
             switch(connectionId)
             {
 <# foreach (var element in bindUniverse.ElementsWithConnectCase) { #>
@@ -122,18 +131,6 @@
             }
         }
 
-<# if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-<#  foreach (var element in bindUniverse.ElementsWithConnectCase.Where(e => e.CanBeInstantiatedLater && e.BindAssignments.Any(ba => !(ba is BoundLoadAssignment)))) {#>
-        void ApplyDeferredBindings_<#=element.ConnectionId#>(std::uint64_t version)
-        {
-<#      Output_CheckUpdateVersion();#>
-<#      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) {#>
-<#          Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false);#>
-<#      }#>
-        }
-
-<#  }#>
-<# }#>
         void DisconnectUnloadedObject(int connectionId) override
         {
 <#      if (bindUniverse.ElementsWithDisconnectCase.Count() == 0) { #>
@@ -161,7 +158,6 @@
 <#              if (element.HasRootNamedElementStep) { #>
                     this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
-<#                  Output_VersionScope();#>
 <#                  PushIndent(Indent.TwoTabs); #>
 <#                  Output_Custom_Update_Call(element.RootNamedElementStep, "nullptr", KnownStrings.NotPhased);#>
 <#                  PopIndent(); #>
@@ -179,16 +175,25 @@
 
         void UpdateUnloadedElement(int connectionId)
         {
-<#      Output_VersionScope();#>
             switch (connectionId)
             {
 <#      foreach (var element in bindUniverse.ElementsWithBoundLoadAssignments) { #>
             case <#=element.ConnectionId#>: // <#=element.LineNumberAndXamlFile#>
                 {
 <#          foreach (var ba in element.BindAssignments.OfType<BoundLoadAssignment>()) { #>
-<#              PushIndent(Indent.TwoTabs); #>
-<#              Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
-<#              PopIndent(); #>
+<#              if (ba.NeedsDataRootForDeferredReplay) { #>
+<#                  // Skip replaying a cached item-dependent x:Load value if a parent static x:Load materializes while DataContext is null. #>
+                    if (this->_hasDataRoot)
+                    {
+<#                  PushIndent(Indent.ThreeTabs); #>
+<#                  Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
+<#                  PopIndent(); #>
+                    }
+<#              } else { #>
+<#                  PushIndent(Indent.TwoTabs); #>
+<#                  Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
+<#                  PopIndent(); #>
+<#              } #>
 <#          } #>
                     }
                     break;
@@ -202,10 +207,8 @@
 
         void Recycle() override
         {
-<#      Output_VersionScope(true);#>
 <#      if (bindUniverse.NeedsBindingsTracking) { #>
             ReleaseAllListeners();
-<#          Output_CheckUpdateVersion();#>
 <#      } #>
 <#      foreach (KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) { #>
 <#          foreach(PhaseAssignment phase in kvp.Value) { #>
@@ -226,23 +229,12 @@
         void ProcessBindings(IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)
         {
             nextPhase = -1;
-<#      Output_VersionScope(true);#>
             switch (phase)
             {
             case 0:
                 {
                     nextPhase = <#=bindUniverse.GetNextPhase(0)#>;
-<#      if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-                    ++version;
-<#      }#>
                     SetDataRoot(item);
-<#      if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-                    if (version != this->_dataRootVersion)
-                    {
-                        nextPhase = -1;
-                        return;
-                    }
-<#      }#>
                     if (_dataContextChangedToken.value != 0)
                     {
                         auto rootElement = <#=bindUniverse.RootElement.ReferenceExpression#>;
@@ -254,6 +246,9 @@
                     }
                     _isInitialized = true;
 <#      if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#          // ListView/GridView recycling calls ProcessBindings phase 0 and sets _isInitialized = true#>
+<#          // before Update_ runs. Match that timing for _itemBindingsInitialized; |= keeps it true#>
+<#          // across later null items until StopTracking() resets both flags.#>
                     this->_itemBindingsInitialized |= this->_hasDataRoot;
 <#      }#>
                  }
@@ -281,13 +276,7 @@
 <#      if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
             UpdateStaticBindings(1 << phase);
 <#      } else {#>
-            Update_(::winrt::unbox_value<<#=bindUniverse.RootStep.ValueType#>>(item) , 1 << phase<#=VersionArgument#>);
-<#      }#>
-<#      if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-            if (version != this->_dataRootVersion)
-            {
-                nextPhase = -1;
-            }
+            Update_(::winrt::unbox_value<<#=bindUniverse.RootStep.ValueType#>>(item) , 1 << phase);
 <#      }#>
         }
 <# } else if (bindUniverse.NeedsIDataTemplateComponent) { #>
@@ -331,26 +320,14 @@
 <#  }#>
 
     private:
-<#  if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-        struct ListenerState
-        {
-            std::uint64_t version = 0;
-            bool pending = false;
-        };
-        struct ListenerCleanupScope
-        {
-            std::optional<std::uint64_t>& active;
-            std::optional<std::uint64_t> previous;
-            ~ListenerCleanupScope() { active = previous; }
-        };
-        std::optional<std::uint64_t> _listenerCleanupVersion;
-        std::uint64_t _dataRootVersion = 0;
-<#  }#>
-<#  if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {#>
-        // A missing item differs from default(T), even while independent bindings are initialized.
+<#  if (bindUniverse.NeedsHasDataRootForBindings) {#>
+<#      // Tracks whether _dataRoot holds an active item rather than null or T{},#>
+<#      // even after UpdateStaticBindings sets _isInitialized = true.#>
         bool _hasDataRoot = false;
 <#  }#>
 <#  if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#      // Tracks whether a real data item has run Update() or ProcessBindings phase 0,#>
+<#      // keeping item-dependent TwoWay callbacks inactive during static-only initialization.#>
         bool _itemBindingsInitialized = false;
 <#  }#>
 <#  if (bindUniverse.BoundElements != null && bindUniverse.BoundElements.Any()) { #>
@@ -397,37 +374,22 @@
         // Update methods for each path node used in binding steps.
 <#  }#>
 <#  if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-        // Reconnect static/named sources and dispatch their functions without walking the data root.
-        void UpdateStaticBindings() override
-        {
-            UpdateStaticBindings(this->NOT_PHASED);
-        }
-
+<#      // Re-evaluate and re-subscribe static and named template-element bindings, then drain queued function bindings without walking the data root.#>
         void UpdateStaticBindings(int32_t phase)
         {
-<#      Output_VersionScope();#>
-<#      Output_Update_Steps(false, bindUniverse.RootStep.Children.OfType<RootNamedElementStep>(), true, "phase");#>
 <#      Output_Update_Independent_Steps(bindUniverse);#>
-<#      Output_CheckUpdateVersion();#>
             this->_isInitialized = true;
         }
 <#  }#>
-<#  foreach (var bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true)) { #>
+<#  // Omit dead Update_(DataTemplate, int32_t) when IsDataIndependentUntypedTemplate routes all updates through UpdateStaticBindings.#>
+<#  foreach (var bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true && !(bindUniverse.IsDataIndependentUntypedTemplate && bindStep is RootStep))) { #>
 
-<#      if (bindUniverse.NeedsStaticBindingsUpdate && bindStep is RootStep) {#>
-        void Update_(<#=bindStep.ValueType#> obj, int32_t phase) override
-        {
-            Update_(obj, phase, this->_dataRootVersion);
-        }
-
-<#      }#>
 <#      if (bindStep is FunctionStep) { #>
-        void Update_<#=bindStep.CodeName#>(int32_t phase<#=VersionParameter#>)
+        void Update_<#=bindStep.CodeName#>(int32_t phase)
 <#      } else { #>
-        void Update_<#=bindStep.CodeName#>(<#=bindStep.ValueType#> obj, int32_t phase<#=VersionParameter#>)
+        void Update_<#=bindStep.CodeName#>(<#=bindStep.ValueType#> obj, int32_t phase)
 <#      }#>
         {
-<#      Output_CheckUpdateVersion();#>
 <#      Output_UpdateChildListeners_Call(bindStep, "obj");#>
 <#      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");#>
 <#      // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
@@ -444,13 +406,11 @@
 <#  foreach (BindPathStep bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true)) { #>
 <#      if (bindStep.Parent != null && bindStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
 
-        void UpdateFallback_<#=bindStep.CodeName#>(int phase<#=VersionParameter#>)
+        void UpdateFallback_<#=bindStep.CodeName#>(int phase)
         {
-<#          Output_CheckUpdateVersion();#>
 <#          foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { #>
 <#              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
-            UpdateFallback_<#=childStep.CodeName#>(phase<#=VersionArgument#>);
-<#              Output_CheckUpdateVersion();#>
+            UpdateFallback_<#=childStep.CodeName#>(phase);
 <#              } #>
 <#          }#>
 <#          foreach (int distinctPhase in bindStep.DistinctPhases)  { #>
@@ -464,12 +424,6 @@
 
         virtual void ReleaseAllListeners() override
         {
-<#      Output_VersionScope();#>
-<#      if (bindUniverse.NeedsStaticBindingsUpdate) {#>
-<#          // Suppress notifications from the root being detached, but not a newer nested transition.#>
-            ListenerCleanupScope cleanup{this->_listenerCleanupVersion, this->_listenerCleanupVersion};
-            this->_listenerCleanupVersion = version;
-<#      }#>
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners)) { #>
 <#          Output_UpdateChildListeners_Call(step, "nullptr");#>
 <#      }#>
@@ -477,14 +431,16 @@
 
         virtual void PropertyChanged(IInspectable const& sender, <#=Projection(KnownNamespaces.XamlData)#>::PropertyChangedEventArgs const& e) override
         {
-<#      Output_NotificationScope();#>
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep || step is ArrayIndexStep || step is MapIndexStep) && step.ImplementsINPC) { #>
-<#              string cacheName = "GetDataRoot()";#>
-<#              if (step.RequiresChildNotification && !(step is RootStep)) { #>
-<#                  cacheName="cachePC_" + step.CodeName + (IsWeakRootStep(bindUniverse, step) ? ".get()" : "");#>
-<#              }#>
+<#              // A named DataTemplate visual root stores its listener caches in winrt::weak_ref in addition#>
+<#              // to its weak element field so tracking does not form a reference cycle. Resolve once before comparing with sender.#>
+<#              if (step.RequiresChildNotification && !(step is RootStep) && IsWeakRootStep(step)) { #>
+            if (auto cached = cachePC_<#=step.CodeName#>.get(); cached && cached == sender)
+<#              } else { #>
+<#                  string cacheName = (step.RequiresChildNotification && !(step is RootStep)) ? "cachePC_" + step.CodeName : "GetDataRoot()";#>
             if (<#=cacheName#> && <#=cacheName#> == sender)
+<#              }#>
             {
                 auto propName = e.PropertyName();
                 auto obj = sender.as<<#=step.ValueType#>>();
@@ -523,14 +479,14 @@
 
         void CollectionChanged(IInspectable const& sender, <#=Projection(KnownNamespaces.XamlInterop)#>::NotifyCollectionChangedEventArgs const& e) override
         {
-<#  Output_NotificationScope();#>
 <#  foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#      if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep) && step.ImplementsINCC && !step.ImplementsIObservableVector && !step.ImplementsIObservableMap) { #>
-<#          string cacheName = "GetDataRoot()"; #>
-<#          if (step.RequiresChildNotification && !(step is RootStep)) { #>
-<#              cacheName="cacheCC_" + step.CodeName; #>
-<#          }#>
+<#          if (step.RequiresChildNotification && !(step is RootStep) && IsWeakRootStep(step)) { #>
+            if (auto cached = cacheCC_<#=step.CodeName#>.get(); cached && cached == sender)
+<#          } else { #>
+<#              string cacheName = (step.RequiresChildNotification && !(step is RootStep)) ? "cacheCC_" + step.CodeName : "GetDataRoot()"; #>
             if (<#=cacheName#> && <#=cacheName#> == sender)
+<#          }#>
             {
                 <#=step.ValueType#> obj = sender.as<<#=step.ValueType#>>();
 <#          PushIndent();#>
@@ -546,7 +502,6 @@
 
         void VectorChanged(IInspectable const& sender, <#=Projection(KnownNamespaces.WindowsFoundationCollections)#>::IVectorChangedEventArgs const& e) override
         {
-<#      Output_NotificationScope();#>
 <#      foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableVector) { #>
 <#              string cacheName = "GetDataRoot()";#>
@@ -569,7 +524,6 @@
 
         void MapChanged(IInspectable const& sender, <#=Projection(KnownNamespaces.WindowsFoundationCollections)#>::IMapChangedEventArgs<::winrt::hstring> const& e) override
         {
-<#      Output_NotificationScope();#>
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableMap) { #>
 <#              string cacheName = "GetDataRoot()";#>
@@ -592,12 +546,11 @@
 
         void DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty const& prop) override
         {
-<#      Output_NotificationScope();#>
             if (sender)
             {
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) { #>
-                if (sender == cacheDPC_<#=child.CodeName#><#= IsWeakRootStep(bindUniverse, step) ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
+                if (sender == cacheDPC_<#=child.CodeName#><#= IsWeakRootStep(step) ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
                 {
                     auto obj = sender.as<<#=step.ValueType#>>();
 <#              PushIndent(Indent.TwoTabs);#>
@@ -617,12 +570,13 @@
         {
 <#      foreach (BindPathStep step in bindUniverse.INDEIPathSteps)#>
 <#      {#>
-<#          string cacheName = "GetDataRoot()";#>
-<#          if (!(step is RootStep))#>
+<#          if (!(step is RootStep) && IsWeakRootStep(step))#>
 <#          {#>
-<#              cacheName="cacheEC_" + step.CodeName;#>
-<#          }#>
+            if (auto cached = cacheEC_<#=step.CodeName#>.get(); cached && cached == sender)
+<#          } else {#>
+<#              string cacheName = !(step is RootStep) ? "cacheEC_" + step.CodeName : "GetDataRoot()";#>
             if (<#=cacheName#> != nullptr && <#=cacheName#> == sender)
+<#          }#>
             {
                 auto errorInfo= sender.as<<#=Projection(KnownNamespaces.XamlData)#>::INotifyDataErrorInfo>();
                 auto propertyName = e.PropertyName();
@@ -702,19 +656,23 @@
 <#+     }#>
 <#+     if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))#>
 <#+     {#>
-<#+         if (NeedsUpdateVersion) {#>
-<#+             if (element.BindAssignments.Any(ba => !(ba is BoundLoadAssignment))) {#>
-                    ApplyDeferredBindings_<#=element.ConnectionId#>(version);
-<#+             }#>
-<#+         } else {#>
 <#+         // In Connect() we update non-load assignments first, #>
 <#+         foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+         { #>
-<#+             PushIndent(Indent.TwoTabs); #>
-<#+             Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
-<#+             PopIndent(); #>
+<#+             if (ba.NeedsDataRootForDeferredReplay) { #>
+<#+                 // Skip replaying cached item-dependent values if a static x:Load materializes this element while DataContext is null. #>
+                    if (this->_hasDataRoot)
+                    {
+<#+                 PushIndent(Indent.ThreeTabs); #>
+<#+                 Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
+<#+                 PopIndent(); #>
+                    }
+<#+             } else { #>
+<#+                 PushIndent(Indent.TwoTabs); #>
+<#+                 Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
+<#+                 PopIndent(); #>
+<#+             } #>
 <#+         } #>
-<#+         }#>
 <#+     }#>
 <#+     foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { #>
 <#+         PushIndent();#>
@@ -737,7 +695,6 @@
 <#+     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
                     this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
-<#+         Output_VersionScope();#>
 <#+         PushIndent(Indent.TwoTabs); #>
 <#+         Output_Custom_Update_Call(element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CppWinRTName(), KnownStrings.NotPhased);#>
 <#+         PopIndent(); #>
@@ -764,7 +721,9 @@
 
 <#+ private void Output_Connect_TwoWayBinding(BindAssignment ba)#>
 <#+ {#>
-<#+     // Forward initialization and reverse receiver validity are separate requirements.#>
+<#+     // Item-dependent TwoWay bindings check _itemBindingsInitialized so static-only initialization#>
+<#+     // does not enable reverse writes before an item binds. Bindings whose reverse target uses the#>
+<#+     // data item also check _hasDataRoot so edits while DataContext is null cannot write to a cleared item.#>
 <#+     Output_ApiInformationCall_Push(ba.ApiInformation, Indent.None); #>
 <#+     if (ba.NeedsLostFocusForTwoWay) { #>
                 <#=ba.ConnectionIdElement.ReferenceExpression#>.LostFocus(
@@ -807,9 +766,20 @@
 <#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
 <#+ { #>
 <#+     PushIndent(Indent.FourTabs);#>
+<#+     // Pin a weak named template root once into weakRoot and redirect child path expressions through#>
+<#+     // LocalExpressionOverride; calling winrt::weak_ref::get() twice could return null on the second call.#>
+<#+     RootNamedElementStepCodeGenerator weakGen = null; #>
+<#+     try { #>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
+<#+         if (parent is RootNamedElementStep namedParent && namedParent.IsWeakRef) { #>
+                if (auto weakRoot = <#=parent.CodeGen().PathExpression#>)
+                {
+<#+             weakGen = parent.CodeGen() as RootNamedElementStepCodeGenerator; #>
+<#+             if (weakGen != null) { weakGen.LocalExpressionOverride = "weakRoot"; } #>
+<#+         } else { #>
                 if (<#=parent.CodeGen().PathExpression#> != nullptr)
                 {
+<#+         } #>
 <#+         PushIndent(); #>
 <#+     } #>
 <#+     if (value != null) { #>
@@ -821,6 +791,7 @@
 <#+         PopIndent(); #>
                 }
 <#+     } #>
+<#+     } finally { if (weakGen != null) { weakGen.LocalExpressionOverride = null; } } #>
 <#+     PopIndent();#>
 <#+ } #>
 
@@ -838,9 +809,20 @@
 <#+     PushIndent(Indent.ThreeTabs);#>
             if (auto strongThis{ weakThis.lock() })
             {
+<#+     // Pin a weak named template root once into weakRoot and redirect child path expressions through#>
+<#+     // LocalExpressionOverride; calling winrt::weak_ref::get() twice could return null on the second call.#>
+<#+     RootNamedElementStepCodeGenerator weakGen = null; #>
+<#+     try { #>
 <#+     foreach (var parent in evt.PathStep.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
+<#+         if (parent is RootNamedElementStep namedParent && namedParent.IsWeakRef) { #>
+                if (auto weakRoot = <#=parent.CodeGen().PathExpression#>)
+                {
+<#+             weakGen = parent.CodeGen() as RootNamedElementStepCodeGenerator; #>
+<#+             if (weakGen != null) { weakGen.LocalExpressionOverride = "weakRoot"; } #>
+<#+         } else { #>
                 if (<#=parent.CodeGen().PathExpression#> != nullptr)
                 {
+<#+         } #>
 <#+         PushIndent(); #>
 <#+     } #>
 <#+     if (!evt.PathStep.ValueType.IsDelegate()) { #>
@@ -852,121 +834,17 @@
 <#+         PopIndent(); #>
                 }
 <#+     } #>
+<#+     } finally { if (weakGen != null) { weakGen.LocalExpressionOverride = null; } } #>
             }
 <#+     PopIndent();#>
                     });
 <#+ } #>
-
-<#+ private bool NeedsUpdateVersion => ((BindUniverse)Arguments[0]).NeedsStaticBindingsUpdate;#>
-<#+ private string VersionParameter => NeedsUpdateVersion ? ", std::uint64_t version" : "";#>
-<#+ private string VersionArgument => NeedsUpdateVersion ? ", version" : "";#>
-
-<#+ private void Output_VersionScope(bool keepAlive = false)#>
-<#+ {#>
-<#+     if (NeedsUpdateVersion) {#>
-<#+         if (keepAlive) {#>
-            auto lifetime = this->shared_from_this();
-<#+         }#>
-            [[maybe_unused]] auto version = this->_dataRootVersion;
-<#+     }#>
-<#+ }#>
-
-<#+ private void Output_CheckUpdateVersion()#>
-<#+ {#>
-<#+     if (NeedsUpdateVersion) {#>
-            if (version != this->_dataRootVersion)
-            {
-                return;
-            }
-<#+     }#>
-<#+ }#>
-
-<#+ private void Output_NotificationScope()#>
-<#+ {#>
-<#+     Output_VersionScope(true);#>
-<#+     if (NeedsUpdateVersion) {#>
-            if (this->_listenerCleanupVersion && this->_listenerCleanupVersion.value() == version)
-            {
-                return;
-            }
-<#+     }#>
-<#+ }#>
-
-<#+ private void Output_GuardedListener(string parameter, string interfaceType, string cache, string token, bool weakCache, string eventName, string property = null)#>
-<#+ {#>
-<#+     string resolvedCache = cache + (weakCache ? ".get()" : "");#>
-<#+     string callback = "{ this->_bindingsTracking.get(), &" + Projection(ProjectInfo.RootNamespace) + "::implementation::XamlBindingTrackingBase::" + eventName + " }";#>
-<#+     string remove = property == null ? eventName : "UnregisterPropertyChangedCallback";#>
-<#+     string add = property == null ? eventName : "RegisterPropertyChangedCallback";#>
-<#+     string propertyArgument = property == null ? "" : property + ", ";#>
-            {
-                <#=interfaceType#> source = <#=parameter#>;
-<#+     Output_CheckUpdateVersion();#>
-                auto& state = state_<#=token#>;
-                auto previous = <#=resolvedCache#>;
-                if (previous && previous != source)
-                {
-                    auto operation = ++state.version;
-                    auto previousToken = <#=token#>;
-                    bool pending = state.pending;
-                    <#=cache#> = nullptr;
-                    <#=token#> = {};
-                    state.pending = false;
-                    if (!pending)
-                    {
-                        previous.<#=remove#>(<#=propertyArgument#>previousToken);
-                    }
-                    if (version != this->_dataRootVersion || operation != state.version)
-                    {
-                        return;
-                    }
-                }
-                if (!<#=resolvedCache#> && source)
-                {
-<#+     // Reserve the slot before application code runs; only this generation may publish its token.#>
-                    auto registration = ++state.version;
-                    <#=cache#> = source;
-                    state.pending = true;
-                    auto newToken = source.<#=add#>(<#=propertyArgument#><#=callback#>);
-                    if (version != this->_dataRootVersion || registration != state.version)
-                    {
-                        source.<#=remove#>(<#=propertyArgument#>newToken);
-                        return;
-                    }
-                    <#=token#> = newToken;
-                    state.pending = false;
-                }
-            }
-<#+     Output_CheckUpdateVersion();#>
-<#+ }#>
 
 <#+     private void Output_UpdateChildListeners_Call(BindPathStep step, string parameter)#>
 <#+     {#>
 <#+         if (step.NeedsUpdateChildListeners)#>
 <#+         {#>
 <#+             Output_ApiInformationCall_Push(step.ApiInformation, Indent.OneTab); #>
-<#+             if (NeedsUpdateVersion) {#>
-<#+                 BindUniverse universe = (BindUniverse)Arguments[0];#>
-<#+                 if (step.ImplementsINPC) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlData) + "::INotifyPropertyChanged", "cachePC_" + step.CodeName, "tokenPC_" + step.CodeName, IsWeakRootStep(universe, step), "PropertyChanged");#>
-<#+                 }#>
-<#+                 if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlData) + "::INotifyDataErrorInfo", "cacheEC_" + step.CodeName, "tokenEC_" + step.CodeName, false, "ErrorsChanged");#>
-<#+                 }#>
-<#+                 if (step.ImplementsIObservableVector) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.WindowsFoundationCollections) + "::IObservableVector<" + step.ValueType.ItemType.CppWinRTName() + ">", "cacheVC_" + step.CodeName, "tokenVC_" + step.CodeName, false, "VectorChanged");#>
-<#+                 }#>
-<#+                 if (step.ImplementsIObservableMap) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.WindowsFoundationCollections) + "::IObservableMap<::winrt::hstring, " + step.ValueType.ItemType.CppWinRTName() + ">", "cacheMC_" + step.CodeName, "tokenMC_" + step.CodeName, false, "MapChanged");#>
-<#+                 } else if (step.ImplementsINCC) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.XamlInterop) + "::INotifyCollectionChanged", "cacheCC_" + step.CodeName, "tokenCC_" + step.CodeName, false, "CollectionChanged");#>
-<#+                 }#>
-<#+                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) {#>
-<#+                     Output_GuardedListener(parameter, Projection(KnownNamespaces.Xaml) + "::DependencyObject", "cacheDPC_" + child.CodeName, "tokenDPC_" + child.CodeName, IsWeakRootStep(universe, step), "DependencyPropertyChanged", child.OwnerType.CppWinRTLocalElseRef() + "::" + child.PropertyName + "Property()");#>
-<#+                 }#>
-<#+                 Output_ApiInformationCall_Pop(step.ApiInformation, Indent.OneTab);#>
-<#+                 return;#>
-<#+             }#>
 <#+             if (step.ImplementsINPC) { #>
             _bindingsTracking->UpdatePropertyChangedListener(<#=parameter#>, cachePC_<#=step.CodeName#>, tokenPC_<#=step.CodeName#>);
 <#+             }#>
@@ -1001,7 +879,6 @@
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
 <#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
-<#+             Output_CheckUpdateVersion();#>
 <#+         }#>
 <#+         PopIndent();#>
             }
@@ -1020,7 +897,6 @@
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
 <#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true);#>
-<#+             Output_CheckUpdateVersion();#>
 <#+         }#>
 <#+         PopIndent();#>
             }
@@ -1042,10 +918,6 @@
 
 <#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet)#>
 <#+ {#>
-<#+     if (NeedsUpdateVersion) {#>
-<#+         Output_Guarded_SetValue(ba, value, includeDeferredSet);#>
-<#+         return;#>
-<#+     }#>
 <#+     var element = ba.ConnectionIdElement;#>
             // <#=element.LineNumberAndXamlFile#>
 <#+     Output_ApiInformationCall_Push(ba.ApiInformation, Indent.OneTab); #>
@@ -1100,64 +972,6 @@
 <#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); #>
 <#+ }#>
 
-<#+ private void Output_Guarded_SetValue(BindAssignment ba, string expression, bool includeDeferredSet)#>
-<#+ {#>
-<#+     var element = ba.ConnectionIdElement;#>
-<#+     string value = ba.NeedsBox ? "::winrt::box_value(" + expression + ")" : expression;#>
-<#+     Output_ApiInformationCall_Push(ba.ApiInformation, Indent.OneTab);#>
-            {
-<#+     if (ba is BoundLoadAssignment) {#>
-                bool value = <#=value#>;
-<#+         Output_CheckUpdateVersion();#>
-<#+         if (includeDeferredSet) {#>
-                this-><#=ba.ObjectDeferredAssignmentCodeName#> = value;
-<#+         }#>
-                if (value)
-                {
-                    <#=ba.BindUniverse.LoadRootElement.ReferenceExpression#>.FindName(L"<#=element.ElementName#>");
-                }
-                else
-                {
-                    auto target = <#=element.ReferenceExpression#>;
-                    if (target)
-                    {
-                        <#=Projection(KnownNamespaces.XamlMarkup)#>::XamlMarkupHelper::UnloadObject(target);
-                    }
-<#+         Output_CheckUpdateVersion();#>
-                    DisconnectUnloadedObject(<#=element.ConnectionId#>);
-                }
-<#+     } else {#>
-                auto target = <#=element.ReferenceExpression#>;
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-                if (target)
-                {
-<#+         }#>
-                <#=ba.MemberType#> value = <#=value#>;
-<#+         if (ba.MemberType.IsNullable && ba.TargetNullValue != null) {#>
-                if (!value)
-                {
-                    value = <#=ba.MemberType.GetStringToThing(ba.TargetNullValueExpression.CppWinRTName())#>;
-                }
-<#+         }#>
-<#+         Output_CheckUpdateVersion();#>
-                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(target, value<#=ba.MemberType.IsNullable ? ", std::nullopt" : ""#>);
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-                }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) {#>
-                else
-                {
-                    <#=ba.MemberType#> value = <#=value#>;
-<#+                 Output_CheckUpdateVersion();#>
-                    this-><#=ba.ObjectDeferredAssignmentCodeName#> = value;
-                }
-<#+             }#>
-<#+         }#>
-<#+     }#>
-            }
-<#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab);#>
-<#+     Output_CheckUpdateVersion();#>
-<#+ }#>
-
 <#+ private void Output_Update_DataChanged_Step( BindPathStep step)#>
 <#+ {#>
 <#+     if (step.Parent.ValueType.IsNullable) #>
@@ -1174,8 +988,7 @@
 <#+     {#>
             else
             {
-                UpdateFallback_<#=step.CodeName#>(DATA_CHANGED<#=VersionArgument#>);
-<#+     Output_CheckUpdateVersion();#>
+                UpdateFallback_<#=step.CodeName#>(DATA_CHANGED);
             }
 <#+     }#>
 <#+ }#>
@@ -1241,14 +1054,12 @@
 <#+                     { #>
                 if (<#=GetPhaseCondition(childStep)#>)
                 {
-                    UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#><#=VersionArgument#>);
-<#+                         Output_CheckUpdateVersion();#>
+                    UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
                 }
 <#+                     } #>
 <#+                     else #>
 <#+                     { #>
-                UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#><#=VersionArgument#>);
-<#+                         Output_CheckUpdateVersion();#>
+                UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
 <#+                     } #>
 <#+                 }#>
             }
@@ -1260,10 +1071,10 @@
 <#+ private void Output_Custom_Update_Call(BindPathStep step, string firstArgument, string phaseParam)#>
 <#+ {#>
 <#+     if (string.IsNullOrEmpty(firstArgument)) { #>
-                Update_<#=step.CodeName#>(<#=phaseParam#><#=VersionArgument#>);
+                Update_<#=step.CodeName#>(<#=phaseParam#>);
 <#+     } else { #>
 <#+         Output_ApiInformationCall_Push(step.ApiInformation, Indent.TwoTabs);#>
-                Update_<#=step.CodeName#>(<#=firstArgument#>, <#=phaseParam#><#=VersionArgument#>);
+                Update_<#=step.CodeName#>(<#=firstArgument#>, <#=phaseParam#>);
 <#+         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs);#>
 <#+     }#>
 <#+ }#>
@@ -1271,14 +1082,7 @@
 <#+ private void Output_UpdateCall(BindPathStep step, string phaseParam)#>
 <#+ {#>
 <#+     string firstArgument = step.CodeGen().UpdateCallParam.CppWinRTName(); #>
-<#+     if (step is RootNamedElementStep namedElementStep && !string.IsNullOrEmpty(namedElementStep.UpdateCallParamOverride))#>
-<#+     {#>
-<#+         BindUniverse bindUniverse = (BindUniverse)Arguments[0];#>
-<#+         ConnectionIdElement element = bindUniverse.BoundElements.First(e => e.ObjectCodeName == namedElementStep.UpdateCallParamOverride);#>
-<#+         firstArgument = element.ReferenceExpression.CppWinRTName();#>
-<#+     }#>
 <#+     Output_Custom_Update_Call(step, firstArgument, phaseParam); #>
-<#+     Output_CheckUpdateVersion();#>
 <#+ }#>
 
 <#+ private void Output_CompleteUpdate(BindUniverse bindUniverse)#>
@@ -1288,7 +1092,6 @@
 
         void CompleteUpdate(int phase)
         {
-<#+     Output_VersionScope();#>
 <#+     if (needsLoop) { #>
             do
             {
@@ -1301,37 +1104,22 @@
         for(auto& pair : copiedBindings)
         {
             pair.second(phase);
-<#+         Output_CheckUpdateVersion();#>
         }
 <#+         conditions.Add("!this->PendingFunctionBindings.empty()"); #>
 <#+     } #>
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) {#>
             while (!this->UnloadableBindingSourcesToUpdate.empty())
             {
-<#+         if (NeedsUpdateVersion) {#>
-                auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
-                this->UnloadableBindingSourcesToUpdate.pop_front();
-                update();
-<#+             Output_CheckUpdateVersion();#>
-<#+         } else {#>
                 this->UnloadableBindingSourcesToUpdate.front()();
                 this->UnloadableBindingSourcesToUpdate.pop_front();
-<#+         }#>
             }
 <#+         conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); #>
 <#+     } #>
 <#+     if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
             while (!UnloadedElementsToUpdate.empty())
             {
-<#+         if (NeedsUpdateVersion) {#>
-                auto connectionId = UnloadedElementsToUpdate.front();
-                UnloadedElementsToUpdate.pop_front();
-                UpdateUnloadedElement(connectionId);
-<#+             Output_CheckUpdateVersion();#>
-<#+         } else {#>
                 UpdateUnloadedElement(UnloadedElementsToUpdate.front());
                 UnloadedElementsToUpdate.pop_front();
-<#+         }#>
             }
 <#+         conditions.Add("!this->UnloadedElementsToUpdate.empty()"); #>
 <#+     } #>
@@ -1352,7 +1140,6 @@
 
         void Invoke_<#=functionStep.CodeName#>(int phase)
         {
-<#+         Output_VersionScope();#>
 <#+         foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {#>
 <#+             if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {#>
 <#+                 if (param.AssignmentType.IsNullable) {#>
@@ -1365,7 +1152,7 @@
             <#=param.ValueType#> <#=param.Name#> = <#=param.CodeGen().PathExpression#>;
 <#+             }#>
 <#+         }#>
-<#+         BindPathStep instanceStep = functionStep.InstanceStep;#>
+<#+         BindPathStep instanceStep = bindUniverse.GetFunctionInstanceStep(functionStep);#>
 <#+         if (instanceStep != null) {#>
 <#+             if (instanceStep.ValueType.IsNullable) {#>
             <#=instanceStep.ValueType#> <#=KnownStrings.FunctionInstanceName#> = nullptr;
@@ -1375,9 +1162,7 @@
             if (!<#=instanceStep.TryGetValueCodeName#>(<#=KnownStrings.FunctionInstanceName#>)) { return; }
 <#+             }#>
 <#+         }#>
-<#+         Output_CheckUpdateVersion();#>
             <#=functionStep.ValueType#> result = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>;
-<#+         Output_CheckUpdateVersion();#>
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>
@@ -1388,15 +1173,15 @@
 
 <#+ private void Output_Update_Independent_Steps(BindUniverse bindUniverse)#>
 <#+ {#>
-<#+     // Static paths retain their existing update behavior. Only affected templates detach#>
-<#+     // namescope listeners in SetDataRoot, so only those scopes need to restore them here.#>
+<#+     // Update item-independent roots — static class members (StaticRootStep) and named template#>
+<#+     // elements (ElementRootStep) — before calling CompleteUpdate. Step updates queue function#>
+<#+     // bindings into PendingFunctionBindings, so CompleteUpdate runs last to execute them.#>
 <#+     Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
-<#+     if (bindUniverse.NeedsStaticBindingsUpdate && bindUniverse.ElementRootStep != null) {#>
+<#+     if (bindUniverse.ElementRootStep != null) {#>
 <#+         Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase");#>
 <#+     }#>
 <#+     if (bindUniverse.NeedsCompleteUpdate) {#>
             CompleteUpdate(phase);
-<#+         Output_CheckUpdateVersion();#>
 <#+     }#>
 <#+ }#>
 
@@ -1408,7 +1193,7 @@
         bool <#=step.TryGetValueCodeName#>(<#=step.ValueType#>& val)
         {
 <#+         if (bindUniverse.NeedsStaticBindingsUpdate && step is RootStep root && !root.IsElementRoot) {#>
-            // A missing value-type item must not resolve successfully as its default value.
+<#+             // Fail lookup when no item is present so function bindings do not treat T{} or a cleared reference as a live data root.#>
             if (!this->_hasDataRoot)
             {
                 return false;

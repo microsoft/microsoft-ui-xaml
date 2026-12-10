@@ -39,11 +39,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool RequiresSafeParameterRetrieval => true;
 
         /// <summary>
-        /// The step producing the instance the method is invoked on, or null when that instance is
-        /// already known to be non null wherever this function can be scheduled from.
-        /// A function binding is scheduled either as a child of that step, which is only updated
-        /// while its own value is non null, or as a dependent of one of its path parameters. So the
-        /// instance only needs to be retrieved safely when a parameter sits outside of its path.
+        /// Returns the step producing the receiver instance a method is called on whenever generated
+        /// code must retrieve and null-check that receiver through a TryGet_* helper before invoking
+        /// the method, or null when the receiver is already guaranteed non-null (for example, static
+        /// methods or an instance whose own update path is the only path that schedules the function
+        /// and does not pass through a weak reference).
+        /// A receiver requires TryGet_* retrieval in two cases:
+        ///   1. A path parameter sits outside Parent's path — for example, {x:Bind Item.Format(OtherProp)},
+        ///      where an update to OtherProp can schedule Format while Item is null.
+        ///   2. Parent is or descends from a weak named DataTemplate visual root — for example,
+        ///      {x:Bind templateRoot.Format()}, where templateRoot is stored in a weak reference.
         /// </summary>
         public BindPathStep InstanceStep
         {
@@ -61,7 +66,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     .OfType<FunctionPathParam>()
                     .Any(param => !param.Path.Parents.Contains(Parent));
 
-                return isScheduledOutsideInstancePath ? Parent : null;
+                // A named DataTemplate visual root is stored as a weak reference, so code generation
+                // must resolve and null-check it via TryGet_* instead of dereferencing it inline.
+                bool hasWeakNamedRoot = (Parent is RootNamedElementStep namedParent && namedParent.IsWeakRef) ||
+                    Parent.Parents.OfType<RootNamedElementStep>().Any(step => step.IsWeakRef);
+
+                return (isScheduledOutsideInstancePath || hasWeakNamedRoot) ? Parent : null;
             }
         }
 

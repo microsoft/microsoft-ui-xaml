@@ -63,7 +63,10 @@ void XamlBindings::DataContextChanged(
     FrameworkElement const&,
     DataContextChangedEventArgs const& args)
 {
-    _pBindings->DataContextChanged(args.NewValue());
+    if (_pBindings->SetDataRoot(args.NewValue()))
+    {
+        Update();
+    }
 }
 
 void XamlBindings::SubscribeForDataContextChanged(FrameworkElement const& object)
@@ -227,6 +230,26 @@ void XamlBindingTrackingBase::UpdateCollectionChangedListener(
     if (!cache && obj)
     {
         cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateCollectionChangedListener(
+    INotifyCollectionChanged const& obj,
+    ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Interop::INotifyCollectionChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyCollectionChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
         token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
     }
 }

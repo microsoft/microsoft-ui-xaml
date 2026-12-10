@@ -33,8 +33,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 #pragma once
 
 #include <unknwn.h>
-#include <cstdint>
-#include <optional>
 
 // Undefine GetCurrentTime macro to prevent
 // conflict with Storyboard::GetCurrentTime
@@ -89,19 +87,7 @@ namespace winrt::");
         virtual ~IXamlBindings() {};
         virtual bool IsInitialized() = 0;
         virtual void Update() = 0;
-        virtual void UpdateStaticBindings() = 0;
         virtual bool SetDataRoot(IInspectable const& data) = 0;
-        virtual void DataContextChanged(IInspectable const& data)
-        {
-            if (SetDataRoot(data))
-            {
-                Update();
-            }
-            else
-            {
-                UpdateStaticBindings();
-            }
-        }
         virtual void StopTracking() = 0;
         virtual void Connect(int connectionId, IInspectable const& target) = 0;
         virtual void Recycle() = 0;
@@ -163,23 +149,21 @@ namespace winrt::");
                     "er(pBindingsTracking);\r\n        }\r\n\r\n        virtual void StopTracking() overrid" +
                     "e\r\n        {\r\n            ReleaseAllListeners();\r\n            this->_isInitializ" +
                     "ed = false;\r\n        }\r\n\r\n        virtual bool IsInitialized() override\r\n       " +
-                    " {\r\n            return this->_isInitialized;\r\n        }\r\n\r\n        void UpdateSt" +
-                    "aticBindings() override\r\n        {\r\n            // Only DataTemplates with forwa" +
-                    "rd static bindings override this hook.\r\n        }\r\n\r\n        void SubscribeForDa" +
-                    "taContextChanged(FrameworkElement const& object, XamlBindings& handler) override" +
-                    "\r\n        {\r\n            this->_dataContextChangedToken = object.DataContextChan" +
-                    "ged({ &handler, &XamlBindings::DataContextChanged });\r\n        }\r\n\r\n        virt" +
-                    "ual void Recycle() override\r\n        {\r\n            // Overridden in the binding" +
-                    " class as needed.\r\n        }\r\n\r\n        virtual void ProcessBindings(IInspectabl" +
-                    "e const&, int, int, int32_t& nextPhase) override\r\n        {\r\n            // Over" +
-                    "ridden in the binding class as needed.\r\n            nextPhase = -1;\r\n        }\r\n" +
-                    "    };\r\n\r\n    struct XamlBindingTrackingBase\r\n    {\r\n        XamlBindingTracking" +
-                    "Base();\r\n        void SetListener(IXamlBindingTracking* pBindings);\r\n        \r\n " +
-                    "       // Event handlers\r\n        void PropertyChanged(IInspectable const& sende" +
-                    "r, PropertyChangedEventArgs const& e);\r\n        void CollectionChanged(IInspecta" +
-                    "ble const& sender, NotifyCollectionChangedEventArgs const& e);\r\n        void Dep" +
-                    "endencyPropertyChanged(DependencyObject const& sender, DependencyProperty const&" +
-                    " prop);\r\n        void VectorChanged(IInspectable const& sender, ");
+                    " {\r\n            return this->_isInitialized;\r\n        }\r\n\r\n        void Subscrib" +
+                    "eForDataContextChanged(FrameworkElement const& object, XamlBindings& handler) ov" +
+                    "erride\r\n        {\r\n            this->_dataContextChangedToken = object.DataConte" +
+                    "xtChanged({ &handler, &XamlBindings::DataContextChanged });\r\n        }\r\n\r\n      " +
+                    "  virtual void Recycle() override\r\n        {\r\n            // Overridden in the b" +
+                    "inding class as needed.\r\n        }\r\n\r\n        virtual void ProcessBindings(IInsp" +
+                    "ectable const&, int, int, int32_t& nextPhase) override\r\n        {\r\n            /" +
+                    "/ Overridden in the binding class as needed.\r\n            nextPhase = -1;\r\n     " +
+                    "   }\r\n    };\r\n\r\n    struct XamlBindingTrackingBase\r\n    {\r\n        XamlBindingTr" +
+                    "ackingBase();\r\n        void SetListener(IXamlBindingTracking* pBindings);\r\n     " +
+                    "   \r\n        // Event handlers\r\n        void PropertyChanged(IInspectable const&" +
+                    " sender, PropertyChangedEventArgs const& e);\r\n        void CollectionChanged(IIn" +
+                    "spectable const& sender, NotifyCollectionChangedEventArgs const& e);\r\n        vo" +
+                    "id DependencyPropertyChanged(DependencyObject const& sender, DependencyProperty " +
+                    "const& prop);\r\n        void VectorChanged(IInspectable const& sender, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundationCollections)));
             this.Write("::IVectorChangedEventArgs const& e);\r\n        void MapChanged(IInspectable const&" +
                     " sender, ");
@@ -194,8 +178,16 @@ namespace winrt::");
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, INotifyPropertyChanged& cache, ::winrt::event_token& token);
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, ::winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlData)));
-            this.Write(@"::INotifyPropertyChanged>& cache, ::winrt::event_token& token);
-        void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, INotifyCollectionChanged& cache, ::winrt::event_token& token);
+            this.Write("::INotifyPropertyChanged>& cache, ::winrt::event_token& token);\r\n        void Upd" +
+                    "ateCollectionChangedListener(INotifyCollectionChanged const& obj, INotifyCollect" +
+                    "ionChanged& cache, ::winrt::event_token& token);\r\n");
+ // Weak-ref overload matching PropertyChanged/DependencyPropertyChanged/ErrorsChanged so a 
+ // tracking cache on a RootStep or named DataTemplate visual root does not form a reference cycle 
+ // (the Page or DataTemplate visual root owns the bindings object). 
+            this.Write("        void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj," +
+                    " ::winrt::weak_ref<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlInterop)));
+            this.Write(@"::INotifyCollectionChanged>& cache, ::winrt::event_token& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, DependencyObject&  cache, int64_t& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, ::winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
@@ -207,39 +199,118 @@ namespace winrt::");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlData)));
             this.Write("::INotifyDataErrorInfo>& cache, ::winrt::event_token& token);\r\n");
  } 
-            this.Write("\r\n    private:\r\n        IXamlBindingTracking* _pBindingsTrackingWeakRef{nullptr};" +
-                    "\r\n    };\r\n\r\n    template <typename T>\r\n    struct ResolveHelper\r\n    {\r\n        " +
-                    "static T Resolve(::winrt::weak_ref<T> const& wr)\r\n        {\r\n            return " +
-                    "wr.get();\r\n        }\r\n    };\r\n\r\n    template<>\r\n    struct ResolveHelper<::winrt" +
-                    "::hstring>\r\n    {\r\n        using ResolveType = ::winrt::Windows::Foundation::IRe" +
-                    "ference<::winrt::hstring>;\r\n        static ::winrt::hstring Resolve(::winrt::wea" +
-                    "k_ref<ResolveType> const& wr)\r\n        {\r\n            return wr.get().Value();\r\n" +
-                    "        }\r\n    };\r\n\r\n    template<typename T, typename TBindingsTracking> \r\n    " +
-                    "struct ReferenceTypeXamlBindings : public XamlBindingsBase<TBindingsTracking>\r\n " +
-                    "   {\r\n    protected:\r\n        ReferenceTypeXamlBindings() {}\r\n\r\n        void Cle" +
-                    "arDataRoot()\r\n        {\r\n            this->_dataRoot = nullptr;\r\n        }\r\n\r\n  " +
-                    "      virtual void Update_(T, int)\r\n        {\r\n            // Overridden in the " +
-                    "binding class as needed.\r\n        }\r\n\r\n    public:\r\n        T GetDataRoot()\r\n   " +
-                    "     {\r\n            return ResolveHelper<T>::Resolve(this->_dataRoot);\r\n        " +
-                    "}\r\n\r\n        bool SetDataRoot(IInspectable const& data) override\r\n        {\r\n   " +
-                    "         if (data)\r\n            {\r\n                this->_dataRoot = ::winrt::un" +
-                    "box_value<T>(data);\r\n                return true;\r\n            }\r\n            re" +
-                    "turn false;\r\n        }\r\n\r\n        virtual void Update() override\r\n        {\r\n   " +
-                    "         this->Update_(this->GetDataRoot(), this->NOT_PHASED);\r\n            this" +
-                    "->_isInitialized = true;\r\n        }\r\n\r\n    private:\r\n         ::winrt::weak_ref<" +
-                    "T> _dataRoot;\r\n    };\r\n\r\n    template<typename T, typename TBindingsTracking> \r\n" +
-                    "    struct ValueTypeXamlBindings : public XamlBindingsBase<TBindingsTracking>\r\n " +
-                    "   {\r\n    protected:\r\n        ValueTypeXamlBindings() {}\r\n\r\n        void ClearDa" +
-                    "taRoot()\r\n        {\r\n            this->_dataRoot = T{};\r\n        }\r\n\r\n        vi" +
-                    "rtual void Update_(T, int)\r\n        {\r\n            // Overridden in the binding " +
-                    "class as needed.\r\n        }\r\n\r\n    public:\r\n        T GetDataRoot()\r\n        {\r\n" +
-                    "            return this->_dataRoot;\r\n        }\r\n\r\n        bool SetDataRoot(IInsp" +
-                    "ectable const& data) override\r\n        {\r\n            if (data)\r\n            {\r\n" +
-                    "                this->_dataRoot = ::winrt::unbox_value<T>(data);\r\n              " +
-                    "  return true;\r\n            }\r\n            return false;\r\n        }\r\n\r\n        v" +
-                    "irtual void Update() override\r\n        {\r\n            this->Update_(this->GetDat" +
-                    "aRoot(), this->NOT_PHASED);\r\n            this->_isInitialized = true;\r\n        }" +
-                    "\r\n\r\n    private:\r\n        T _dataRoot;\r\n    };\r\n}");
+            this.Write(@"
+    private:
+        IXamlBindingTracking* _pBindingsTrackingWeakRef{nullptr};
+    };
+
+    template <typename T>
+    struct ResolveHelper
+    {
+        static T Resolve(::winrt::weak_ref<T> const& wr)
+        {
+            return wr.get();
+        }
+    };
+
+    template<>
+    struct ResolveHelper<::winrt::hstring>
+    {
+        using ResolveType = ::winrt::Windows::Foundation::IReference<::winrt::hstring>;
+        static ::winrt::hstring Resolve(::winrt::weak_ref<ResolveType> const& wr)
+        {
+            return wr.get().Value();
+        }
+    };
+
+    template<typename T, typename TBindingsTracking> 
+    struct ReferenceTypeXamlBindings : public XamlBindingsBase<TBindingsTracking>
+    {
+    protected:
+        ReferenceTypeXamlBindings() {}
+
+");
+ // Resets the stored data root when a static-enabled DataTemplate transitions to a null DataContext. 
+            this.Write(@"        void ClearDataRoot()
+        {
+            this->_dataRoot = nullptr;
+        }
+
+        virtual void Update_(T, int)
+        {
+            // Overridden in the binding class as needed.
+        }
+
+    public:
+        T GetDataRoot()
+        {
+            return ResolveHelper<T>::Resolve(this->_dataRoot);
+        }
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            if (data)
+            {
+                this->_dataRoot = ::winrt::unbox_value<T>(data);
+                return true;
+            }
+            return false;
+        }
+
+        virtual void Update() override
+        {
+            this->Update_(this->GetDataRoot(), this->NOT_PHASED);
+            this->_isInitialized = true;
+        }
+
+    private:
+         ::winrt::weak_ref<T> _dataRoot;
+    };
+
+    template<typename T, typename TBindingsTracking> 
+    struct ValueTypeXamlBindings : public XamlBindingsBase<TBindingsTracking>
+    {
+    protected:
+        ValueTypeXamlBindings() {}
+
+");
+ // Resets the stored value-type data root to T{} when a static-enabled DataTemplate transitions to a null DataContext. 
+            this.Write(@"        void ClearDataRoot()
+        {
+            this->_dataRoot = T{};
+        }
+
+        virtual void Update_(T, int)
+        {
+            // Overridden in the binding class as needed.
+        }
+
+    public:
+        T GetDataRoot()
+        {
+            return this->_dataRoot;
+        }
+
+        bool SetDataRoot(IInspectable const& data) override
+        {
+            if (data)
+            {
+                this->_dataRoot = ::winrt::unbox_value<T>(data);
+                return true;
+            }
+            return false;
+        }
+
+        virtual void Update() override
+        {
+            this->Update_(this->GetDataRoot(), this->NOT_PHASED);
+            this->_isInitialized = true;
+        }
+
+    private:
+        T _dataRoot;
+    };
+}");
             return this.GenerationEnvironment.ToString();
         }
     }

@@ -54,14 +54,6 @@ namespace BindTestbed
                 }
                 obj.Tag = value;
             }
-            public static void Set_BindTestbed_NullableTemplateValueTarget_Value(global::BindTestbed.NullableTemplateValueTarget obj, global::BindTestbed.ParseableTemplateValue value, string targetNullValue)
-            {
-                if (value == null && targetNullValue != null)
-                {
-                    value = global::BindTestbed.ParseableTemplateValue.Parse(targetNullValue);
-                }
-                obj.Value = value;
-            }
             public static void Set_Microsoft_UI_Xaml_Documents_Run_Text(global::Microsoft.UI.Xaml.Documents.Run obj, global::System.String value, string targetNullValue)
             {
                 if (value == null && targetNullValue != null)
@@ -82,9 +74,6 @@ namespace BindTestbed
             IListAndTemplateTests_Bindings
         {
             private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
@@ -93,12 +82,10 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::System.WeakReference obj3;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj5;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj6;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj4;
 
             // Static fields for each binding's enabled/disabled state
             private static bool isobj5TextDisabled = false;
-            private static bool isobj6TextDisabled = false;
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
 
             private ListAndTemplateTests_obj3_BindingsTracking bindingsTracking;
@@ -110,14 +97,10 @@ namespace BindTestbed
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 118 && columnNumber == 53)
+                if (lineNumber == 100 && columnNumber == 53)
                 {
                     isobj5TextDisabled = true;
                 }
-                else if (lineNumber == 119 && columnNumber == 32)
-                {
-                    isobj6TextDisabled = true;
-                }
             }
 
             // IComponentConnector
@@ -126,2084 +109,18 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 3: // ListAndTemplateTests.xaml line 116
+                    case 3: // ListAndTemplateTests.xaml line 98
                         this.obj3 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
                         break;
-                    case 4: // ListAndTemplateTests.xaml line 117
+                    case 4: // ListAndTemplateTests.xaml line 99
                         this.obj4 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
-                            this.Update_deferredSource(this.obj4, NOT_PHASED, this.dataRootVersion);
+                            this.Update_deferredSource(this.obj4, NOT_PHASED);
                         }));
                         break;
-                    case 5: // ListAndTemplateTests.xaml line 118
+                    case 5: // ListAndTemplateTests.xaml line 100
                         this.obj5 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    case 6: // ListAndTemplateTests.xaml line 119
-                        this.obj6 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj3.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                switch (connectionId)
-                {
-                    case 4: // ListAndTemplateTests.xaml line 117
-                    {
-                        if (this.obj4 != null)
-                        {
-                            this.obj4 = null;
-                        }
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
-                        {
-                            this.Update_deferredSource(null, NOT_PHASED, this.dataRootVersion);
-                        }));
-                        break;
-                    }
-                    default:
-                    {
-                        throw new global::System.ArgumentException("Invalid connectionId.");
-                    }
-                }
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 119
-                    if (!isobj6TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj6_Text = this.obj6;
-                        global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj6_Text = result;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj6_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj6_Text, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                do
-                {
-                    var functions = this.PendingFunctionBindings;
-                    this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                    foreach (var function in functions.Values)
-                    {
-                        function.Invoke(phase);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                    }
-                    while (this.UnloadableBindingSourcesToUpdate.Count > 0)
-                    {
-                        this.UnloadableBindingSourcesToUpdate.Dequeue()();
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                    }
-                }
-                while (this.PendingFunctionBindings.Count > 0 || this.UnloadableBindingSourcesToUpdate.Count > 0);
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                ListAndTemplateTests_obj3_Bindings bindings = this;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_deferredSource(bindings.obj4, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                ListAndTemplateTests_obj3_Bindings bindings = this;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_deferredSource(bindings.obj4, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_deferredSource(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_deferredSource_Text(obj.Text, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-            }
-            private void Update_deferredSource_Text(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 118
-                    if (!isobj5TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj5_Text = this.obj5;
-                        global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj5_Text = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj5_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj5_Text, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj6TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj3_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj3_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj3_BindingsTracking(ListAndTemplateTests_obj3_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj3_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj3_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj3_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_deferredSource(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void DependencyPropertyChanged_deferredSource_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
-                {
-                    ListAndTemplateTests_obj3_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        global::Microsoft.UI.Xaml.Controls.TextBlock obj = sender as global::Microsoft.UI.Xaml.Controls.TextBlock;
-                        if (obj != null)
-                        {
-                            bindings.Update_deferredSource_Text(obj.Text, DATA_CHANGED, version);
-                                if (version != bindings.dataRootVersion)
-                                {
-                                    return;
-                                }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_deferredSource = null;
-                private long tokenDPC_deferredSource_Text = 0;
-                public void UpdateChildListeners_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (obj != cache_deferredSource)
-                    {
-                        if (cache_deferredSource != null)
-                        {
-                            cache_deferredSource.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_deferredSource_Text);
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                            cache_deferredSource = null;
-                        }
-                        if (obj != null)
-                        {
-                            cache_deferredSource = obj;
-                            tokenDPC_deferredSource_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_deferredSource_Text);
-                        }
-                    }
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj8_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool itemBindingsInitialized;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj8;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj9;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj11;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj9TagDisabled = false;
-            private static bool isobj10TagDisabled = false;
-            private static bool isobj11TextDisabled = false;
-
-            private ListAndTemplateTests_obj8_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj8_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj8_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 110 && columnNumber == 32)
-                {
-                    isobj9TagDisabled = true;
-                }
-                else if (lineNumber == 111 && columnNumber == 32)
-                {
-                    isobj10TagDisabled = true;
-                }
-                else if (lineNumber == 112 && columnNumber == 32)
-                {
-                    isobj11TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 8: // ListAndTemplateTests.xaml line 109
-                        this.obj8 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 9: // ListAndTemplateTests.xaml line 110
-                        this.obj9 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        this.bindingsTracking.RegisterTwoWayListener_9(this.obj9);
-                        break;
-                    case 10: // ListAndTemplateTests.xaml line 111
-                        this.obj10 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        this.bindingsTracking.RegisterTwoWayListener_10(this.obj10);
-                        break;
-                    case 11: // ListAndTemplateTests.xaml line 112
-                        this.obj11 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj8.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        this.itemBindingsInitialized |= this.hasDataRoot;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-                this.itemBindingsInitialized |= this.hasDataRoot;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-                this.itemBindingsInitialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 112
-                    if (!isobj11TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj11_Text = this.obj11;
-                        global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj11_Text = result;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj11_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj11_Text, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_BoolSetting(obj.BoolSetting, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BoolSetting(global::System.Boolean obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 110
-                    if (!isobj9TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj9_Tag = this.obj9;
-                        global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj9_Tag = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj9_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj9_Tag, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(global::System.Boolean obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 111
-                    if (!isobj10TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj10_Tag = this.obj10;
-                        global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj10_Tag = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj10_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj10_Tag, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj11TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void UpdateTwoWay_9_Tag()
-            {
-                if (this.itemBindingsInitialized && this.hasDataRoot)
-                {
-                    if (this.dataRoot != null)
-                    {
-                        this.dataRoot.BoolSetting = (global::System.Boolean)this.obj9.Tag;
-                    }
-                }
-            }
-            private void UpdateTwoWay_10_Tag()
-            {
-                if (this.initialized)
-                {
-                    if (global::BindTestbedModel.FakeSettings.Instance != null)
-                    {
-                        global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj10.Tag;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj8_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj8_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj8_BindingsTracking(ListAndTemplateTests_obj8_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj8_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj8_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj8_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                    UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj8_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "BoolSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void PropertyChanged_BindTestbedModel_FakeSettings_Instance(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj8_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "BoolSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
-                public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
-                    {
-                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                            cache_BindTestbedModel_FakeSettings_Instance = null;
-                        }
-                        if (obj != null)
-                        {
-                            cache_BindTestbedModel_FakeSettings_Instance = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_9(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_9_Tag();
-                        }
-                    });
-                }
-                public void RegisterTwoWayListener_10(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_10_Tag();
-                        }
-                    });
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj13_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::System.Int32 dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj13;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj13TextDisabled = false;
-            private static bool isobj13TagDisabled = false;
-
-            private ListAndTemplateTests_obj13_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj13_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj13_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 106 && columnNumber == 28)
-                {
-                    isobj13TextDisabled = true;
-                }
-                else if (lineNumber == 106 && columnNumber == 90)
-                {
-                    isobj13TagDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 13: // ListAndTemplateTests.xaml line 106
-                        this.obj13 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj13.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::System.Int32>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::System.Int32>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::System.Int32);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 106
-                    if (!isobj13TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj13_Text = (this.obj13.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj13_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj13_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj13_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj13_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::System.Int32 obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 106
-                    if (!isobj13TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj13_Tag = (this.obj13.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj13_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj13_Tag = obj;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj13_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj13_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj13TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj13_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj13_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj13_BindingsTracking(ListAndTemplateTests_obj13_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj13_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj13_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj13_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                }
-
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj15_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool itemBindingsInitialized;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj15;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj16;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj17;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj18;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj16TagDisabled = false;
-            private static bool isobj17TagDisabled = false;
-            private static bool isobj18TextDisabled = false;
-
-            private ListAndTemplateTests_obj15_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj15_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj15_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 100 && columnNumber == 44)
-                {
-                    isobj16TagDisabled = true;
-                }
-                else if (lineNumber == 101 && columnNumber == 32)
-                {
-                    isobj17TagDisabled = true;
-                }
-                else if (lineNumber == 102 && columnNumber == 44)
-                {
-                    isobj18TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 15: // ListAndTemplateTests.xaml line 99
-                        this.obj15 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 16: // ListAndTemplateTests.xaml line 100
-                        this.obj16 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        this.bindingsTracking.RegisterTwoWayListener_16(this.obj16);
-                        break;
-                    case 17: // ListAndTemplateTests.xaml line 101
-                        this.obj17 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    case 18: // ListAndTemplateTests.xaml line 102
-                        this.obj18 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = 1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj15.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        this.itemBindingsInitialized |= this.hasDataRoot;
-                        break;
-                    case 1:
-                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering(this.obj16);
-                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering(this.obj18);
-                        nextPhase = -1;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering(this.obj16);
-                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering(this.obj18);
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-                this.itemBindingsInitialized |= this.hasDataRoot;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-                this.itemBindingsInitialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 102
-                    if (!isobj18TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj18_Text = this.obj18;
-                        global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj18_Text = result;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj18_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj18_Text, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0) | (1 << 1))) != 0)
-                    {
-                        this.Update_BoolSetting(obj.BoolSetting, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BoolSetting(global::System.Boolean obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 100
-                    if (!isobj16TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj16_Tag = this.obj16;
-                        global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj16_Tag = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj16_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj16_Tag, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(global::System.Boolean obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 101
-                    if (!isobj17TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj17_Tag = this.obj17;
-                        global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj17_Tag = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj17_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj17_Tag, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj18TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void UpdateTwoWay_16_Tag()
-            {
-                if (this.itemBindingsInitialized && this.hasDataRoot)
-                {
-                    if (this.dataRoot != null)
-                    {
-                        this.dataRoot.BoolSetting = (global::System.Boolean)this.obj16.Tag;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj15_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj15_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj15_BindingsTracking(ListAndTemplateTests_obj15_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj15_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj15_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj15_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                    UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj15_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "BoolSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void PropertyChanged_BindTestbedModel_FakeSettings_Instance(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj15_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "BoolSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
-                public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
-                    {
-                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                            cache_BindTestbedModel_FakeSettings_Instance = null;
-                        }
-                        if (obj != null)
-                        {
-                            cache_BindTestbedModel_FakeSettings_Instance = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_16(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_16_Tag();
-                        }
-                    });
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj20_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbedModel.FakeSettings dataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj20;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj20TagDisabled = false;
-
-            private ListAndTemplateTests_obj20_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj20_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj20_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 96 && columnNumber == 28)
-                {
-                    isobj20TagDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 20: // ListAndTemplateTests.xaml line 96
-                        this.obj20 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        this.bindingsTracking.RegisterTwoWayListener_20((this.obj20.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
                         break;
                     default:
                         break;
@@ -2256,7 +173,1780 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj20.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            var rootElement = (this.obj3.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                switch (connectionId)
+                {
+                    case 4: // ListAndTemplateTests.xaml line 99
+                    {
+                        if (this.obj4 != null)
+                        {
+                            this.obj4 = null;
+                        }
+                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        {
+                            this.Update_deferredSource(null, NOT_PHASED);
+                        }));
+                        break;
+                    }
+                    default:
+                    {
+                        throw new global::System.ArgumentException("Invalid connectionId.");
+                    }
+                }
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    return true;
+                }
+                return false;
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                do
+                {
+                    while (this.UnloadableBindingSourcesToUpdate.Count > 0)
+                    {
+                        this.UnloadableBindingSourcesToUpdate.Dequeue()();
+                    }
+                }
+                while (this.UnloadableBindingSourcesToUpdate.Count > 0);
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                ListAndTemplateTests_obj3_Bindings bindings = this;
+                this.Update_deferredSource(bindings.obj4, phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_deferredSource(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_deferredSource_Text(obj.Text, phase);
+                    }
+                }
+            }
+            private void Update_deferredSource_Text(global::System.String obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 100
+                    if (!isobj5TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj5, obj, null);
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj3_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj3_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj3_BindingsTracking(ListAndTemplateTests_obj3_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj3_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj3_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj3_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_deferredSource(null);
+                }
+
+                public void DependencyPropertyChanged_deferredSource_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
+                {
+                    ListAndTemplateTests_obj3_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock obj = sender as global::Microsoft.UI.Xaml.Controls.TextBlock;
+                        if (obj != null)
+                        {
+                            bindings.Update_deferredSource_Text(obj.Text, DATA_CHANGED);
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_deferredSource = null;
+                private long tokenDPC_deferredSource_Text = 0;
+                public void UpdateChildListeners_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
+                {
+                    if (obj != cache_deferredSource)
+                    {
+                        if (cache_deferredSource != null)
+                        {
+                            cache_deferredSource.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_deferredSource_Text);
+                            cache_deferredSource = null;
+                        }
+                        if (obj != null)
+                        {
+                            cache_deferredSource = obj;
+                            tokenDPC_deferredSource_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_deferredSource_Text);
+                        }
+                    }
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj7_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::BindTestbedModel.FakeSettings dataRoot;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj7;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj9;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj8;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj9TextDisabled = false;
+            private static bool isobj10TextDisabled = false;
+            private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
+
+            private ListAndTemplateTests_obj7_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj7_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj7_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 93 && columnNumber == 53)
+                {
+                    isobj9TextDisabled = true;
+                }
+                else if (lineNumber == 94 && columnNumber == 32)
+                {
+                    isobj10TextDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 7: // ListAndTemplateTests.xaml line 91
+                        this.obj7 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 8: // ListAndTemplateTests.xaml line 92
+                        this.obj8 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        {
+                            this.Update_deferredSource(this.obj8, NOT_PHASED);
+                        }));
+                        break;
+                    case 9: // ListAndTemplateTests.xaml line 93
+                        this.obj9 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 10: // ListAndTemplateTests.xaml line 94
+                        this.obj10 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+                 else
+                 {
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj7.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                switch (connectionId)
+                {
+                    case 8: // ListAndTemplateTests.xaml line 92
+                    {
+                        if (this.obj8 != null)
+                        {
+                            this.obj8 = null;
+                        }
+                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        {
+                            this.Update_deferredSource(null, NOT_PHASED);
+                        }));
+                        break;
+                    }
+                    default:
+                    {
+                        throw new global::System.ArgumentException("Invalid connectionId.");
+                    }
+                }
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    return true;
+                }
+                return false;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 94
+                    if (!isobj10TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj10, result, null);
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                do
+                {
+                    var functions = this.PendingFunctionBindings;
+                    this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                    foreach (var function in functions.Values)
+                    {
+                        function.Invoke(phase);
+                    }
+                    while (this.UnloadableBindingSourcesToUpdate.Count > 0)
+                    {
+                        this.UnloadableBindingSourcesToUpdate.Dequeue()();
+                    }
+                }
+                while (this.PendingFunctionBindings.Count > 0 || this.UnloadableBindingSourcesToUpdate.Count > 0);
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                ListAndTemplateTests_obj7_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_deferredSource(bindings.obj8, phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                ListAndTemplateTests_obj7_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_deferredSource(bindings.obj8, phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_deferredSource(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_deferredSource_Text(obj.Text, phase);
+                    }
+                }
+            }
+            private void Update_deferredSource_Text(global::System.String obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 93
+                    if (!isobj9TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj9, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj10TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj7_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj7_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj7_BindingsTracking(ListAndTemplateTests_obj7_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj7_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj7_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj7_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_deferredSource(null);
+                }
+
+                public void DependencyPropertyChanged_deferredSource_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
+                {
+                    ListAndTemplateTests_obj7_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock obj = sender as global::Microsoft.UI.Xaml.Controls.TextBlock;
+                        if (obj != null)
+                        {
+                            bindings.Update_deferredSource_Text(obj.Text, DATA_CHANGED);
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_deferredSource = null;
+                private long tokenDPC_deferredSource_Text = 0;
+                public void UpdateChildListeners_deferredSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
+                {
+                    if (obj != cache_deferredSource)
+                    {
+                        if (cache_deferredSource != null)
+                        {
+                            cache_deferredSource.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_deferredSource_Text);
+                            cache_deferredSource = null;
+                        }
+                        if (obj != null)
+                        {
+                            cache_deferredSource = obj;
+                            tokenDPC_deferredSource_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_deferredSource_Text);
+                        }
+                    }
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj12_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::BindTestbedModel.FakeSettings dataRoot;
+            private bool hasDataRoot;
+            private bool itemBindingsInitialized;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj12;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj13;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj14;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj15;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj13TagDisabled = false;
+            private static bool isobj14TagDisabled = false;
+            private static bool isobj15TextDisabled = false;
+
+            private ListAndTemplateTests_obj12_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj12_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj12_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 85 && columnNumber == 32)
+                {
+                    isobj13TagDisabled = true;
+                }
+                else if (lineNumber == 86 && columnNumber == 32)
+                {
+                    isobj14TagDisabled = true;
+                }
+                else if (lineNumber == 87 && columnNumber == 32)
+                {
+                    isobj15TextDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 12: // ListAndTemplateTests.xaml line 84
+                        this.obj12 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 13: // ListAndTemplateTests.xaml line 85
+                        this.obj13 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        this.bindingsTracking.RegisterTwoWayListener_13(this.obj13);
+                        break;
+                    case 14: // ListAndTemplateTests.xaml line 86
+                        this.obj14 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        this.bindingsTracking.RegisterTwoWayListener_14(this.obj14);
+                        break;
+                    case 15: // ListAndTemplateTests.xaml line 87
+                        this.obj15 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+                 else
+                 {
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj12.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        this.itemBindingsInitialized |= this.hasDataRoot;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+                this.itemBindingsInitialized |= this.hasDataRoot;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+                this.itemBindingsInitialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.hasDataRoot = false;
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    this.hasDataRoot = true;
+                    return true;
+                }
+                return false;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 87
+                    if (!isobj15TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj15, result, null);
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase);
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_BoolSetting(obj.BoolSetting, phase);
+                    }
+                }
+                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase);
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_BoolSetting(global::System.Boolean obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 85
+                    if (!isobj13TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj13, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, phase);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(global::System.Boolean obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 86
+                    if (!isobj14TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj14, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj15TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+            private void UpdateTwoWay_13_Tag()
+            {
+                if (this.itemBindingsInitialized && this.hasDataRoot)
+                {
+                    if (this.dataRoot != null)
+                    {
+                        this.dataRoot.BoolSetting = (global::System.Boolean)this.obj13.Tag;
+                    }
+                }
+            }
+            private void UpdateTwoWay_14_Tag()
+            {
+                if (this.initialized)
+                {
+                    if (global::BindTestbedModel.FakeSettings.Instance != null)
+                    {
+                        global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj14.Tag;
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj12_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj12_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj12_BindingsTracking(ListAndTemplateTests_obj12_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj12_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj12_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj12_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_(null);
+                    UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(null);
+                }
+
+                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    ListAndTemplateTests_obj12_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "BoolSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
+                {
+                    ListAndTemplateTests_obj12_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        if (bindings.dataRoot != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                        }
+                        if (obj != null)
+                        {
+                            bindings.dataRoot = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                        }
+                    }
+                }
+                public void PropertyChanged_BindTestbedModel_FakeSettings_Instance(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    ListAndTemplateTests_obj12_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "BoolSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
+                public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
+                {
+                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
+                    {
+                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                            cache_BindTestbedModel_FakeSettings_Instance = null;
+                        }
+                        if (obj != null)
+                        {
+                            cache_BindTestbedModel_FakeSettings_Instance = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                        }
+                    }
+                }
+                public void RegisterTwoWayListener_13(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                {
+                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
+                    {
+                        var bindingObj = this.TryGetBindingObject();
+                        if (bindingObj != null)
+                        {
+                            bindingObj.UpdateTwoWay_13_Tag();
+                        }
+                    });
+                }
+                public void RegisterTwoWayListener_14(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                {
+                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
+                    {
+                        var bindingObj = this.TryGetBindingObject();
+                        if (bindingObj != null)
+                        {
+                            bindingObj.UpdateTwoWay_14_Tag();
+                        }
+                    });
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj17_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::System.Int32 dataRoot;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj17;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj17TextDisabled = false;
+            private static bool isobj17TagDisabled = false;
+
+            private ListAndTemplateTests_obj17_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj17_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj17_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 81 && columnNumber == 28)
+                {
+                    isobj17TextDisabled = true;
+                }
+                else if (lineNumber == 81 && columnNumber == 90)
+                {
+                    isobj17TagDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 17: // ListAndTemplateTests.xaml line 81
+                        this.obj17 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+                 else
+                 {
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj17.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::System.Int32>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.dataRoot = default(global::System.Int32);
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::System.Int32>(newDataRoot);
+                    return true;
+                }
+                return false;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 81
+                    if (!isobj17TextDisabled)
+                    {
+                        if ((this.obj17.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj17.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
+                        }
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_(global::System.Int32 obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 81
+                    if (!isobj17TagDisabled)
+                    {
+                        if ((this.obj17.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj17.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
+                        }
+                    }
+                }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj17TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj17_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj17_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj17_BindingsTracking(ListAndTemplateTests_obj17_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj17_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj17_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj17_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                }
+
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj19_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::BindTestbedModel.FakeSettings dataRoot;
+            private bool hasDataRoot;
+            private bool itemBindingsInitialized;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj19;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj20;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj21;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj22;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj20TagDisabled = false;
+            private static bool isobj21TagDisabled = false;
+            private static bool isobj22TextDisabled = false;
+
+            private ListAndTemplateTests_obj19_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj19_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj19_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 75 && columnNumber == 44)
+                {
+                    isobj20TagDisabled = true;
+                }
+                else if (lineNumber == 76 && columnNumber == 32)
+                {
+                    isobj21TagDisabled = true;
+                }
+                else if (lineNumber == 77 && columnNumber == 44)
+                {
+                    isobj22TextDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 19: // ListAndTemplateTests.xaml line 74
+                        this.obj19 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 20: // ListAndTemplateTests.xaml line 75
+                        this.obj20 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        this.bindingsTracking.RegisterTwoWayListener_20(this.obj20);
+                        break;
+                    case 21: // ListAndTemplateTests.xaml line 76
+                        this.obj21 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 22: // ListAndTemplateTests.xaml line 77
+                        this.obj22 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+                 else
+                 {
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = 1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj19.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        this.itemBindingsInitialized |= this.hasDataRoot;
+                        break;
+                    case 1:
+                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering(this.obj20);
+                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering(this.obj22);
+                        nextPhase = -1;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering(this.obj20);
+                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering(this.obj22);
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+                this.itemBindingsInitialized |= this.hasDataRoot;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+                this.itemBindingsInitialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.hasDataRoot = false;
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    this.hasDataRoot = true;
+                    return true;
+                }
+                return false;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 77
+                    if (!isobj22TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj22, result, null);
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase);
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0) | (1 << 1))) != 0)
+                    {
+                        this.Update_BoolSetting(obj.BoolSetting, phase);
+                    }
+                }
+                this.Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings.Instance, phase);
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_BoolSetting(global::System.Boolean obj, int phase)
+            {
+                if ((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 75
+                    if (!isobj20TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj20, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, phase);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(global::System.Boolean obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 76
+                    if (!isobj21TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj21, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj22TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+            private void UpdateTwoWay_20_Tag()
+            {
+                if (this.itemBindingsInitialized && this.hasDataRoot)
+                {
+                    if (this.dataRoot != null)
+                    {
+                        this.dataRoot.BoolSetting = (global::System.Boolean)this.obj20.Tag;
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj19_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj19_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj19_BindingsTracking(ListAndTemplateTests_obj19_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj19_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj19_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj19_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_(null);
+                    UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(null);
+                }
+
+                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    ListAndTemplateTests_obj19_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "BoolSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
+                {
+                    ListAndTemplateTests_obj19_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        if (bindings.dataRoot != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                        }
+                        if (obj != null)
+                        {
+                            bindings.dataRoot = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                        }
+                    }
+                }
+                public void PropertyChanged_BindTestbedModel_FakeSettings_Instance(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    ListAndTemplateTests_obj19_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "BoolSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_BindTestbedModel_FakeSettings_Instance_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
+                public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
+                {
+                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
+                    {
+                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                            cache_BindTestbedModel_FakeSettings_Instance = null;
+                        }
+                        if (obj != null)
+                        {
+                            cache_BindTestbedModel_FakeSettings_Instance = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                        }
+                    }
+                }
+                public void RegisterTwoWayListener_20(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                {
+                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
+                    {
+                        var bindingObj = this.TryGetBindingObject();
+                        if (bindingObj != null)
+                        {
+                            bindingObj.UpdateTwoWay_20_Tag();
+                        }
+                    });
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj24_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::BindTestbedModel.FakeSettings dataRoot;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj24;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj24TagDisabled = false;
+
+            private ListAndTemplateTests_obj24_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj24_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj24_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 71 && columnNumber == 28)
+                {
+                    isobj24TagDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 24: // ListAndTemplateTests.xaml line 71
+                        this.obj24 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        this.bindingsTracking.RegisterTwoWayListener_24((this.obj24.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj24.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -2327,41 +2017,41 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 96
-                    if (!isobj20TagDisabled)
+                    // ListAndTemplateTests.xaml line 71
+                    if (!isobj24TagDisabled)
                     {
-                        if ((this.obj20.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        if ((this.obj24.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj20.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj24.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
                         }
                     }
                 }
             }
-            private void UpdateTwoWay_20_Tag()
+            private void UpdateTwoWay_24_Tag()
             {
                 if (this.initialized)
                 {
                     if (this.dataRoot != null)
                     {
-                        this.dataRoot.BoolSetting = (global::System.Boolean)(this.obj20.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
+                        this.dataRoot.BoolSetting = (global::System.Boolean)(this.obj24.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
                     }
                 }
             }
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj20_BindingsTracking
+            private class ListAndTemplateTests_obj24_BindingsTracking
             {
-                private global::System.WeakReference<ListAndTemplateTests_obj20_Bindings> weakRefToBindingObj; 
+                private global::System.WeakReference<ListAndTemplateTests_obj24_Bindings> weakRefToBindingObj; 
 
-                public ListAndTemplateTests_obj20_BindingsTracking(ListAndTemplateTests_obj20_Bindings obj)
+                public ListAndTemplateTests_obj24_BindingsTracking(ListAndTemplateTests_obj24_Bindings obj)
                 {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj20_Bindings>(obj);
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj24_Bindings>(obj);
                 }
 
-                public ListAndTemplateTests_obj20_Bindings TryGetBindingObject()
+                public ListAndTemplateTests_obj24_Bindings TryGetBindingObject()
                 {
-                    ListAndTemplateTests_obj20_Bindings bindingObject = null;
+                    ListAndTemplateTests_obj24_Bindings bindingObject = null;
                     if (weakRefToBindingObj != null)
                     {
                         weakRefToBindingObj.TryGetTarget(out bindingObject);
@@ -2381,7 +2071,7 @@ namespace BindTestbed
 
                 public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
                 {
-                    ListAndTemplateTests_obj20_Bindings bindings = TryGetBindingObject();
+                    ListAndTemplateTests_obj24_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         string propName = e.PropertyName;
@@ -2413,7 +2103,7 @@ namespace BindTestbed
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
                 {
-                    ListAndTemplateTests_obj20_Bindings bindings = TryGetBindingObject();
+                    ListAndTemplateTests_obj24_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         if (bindings.dataRoot != null)
@@ -2424,477 +2114,6 @@ namespace BindTestbed
                         {
                             bindings.dataRoot = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_20(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_20_Tag();
-                        }
-                    });
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj22_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj22;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj24;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj25;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj23;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj24TagDisabled = false;
-            private static bool isobj25TextDisabled = false;
-
-            private ListAndTemplateTests_obj22_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj22_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj22_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 91 && columnNumber == 59)
-                {
-                    isobj24TagDisabled = true;
-                }
-                else if (lineNumber == 92 && columnNumber == 32)
-                {
-                    isobj25TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 22: // ListAndTemplateTests.xaml line 89
-                        this.obj22 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 23: // ListAndTemplateTests.xaml line 90
-                        this.obj23 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    case 24: // ListAndTemplateTests.xaml line 91
-                        this.obj24 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        this.bindingsTracking.RegisterTwoWayListener_24(this.obj24);
-                        break;
-                    case 25: // ListAndTemplateTests.xaml line 92
-                        this.obj25 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj22.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 92
-                    if (!isobj25TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj25_Text = this.obj25;
-                        global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj25_Text = result;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj25_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj25_Text, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                ListAndTemplateTests_obj22_Bindings bindings = this;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_independentSource(bindings.obj23, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                ListAndTemplateTests_obj22_Bindings bindings = this;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_independentSource(bindings.obj23, phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_independentSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_independentSource(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_independentSource_Text(obj.Text, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-            }
-            private void Update_independentSource_Text(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 91
-                    if (!isobj24TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj24_Tag = this.obj24;
-                        global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj24_Tag = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj24_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj24_Tag, null);
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj25TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void UpdateTwoWay_24_Tag()
-            {
-                if (this.initialized)
-                {
-                    if (this.obj23 != null)
-                    {
-                        this.obj23.Text = (global::System.String)this.obj24.Tag;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj22_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj22_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj22_BindingsTracking(ListAndTemplateTests_obj22_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj22_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj22_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj22_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_independentSource(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void DependencyPropertyChanged_independentSource_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
-                {
-                    ListAndTemplateTests_obj22_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        global::Microsoft.UI.Xaml.Controls.TextBlock obj = sender as global::Microsoft.UI.Xaml.Controls.TextBlock;
-                        if (obj != null)
-                        {
-                            bindings.Update_independentSource_Text(obj.Text, DATA_CHANGED, version);
-                                if (version != bindings.dataRootVersion)
-                                {
-                                    return;
-                                }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_independentSource = null;
-                private long tokenDPC_independentSource_Text = 0;
-                public void UpdateChildListeners_independentSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (obj != cache_independentSource)
-                    {
-                        if (cache_independentSource != null)
-                        {
-                            cache_independentSource.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_independentSource_Text);
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                            cache_independentSource = null;
-                        }
-                        if (obj != null)
-                        {
-                            cache_independentSource = obj;
-                            tokenDPC_independentSource_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_independentSource_Text);
                         }
                     }
                 }
@@ -2914,7 +2133,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj27_Bindings :
+        private partial class ListAndTemplateTests_obj26_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -2922,32 +2141,37 @@ namespace BindTestbed
             IListAndTemplateTests_Bindings
         {
             private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj27;
+            private global::System.WeakReference obj26;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj28;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj29;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj27;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj27TagDisabled = false;
+            private static bool isobj28TagDisabled = false;
+            private static bool isobj29TextDisabled = false;
 
-            private ListAndTemplateTests_obj27_BindingsTracking bindingsTracking;
+            private ListAndTemplateTests_obj26_BindingsTracking bindingsTracking;
 
-            public ListAndTemplateTests_obj27_Bindings()
+            public ListAndTemplateTests_obj26_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj27_BindingsTracking(this);
+                this.bindingsTracking = new ListAndTemplateTests_obj26_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 86 && columnNumber == 28)
+                if (lineNumber == 66 && columnNumber == 59)
                 {
-                    isobj27TagDisabled = true;
+                    isobj28TagDisabled = true;
+                }
+                else if (lineNumber == 67 && columnNumber == 32)
+                {
+                    isobj29TextDisabled = true;
                 }
             }
 
@@ -2957,9 +2181,18 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 27: // ListAndTemplateTests.xaml line 86
-                        this.obj27 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        this.bindingsTracking.RegisterTwoWayListener_27((this.obj27.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                    case 26: // ListAndTemplateTests.xaml line 64
+                        this.obj26 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 27: // ListAndTemplateTests.xaml line 65
+                        this.obj27 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 28: // ListAndTemplateTests.xaml line 66
+                        this.obj28 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        this.bindingsTracking.RegisterTwoWayListener_28(this.obj28);
+                        break;
+                    case 29: // ListAndTemplateTests.xaml line 67
+                        this.obj29 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -2974,18 +2207,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -3014,22 +2241,15 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj27.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            var rootElement = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -3038,11 +2258,7 @@ namespace BindTestbed
                         this.initialized = true;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -3062,12 +2278,7 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
             }
 
@@ -3084,27 +2295,13 @@ namespace BindTestbed
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
                 {
                     this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
                 return false;
             }
 
@@ -3113,121 +2310,100 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 86
-                    if (!isobj27TagDisabled)
+                    // ListAndTemplateTests.xaml line 67
+                    if (!isobj29TextDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj27_Tag = (this.obj27.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj27_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj27_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj27_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj27_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj29, result, null);
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                ListAndTemplateTests_obj26_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_independentSource(bindings.obj27, phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                ListAndTemplateTests_obj26_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_independentSource(bindings.obj27, phase);
                 this.CompleteUpdate(phase);
             }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
+            private void Update_independentSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase)
             {
-                if (version != this.dataRootVersion)
+                this.bindingsTracking.UpdateChildListeners_independentSource(obj);
+                if (obj != null)
                 {
-                    return;
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_independentSource_Text(obj.Text, phase);
+                    }
                 }
+            }
+            private void Update_independentSource_Text(global::System.String obj, int phase)
+            {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj27TagDisabled)
+                    // ListAndTemplateTests.xaml line 66
+                    if (!isobj28TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj28, obj, null);
+                    }
+                }
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj29TextDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
                     }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
             }
-            private void UpdateTwoWay_27_Tag()
+            private void UpdateTwoWay_28_Tag()
             {
                 if (this.initialized)
                 {
-                    global::System.Object p0 = (global::System.String)(this.obj27.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
-                    global::BindTestbedModel.FakeSettings.SetFormattedSettingStatic(p0);
+                    if (this.obj27 != null)
+                    {
+                        this.obj27.Text = (global::System.String)this.obj28.Tag;
+                    }
                 }
             }
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj27_BindingsTracking
+            private class ListAndTemplateTests_obj26_BindingsTracking
             {
-                private global::System.WeakReference<ListAndTemplateTests_obj27_Bindings> weakRefToBindingObj; 
+                private global::System.WeakReference<ListAndTemplateTests_obj26_Bindings> weakRefToBindingObj; 
 
-                public ListAndTemplateTests_obj27_BindingsTracking(ListAndTemplateTests_obj27_Bindings obj)
+                public ListAndTemplateTests_obj26_BindingsTracking(ListAndTemplateTests_obj26_Bindings obj)
                 {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj27_Bindings>(obj);
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj26_Bindings>(obj);
                 }
 
-                public ListAndTemplateTests_obj27_Bindings TryGetBindingObject()
+                public ListAndTemplateTests_obj26_Bindings TryGetBindingObject()
                 {
-                    ListAndTemplateTests_obj27_Bindings bindingObject = null;
+                    ListAndTemplateTests_obj26_Bindings bindingObject = null;
                     if (weakRefToBindingObj != null)
                     {
                         weakRefToBindingObj.TryGetTarget(out bindingObject);
@@ -3242,18 +2418,48 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
+                    UpdateChildListeners_independentSource(null);
                 }
 
-                public void RegisterTwoWayListener_27(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                public void DependencyPropertyChanged_independentSource_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
+                {
+                    ListAndTemplateTests_obj26_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock obj = sender as global::Microsoft.UI.Xaml.Controls.TextBlock;
+                        if (obj != null)
+                        {
+                            bindings.Update_independentSource_Text(obj.Text, DATA_CHANGED);
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_independentSource = null;
+                private long tokenDPC_independentSource_Text = 0;
+                public void UpdateChildListeners_independentSource(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
+                {
+                    if (obj != cache_independentSource)
+                    {
+                        if (cache_independentSource != null)
+                        {
+                            cache_independentSource.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_independentSource_Text);
+                            cache_independentSource = null;
+                        }
+                        if (obj != null)
+                        {
+                            cache_independentSource = obj;
+                            tokenDPC_independentSource_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_independentSource_Text);
+                        }
+                    }
+                }
+                public void RegisterTwoWayListener_28(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
                 {
                     sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
                     {
                         var bindingObj = this.TryGetBindingObject();
                         if (bindingObj != null)
                         {
-                            bindingObj.UpdateTwoWay_27_Tag();
+                            bindingObj.UpdateTwoWay_28_Tag();
                         }
                     });
                 }
@@ -3262,7 +2468,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj29_Bindings :
+        private partial class ListAndTemplateTests_obj31_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -3276,23 +2482,23 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj29;
+            private global::System.WeakReference obj31;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj29TagDisabled = false;
+            private static bool isobj31TagDisabled = false;
 
-            private ListAndTemplateTests_obj29_BindingsTracking bindingsTracking;
+            private ListAndTemplateTests_obj31_BindingsTracking bindingsTracking;
 
-            public ListAndTemplateTests_obj29_Bindings()
+            public ListAndTemplateTests_obj31_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj29_BindingsTracking(this);
+                this.bindingsTracking = new ListAndTemplateTests_obj31_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 83 && columnNumber == 28)
+                if (lineNumber == 61 && columnNumber == 28)
                 {
-                    isobj29TagDisabled = true;
+                    isobj31TagDisabled = true;
                 }
             }
 
@@ -3302,9 +2508,270 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 29: // ListAndTemplateTests.xaml line 83
-                        this.obj29 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        this.bindingsTracking.RegisterTwoWayListener_29((this.obj29.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                    case 31: // ListAndTemplateTests.xaml line 61
+                        this.obj31 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        this.bindingsTracking.RegisterTwoWayListener_31((this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+                 else
+                 {
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.Update_(this.dataRoot, NOT_PHASED);
+                this.initialized = true;
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
+                {
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    return true;
+                }
+                return false;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 61
+                    if (!isobj31TagDisabled)
+                    {
+                        if ((this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
+                        }
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
+            {
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    if (!isobj31TagDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+            private void UpdateTwoWay_31_Tag()
+            {
+                if (this.initialized)
+                {
+                    global::System.Object p0 = (global::System.String)(this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
+                    global::BindTestbedModel.FakeSettings.SetFormattedSettingStatic(p0);
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj31_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj31_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj31_BindingsTracking(ListAndTemplateTests_obj31_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj31_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj31_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj31_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                }
+
+                public void RegisterTwoWayListener_31(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                {
+                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
+                    {
+                        var bindingObj = this.TryGetBindingObject();
+                        if (bindingObj != null)
+                        {
+                            bindingObj.UpdateTwoWay_31_Tag();
+                        }
+                    });
+                }
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj33_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private global::BindTestbedModel.FakeSettings dataRoot;
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj33;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj33TagDisabled = false;
+
+            private ListAndTemplateTests_obj33_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj33_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj33_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 58 && columnNumber == 28)
+                {
+                    isobj33TagDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 33: // ListAndTemplateTests.xaml line 58
+                        this.obj33 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        this.bindingsTracking.RegisterTwoWayListener_33((this.obj33.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
                         break;
                     default:
                         break;
@@ -3357,7 +2824,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj29.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            var rootElement = (this.obj33.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -3443,12 +2910,12 @@ namespace BindTestbed
                 global::System.String result = this.dataRoot.FormatSetting(p0);
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 83
-                    if (!isobj29TagDisabled)
+                    // ListAndTemplateTests.xaml line 58
+                    if (!isobj33TagDisabled)
                     {
-                        if ((this.obj29.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        if ((this.obj33.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj29.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj33.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
                         }
                     }
                 }
@@ -3486,35 +2953,35 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj29TagDisabled)
+                    if (!isobj33TagDisabled)
                     {
                         this.PendingFunctionBindings["M_FormatSetting_1437572574"] = new InvokeFunctionDelegate(this.Invoke_M_FormatSetting_1437572574); 
                     }
                 }
             }
-            private void UpdateTwoWay_29_Tag()
+            private void UpdateTwoWay_33_Tag()
             {
                 if (this.initialized)
                 {
-                    global::System.Object p0 = (global::System.String)(this.obj29.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
+                    global::System.Object p0 = (global::System.String)(this.obj33.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
                     global::BindTestbedModel.FakeSettings.SetFormattedSettingStatic(p0);
                 }
             }
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj29_BindingsTracking
+            private class ListAndTemplateTests_obj33_BindingsTracking
             {
-                private global::System.WeakReference<ListAndTemplateTests_obj29_Bindings> weakRefToBindingObj; 
+                private global::System.WeakReference<ListAndTemplateTests_obj33_Bindings> weakRefToBindingObj; 
 
-                public ListAndTemplateTests_obj29_BindingsTracking(ListAndTemplateTests_obj29_Bindings obj)
+                public ListAndTemplateTests_obj33_BindingsTracking(ListAndTemplateTests_obj33_Bindings obj)
                 {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj29_Bindings>(obj);
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj33_Bindings>(obj);
                 }
 
-                public ListAndTemplateTests_obj29_Bindings TryGetBindingObject()
+                public ListAndTemplateTests_obj33_Bindings TryGetBindingObject()
                 {
-                    ListAndTemplateTests_obj29_Bindings bindingObject = null;
+                    ListAndTemplateTests_obj33_Bindings bindingObject = null;
                     if (weakRefToBindingObj != null)
                     {
                         weakRefToBindingObj.TryGetTarget(out bindingObject);
@@ -3534,7 +3001,7 @@ namespace BindTestbed
 
                 public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
                 {
-                    ListAndTemplateTests_obj29_Bindings bindings = TryGetBindingObject();
+                    ListAndTemplateTests_obj33_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         string propName = e.PropertyName;
@@ -3576,7 +3043,7 @@ namespace BindTestbed
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
                 {
-                    ListAndTemplateTests_obj29_Bindings bindings = TryGetBindingObject();
+                    ListAndTemplateTests_obj33_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
                         if (bindings.dataRoot != null)
@@ -3590,14 +3057,14 @@ namespace BindTestbed
                         }
                     }
                 }
-                public void RegisterTwoWayListener_29(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                public void RegisterTwoWayListener_33(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
                 {
                     sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
                     {
                         var bindingObj = this.TryGetBindingObject();
                         if (bindingObj != null)
                         {
-                            bindingObj.UpdateTwoWay_29_Tag();
+                            bindingObj.UpdateTwoWay_33_Tag();
                         }
                     });
                 }
@@ -3606,7 +3073,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj31_Bindings :
+        private partial class ListAndTemplateTests_obj35_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -3614,8 +3081,6 @@ namespace BindTestbed
             IListAndTemplateTests_Bindings
         {
             private global::BindTestbedModel.FakeSettings dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
             private bool hasDataRoot;
             private bool itemBindingsInitialized;
             private bool initialized = false;
@@ -3624,28 +3089,28 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj31;
+            private global::System.WeakReference obj35;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj31TextDisabled = false;
-            private static bool isobj31TagDisabled = false;
+            private static bool isobj35TextDisabled = false;
+            private static bool isobj35TagDisabled = false;
 
-            private ListAndTemplateTests_obj31_BindingsTracking bindingsTracking;
+            private ListAndTemplateTests_obj35_BindingsTracking bindingsTracking;
 
-            public ListAndTemplateTests_obj31_Bindings()
+            public ListAndTemplateTests_obj35_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj31_BindingsTracking(this);
+                this.bindingsTracking = new ListAndTemplateTests_obj35_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 79 && columnNumber == 28)
+                if (lineNumber == 54 && columnNumber == 28)
                 {
-                    isobj31TextDisabled = true;
+                    isobj35TextDisabled = true;
                 }
-                else if (lineNumber == 80 && columnNumber == 28)
+                else if (lineNumber == 55 && columnNumber == 28)
                 {
-                    isobj31TagDisabled = true;
+                    isobj35TagDisabled = true;
                 }
             }
 
@@ -3655,9 +3120,9 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 31: // ListAndTemplateTests.xaml line 79
-                        this.obj31 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        this.bindingsTracking.RegisterTwoWayListener_31((this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                    case 35: // ListAndTemplateTests.xaml line 54
+                        this.obj35 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        this.bindingsTracking.RegisterTwoWayListener_35((this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
                         break;
                     default:
                         break;
@@ -3672,18 +3137,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -3712,22 +3171,15 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            var rootElement = (this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -3737,11 +3189,7 @@ namespace BindTestbed
                         this.itemBindingsInitialized |= this.hasDataRoot;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -3761,12 +3209,7 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
                 this.itemBindingsInitialized |= this.hasDataRoot;
             }
@@ -3785,27 +3228,15 @@ namespace BindTestbed
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
+                this.hasDataRoot = false;
+                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
+                if (newDataRoot != null)
                 {
                     this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbedModel.FakeSettings>(newDataRoot);
+                    this.hasDataRoot = true;
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbedModel.FakeSettings);
                 return false;
             }
 
@@ -3826,7 +3257,6 @@ namespace BindTestbed
 
             private bool TryGet_(out global::BindTestbedModel.FakeSettings val)
             {
-                // A missing value-type item must not resolve successfully as its default value.
                 if (!this.hasDataRoot)
                 {
                     val = default(global::BindTestbedModel.FakeSettings);
@@ -3841,1012 +3271,101 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 79
-                    if (!isobj31TextDisabled)
+                    // ListAndTemplateTests.xaml line 54
+                    if (!isobj35TextDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj31_Text = (this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj31_Text != null)
+                        if ((this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj31_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj31_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj31_Text, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void Invoke_M_FormatSetting_1437572574(int phase)
             {
-                int version = this.dataRootVersion;
                 global::System.Boolean p0;
                 if (!TryGet_BoolSetting(out p0)) { return; }
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = this.dataRoot.FormatSetting(p0);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                global::BindTestbedModel.FakeSettings instance;
+                if (!TryGet_(out instance) || instance == null) { return; }
+                global::System.String result = instance.FormatSetting(p0);
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 79
-                    if (!isobj31TagDisabled)
+                    // ListAndTemplateTests.xaml line 54
+                    if (!isobj35TagDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj31_Tag = (this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj31_Tag != null)
+                        if ((this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj31_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj31_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj31_Tag, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag((this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase, int version)
+            private void Update_(global::BindTestbedModel.FakeSettings obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_BoolSetting(obj.BoolSetting, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                        this.Update_M_FormatSetting_1437572574(phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
+                        this.Update_BoolSetting(obj.BoolSetting, phase);
+                        this.Update_M_FormatSetting_1437572574(phase);
                     }
                 }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
             }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj31TextDisabled)
+                    if (!isobj35TextDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
                     }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
             }
-            private void Update_BoolSetting(global::System.Boolean obj, int phase, int version)
+            private void Update_BoolSetting(global::System.Boolean obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_M_FormatSetting_1437572574(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_M_FormatSetting_1437572574(phase);
             }
-            private void Update_M_FormatSetting_1437572574(int phase, int version)
+            private void Update_M_FormatSetting_1437572574(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj31TagDisabled)
+                    if (!isobj35TagDisabled)
                     {
                         this.PendingFunctionBindings["M_FormatSetting_1437572574"] = new InvokeFunctionDelegate(this.Invoke_M_FormatSetting_1437572574); 
                     }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
             }
-            private void UpdateTwoWay_31_Tag()
+            private void UpdateTwoWay_35_Tag()
             {
                 if (this.itemBindingsInitialized)
                 {
-                    global::System.Object p0 = (global::System.String)(this.obj31.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
+                    global::System.Object p0 = (global::System.String)(this.obj35.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Tag;
                     global::BindTestbedModel.FakeSettings.SetFormattedSettingStatic(p0);
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj31_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj31_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj31_BindingsTracking(ListAndTemplateTests_obj31_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj31_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj31_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj31_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj31_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                                bindings.Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "BoolSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                case "FormatSetting":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_M_FormatSetting_1437572574(DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_31(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_31_Tag();
-                        }
-                    });
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj33_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbed.StructEventItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj33;
-
-            // Fields for each event bindings event handler.
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj33Click;
-
-            private void obj33ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
-            {
-                if (!this.hasDataRoot)
-                {
-                    return;
-                }
-                this.dataRoot.ClickHandler(p0, p1);
-            }
-
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj33Click()
-            {
-                var weakBindings = new global::System.WeakReference<ListAndTemplateTests_obj33_Bindings>(this);
-                return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
-                {
-                    ListAndTemplateTests_obj33_Bindings bindings;
-                    if (weakBindings.TryGetTarget(out bindings))
-                    {
-                        bindings.obj33ClickHandler(p0, p1);
-                    }
-                };
-            }
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj33ContentDisabled = false;
-
-            private ListAndTemplateTests_obj33_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj33_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj33_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 75 && columnNumber == 25)
-                {
-                    isobj33ContentDisabled = true;
-                }
-                else if (lineNumber == 76 && columnNumber == 25)
-                {
-                    if (this.obj33.IsAlive)
-                    {
-                        ((global::Microsoft.UI.Xaml.Controls.Button)this.obj33.Target).Click -= obj33Click;
-                    }
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 33: // ListAndTemplateTests.xaml line 75
-                        this.obj33 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target));
-                        this.obj33Click = this.Create_obj33Click();
-                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj33Click;
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj33.Target as global::Microsoft.UI.Xaml.Controls.Button);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.StructEventItem);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 75
-                    if (!isobj33ContentDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_ContentControl_obj33_Content = (this.obj33.Target as global::Microsoft.UI.Xaml.Controls.Button);
-                        if (target_Microsoft_UI_Xaml_Controls_ContentControl_obj33_Content != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_Controls_ContentControl_obj33_Content = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(target_Microsoft_UI_Xaml_Controls_ContentControl_obj33_Content, value_Microsoft_UI_Xaml_Controls_ContentControl_obj33_Content, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbed.StructEventItem obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj33ContentDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj33_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj33_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj33_BindingsTracking(ListAndTemplateTests_obj33_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj33_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj33_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj33_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                }
-
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj35_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbed.StructEventItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj35;
-
-            // Fields for each event bindings event handler.
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj35Click;
-
-            private void obj35ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
-            {
-                if (!this.hasDataRoot)
-                {
-                    return;
-                }
-                this.dataRoot.OnClick();
-            }
-
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj35Click()
-            {
-                var weakBindings = new global::System.WeakReference<ListAndTemplateTests_obj35_Bindings>(this);
-                return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
-                {
-                    ListAndTemplateTests_obj35_Bindings bindings;
-                    if (weakBindings.TryGetTarget(out bindings))
-                    {
-                        bindings.obj35ClickHandler(p0, p1);
-                    }
-                };
-            }
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj35ContentDisabled = false;
-
-            private ListAndTemplateTests_obj35_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj35_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj35_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 71 && columnNumber == 25)
-                {
-                    isobj35ContentDisabled = true;
-                }
-                else if (lineNumber == 72 && columnNumber == 25)
-                {
-                    if (this.obj35.IsAlive)
-                    {
-                        ((global::Microsoft.UI.Xaml.Controls.Button)this.obj35.Target).Click -= obj35Click;
-                    }
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 35: // ListAndTemplateTests.xaml line 71
-                        this.obj35 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target));
-                        this.obj35Click = this.Create_obj35Click();
-                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj35Click;
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj35.Target as global::Microsoft.UI.Xaml.Controls.Button);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.StructEventItem);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 71
-                    if (!isobj35ContentDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_ContentControl_obj35_Content = (this.obj35.Target as global::Microsoft.UI.Xaml.Controls.Button);
-                        if (target_Microsoft_UI_Xaml_Controls_ContentControl_obj35_Content != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_Controls_ContentControl_obj35_Content = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(target_Microsoft_UI_Xaml_Controls_ContentControl_obj35_Content, value_Microsoft_UI_Xaml_Controls_ContentControl_obj35_Content, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbed.StructEventItem obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj35ContentDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
             }
 
@@ -4878,10 +3397,78 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
+                    UpdateChildListeners_(null);
                 }
 
+                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                {
+                    ListAndTemplateTests_obj35_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        string propName = e.PropertyName;
+                        global::BindTestbedModel.FakeSettings obj = sender as global::BindTestbedModel.FakeSettings;
+                        if (global::System.String.IsNullOrEmpty(propName))
+                        {
+                            if (obj != null)
+                            {
+                                bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                bindings.Update_M_FormatSetting_1437572574(DATA_CHANGED);
+                            }
+                        }
+                        else
+                        {
+                            switch (propName)
+                            {
+                                case "BoolSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_BoolSetting(obj.BoolSetting, DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                case "FormatSetting":
+                                {
+                                    if (obj != null)
+                                    {
+                                        bindings.Update_M_FormatSetting_1437572574(DATA_CHANGED);
+                                    }
+                                    break;
+                                }
+                                default:
+                                    break;
+                            }
+                        }
+                        bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                }
+                public void UpdateChildListeners_(global::BindTestbedModel.FakeSettings obj)
+                {
+                    ListAndTemplateTests_obj35_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        if (bindings.dataRoot != null)
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                        }
+                        if (obj != null)
+                        {
+                            bindings.dataRoot = obj;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                        }
+                    }
+                }
+                public void RegisterTwoWayListener_35(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
+                {
+                    sourceObject.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.TagProperty, (sender, prop) =>
+                    {
+                        var bindingObj = this.TryGetBindingObject();
+                        if (bindingObj != null)
+                        {
+                            bindingObj.UpdateTwoWay_35_Tag();
+                        }
+                    });
+                }
             }
         }
 
@@ -4894,11 +3481,8 @@ namespace BindTestbed
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
+            private global::BindTestbed.StructEventItem dataRoot;
             private bool hasDataRoot;
-            private bool itemBindingsInitialized;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
@@ -4906,18 +3490,20 @@ namespace BindTestbed
 
             // Fields for each control that has bindings.
             private global::System.WeakReference obj37;
-            private global::BindTestbed.NullableTemplateValueTarget obj38;
-            private global::BindTestbed.ParseableTemplateValue obj38ValueDeferredValue;
 
             // Fields for each event bindings event handler.
-            private global::Microsoft.UI.Xaml.RoutedEventHandler obj38ReentrantEvent;
+            private global::Microsoft.UI.Xaml.RoutedEventHandler obj37Click;
 
-            private void obj38ReentrantEventHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
+            private void obj37ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
             {
-                global::BindTestbed.NullableTemplateValueTarget.OnReentrantEvent();
+                if (!this.hasDataRoot)
+                {
+                    return;
+                }
+                this.dataRoot.ClickHandler(p0, p1);
             }
 
-            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj38ReentrantEvent()
+            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj37Click()
             {
                 var weakBindings = new global::System.WeakReference<ListAndTemplateTests_obj37_Bindings>(this);
                 return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
@@ -4925,14 +3511,13 @@ namespace BindTestbed
                     ListAndTemplateTests_obj37_Bindings bindings;
                     if (weakBindings.TryGetTarget(out bindings))
                     {
-                        bindings.obj38ReentrantEventHandler(p0, p1);
+                        bindings.obj37ClickHandler(p0, p1);
                     }
                 };
             }
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj37TagDisabled = false;
-            private static bool isobj38ValueDisabled = false;
+            private static bool isobj37ContentDisabled = false;
 
             private ListAndTemplateTests_obj37_BindingsTracking bindingsTracking;
 
@@ -4943,17 +3528,16 @@ namespace BindTestbed
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 64 && columnNumber == 29)
+                if (lineNumber == 50 && columnNumber == 25)
                 {
-                    isobj37TagDisabled = true;
+                    isobj37ContentDisabled = true;
                 }
-                else if (lineNumber == 67 && columnNumber == 55)
+                else if (lineNumber == 51 && columnNumber == 25)
                 {
-                    isobj38ValueDisabled = true;
-                }
-                else if (lineNumber == 66 && columnNumber == 55)
-                {
-                    this.obj38.ReentrantEvent -= obj38ReentrantEvent;
+                    if (this.obj37.IsAlive)
+                    {
+                        ((global::Microsoft.UI.Xaml.Controls.Button)this.obj37.Target).Click -= obj37Click;
+                    }
                 }
             }
 
@@ -4961,51 +3545,15 @@ namespace BindTestbed
 
             public void Connect(int connectionId, global::System.Object target)
             {
-                int version = this.dataRootVersion;
                 switch(connectionId)
                 {
-                    case 37: // ListAndTemplateTests.xaml line 64
-                        this.obj37 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 38: // ListAndTemplateTests.xaml line 65
-                        this.obj38 = global::WinRT.CastExtensions.As<global::BindTestbed.NullableTemplateValueTarget>(target);
-                        this.obj38ReentrantEvent = this.Create_obj38ReentrantEvent();
-                        (global::WinRT.CastExtensions.As<global::BindTestbed.NullableTemplateValueTarget>(target)).ReentrantEvent += obj38ReentrantEvent;
-                        this.ApplyDeferredBindings_38(version);
-                        this.bindingsTracking.RegisterTwoWayListener_38(this.obj38);
+                    case 37: // ListAndTemplateTests.xaml line 50
+                        this.obj37 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target));
+                        this.obj37Click = this.Create_obj37Click();
+                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj37Click;
                         break;
                     default:
                         break;
-                }
-            }
-
-            private void ApplyDeferredBindings_38(int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                // ListAndTemplateTests.xaml line 65
-                if (!isobj38ValueDisabled)
-                {
-                    var target_BindTestbed_NullableTemplateValueTarget_obj38_Value = this.obj38;
-                    if (target_BindTestbed_NullableTemplateValueTarget_obj38_Value != null)
-                    {
-                        global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj38_Value = this.obj38ValueDeferredValue;
-                        if (value_BindTestbed_NullableTemplateValueTarget_obj38_Value == null)
-                        {
-                            value_BindTestbed_NullableTemplateValueTarget_obj38_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                        }
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj38_Value, value_BindTestbed_NullableTemplateValueTarget_obj38_Value, null);
-                    }
-                }
-                if (version != this.dataRootVersion)
-                {
-                    return;
                 }
             }
                         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
@@ -5017,18 +3565,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -5057,36 +3599,24 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj37.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj37.Target as global::Microsoft.UI.Xaml.Controls.Button);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
                             }
                         }
                         this.initialized = true;
-                        this.itemBindingsInitialized |= this.hasDataRoot;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -5106,66 +3636,32 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
-                this.itemBindingsInitialized |= this.hasDataRoot;
             }
 
             public void StopTracking()
             {
                 this.bindingsTracking.ReleaseAllListeners();
                 this.initialized = false;
-                this.itemBindingsInitialized = false;
             }
 
             public void DisconnectUnloadedObject(int connectionId)
             {
-                switch (connectionId)
-                {
-                    case 38: // ListAndTemplateTests.xaml line 65
-                    {
-                        if (this.obj38 != null)
-                        {
-                            this.obj38ValueDeferredValue = this.obj38.Value;
-                            this.obj38 = null;
-                        }
-                        break;
-                    }
-                    default:
-                    {
-                        throw new global::System.ArgumentException("Invalid connectionId.");
-                    }
-                }
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
             }
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
+                this.hasDataRoot = false;
+                this.dataRoot = default(global::BindTestbed.StructEventItem);
+                if (newDataRoot != null)
                 {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(newDataRoot);
+                    this.hasDataRoot = true;
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
                 return false;
             }
 
@@ -5174,162 +3670,49 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 64
-                    if (!isobj37TagDisabled)
+                    // ListAndTemplateTests.xaml line 50
+                    if (!isobj37ContentDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj37_Tag = (this.obj37.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj37_Tag != null)
+                        if ((this.obj37.Target as global::Microsoft.UI.Xaml.Controls.Button) != null)
                         {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj37_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj37_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj37_Tag, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content((this.obj37.Target as global::Microsoft.UI.Xaml.Controls.Button), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
+            private void Update_(global::BindTestbed.StructEventItem obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_ParsedValue(obj.ParsedValue, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
             }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj37TagDisabled)
+                    if (!isobj37ContentDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_ParsedValue(global::BindTestbed.ParseableTemplateValue obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 65
-                    if (!isobj38ValueDisabled)
-                    {
-                        var target_BindTestbed_NullableTemplateValueTarget_obj38_Value = this.obj38;
-                        if (target_BindTestbed_NullableTemplateValueTarget_obj38_Value != null)
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj38_Value = obj;
-                            if (value_BindTestbed_NullableTemplateValueTarget_obj38_Value == null)
-                            {
-                                value_BindTestbed_NullableTemplateValueTarget_obj38_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                            }
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj38_Value, value_BindTestbed_NullableTemplateValueTarget_obj38_Value, null);
-                        }
-                        else
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj38_Value = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                            this.obj38ValueDeferredValue = value_BindTestbed_NullableTemplateValueTarget_obj38_Value;
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void UpdateTwoWay_38_Value()
-            {
-                if (this.itemBindingsInitialized && this.hasDataRoot)
-                {
-                    if (this.dataRoot != null)
-                    {
-                        this.dataRoot.ParsedValue = this.obj38.Value;
                     }
                 }
             }
@@ -5362,136 +3745,77 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
 
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj37_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "ParsedValue":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_38(global::BindTestbed.NullableTemplateValueTarget sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::BindTestbed.NullableTemplateValueTarget.ValueProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_38_Value();
-                        }
-                    });
-                }
             }
         }
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj40_Bindings :
+        private partial class ListAndTemplateTests_obj39_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
+            private global::BindTestbed.StructEventItem dataRoot;
             private bool hasDataRoot;
-            private bool itemBindingsInitialized;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj40;
-            private global::BindTestbed.NullableTemplateValueTarget obj41;
-            private global::BindTestbed.ParseableTemplateValue obj41ValueDeferredValue;
+            private global::System.WeakReference obj39;
+
+            // Fields for each event bindings event handler.
+            private global::Microsoft.UI.Xaml.RoutedEventHandler obj39Click;
+
+            private void obj39ClickHandler(global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1)
+            {
+                if (!this.hasDataRoot)
+                {
+                    return;
+                }
+                this.dataRoot.OnClick();
+            }
+
+            private global::Microsoft.UI.Xaml.RoutedEventHandler Create_obj39Click()
+            {
+                var weakBindings = new global::System.WeakReference<ListAndTemplateTests_obj39_Bindings>(this);
+                return (global::System.Object p0, global::Microsoft.UI.Xaml.RoutedEventArgs p1) =>
+                {
+                    ListAndTemplateTests_obj39_Bindings bindings;
+                    if (weakBindings.TryGetTarget(out bindings))
+                    {
+                        bindings.obj39ClickHandler(p0, p1);
+                    }
+                };
+            }
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj40TagDisabled = false;
-            private static bool isobj41ValueDisabled = false;
+            private static bool isobj39ContentDisabled = false;
 
-            private ListAndTemplateTests_obj40_BindingsTracking bindingsTracking;
+            private ListAndTemplateTests_obj39_BindingsTracking bindingsTracking;
 
-            public ListAndTemplateTests_obj40_Bindings()
+            public ListAndTemplateTests_obj39_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj40_BindingsTracking(this);
+                this.bindingsTracking = new ListAndTemplateTests_obj39_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 58 && columnNumber == 29)
+                if (lineNumber == 46 && columnNumber == 25)
                 {
-                    isobj40TagDisabled = true;
+                    isobj39ContentDisabled = true;
                 }
-                else if (lineNumber == 60 && columnNumber == 55)
+                else if (lineNumber == 47 && columnNumber == 25)
                 {
-                    isobj41ValueDisabled = true;
+                    if (this.obj39.IsAlive)
+                    {
+                        ((global::Microsoft.UI.Xaml.Controls.Button)this.obj39.Target).Click -= obj39Click;
+                    }
                 }
             }
 
@@ -5499,49 +3823,15 @@ namespace BindTestbed
 
             public void Connect(int connectionId, global::System.Object target)
             {
-                int version = this.dataRootVersion;
                 switch(connectionId)
                 {
-                    case 40: // ListAndTemplateTests.xaml line 58
-                        this.obj40 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 41: // ListAndTemplateTests.xaml line 59
-                        this.obj41 = global::WinRT.CastExtensions.As<global::BindTestbed.NullableTemplateValueTarget>(target);
-                        this.ApplyDeferredBindings_41(version);
-                        this.bindingsTracking.RegisterTwoWayListener_41(this.obj41);
+                    case 39: // ListAndTemplateTests.xaml line 46
+                        this.obj39 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target));
+                        this.obj39Click = this.Create_obj39Click();
+                        (global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target)).Click += obj39Click;
                         break;
                     default:
                         break;
-                }
-            }
-
-            private void ApplyDeferredBindings_41(int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                // ListAndTemplateTests.xaml line 59
-                if (!isobj41ValueDisabled)
-                {
-                    var target_BindTestbed_NullableTemplateValueTarget_obj41_Value = this.obj41;
-                    if (target_BindTestbed_NullableTemplateValueTarget_obj41_Value != null)
-                    {
-                        global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj41_Value = this.obj41ValueDeferredValue;
-                        if (value_BindTestbed_NullableTemplateValueTarget_obj41_Value == null)
-                        {
-                            value_BindTestbed_NullableTemplateValueTarget_obj41_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                        }
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj41_Value, value_BindTestbed_NullableTemplateValueTarget_obj41_Value, null);
-                    }
-                }
-                if (version != this.dataRootVersion)
-                {
-                    return;
                 }
             }
                         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
@@ -5553,18 +3843,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -5593,36 +3877,24 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj40.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj39.Target as global::Microsoft.UI.Xaml.Controls.Button);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
                             }
                         }
                         this.initialized = true;
-                        this.itemBindingsInitialized |= this.hasDataRoot;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -5642,66 +3914,32 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
-                this.itemBindingsInitialized |= this.hasDataRoot;
             }
 
             public void StopTracking()
             {
                 this.bindingsTracking.ReleaseAllListeners();
                 this.initialized = false;
-                this.itemBindingsInitialized = false;
             }
 
             public void DisconnectUnloadedObject(int connectionId)
             {
-                switch (connectionId)
-                {
-                    case 41: // ListAndTemplateTests.xaml line 59
-                    {
-                        if (this.obj41 != null)
-                        {
-                            this.obj41ValueDeferredValue = this.obj41.Value;
-                            this.obj41 = null;
-                        }
-                        break;
-                    }
-                    default:
-                    {
-                        throw new global::System.ArgumentException("Invalid connectionId.");
-                    }
-                }
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
             }
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
+                this.hasDataRoot = false;
+                this.dataRoot = default(global::BindTestbed.StructEventItem);
+                if (newDataRoot != null)
                 {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.StructEventItem>(newDataRoot);
+                    this.hasDataRoot = true;
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
                 return false;
             }
 
@@ -5710,162 +3948,278 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 58
-                    if (!isobj40TagDisabled)
+                    // ListAndTemplateTests.xaml line 46
+                    if (!isobj39ContentDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj40_Tag = (this.obj40.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj40_Tag != null)
+                        if ((this.obj39.Target as global::Microsoft.UI.Xaml.Controls.Button) != null)
                         {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj40_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj40_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj40_Tag, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content((this.obj39.Target as global::Microsoft.UI.Xaml.Controls.Button), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
+            private void Update_(global::BindTestbed.StructEventItem obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_ParsedValue(obj.ParsedValue, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
             }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj40TagDisabled)
+                    if (!isobj39ContentDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
                     }
-                    if (version != this.dataRootVersion)
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj39_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj39_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj39_BindingsTracking(ListAndTemplateTests_obj39_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj39_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj39_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj39_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
                     {
-                        return;
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
+                        {
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                }
+
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj40_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj40;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj40TextDisabled = false;
+
+            private ListAndTemplateTests_obj40_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj40_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj40_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 43 && columnNumber == 40)
+                {
+                    isobj40TextDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 40: // ListAndTemplateTests.xaml line 43
+                        this.obj40 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
+                        {
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = 1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj40.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            if (rootElement != null)
+                            {
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
+                            }
+                        }
+                        this.initialized = true;
+                        break;
+                    case 1:
+                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering((this.obj40.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+                        nextPhase = -1;
+                        break;
+                }
+                this.UpdateStaticBindings(1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering((this.obj40.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.UpdateStaticBindings(NOT_PHASED);
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                return true;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 43
+                    if (!isobj40TextDisabled)
+                    {
+                        if ((this.obj40.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj40.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
+                        }
                     }
                 }
             }
-            private void Update_ParsedValue(global::BindTestbed.ParseableTemplateValue obj, int phase, int version)
+
+            private void CompleteUpdate(int phase)
             {
-                if (version != this.dataRootVersion)
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
                 {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 59
-                    if (!isobj41ValueDisabled)
-                    {
-                        var target_BindTestbed_NullableTemplateValueTarget_obj41_Value = this.obj41;
-                        if (target_BindTestbed_NullableTemplateValueTarget_obj41_Value != null)
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj41_Value = obj;
-                            if (value_BindTestbed_NullableTemplateValueTarget_obj41_Value == null)
-                            {
-                                value_BindTestbed_NullableTemplateValueTarget_obj41_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                            }
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj41_Value, value_BindTestbed_NullableTemplateValueTarget_obj41_Value, null);
-                        }
-                        else
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj41_Value = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                            this.obj41ValueDeferredValue = value_BindTestbed_NullableTemplateValueTarget_obj41_Value;
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                    function.Invoke(phase);
                 }
             }
-            private void UpdateTwoWay_41_Value()
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
             {
-                if (this.itemBindingsInitialized && this.hasDataRoot)
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
                 {
-                    if (this.dataRoot != null)
+                    if (!isobj40TextDisabled)
                     {
-                        this.dataRoot.ParsedValue = this.obj41.Value;
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
                     }
                 }
             }
@@ -5898,135 +4252,43 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
 
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj40_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "ParsedValue":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-                public void RegisterTwoWayListener_41(global::BindTestbed.NullableTemplateValueTarget sourceObject)
-                {
-                    sourceObject.RegisterPropertyChangedCallback(global::BindTestbed.NullableTemplateValueTarget.ValueProperty, (sender, prop) =>
-                    {
-                        var bindingObj = this.TryGetBindingObject();
-                        if (bindingObj != null)
-                        {
-                            bindingObj.UpdateTwoWay_41_Value();
-                        }
-                    });
-                }
             }
         }
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj43_Bindings :
+        private partial class ListAndTemplateTests_obj41_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj43;
-            private global::BindTestbed.NullableTemplateValueTarget obj44;
-            private global::BindTestbed.ParseableTemplateValue obj44ValueDeferredValue;
+            private global::System.WeakReference obj41;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj43TagDisabled = false;
-            private static bool isobj44ValueDisabled = false;
+            private static bool isobj41TextDisabled = false;
 
-            private ListAndTemplateTests_obj43_BindingsTracking bindingsTracking;
+            private ListAndTemplateTests_obj41_BindingsTracking bindingsTracking;
 
-            public ListAndTemplateTests_obj43_Bindings()
+            public ListAndTemplateTests_obj41_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj43_BindingsTracking(this);
+                this.bindingsTracking = new ListAndTemplateTests_obj41_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 52 && columnNumber == 29)
+                if (lineNumber == 40 && columnNumber == 28)
                 {
-                    isobj43TagDisabled = true;
-                }
-                else if (lineNumber == 54 && columnNumber == 55)
-                {
-                    isobj44ValueDisabled = true;
+                    isobj41TextDisabled = true;
                 }
             }
 
@@ -6034,48 +4296,13 @@ namespace BindTestbed
 
             public void Connect(int connectionId, global::System.Object target)
             {
-                int version = this.dataRootVersion;
                 switch(connectionId)
                 {
-                    case 43: // ListAndTemplateTests.xaml line 52
-                        this.obj43 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
-                        break;
-                    case 44: // ListAndTemplateTests.xaml line 53
-                        this.obj44 = global::WinRT.CastExtensions.As<global::BindTestbed.NullableTemplateValueTarget>(target);
-                        this.ApplyDeferredBindings_44(version);
+                    case 41: // ListAndTemplateTests.xaml line 40
+                        this.obj41 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
                         break;
                     default:
                         break;
-                }
-            }
-
-            private void ApplyDeferredBindings_44(int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                // ListAndTemplateTests.xaml line 53
-                if (!isobj44ValueDisabled)
-                {
-                    var target_BindTestbed_NullableTemplateValueTarget_obj44_Value = this.obj44;
-                    if (target_BindTestbed_NullableTemplateValueTarget_obj44_Value != null)
-                    {
-                        global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj44_Value = this.obj44ValueDeferredValue;
-                        if (value_BindTestbed_NullableTemplateValueTarget_obj44_Value == null)
-                        {
-                            value_BindTestbed_NullableTemplateValueTarget_obj44_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                        }
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                        XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj44_Value, value_BindTestbed_NullableTemplateValueTarget_obj44_Value, null);
-                    }
-                }
-                if (version != this.dataRootVersion)
-                {
-                    return;
                 }
             }
                         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
@@ -6087,19 +4314,9 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
 
@@ -6127,22 +4344,15 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj43.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj41.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -6151,11 +4361,7 @@ namespace BindTestbed
                         this.initialized = true;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.UpdateStaticBindings(1 << phase);
             }
 
             public void Recycle()
@@ -6175,13 +4381,7 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
+                this.UpdateStaticBindings(NOT_PHASED);
             }
 
             public void StopTracking()
@@ -6192,48 +4392,13 @@ namespace BindTestbed
 
             public void DisconnectUnloadedObject(int connectionId)
             {
-                switch (connectionId)
-                {
-                    case 44: // ListAndTemplateTests.xaml line 53
-                    {
-                        if (this.obj44 != null)
-                        {
-                            this.obj44ValueDeferredValue = this.obj44.Value;
-                            this.obj44 = null;
-                        }
-                        break;
-                    }
-                    default:
-                    {
-                        throw new global::System.ArgumentException("Invalid connectionId.");
-                    }
-                }
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
             }
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
-                return false;
+                return true;
             }
 
             private delegate void InvokeFunctionDelegate(int phase);
@@ -6241,170 +4406,62 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 52
-                    if (!isobj43TagDisabled)
+                    // ListAndTemplateTests.xaml line 40
+                    if (!isobj41TextDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj43_Tag = (this.obj43.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj43_Tag != null)
+                        if ((this.obj41.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj43_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj43_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj43_Tag, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj41.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_ParsedValue(obj.ParsedValue, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj43TagDisabled)
+                    if (!isobj41TextDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_ParsedValue(global::BindTestbed.ParseableTemplateValue obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 53
-                    if (!isobj44ValueDisabled)
-                    {
-                        var target_BindTestbed_NullableTemplateValueTarget_obj44_Value = this.obj44;
-                        if (target_BindTestbed_NullableTemplateValueTarget_obj44_Value != null)
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj44_Value = obj;
-                            if (value_BindTestbed_NullableTemplateValueTarget_obj44_Value == null)
-                            {
-                                value_BindTestbed_NullableTemplateValueTarget_obj44_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                            }
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj44_Value, value_BindTestbed_NullableTemplateValueTarget_obj44_Value, null);
-                        }
-                        else
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj44_Value = obj;
-                        if (version != this.dataRootVersion)
-                        {
-                            return;
-                        }
-                            this.obj44ValueDeferredValue = value_BindTestbed_NullableTemplateValueTarget_obj44_Value;
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj43_BindingsTracking
+            private class ListAndTemplateTests_obj41_BindingsTracking
             {
-                private global::System.WeakReference<ListAndTemplateTests_obj43_Bindings> weakRefToBindingObj; 
+                private global::System.WeakReference<ListAndTemplateTests_obj41_Bindings> weakRefToBindingObj; 
 
-                public ListAndTemplateTests_obj43_BindingsTracking(ListAndTemplateTests_obj43_Bindings obj)
+                public ListAndTemplateTests_obj41_BindingsTracking(ListAndTemplateTests_obj41_Bindings obj)
                 {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj43_Bindings>(obj);
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj41_Bindings>(obj);
                 }
 
-                public ListAndTemplateTests_obj43_Bindings TryGetBindingObject()
+                public ListAndTemplateTests_obj41_Bindings TryGetBindingObject()
                 {
-                    ListAndTemplateTests_obj43_Bindings bindingObject = null;
+                    ListAndTemplateTests_obj41_Bindings bindingObject = null;
                     if (weakRefToBindingObj != null)
                     {
                         weakRefToBindingObj.TryGetTarget(out bindingObject);
@@ -6419,75 +4476,296 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
 
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+            }
+        }
+
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private partial class ListAndTemplateTests_obj42_Bindings :
+            global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
+            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
+            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
+            IListAndTemplateTests_Bindings
+        {
+            private bool initialized = false;
+            private const int NOT_PHASED = (1 << 31);
+            private const int DATA_CHANGED = (1 << 30);
+            private bool removedDataContextHandler = false;
+
+            // Fields for each control that has bindings.
+            private global::System.WeakReference obj42;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj43;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj44;
+
+            // Static fields for each binding's enabled/disabled state
+            private static bool isobj43TextDisabled = false;
+            private static bool isobj44TagDisabled = false;
+
+            private ListAndTemplateTests_obj42_BindingsTracking bindingsTracking;
+
+            public ListAndTemplateTests_obj42_Bindings()
+            {
+                this.bindingsTracking = new ListAndTemplateTests_obj42_BindingsTracking(this);
+            }
+
+            public void Disable(int lineNumber, int columnNumber)
+            {
+                if (lineNumber == 35 && columnNumber == 32)
                 {
-                    ListAndTemplateTests_obj43_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
+                    isobj43TextDisabled = true;
+                }
+                else if (lineNumber == 36 && columnNumber == 32)
+                {
+                    isobj44TagDisabled = true;
+                }
+            }
+
+            // IComponentConnector
+
+            public void Connect(int connectionId, global::System.Object target)
+            {
+                switch(connectionId)
+                {
+                    case 42: // ListAndTemplateTests.xaml line 34
+                        this.obj42 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 43: // ListAndTemplateTests.xaml line 35
+                        this.obj43 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 44: // ListAndTemplateTests.xaml line 36
+                        this.obj44 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    default:
+                        break;
+                }
+            }
+                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
                         {
-                            if (obj != null)
+                            return null;
+                        }
+
+            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            {
+                 if (this.SetDataRoot(args.NewValue))
+                 {
+                    this.Update();
+                 }
+            }
+
+            // IDataTemplateExtension
+
+            public bool ProcessBinding(uint phase)
+            {
+                throw new global::System.NotImplementedException();
+            }
+
+            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+            {
+                int nextPhase = -1;
+                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
+                return nextPhase;
+            }
+
+            public void ResetTemplate()
+            {
+                Recycle();
+            }
+
+            // IDataTemplateComponent
+
+            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
+            {
+                nextPhase = -1;
+                switch(phase)
+                {
+                    case 0:
+                        nextPhase = -1;
+                        this.SetDataRoot(item);
+                        if (!removedDataContextHandler)
+                        {
+                            removedDataContextHandler = true;
+                            var rootElement = (this.obj42.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            if (rootElement != null)
                             {
-                                bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
+                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
                             }
                         }
-                        else
+                        this.initialized = true;
+                        break;
+                }
+                this.UpdateStaticBindings(1 << phase);
+            }
+
+            public void Recycle()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+            }
+
+            // IListAndTemplateTests_Bindings
+
+            public void Initialize()
+            {
+                if (!this.initialized)
+                {
+                    this.Update();
+                }
+            }
+            
+            public void Update()
+            {
+                this.UpdateStaticBindings(NOT_PHASED);
+            }
+
+            public void StopTracking()
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                this.initialized = false;
+            }
+
+            public void DisconnectUnloadedObject(int connectionId)
+            {
+                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
+            }
+
+            public bool SetDataRoot(global::System.Object newDataRoot)
+            {
+                this.bindingsTracking.ReleaseAllListeners();
+                return true;
+            }
+
+            private delegate void InvokeFunctionDelegate(int phase);
+            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+
+            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 35
+                    if (!isobj43TextDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj43, result, null);
+                    }
+                }
+            }
+
+            private void CompleteUpdate(int phase)
+            {
+                var functions = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                foreach (var function in functions.Values)
+                {
+                    function.Invoke(phase);
+                }
+            }
+
+            // Update methods for each path node used in binding steps.
+            private void UpdateStaticBindings(int phase)
+            {
+                ListAndTemplateTests_obj42_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_templateRoot((bindings.obj42 != null ? (bindings.obj42.Target as global::Microsoft.UI.Xaml.Controls.StackPanel) : null), phase);
+                this.CompleteUpdate(phase);
+                this.initialized = true;
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
+                {
+                    if (!isobj43TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
+                }
+            }
+            private void Update_templateRoot(global::Microsoft.UI.Xaml.Controls.StackPanel obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_templateRoot(obj);
+                if (obj != null)
+                {
+                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
+                    {
+                        this.Update_templateRoot_Width(obj.Width, phase);
+                    }
+                }
+            }
+            private void Update_templateRoot_Width(global::System.Double obj, int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
+                {
+                    // ListAndTemplateTests.xaml line 36
+                    if (!isobj44TagDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj44, obj, null);
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private class ListAndTemplateTests_obj42_BindingsTracking
+            {
+                private global::System.WeakReference<ListAndTemplateTests_obj42_Bindings> weakRefToBindingObj; 
+
+                public ListAndTemplateTests_obj42_BindingsTracking(ListAndTemplateTests_obj42_Bindings obj)
+                {
+                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj42_Bindings>(obj);
+                }
+
+                public ListAndTemplateTests_obj42_Bindings TryGetBindingObject()
+                {
+                    ListAndTemplateTests_obj42_Bindings bindingObject = null;
+                    if (weakRefToBindingObj != null)
+                    {
+                        weakRefToBindingObj.TryGetTarget(out bindingObject);
+                        if (bindingObject == null)
                         {
-                            switch (propName)
-                            {
-                                case "ParsedValue":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
+                            weakRefToBindingObj = null;
+                            ReleaseAllListeners();
+                        }
+                    }
+                    return bindingObject;
+                }
+
+                public void ReleaseAllListeners()
+                {
+                    UpdateChildListeners_templateRoot(null);
+                }
+
+                public void DependencyPropertyChanged_templateRoot_Width(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
+                {
+                    ListAndTemplateTests_obj42_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null)
+                    {
+                        global::Microsoft.UI.Xaml.Controls.StackPanel obj = sender as global::Microsoft.UI.Xaml.Controls.StackPanel;
+                        if (obj != null)
+                        {
+                            bindings.Update_templateRoot_Width(obj.Width, DATA_CHANGED);
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
                 }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
+                private global::System.WeakReference cache_templateRoot = null;
+                private long tokenDPC_templateRoot_Width = 0;
+                public void UpdateChildListeners_templateRoot(global::Microsoft.UI.Xaml.Controls.StackPanel obj)
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
+                    global::Microsoft.UI.Xaml.Controls.StackPanel cachedObj = cache_templateRoot != null ? (cache_templateRoot.Target as global::Microsoft.UI.Xaml.Controls.StackPanel) : null;
+                    if (obj != cachedObj)
                     {
-                        if (bindings.dataRoot != null)
+                        if (cachedObj != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
+                            cachedObj.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, tokenDPC_templateRoot_Width);
+                            cache_templateRoot = null;
                         }
                         if (obj != null)
                         {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                            cache_templateRoot = new global::System.WeakReference(obj);
+                            tokenDPC_templateRoot_Width = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, DependencyPropertyChanged_templateRoot_Width);
                         }
                     }
                 }
@@ -6503,10 +4781,7 @@ namespace BindTestbed
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
+            private global::System.String dataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
@@ -6514,10 +4789,12 @@ namespace BindTestbed
 
             // Fields for each control that has bindings.
             private global::System.WeakReference obj46;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj47;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj48;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj46TagDisabled = false;
-            private static bool isobj46ValueDisabled = false;
+            private static bool isobj47TextDisabled = false;
+            private static bool isobj48TagDisabled = false;
 
             private ListAndTemplateTests_obj46_BindingsTracking bindingsTracking;
 
@@ -6528,13 +4805,13 @@ namespace BindTestbed
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 48 && columnNumber == 52)
+                if (lineNumber == 29 && columnNumber == 32)
                 {
-                    isobj46TagDisabled = true;
+                    isobj47TextDisabled = true;
                 }
-                else if (lineNumber == 49 && columnNumber == 51)
+                else if (lineNumber == 30 && columnNumber == 32)
                 {
-                    isobj46ValueDisabled = true;
+                    isobj48TagDisabled = true;
                 }
             }
 
@@ -6544,8 +4821,14 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 46: // ListAndTemplateTests.xaml line 48
-                        this.obj46 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::BindTestbed.NullableTemplateValueTarget>(target));
+                    case 46: // ListAndTemplateTests.xaml line 28
+                        this.obj46 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                        break;
+                    case 47: // ListAndTemplateTests.xaml line 29
+                        this.obj47 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                        break;
+                    case 48: // ListAndTemplateTests.xaml line 30
+                        this.obj48 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -6560,18 +4843,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -6600,22 +4877,15 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj46.Target as global::BindTestbed.NullableTemplateValueTarget);
+                            var rootElement = (this.obj46.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -6624,11 +4894,7 @@ namespace BindTestbed
                         this.initialized = true;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::System.String>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -6648,12 +4914,7 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
             }
 
@@ -6670,27 +4931,13 @@ namespace BindTestbed
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
+                this.dataRoot = default(global::System.String);
+                if (newDataRoot != null)
                 {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::System.String>(newDataRoot);
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
                 return false;
             }
 
@@ -6699,143 +4946,72 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 48
-                    if (!isobj46TagDisabled)
+                    // ListAndTemplateTests.xaml line 29
+                    if (!isobj47TextDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj46_Tag = (this.obj46.Target as global::BindTestbed.NullableTemplateValueTarget);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj46_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj46_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj46_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj46_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, result, null);
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                ListAndTemplateTests_obj46_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_templateRoot((bindings.obj46 != null ? (bindings.obj46.Target as global::Microsoft.UI.Xaml.Controls.StackPanel) : null), phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
+            private void Update_(global::System.String obj, int phase)
             {
-                if (version != this.dataRootVersion)
+                ListAndTemplateTests_obj46_Bindings bindings = this;
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
+                this.Update_templateRoot((bindings.obj46 != null ? (bindings.obj46.Target as global::Microsoft.UI.Xaml.Controls.StackPanel) : null), phase);
+                this.CompleteUpdate(phase);
+            }
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
+            {
+                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    return;
+                    if (!isobj47TextDisabled)
+                    {
+                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
+                    }
                 }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+            }
+            private void Update_templateRoot(global::Microsoft.UI.Xaml.Controls.StackPanel obj, int phase)
+            {
+                this.bindingsTracking.UpdateChildListeners_templateRoot(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_ParsedValue(obj.ParsedValue, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj46TagDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
+                        this.Update_templateRoot_Width(obj.Width, phase);
                     }
                 }
             }
-            private void Update_ParsedValue(global::BindTestbed.ParseableTemplateValue obj, int phase, int version)
+            private void Update_templateRoot_Width(global::System.Double obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 48
-                    if (!isobj46ValueDisabled)
+                    // ListAndTemplateTests.xaml line 30
+                    if (!isobj48TagDisabled)
                     {
-                        var target_BindTestbed_NullableTemplateValueTarget_obj46_Value = (this.obj46.Target as global::BindTestbed.NullableTemplateValueTarget);
-                        if (target_BindTestbed_NullableTemplateValueTarget_obj46_Value != null)
-                        {
-                            global::BindTestbed.ParseableTemplateValue value_BindTestbed_NullableTemplateValueTarget_obj46_Value = obj;
-                            if (value_BindTestbed_NullableTemplateValueTarget_obj46_Value == null)
-                            {
-                                value_BindTestbed_NullableTemplateValueTarget_obj46_Value = global::BindTestbed.ParseableTemplateValue.Parse("fallback");
-                            }
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_BindTestbed_NullableTemplateValueTarget_Value(target_BindTestbed_NullableTemplateValueTarget_obj46_Value, value_BindTestbed_NullableTemplateValueTarget_obj46_Value, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj48, obj, null);
                     }
                 }
             }
@@ -6868,538 +5044,38 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
+                    UpdateChildListeners_templateRoot(null);
                 }
 
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+                public void DependencyPropertyChanged_templateRoot_Width(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
                     ListAndTemplateTests_obj46_Bindings bindings = TryGetBindingObject();
                     if (bindings != null)
                     {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
+                        global::Microsoft.UI.Xaml.Controls.StackPanel obj = sender as global::Microsoft.UI.Xaml.Controls.StackPanel;
+                        if (obj != null)
                         {
-                            if (obj != null)
-                            {
-                                bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "ParsedValue":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_ParsedValue(obj.ParsedValue, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
+                            bindings.Update_templateRoot_Width(obj.Width, DATA_CHANGED);
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
                 }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
+                private global::System.WeakReference cache_templateRoot = null;
+                private long tokenDPC_templateRoot_Width = 0;
+                public void UpdateChildListeners_templateRoot(global::Microsoft.UI.Xaml.Controls.StackPanel obj)
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
+                    global::Microsoft.UI.Xaml.Controls.StackPanel cachedObj = cache_templateRoot != null ? (cache_templateRoot.Target as global::Microsoft.UI.Xaml.Controls.StackPanel) : null;
+                    if (obj != cachedObj)
                     {
-                        if (bindings.dataRoot != null)
+                        if (cachedObj != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
+                            cachedObj.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, tokenDPC_templateRoot_Width);
+                            cache_templateRoot = null;
                         }
                         if (obj != null)
                         {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj48_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private global::Microsoft.UI.Xaml.ResourceDictionary localResources;
-            private global::System.WeakReference<global::Microsoft.UI.Xaml.FrameworkElement> converterLookupRoot;
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj48;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj48TextDisabled = false;
-            private static bool isobj48TagDisabled = false;
-
-            private ListAndTemplateTests_obj48_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj48_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj48_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 44 && columnNumber == 28)
-                {
-                    isobj48TextDisabled = true;
-                }
-                else if (lineNumber == 45 && columnNumber == 28)
-                {
-                    isobj48TagDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 48: // ListAndTemplateTests.xaml line 44
-                        this.obj48 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj48.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
-                return false;
-            }
-            public void SetConverterLookupRoot(global::Microsoft.UI.Xaml.FrameworkElement rootElement)
-            {
-                this.converterLookupRoot = new global::System.WeakReference<global::Microsoft.UI.Xaml.FrameworkElement>(rootElement);
-            }
-
-            public global::Microsoft.UI.Xaml.Data.IValueConverter LookupConverter(string key)
-            {
-                if (this.localResources == null)
-                {
-                    global::Microsoft.UI.Xaml.FrameworkElement rootElement;
-                    this.converterLookupRoot.TryGetTarget(out rootElement);
-                    this.localResources = rootElement.Resources;
-                    this.converterLookupRoot = null;
-                }
-                return (global::Microsoft.UI.Xaml.Data.IValueConverter) (this.localResources.ContainsKey(key) ? this.localResources[key] : global::Microsoft.UI.Xaml.Application.Current.Resources[key]);
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 44
-                    if (!isobj48TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj48_Text = (this.obj48.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj48_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj48_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj48_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj48_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_Title(obj.Title, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj48TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_Title(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 44
-                    if (!isobj48TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj48_Tag = (this.obj48.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj48_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj48_Tag = (global::System.Object)this.LookupConverter("ReentrantTemplateConverter").Convert(obj, typeof(global::System.Object), null, null);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj48_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj48_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj48_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj48_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj48_BindingsTracking(ListAndTemplateTests_obj48_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj48_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj48_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj48_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj48_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "Title":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
+                            cache_templateRoot = new global::System.WeakReference(obj);
+                            tokenDPC_templateRoot_Width = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, DependencyPropertyChanged_templateRoot_Width);
                         }
                     }
                 }
@@ -7415,10 +5091,7 @@ namespace BindTestbed
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
+            private global::System.String dataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
@@ -7429,7 +5102,6 @@ namespace BindTestbed
 
             // Static fields for each binding's enabled/disabled state
             private static bool isobj50TextDisabled = false;
-            private static bool isobj50TagDisabled = false;
 
             private ListAndTemplateTests_obj50_BindingsTracking bindingsTracking;
 
@@ -7440,13 +5112,9 @@ namespace BindTestbed
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 40 && columnNumber == 28)
+                if (lineNumber == 25 && columnNumber == 28)
                 {
                     isobj50TextDisabled = true;
-                }
-                else if (lineNumber == 41 && columnNumber == 28)
-                {
-                    isobj50TagDisabled = true;
                 }
             }
 
@@ -7456,7 +5124,7 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 50: // ListAndTemplateTests.xaml line 40
+                    case 50: // ListAndTemplateTests.xaml line 25
                         this.obj50 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
                         break;
                     default:
@@ -7472,18 +5140,12 @@ namespace BindTestbed
 
             public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
             {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
+                 if (this.SetDataRoot(args.NewValue))
                  {
                     this.Update();
                  }
                  else
                  {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
                     this.UpdateStaticBindings(NOT_PHASED);
                  }
             }
@@ -7512,18 +5174,11 @@ namespace BindTestbed
             public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
             {
                 nextPhase = -1;
-                int version = this.dataRootVersion;
                 switch(phase)
                 {
                     case 0:
                         nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
+                        this.SetDataRoot(item);
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
@@ -7536,11 +5191,7 @@ namespace BindTestbed
                         this.initialized = true;
                         break;
                 }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
+                this.Update_(global::WinRT.CastExtensions.As<global::System.String>(item), 1 << phase);
             }
 
             public void Recycle()
@@ -7560,12 +5211,7 @@ namespace BindTestbed
             
             public void Update()
             {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
+                this.Update_(this.dataRoot, NOT_PHASED);
                 this.initialized = true;
             }
 
@@ -7582,27 +5228,13 @@ namespace BindTestbed
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
                 this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
+                this.dataRoot = default(global::System.String);
+                if (newDataRoot != null)
                 {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
+                    this.dataRoot = global::WinRT.CastExtensions.As<global::System.String>(newDataRoot);
                     return true;
                 }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
                 return false;
             }
 
@@ -7611,139 +5243,49 @@ namespace BindTestbed
 
             private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 40
+                    // ListAndTemplateTests.xaml line 25
                     if (!isobj50TextDisabled)
                     {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj50_Text = (this.obj50.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj50_Text != null)
+                        if ((this.obj50.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj50_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj50_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj50_Text, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj50.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), result, null);
                         }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
 
             private void CompleteUpdate(int phase)
             {
-                int version = this.dataRootVersion;
                 var functions = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
                 foreach (var function in functions.Values)
                 {
                     function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 }
             }
 
             // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
             private void UpdateStaticBindings(int phase)
             {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
                 this.initialized = true;
             }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
+            private void Update_(global::System.String obj, int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_Title(obj.Title, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
+                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase);
                 this.CompleteUpdate(phase);
             }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
+            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
             {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     if (!isobj50TextDisabled)
                     {
                         this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_Title(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 40
-                    if (!isobj50TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj50_Tag = (this.obj50.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj50_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj50_Tag = obj;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj50_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj50_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
                     }
                 }
             }
@@ -7776,78 +5318,8 @@ namespace BindTestbed
 
                 public void ReleaseAllListeners()
                 {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
                 }
 
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj50_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "Title":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
             }
         }
 
@@ -7860,10 +5332,7 @@ namespace BindTestbed
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IListAndTemplateTests_Bindings
         {
-            private global::BindTestbed.ReentrantTemplateItem dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
+            private global::BindTestbedModel.IEmployee dataRoot;
             private bool initialized = false;
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
@@ -7871,538 +5340,18 @@ namespace BindTestbed
 
             // Fields for each control that has bindings.
             private global::System.WeakReference obj52;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj52TextDisabled = false;
-            private static bool isobj52TagDisabled = false;
-
-            private ListAndTemplateTests_obj52_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj52_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj52_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 36 && columnNumber == 28)
-                {
-                    isobj52TextDisabled = true;
-                }
-                else if (lineNumber == 37 && columnNumber == 28)
-                {
-                    isobj52TagDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 52: // ListAndTemplateTests.xaml line 36
-                        this.obj52 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj52.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::BindTestbed.ReentrantTemplateItem>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::BindTestbed.ReentrantTemplateItem);
-                return false;
-            }
-
-            private bool TryGet_Title(out global::System.String val)
-            {
-                global::BindTestbed.ReentrantTemplateItem obj;
-                if (TryGet_(out obj) && obj != null)
-                {
-                    val = obj.Title;
-                    return true;
-                }
-                else
-                {
-                    val = default(global::System.String);
-                    return false;
-                }
-            }
-
-            private bool TryGet_(out global::BindTestbed.ReentrantTemplateItem val)
-            {
-                // A missing value-type item must not resolve successfully as its default value.
-                if (!this.hasDataRoot)
-                {
-                    val = default(global::BindTestbed.ReentrantTemplateItem);
-                    return false;
-                }
-                val = this.dataRoot;
-                return true;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 36
-                    if (!isobj52TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj52_Text = (this.obj52.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj52_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj52_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj52_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj52_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void Invoke_BindTestbed_ReentrantTemplateItem_M_Format_2435266816(int phase)
-            {
-                int version = this.dataRootVersion;
-                global::System.String p0;
-                if (!TryGet_Title(out p0)) { return; }
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbed.ReentrantTemplateItem.Format(p0);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 36
-                    if (!isobj52TagDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_FrameworkElement_obj52_Tag = (this.obj52.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_FrameworkElement_obj52_Tag != null)
-                        {
-                            global::System.Object value_Microsoft_UI_Xaml_FrameworkElement_obj52_Tag = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(target_Microsoft_UI_Xaml_FrameworkElement_obj52_Tag, value_Microsoft_UI_Xaml_FrameworkElement_obj52_Tag, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbed_ReentrantTemplateItem_M_Format_2435266816(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::BindTestbed.ReentrantTemplateItem obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.bindingsTracking.UpdateChildListeners_(obj);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if (obj != null)
-                {
-                    if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
-                    {
-                        this.Update_Title(obj.Title, phase, version);
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                    }
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.Update_BindTestbed_ReentrantTemplateItem_M_Format_2435266816(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj52TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-            private void Update_Title(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbed_ReentrantTemplateItem_M_Format_2435266816(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-            }
-            private void Update_BindTestbed_ReentrantTemplateItem_M_Format_2435266816(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
-                {
-                    if (!isobj52TagDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbed_ReentrantTemplateItem_M_Format_2435266816"] = new InvokeFunctionDelegate(this.Invoke_BindTestbed_ReentrantTemplateItem_M_Format_2435266816); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj52_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj52_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj52_BindingsTracking(ListAndTemplateTests_obj52_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj52_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj52_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj52_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    UpdateChildListeners_(null);
-                    if (bindings != null && version != bindings.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-
-                public void PropertyChanged_(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
-                {
-                    ListAndTemplateTests_obj52_Bindings bindings = TryGetBindingObject();
-                    if (bindings != null)
-                    {
-                        int version = bindings.dataRootVersion;
-                        string propName = e.PropertyName;
-                        global::BindTestbed.ReentrantTemplateItem obj = sender as global::BindTestbed.ReentrantTemplateItem;
-                        if (global::System.String.IsNullOrEmpty(propName))
-                        {
-                            if (obj != null)
-                            {
-                                bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                    if (version != bindings.dataRootVersion)
-                                    {
-                                        return;
-                                    }
-                            }
-                        }
-                        else
-                        {
-                            switch (propName)
-                            {
-                                case "Title":
-                                {
-                                    if (obj != null)
-                                    {
-                                        bindings.Update_Title(obj.Title, DATA_CHANGED, version);
-                                            if (version != bindings.dataRootVersion)
-                                            {
-                                                return;
-                                            }
-                                    }
-                                    break;
-                                }
-                                default:
-                                    break;
-                            }
-                        }
-                        bindings.CompleteUpdate(DATA_CHANGED);
-                    }
-                }
-                public void UpdateChildListeners_(global::BindTestbed.ReentrantTemplateItem obj)
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                    if (bindings != null)
-                    {
-                        if (bindings.dataRoot != null)
-                        {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
-                            if (bindings != null && version != bindings.dataRootVersion)
-                            {
-                                return;
-                            }
-                        }
-                        if (obj != null)
-                        {
-                            bindings.dataRoot = obj;
-                            ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
-                        }
-                    }
-                }
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj53_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private int dataRootVersion;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj53;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj53;
 
             // Static fields for each binding's enabled/disabled state
             private static bool isobj53TextDisabled = false;
 
-            private ListAndTemplateTests_obj53_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj53_Bindings()
+            public ListAndTemplateTests_obj52_Bindings()
             {
-                this.bindingsTracking = new ListAndTemplateTests_obj53_BindingsTracking(this);
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 33 && columnNumber == 40)
+                if (lineNumber == 21 && columnNumber == 32)
                 {
                     isobj53TextDisabled = true;
                 }
@@ -8414,980 +5363,11 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 53: // ListAndTemplateTests.xaml line 33
-                        this.obj53 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
+                    case 52: // ListAndTemplateTests.xaml line 20
+                        this.obj52 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target));
                         break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = 1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj53.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                    case 1:
-                        global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ResumeRendering((this.obj53.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
-                        nextPhase = -1;
-                        break;
-                }
-                this.UpdateStaticBindings(1 << phase);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SuspendRendering((this.obj53.Target as global::Microsoft.UI.Xaml.Controls.TextBlock));
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.UpdateStaticBindings(NOT_PHASED);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                // Every binding path is item-independent; never convert an arbitrary item
-                // to the synthetic DataTemplate type just because it happens to be non-null.
-                return true;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 33
-                    if (!isobj53TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj53_Text = (this.obj53.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj53_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj53_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj53_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj53_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::Microsoft.UI.Xaml.DataTemplate obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 1) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj53TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj53_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj53_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj53_BindingsTracking(ListAndTemplateTests_obj53_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj53_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj53_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj53_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                }
-
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj54_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private int dataRootVersion;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj54;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj54TextDisabled = false;
-
-            private ListAndTemplateTests_obj54_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj54_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj54_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 30 && columnNumber == 28)
-                {
-                    isobj54TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 54: // ListAndTemplateTests.xaml line 30
-                        this.obj54 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj54.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.UpdateStaticBindings(1 << phase);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.UpdateStaticBindings(NOT_PHASED);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                // Every binding path is item-independent; never convert an arbitrary item
-                // to the synthetic DataTemplate type just because it happens to be non-null.
-                return true;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 30
-                    if (!isobj54TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj54_Text = (this.obj54.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj54_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj54_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj54_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj54_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::Microsoft.UI.Xaml.DataTemplate obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj54TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj54_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj54_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj54_BindingsTracking(ListAndTemplateTests_obj54_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj54_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj54_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj54_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                }
-
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj56_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::System.String dataRoot;
-            private int dataRootVersion;
-            // A missing item is distinct from default(T) and from independent binding initialization.
-            private bool hasDataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj56;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj56TextDisabled = false;
-
-            private ListAndTemplateTests_obj56_BindingsTracking bindingsTracking;
-
-            public ListAndTemplateTests_obj56_Bindings()
-            {
-                this.bindingsTracking = new ListAndTemplateTests_obj56_BindingsTracking(this);
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 27 && columnNumber == 28)
-                {
-                    isobj56TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 56: // ListAndTemplateTests.xaml line 27
-                        this.obj56 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target));
-                        break;
-                    default:
-                        break;
-                }
-            }
-                        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-                        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-                        public global::Microsoft.UI.Xaml.Markup.IComponentConnector GetBindingConnector(int connectionId, object target) 
-                        {
-                            return null;
-                        }
-
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
-            {
-                 bool hasNewDataRoot = this.SetDataRoot(args.NewValue, out bool wasSuperseded);
-                 if (wasSuperseded)
-                 {
-                    return;
-                 }
-                 if (hasNewDataRoot)
-                 {
-                    this.Update();
-                 }
-                 else
-                 {
-                    // SetDataRoot detached listeners; restore only sources that do not need an item.
-                    this.UpdateStaticBindings(NOT_PHASED);
-                 }
-            }
-
-            // IDataTemplateExtension
-
-            public bool ProcessBinding(uint phase)
-            {
-                throw new global::System.NotImplementedException();
-            }
-
-            public int ProcessBindings(global::Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
-            {
-                int nextPhase = -1;
-                ProcessBindings(args.Item, args.ItemIndex, (int)args.Phase, out nextPhase);
-                return nextPhase;
-            }
-
-            public void ResetTemplate()
-            {
-                Recycle();
-            }
-
-            // IDataTemplateComponent
-
-            public void ProcessBindings(global::System.Object item, int itemIndex, int phase, out int nextPhase)
-            {
-                nextPhase = -1;
-                int version = this.dataRootVersion;
-                switch(phase)
-                {
-                    case 0:
-                        nextPhase = -1;
-                        this.SetDataRoot(item, out bool wasSuperseded);
-                        if (wasSuperseded)
-                        {
-                            nextPhase = -1;
-                            return;
-                        }
-                        version = this.dataRootVersion;
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj56.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-                }
-                this.Update_(global::WinRT.CastExtensions.As<global::System.String>(item), 1 << phase, version);
-                if (version != this.dataRootVersion)
-                {
-                    nextPhase = -1;
-                }
-            }
-
-            public void Recycle()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-            }
-
-            // IListAndTemplateTests_Bindings
-
-            public void Initialize()
-            {
-                if (!this.initialized)
-                {
-                    this.Update();
-                }
-            }
-            
-            public void Update()
-            {
-                int version = this.dataRootVersion;
-                this.Update_(this.dataRoot, NOT_PHASED, version);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.initialized = true;
-            }
-
-            public void StopTracking()
-            {
-                this.bindingsTracking.ReleaseAllListeners();
-                this.initialized = false;
-            }
-
-            public void DisconnectUnloadedObject(int connectionId)
-            {
-                throw new global::System.ArgumentException("No unloadable elements to disconnect.");
-            }
-
-            public bool SetDataRoot(global::System.Object newDataRoot)
-            {
-                return this.SetDataRoot(newDataRoot, out _);
-            }
-
-            private bool SetDataRoot(global::System.Object newDataRoot, out bool wasSuperseded)
-            {
-                int version = unchecked(++this.dataRootVersion);
-                this.bindingsTracking.ReleaseAllListeners();
-                // Unsubscription can replace the item through a nested DataContext transition.
-                wasSuperseded = version != this.dataRootVersion;
-                if (wasSuperseded)
-                {
-                    return false;
-                }
-                this.hasDataRoot = newDataRoot != null;
-                if (this.hasDataRoot)
-                {
-                    this.dataRoot = global::WinRT.CastExtensions.As<global::System.String>(newDataRoot);
-                    return true;
-                }
-                // Do not let independent-source notifications retrieve the previous item.
-                this.dataRoot = default(global::System.String);
-                return false;
-            }
-
-            private delegate void InvokeFunctionDelegate(int phase);
-            private global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate> PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-
-            private void Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase)
-            {
-                int version = this.dataRootVersion;
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                global::System.String result = global::BindTestbedModel.DataModel.StaticFunctionOnModelNoArgs();
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    // ListAndTemplateTests.xaml line 27
-                    if (!isobj56TextDisabled)
-                    {
-                        var target_Microsoft_UI_Xaml_Controls_TextBlock_obj56_Text = (this.obj56.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                        if (target_Microsoft_UI_Xaml_Controls_TextBlock_obj56_Text != null)
-                        {
-                            global::System.String value_Microsoft_UI_Xaml_Controls_TextBlock_obj56_Text = result;
-                            if (version != this.dataRootVersion)
-                            {
-                                return;
-                            }
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(target_Microsoft_UI_Xaml_Controls_TextBlock_obj56_Text, value_Microsoft_UI_Xaml_Controls_TextBlock_obj56_Text, null);
-                        }
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            private void CompleteUpdate(int phase)
-            {
-                int version = this.dataRootVersion;
-                var functions = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                foreach (var function in functions.Values)
-                {
-                    function.Invoke(phase);
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                }
-            }
-
-            // Update methods for each path node used in binding steps.
-            // Reconnect static/named sources and dispatch their functions without walking the data root.
-            private void UpdateStaticBindings(int phase)
-            {
-                int version = this.dataRootVersion;
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-                this.initialized = true;
-            }
-            private void Update_(global::System.String obj, int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                this.Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(phase, version);
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                this.CompleteUpdate(phase);
-            }
-            private void Update_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150(int phase, int version)
-            {
-                if (version != this.dataRootVersion)
-                {
-                    return;
-                }
-                if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
-                {
-                    if (!isobj56TextDisabled)
-                    {
-                        this.PendingFunctionBindings["BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150"] = new InvokeFunctionDelegate(this.Invoke_BindTestbedModel_DataModel_M_StaticFunctionOnModelNoArgs_371857150); 
-                    }
-                    if (version != this.dataRootVersion)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-            private class ListAndTemplateTests_obj56_BindingsTracking
-            {
-                private global::System.WeakReference<ListAndTemplateTests_obj56_Bindings> weakRefToBindingObj; 
-
-                public ListAndTemplateTests_obj56_BindingsTracking(ListAndTemplateTests_obj56_Bindings obj)
-                {
-                    weakRefToBindingObj = new global::System.WeakReference<ListAndTemplateTests_obj56_Bindings>(obj);
-                }
-
-                public ListAndTemplateTests_obj56_Bindings TryGetBindingObject()
-                {
-                    ListAndTemplateTests_obj56_Bindings bindingObject = null;
-                    if (weakRefToBindingObj != null)
-                    {
-                        weakRefToBindingObj.TryGetTarget(out bindingObject);
-                        if (bindingObject == null)
-                        {
-                            weakRefToBindingObj = null;
-                            ReleaseAllListeners();
-                        }
-                    }
-                    return bindingObject;
-                }
-
-                public void ReleaseAllListeners()
-                {
-                    var bindings = TryGetBindingObject();
-                    int version = bindings?.dataRootVersion ?? 0;
-                }
-
-            }
-        }
-
-        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj58_Bindings :
-            global::Microsoft.UI.Xaml.IDataTemplateExtension,
-            global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
-            global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
-            global::Microsoft.UI.Xaml.Markup.IComponentConnector,
-            IListAndTemplateTests_Bindings
-        {
-            private global::BindTestbedModel.IEmployee dataRoot;
-            private bool initialized = false;
-            private const int NOT_PHASED = (1 << 31);
-            private const int DATA_CHANGED = (1 << 30);
-            private bool removedDataContextHandler = false;
-
-            // Fields for each control that has bindings.
-            private global::System.WeakReference obj58;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj59;
-
-            // Static fields for each binding's enabled/disabled state
-            private static bool isobj59TextDisabled = false;
-
-            public ListAndTemplateTests_obj58_Bindings()
-            {
-            }
-
-            public void Disable(int lineNumber, int columnNumber)
-            {
-                if (lineNumber == 22 && columnNumber == 32)
-                {
-                    isobj59TextDisabled = true;
-                }
-            }
-
-            // IComponentConnector
-
-            public void Connect(int connectionId, global::System.Object target)
-            {
-                switch(connectionId)
-                {
-                    case 58: // ListAndTemplateTests.xaml line 21
-                        this.obj58 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target));
-                        break;
-                    case 59: // ListAndTemplateTests.xaml line 22
-                        this.obj59 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 53: // ListAndTemplateTests.xaml line 21
+                        this.obj53 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -9440,7 +5420,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj58.Target as global::Microsoft.UI.Xaml.Controls.Grid);
+                            var rootElement = (this.obj52.Target as global::Microsoft.UI.Xaml.Controls.Grid);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -9506,10 +5486,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 22
-                    if (!isobj59TextDisabled)
+                    // ListAndTemplateTests.xaml line 21
+                    if (!isobj53TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj59, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj53, obj, null);
                     }
                 }
             }
@@ -9517,7 +5497,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj74_Bindings :
+        private partial class ListAndTemplateTests_obj68_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -9531,21 +5511,21 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj74;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj75;
+            private global::System.WeakReference obj68;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj69;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj75TextDisabled = false;
+            private static bool isobj69TextDisabled = false;
 
-            public ListAndTemplateTests_obj74_Bindings()
+            public ListAndTemplateTests_obj68_Bindings()
             {
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 199 && columnNumber == 48)
+                if (lineNumber == 180 && columnNumber == 48)
                 {
-                    isobj75TextDisabled = true;
+                    isobj69TextDisabled = true;
                 }
             }
 
@@ -9555,11 +5535,11 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 74: // ListAndTemplateTests.xaml line 198
-                        this.obj74 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target));
+                    case 68: // ListAndTemplateTests.xaml line 179
+                        this.obj68 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target));
                         break;
-                    case 75: // ListAndTemplateTests.xaml line 199
-                        this.obj75 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 69: // ListAndTemplateTests.xaml line 180
+                        this.obj69 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -9612,7 +5592,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj74.Target as global::Microsoft.UI.Xaml.Controls.Grid);
+                            var rootElement = (this.obj68.Target as global::Microsoft.UI.Xaml.Controls.Grid);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -9678,10 +5658,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 199
-                    if (!isobj75TextDisabled)
+                    // ListAndTemplateTests.xaml line 180
+                    if (!isobj69TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj75, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj69, obj, null);
                     }
                 }
             }
@@ -9689,7 +5669,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj78_Bindings :
+        private partial class ListAndTemplateTests_obj72_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -9703,21 +5683,21 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj78;
-            private global::Microsoft.UI.Xaml.Documents.Run obj79;
+            private global::System.WeakReference obj72;
+            private global::Microsoft.UI.Xaml.Documents.Run obj73;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj79TextDisabled = false;
+            private static bool isobj73TextDisabled = false;
 
-            public ListAndTemplateTests_obj78_Bindings()
+            public ListAndTemplateTests_obj72_Bindings()
             {
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 184 && columnNumber == 79)
+                if (lineNumber == 165 && columnNumber == 79)
                 {
-                    isobj79TextDisabled = true;
+                    isobj73TextDisabled = true;
                 }
             }
 
@@ -9727,11 +5707,11 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 78: // ListAndTemplateTests.xaml line 183
-                        this.obj78 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                    case 72: // ListAndTemplateTests.xaml line 164
+                        this.obj72 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
                         break;
-                    case 79: // ListAndTemplateTests.xaml line 184
-                        this.obj79 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Documents.Run>(target);
+                    case 73: // ListAndTemplateTests.xaml line 165
+                        this.obj73 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Documents.Run>(target);
                         break;
                     default:
                         break;
@@ -9784,7 +5764,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj78.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj72.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -9840,10 +5820,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 184
-                    if (!isobj79TextDisabled)
+                    // ListAndTemplateTests.xaml line 165
+                    if (!isobj73TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Documents_Run_Text(this.obj79, obj.ToString(), null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Documents_Run_Text(this.obj73, obj.ToString(), null);
                     }
                 }
             }
@@ -9851,7 +5831,7 @@ namespace BindTestbed
 
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        private partial class ListAndTemplateTests_obj81_Bindings :
+        private partial class ListAndTemplateTests_obj75_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
@@ -9865,27 +5845,27 @@ namespace BindTestbed
             private bool removedDataContextHandler = false;
 
             // Fields for each control that has bindings.
-            private global::System.WeakReference obj81;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj82;
-            private global::Microsoft.UI.Xaml.Controls.TextBlock obj83;
+            private global::System.WeakReference obj75;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj76;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock obj77;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj82TextDisabled = false;
-            private static bool isobj83TextDisabled = false;
+            private static bool isobj76TextDisabled = false;
+            private static bool isobj77TextDisabled = false;
 
-            public ListAndTemplateTests_obj81_Bindings()
+            public ListAndTemplateTests_obj75_Bindings()
             {
             }
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 140 && columnNumber == 44)
+                if (lineNumber == 121 && columnNumber == 44)
                 {
-                    isobj82TextDisabled = true;
+                    isobj76TextDisabled = true;
                 }
-                else if (lineNumber == 141 && columnNumber == 44)
+                else if (lineNumber == 122 && columnNumber == 44)
                 {
-                    isobj83TextDisabled = true;
+                    isobj77TextDisabled = true;
                 }
             }
 
@@ -9895,14 +5875,14 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 81: // ListAndTemplateTests.xaml line 139
-                        this.obj81 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
+                    case 75: // ListAndTemplateTests.xaml line 120
+                        this.obj75 = new global::System.WeakReference(global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.StackPanel>(target));
                         break;
-                    case 82: // ListAndTemplateTests.xaml line 140
-                        this.obj82 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 76: // ListAndTemplateTests.xaml line 121
+                        this.obj76 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
-                    case 83: // ListAndTemplateTests.xaml line 141
-                        this.obj83 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
+                    case 77: // ListAndTemplateTests.xaml line 122
+                        this.obj77 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         break;
                     default:
                         break;
@@ -9955,7 +5935,7 @@ namespace BindTestbed
                         if (!removedDataContextHandler)
                         {
                             removedDataContextHandler = true;
-                            var rootElement = (this.obj81.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
+                            var rootElement = (this.obj75.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
                             if (rootElement != null)
                             {
                                 rootElement.DataContextChanged -= this.DataContextChangedHandler;
@@ -10009,7 +5989,6 @@ namespace BindTestbed
             // Update methods for each path node used in binding steps.
             private void Update_(global::BindTestbedModel.IEmployee obj, int phase)
             {
-                ListAndTemplateTests_obj81_Bindings bindings = this;
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | (1 << 0))) != 0)
@@ -10023,10 +6002,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 140
-                    if (!isobj82TextDisabled)
+                    // ListAndTemplateTests.xaml line 121
+                    if (!isobj76TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj82, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj76, obj, null);
                     }
                 }
             }
@@ -10034,10 +6013,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 141
-                    if (!isobj83TextDisabled)
+                    // ListAndTemplateTests.xaml line 122
+                    if (!isobj77TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj83, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj77, obj, null);
                     }
                 }
             }
@@ -10057,29 +6036,29 @@ namespace BindTestbed
             private const int DATA_CHANGED = (1 << 30);
 
             // Fields for each control that has bindings.
-            private global::Microsoft.UI.Xaml.Controls.ListView obj61;
-            private global::Microsoft.UI.Xaml.Controls.ListView obj62;
-            private global::Microsoft.UI.Xaml.Controls.ListView obj63;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj55;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj56;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj57;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj58;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj59;
+            private global::Microsoft.UI.Xaml.Controls.Button obj63;
             private global::Microsoft.UI.Xaml.Controls.ListView obj64;
             private global::Microsoft.UI.Xaml.Controls.ListView obj65;
-            private global::Microsoft.UI.Xaml.Controls.Button obj69;
-            private global::Microsoft.UI.Xaml.Controls.ListView obj70;
-            private global::Microsoft.UI.Xaml.Controls.ListView obj71;
-            private global::Microsoft.UI.Xaml.Controls.ListView obj72;
-            private global::Microsoft.UI.Xaml.Controls.Button obj76;
+            private global::Microsoft.UI.Xaml.Controls.ListView obj66;
+            private global::Microsoft.UI.Xaml.Controls.Button obj70;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj61ItemsSourceDisabled = false;
-            private static bool isobj62ItemsSourceDisabled = false;
-            private static bool isobj63ItemsSourceDisabled = false;
-            private static bool isobj63SelectedIndexDisabled = false;
+            private static bool isobj55ItemsSourceDisabled = false;
+            private static bool isobj56ItemsSourceDisabled = false;
+            private static bool isobj57ItemsSourceDisabled = false;
+            private static bool isobj57SelectedIndexDisabled = false;
+            private static bool isobj58ItemsSourceDisabled = false;
+            private static bool isobj59ItemsSourceDisabled = false;
+            private static bool isobj63ContentDisabled = false;
             private static bool isobj64ItemsSourceDisabled = false;
             private static bool isobj65ItemsSourceDisabled = false;
-            private static bool isobj69ContentDisabled = false;
-            private static bool isobj70ItemsSourceDisabled = false;
-            private static bool isobj71ItemsSourceDisabled = false;
-            private static bool isobj72ItemsSourceDisabled = false;
-            private static bool isobj76ContentDisabled = false;
+            private static bool isobj66ItemsSourceDisabled = false;
+            private static bool isobj70ContentDisabled = false;
 
             private ListAndTemplateTests_obj1_BindingsTracking bindingsTracking;
 
@@ -10090,49 +6069,49 @@ namespace BindTestbed
 
             public void Disable(int lineNumber, int columnNumber)
             {
-                if (lineNumber == 136 && columnNumber == 39)
+                if (lineNumber == 117 && columnNumber == 39)
                 {
-                    isobj61ItemsSourceDisabled = true;
+                    isobj55ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 148 && columnNumber == 114)
+                else if (lineNumber == 129 && columnNumber == 114)
                 {
-                    isobj62ItemsSourceDisabled = true;
+                    isobj56ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 151 && columnNumber == 112)
+                else if (lineNumber == 132 && columnNumber == 112)
                 {
-                    isobj63ItemsSourceDisabled = true;
+                    isobj57ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 151 && columnNumber == 164)
+                else if (lineNumber == 132 && columnNumber == 164)
                 {
-                    isobj63SelectedIndexDisabled = true;
+                    isobj57SelectedIndexDisabled = true;
                 }
-                else if (lineNumber == 154 && columnNumber == 111)
+                else if (lineNumber == 135 && columnNumber == 111)
+                {
+                    isobj58ItemsSourceDisabled = true;
+                }
+                else if (lineNumber == 138 && columnNumber == 121)
+                {
+                    isobj59ItemsSourceDisabled = true;
+                }
+                else if (lineNumber == 191 && columnNumber == 29)
+                {
+                    isobj63ContentDisabled = true;
+                }
+                else if (lineNumber == 174 && columnNumber == 118)
                 {
                     isobj64ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 157 && columnNumber == 121)
+                else if (lineNumber == 175 && columnNumber == 116)
                 {
                     isobj65ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 210 && columnNumber == 29)
+                else if (lineNumber == 176 && columnNumber == 59)
                 {
-                    isobj69ContentDisabled = true;
+                    isobj66ItemsSourceDisabled = true;
                 }
-                else if (lineNumber == 193 && columnNumber == 118)
+                else if (lineNumber == 161 && columnNumber == 29)
                 {
-                    isobj70ItemsSourceDisabled = true;
-                }
-                else if (lineNumber == 194 && columnNumber == 116)
-                {
-                    isobj71ItemsSourceDisabled = true;
-                }
-                else if (lineNumber == 195 && columnNumber == 59)
-                {
-                    isobj72ItemsSourceDisabled = true;
-                }
-                else if (lineNumber == 180 && columnNumber == 29)
-                {
-                    isobj76ContentDisabled = true;
+                    isobj70ContentDisabled = true;
                 }
             }
 
@@ -10142,35 +6121,35 @@ namespace BindTestbed
             {
                 switch(connectionId)
                 {
-                    case 61: // ListAndTemplateTests.xaml line 136
-                        this.obj61 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                    case 55: // ListAndTemplateTests.xaml line 117
+                        this.obj55 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 62: // ListAndTemplateTests.xaml line 148
-                        this.obj62 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                    case 56: // ListAndTemplateTests.xaml line 129
+                        this.obj56 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 63: // ListAndTemplateTests.xaml line 151
-                        this.obj63 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                    case 57: // ListAndTemplateTests.xaml line 132
+                        this.obj57 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 64: // ListAndTemplateTests.xaml line 154
+                    case 58: // ListAndTemplateTests.xaml line 135
+                        this.obj58 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                        break;
+                    case 59: // ListAndTemplateTests.xaml line 138
+                        this.obj59 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
+                        break;
+                    case 63: // ListAndTemplateTests.xaml line 190
+                        this.obj63 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                        break;
+                    case 64: // ListAndTemplateTests.xaml line 174
                         this.obj64 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 65: // ListAndTemplateTests.xaml line 157
+                    case 65: // ListAndTemplateTests.xaml line 175
                         this.obj65 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 69: // ListAndTemplateTests.xaml line 209
-                        this.obj69 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    case 66: // ListAndTemplateTests.xaml line 176
+                        this.obj66 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                         break;
-                    case 70: // ListAndTemplateTests.xaml line 193
-                        this.obj70 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
-                        break;
-                    case 71: // ListAndTemplateTests.xaml line 194
-                        this.obj71 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
-                        break;
-                    case 72: // ListAndTemplateTests.xaml line 195
-                        this.obj72 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
-                        break;
-                    case 76: // ListAndTemplateTests.xaml line 180
-                        this.obj76 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    case 70: // ListAndTemplateTests.xaml line 161
+                        this.obj70 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                         break;
                     default:
                         break;
@@ -10280,28 +6259,28 @@ namespace BindTestbed
                 this.bindingsTracking.UpdateChildListeners_Model_Employees(obj);
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 148
-                    if (!isobj62ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 129
+                    if (!isobj56ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj62, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj56, obj, null);
                     }
-                    // ListAndTemplateTests.xaml line 151
-                    if (!isobj63ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 132
+                    if (!isobj57ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj63, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj57, obj, null);
                     }
-                    // ListAndTemplateTests.xaml line 157
-                    if (!isobj65ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 138
+                    if (!isobj59ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj65, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj59, obj, null);
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 136
-                    if (!isobj61ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 117
+                    if (!isobj55ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj61, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj55, obj, null);
                     }
                 }
             }
@@ -10319,10 +6298,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 151
-                    if (!isobj63SelectedIndexDisabled)
+                    // ListAndTemplateTests.xaml line 132
+                    if (!isobj57SelectedIndexDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_Selector_SelectedIndex(this.obj63, obj);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_Selector_SelectedIndex(this.obj57, obj);
                     }
                 }
             }
@@ -10342,25 +6321,25 @@ namespace BindTestbed
                 this.bindingsTracking.UpdateChildListeners_Model_ManagerProp_ReportsOC(obj);
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 154
+                    // ListAndTemplateTests.xaml line 135
+                    if (!isobj58ItemsSourceDisabled)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj58, obj, null);
+                    }
+                    // ListAndTemplateTests.xaml line 174
                     if (!isobj64ItemsSourceDisabled)
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj64, obj, null);
                     }
-                    // ListAndTemplateTests.xaml line 193
-                    if (!isobj70ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 175
+                    if (!isobj65ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj70, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj65, obj, null);
                     }
-                    // ListAndTemplateTests.xaml line 194
-                    if (!isobj71ItemsSourceDisabled)
+                    // ListAndTemplateTests.xaml line 176
+                    if (!isobj66ItemsSourceDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj71, obj, null);
-                    }
-                    // ListAndTemplateTests.xaml line 195
-                    if (!isobj72ItemsSourceDisabled)
-                    {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj72, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(this.obj66, obj, null);
                     }
                 }
             }
@@ -10368,10 +6347,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 209
-                    if (!isobj69ContentDisabled)
+                    // ListAndTemplateTests.xaml line 190
+                    if (!isobj63ContentDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj69, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj63, obj, null);
                     }
                 }
             }
@@ -10379,10 +6358,10 @@ namespace BindTestbed
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    // ListAndTemplateTests.xaml line 180
-                    if (!isobj76ContentDisabled)
+                    // ListAndTemplateTests.xaml line 161
+                    if (!isobj70ContentDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj76, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj70, obj, null);
                     }
                 }
             }
@@ -10599,34 +6578,34 @@ namespace BindTestbed
         {
             switch(connectionId)
             {
-            case 60: // ListAndTemplateTests.xaml line 134
+            case 54: // ListAndTemplateTests.xaml line 115
                 {
                     this.LastName = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                 }
                 break;
-            case 62: // ListAndTemplateTests.xaml line 148
+            case 56: // ListAndTemplateTests.xaml line 129
                 {
                     this.FirstListView = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.ListView>(target);
                 }
                 break;
-            case 66: // ListAndTemplateTests.xaml line 160
+            case 60: // ListAndTemplateTests.xaml line 141
                 {
                     this.someButton = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                 }
                 break;
-            case 67: // ListAndTemplateTests.xaml line 218
+            case 61: // ListAndTemplateTests.xaml line 199
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element67 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element67).Click += this.UpdateValuesClick;
+                    global::Microsoft.UI.Xaml.Controls.Button element61 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element61).Click += this.UpdateValuesClick;
                 }
                 break;
-            case 68: // ListAndTemplateTests.xaml line 219
+            case 62: // ListAndTemplateTests.xaml line 200
                 {
-                    global::Microsoft.UI.Xaml.Controls.Button element68 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
-                    ((global::Microsoft.UI.Xaml.Controls.Button)element68).Click += this.ResetValuesClick;
+                    global::Microsoft.UI.Xaml.Controls.Button element62 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
+                    ((global::Microsoft.UI.Xaml.Controls.Button)element62).Click += this.ResetValuesClick;
                 }
                 break;
-            case 69: // ListAndTemplateTests.xaml line 209
+            case 63: // ListAndTemplateTests.xaml line 190
                 {
                     this.stringPropButton = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                 }
@@ -10659,7 +6638,7 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element1, bindings);
                 }
                 break;
-            case 3: // ListAndTemplateTests.xaml line 116
+            case 3: // ListAndTemplateTests.xaml line 98
                 {                    
                     global::Microsoft.UI.Xaml.Controls.StackPanel element3 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
                     ListAndTemplateTests_obj3_Bindings bindings = new ListAndTemplateTests_obj3_Bindings();
@@ -10670,84 +6649,73 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element3, bindings);
                 }
                 break;
-            case 8: // ListAndTemplateTests.xaml line 109
+            case 7: // ListAndTemplateTests.xaml line 91
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element8 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj8_Bindings bindings = new ListAndTemplateTests_obj8_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element7 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj7_Bindings bindings = new ListAndTemplateTests_obj7_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element8.DataContext);
-                    element8.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element8, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element8, bindings);
+                    bindings.SetDataRoot(element7.DataContext);
+                    element7.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element7, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element7, bindings);
                 }
                 break;
-            case 13: // ListAndTemplateTests.xaml line 106
+            case 12: // ListAndTemplateTests.xaml line 84
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element13 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj13_Bindings bindings = new ListAndTemplateTests_obj13_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element12 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj12_Bindings bindings = new ListAndTemplateTests_obj12_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element13.DataContext);
-                    element13.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element13, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element13, bindings);
+                    bindings.SetDataRoot(element12.DataContext);
+                    element12.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element12, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element12, bindings);
                 }
                 break;
-            case 15: // ListAndTemplateTests.xaml line 99
+            case 17: // ListAndTemplateTests.xaml line 81
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element15 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj15_Bindings bindings = new ListAndTemplateTests_obj15_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element17 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
+                    ListAndTemplateTests_obj17_Bindings bindings = new ListAndTemplateTests_obj17_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element15.DataContext);
-                    element15.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element15, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element15, bindings);
+                    bindings.SetDataRoot(element17.DataContext);
+                    element17.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element17, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element17, bindings);
                 }
                 break;
-            case 20: // ListAndTemplateTests.xaml line 96
+            case 19: // ListAndTemplateTests.xaml line 74
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element20 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj20_Bindings bindings = new ListAndTemplateTests_obj20_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element19 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj19_Bindings bindings = new ListAndTemplateTests_obj19_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element20.DataContext);
-                    element20.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element20, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element20, bindings);
+                    bindings.SetDataRoot(element19.DataContext);
+                    element19.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element19, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element19, bindings);
                 }
                 break;
-            case 22: // ListAndTemplateTests.xaml line 89
+            case 24: // ListAndTemplateTests.xaml line 71
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element22 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj22_Bindings bindings = new ListAndTemplateTests_obj22_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element24 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
+                    ListAndTemplateTests_obj24_Bindings bindings = new ListAndTemplateTests_obj24_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element22.DataContext);
-                    element22.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element22, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element22, bindings);
+                    bindings.SetDataRoot(element24.DataContext);
+                    element24.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element24, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element24, bindings);
                 }
                 break;
-            case 27: // ListAndTemplateTests.xaml line 86
+            case 26: // ListAndTemplateTests.xaml line 64
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element27 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj27_Bindings bindings = new ListAndTemplateTests_obj27_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element26 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj26_Bindings bindings = new ListAndTemplateTests_obj26_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element27.DataContext);
-                    element27.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element27, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element27, bindings);
+                    bindings.SetDataRoot(element26.DataContext);
+                    element26.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element26, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element26, bindings);
                 }
                 break;
-            case 29: // ListAndTemplateTests.xaml line 83
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element29 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj29_Bindings bindings = new ListAndTemplateTests_obj29_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element29.DataContext);
-                    element29.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element29, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element29, bindings);
-                }
-                break;
-            case 31: // ListAndTemplateTests.xaml line 79
+            case 31: // ListAndTemplateTests.xaml line 61
                 {                    
                     global::Microsoft.UI.Xaml.Controls.TextBlock element31 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
                     ListAndTemplateTests_obj31_Bindings bindings = new ListAndTemplateTests_obj31_Bindings();
@@ -10758,9 +6726,9 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element31, bindings);
                 }
                 break;
-            case 33: // ListAndTemplateTests.xaml line 75
+            case 33: // ListAndTemplateTests.xaml line 58
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.Button element33 = (global::Microsoft.UI.Xaml.Controls.Button)target;
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element33 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
                     ListAndTemplateTests_obj33_Bindings bindings = new ListAndTemplateTests_obj33_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element33.DataContext);
@@ -10769,9 +6737,9 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element33, bindings);
                 }
                 break;
-            case 35: // ListAndTemplateTests.xaml line 71
+            case 35: // ListAndTemplateTests.xaml line 54
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.Button element35 = (global::Microsoft.UI.Xaml.Controls.Button)target;
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element35 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
                     ListAndTemplateTests_obj35_Bindings bindings = new ListAndTemplateTests_obj35_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element35.DataContext);
@@ -10780,9 +6748,9 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element35, bindings);
                 }
                 break;
-            case 37: // ListAndTemplateTests.xaml line 64
+            case 37: // ListAndTemplateTests.xaml line 50
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element37 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    global::Microsoft.UI.Xaml.Controls.Button element37 = (global::Microsoft.UI.Xaml.Controls.Button)target;
                     ListAndTemplateTests_obj37_Bindings bindings = new ListAndTemplateTests_obj37_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element37.DataContext);
@@ -10791,9 +6759,20 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element37, bindings);
                 }
                 break;
-            case 40: // ListAndTemplateTests.xaml line 58
+            case 39: // ListAndTemplateTests.xaml line 46
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element40 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    global::Microsoft.UI.Xaml.Controls.Button element39 = (global::Microsoft.UI.Xaml.Controls.Button)target;
+                    ListAndTemplateTests_obj39_Bindings bindings = new ListAndTemplateTests_obj39_Bindings();
+                    returnValue = bindings;
+                    bindings.SetDataRoot(element39.DataContext);
+                    element39.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element39, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element39, bindings);
+                }
+                break;
+            case 40: // ListAndTemplateTests.xaml line 43
+                {                    
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element40 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
                     ListAndTemplateTests_obj40_Bindings bindings = new ListAndTemplateTests_obj40_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element40.DataContext);
@@ -10802,20 +6781,31 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element40, bindings);
                 }
                 break;
-            case 43: // ListAndTemplateTests.xaml line 52
+            case 41: // ListAndTemplateTests.xaml line 40
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element43 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj43_Bindings bindings = new ListAndTemplateTests_obj43_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.TextBlock element41 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
+                    ListAndTemplateTests_obj41_Bindings bindings = new ListAndTemplateTests_obj41_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element43.DataContext);
-                    element43.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element43, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element43, bindings);
+                    bindings.SetDataRoot(element41.DataContext);
+                    element41.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element41, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element41, bindings);
                 }
                 break;
-            case 46: // ListAndTemplateTests.xaml line 48
+            case 42: // ListAndTemplateTests.xaml line 34
                 {                    
-                    global::BindTestbed.NullableTemplateValueTarget element46 = (global::BindTestbed.NullableTemplateValueTarget)target;
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element42 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj42_Bindings bindings = new ListAndTemplateTests_obj42_Bindings();
+                    returnValue = bindings;
+                    bindings.SetDataRoot(element42.DataContext);
+                    element42.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element42, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element42, bindings);
+                }
+                break;
+            case 46: // ListAndTemplateTests.xaml line 28
+                {                    
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element46 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
                     ListAndTemplateTests_obj46_Bindings bindings = new ListAndTemplateTests_obj46_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element46.DataContext);
@@ -10824,19 +6814,7 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element46, bindings);
                 }
                 break;
-            case 48: // ListAndTemplateTests.xaml line 44
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element48 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj48_Bindings bindings = new ListAndTemplateTests_obj48_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element48.DataContext);
-                    bindings.SetConverterLookupRoot(this);
-                    element48.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element48, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element48, bindings);
-                }
-                break;
-            case 50: // ListAndTemplateTests.xaml line 40
+            case 50: // ListAndTemplateTests.xaml line 25
                 {                    
                     global::Microsoft.UI.Xaml.Controls.TextBlock element50 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
                     ListAndTemplateTests_obj50_Bindings bindings = new ListAndTemplateTests_obj50_Bindings();
@@ -10847,9 +6825,9 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element50, bindings);
                 }
                 break;
-            case 52: // ListAndTemplateTests.xaml line 36
+            case 52: // ListAndTemplateTests.xaml line 20
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element52 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
+                    global::Microsoft.UI.Xaml.Controls.Grid element52 = (global::Microsoft.UI.Xaml.Controls.Grid)target;
                     ListAndTemplateTests_obj52_Bindings bindings = new ListAndTemplateTests_obj52_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element52.DataContext);
@@ -10858,81 +6836,37 @@ namespace BindTestbed
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element52, bindings);
                 }
                 break;
-            case 53: // ListAndTemplateTests.xaml line 33
+            case 68: // ListAndTemplateTests.xaml line 179
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element53 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj53_Bindings bindings = new ListAndTemplateTests_obj53_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.Grid element68 = (global::Microsoft.UI.Xaml.Controls.Grid)target;
+                    ListAndTemplateTests_obj68_Bindings bindings = new ListAndTemplateTests_obj68_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element53.DataContext);
-                    element53.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element53, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element53, bindings);
+                    bindings.SetDataRoot(element68.DataContext);
+                    element68.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element68, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element68, bindings);
                 }
                 break;
-            case 54: // ListAndTemplateTests.xaml line 30
+            case 72: // ListAndTemplateTests.xaml line 164
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element54 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj54_Bindings bindings = new ListAndTemplateTests_obj54_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element72 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj72_Bindings bindings = new ListAndTemplateTests_obj72_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element54.DataContext);
-                    element54.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element54, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element54, bindings);
+                    bindings.SetDataRoot(element72.DataContext);
+                    element72.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element72, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element72, bindings);
                 }
                 break;
-            case 56: // ListAndTemplateTests.xaml line 27
+            case 75: // ListAndTemplateTests.xaml line 120
                 {                    
-                    global::Microsoft.UI.Xaml.Controls.TextBlock element56 = (global::Microsoft.UI.Xaml.Controls.TextBlock)target;
-                    ListAndTemplateTests_obj56_Bindings bindings = new ListAndTemplateTests_obj56_Bindings();
+                    global::Microsoft.UI.Xaml.Controls.StackPanel element75 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
+                    ListAndTemplateTests_obj75_Bindings bindings = new ListAndTemplateTests_obj75_Bindings();
                     returnValue = bindings;
-                    bindings.SetDataRoot(element56.DataContext);
-                    element56.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element56, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element56, bindings);
-                }
-                break;
-            case 58: // ListAndTemplateTests.xaml line 21
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.Grid element58 = (global::Microsoft.UI.Xaml.Controls.Grid)target;
-                    ListAndTemplateTests_obj58_Bindings bindings = new ListAndTemplateTests_obj58_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element58.DataContext);
-                    element58.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element58, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element58, bindings);
-                }
-                break;
-            case 74: // ListAndTemplateTests.xaml line 198
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.Grid element74 = (global::Microsoft.UI.Xaml.Controls.Grid)target;
-                    ListAndTemplateTests_obj74_Bindings bindings = new ListAndTemplateTests_obj74_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element74.DataContext);
-                    element74.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element74, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element74, bindings);
-                }
-                break;
-            case 78: // ListAndTemplateTests.xaml line 183
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element78 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj78_Bindings bindings = new ListAndTemplateTests_obj78_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element78.DataContext);
-                    element78.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element78, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element78, bindings);
-                }
-                break;
-            case 81: // ListAndTemplateTests.xaml line 139
-                {                    
-                    global::Microsoft.UI.Xaml.Controls.StackPanel element81 = (global::Microsoft.UI.Xaml.Controls.StackPanel)target;
-                    ListAndTemplateTests_obj81_Bindings bindings = new ListAndTemplateTests_obj81_Bindings();
-                    returnValue = bindings;
-                    bindings.SetDataRoot(element81.DataContext);
-                    element81.DataContextChanged += bindings.DataContextChangedHandler;
-                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element81, bindings);
-                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element81, bindings);
+                    bindings.SetDataRoot(element75.DataContext);
+                    element75.DataContextChanged += bindings.DataContextChangedHandler;
+                    global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element75, bindings);
+                    global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element75, bindings);
                 }
                 break;
             }

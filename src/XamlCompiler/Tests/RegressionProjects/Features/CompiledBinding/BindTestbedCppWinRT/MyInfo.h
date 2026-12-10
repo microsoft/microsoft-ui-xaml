@@ -3,16 +3,11 @@
 #pragma once
 
 #include "MyInfo.g.h"
-#include <functional>
 
 namespace winrt::BindTestbed::implementation
 {
     struct MyInfo : MyInfoT<MyInfo>
     {
-        inline static std::function<void()> OnParse;
-        static BindTestbed::MyInfo Parse(hstring const& value);
-        static hstring BindingAccessKey() { return L"A"; }
-
         MyInfo()
         {}
 

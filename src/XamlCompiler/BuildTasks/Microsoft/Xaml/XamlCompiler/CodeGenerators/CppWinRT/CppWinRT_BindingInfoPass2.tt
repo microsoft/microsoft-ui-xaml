@@ -71,7 +71,10 @@ void XamlBindings::DataContextChanged(
     FrameworkElement const&,
     DataContextChangedEventArgs const& args)
 {
-    _pBindings->DataContextChanged(args.NewValue());
+    if (_pBindings->SetDataRoot(args.NewValue()))
+    {
+        Update();
+    }
 }
 
 void XamlBindings::SubscribeForDataContextChanged(FrameworkElement const& object)
@@ -247,6 +250,29 @@ void XamlBindingTrackingBase::UpdateCollectionChangedListener(
     if (!cache && obj)
     {
         cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+<# // Weak-ref overload matching PropertyChanged/DependencyPropertyChanged/ErrorsChanged so #>
+<# // observing INotifyCollectionChanged on a Page or named DataTemplate visual root (which owns #>
+<# // the bindings object) does not form a reference cycle. #>
+void XamlBindingTrackingBase::UpdateCollectionChangedListener(
+    INotifyCollectionChanged const& obj,
+    ::winrt::weak_ref<<#=Projection(KnownNamespaces.XamlInterop)#>::INotifyCollectionChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyCollectionChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
         token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
     }
 }

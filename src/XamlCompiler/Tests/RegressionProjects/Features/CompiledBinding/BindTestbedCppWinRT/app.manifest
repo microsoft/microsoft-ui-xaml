@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation.
+ Licensed under the MIT License. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity name="BindTestbed" version="1.0.0.0" type="win32" />
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

@@ -8,6 +8,10 @@ using System.Xaml;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
+    // Represents one x:Bind binding scope: the file root (Page, UserControl, or ResourceDictionary),
+    // a DataTemplate, or a ControlTemplate. Each BindUniverse generates its own *_objN_Bindings class
+    // with a RootStep for the scope's data root (and optionally an ElementRootStep for named template
+    // elements and StaticRootStep nodes for static class members).
     internal class BindUniverse : IBindUniverse
     {
         private IEnumerable<string> distinctConvertersUsed;
@@ -82,6 +86,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     if (outerScopeNamedElementList.Any())
                     {
                         var element = outerScopeNamedElementList.First();
+                        // A named DataTemplate visual root is stored as a weak reference in its
+                        // bindings field (UpdateCallParamOverride, e.g., "obj5") to avoid a cycle.
+                        // Require UpdateCallParamOverride so a named Page root (which is accessed
+                        // through this.dataRoot.<Name> rather than a weak bindings field) stays strong.
+                        step.IsWeakRef = element.IsWeakRef && !string.IsNullOrEmpty(step.UpdateCallParamOverride);
 
                         if (currentUniverse == this)
                         {
@@ -258,23 +267,86 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public bool HasFunctionBindings => BindPathSteps.Where(s => s.Value is FunctionStep).Count() > 0;
 
+        // True for a DataTemplate binding scope (excludes file roots such as Page/UserControl and ControlTemplates).
         internal bool NeedsIDataTemplateExtension => !IsFileRoot && !RootElement.Type.IsDerivedFromControlTemplate();
 
-        // Parsing BindBack or event handlers can add static roots that have no forward update.
-        // Only a forward-bound static path may initialize a template without a data item.
+        // True when a DataTemplate contains at least one forward static x:Bind path that does not
+        // depend on the data item, enabling UpdateStaticBindings when DataContext is null.
+        //
+        // In x:Bind, the "root" is the starting point of a binding path: either an object (such as
+        // the bound item or a named template element) or a static class (a "static root", such as
+        // model:DataModel in Text="{x:Bind model:DataModel.GetTitleStatic()}").
+        //
+        // An x:Bind can run in two directions:
+        //   - Forward (source -> target): reads a property getter or calls a function to populate a
+        //     control property (for example, Text="{x:Bind model:DataModel.GetTitleStatic()}").
+        //   - Reverse (target -> source): writes UI edits back to the source in Mode=TwoWay. A
+        //     property binding writes back to the same property setter, whereas a function binding
+        //     cannot assign back to a function and instead uses BindBack (for example,
+        //     Text="{x:Bind model:Helpers.GetText(), Mode=TwoWay, BindBack=model:Helpers.SetText}").
+        //
+        // Because BindBack callbacks and event handlers (such as Click="{x:Bind model:Helpers.OnClick}")
+        // can also add a StaticRootStep to BindPathSteps without creating any forward update, checking
+        // for a StaticRootStep alone is not enough. Instead, check forward BindAssignments explicitly
+        // (PathStep.IsIncludedInUpdate) for a static root that does not depend on the data item:
+        //   Qualifies:
+        //     Text="{x:Bind model:DataModel.GetTitleStatic()}"
+        //     IsOn="{x:Bind model:FakeSettings.Instance.BoolSetting, Mode=OneWay}"
+        //   Does NOT qualify:
+        //     Text="{x:Bind model:Formatter.Format(ItemName)}" — depends on the data item via ItemName.
+        //     Text="{x:Bind ItemText, Mode=TwoWay, BindBack=model:Helpers.SetStatic}" — static root is
+        //       only on the reverse BindBack side, not a forward update.
+        //     Click="{x:Bind model:Helpers.OnClickStatic}" — event handler, not a forward binding.
         internal bool NeedsStaticBindingsUpdate => NeedsIDataTemplateExtension &&
-            BindPathSteps.Values.Any(step => step.IsIncludedInUpdate && step.Parent is StaticRootStep);
+            BindAssignments.Any(assignment =>
+                assignment.PathStep != null &&
+                assignment.PathStep.IsIncludedInUpdate &&
+                BindAssignment.UsesStaticRoot(assignment.PathStep) &&
+                !BindAssignment.UsesDataRoot(assignment.PathStep));
 
+        // True when generated code must emit itemBindingsInitialized (_itemBindingsInitialized in
+        // C++/WinRT) in addition to initialized, so item-dependent TwoWay bindings stay inactive
+        // while only UpdateStaticBindings has run.
         internal bool NeedsItemBindingInitialization =>
             BindAssignments.Any(assignment => assignment.NeedsItemBindingInitialization);
 
-        // Omit the synthetic root conversion only when no path needs the item, not merely
-        // because a static binding exists. Root assignments/dependents include whole-item
-        // bindings/arguments; all children include reverse-only receivers and event paths.
+        // True when generated code must emit a hasDataRoot (_hasDataRoot in C++/WinRT) flag to
+        // distinguish an absent/null item from default(T) and from static-only initialization.
+        // Required for bindings when any of these apply:
+        //   1. An item-dependent TwoWay binding tracks item initialization or guards reverse writes.
+        //   2. A deferred element (x:Load / x:DeferLoadStrategy="Lazy") caches item-dependent values.
+        //   3. A function binding generates a TryGet_* helper on the data RootStep. Generated
+        //      TryGet_* helpers safely fetch each receiver or argument before invoking a function,
+        //      and must return false on the data RootStep when no item is present.
+        // C++/WinRT uses this property directly because WinRT IDL structs cannot declare instance
+        // methods or delegate fields, and member event bindings on reference-type roots already guard
+        // on GetDataRoot() != nullptr after ClearDataRoot().
+        internal bool NeedsHasDataRootForBindings => NeedsStaticBindingsUpdate &&
+            !IsDataIndependentUntypedTemplate &&
+            (NeedsItemBindingInitialization ||
+                BindAssignments.Any(assignment => assignment.NeedsDataRootForDeferredReplay) ||
+                TryGetValueSteps.OfType<RootStep>().Any(root => !root.IsElementRoot));
+
+        // C# extends NeedsHasDataRootForBindings to also emit hasDataRoot for event bindings on
+        // value-type (struct) or direct-delegate data roots, which lack a nullable parent check.
+        internal bool NeedsHasDataRoot => NeedsHasDataRootForBindings ||
+            (NeedsStaticBindingsUpdate && !IsDataIndependentUntypedTemplate &&
+                BoundEventAssignments.Any(assignment => assignment.NeedsDataRootForInvocation));
+
+        // True for a static-enabled DataTemplate without x:DataType where no binding path touches
+        // the data item. Without x:DataType, XamlCompiler assigns DataTemplate as a synthetic
+        // fallback DataRootType; omitting dataRoot and its cast allows arbitrary Content or inherited
+        // DataContext values (such as a string or view model) without throwing InvalidCastException.
+        // All three collections on RootStep must be empty to confirm the data item is completely unused:
+        //   - BindAssignments: whole-item bindings such as Tag="{x:Bind}".
+        //   - Dependents: function bindings that pass the whole data item itself as an argument.
+        //   - Children: any property, method, cast, event, or BindBack path rooted at the data item
+        //     (for example, {x:Bind Name}, {x:Bind model:Formatter.Format(Name)}, Click="{x:Bind OnClick}",
+        //     or BindBack=Receiver.SetText).
         internal bool IsDataIndependentUntypedTemplate => NeedsStaticBindingsUpdate &&
             RootElement.IsUntypedDataTemplateRoot &&
             !RootStep.BindAssignments.Any() && !RootStep.Dependents.Any() &&
-            RootStep.Children.All(step => step is RootNamedElementStep);
+            !RootStep.Children.Any();
 
         internal bool NeedsIDataTemplateComponent => !IsFileRoot;
 
@@ -290,6 +362,28 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
+        // Returns the receiver step that a generated Invoke_* method must retrieve via TryGet_*
+        // before calling functionStep, or null when inline access is safe.
+        // Generated bindings do not invoke x:Bind functions immediately during property traversal;
+        // instead, they queue delegates in PendingFunctionBindings and run them together in
+        // CompleteUpdate. In a static-enabled DataTemplate where SetDataRoot(null) clears dataRoot,
+        // an earlier queued function can reentrantly set DataContext = null before a later queued
+        // item method runs (including a zero-argument call such as {x:Bind GetTipOfTheDay()}).
+        // Returning functionStep.Parent forces Invoke_* to check hasDataRoot via TryGet_* rather
+        // than invoking on a cleared reference or default(T) value type.
+        internal BindPathStep GetFunctionInstanceStep(FunctionStep functionStep)
+        {
+            if (functionStep.InstanceStep != null)
+            {
+                return functionStep.InstanceStep;
+            }
+            if (NeedsStaticBindingsUpdate && BindAssignment.UsesDataRoot(functionStep.Parent))
+            {
+                return functionStep.Parent;
+            }
+            return null;
+        }
+
         public IEnumerable<BindPathStep> TryGetValueSteps
         {
             get
@@ -302,9 +396,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         AddTryGetValueStep(steps, param.Path);
                     }
 
-                    if (functionStep.InstanceStep != null)
+                    BindPathStep instanceStep = GetFunctionInstanceStep(functionStep);
+                    if (instanceStep != null)
                     {
-                        AddTryGetValueStep(steps, functionStep.InstanceStep);
+                        AddTryGetValueStep(steps, instanceStep);
                     }
                 }
                 return steps.Values;

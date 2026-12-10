@@ -77,36 +77,36 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     "{\r\n    Initialize();\r\n}\r\n\r\nvoid XamlBindings::Activated(IInspectable const&, Win" +
                     "dowActivatedEventArgs const&)\r\n{\r\n    Initialize();\r\n}\r\n\r\nvoid XamlBindings::Dat" +
                     "aContextChanged(\r\n    FrameworkElement const&,\r\n    DataContextChangedEventArgs " +
-                    "const& args)\r\n{\r\n    _pBindings->DataContextChanged(args.NewValue());\r\n}\r\n\r\nvoid" +
-                    " XamlBindings::SubscribeForDataContextChanged(FrameworkElement const& object)\r\n{" +
-                    "\r\n    _pBindings->SubscribeForDataContextChanged(object, *this);\r\n}\r\n\r\nvoid Xaml" +
-                    "Bindings::DisconnectUnloadedObject(int connectionId)\r\n{\r\n    _pBindings->Disconn" +
-                    "ectUnloadedObject(connectionId);\r\n}\r\n\r\nvoid XamlBindings::Connect(int connection" +
-                    "Id, IInspectable const& target)\r\n{\r\n    _pBindings->Connect(connectionId, target" +
-                    ");\r\n}\r\n\r\nIComponentConnector XamlBindings::GetBindingConnector(int32_t, IInspect" +
-                    "able const&)\r\n{\r\n    return nullptr;\r\n}\r\n\r\nbool XamlBindings::ProcessBinding(uns" +
-                    "igned int)\r\n{\r\n    throw ::winrt::hresult_not_implemented {};\r\n}\r\n\r\nint XamlBind" +
-                    "ings::ProcessBindings(ContainerContentChangingEventArgs const& args)\r\n{\r\n    int" +
-                    "32_t nextPhase;\r\n    _pBindings->ProcessBindings(args.Item(), args.ItemIndex(), " +
-                    "args.Phase(), nextPhase);\r\n    return nextPhase;\r\n}\r\n\r\nvoid XamlBindings::ResetT" +
-                    "emplate()\r\n{\r\n    _pBindings->Recycle();\r\n}\r\n\r\nvoid XamlBindings::ProcessBinding" +
-                    "s(\r\n    IInspectable const& item, int itemIndex, int phase, int32_t& nextPhase)\r" +
-                    "\n{\r\n    _pBindings->ProcessBindings(item, itemIndex, phase, nextPhase);\r\n}\r\n\r\nvo" +
-                    "id XamlBindings::Recycle()\r\n{\r\n    _pBindings->Recycle();\r\n}\r\n\r\n// XamlBindingTr" +
-                    "ackingBase\r\n\r\nXamlBindingTrackingBase::XamlBindingTrackingBase()\r\n{\r\n}\r\n\r\nvoid X" +
-                    "amlBindingTrackingBase::SetListener(IXamlBindingTracking* pBindings)\r\n{\r\n    _pB" +
-                    "indingsTrackingWeakRef = pBindings;\r\n}\r\n\r\nvoid XamlBindingTrackingBase::Property" +
-                    "Changed(\r\n    IInspectable const& sender,\r\n    PropertyChangedEventArgs const&  " +
-                    "e)\r\n{\r\n    if (_pBindingsTrackingWeakRef)\r\n    {\r\n        _pBindingsTrackingWeak" +
-                    "Ref->PropertyChanged(sender, e);\r\n    }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::Coll" +
-                    "ectionChanged(\r\n    IInspectable const& sender,\r\n    NotifyCollectionChangedEven" +
-                    "tArgs const& e)\r\n{\r\n    if (_pBindingsTrackingWeakRef)\r\n    {\r\n        _pBinding" +
-                    "sTrackingWeakRef->CollectionChanged(sender, e);\r\n    }\r\n}\r\n\r\nvoid XamlBindingTra" +
-                    "ckingBase::DependencyPropertyChanged(\r\n    DependencyObject const& sender,\r\n    " +
-                    "DependencyProperty const& prop)\r\n{\r\n    if (_pBindingsTrackingWeakRef)\r\n    {\r\n " +
-                    "       _pBindingsTrackingWeakRef->DependencyPropertyChanged(sender, prop);\r\n    " +
-                    "}\r\n}\r\n\r\nvoid XamlBindingTrackingBase::VectorChanged(\r\n    IInspectable const& se" +
-                    "nder,\r\n    ");
+                    "const& args)\r\n{\r\n    if (_pBindings->SetDataRoot(args.NewValue()))\r\n    {\r\n     " +
+                    "   Update();\r\n    }\r\n}\r\n\r\nvoid XamlBindings::SubscribeForDataContextChanged(Fram" +
+                    "eworkElement const& object)\r\n{\r\n    _pBindings->SubscribeForDataContextChanged(o" +
+                    "bject, *this);\r\n}\r\n\r\nvoid XamlBindings::DisconnectUnloadedObject(int connectionI" +
+                    "d)\r\n{\r\n    _pBindings->DisconnectUnloadedObject(connectionId);\r\n}\r\n\r\nvoid XamlBi" +
+                    "ndings::Connect(int connectionId, IInspectable const& target)\r\n{\r\n    _pBindings" +
+                    "->Connect(connectionId, target);\r\n}\r\n\r\nIComponentConnector XamlBindings::GetBind" +
+                    "ingConnector(int32_t, IInspectable const&)\r\n{\r\n    return nullptr;\r\n}\r\n\r\nbool Xa" +
+                    "mlBindings::ProcessBinding(unsigned int)\r\n{\r\n    throw ::winrt::hresult_not_impl" +
+                    "emented {};\r\n}\r\n\r\nint XamlBindings::ProcessBindings(ContainerContentChangingEven" +
+                    "tArgs const& args)\r\n{\r\n    int32_t nextPhase;\r\n    _pBindings->ProcessBindings(a" +
+                    "rgs.Item(), args.ItemIndex(), args.Phase(), nextPhase);\r\n    return nextPhase;\r\n" +
+                    "}\r\n\r\nvoid XamlBindings::ResetTemplate()\r\n{\r\n    _pBindings->Recycle();\r\n}\r\n\r\nvoi" +
+                    "d XamlBindings::ProcessBindings(\r\n    IInspectable const& item, int itemIndex, i" +
+                    "nt phase, int32_t& nextPhase)\r\n{\r\n    _pBindings->ProcessBindings(item, itemInde" +
+                    "x, phase, nextPhase);\r\n}\r\n\r\nvoid XamlBindings::Recycle()\r\n{\r\n    _pBindings->Rec" +
+                    "ycle();\r\n}\r\n\r\n// XamlBindingTrackingBase\r\n\r\nXamlBindingTrackingBase::XamlBinding" +
+                    "TrackingBase()\r\n{\r\n}\r\n\r\nvoid XamlBindingTrackingBase::SetListener(IXamlBindingTr" +
+                    "acking* pBindings)\r\n{\r\n    _pBindingsTrackingWeakRef = pBindings;\r\n}\r\n\r\nvoid Xam" +
+                    "lBindingTrackingBase::PropertyChanged(\r\n    IInspectable const& sender,\r\n    Pro" +
+                    "pertyChangedEventArgs const&  e)\r\n{\r\n    if (_pBindingsTrackingWeakRef)\r\n    {\r\n" +
+                    "        _pBindingsTrackingWeakRef->PropertyChanged(sender, e);\r\n    }\r\n}\r\n\r\nvoid" +
+                    " XamlBindingTrackingBase::CollectionChanged(\r\n    IInspectable const& sender,\r\n " +
+                    "   NotifyCollectionChangedEventArgs const& e)\r\n{\r\n    if (_pBindingsTrackingWeak" +
+                    "Ref)\r\n    {\r\n        _pBindingsTrackingWeakRef->CollectionChanged(sender, e);\r\n " +
+                    "   }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::DependencyPropertyChanged(\r\n    Depende" +
+                    "ncyObject const& sender,\r\n    DependencyProperty const& prop)\r\n{\r\n    if (_pBind" +
+                    "ingsTrackingWeakRef)\r\n    {\r\n        _pBindingsTrackingWeakRef->DependencyProper" +
+                    "tyChanged(sender, prop);\r\n    }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::VectorChange" +
+                    "d(\r\n    IInspectable const& sender,\r\n    ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundationCollections)));
             this.Write("::IVectorChangedEventArgs const& e)\r\n{\r\n    if (_pBindingsTrackingWeakRef)\r\n    {" +
                     "\r\n        _pBindingsTrackingWeakRef->VectorChanged(sender, e);\r\n    }\r\n}\r\n\r\nvoid" +
@@ -144,27 +144,91 @@ void XamlBindingTrackingBase::UpdatePropertyChangedListener(
     INotifyPropertyChanged const& obj,
     ::winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlData)));
-            this.Write("::INotifyPropertyChanged>& cacheRef,\r\n    ::winrt::event_token& token)\r\n{\r\n    IN" +
-                    "otifyPropertyChanged cache = cacheRef.get();\r\n    if (cache && cache != obj)\r\n  " +
-                    "  {\r\n        cache.PropertyChanged(token);\r\n        cache = nullptr;\r\n        ca" +
-                    "cheRef = nullptr;\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cacheRef = ca" +
-                    "che = obj;\r\n        token = obj.PropertyChanged({ this, &XamlBindingTrackingBase" +
-                    "::PropertyChanged });\r\n    }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::UpdateCollectio" +
-                    "nChangedListener(\r\n    INotifyCollectionChanged const& obj,\r\n    INotifyCollecti" +
-                    "onChanged& cache,\r\n    ::winrt::event_token& token)\r\n{\r\n    if (cache && cache !" +
-                    "= obj)\r\n    {\r\n        cache.CollectionChanged(token);\r\n        cache = nullptr;" +
-                    "\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cache = obj;\r\n        token = " +
-                    "obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });\r\n " +
-                    "   }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener" +
-                    "(\r\n    DependencyObject const& obj,\r\n    DependencyProperty const& property,\r\n  " +
-                    "  DependencyObject& cache,\r\n    int64_t& token)\r\n{\r\n    if (cache && cache != ob" +
-                    "j)\r\n    {\r\n        cache.UnregisterPropertyChangedCallback(property, token);\r\n  " +
-                    "      cache = nullptr;\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cache = " +
-                    "obj;\r\n        token = obj.RegisterPropertyChangedCallback(property, \r\n          " +
-                    "  { this, &XamlBindingTrackingBase::DependencyPropertyChanged });\r\n    }\r\n}\r\n\r\nv" +
-                    "oid XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(\r\n    Depen" +
-                    "dencyObject const& obj,\r\n    DependencyProperty const& property,\r\n    winrt::wea" +
-                    "k_ref<");
+            this.Write(@"::INotifyPropertyChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyPropertyChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.PropertyChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
+        token = obj.PropertyChanged({ this, &XamlBindingTrackingBase::PropertyChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateCollectionChangedListener(
+    INotifyCollectionChanged const& obj,
+    INotifyCollectionChanged& cache,
+    ::winrt::event_token& token)
+{
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+");
+ // Weak-ref overload matching PropertyChanged/DependencyPropertyChanged/ErrorsChanged so 
+ // observing INotifyCollectionChanged on a Page or named DataTemplate visual root (which owns 
+ // the bindings object) does not form a reference cycle. 
+            this.Write("void XamlBindingTrackingBase::UpdateCollectionChangedListener(\r\n    INotifyCollec" +
+                    "tionChanged const& obj,\r\n    ::winrt::weak_ref<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlInterop)));
+            this.Write(@"::INotifyCollectionChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyCollectionChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(
+    DependencyObject const& obj,
+    DependencyProperty const& property,
+    DependencyObject& cache,
+    int64_t& token)
+{
+    if (cache && cache != obj)
+    {
+        cache.UnregisterPropertyChangedCallback(property, token);
+        cache = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cache = obj;
+        token = obj.RegisterPropertyChangedCallback(property, 
+            { this, &XamlBindingTrackingBase::DependencyPropertyChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(
+    DependencyObject const& obj,
+    DependencyProperty const& property,
+    winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
             this.Write(@"::DependencyObject>& cacheRef,
     int64_t& token)

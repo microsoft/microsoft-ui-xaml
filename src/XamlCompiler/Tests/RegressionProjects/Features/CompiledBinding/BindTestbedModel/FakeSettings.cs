@@ -27,6 +27,7 @@ namespace BindTestbedModel
             StaticBindBackValue = (string)value;
         }
 
+        // String-typed overload for C++/WinRT TextBlock.Text BindBack tests (C# binds TextBlock.Tag of type object).
         public static void SetFormattedTextStatic(string value)
         {
             SetFormattedSettingStatic(value);
@@ -38,9 +39,6 @@ namespace BindTestbedModel
         }
 
         private bool boolSetting;
-        public FakeSettings Child => this;
-        public string Name => "item";
-
         public bool BoolSetting
         {
             get { return boolSetting; }

@@ -48,6 +48,9 @@ namespace UnitTests
             AssertNamedTemplateSourceConnection(CodeGenLanguage.CppWinRT, true);
         }
 
+        // Verifies that named x:Bind source elements (x:Name="...") without x:Bind attributes of
+        // their own still receive x:ConnectionId in rewritten XAML and a matching Connect case across
+        // Page, DataTemplate, and ControlTemplate scopes (both eager and x:DeferLoadStrategy="Lazy").
         private void AssertNamedTemplateSourceConnection(CodeGenLanguage language, bool deferred)
         {
             string deferredAttribute = deferred ? "x:DeferLoadStrategy='Lazy'" : "";
@@ -103,7 +106,8 @@ namespace UnitTests
                 string id = connection.Groups["id"].Value;
                 if (language == CodeGenLanguage.CSharp)
                 {
-                    // Disconnect and connector-factory switches reuse IDs; inspect the actual Connect case.
+                    // DisconnectUnloadedObject and GetBindingConnector switches reuse connection IDs,
+                    // so inspect only Connect methods.
                     var sections = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
                         .OfType<MethodDeclarationSyntax>()
                         .Where(method => method.Identifier.ValueText == "Connect")
@@ -146,6 +150,11 @@ namespace UnitTests
                             @"\bauto\s+targetElement\s*=\s*target\.as<[^;]+>\(\);"));
                         Assert.IsTrue(Regex.IsMatch(body, $@"\bobj{id}\s*=\s*targetElement\s*;"),
                             $"The DataTemplate source's Connect case must assign its field from targetElement: {body}");
+                        var updateRoot = Regex.Match(code,
+                            @"(?m)^(?<indent>[ \t]*)void Update_\(::winrt::hstring obj, int32_t phase\)[ \t]*\r?\n\k<indent>\{(?<body>[\s\S]*?)^\k<indent>\}");
+                        Assert.IsTrue(updateRoot.Success, "Expected DataTemplate Update_ method.");
+                        Assert.IsTrue(Regex.IsMatch(updateRoot.Groups["body"].Value, @"\bUpdate_templateSource\("),
+                            $"The DataTemplate Update_ method must invoke Update_templateSource: {updateRoot.Value}");
                     }
                 }
             }

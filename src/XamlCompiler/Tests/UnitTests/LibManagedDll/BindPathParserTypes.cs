@@ -32,28 +32,32 @@ namespace LibManagedDll
         public void OnClick() { }
     }
 
-    public class ReentrantBindingItem : System.ComponentModel.INotifyPropertyChanged
-    {
-        private string title;
-        public string Title
-        {
-            get { return title; }
-            set
-            {
-                title = value;
-                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Title)));
-            }
-        }
-        public ReentrantBindingItem Child { get; set; }
-        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
-    }
-
     public class NamedElementForPathing : FrameworkElement
     {
         public string Value { get; set; }
 
         public string Format(string value) { return String.Format("Format: {0}", value); }
         public void OnClick() { }
+    }
+
+    public class PassthroughConverter : Microsoft.UI.Xaml.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, string language) { return value; }
+        public object ConvertBack(object value, Type targetType, object parameter, string language) { return value; }
+    }
+
+    public class DataErrorTemplateControl : ContentControl, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyDataErrorInfo
+    {
+        public bool IsVisible { get; set; }
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged { add { } remove { } }
+        public bool HasErrors => false;
+        public event EventHandler<System.ComponentModel.DataErrorsChangedEventArgs> ErrorsChanged { add { } remove { } }
+        public System.Collections.IEnumerable GetErrors(string propertyName) { return Array.Empty<object>(); }
+    }
+
+    public class CollectionTemplateControl : LoadableTemplateControl, System.Collections.Specialized.INotifyCollectionChanged
+    {
+        public event System.Collections.Specialized.NotifyCollectionChangedEventHandler CollectionChanged { add { } remove { } }
     }
 
     public class BindPathParserClass
@@ -76,6 +80,7 @@ namespace LibManagedDll
         public String InitOnlyStringProperty { get; init; }
         public String PrivateSetStringProperty { get; private set; }
         public static String StringPropertyStatic { get; set; }
+        public static bool IsLoadedStatic { get; set; } = true;
 
         public String PropertyWithNoGetAccessor { set { } }
         public readonly String ReadOnlyStringField;

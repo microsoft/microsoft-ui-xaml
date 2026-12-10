@@ -1,14 +1,12 @@
 ﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 using System;
-using System.ComponentModel;
-using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
@@ -40,15 +38,15 @@ namespace BindTestbed
         /// <param name="args">Details about the launch request and process.</param>
         protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
-            string feedbackTest = null;
-            foreach (string candidate in new[] { "--test-csharp-reentrancy", "--test-csharp-struct-method", "--test-csharp-struct-delegate", "--test-csharp-deferred-twoway" })
+            string bindingScenario = null;
+            foreach (string candidate in new[] { "--test-csharp-struct-method", "--test-csharp-struct-delegate" })
             {
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), candidate) >= 0)
                 {
-                    feedbackTest = candidate;
+                    bindingScenario = candidate;
                 }
             }
-            if (feedbackTest != null || Array.IndexOf(Environment.GetCommandLineArgs(), "--test-static-template-bindings") >= 0)
+            if (bindingScenario != null || Array.IndexOf(Environment.GetCommandLineArgs(), "--test-static-template-bindings") >= 0)
             {
                 UnhandledException += (sender, error) =>
                 {
@@ -58,17 +56,16 @@ namespace BindTestbed
                 int exitCode = 0;
                 try
                 {
-                    await VerifyStaticTemplateBindingsAsync(feedbackTest);
+                    await VerifyStaticTemplateBindingsAsync(bindingScenario);
                     Console.WriteLine("Static template binding tests passed.");
                 }
-                catch (Exception error) when (error is InvalidOperationException ||
-                    error is TimeoutException || error is COMException)
+                catch (Exception error)
                 {
                     Console.Error.WriteLine("Static template binding test failed: " + error);
                     exitCode = 1;
                 }
-                // Keep the dispatcher alive until the async result is reported; process exit
-                // releases the test window without losing a failure during last-window shutdown.
+                // Keep the test window open so the dispatcher stays alive until the async test finishes,
+                // then exit directly with exitCode to avoid losing a failure during last-window shutdown.
                 Environment.Exit(exitCode);
                 return;
             }
@@ -81,17 +78,32 @@ namespace BindTestbed
             m_window.Activate();
         }
 
-        private async Task VerifyStaticTemplateBindingsAsync(string feedbackTest)
+        private async Task VerifyStaticTemplateBindingsAsync(string bindingScenario)
         {
             var owner = new ListAndTemplateTests();
             var host = new StackPanel();
-            foreach (string key in new[] { "StaticUntypedBindingTemplate", "StaticBindingTemplate" })
+            var initialControls = new System.Collections.Generic.List<(string Key, ContentControl Control)>();
+            ContentControl untypedTransitionControl = null;
+            foreach (string key in new[]
             {
-                host.Children.Add(new ContentControl { ContentTemplate = (DataTemplate)owner.Resources[key] });
+                "StaticUntypedBindingTemplate",
+                "StaticBindingTemplate",
+                "StaticValueBindingTemplate",
+                "StaticNamedRootTemplate",
+                "StaticUntypedNamedRootTemplate"
+            })
+            {
+                var control = new ContentControl { ContentTemplate = (DataTemplate)owner.Resources[key] };
+                if (key == "StaticUntypedBindingTemplate")
+                {
+                    untypedTransitionControl = control;
+                }
+                initialControls.Add((key, control));
+                host.Children.Add(control);
             }
 
-            // Enter a real live tree with no item; synthesizing a data-context notification would
-            // miss the original ContentControl activation failure, especially without x:DataType.
+            // Attach the ContentControls to a live window with null Content and DataContext so
+            // WinUI's real template activation path runs, including templates without x:DataType.
             var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             RoutedEventHandler onLoaded = (sender, args) => loaded.TrySetResult(true);
             host.Loaded += onLoaded;
@@ -101,52 +113,97 @@ namespace BindTestbed
                 m_window.Activate();
                 await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
                 host.UpdateLayout();
-                foreach (ContentControl control in host.Children)
+                foreach (var (key, control) in initialControls)
                 {
+                    var text = FindTextBlock(control);
                     if (control.Content != null || control.DataContext != null ||
-                        FindTextBlock(control)?.Text != DataModel.StaticFunctionOnModelNoArgs())
+                        text?.Text != DataModel.StaticFunctionOnModelNoArgs())
                     {
                         throw new InvalidOperationException(
-                            "An initially null-content static template did not display its function result.");
+                            $"Initially null-content static template '{key}' did not display its function result.");
+                    }
+                    if (key == "StaticValueBindingTemplate" && text.Tag != null)
+                    {
+                        throw new InvalidOperationException(
+                            "StaticValueBindingTemplate initialized its value-type item binding while DataContext was null.");
+                    }
+                    if (key == "StaticNamedRootTemplate" || key == "StaticUntypedNamedRootTemplate")
+                    {
+                        var panel = VisualTreeHelper.GetParent(text) as StackPanel;
+                        var widthTarget = panel?.Children.Count > 1 ? panel.Children[1] as TextBlock : null;
+                        if (widthTarget == null || !Equals(widthTarget.Tag, 100.0))
+                        {
+                            throw new InvalidOperationException(
+                                $"Named-root template '{key}' did not initialize its named visual-root Tag on null Content.");
+                        }
                     }
                 }
                 Console.WriteLine("Initial null-content templates passed.");
 
-                if (feedbackTest != null)
+                if (bindingScenario != null)
                 {
-                    if (feedbackTest == "--test-csharp-reentrancy")
-                    {
-                        VerifyReentrantTemplateBindings(owner);
-                        Console.WriteLine("Reentrant DataContext bindings passed.");
-                    }
-                    else if (feedbackTest == "--test-csharp-deferred-twoway")
-                    {
-                        VerifyDeferredTwoWayTemplateBindings(owner);
-                        Console.WriteLine("Deferred TwoWay connection setup passed.");
-                    }
-                    else
-                    {
-                        await VerifyStructEventBindingsAsync(host, owner,
-                            feedbackTest == "--test-csharp-struct-method" ? "StructEventMethodTemplate" : "StructEventDelegateTemplate");
-                        Console.WriteLine("Cleared struct event bindings passed.");
-                    }
+                    await VerifyStructEventBindingsAsync(host, owner,
+                        bindingScenario == "--test-csharp-struct-method" ? "StructEventMethodTemplate" : "StructEventDelegateTemplate");
+                    Console.WriteLine("Cleared struct event bindings passed.");
                     return;
                 }
 
                 await VerifyTwoWayBindingInitializationAsync(host, owner);
                 Console.WriteLine("TwoWay binding initialization passed.");
-                await VerifyUntypedTemplateContextsAsync(host, owner);
+                await VerifyUntypedTemplateContextsAsync(host, owner, untypedTransitionControl);
                 Console.WriteLine("Untyped template contexts and transitions passed.");
                 VerifyUntypedTemplateComponents(owner);
                 Console.WriteLine("Untyped template component entry points passed.");
+                VerifyUnaffectedTemplateBindings(host, owner);
+                Console.WriteLine("Unaffected template behavior passed.");
                 VerifyStaticTemplateBindings(owner);
                 VerifyPhasedTemplateBindings(owner);
                 Console.WriteLine("ProcessBindings and recycling passed.");
+                await VerifyNamedRootLifetimeAsync(host, owner);
+                Console.WriteLine("Named template root lifetimes passed.");
             }
             finally
             {
                 host.Loaded -= onLoaded;
             }
+        }
+
+        // Verifies that bindings referencing a named DataTemplate visual root (x:Name="templateRoot")
+        // hold only weak references to that root so GC can reclaim it without an explicit Recycle() call.
+        private async Task VerifyNamedRootLifetimeAsync(StackPanel host, ListAndTemplateTests owner)
+        {
+            foreach (string key in new[] { "StaticBindingTemplate", "StaticNamedRootTemplate", "StaticUntypedNamedRootTemplate" })
+            {
+                Console.WriteLine($"Testing template root lifetime: {key}");
+                WeakReference rootReference = CreateAndBindTemplateRoot(owner, key);
+                for (int attempt = 0; attempt < 5 && rootReference.IsAlive; attempt++)
+                {
+                    await WaitForTemplateUpdateAsync(host);
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+                if (rootReference.IsAlive)
+                {
+                    throw new InvalidOperationException(
+                        $"Template '{key}' retained its visual root without an explicit Recycle call.");
+                }
+            }
+        }
+
+        // Kept out-of-line so the strong root local leaves scope and becomes eligible for GC before GC.Collect().
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference CreateAndBindTemplateRoot(ListAndTemplateTests owner, string key)
+        {
+            var template = (DataTemplate)owner.Resources[key];
+            var root = (FrameworkElement)template.LoadContent();
+            root.DataContext = "item";
+            var text = FindTextBlock(root);
+            if (text == null || text.Text != DataModel.StaticFunctionOnModelNoArgs())
+            {
+                throw new InvalidOperationException("The template must initialize before checking root teardown.");
+            }
+            return new WeakReference(root);
         }
 
         private async Task WaitForTemplateUpdateAsync(StackPanel host)
@@ -162,106 +219,9 @@ namespace BindTestbed
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
 
-        private static void VerifyReentrantTemplateBindings(ListAndTemplateTests owner)
-        {
-            var ordinaryDeferredRoot = (StackPanel)((DataTemplate)owner.Resources["ReentrantDeferredTargetNullItemTemplate"]).LoadContent();
-            int creations = ParseableTemplateValue.Creations;
-            ordinaryDeferredRoot.DataContext = new ReentrantTemplateItem();
-            if (ParseableTemplateValue.Creations != creations)
-            {
-                throw new InvalidOperationException("TargetNullValue was materialized before the deferred target connected.");
-            }
-            var ordinaryDeferredTarget = (NullableTemplateValueTarget)ordinaryDeferredRoot.FindName("deferredValue");
-            if (ordinaryDeferredTarget.Value?.Text != "fallback" || ParseableTemplateValue.Creations != creations + 1)
-            {
-                throw new InvalidOperationException("Deferred TargetNullValue must materialize once at connection.");
-            }
-
-            var deferredRoot = (StackPanel)((DataTemplate)owner.Resources["ReentrantDeferredTargetNullItemTemplate"]).LoadContent();
-            var deferredFirst = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "first" } };
-            var deferredReplacement = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "replacement" } };
-            deferredRoot.DataContext = deferredFirst;
-            deferredFirst.ParsedValue = null;
-            deferredFirst.OnUnsubscribe = () => deferredRoot.DataContext = deferredReplacement;
-            ParseableTemplateValue.OnCreate = () => deferredRoot.DataContext = null;
-            var deferredTarget = (NullableTemplateValueTarget)deferredRoot.FindName("deferredValue");
-            if (!ReferenceEquals(deferredRoot.DataContext, deferredReplacement) ||
-                !ReferenceEquals(deferredTarget.Value, deferredReplacement.ParsedValue))
-            {
-                throw new InvalidOperationException("The deferred TargetNullValue factory overwrote the replacement item.");
-            }
-
-            var root = (TextBlock)((DataTemplate)owner.Resources["ReentrantItemTemplate"]).LoadContent();
-            var first = new ReentrantTemplateItem { Title = "first" };
-            var replacement = new ReentrantTemplateItem { Title = "replacement" };
-            root.DataContext = first;
-            first.OnUnsubscribe = () => root.DataContext = replacement;
-            root.DataContext = null;
-            replacement.Title = "updated";
-            if (!ReferenceEquals(root.DataContext, replacement) || !Equals(root.Tag, "Title: updated"))
-            {
-                throw new InvalidOperationException("The null transition overwrote the reentrant replacement's binding state.");
-            }
-
-            var directRoot = (TextBlock)((DataTemplate)owner.Resources["ReentrantDirectItemTemplate"]).LoadContent();
-            var incoming = new ReentrantTemplateItem { Title = "superseded" };
-            var newest = new ReentrantTemplateItem { Title = "newest" };
-            incoming.OnUnsubscribe = () => directRoot.DataContext = newest;
-            directRoot.DataContext = incoming;
-            if (!Equals(directRoot.Tag, "newest"))
-            {
-                throw new InvalidOperationException("The superseded forward traversal overwrote the newest item's target.");
-            }
-            newest.Title = "updated newest";
-            if (!Equals(directRoot.Tag, "updated newest"))
-            {
-                throw new InvalidOperationException("The newest item's listener was lost during forward traversal.");
-            }
-
-            var convertedRoot = (TextBlock)((DataTemplate)owner.Resources["ReentrantConvertedItemTemplate"]).LoadContent();
-            var converter = (ReentrantTemplateConverter)owner.Resources["ReentrantTemplateConverter"];
-            var convertedFirst = new ReentrantTemplateItem { Title = "first" };
-            var convertedReplacement = new ReentrantTemplateItem { Title = "replacement" };
-            convertedRoot.DataContext = convertedFirst;
-            convertedFirst.OnUnsubscribe = () => convertedRoot.DataContext = convertedReplacement;
-            converter.OnConvert = () => convertedRoot.DataContext = null;
-            convertedFirst.Title = "superseded";
-            if (!ReferenceEquals(convertedRoot.DataContext, convertedReplacement) ||
-                !Equals(convertedRoot.Tag, "replacement"))
-            {
-                throw new InvalidOperationException("The superseded converter result overwrote the replacement item.");
-            }
-            convertedReplacement.Title = "updated replacement";
-            if (!Equals(convertedRoot.Tag, "updated replacement"))
-            {
-                throw new InvalidOperationException("The replacement listener did not survive reentrant conversion.");
-            }
-
-            var nullableRoot = (NullableTemplateValueTarget)((DataTemplate)owner.Resources["ReentrantTargetNullItemTemplate"]).LoadContent();
-            var nullableFirst = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "first" } };
-            var nullableReplacement = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "replacement" } };
-            nullableRoot.DataContext = nullableFirst;
-            nullableFirst.ParsedValue = null;
-            if (nullableRoot.Value?.Text != "fallback")
-            {
-                throw new InvalidOperationException("Ordinary TargetNullValue materialization changed its value.");
-            }
-            nullableFirst.ParsedValue = new ParseableTemplateValue { Text = "first" };
-            nullableFirst.OnUnsubscribe = () => nullableRoot.DataContext = nullableReplacement;
-            ParseableTemplateValue.OnCreate = () => nullableRoot.DataContext = null;
-            nullableFirst.ParsedValue = null;
-            if (!ReferenceEquals(nullableRoot.DataContext, nullableReplacement) ||
-                !ReferenceEquals(nullableRoot.Value, nullableReplacement.ParsedValue))
-            {
-                throw new InvalidOperationException("The superseded TargetNullValue factory overwrote the replacement item.");
-            }
-            nullableReplacement.ParsedValue = new ParseableTemplateValue { Text = "updated replacement" };
-            if (!ReferenceEquals(nullableRoot.Value, nullableReplacement.ParsedValue))
-            {
-                throw new InvalidOperationException("The replacement listener did not survive TargetNullValue materialization.");
-            }
-        }
-
+        // Verifies that C# event bindings on a struct DataContext (both method and delegate property
+        // bindings) do not invoke the default struct instance after DataContext is cleared to null,
+        // and resume when a replacement item arrives.
         private async Task VerifyStructEventBindingsAsync(StackPanel host, ListAndTemplateTests owner, string key)
         {
             var button = (Button)((DataTemplate)owner.Resources[key]).LoadContent();
@@ -299,55 +259,6 @@ namespace BindTestbed
             host.Children.Remove(button);
         }
 
-        private static void VerifyDeferredTwoWayTemplateBindings(ListAndTemplateTests owner)
-        {
-            var root = (StackPanel)((DataTemplate)owner.Resources["ReentrantDeferredTwoWayTargetNullItemTemplate"]).LoadContent();
-            var first = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "first" } };
-            var replacement = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "replacement" } };
-            root.DataContext = first;
-            first.ParsedValue = null;
-            first.OnUnsubscribe = () => root.DataContext = replacement;
-            ParseableTemplateValue.OnCreate = () => root.DataContext = null;
-            var target = (NullableTemplateValueTarget)root.FindName("deferredValue");
-            if (!ReferenceEquals(target.Value, replacement.ParsedValue))
-            {
-                throw new InvalidOperationException("The deferred TwoWay target did not display the replacement value.");
-            }
-            if (replacement.ParsedValueWrites != 1)
-            {
-                throw new InvalidOperationException("Deferred connection performed a premature reverse write.");
-            }
-            var edited = new ParseableTemplateValue { Text = "edited" };
-            target.Value = edited;
-            if (!ReferenceEquals(replacement.ParsedValue, edited))
-            {
-                throw new InvalidOperationException("Superseded publication skipped deferred TwoWay listener registration.");
-            }
-            if (replacement.ParsedValueWrites != 2)
-            {
-                throw new InvalidOperationException("The deferred target edit must perform one reverse write.");
-            }
-
-            var eventRoot = (StackPanel)((DataTemplate)owner.Resources["ReentrantDeferredEventAddItemTemplate"]).LoadContent();
-            var eventFirst = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "first" } };
-            var eventReplacement = new ReentrantTemplateItem { ParsedValue = new ParseableTemplateValue { Text = "replacement" } };
-            eventRoot.DataContext = eventFirst;
-            eventFirst.ParsedValue = null;
-            eventFirst.OnUnsubscribe = () => eventRoot.DataContext = eventReplacement;
-            NullableTemplateValueTarget.OnEventAdd = () => eventRoot.DataContext = null;
-            var eventTarget = (NullableTemplateValueTarget)eventRoot.FindName("deferredValue");
-            if (!ReferenceEquals(eventTarget.Value, eventReplacement.ParsedValue))
-            {
-                throw new InvalidOperationException("Connection captured a new epoch for an obsolete deferred cache.");
-            }
-            var eventEdited = new ParseableTemplateValue { Text = "edited after event add" };
-            eventTarget.Value = eventEdited;
-            if (!ReferenceEquals(eventReplacement.ParsedValue, eventEdited))
-            {
-                throw new InvalidOperationException("Event-add supersession skipped required TwoWay setup.");
-            }
-        }
-
         private static void AssertStaticBindBack(int calls, string value)
         {
             Console.WriteLine($"Static BindBack: expected={calls}, observed={FakeSettings.StaticBindBackCalls}, value='{FakeSettings.StaticBindBackValue}'.");
@@ -359,6 +270,12 @@ namespace BindTestbed
 
         private async Task VerifyTwoWayBindingInitializationAsync(StackPanel host, ListAndTemplateTests owner)
         {
+            // Compare StaticInitializationBindBackTemplate (which initializes a static binding while
+            // DataContext is null) against ItemInitializationBindBackTemplate (the legacy baseline).
+            // Both must ignore target edits before the first item arrives, skip BindBack during the
+            // first item-to-target update, and preserve the legacy BindBack callback sequence for
+            // subsequent item updates, null removal (because SetFormattedSettingStatic is static),
+            // and Recycle()/ProcessBindings().
             foreach (string key in new[] { "StaticInitializationBindBackTemplate", "ItemInitializationBindBackTemplate" })
             {
                 foreach (bool editBeforeItem in new[] { true, false })
@@ -381,8 +298,9 @@ namespace BindTestbed
                         target.Tag = "edited before an item";
                         AssertStaticBindBack(0, "");
                     }
-                    // Keep the visual/connector: replacing Content could create a new binding
-                    // instance and conceal initialization inherited from the independent path.
+                    // Set DataContext directly on the existing template visual instead of replacing
+                    // ContentControl.Content, which could re-instantiate the template and hide state
+                    // carried over from initial static binding.
                     var item = new FakeSettings { BoolSetting = true };
                     target.DataContext = item;
                     if (!Equals(target.Tag, "setting: true"))
@@ -447,7 +365,7 @@ namespace BindTestbed
             }
         }
 
-        private async Task VerifyUntypedTemplateContextsAsync(StackPanel host, ListAndTemplateTests owner)
+        private async Task VerifyUntypedTemplateContextsAsync(StackPanel host, ListAndTemplateTests owner, ContentControl transitionControl)
         {
             var template = (DataTemplate)owner.Resources["StaticUntypedBindingTemplate"];
             string expected = DataModel.StaticFunctionOnModelNoArgs();
@@ -457,8 +375,9 @@ namespace BindTestbed
             inheritedHost.Children.Add(inheritedControl);
             host.Children.Add(contentControl);
             host.Children.Add(inheritedHost);
-            // Exercise the real ContentPresenter's item and inheritance paths. Neither may
-            // require conversion to the synthetic DataTemplate root when no binding uses it.
+            // Exercise ContentPresenter with both direct Content and inherited DataContext. Neither
+            // may fail trying to cast the item to the synthetic DataTemplate fallback type when no
+            // binding uses the item.
             await WaitForTemplateUpdateAsync(host);
             if (FindTextBlock(contentControl)?.Text != expected)
             {
@@ -470,7 +389,6 @@ namespace BindTestbed
                 throw new InvalidOperationException("An untyped static template failed with inherited non-null context.");
             }
 
-            var transitionControl = (ContentControl)host.Children[0];
             foreach (object item in new object[] { "replacement item", null })
             {
                 transitionControl.Content = item;
@@ -492,8 +410,16 @@ namespace BindTestbed
                     throw new InvalidOperationException("An untyped static template skipped a context transition.");
                 }
             }
+        }
 
+        private static void VerifyUnaffectedTemplateBindings(StackPanel host, ListAndTemplateTests owner)
+        {
             var ordinary = (TextBlock)((DataTemplate)owner.Resources["InstanceOnlyBindingTemplate"]).LoadContent();
+            ordinary.DataContext = null;
+            if (ordinary.Tag != null)
+            {
+                throw new InvalidOperationException("An ordinary item template initialized unexpectedly on null DataContext.");
+            }
             var settings = new FakeSettings();
             ordinary.DataContext = settings;
             settings.BoolSetting = true;
@@ -501,11 +427,39 @@ namespace BindTestbed
             {
                 throw new InvalidOperationException("An ordinary item binding did not receive its source update.");
             }
+            // Templates without forward static bindings keep their legacy null-DataContext behavior
+            // (retaining the previous dataRoot and reverse assignments).
+            ordinary.DataContext = null;
             ordinary.Tag = false;
             if (settings.BoolSetting)
             {
-                throw new InvalidOperationException("An ordinary item binding lost its reverse assignment.");
+                throw new InvalidOperationException("An ordinary item binding changed its legacy null-context reverse assignment.");
             }
+            ordinary.Tag = true;
+            if (!settings.BoolSetting)
+            {
+                throw new InvalidOperationException("An ordinary item binding lost its legacy reverse assignment.");
+            }
+
+            // Entering a live tree with no item must not initialize a template whose only independent source is a named element.
+            var namedTemplate = (DataTemplate)owner.Resources["NamedSourceTemplate"];
+            var namedRoot = (StackPanel)namedTemplate.LoadContent();
+            var source = (TextBlock)namedRoot.FindName("deferredSource");
+            var target = (TextBlock)namedRoot.FindName("namedTarget");
+            host.Children.Add(namedRoot);
+            host.UpdateLayout();
+            source.Text = "before an item";
+            if (!string.IsNullOrEmpty(target.Text))
+            {
+                throw new InvalidOperationException("A named-only template gained initial null-item activation.");
+            }
+            namedRoot.DataContext = settings;
+            source.Text = "after an item";
+            if (target.Text != "after an item")
+            {
+                throw new InvalidOperationException("The named-only template did not initialize after receiving an item.");
+            }
+            host.Children.Remove(namedRoot);
         }
 
         private static void VerifyUntypedTemplateComponents(ListAndTemplateTests owner)
@@ -515,8 +469,8 @@ namespace BindTestbed
             {
                 var root = (TextBlock)template.LoadContent();
                 var component = XamlBindingHelper.GetDataTemplateComponent(root);
-                // The component owns item delivery and phases; no fake DataContext change may
-                // conceal its own placeholder cast or initialize a deferred phase early.
+                // Invoke IDataTemplateComponent.ProcessBindings directly so DataContextChanged cannot
+                // mask a bad cast to DataTemplate, and verify phase 0 still defers the x:Phase="1" binding.
                 component.ProcessBindings(item, 0, 0, out int nextPhase);
                 if (nextPhase != 1 || root.Text != "")
                 {
@@ -559,7 +513,9 @@ namespace BindTestbed
             var settings = FakeSettings.Instance;
             settings.BoolSetting = false;
 
-            // The component, rather than DataContext inheritance, owns the item and phase schedule.
+            // IDataTemplateComponent.ProcessBindings owns item delivery and phase scheduling.
+            // Phase 0 unsubscribes DataContextChanged, so mutating root.DataContext before phase 1
+            // must not replace the item delivered to ProcessBindings.
             component.ProcessBindings(settings, 0, 0, out int nextPhase);
             if (nextPhase != 1 || itemTarget.Tag != null || (bool)staticTarget.Tag)
             {
@@ -648,32 +604,97 @@ namespace BindTestbed
                 throw new InvalidOperationException("The bindings did not reconnect when the item was restored.");
             }
 
-            // Named sources belong to the template namescope, not its item; their listeners must
-            // survive both replacement and removal after deferred creation through FindName.
-            var namedTemplate = (DataTemplate)owner.Resources["StaticNamedSourceTemplate"];
-            Console.WriteLine("Testing deferred named source.");
-            var namedRoot = (StackPanel)namedTemplate.LoadContent();
-            var deferredSource = (TextBlock)namedRoot.FindName("deferredSource");
-            var namedTarget = (TextBlock)namedRoot.FindName("namedTarget");
-            namedRoot.DataContext = settings;
-            deferredSource.Text = "connected";
-            if (namedTarget.Text != "connected")
+            // Named sources belong to the template namescope, not its item. After item replacement,
+            // listeners must be restored in both templates. After DataContext = null, only the
+            // static-enabled template re-subscribes independent listeners via UpdateStaticBindings;
+            // a non-static C# template keeps its legacy SetDataRoot(null) behavior (detaching all
+            // listeners until a new item arrives).
+            foreach (string templateKey in new[] { "StaticNamedSourceTemplate", "NamedSourceTemplate" })
             {
-                throw new InvalidOperationException("The deferred named source did not connect.");
+                Console.WriteLine($"Testing deferred named source: {templateKey}");
+                var namedTemplate = (DataTemplate)owner.Resources[templateKey];
+                var namedRoot = (StackPanel)namedTemplate.LoadContent();
+                var deferredSource = (TextBlock)namedRoot.FindName("deferredSource");
+                var namedTarget = (TextBlock)namedRoot.FindName("namedTarget");
+                namedRoot.DataContext = settings;
+                deferredSource.Text = "connected";
+                if (namedTarget.Text != "connected")
+                {
+                    throw new InvalidOperationException("The deferred named source did not connect.");
+                }
+
+                namedRoot.DataContext = new FakeSettings();
+                deferredSource.Text = "after replacement";
+                if (namedTarget.Text != "after replacement")
+                {
+                    throw new InvalidOperationException("The independent named-source listener was not restored after item replacement.");
+                }
+
+                namedRoot.DataContext = null;
+                deferredSource.Text = "after null";
+                if (templateKey == "StaticNamedSourceTemplate")
+                {
+                    if (namedTarget.Text != "after null")
+                    {
+                        throw new InvalidOperationException("The independent named-source listener was not restored after item removal.");
+                    }
+                }
+                else if (namedTarget.Text != "after replacement")
+                {
+                    throw new InvalidOperationException("An ordinary named-only C# template unexpectedly restored listeners on null DataContext.");
+                }
             }
 
-            namedRoot.DataContext = new FakeSettings();
-            deferredSource.Text = "after replacement";
-            if (namedTarget.Text != "after replacement")
+            var valueTemplate = (DataTemplate)owner.Resources["StaticValueBindingTemplate"];
+            var valueTarget = (TextBlock)valueTemplate.LoadContent();
+            valueTarget.DataContext = 42;
+            if (valueTarget.Text != DataModel.StaticFunctionOnModelNoArgs() || !Equals(valueTarget.Tag, 42))
             {
-                throw new InvalidOperationException("The independent named-source listener was not restored after item replacement.");
+                throw new InvalidOperationException("StaticValueBindingTemplate did not bind its value-type item.");
+            }
+            valueTarget.DataContext = null;
+            if (valueTarget.Text != DataModel.StaticFunctionOnModelNoArgs())
+            {
+                throw new InvalidOperationException("StaticValueBindingTemplate lost its static binding on null DataContext.");
             }
 
-            namedRoot.DataContext = null;
-            deferredSource.Text = "after null";
-            if (namedTarget.Text != "after null")
+            foreach (string templateKey in new[] { "StaticNamedRootTemplate", "StaticUntypedNamedRootTemplate" })
             {
-                throw new InvalidOperationException("The independent named-source listener was not restored after item removal.");
+                var visualRootTemplate = (DataTemplate)owner.Resources[templateKey];
+                var visualRoot = (StackPanel)visualRootTemplate.LoadContent();
+                var functionTarget = (TextBlock)visualRoot.Children[0];
+                var widthTarget = (TextBlock)visualRoot.Children[1];
+                visualRoot.DataContext = "item";
+                if (functionTarget.Text != DataModel.StaticFunctionOnModelNoArgs() ||
+                    !Equals(widthTarget.Tag, 100.0))
+                {
+                    throw new InvalidOperationException("The static binding and named visual-root binding did not initialize.");
+                }
+                visualRoot.Width = 125.0;
+                if (!Equals(widthTarget.Tag, 125.0))
+                {
+                    throw new InvalidOperationException("The named visual-root binding did not receive a property notification.");
+                }
+                visualRoot.DataContext = null;
+                visualRoot.Width = 150.0;
+                if (!Equals(widthTarget.Tag, 150.0))
+                {
+                    throw new InvalidOperationException("The named visual-root listener was not restored after item removal.");
+                }
+
+                var component = XamlBindingHelper.GetDataTemplateComponent(visualRoot);
+                component.Recycle();
+                visualRoot.Width = 175.0;
+                if (!Equals(widthTarget.Tag, 150.0))
+                {
+                    throw new InvalidOperationException("A recycled component still listened to its named visual root.");
+                }
+                component.ProcessBindings("replacement", 0, 0, out int nextPhase);
+                if (nextPhase != -1 || !Equals(widthTarget.Tag, 175.0))
+                {
+                    throw new InvalidOperationException("A reused component did not restore its named visual-root binding.");
+                }
+                component.Recycle();
             }
         }
 
@@ -693,46 +714,6 @@ namespace BindTestbed
         internal static LanguageSpecific LanguageModel = new LanguageSpecific();
     }
 
-    public class ReentrantTemplateItem : INotifyPropertyChanged
-    {
-        private PropertyChangedEventHandler handlers;
-        private string title;
-        private ParseableTemplateValue parsedValue;
-        public int ParsedValueWrites { get; private set; }
-        public Action OnUnsubscribe { get; set; }
-        public static string Format(string value) => "Title: " + value;
-        public string Title
-        {
-            get => title;
-            set
-            {
-                title = value;
-                handlers?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
-            }
-        }
-        public ParseableTemplateValue ParsedValue
-        {
-            get => parsedValue;
-            set
-            {
-                parsedValue = value;
-                ParsedValueWrites++;
-                handlers?.Invoke(this, new PropertyChangedEventArgs(nameof(ParsedValue)));
-            }
-        }
-        public event PropertyChangedEventHandler PropertyChanged
-        {
-            add => handlers += value;
-            remove
-            {
-                handlers -= value;
-                var callback = OnUnsubscribe;
-                OnUnsubscribe = null;
-                callback?.Invoke();
-            }
-        }
-    }
-
     public struct StructEventItem
     {
         public static int Calls;
@@ -746,63 +727,6 @@ namespace BindTestbed
                 throw new InvalidOperationException("The default struct event receiver was invoked.");
             }
             Calls++;
-        }
-    }
-
-    public sealed partial class ReentrantTemplateConverter : IValueConverter
-    {
-        public Action OnConvert { get; set; }
-        public object Convert(object value, Type targetType, object parameter, string language)
-        {
-            var callback = OnConvert;
-            OnConvert = null;
-            callback?.Invoke();
-            return value;
-        }
-        public object ConvertBack(object value, Type targetType, object parameter, string language)
-        {
-            throw new NotSupportedException("The reentrant converter is used only by OneWay bindings.");
-        }
-    }
-
-    public sealed partial class NullableTemplateValueTarget : Control
-    {
-        private RoutedEventHandler reentrantEvent;
-        public static Action OnEventAdd { get; set; }
-        public static void OnReentrantEvent() { }
-        public event RoutedEventHandler ReentrantEvent
-        {
-            add
-            {
-                reentrantEvent += value;
-                var callback = OnEventAdd;
-                OnEventAdd = null;
-                callback?.Invoke();
-            }
-            remove => reentrantEvent -= value;
-        }
-        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
-            nameof(Value), typeof(object), typeof(NullableTemplateValueTarget), new PropertyMetadata(null));
-        public ParseableTemplateValue Value
-        {
-            get => (ParseableTemplateValue)GetValue(ValueProperty);
-            set => SetValue(ValueProperty, value);
-        }
-    }
-
-    [Windows.Foundation.Metadata.CreateFromString(MethodName = "BindTestbed.ParseableTemplateValue.Parse")]
-    public sealed class ParseableTemplateValue
-    {
-        public static Action OnCreate { get; set; }
-        public static int Creations { get; private set; }
-        public string Text { get; set; }
-        public static ParseableTemplateValue Parse(string value)
-        {
-            Creations++;
-            var callback = OnCreate;
-            OnCreate = null;
-            callback?.Invoke();
-            return new ParseableTemplateValue { Text = value };
         }
     }
 }

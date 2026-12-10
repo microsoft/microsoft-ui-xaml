@@ -10,11 +10,6 @@ namespace winrt::BindTestbed::implementation
     {
         ListAndTemplateTests();
 
-        BindTestbed::MyInfo ReentrantValue() { return reentrantValue; }
-        void ReentrantValue(BindTestbed::MyInfo const& value) { reentrantValue = value; }
-        wfc::IObservableMap<hstring, hstring> ReentrantMap() { return reentrantMap; }
-        void ReentrantMap(wfc::IObservableMap<hstring, hstring> const& value) { reentrantMap = value; }
-
         BindTestbedModel::DataModel Model() { return model; }
         void Model(BindTestbedModel::DataModel value) { model = value; }
 
@@ -37,8 +32,6 @@ namespace winrt::BindTestbed::implementation
         void ResetValuesClick(IInspectable const&, wux::RoutedEventArgs const&);
 
     private:
-        BindTestbed::MyInfo reentrantValue{ nullptr };
-        wfc::IObservableMap<hstring, hstring> reentrantMap{ nullptr };
         wfc::IObservableVector<BindTestbedModel::IEmployee> employees = nullptr;
         wfc::IObservableVector<hstring> allFirstNames = nullptr;
         wfc::IObservableVector<hstring> allLastNames = nullptr;

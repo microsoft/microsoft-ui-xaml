@@ -90,8 +90,6 @@ namespace BindTestbed
         BindTestbedModel.DOModel DOModel;
         Microsoft.UI.Xaml.Controls.ListView FirstListView;
         Object SomeButtonContent;
-        BindTestbed.MyInfo ReentrantValue;
-        Windows.Foundation.Collections.IObservableMap<String, String> ReentrantMap;
         Windows.Foundation.Collections.IObservableVector<BindTestbedModel.IEmployee> Employees;
         Windows.Foundation.Collections.IObservableVector<String> AllFirstNames;
         Windows.Foundation.Collections.IObservableVector<String> AllLastNames;
@@ -138,12 +136,9 @@ namespace BindTestbed
         String Caption;
     }
 
-    [createfromstring("BindTestbed.MyInfo.Parse")]
     runtimeclass MyInfo
     {
         MyInfo();
-        static BindTestbed.MyInfo Parse(String value);
-        static String BindingAccessKey{ get; };
         String Prop1;
         String Prop2;
         String Prop3;
