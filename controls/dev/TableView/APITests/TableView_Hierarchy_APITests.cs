@@ -528,8 +528,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(1, cvs.SortDescriptions.Count, "The sort is the view's.");
-                Verify.AreEqual("Name", cvs.SortDescriptions[0].PropertyName);
+                var shaping = (ICollectionViewShaping)view;
+                Verify.AreEqual(1, shaping.SortDescriptions.Count, "The sort is the view's.");
+                Verify.AreEqual("Name", shaping.SortDescriptions[0].PropertyName);
+                Verify.AreEqual(0, cvs.SortDescriptions.Count, "The header sort is the view's, not the CollectionViewSource's.");
                 VerifyTree(tableView, "Gus1 Eve1+ Ada1- Cy2 Ben2+", "Name descending");
             });
         }
@@ -2152,10 +2154,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+                // Cy's container, found while every row is realized: the expand inserts rows the layout has not made yet.
+                var cy = FindTreeRow(tableView, "Cy");
                 Verify.IsTrue(FindTreeRow(tableView, "Ben").Focus(FocusState.Programmatic), "Precondition: Ben takes focus.");
                 tableView.ExpandRow(Named(list, "Ben"));
                 // Before the layout that follows the expand.
-                Verify.IsTrue(FindTreeRow(tableView, "Cy").Focus(FocusState.Programmatic), "Precondition: Cy takes focus.");
+                Verify.IsTrue(cy.Focus(FocusState.Programmatic), "Precondition: Cy takes focus.");
             });
             SettleLayout(tableView);
 
