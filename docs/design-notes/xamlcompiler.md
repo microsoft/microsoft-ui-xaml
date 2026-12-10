@@ -61,8 +61,7 @@ The XAML compiler is a standalone executable, XamlCompiler.exe, which an MSBuild
 
 ### The compiler
 
-XamlCompiler.exe is built with .NET Native AOT (net10.0,
-`src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj`): a self-contained
+XamlCompiler.exe is built with .NET Native AOT (`src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj`): a self-contained
 native binary per architecture (tools\win-x64 and tools\win-arm64 in the package), so it
 doesn't need any .NET runtime or SDK on the machine, and it is the same compiler whatever
 the MSBuild that runs the build: Visual Studio and msbuild.exe (.NET Framework MSBuild),
@@ -202,7 +201,7 @@ Compiler.
 Every build leaves the inputs of the last run of the compiler next to the generated files
 (`XamlCompiler.<CompileMode>.input.json`, e.g. `XamlCompiler.RealBuildPass1.input.json`).
 To debug the compiler code, run its IL build (XamlCompiler.dll, in
-`BuildOutput\obj\<flavor>\src\XamlCompiler\Exe\net10.0\Microsoft.UI.Xaml.Markup.Compiler.Executable`)
+`BuildOutput\obj\<flavor>\src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable`)
 under the debugger from the project directory, with that input file and an output file:
 `dotnet XamlCompiler.dll <input.json> <output.json>` (e.g. with a Visual Studio debug
 profile). To debug XamlCompiler.exe itself (e.g. a failure in GenXbf.dll, with

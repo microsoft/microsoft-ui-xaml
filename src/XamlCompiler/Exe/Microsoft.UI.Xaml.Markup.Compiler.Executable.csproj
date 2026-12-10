@@ -11,8 +11,7 @@
       the IL build of the same code (XamlCompiler.dll) on CoreCLR.
     -->
     <TargetFramework>net10.0</TargetFramework>
-    <OutDir>$(OutDir)$(TargetFramework)\</OutDir>
-    <TargetDestination>$(MarkupCompilerDestinationPath).Executable\$(TargetFramework)</TargetDestination>
+    <TargetDestination>$(MarkupCompilerDestinationPath).Executable</TargetDestination>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <NoWarn>$(NoWarn);3021;0618;0672;0108;SYSLIB0005;SYSLIB0012;CA2002;CA1063;CA1033;CA1416;CA2213;CA2231</NoWarn>
     <BuildTasksDir>$(MSBuildThisFileDirectory)..\BuildTasks\</BuildTasksDir>
@@ -22,7 +21,7 @@
     <WarningsAsErrors>false</WarningsAsErrors>
   </PropertyGroup>
   <PropertyGroup>
-    <SymbolsBinDir>$(ProductSymbolsBinplacePath)\Executable\$(TargetFramework)</SymbolsBinDir>
+    <SymbolsBinDir>$(ProductSymbolsBinplacePath)\Executable</SymbolsBinDir>
     <PublishAot>true</PublishAot>
     <!-- Link both GC modes (the CompileXaml task selects one through the 'DOTNET_gcServer' variable of the compiler process) -->
     <ServerGarbageCollection>true</ServerGarbageCollection>

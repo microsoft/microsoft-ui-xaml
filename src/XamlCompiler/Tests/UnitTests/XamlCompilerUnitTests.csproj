@@ -141,7 +141,7 @@
       <GenXbfSourceDir>$(ToolsPackageLocation)\$(_GenXbfPlatform)\</GenXbfSourceDir>
       <LibManagedOutputRoot>$(ArtifactsObjDir)src\XamlCompiler\Tests\UnitTests\</LibManagedOutputRoot>
       <!-- The IL output folder of Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj (see its OutDir) -->
-      <CompilerSourceDir>$(ArtifactsObjDir)src\XamlCompiler\Exe\net10.0\Microsoft.UI.Xaml.Markup.Compiler.Executable\</CompilerSourceDir>
+      <CompilerSourceDir>$(ArtifactsObjDir)src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable\</CompilerSourceDir>
       <ProductDir Condition="'$(ArtifactsBinDir)' != ''">$(ArtifactsBinDir)Product\</ProductDir>
     </PropertyGroup>
     <ItemGroup>

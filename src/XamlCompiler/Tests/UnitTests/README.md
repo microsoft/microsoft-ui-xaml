@@ -98,7 +98,7 @@ test framework relies on reflection); the native binary is validated end to end
 by `src\XamlCompiler\runtests-native.cmd` (see below).
 
 - `XamlCompiler.sln` builds the compiler; its IL output folder,
-  `BuildOutput\obj\<flavor>\src\XamlCompiler\Exe\net10.0\Microsoft.UI.Xaml.Markup.Compiler.Executable`,
+  `BuildOutput\obj\<flavor>\src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable`,
   has `XamlCompiler.dll` and its dependency closure, which the test project
   stages next to `UnitTests.dll`.
 - `XamlCompilerProxies\XamlCompilerProxies.csproj` wraps the internal compiler
