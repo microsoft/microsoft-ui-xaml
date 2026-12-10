@@ -1592,14 +1592,22 @@ void TableView::CollapseGroup(winrt::IInspectable const& groupKey)
     SetGroupExpansionByKey(groupKey, false);
 }
 
+// A node of the view's tree (an element of CollectionNodes or of a node's Children) names its item, as ExpandGroup
+// takes a group object.
+static winrt::IInspectable RowExpansionTarget(winrt::IInspectable const& item)
+{
+    auto const node = item.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode>();
+    return node ? node.Item() : item;
+}
+
 void TableView::ExpandRow(winrt::IInspectable const& item)
 {
-    SetRowExpansionByItem(item, true);
+    SetRowExpansionByItem(RowExpansionTarget(item), true);
 }
 
 void TableView::CollapseRow(winrt::IInspectable const& item)
 {
-    SetRowExpansionByItem(item, false);
+    SetRowExpansionByItem(RowExpansionTarget(item), false);
 }
 
 // The item's node in the view's tree (ICollectionViewHierarchy.NodeFromItem); expanding also expands its ancestors, so

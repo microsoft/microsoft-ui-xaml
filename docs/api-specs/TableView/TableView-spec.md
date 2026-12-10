@@ -675,7 +675,7 @@ An app view can supply its own nodes (`ICollectionViewHierarchy` on the view, `I
 
 | Member | Kind | Description |
 |---|---|---|
-| `ExpandRow(Object item)` | method | Expands the item's row and its ancestors, so the row is shown. No-op for an item the view does not show, or when the view is not a tree. |
+| `ExpandRow(Object item)` | method | Expands the item's row and its ancestors, so the row is shown. A node of the view's tree (`ICollectionViewNode`, from `CollectionNodes` or a node's `Children`) names its `Item`. No-op for an item the view does not show, or when the view is not a tree. |
 | `CollapseRow(Object item)` | method | Collapses the item's row; its descendants keep their own expansion. |
 | `ExpandAllRows()` / `CollapseAllRows()` | method | Move the default, so rows that arrive later follow it, and reset per-row exceptions. No-op when the view is not a tree. |
 | `TableViewRow.Level` | `Int32` (read-only DP) | The row's 0-based depth in the view's tree: 0 for a root row, 1 for its children, and so on, as `TableViewGroupInfo.Level` for group headers; 0 for a row that is not a tree row (flat and grouped rows). The row peer reports `Level + 1` as the UI Automation level of a tree row, as `TreeViewItem` does; for a row under nested groups the UI Automation level is its group depth. |

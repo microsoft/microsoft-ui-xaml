@@ -2504,6 +2504,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandRow and CollapseRow accept a node of the view's tree, naming its item.")]
+        public void VerifyExpandRowAcceptsANode()
+        {
+            var tableView = Place(MakeTree());
+            RunOnUIThread.Execute(() =>
+            {
+                var hierarchy = (ICollectionViewHierarchy)TreeSourceOf(tableView).View;
+                tableView.ExpandRow(hierarchy.CollectionNodes[0]);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "ExpandRow(node) expands the node's row");
+                var hierarchy = (ICollectionViewHierarchy)TreeSourceOf(tableView).View;
+                tableView.CollapseRow(hierarchy.CollectionNodes[0]);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "CollapseRow(node) collapses it"));
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the
