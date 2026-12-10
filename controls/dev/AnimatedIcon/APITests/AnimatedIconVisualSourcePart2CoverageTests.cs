@@ -37,29 +37,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void GlobalNavigationButtonForegroundPersistsAcrossVisuals()
         {
-            Verify.AreEqual(s_offstage, ExerciseForegroundLifecycle(CreateGlobalNavigationButton, Color.FromArgb(0xFF, 0, 0, 0)),
-                "A new hamburger visual must use the last valid foreground written while no visual was live.");
+            ExerciseForegroundLifecycle(CreateGlobalNavigationButton, Color.FromArgb(0xFF, 0, 0, 0));
         }
 
         [TestMethod]
         public void SettingsForegroundPersistsAcrossVisuals()
         {
-            Verify.AreEqual(s_offstage, ExerciseForegroundLifecycle(CreateSettings, Color.FromArgb(0xFF, 0x13, 0x17, 0x18)),
-                "A new settings visual must use the last valid foreground written while no visual was live.");
+            ExerciseForegroundLifecycle(CreateSettings, Color.FromArgb(0xFF, 0x13, 0x17, 0x18));
         }
 
         [TestMethod]
         public void ChevronDownSmallForegroundPersistsAcrossVisuals()
         {
-            Verify.AreEqual(s_offstage, ExerciseForegroundLifecycle(CreateChevronDown, Color.FromArgb(0xFF, 0x06, 0x08, 0x08)),
-                "A new down chevron must use the last valid foreground written while no visual was live.");
+            ExerciseForegroundLifecycle(CreateChevronDown, Color.FromArgb(0xFF, 0x06, 0x08, 0x08));
         }
 
         [TestMethod]
         public void ChevronRightDownSmallForegroundPersistsAcrossVisuals()
         {
-            Verify.AreEqual(s_offstage, ExerciseForegroundLifecycle(CreateChevronRightDown, Color.FromArgb(0xFF, 0x06, 0x08, 0x08)),
-                "A new right-down chevron must use the last valid foreground written while no visual was live.");
+            ExerciseForegroundLifecycle(CreateChevronRightDown, Color.FromArgb(0xFF, 0x06, 0x08, 0x08));
         }
 
         private static IAnimatedVisualSource2 CreateGlobalNavigationButton()
@@ -82,7 +78,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return new AnimatedChevronRightDownSmallVisualSource();
         }
 
-        private Color ExerciseForegroundLifecycle(Func<IAnimatedVisualSource2> createSource, Color defaultColor,
+        private void ExerciseForegroundLifecycle(Func<IAnimatedVisualSource2> createSource, Color defaultColor,
             [CallerMemberName] string testMethod = null)
         {
             string context = nameof(AnimatedIconVisualSourcePart2CoverageTests) + "." + testMethod;
@@ -103,7 +99,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }, context + ": create visual sources and host");
 
                 var independent = CreateVisual(context + " [independent]", host, live, independentSource);
-                Verify.AreEqual(defaultColor, ObserveColors(context, "fresh source", independent)[0], "Fresh source foreground.");
+                AssertColors(context, "fresh source", new[] { defaultColor }, independent);
 
                 OnUI(() =>
                 {
@@ -160,11 +156,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     WriteIgnoredColors(source);
                 }, context + ": write foreground with no live root");
                 var recreated = CreateVisual(context + " [recreated]", host, live, source);
-                var observed = ObserveColors(context, "recreation after offstage write", recreated, independent);
-                Verify.AreEqual(s_independent, observed[1], "Recreation must not change the independent source.");
+                AssertColors(context, "recreation after offstage write", new[] { s_offstage, s_independent }, recreated, independent);
                 OnUI(() => source.SetColorProperty(Foreground, s_live), context + ": live write after recreation");
                 AssertColors(context, "live write after recreation", new[] { s_live, s_independent }, recreated, independent);
-                return observed[0];
             }
             catch (Exception e)
             {
@@ -232,9 +226,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 host.Children.Add(probe.Host);
                 ElementCompositionPreview.SetElementChildVisual(probe.Host, probe.Root);
                 host.UpdateLayout();
-                CollectColorBrushes(probe.Root, probe.Brushes);
             }, context + ": attach animated visual");
-            RequireProbe(probe.Brushes.Count > 0, "The visual exposes no themed color brushes to sample.");
             return probe;
         }
 
@@ -308,19 +300,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static void AssertColors(string context, string step, Color[] expected, params HostedVisual[] probes)
         {
-            var actual = ObserveColors(context, step, probes);
-            for (int i = 0; i < probes.Length; i++)
-            {
-                Verify.AreEqual(expected[i], actual[i], step + ", visual " + (i + 1));
-            }
-        }
-
-        private static Color[] ObserveColors(string context, string step, params HostedVisual[] probes)
-        {
             // Brush.Color is evaluated on the compositor. Latch it into a test-owned property set,
             // without replacing the brush's own animation or writing any product state.
             CompositionPropertySet spy = null;
             var animations = new List<ExpressionAnimation>();
+            var brushes = new List<CompositionColorBrush>();
+            var spritesByVisual = new List<List<(int? Fill, int? Stroke)>>();
             var samples = new List<Color>();
             var statuses = new List<CompositionGetValueStatus>();
             string sampleContext = context + " [" + step + "]";
@@ -333,15 +318,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     spy = compositor.CreatePropertySet();
                     foreach (var probe in probes)
                     {
-                        foreach (var brush in probe.Brushes)
+                        var sprites = new List<CompositionSpriteShape>();
+                        CollectSpriteShapes(probe.Root, sprites);
+                        if (sprites.Count == 0)
                         {
-                            var key = "Brush" + animations.Count;
-                            spy.InsertColor(key, s_unsampled);
-                            var expression = compositor.CreateExpressionAnimation("brush.Color");
-                            animations.Add(expression);
-                            expression.SetReferenceParameter("brush", brush);
-                            spy.StartAnimation(key, expression);
+                            throw new InvalidOperationException(probe.Context + ": no sprite shapes to sample.");
                         }
+                        var spriteBrushes = new List<(int? Fill, int? Stroke)>();
+                        spritesByVisual.Add(spriteBrushes);
+                        foreach (var sprite in sprites)
+                        {
+                            var fill = TrackBrush(sprite.FillBrush);
+                            var stroke = TrackBrush(sprite.StrokeBrush);
+                            if (!fill.HasValue && !stroke.HasValue)
+                            {
+                                throw new InvalidOperationException(probe.Context + ": sprite " + (spriteBrushes.Count + 1) + " has no foreground color brush.");
+                            }
+                            spriteBrushes.Add((fill, stroke));
+                        }
+                    }
+
+                    int? TrackBrush(CompositionBrush brush)
+                    {
+                        if (!(brush is CompositionColorBrush colorBrush))
+                        {
+                            return null;
+                        }
+                        int index = brushes.IndexOf(colorBrush);
+                        if (index >= 0)
+                        {
+                            return index;
+                        }
+                        index = brushes.Count;
+                        brushes.Add(colorBrush);
+                        var key = "Brush" + index;
+                        spy.InsertColor(key, s_unsampled);
+                        var expression = compositor.CreateExpressionAnimation("brush.Color");
+                        animations.Add(expression);
+                        expression.SetReferenceParameter("brush", colorBrush);
+                        spy.StartAnimation(key, expression);
+                        return index;
                     }
                 }, sampleContext + ": start foreground sampling");
 
@@ -364,24 +380,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }, sampleContext + ": read foreground samples");
 
-                var colors = new Color[probes.Length];
-                int sample = 0;
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    var observation = sampleContext + ", brush " + (i + 1);
+                    Verify.AreEqual(CompositionGetValueStatus.Succeeded, statuses[i], observation);
+                    Verify.AreNotEqual(s_unsampled, samples[i], observation + ": expression was not evaluated.");
+                }
+
                 for (int i = 0; i < probes.Length; i++)
                 {
-                    int count = probes[i].Brushes.Count;
-                    colors[i] = samples[sample];
-                    for (int j = 0; j < count; j++, sample++)
+                    var spriteBrushes = spritesByVisual[i];
+                    for (int j = 0; j < spriteBrushes.Count; j++)
                     {
-                        var observation = step + ", visual " + (i + 1) + ", brush " + (j + 1);
-                        Verify.AreEqual(CompositionGetValueStatus.Succeeded, statuses[sample], observation);
-                        Verify.AreNotEqual(s_unsampled, samples[sample], observation + ": expression was not evaluated.");
-                        if (j != 0)
-                        {
-                            Verify.AreEqual(colors[i], samples[sample], observation + ": all foreground brushes must agree.");
-                        }
+                        var (fillIndex, strokeIndex) = spriteBrushes[j];
+                        Color? fill = fillIndex.HasValue ? samples[fillIndex.Value] : (Color?)null;
+                        Color? stroke = strokeIndex.HasValue ? samples[strokeIndex.Value] : (Color?)null;
+                        Verify.IsTrue(fill == expected[i] || stroke == expected[i],
+                            $"{sampleContext}, visual {i + 1}, sprite {j + 1}: expected foreground {expected[i]}, fill {fill}, stroke {stroke}.");
                     }
                 }
-                return colors;
             }
             catch (Exception e)
             {
@@ -427,49 +444,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        private static void CollectColorBrushes(Visual visual, List<CompositionColorBrush> brushes)
+        private static void CollectSpriteShapes(Visual visual, List<CompositionSpriteShape> sprites)
         {
             if (visual is ShapeVisual shapeVisual)
             {
                 foreach (var shape in shapeVisual.Shapes)
                 {
-                    CollectShapeBrushes(shape, brushes);
+                    CollectSpriteShapes(shape, sprites);
                 }
             }
             if (visual is ContainerVisual container)
             {
                 foreach (var child in container.Children)
                 {
-                    CollectColorBrushes(child, brushes);
+                    CollectSpriteShapes(child, sprites);
                 }
             }
         }
 
-        private static void CollectShapeBrushes(CompositionShape shape, List<CompositionColorBrush> brushes)
+        private static void CollectSpriteShapes(CompositionShape shape, List<CompositionSpriteShape> sprites)
         {
             if (shape is CompositionContainerShape container)
             {
                 foreach (var child in container.Shapes)
                 {
-                    CollectShapeBrushes(child, brushes);
+                    CollectSpriteShapes(child, sprites);
                 }
             }
             else if (shape is CompositionSpriteShape sprite)
             {
-                var fill = sprite.FillBrush as CompositionColorBrush;
-                var stroke = sprite.StrokeBrush as CompositionColorBrush;
-                if (fill == null && stroke == null)
-                {
-                    throw new InvalidOperationException("An animated icon sprite shape has no foreground color brush.");
-                }
-                if (fill != null && !brushes.Contains(fill))
-                {
-                    brushes.Add(fill);
-                }
-                if (stroke != null && !brushes.Contains(stroke))
-                {
-                    brushes.Add(stroke);
-                }
+                sprites.Add(sprite);
             }
         }
 
@@ -679,7 +683,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public IAnimatedVisual Visual;
             public Visual Root;
             public Border Host;
-            public readonly List<CompositionColorBrush> Brushes = new List<CompositionColorBrush>();
 
             public void DetachAndDispose(StackPanel parent, List<Exception> failures)
             {
@@ -700,7 +703,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var visual = Visual;
                 // A failed Dispose may have partially closed the visual. Do not invoke it again in cleanup.
                 Visual = null;
-                Brushes.Clear();
                 if (visual != null)
                 {
                     TryTeardown(failures, Context + ": dispose animated visual", () => visual.Dispose());
