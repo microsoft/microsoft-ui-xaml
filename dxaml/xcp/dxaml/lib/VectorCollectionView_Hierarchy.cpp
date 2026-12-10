@@ -436,11 +436,11 @@ void CollectionViewNode::OnReferenceTrackerWalk(INT walkType)
     ctl::WeakReferenceSource::OnReferenceTrackerWalk(walkType);
 }
 
-_Check_return_ HRESULT CollectionViewNode::Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isContext)
+_Check_return_ HRESULT CollectionViewNode::Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isFilterContext)
 {
     m_store = spStore;
     m_id = id;
-    m_isContext = isContext;
+    m_isFilterContext = isFilterContext;
     SetPtrValue(m_tpItem, pItem);
     SetPtrValue(m_tpKey, pKey);
     return S_OK;
@@ -467,14 +467,14 @@ _Check_return_ HRESULT CollectionViewNode::SetItem(_In_opt_ IInspectable* pItem)
     return S_OK;
 }
 
-_Check_return_ HRESULT CollectionViewNode::SetIsContext(bool isContext)
+_Check_return_ HRESULT CollectionViewNode::SetIsFilterContext(bool isFilterContext)
 {
-    if (m_isContext == isContext)
+    if (m_isFilterContext == isFilterContext)
     {
         return S_OK;
     }
-    m_isContext = isContext;
-    IFC_RETURN(RaisePropertyChanged(L"IsContext"));
+    m_isFilterContext = isFilterContext;
+    IFC_RETURN(RaisePropertyChanged(L"IsFilterContext"));
     return S_OK;
 }
 
@@ -534,11 +534,11 @@ IFACEMETHODIMP CollectionViewNode::get_Children(_Outptr_ wfc::IObservableVector<
     return S_OK;
 }
 
-IFACEMETHODIMP CollectionViewNode::get_IsContext(_Out_ BOOLEAN* pValue)
+IFACEMETHODIMP CollectionViewNode::get_IsFilterContext(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
     IFC_RETURN(CheckThread());
-    *pValue = m_isContext;
+    *pValue = m_isFilterContext;
     return S_OK;
 }
 
@@ -658,14 +658,14 @@ IFACEMETHODIMP CollectionViewNode::GetCustomProperty(_In_ HSTRING name, _Outptr_
             return S_OK;
         }, ppValue));
     }
-    else if (wrl_wrappers::HStringReference(L"IsContext") == name)
+    else if (wrl_wrappers::HStringReference(L"IsFilterContext") == name)
     {
         IFC_RETURN(CustomProperty::CreateBooleanProperty(name, [](IInspectable* pTarget, IInspectable** ppResult) -> HRESULT
         {
             ctl::ComPtr<CollectionViewNode> spNode;
             BOOLEAN value = FALSE;
             IFC_RETURN(FromTarget(pTarget, spNode.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spNode->get_IsContext(&value));
+            IFC_RETURN(spNode->get_IsFilterContext(&value));
             IFC_RETURN(DirectUI::PropertyValue::CreateFromBoolean(value, ppResult));
             return S_OK;
         }, ppValue));
@@ -2025,11 +2025,11 @@ _Check_return_ HRESULT HierarchyStore::DemoteAncestors(NodeId from, const Hierar
     return S_OK;
 }
 
-_Check_return_ HRESULT HierarchyStore::SetIsContext(NodeId id)
+_Check_return_ HRESULT HierarchyStore::SetIsFilterContext(NodeId id)
 {
     if (auto spProjection = LiveProjection(id))
     {
-        IFC_RETURN(spProjection->SetIsContext(!nodes[id].isMatch));
+        IFC_RETURN(spProjection->SetIsFilterContext(!nodes[id].isMatch));
     }
     return S_OK;
 }
@@ -2319,7 +2319,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
             // A same-object Replace is a refresh; consumers redraw the row in place.
             IFC_RETURN(output.pFlat->InternalSetAt(FlatIndexOf(id), pItem));
         }
-        IFC_RETURN(SetIsContext(id));
+        IFC_RETURN(SetIsFilterContext(id));
     }
     else if (wasKept)
     {

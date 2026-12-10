@@ -51,7 +51,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies node members: Item, Key (the ItemKeyPath value), Parent, Children and IsContext, and NodeFromItem.")]
+        [TestProperty("Description", "Verifies node members: Item, Key (the ItemKeyPath value), Parent, Children and IsFilterContext, and NodeFromItem.")]
         public void VerifyNodeMembers()
         {
             RunOnUIThread.Execute(() =>
@@ -67,7 +67,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Ada", NameOf(dan.Parent.Parent.Item));
                 Verify.IsNull(dan.Parent.Parent.Parent, "A root has no parent.");
                 Verify.AreEqual(0, dan.Children.Count, "Dan is a leaf.");
-                Verify.IsFalse(dan.IsContext, "No filter: nothing is context.");
+                Verify.IsFalse(dan.IsFilterContext, "No filter: nothing is context.");
                 Verify.AreSame(hierarchy.CollectionNodes[0], dan.Parent.Parent, "Nodes are one object while the view keeps them.");
                 Verify.IsNull(hierarchy.NodeFromItem(new TreeEmployee()), "An item the view does not have has no node.");
             });
@@ -107,7 +107,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the filter keeps matches and their ancestors (IsContext), drops non-matching descendants of a match, and a filtered-out parent does not orphan its children.")]
+        [TestProperty("Description", "Verifies the filter keeps matches and their ancestors (IsFilterContext), drops non-matching descendants of a match, and a filtered-out parent does not orphan its children.")]
         public void VerifyFilterKeepsAncestorsAsContext()
         {
             RunOnUIThread.Execute(() =>
@@ -118,7 +118,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Ada(0) Ben(1)* Dan(2) Eve(0)* Fay(1)", Tree(view), "Ben and Eve are context; Cy is dropped; Gus is filtered out.");
                 Verify.AreEqual("Ada Ben Dan Eve Fay", Flat(view), "Context nodes are in the view's list.");
                 var ben = ((ICollectionViewHierarchy)view).NodeFromItem(Named((IEnumerable<TreeEmployee>)cvs.Source, "Ben"));
-                Verify.IsTrue(ben.IsContext, "Ben is context.");
+                Verify.IsTrue(ben.IsFilterContext, "Ben is context.");
                 Verify.IsNull(((ICollectionViewHierarchy)view).NodeFromItem(Named((IEnumerable<TreeEmployee>)cvs.Source, "Cy")), "Cy is filtered out.");
             });
         }
@@ -534,7 +534,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => item.GetValue(grouped.CollectionGroups[0])), "A group is not a node.");
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => item.GetValue(new ForeignPropertyProvider())), "An app's provider is not a node.");
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("Children").GetValue(new object())), "Nor is any other object.");
-                Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("IsContext").GetValue(new ForeignPropertyProvider())), "IsContext checks too.");
+                Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("IsFilterContext").GetValue(new ForeignPropertyProvider())), "IsFilterContext checks too.");
             });
         }
 
@@ -856,7 +856,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             while (stack.Count > 0)
             {
                 var (node, depth) = stack.Pop();
-                parts.Add($"{NameOf(node.Item)}({depth}){(node.IsContext ? "*" : "")}");
+                parts.Add($"{NameOf(node.Item)}({depth}){(node.IsFilterContext ? "*" : "")}");
                 for (var i = node.Children.Count - 1; i >= 0; i--)
                 {
                     stack.Push(((ICollectionViewNode)node.Children[i], depth + 1));

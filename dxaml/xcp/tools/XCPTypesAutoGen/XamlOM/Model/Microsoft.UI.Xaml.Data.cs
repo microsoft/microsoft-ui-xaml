@@ -1133,10 +1133,10 @@ namespace Microsoft.UI.Xaml.Data
         [OrderHint(3)]
         Windows.Foundation.Collections.IObservableVector<Windows.Foundation.Object> Children { get; }
 
-        // Shown only because a descendant passes the filter.
+        // Kept only as context for the filter: the node does not pass the filter, but a descendant does.
         [PropertyKind(PropertyKind.PropertyOnly)]
         [OrderHint(4)]
-        Windows.Foundation.Boolean IsContext { get; }
+        Windows.Foundation.Boolean IsFilterContext { get; }
 
         // Whether Children has any node, without making the list. A node raises PropertyChanged("HasChildren") when it
         // changes (INotifyPropertyChanged); a control watches Children instead for a node that does not implement it.

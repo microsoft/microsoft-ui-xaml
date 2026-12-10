@@ -519,7 +519,7 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     row.SiblingCount = siblingCount;
     // HasChildren, not Children.Size: a collapsed row makes no Children list.
     row.HasChildren = node.HasChildren();
-    row.IsContext = node.IsContext();
+    row.IsContext = node.IsFilterContext();
     row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsContext);
     if (row.IsExpanded)
     {

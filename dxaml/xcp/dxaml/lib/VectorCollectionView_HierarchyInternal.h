@@ -170,7 +170,7 @@ namespace DirectUI::ShapingEngine
     // follows the store from then on. The store holds both weakly: a node nobody references is released, and the next
     // read makes a new one (with the Children list, if that one is still referenced). The node leaves the store when its
     // item is removed or filtered out, or when the view recomputes. A detached node is inert: it keeps Item, Key and
-    // IsContext, Parent is null, HasChildren is false, Children is empty, and it raises no further changes.
+    // IsFilterContext, Parent is null, HasChildren is false, Children is empty, and it raises no further changes.
     class __declspec(novtable) __declspec(uuid("41f15b16-a44e-4ab2-9e19-dbce5b56ed1b")) CollectionViewNode :
         public xaml_data::ICollectionViewNode,
         public xaml_data::ICustomPropertyProvider,
@@ -190,7 +190,7 @@ namespace DirectUI::ShapingEngine
         void OnReferenceTrackerWalk(INT walkType) override;
 
     public:
-        _Check_return_ HRESULT Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isContext);
+        _Check_return_ HRESULT Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isFilterContext);
 
         // The store lets go of the node; isRaised: its Children tells its handlers it emptied.
         void Detach(bool isRaised);
@@ -202,7 +202,7 @@ namespace DirectUI::ShapingEngine
         void SetChildren(_In_ NodeListVector* pChildren);
         bool IsBoundTo(const HierarchyStore* pStore) const;
         _Check_return_ HRESULT SetItem(_In_opt_ IInspectable* pItem);
-        _Check_return_ HRESULT SetIsContext(bool isContext);
+        _Check_return_ HRESULT SetIsFilterContext(bool isFilterContext);
         _Check_return_ HRESULT RaisePropertyChanged(_In_z_ const WCHAR* pName);
 
         // The node object behind an ICustomPropertyProvider, or E_INVALIDARG for any other object.
@@ -213,7 +213,7 @@ namespace DirectUI::ShapingEngine
         IFACEMETHODIMP get_Key(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHODIMP get_Parent(_Outptr_result_maybenull_ xaml_data::ICollectionViewNode** ppValue) override;
         IFACEMETHODIMP get_Children(_Outptr_ wfc::IObservableVector<IInspectable*>** ppValue) override;
-        IFACEMETHODIMP get_IsContext(_Out_ BOOLEAN* pValue) override;
+        IFACEMETHODIMP get_IsFilterContext(_Out_ BOOLEAN* pValue) override;
         IFACEMETHODIMP get_HasChildren(_Out_ BOOLEAN* pValue) override;
 
         // INotifyPropertyChanged
@@ -232,7 +232,7 @@ namespace DirectUI::ShapingEngine
         TrackerPtr<IInspectable> m_tpItem;
         TrackerPtr<IInspectable> m_tpKey;
         TrackerPtr<NodeListVector> m_tpChildren;
-        bool m_isContext = false;
+        bool m_isFilterContext = false;
         TrackerEventSource<xaml_data::IPropertyChangedEventHandler, IInspectable, xaml_data::IPropertyChangedEventArgs> m_propertyChangedHandlers;
     };
 
@@ -359,7 +359,7 @@ namespace DirectUI::ShapingEngine
         void AddMatches(NodeId from, int delta);
         void ReleaseProjection(NodeId id);
         _Check_return_ HRESULT RepublishFlat(const HierarchyOutput& output);
-        _Check_return_ HRESULT SetIsContext(NodeId id);
+        _Check_return_ HRESULT SetIsFilterContext(NodeId id);
         _Check_return_ HRESULT NotifyParentChanged(const std::vector<NodeId>& ids);
         // A kept list's size went from 0 to 1 or back: its owner's HasChildren changed (on the node object, and to the rows
         // handlers of the list the owner is in).

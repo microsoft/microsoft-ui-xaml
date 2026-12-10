@@ -2074,7 +2074,7 @@ namespace Microsoft.UI.Xaml.Data
         Object Key{ get; };
         Microsoft.UI.Xaml.Data.ICollectionViewNode Parent{ get; };
         Windows.Foundation.Collections.IObservableVector<Object> Children{ get; };
-        Boolean IsContext{ get; };
+        Boolean IsFilterContext{ get; };
         Boolean HasChildren{ get; };
     };
 
