@@ -2268,14 +2268,15 @@ _Check_return_ HRESULT VectorCollectionView::RaiseCapabilityChanges()
         return S_OK;
     }
     BOOLEAN canGroup = TRUE;
-    BOOLEAN canBuildHierarchy = TRUE;
+    bool canBuildHierarchy = true;
     IFC_RETURN(get_CanGroup(&canGroup));
-    IFC_RETURN(get_CanBuildHierarchy(&canBuildHierarchy));
+    IFC_RETURN(CanBuildHierarchyNow(&canBuildHierarchy));
     if (std::exchange(m_lastCanGroup, !!canGroup) != !!canGroup)
     {
         IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CanGroup"))));
     }
-    if (std::exchange(m_lastCanBuildHierarchy, !!canBuildHierarchy) != !!canBuildHierarchy)
+    // Only once something read it: a view that only groups (WPF-shaped use) raises nothing new.
+    if (std::exchange(m_lastCanBuildHierarchy, canBuildHierarchy) != canBuildHierarchy && m_isCanBuildHierarchyRead)
     {
         IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CanBuildHierarchy"))));
     }
@@ -2325,6 +2326,15 @@ _Check_return_ HRESULT VectorCollectionView::OnHierarchyDescriptionChanged(_In_ 
 IFACEMETHODIMP VectorCollectionView::get_CanBuildHierarchy(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
+    bool canBuildHierarchy = true;
+    IFC_RETURN(CanBuildHierarchyNow(&canBuildHierarchy));
+    m_isCanBuildHierarchyRead = true;
+    *pValue = canBuildHierarchy;
+    return S_OK;
+}
+
+_Check_return_ HRESULT VectorCollectionView::CanBuildHierarchyNow(_Out_ bool* pValue)
+{
     UINT groupCount = 0;
     if (m_tpGroupDescriptions)
     {

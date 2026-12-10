@@ -902,11 +902,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
         [TestMethod]
-        [TestProperty("Description", "Verifies the view raises PropertyChanged for CanGroup and CanBuildHierarchy when a hierarchy or a group description turns them off and back on, and not for other rule changes.")]
+        [TestProperty("Description", "Verifies the view raises PropertyChanged for CanGroup and CanBuildHierarchy when a hierarchy or a group description turns them off and back on, and not for other rule changes; CanBuildHierarchy only once it was read, so a view that only groups raises nothing new.")]
         public void VerifyCapabilityChangesRaisePropertyChanged()
         {
             RunOnUIThread.Execute(() =>
             {
+                var grouping = new CollectionViewSource { Source = MakeTree() };
+                var groupingLog = new List<string>();
+                ((INotifyPropertyChanged)grouping.View).PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == "CanGroup" || e.PropertyName == "CanBuildHierarchy")
+                    {
+                        groupingLog.Add(e.PropertyName);
+                    }
+                };
+                grouping.GroupDescriptions.Add(new PropertyGroupDescription("Dept"));
+                grouping.GroupDescriptions.Clear();
+                Verify.AreEqual(string.Empty, string.Join(",", groupingLog), "Nobody read CanBuildHierarchy: grouping raises nothing.");
+
                 var cvs = new CollectionViewSource { Source = MakeTree() };
                 var view = cvs.View;
                 var log = new List<string>();
