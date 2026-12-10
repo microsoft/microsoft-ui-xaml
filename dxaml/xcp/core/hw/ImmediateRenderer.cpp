@@ -191,6 +191,10 @@ namespace
     uint64_t g_layerBeginTicks = 0;
     // EndCachedLayer ticks (EndDraw on the cache context = GPU submit), inside the rebuild phase.
     uint64_t g_layerEndTicks = 0;
+    // WINUI_IMMEDIATE_LAYER_PREPASS: prepass walk + command recording ticks, and the batch EndDraw (flush) ticks.
+    uint64_t g_prepassRecordTicks = 0;
+    uint64_t g_prepassFlushTicks = 0;
+    uint32_t g_prepassFrames = 0;
     struct WalkPhaseTimer
     {
         bool active = false;
@@ -749,6 +753,9 @@ namespace ImmediateRenderingDetail
             // WINUI_IMMEDIATE_LAYER_DEMOTE: consecutive stale frames; a demoted layer draws inline until its signature
             // holds for two frames.
             uint32_t streak = 0;
+            // WINUI_IMMEDIATE_LAYER_DEMOTE_WINDOW: one bit per use (1 = stale), newest in bit 0.
+            uint8_t staleBits = 0;
+            uint64_t historyFrame = ~0ull;
             bool demoted = false;
             uint64_t demotedSig = 0;
             uint32_t stable = 0;
@@ -5015,8 +5022,43 @@ static void ReplayCommands(
             const uint32_t v = static_cast<uint32_t>(wcstoul(buffer, nullptr, 10));
             return v <= 1 ? 3u : v;
         }();
-        if (demoteAfter != 0 && entry.rebuiltFrame != cache.frame)
+        // WINUI_IMMEDIATE_LAYER_DEMOTE_WINDOW[=K]: demote a layer stale in K (default 2, 1..8) of its last 8 uses, which
+        // catches intermittently stale layers the consecutive rule misses; promotion then needs 4 stable frames.
+        static const uint32_t demoteWindow = []
         {
+            wchar_t buffer[16];
+            const DWORD n = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_DEMOTE_WINDOW", buffer, ARRAYSIZE(buffer));
+            if (n == 0 || n >= ARRAYSIZE(buffer))
+            {
+                return 0u;
+            }
+            const uint32_t v = static_cast<uint32_t>(wcstoul(buffer, nullptr, 10));
+            return (v == 0 || v > 8) ? 2u : v;
+        }();
+        if ((demoteAfter != 0 || demoteWindow != 0) && entry.rebuiltFrame != cache.frame)
+        {
+            const uint32_t promoteAfter = demoteWindow != 0 ? 4u : 2u;
+            bool demoteNow = false;
+            if (!entry.demoted && entry.signature != 0 && entry.historyFrame != cache.frame)
+            {
+                entry.historyFrame = cache.frame;
+                if (fresh)
+                {
+                    entry.streak = 0;
+                }
+                else
+                {
+                    ++entry.streak;
+                }
+                entry.staleBits = static_cast<uint8_t>((entry.staleBits << 1) | (fresh ? 0u : 1u));
+                uint32_t staleCount = 0;
+                for (uint32_t bits = entry.staleBits; bits != 0; bits &= bits - 1)
+                {
+                    ++staleCount;
+                }
+                demoteNow = !fresh && ((demoteAfter != 0 && entry.streak >= demoteAfter) ||
+                    (demoteWindow != 0 && staleCount >= demoteWindow));
+            }
             if (entry.demoted)
             {
                 if (info->signature == entry.demotedSig)
@@ -5028,7 +5070,7 @@ static void ReplayCommands(
                     entry.stable = 0;
                     entry.demotedSig = info->signature;
                 }
-                if (entry.stable < 2)
+                if (entry.stable < promoteAfter)
                 {
                     ++cache.demotedDraws;
                     entry.demotedFrame = cache.frame;
@@ -5036,13 +5078,10 @@ static void ReplayCommands(
                 }
                 entry.demoted = false;
                 entry.streak = 0;
+                entry.staleBits = 0;
                 ++cache.promotions;
             }
-            else if (fresh)
-            {
-                entry.streak = 0;
-            }
-            else if (entry.signature != 0 && ++entry.streak >= demoteAfter)
+            else if (demoteNow)
             {
                 entry.demoted = true;
                 entry.demotedSig = info->signature;
@@ -5192,25 +5231,32 @@ static void ReplayCommands(
         DrawTimer prepassTimer(profile, g_drawPhase[1]);
         painter.BeginCachedLayerBatch();
         prepareOnly = true;
-        for (size_t i = 0; i < commands.size(); ++i)
         {
-            const Command& c = commands[i];
-            if (!IsPush(c.type))
+            DrawTimer recordTimer(profile, g_prepassRecordTicks);
+            for (size_t i = 0; i < commands.size(); ++i)
             {
-                continue;
-            }
-            if (skipGroups && !intersects(c.deviceBounds))
-            {
-                i = c.index;
-                continue;
-            }
-            if (c.type == CommandType::PushLayer && c.pinned && drawRetained(i, c))
-            {
-                i = c.index;
+                const Command& c = commands[i];
+                if (!IsPush(c.type))
+                {
+                    continue;
+                }
+                if (skipGroups && !intersects(c.deviceBounds))
+                {
+                    i = c.index;
+                    continue;
+                }
+                if (c.type == CommandType::PushLayer && c.pinned && drawRetained(i, c))
+                {
+                    i = c.index;
+                }
             }
         }
         prepareOnly = false;
-        painter.EndCachedLayerBatch();
+        {
+            DrawTimer flushTimer(profile, g_prepassFlushTicks);
+            painter.EndCachedLayerBatch();
+        }
+        ++g_prepassFrames;
     }
     for (size_t i = 0; i < commands.size(); ++i)
     {
@@ -6249,6 +6295,10 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 fprintf(statsFile, " | demoted draws %u in %u out %u", state.retained.demotedDraws, state.retained.demotions,
                     state.retained.promotions);
                 state.retained.demotedDraws = state.retained.demotions = state.retained.promotions = 0;
+                fprintf(statsFile, " | prepass frames %u record us %.0f flush us %.0f", g_prepassFrames,
+                    g_prepassRecordTicks * 1e6 / static_cast<double>(freq.QuadPart), g_prepassFlushTicks * 1e6 / static_cast<double>(freq.QuadPart));
+                g_prepassFrames = 0;
+                g_prepassRecordTicks = g_prepassFlushTicks = 0;
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
                 {
