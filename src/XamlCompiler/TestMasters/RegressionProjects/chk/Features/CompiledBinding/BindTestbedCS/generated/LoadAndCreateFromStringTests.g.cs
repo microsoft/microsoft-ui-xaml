@@ -92,11 +92,11 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj25;
             private global::System.Boolean obj25LoadDeferredValue;
             private global::System.String obj25TextDeferredValue;
-            private global::System.Boolean obj25TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj25_Text;
             private global::Microsoft.UI.Xaml.Media.FontFamily obj25FontFamilyDeferredValue;
-            private global::System.Boolean obj25FontFamilyDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj25_FontFamily;
             private global::System.Double obj25FontSizeDeferredValue;
-            private global::System.Boolean obj25FontSizeDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj25_FontSize;
 
             // Static fields for each binding's enabled/disabled state
             private static bool isobj25LoadDisabled = false;
@@ -146,7 +146,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 166
                         if (!isobj25TextDisabled)
                         {
-                            if (this.obj25 != null && this.obj25TextDeferredValueIsSet)
+                            if (this.obj25 != null && this.hasDeferredValue_obj25_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj25, this.obj25TextDeferredValue, null);
                             }
@@ -154,7 +154,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 166
                         if (!isobj25FontFamilyDisabled)
                         {
-                            if (this.obj25 != null && this.obj25FontFamilyDeferredValueIsSet)
+                            if (this.obj25 != null && this.hasDeferredValue_obj25_FontFamily)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontFamily(this.obj25, this.obj25FontFamilyDeferredValue, null);
                             }
@@ -162,7 +162,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 166
                         if (!isobj25FontSizeDisabled)
                         {
-                            if (this.obj25 != null && this.obj25FontSizeDeferredValueIsSet)
+                            if (this.obj25 != null && this.hasDeferredValue_obj25_FontSize)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj25, this.obj25FontSizeDeferredValue);
                             }
@@ -266,15 +266,15 @@ namespace BindTestbed
                     {
                         if (this.obj25 != null)
                         {
-                            if (this.obj25TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj25_Text)
                             {
                                 this.obj25TextDeferredValue = this.obj25.Text;
                             }
-                            if (this.obj25FontFamilyDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj25_FontFamily)
                             {
                                 this.obj25FontFamilyDeferredValue = this.obj25.FontFamily;
                             }
-                            if (this.obj25FontSizeDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj25_FontSize)
                             {
                                 this.obj25FontSizeDeferredValue = this.obj25.FontSize;
                             }
@@ -401,7 +401,7 @@ namespace BindTestbed
                         {
                             this.obj25FontFamilyDeferredValue = result;
                         }
-                        this.obj25FontFamilyDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj25_FontFamily = true;
                     }
                 }
             }
@@ -424,7 +424,7 @@ namespace BindTestbed
                         {
                             this.obj25FontSizeDeferredValue = result;
                         }
-                        this.obj25FontSizeDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj25_FontSize = true;
                     }
                 }
             }
@@ -477,7 +477,7 @@ namespace BindTestbed
                         {
                             this.obj25TextDeferredValue = obj;
                         }
-                        this.obj25TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj25_Text = true;
                     }
                 }
             }
@@ -972,7 +972,7 @@ namespace BindTestbed
             private global::System.Boolean obj8LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.StackPanel obj9;
             private global::Microsoft.UI.Xaml.Media.Brush obj9BorderBrushDeferredValue;
-            private global::System.Boolean obj9BorderBrushDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj9_BorderBrush;
             private global::System.Boolean obj9LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
             private global::System.Boolean obj10LoadDeferredValue;
@@ -987,24 +987,24 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.ListView obj20;
             private global::Microsoft.UI.Xaml.Controls.StackPanel obj30;
             private global::Microsoft.UI.Xaml.Media.Brush obj30BorderBrushDeferredValue;
-            private global::System.Boolean obj30BorderBrushDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj30_BorderBrush;
             private global::System.Boolean obj30LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj31;
             private global::System.String obj31TextDeferredValue;
-            private global::System.Boolean obj31TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj31_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj32;
             private global::System.String obj32TextDeferredValue;
-            private global::System.Boolean obj32TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj32_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj33;
             private global::System.String obj33TextDeferredValue;
-            private global::System.Boolean obj33TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj33_Text;
             private global::Microsoft.UI.Xaml.Controls.StackPanel obj35;
             private global::Microsoft.UI.Xaml.Media.Brush obj35BorderBrushDeferredValue;
-            private global::System.Boolean obj35BorderBrushDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj35_BorderBrush;
             private global::System.Boolean obj35LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj37;
             private global::System.String obj37TextDeferredValue;
-            private global::System.Boolean obj37TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj37_Text;
             private global::Microsoft.UI.Xaml.Controls.Button obj39;
             private global::System.Boolean obj39LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.Button obj40;
@@ -1012,16 +1012,16 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.Button obj42;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj47;
             private global::System.String obj47TextDeferredValue;
-            private global::System.Boolean obj47TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj47_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj48;
             private global::System.String obj48TextDeferredValue;
-            private global::System.Boolean obj48TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj48_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj49;
             private global::System.String obj49TextDeferredValue;
-            private global::System.Boolean obj49TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj49_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj50;
             private global::System.String obj50TextDeferredValue;
-            private global::System.Boolean obj50TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj50_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj51;
 
             // Fields for each event bindings event handler.
@@ -1317,7 +1317,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 97
                         if (!isobj9BorderBrushDisabled)
                         {
-                            if (this.obj9 != null && this.obj9BorderBrushDeferredValueIsSet)
+                            if (this.obj9 != null && this.hasDeferredValue_obj9_BorderBrush)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj9, this.obj9BorderBrushDeferredValue, null);
                             }
@@ -1362,7 +1362,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 100
                         if (!isobj30BorderBrushDisabled)
                         {
-                            if (this.obj30 != null && this.obj30BorderBrushDeferredValueIsSet)
+                            if (this.obj30 != null && this.hasDeferredValue_obj30_BorderBrush)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj30, this.obj30BorderBrushDeferredValue, null);
                             }
@@ -1373,7 +1373,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 118
                         if (!isobj31TextDisabled)
                         {
-                            if (this.obj31 != null && this.obj31TextDeferredValueIsSet)
+                            if (this.obj31 != null && this.hasDeferredValue_obj31_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj31, this.obj31TextDeferredValue, null);
                             }
@@ -1384,7 +1384,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 119
                         if (!isobj32TextDisabled)
                         {
-                            if (this.obj32 != null && this.obj32TextDeferredValueIsSet)
+                            if (this.obj32 != null && this.hasDeferredValue_obj32_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj32, this.obj32TextDeferredValue, null);
                             }
@@ -1395,7 +1395,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 104
                         if (!isobj33TextDisabled)
                         {
-                            if (this.obj33 != null && this.obj33TextDeferredValueIsSet)
+                            if (this.obj33 != null && this.hasDeferredValue_obj33_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj33, this.obj33TextDeferredValue, null);
                             }
@@ -1412,7 +1412,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 106
                         if (!isobj35BorderBrushDisabled)
                         {
-                            if (this.obj35 != null && this.obj35BorderBrushDeferredValueIsSet)
+                            if (this.obj35 != null && this.hasDeferredValue_obj35_BorderBrush)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(this.obj35, this.obj35BorderBrushDeferredValue, null);
                             }
@@ -1429,7 +1429,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 109
                         if (!isobj37TextDisabled)
                         {
-                            if (this.obj37 != null && this.obj37TextDeferredValueIsSet)
+                            if (this.obj37 != null && this.hasDeferredValue_obj37_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj37, this.obj37TextDeferredValue, null);
                             }
@@ -1464,7 +1464,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 73
                         if (!isobj47TextDisabled)
                         {
-                            if (this.obj47 != null && this.obj47TextDeferredValueIsSet)
+                            if (this.obj47 != null && this.hasDeferredValue_obj47_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, this.obj47TextDeferredValue, null);
                             }
@@ -1475,7 +1475,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 69
                         if (!isobj48TextDisabled)
                         {
-                            if (this.obj48 != null && this.obj48TextDeferredValueIsSet)
+                            if (this.obj48 != null && this.hasDeferredValue_obj48_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj48, this.obj48TextDeferredValue, null);
                             }
@@ -1486,7 +1486,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 64
                         if (!isobj49TextDisabled)
                         {
-                            if (this.obj49 != null && this.obj49TextDeferredValueIsSet)
+                            if (this.obj49 != null && this.hasDeferredValue_obj49_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj49, this.obj49TextDeferredValue, null);
                             }
@@ -1497,7 +1497,7 @@ namespace BindTestbed
                         // LoadAndCreateFromStringTests.xaml line 60
                         if (!isobj50TextDisabled)
                         {
-                            if (this.obj50 != null && this.obj50TextDeferredValueIsSet)
+                            if (this.obj50 != null && this.hasDeferredValue_obj50_Text)
                             {
                                 XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj50, this.obj50TextDeferredValue, null);
                             }
@@ -1583,7 +1583,7 @@ namespace BindTestbed
                     {
                         if (this.obj9 != null)
                         {
-                            if (this.obj9BorderBrushDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj9_BorderBrush)
                             {
                                 this.obj9BorderBrushDeferredValue = this.obj9.BorderBrush;
                             }
@@ -1606,7 +1606,7 @@ namespace BindTestbed
                     {
                         if (this.obj30 != null)
                         {
-                            if (this.obj30BorderBrushDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj30_BorderBrush)
                             {
                                 this.obj30BorderBrushDeferredValue = this.obj30.BorderBrush;
                             }
@@ -1620,7 +1620,7 @@ namespace BindTestbed
                     {
                         if (this.obj31 != null)
                         {
-                            if (this.obj31TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj31_Text)
                             {
                                 this.obj31TextDeferredValue = this.obj31.Text;
                             }
@@ -1632,7 +1632,7 @@ namespace BindTestbed
                     {
                         if (this.obj32 != null)
                         {
-                            if (this.obj32TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj32_Text)
                             {
                                 this.obj32TextDeferredValue = this.obj32.Text;
                             }
@@ -1644,7 +1644,7 @@ namespace BindTestbed
                     {
                         if (this.obj33 != null)
                         {
-                            if (this.obj33TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj33_Text)
                             {
                                 this.obj33TextDeferredValue = this.obj33.Text;
                             }
@@ -1660,7 +1660,7 @@ namespace BindTestbed
                     {
                         if (this.obj35 != null)
                         {
-                            if (this.obj35BorderBrushDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj35_BorderBrush)
                             {
                                 this.obj35BorderBrushDeferredValue = this.obj35.BorderBrush;
                             }
@@ -1683,7 +1683,7 @@ namespace BindTestbed
                     {
                         if (this.obj37 != null)
                         {
-                            if (this.obj37TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj37_Text)
                             {
                                 this.obj37TextDeferredValue = this.obj37.Text;
                             }
@@ -1707,7 +1707,7 @@ namespace BindTestbed
                     {
                         if (this.obj47 != null)
                         {
-                            if (this.obj47TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj47_Text)
                             {
                                 this.obj47TextDeferredValue = this.obj47.Text;
                             }
@@ -1719,7 +1719,7 @@ namespace BindTestbed
                     {
                         if (this.obj48 != null)
                         {
-                            if (this.obj48TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj48_Text)
                             {
                                 this.obj48TextDeferredValue = this.obj48.Text;
                             }
@@ -1731,7 +1731,7 @@ namespace BindTestbed
                     {
                         if (this.obj49 != null)
                         {
-                            if (this.obj49TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj49_Text)
                             {
                                 this.obj49TextDeferredValue = this.obj49.Text;
                             }
@@ -1743,7 +1743,7 @@ namespace BindTestbed
                     {
                         if (this.obj50 != null)
                         {
-                            if (this.obj50TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj50_Text)
                             {
                                 this.obj50TextDeferredValue = this.obj50.Text;
                             }
@@ -2020,7 +2020,7 @@ namespace BindTestbed
                         {
                             this.obj9BorderBrushDeferredValue = result;
                         }
-                        this.obj9BorderBrushDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj9_BorderBrush = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 94
                     if (!isobj41BackgroundDisabled)
@@ -2072,7 +2072,7 @@ namespace BindTestbed
                         {
                             this.obj30BorderBrushDeferredValue = result;
                         }
-                        this.obj30BorderBrushDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj30_BorderBrush = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 106
                     if (!isobj35BorderBrushDisabled)
@@ -2085,7 +2085,7 @@ namespace BindTestbed
                         {
                             this.obj35BorderBrushDeferredValue = result;
                         }
-                        this.obj35BorderBrushDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj35_BorderBrush = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 95
                     if (!isobj42BackgroundDisabled)
@@ -2502,7 +2502,7 @@ namespace BindTestbed
                         {
                             this.obj33TextDeferredValue = obj;
                         }
-                        this.obj33TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj33_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 109
                     if (!isobj37TextDisabled)
@@ -2515,7 +2515,7 @@ namespace BindTestbed
                         {
                             this.obj37TextDeferredValue = obj;
                         }
-                        this.obj37TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj37_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 73
                     if (!isobj47TextDisabled)
@@ -2528,7 +2528,7 @@ namespace BindTestbed
                         {
                             this.obj47TextDeferredValue = obj;
                         }
-                        this.obj47TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj47_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 69
                     if (!isobj48TextDisabled)
@@ -2541,7 +2541,7 @@ namespace BindTestbed
                         {
                             this.obj48TextDeferredValue = obj;
                         }
-                        this.obj48TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj48_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 64
                     if (!isobj49TextDisabled)
@@ -2554,7 +2554,7 @@ namespace BindTestbed
                         {
                             this.obj49TextDeferredValue = obj;
                         }
-                        this.obj49TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj49_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 60
                     if (!isobj50TextDisabled)
@@ -2567,7 +2567,7 @@ namespace BindTestbed
                         {
                             this.obj50TextDeferredValue = obj;
                         }
-                        this.obj50TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj50_Text = true;
                     }
                     // LoadAndCreateFromStringTests.xaml line 53
                     if (!isobj51TextDisabled)
@@ -2727,7 +2727,7 @@ namespace BindTestbed
                         {
                             this.obj32TextDeferredValue = obj;
                         }
-                        this.obj32TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj32_Text = true;
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
@@ -2743,7 +2743,7 @@ namespace BindTestbed
                         {
                             this.obj31TextDeferredValue = obj;
                         }
-                        this.obj31TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj31_Text = true;
                     }
                 }
             }
@@ -2836,7 +2836,7 @@ namespace BindTestbed
                         {
                             this.obj32TextDeferredValue = "Unloaded OneWay";
                         }
-                        this.obj32TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj32_Text = true;
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
@@ -2852,7 +2852,7 @@ namespace BindTestbed
                         {
                             this.obj31TextDeferredValue = "Unloaded OneTime";
                         }
-                        this.obj31TextDeferredValueIsSet = true;
+                        this.hasDeferredValue_obj31_Text = true;
                     }
                 }
             }

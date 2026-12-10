@@ -71,10 +71,10 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj16;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj17;
             private global::System.String obj17TextDeferredValue;
-            private global::System.Boolean obj17TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj17_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj18;
             private global::System.String obj18TextDeferredValue;
-            private global::System.Boolean obj18TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj18_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj19;
 
             private PhasingTests_obj3_BindingsTracking bindingsTracking;
@@ -135,7 +135,7 @@ namespace BindTestbed
                     case 17: // PhasingTests.xaml line 46
                         this.obj17 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // PhasingTests.xaml line 46
-                        if (this.obj17 != null && this.obj17TextDeferredValueIsSet)
+                        if (this.obj17 != null && this.hasDeferredValue_obj17_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj17, this.obj17TextDeferredValue, null);
                         }
@@ -143,7 +143,7 @@ namespace BindTestbed
                     case 18: // PhasingTests.xaml line 47
                         this.obj18 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // PhasingTests.xaml line 47
-                        if (this.obj18 != null && this.obj18TextDeferredValueIsSet)
+                        if (this.obj18 != null && this.hasDeferredValue_obj18_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj18, this.obj18TextDeferredValue, null);
                         }
@@ -303,7 +303,7 @@ namespace BindTestbed
                     {
                         if (this.obj17 != null)
                         {
-                            if (this.obj17TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj17_Text)
                             {
                                 this.obj17TextDeferredValue = this.obj17.Text;
                             }
@@ -315,7 +315,7 @@ namespace BindTestbed
                     {
                         if (this.obj18 != null)
                         {
-                            if (this.obj18TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj18_Text)
                             {
                                 this.obj18TextDeferredValue = this.obj18.Text;
                             }
@@ -431,7 +431,7 @@ namespace BindTestbed
                     {
                         this.obj17TextDeferredValue = obj;
                     }
-                    this.obj17TextDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj17_Text = true;
                 }
                 if ((phase & ((1 << 2) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
@@ -541,7 +541,7 @@ namespace BindTestbed
                     {
                         this.obj18TextDeferredValue = obj;
                     }
-                    this.obj18TextDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj18_Text = true;
                 }
             }
 
@@ -758,10 +758,10 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj33;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj34;
             private global::System.String obj34TextDeferredValue;
-            private global::System.Boolean obj34TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj34_Text;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj35;
             private global::System.String obj35TextDeferredValue;
-            private global::System.Boolean obj35TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj35_Text;
 
             private PhasingTests_obj21_BindingsTracking bindingsTracking;
 
@@ -818,7 +818,7 @@ namespace BindTestbed
                     case 34: // PhasingTests.xaml line 27
                         this.obj34 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // PhasingTests.xaml line 27
-                        if (this.obj34 != null && this.obj34TextDeferredValueIsSet)
+                        if (this.obj34 != null && this.hasDeferredValue_obj34_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj34, this.obj34TextDeferredValue, null);
                         }
@@ -826,7 +826,7 @@ namespace BindTestbed
                     case 35: // PhasingTests.xaml line 28
                         this.obj35 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // PhasingTests.xaml line 28
-                        if (this.obj35 != null && this.obj35TextDeferredValueIsSet)
+                        if (this.obj35 != null && this.hasDeferredValue_obj35_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj35, this.obj35TextDeferredValue, null);
                         }
@@ -929,7 +929,7 @@ namespace BindTestbed
                     {
                         if (this.obj34 != null)
                         {
-                            if (this.obj34TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj34_Text)
                             {
                                 this.obj34TextDeferredValue = this.obj34.Text;
                             }
@@ -941,7 +941,7 @@ namespace BindTestbed
                     {
                         if (this.obj35 != null)
                         {
-                            if (this.obj35TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj35_Text)
                             {
                                 this.obj35TextDeferredValue = this.obj35.Text;
                             }
@@ -1053,7 +1053,7 @@ namespace BindTestbed
                     {
                         this.obj34TextDeferredValue = obj;
                     }
-                    this.obj34TextDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj34_Text = true;
                 }
             }
             private void Update_OtherInfo(global::BindTestbed.ExtraInfo obj, int phase)
@@ -1144,7 +1144,7 @@ namespace BindTestbed
                     {
                         this.obj35TextDeferredValue = obj;
                     }
-                    this.obj35TextDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj35_Text = true;
                 }
             }
 

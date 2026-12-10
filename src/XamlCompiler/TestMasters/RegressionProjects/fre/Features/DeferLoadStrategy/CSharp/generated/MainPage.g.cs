@@ -62,7 +62,7 @@ namespace CSharp
             private global::System.WeakReference obj5;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj8;
             private global::System.String obj8TextDeferredValue;
-            private global::System.Boolean obj8TextDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj8_Text;
 
             public MainPage_obj5_Bindings()
             {
@@ -80,7 +80,7 @@ namespace CSharp
                     case 8: // MainPage.xaml line 27
                         this.obj8 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // MainPage.xaml line 27
-                        if (this.obj8 != null && this.obj8TextDeferredValueIsSet)
+                        if (this.obj8 != null && this.hasDeferredValue_obj8_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, this.obj8TextDeferredValue, null);
                         }
@@ -180,7 +180,7 @@ namespace CSharp
                     {
                         if (this.obj8 != null)
                         {
-                            if (this.obj8TextDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj8_Text)
                             {
                                 this.obj8TextDeferredValue = this.obj8.Text;
                             }
@@ -229,7 +229,7 @@ namespace CSharp
                     {
                         this.obj8TextDeferredValue = obj.ToString();
                     }
-                    this.obj8TextDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj8_Text = true;
                 }
             }
         }
@@ -248,10 +248,10 @@ namespace CSharp
             // Fields for each control that has bindings.
             private global::Microsoft.UI.Xaml.Controls.Grid obj2;
             private global::System.Object obj2TagDeferredValue;
-            private global::System.Boolean obj2TagDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj2_Tag;
             private global::Microsoft.UI.Xaml.Controls.Button obj9;
             private global::System.Object obj9ContentDeferredValue;
-            private global::System.Boolean obj9ContentDeferredValueIsSet;
+            private global::System.Boolean hasDeferredValue_obj9_Content;
 
             public MainPage_obj1_Bindings()
             {
@@ -266,7 +266,7 @@ namespace CSharp
                     case 2: // MainPage.xaml line 15
                         this.obj2 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Grid>(target);
                         // MainPage.xaml line 15
-                        if (this.obj2 != null && this.obj2TagDeferredValueIsSet)
+                        if (this.obj2 != null && this.hasDeferredValue_obj2_Tag)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj2, this.obj2TagDeferredValue, null);
                         }
@@ -274,7 +274,7 @@ namespace CSharp
                     case 9: // MainPage.xaml line 16
                         this.obj9 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.Button>(target);
                         // MainPage.xaml line 16
-                        if (this.obj9 != null && this.obj9ContentDeferredValueIsSet)
+                        if (this.obj9 != null && this.hasDeferredValue_obj9_Content)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj9, this.obj9ContentDeferredValue, null);
                         }
@@ -318,7 +318,7 @@ namespace CSharp
                     {
                         if (this.obj2 != null)
                         {
-                            if (this.obj2TagDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj2_Tag)
                             {
                                 this.obj2TagDeferredValue = this.obj2.Tag;
                             }
@@ -331,7 +331,7 @@ namespace CSharp
                     {
                         if (this.obj9 != null)
                         {
-                            if (this.obj9ContentDeferredValueIsSet)
+                            if (this.hasDeferredValue_obj9_Content)
                             {
                                 this.obj9ContentDeferredValue = this.obj9.Content;
                             }
@@ -390,7 +390,7 @@ namespace CSharp
                     {
                         this.obj2TagDeferredValue = obj;
                     }
-                    this.obj2TagDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj2_Tag = true;
                     // MainPage.xaml line 16
                     if (this.obj9 != null)
                     {
@@ -400,7 +400,7 @@ namespace CSharp
                     {
                         this.obj9ContentDeferredValue = obj;
                     }
-                    this.obj9ContentDeferredValueIsSet = true;
+                    this.hasDeferredValue_obj9_Content = true;
                 }
             }
         }

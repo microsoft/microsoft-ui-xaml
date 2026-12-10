@@ -182,7 +182,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj14 = targetElement;
                     // MainPage.xaml line 54
-                    if (obj14 && obj14TextDeferredValueIsSet)
+                    if (obj14 && hasDeferredValue_obj14_Text)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj14TextDeferredValue);
                     }
@@ -193,7 +193,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj15 = targetElement;
                     // MainPage.xaml line 58
-                    if (obj15 && obj15TextDeferredValueIsSet)
+                    if (obj15 && hasDeferredValue_obj15_Text)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj15TextDeferredValue);
                     }
@@ -210,7 +210,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj14)
                         {
-                            if (obj14TextDeferredValueIsSet)
+                            if (hasDeferredValue_obj14_Text)
                             {
                                 obj14TextDeferredValue = obj14.Text();
                             }
@@ -222,7 +222,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj15)
                         {
-                            if (obj15TextDeferredValueIsSet)
+                            if (hasDeferredValue_obj15_Text)
                             {
                                 obj15TextDeferredValue = obj15.Text();
                             }
@@ -338,10 +338,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj13 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj14 { nullptr };
         ::winrt::hstring obj14TextDeferredValue {};
-        bool obj14TextDeferredValueIsSet { false };
+        bool hasDeferredValue_obj14_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj15 { nullptr };
         ::winrt::hstring obj15TextDeferredValue {};
-        bool obj15TextDeferredValueIsSet { false };
+        bool hasDeferredValue_obj15_Text { false };
 
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
@@ -418,7 +418,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 {
                     obj14TextDeferredValue = obj;
                 }
-                obj14TextDeferredValueIsSet = true;
+                hasDeferredValue_obj14_Text = true;
             }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
@@ -436,7 +436,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 {
                     obj15TextDeferredValue = obj;
                 }
-                obj15TextDeferredValueIsSet = true;
+                hasDeferredValue_obj15_Text = true;
             }
         }
 

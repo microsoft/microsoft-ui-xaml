@@ -320,10 +320,10 @@ namespace UnitTests
             AssertGenerated(code, park);
             AssertGenerated(code, snapshot);
             // The font size is tracked as well, as a value type whose default is invalid.
-            AssertGenerated(code, @"(&&|AndAlso) (this\.|this->|Me\.)?obj\d+FontSizeDeferredValueIsSet\)?( Then)?");
+            AssertGenerated(code, @"(&&|AndAlso) (this\.|this->|Me\.)?hasDeferredValue_obj\d+_FontSize\)?( Then)?");
             // Unloading never marks a property as assigned: the flag is only set where the bindings write.
             Assert.IsFalse(
-                Regex.IsMatch(code, @"obj\d+TextDeferredValue = (this\.|this->|Me\.)?obj\d+(\.|->)Text(\(\))?;?\s*(this\.|this->|Me\.)?obj\d+TextDeferredValueIsSet = (true|True)"),
+                Regex.IsMatch(code, @"obj\d+TextDeferredValue = (this\.|this->|Me\.)?obj\d+(\.|->)Text(\(\))?;?\s*(this\.|this->|Me\.)?hasDeferredValue_obj\d+_Text = (true|True)"),
                 "Unloading must not mark the property as assigned.");
         }
 
@@ -331,22 +331,22 @@ namespace UnitTests
         public void DeferredValue_OnlyAppliesAssignedValues_CSharp()
         {
             AssertDeferredValueTracking(CodeGenLanguage.CSharp,
-                @"private global::System\.Boolean obj(\d+)TextDeferredValueIsSet;",
-                @"if \(this\.obj(\d+) != null && this\.obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"private global::System\.Boolean hasDeferredValue_obj(\d+)_Text;",
+                @"if \(this\.obj(\d+) != null && this\.hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(this\.obj\1, this\.obj\1TextDeferredValue, null\);",
-                @"else\s*\{\s*this\.obj(\d+)TextDeferredValue = obj;\s*\}\s*this\.obj\1TextDeferredValueIsSet = true;",
-                @"if \(this\.obj(\d+)TextDeferredValueIsSet\)\s*\{\s*this\.obj\1TextDeferredValue = this\.obj\1\.Text;\s*\}");
+                @"else\s*\{\s*this\.obj(\d+)TextDeferredValue = obj;\s*\}\s*this\.hasDeferredValue_obj\1_Text = true;",
+                @"if \(this\.hasDeferredValue_obj(\d+)_Text\)\s*\{\s*this\.obj\1TextDeferredValue = this\.obj\1\.Text;\s*\}");
         }
 
         [TestMethod]
         public void DeferredValue_OnlyAppliesAssignedValues_VisualBasic()
         {
             AssertDeferredValueTracking(CodeGenLanguage.VisualBasic,
-                @"Private obj(\d+)TextDeferredValueIsSet As Global\.System\.Boolean",
-                @"If Me\.obj(\d+) IsNot Nothing AndAlso Me\.obj\1TextDeferredValueIsSet Then\s*" +
+                @"Private hasDeferredValue_obj(\d+)_Text As Global\.System\.Boolean",
+                @"If Me\.obj(\d+) IsNot Nothing AndAlso Me\.hasDeferredValue_obj\1_Text Then\s*" +
                 @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue, Nothing\)",
-                @"Else\s*Me\.obj(\d+)TextDeferredValue = obj\s*End If\s*Me\.obj\1TextDeferredValueIsSet = True",
-                @"If \(Me\.obj(\d+)TextDeferredValueIsSet\) Then\s*Me\.obj\1TextDeferredValue = Me\.obj\1\.Text\s*End If");
+                @"Else\s*Me\.obj(\d+)TextDeferredValue = obj\s*End If\s*Me\.hasDeferredValue_obj\1_Text = True",
+                @"If \(Me\.hasDeferredValue_obj(\d+)_Text\) Then\s*Me\.obj\1TextDeferredValue = Me\.obj\1\.Text\s*End If");
         }
 
         [TestMethod]
@@ -354,22 +354,57 @@ namespace UnitTests
         {
             // The flag must be initialized: the bindings class is a native class that is not zeroed.
             AssertDeferredValueTracking(CodeGenLanguage.Cpp,
-                @"bool obj(\d+)TextDeferredValueIsSet = false;",
-                @"if \(this->obj(\d+) != nullptr && this->obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"bool hasDeferredValue_obj(\d+)_Text = false;",
+                @"if \(this->obj(\d+) != nullptr && this->hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"Set_\w+_TextBlock_Text\(this->obj\1, this->obj\1TextDeferredValue, nullptr\);",
-                @"else\s*\{\s*this->obj(\d+)TextDeferredValue = obj;\s*\}\s*this->obj\1TextDeferredValueIsSet = true;",
-                @"if \(this->obj(\d+)TextDeferredValueIsSet\)\s*\{\s*this->obj\1TextDeferredValue = this->obj\1->Text;\s*\}");
+                @"else\s*\{\s*this->obj(\d+)TextDeferredValue = obj;\s*\}\s*this->hasDeferredValue_obj\1_Text = true;",
+                @"if \(this->hasDeferredValue_obj(\d+)_Text\)\s*\{\s*this->obj\1TextDeferredValue = this->obj\1->Text;\s*\}");
         }
 
         [TestMethod]
         public void DeferredValue_OnlyAppliesAssignedValues_CppWinRT()
         {
             AssertDeferredValueTracking(CodeGenLanguage.CppWinRT,
-                @"bool obj(\d+)TextDeferredValueIsSet \{ false \};",
-                @"if \(obj(\d+) && obj\1TextDeferredValueIsSet\)\s*\{\s*" +
+                @"bool hasDeferredValue_obj(\d+)_Text \{ false \};",
+                @"if \(obj(\d+) && hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);",
-                @"else\s*\{\s*obj(\d+)TextDeferredValue = obj;\s*\}\s*obj\1TextDeferredValueIsSet = true;",
-                @"if \(obj(\d+)TextDeferredValueIsSet\)\s*\{\s*obj\1TextDeferredValue = obj\1\.Text\(\);\s*\}");
+                @"else\s*\{\s*obj(\d+)TextDeferredValue = obj;\s*\}\s*hasDeferredValue_obj\1_Text = true;",
+                @"if \(hasDeferredValue_obj(\d+)_Text\)\s*\{\s*obj\1TextDeferredValue = obj\1\.Text\(\);\s*\}");
+        }
+
+        // The field of an event handler is named after the element and the event, so the field that
+        // tracks the assigned values must not be named after the element and the property.
+        private void AssertDeferredValueFlagDoesNotCollideWithEvent(CodeGenLanguage language, string declaration)
+        {
+            string code = GenerateBindings(
+                "<dll:EventNamedAfterDeferredValueFlag x:Name='d' x:Load='False' Value='{x:Bind StringProperty}' ValueDeferredValueIsSet='{x:Bind VoidFunction}'/>",
+                language);
+
+            AssertGenerated(code, declaration);
+            Assert.IsFalse(
+                Regex.IsMatch(code, @"obj\d+ValueDeferredValueIsSet\s*=\s*(true|True)\b"),
+                "The field of the event handler must not be used as the flag of the property.");
+        }
+
+        [TestMethod]
+        public void DeferredValue_FlagDoesNotCollideWithEventHandler_CSharp()
+        {
+            AssertDeferredValueFlagDoesNotCollideWithEvent(CodeGenLanguage.CSharp,
+                @"private global::System\.Boolean hasDeferredValue_obj\d+_Value;");
+        }
+
+        [TestMethod]
+        public void DeferredValue_FlagDoesNotCollideWithEventHandler_VisualBasic()
+        {
+            AssertDeferredValueFlagDoesNotCollideWithEvent(CodeGenLanguage.VisualBasic,
+                @"Private hasDeferredValue_obj\d+_Value As Global\.System\.Boolean");
+        }
+
+        [TestMethod]
+        public void DeferredValue_FlagDoesNotCollideWithEventHandler_CppCX()
+        {
+            AssertDeferredValueFlagDoesNotCollideWithEvent(CodeGenLanguage.Cpp,
+                @"bool hasDeferredValue_obj\d+_Value = false;");
         }
     }
 }
