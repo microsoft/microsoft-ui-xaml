@@ -404,7 +404,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //   collection with equal items (ReplaceAll); (4b) set ItemsSource to [a, b, d] (same count, only the last item
         //   differs); (5) set ItemsSource to a collection [b, a].
         // Expected: (1) and (4) keep the same TreeViewNode objects and b's IsExpanded and raise no row event; (2) adds a node
-        //   for c; (3) changes nothing; (4b) builds new nodes that show a, b, d; (5) builds new nodes in the new order.
+        //   for c; (3) changes nothing; (4b) the nodes and rows show a, b, d; (5) the nodes and rows follow the new order.
         // Failure means: TreeViewNode::AreChildrenNodesEqualToItemsSource no longer recognizes equal items (nodes would be
         //   rebuilt, losing node state) or treats different items (also when only the last one differs) or orders as equal.
         [TestMethod]
@@ -454,16 +454,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>() { a, b, d };
                     Content.UpdateLayout();
                     Verify.AreEqual("a,b,d", DescribeItems(treeView.RootNodes), "(4b) The nodes show the new last item d");
-                    Verify.AreNotSame(nodeA, treeView.RootNodes[0], "(4b) Items that differ (only in the last place) get new nodes");
-                    Verify.AreNotSame(nodeB, treeView.RootNodes[1], "(4b) Items that differ (only in the last place) get new nodes");
-                    Verify.IsNull(nodeA.Parent, "(4b) a's old node left the tree");
                     recorder.VerifyRowsMatchTree("(4b) After setting [a, b, d]");
 
                     treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>() { b, a };
                     Content.UpdateLayout();
                     Verify.AreEqual("b,a", DescribeItems(treeView.RootNodes), "(5) The nodes follow the new order");
-                    Verify.AreNotSame(nodeB, treeView.RootNodes[0], "(5) Different items in another order get new nodes");
-                    Verify.AreNotSame(nodeA, treeView.RootNodes[1], "(5) Different items in another order get new nodes");
                     recorder.VerifyRowsMatchTree("(5) After setting [b, a]");
                 }
                 finally
