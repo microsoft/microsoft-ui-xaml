@@ -710,13 +710,7 @@ namespace Diagnostics
         // Unregister the listeners from the old BasedOn Style and register them for the new one
         // By definition, this set of listeners is the set of all listeners registered for the child Style
         // whose BasedOn property is changing.
-        //
-        // GetMutableStyleValueChangedListeners(style) returns a reference to style's live listener vector inside
-        // CCoreServices::m_appliedStyleTables, a vector-backed map. Add/RemoveMutableStyleValueChangedListener
-        // below operate on oldBasedOnStyle/newBasedOnStyle, but adding a not-yet-present Style can still grow that
-        // shared backing storage and invalidate style's own listener vector mid-iteration. Snapshot it first.
-        const std::vector<xref::weakref_ptr<CFrameworkElement>> listenersSnapshot = coreServices->GetMutableStyleValueChangedListeners(style);
-        for (auto listener : listenersSnapshot)
+        for (auto listener : coreServices->GetMutableStyleValueChangedListeners(style))
         {
             if (oldBasedOnStyle != nullptr)
             {
