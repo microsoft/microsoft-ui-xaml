@@ -638,6 +638,53 @@ void InkPresenter::Start()
             self->InitializeOsPresenter(inkPresenterDesktop.as<inking::InkPresenter>());
         });
     winrt::check_hresult(m_inkHost->QueueWorkItem(callback.get()));
+
+    // UWP's InkCanvas forwards system high-contrast changes to the presenter; do the same so ink
+    // recolors live. Best effort: a missing settings object must not fail canvas creation.
+    try
+    {
+        m_accessibilitySettings = winrt::Windows::UI::ViewManagement::AccessibilitySettings();
+        m_highContrastChangedToken = m_accessibilitySettings.HighContrastChanged(
+            [weakSelf](auto const&, auto const&)
+            {
+                if (auto strong = weakSelf.get())
+                {
+                    winrt::get_self<::InkPresenter>(strong)->OnHighContrastChanged();
+                }
+            });
+    }
+    catch (...)
+    {
+        m_accessibilitySettings = nullptr;
+    }
+}
+
+InkPresenter::~InkPresenter()
+{
+    if (m_accessibilitySettings && m_highContrastChangedToken)
+    {
+        try
+        {
+            m_accessibilitySettings.HighContrastChanged(m_highContrastChangedToken);
+        }
+        catch (...)
+        {
+        }
+    }
+}
+
+void InkPresenter::OnHighContrastChanged()
+{
+    try
+    {
+        QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
+            {
+                winrt::check_hresult(presenter.as<IInkPresenterDesktop>()->OnHighContrastChanged());
+            });
+    }
+    catch (...)
+    {
+    }
 }
 
 winrt::CoreInputDeviceTypes InkPresenter::InputDeviceTypes() const noexcept
@@ -1141,39 +1188,132 @@ void InkPresenter::SetProtractorEnabled(bool enabled)
 inking::InkPresenterRuler InkPresenter::EnsureRuler()
 {
     inking::InkPresenterRuler ruler{ nullptr };
-    RunInkPresenterWorkItemSync(
-        [&ruler, strongThis = get_strong()](inking::InkPresenter const& presenter)
-        {
-            if (!strongThis->m_inkRuler)
+    try
+    {
+        RunInkPresenterWorkItemSync(
+            [&ruler, strongThis = get_strong()](inking::InkPresenter const& presenter)
             {
-                strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
-            }
-            ruler = strongThis->m_inkRuler;
-        },
-        /* pumpMessages */ false);
+                if (!strongThis->m_inkRuler)
+                {
+                    strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
+                }
+                ruler = strongThis->m_inkRuler;
+            },
+            /* pumpMessages */ false);
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        // Documented contract: null when there is no OS presenter.
+        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
+        {
+            throw;
+        }
+    }
     return ruler;
 }
 
 inking::InkPresenterProtractor InkPresenter::EnsureProtractor()
 {
     inking::InkPresenterProtractor protractor{ nullptr };
-    RunInkPresenterWorkItemSync(
-        [&protractor, strongThis = get_strong()](inking::InkPresenter const& presenter)
-        {
-            if (!strongThis->m_inkProtractor)
+    try
+    {
+        RunInkPresenterWorkItemSync(
+            [&protractor, strongThis = get_strong()](inking::InkPresenter const& presenter)
             {
-                strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
-            }
-            protractor = strongThis->m_inkProtractor;
-        },
-        /* pumpMessages */ false);
+                if (!strongThis->m_inkProtractor)
+                {
+                    strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
+                }
+                protractor = strongThis->m_inkProtractor;
+            },
+            /* pumpMessages */ false);
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
+        {
+            throw;
+        }
+    }
     return protractor;
 }
 
-// CoreWetStrokeUpdateSource has a static (Create), so it needs an activation factory.
+InkPresenter::StencilState InkPresenter::GetStencilState()
+{
+    StencilState state;
+    try
+    {
+        // m_inkRuler / m_inkProtractor are only assigned on the ink thread, and the OS stencils are bound to it.
+        RunInkPresenterWorkItemSync(
+            [&state, strongThis = get_strong()](inking::InkPresenter const&)
+            {
+                if (auto const& ruler = strongThis->m_inkRuler)
+                {
+                    state.hasRuler = true;
+                    state.isRulerVisible = ruler.IsVisible();
+                }
+                if (auto const& protractor = strongThis->m_inkProtractor)
+                {
+                    state.hasProtractor = true;
+                    state.isProtractorVisible = protractor.IsVisible();
+                }
+            },
+            /* pumpMessages */ false);
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
+        {
+            throw;
+        }
+    }
+    return state;
+}
+
+// ---------------------------------------------------------------------------
+// InkPresenterRuler / InkPresenterProtractor
+// ---------------------------------------------------------------------------
+
+namespace
+{
+    ::InkPresenter* RequirePresenter(muxc::InkPresenter const& inkPresenter)
+    {
+        if (!inkPresenter)
+        {
+            throw winrt::hresult_invalid_argument(L"inkPresenter cannot be null.");
+        }
+        return winrt::get_self<::InkPresenter>(inkPresenter);
+    }
+}
+
+// Every mirror constructed for a presenter fronts the same OS stencil (one per presenter), so the toolbar's
+// ruler and one the app creates stay in sync, as with UWP's single per-presenter stencil instance.
+InkPresenterRuler::InkPresenterRuler(muxc::InkPresenter const& inkPresenter)
+    : InkStencilMirror(inkPresenter)
+{
+    if (!RequirePresenter(inkPresenter)->EnsureRuler())
+    {
+        throw winrt::hresult_illegal_method_call(L"The InkPresenter is not active (its InkCanvas has not been loaded).");
+    }
+}
+
+InkPresenterProtractor::InkPresenterProtractor(muxc::InkPresenter const& inkPresenter)
+    : InkStencilMirror(inkPresenter)
+{
+    if (!RequirePresenter(inkPresenter)->EnsureProtractor())
+    {
+        throw winrt::hresult_illegal_method_call(L"The InkPresenter is not active (its InkCanvas has not been loaded).");
+    }
+}
+
 namespace winrt::Microsoft::UI::Xaml::Controls
 {
+    // CoreWetStrokeUpdateSource has a static (Create); the others are app-constructible (UWP parity).
     CppWinRTActivatableClassWithBasicFactory(CoreWetStrokeUpdateSource)
+    CppWinRTActivatableClassWithBasicFactory(InkPresenterRuler)
+    CppWinRTActivatableClassWithBasicFactory(InkPresenterProtractor)
 }
 
 #include "CoreWetStrokeUpdateSource.g.cpp"
+#include "InkPresenterRuler.g.cpp"
+#include "InkPresenterProtractor.g.cpp"
