@@ -15,6 +15,12 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--run-comparison-tests"])
+{
+    RunComparisonTests.Run();
+    return;
+}
+
 if (args is ["--metric-integration", var metricTarget, var metricPayloads, var metricArtifacts])
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Metric integration requires Windows.");
@@ -151,6 +157,7 @@ await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
+RunComparisonTests.Run();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
