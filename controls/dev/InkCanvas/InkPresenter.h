@@ -23,6 +23,7 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.Inking.Core.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
+#include <atomic>
 #include "InkCommitScheduler.h"
 #include <functional>
 #include <mutex>
@@ -255,6 +256,10 @@ public:
     // synchronizer is valid.
     void Initialize(inking::InkSynchronizer const& osSynchronizer) noexcept { m_osSynchronizer = osSynchronizer; }
 
+    // Internal. Hands the thread-affine OS synchronizer to the caller so it can be released on the ink
+    // thread at presenter teardown; later BeginDry/EndDry calls then no-op.
+    inking::InkSynchronizer DetachOsSynchronizer() noexcept { return std::exchange(m_osSynchronizer, nullptr); }
+
 private:
     winrt::weak_ref<muxc::InkPresenter> m_owner{ nullptr };
 
@@ -297,12 +302,17 @@ public:
     // on the ink thread, where the OS source accepts handlers.
     void Attach(inking::Core::CoreWetStrokeUpdateSource const& osSource);
 
+    // Internal. Revokes the OS handlers registered by Attach and returns the OS source so the caller can
+    // release it on the ink thread at presenter teardown. Must be called on the ink thread.
+    inking::Core::CoreWetStrokeUpdateSource Detach() noexcept;
+
 private:
     winrt::weak_ref<muxc::InkPresenter> m_owner{ nullptr };
 
-    // The OS source this mirror fronts. Only touched on the ink thread (Attach); kept so the OS handlers
-    // stay registered for the presenter's lifetime.
+    // The OS source this mirror fronts. Only touched on the ink thread (Attach / Detach); kept so the OS
+    // handlers stay registered until the presenter is shut down.
     inking::Core::CoreWetStrokeUpdateSource m_osSource{ nullptr };
+    winrt::event_token m_osTokens[5]{};
 
     winrt::event<Handler> m_wetStrokeStarting;
     winrt::event<Handler> m_wetStrokeContinuing;
@@ -325,6 +335,7 @@ public:
         winrt::com_ptr<IInkDesktopHost> const& inkHost,
         std::shared_ptr<std::atomic<DWORD>> const& inkThreadId,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher);
+    ~InkPresenter();
 
     winrt::CoreInputDeviceTypes InputDeviceTypes() const noexcept;
     void InputDeviceTypes(winrt::CoreInputDeviceTypes const& value);
@@ -357,6 +368,14 @@ public:
     // thread. Called once by the owning InkCanvas right after construction (never from the ctor,
     // which cannot safely take a self weak-ref). Idempotent-by-contract: called exactly once.
     void Start();
+
+    // Internal (not on the winmd surface). Deterministic teardown, called by the owning InkCanvas when
+    // it is destroyed. Queues one ink-thread work item that revokes every OS event registration, unbinds
+    // the root visual and commit handler (SetRootVisual(nullptr, nullptr) / SetCommitRequestHandler(nullptr)),
+    // and releases the OS presenter and its thread-affine children on the ink thread. Afterwards the
+    // queued data operations no-op and the synchronous ones throw RO_E_CLOSED. Idempotent; UI thread.
+    void Shutdown();
+    bool IsShutdown() const noexcept { return m_isShutdown.load(); }
 
     // Internal. Binds the ink root visual on the ink thread: SetRootVisual(rootVisual, scheduler->Device()) and a
     // commit handler that routes DirectInk's commit requests to the scheduler, so the device DirectInk edits, the
@@ -412,6 +431,22 @@ private:
     // via m_uiDispatcher -> raise our events).
     void InitializeOsPresenter(inking::InkPresenter const& osPresenter);
 
+    // Thread-affine OS objects moved out of this proxy so they can be released on the ink thread.
+    struct InkThreadObjects
+    {
+        inking::InkPresenter presenter{ nullptr };
+        inking::InkPresenterRuler ruler{ nullptr };
+        inking::InkPresenterProtractor protractor{ nullptr };
+        // Agile mirrors whose OS objects are detached (and released) on the ink thread in Release.
+        muxc::InkSynchronizer synchronizer{ nullptr };
+        muxc::CoreWetStrokeUpdateSource wetStrokeUpdateSource{ nullptr };
+        std::vector<std::function<void()>> eventRemovers;
+
+        // Ink thread only. Revokes the OS event registrations, unbinds the visual, then drops the objects.
+        void Release() noexcept;
+    };
+    InkThreadObjects TakeInkThreadObjects() noexcept;
+
     // The shared ink host (owns the ink thread), handed in by InkCanvas at construction. Used to
     // queue work items; the OS presenter is created and serviced on that thread.
     winrt::com_ptr<IInkDesktopHost> m_inkHost{ nullptr };
@@ -461,6 +496,13 @@ private:
     // ink-thread work items; the objects themselves are agile (see EnsureRuler).
     inking::InkPresenterRuler m_inkRuler{ nullptr };
     inking::InkPresenterProtractor m_inkProtractor{ nullptr };
+
+    // Removers for every handler InitializeOsPresenter registers on the OS presenter and its input
+    // sources. Ink thread only; run by Shutdown (or the destructor backstop) on the ink thread.
+    std::vector<std::function<void()>> m_osEventRemovers;
+
+    // Set by Shutdown (UI thread); read by the synchronous work path to report RO_E_CLOSED.
+    std::atomic<bool> m_isShutdown{ false };
 
     winrt::event<winrt::Windows::Foundation::TypedEventHandler<muxc::InkPresenter, muxc::InkStrokesCollectedEventArgs>> m_strokesCollectedEvent;
     winrt::event<winrt::Windows::Foundation::TypedEventHandler<muxc::InkPresenter, muxc::InkStrokesErasedEventArgs>> m_strokesErasedEvent;

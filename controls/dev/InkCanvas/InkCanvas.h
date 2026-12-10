@@ -82,6 +82,9 @@ private:
     std::shared_ptr<ThreadData> m_threadData;
  
     HWND m_hostHwnd = NULL;
+    // The XamlRoot the ink is attached under. Two islands can share one HWND, so the HWND alone does
+    // not tell AttachToVisualLink that the canvas moved.
+    winrt::weak_ref<winrt::XamlRoot> m_hostXamlRoot{ nullptr };
     // The visual DirectInk hosts its ink under. On the XAML-device path it is a DComp visual created on XAML's
     // system device and parented under the system visual behind m_systemXamlContainer; on the private-device
     // paths it is a visual on the private device.

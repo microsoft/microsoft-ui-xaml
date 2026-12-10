@@ -140,6 +140,20 @@ InkCanvas::~InkCanvas() noexcept
     {
     }
 
+    // Tear the OS presenter down on the ink thread (revoke OS events, unbind the visual and commit
+    // handler, release the thread-affine objects) while this canvas still holds the shared ink host and
+    // DComp device. The app may keep the InkPresenter proxy alive; it then reports RO_E_CLOSED.
+    if (m_inkPresenterProxy)
+    {
+        try
+        {
+            winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->Shutdown();
+        }
+        catch (...)
+        {
+        }
+    }
+
     // Ensure that we have torn down our dcomp stuff
     try
     {
@@ -225,8 +239,11 @@ void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventAr
         {
             if (auto strongThis = weakThis.get())
             {
-                // Our Rasterization Scale may have changed.
-                winrt::get_self<InkCanvas>(strongThis)->UpdateInkPresenterSize();
+                // Our Rasterization Scale may have changed: re-size the lifted placement visual to the new
+                // physical size (PositionInkVisual), then push the size to the presenter.
+                auto self = winrt::get_self<InkCanvas>(strongThis);
+                self->PositionInkVisual();
+                self->UpdateInkPresenterSize();
             }
         });
 
@@ -425,8 +442,9 @@ void InkCanvas::UpdateInkPresenterSize()
     // On the lifted-compositor path the ink is hosted through a ContentExternalOutputLink whose
     // PlacementVisual is sized in physical (output) pixels (see PositionInkVisual). The OS presenter
     // must match that space or pen input is clipped on the right/bottom at rasterization scales above
-    // 100%. The system-compositor path authors in DIPs (the framework applies the rasterization scale
-    // to the child visual), so it stays unscaled.
+    // 100%. Stroke geometry is still in DIPs: the OS ink host applies the window DPI itself, so the ink
+    // root must NOT be scaled here as well (doing so double-scales rendering and shrinks input
+    // coordinates by the scale). The system-compositor path authors in DIPs, so it stays unscaled.
     if (m_systemVisualLink)
     {
         if (auto xamlRoot = XamlRoot())
@@ -458,8 +476,9 @@ void InkCanvas::AttachToVisualLink()
     winrt::com_ptr<IXamlRootNative> xamlRootNative = xamlRoot.as<IXamlRootNative>();
     winrt::check_hresult(xamlRootNative->get_HostWindow(&hostHwnd));
 
-    // Our target is good, we can continue to use it.
-    if (hostHwnd == m_hostHwnd)
+    // Our target is good, we can continue to use it. Compare the XamlRoot too: a canvas re-parented to
+    // another island in the same window keeps the HWND but needs a new link.
+    if (hostHwnd == m_hostHwnd && m_hostXamlRoot.get() == xamlRoot)
     {
         return;
     }
@@ -471,6 +490,7 @@ void InkCanvas::AttachToVisualLink()
     }
 
     m_hostHwnd = hostHwnd;
+    m_hostXamlRoot = winrt::make_weak(xamlRoot);
 
     // Fork on the compositor engine (IsSystemCompositor detects it via GetForSystemEngine). Each path creates the
     // ink root on one device, hands DirectInk that same device, and commits it only through that device's
@@ -501,6 +521,7 @@ void InkCanvas::AttachToVisualLink()
 bool InkCanvas::TryAttach(void (InkCanvas::*attach)())
 {
     const HWND hostHwnd = m_hostHwnd;
+    const auto hostXamlRoot = m_hostXamlRoot;
     try
     {
         (this->*attach)();
@@ -517,6 +538,7 @@ bool InkCanvas::TryAttach(void (InkCanvas::*attach)())
 
         DetachFromVisualLink();
         m_hostHwnd = hostHwnd;
+        m_hostXamlRoot = hostXamlRoot;
         return false;
     }
 }
@@ -556,8 +578,10 @@ void InkCanvas::OnXamlDeviceBindFailed(HRESULT hr, uint64_t attachGeneration)
         &m_telemetryState);
 
     const HWND hostHwnd = m_hostHwnd;
+    const auto hostXamlRoot = m_hostXamlRoot;
     DetachFromVisualLink();
     m_hostHwnd = hostHwnd;
+    m_hostXamlRoot = hostXamlRoot;
     try
     {
         AttachToFallbackCompositor(true /* isSystemCompositor */);
@@ -807,9 +831,16 @@ void InkCanvas::DetachFromVisualLink()
 
     // Only a canvas that attached has a child visual to clear. A canvas that was never loaded (e.g. on an unselected
     // tab) is destroyed during app shutdown, where SetElementChildVisual can throw.
+    // Contained here so every caller (TryAttach's fallback chain, the destructor) still resets the members below.
     if (m_systemDCompTarget || m_systemVisualLink || m_systemXamlContainer || m_inkRootVisual)
     {
-        winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+        try
+        {
+            winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+        }
+        catch (winrt::hresult_error const&)
+        {
+        }
     }
 
     auto scheduler = std::move(m_commitScheduler);
@@ -818,6 +849,7 @@ void InkCanvas::DetachFromVisualLink()
     m_systemXamlContainer = nullptr;
     m_inkRootVisual = nullptr;
     m_hostHwnd = NULL;
+    m_hostXamlRoot = nullptr;
 
     // Releasing the target / link removes the ink from the private device's tree; that becomes visible on the
     // device's next commit. (On the XAML-device path, XAML's frame commits the removed child visual.)
