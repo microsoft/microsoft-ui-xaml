@@ -26,10 +26,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const int c_MaxWaitDurationInMs = 5000;
 
         // Scenario: a focusable SelectorBar (IsTabStop=true) with no selection and items that are, in order, disabled,
-        //   collapsed, not a tab stop, disabled but AllowFocusWhenDisabled, and plain, receives keyboard focus. Diagnostic
-        //   SelectorBar logging is on for the run, like the ItemsView/ScrollView logging in SelectorBarTests.
+        //   collapsed, not a tab stop, disabled but AllowFocusWhenDisabled, and plain (with text and an icon), receives keyboard
+        //   focus. Diagnostic SelectorBar logging is on for the run, like the ItemsView/ScrollView logging in SelectorBarTests.
         // Expected: the SelectorBar selects the first focusable item (the AllowFocusWhenDisabled one), raises SelectionChanged
-        //   once, and the inner ItemsView selects the same item; focusing again keeps that selection.
+        //   once, and the inner ItemsView selects the same item; focusing again keeps that selection; the plain item's icon is
+        //   shown in its template.
         // A failure means: a SelectorBar entered with the keyboard stays without selection or selects an item that cannot take focus.
         [TestMethod]
         [TestProperty("Description", "Verifies focusing a SelectorBar without selection selects its first focusable item.")]
@@ -54,7 +55,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         collapsedItem = new SelectorBarItem() { Text = "Collapsed", Visibility = Visibility.Collapsed };
                         notTabStopItem = new SelectorBarItem() { Text = "NotTabStop", IsTabStop = false };
                         focusableWhenDisabledItem = new SelectorBarItem() { Text = "FocusableWhenDisabled", IsEnabled = false, AllowFocusWhenDisabled = true };
-                        plainItem = new SelectorBarItem() { Text = "Plain" };
+                        plainItem = new SelectorBarItem() { Text = "Plain", Icon = new SymbolIcon(Symbol.Home) };
 
                         selectorBar = CreateSelectorBar(disabledItem, collapsedItem, notTabStopItem, focusableWhenDisabledItem, plainItem);
                         selectorBar.IsTabStop = true;
@@ -112,6 +113,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         Verify.AreSame(focusableWhenDisabledItem, selectorBar.SelectedItem, "Focusing again keeps the existing selection.");
                         Verify.AreEqual(1, tracker.SelectionChangedCount, "Focusing again does not raise SelectionChanged.");
+                        Verify.IsNotNull(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(plainItem.Icon), "The plain item's icon is shown in its template.");
                     });
                 }
                 finally
