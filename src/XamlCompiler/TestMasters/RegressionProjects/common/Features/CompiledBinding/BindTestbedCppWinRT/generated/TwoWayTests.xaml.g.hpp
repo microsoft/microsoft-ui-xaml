@@ -255,9 +255,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj4_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj4_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -338,18 +337,6 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::event_token tokenPC_ {};
-
-        struct XamlBindingReentrancyGuard
-        {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
-        };
-
-        // Fields for two-way binding reentrancy guards.
-        bool isUpdating_obj4_Text { false };
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -517,9 +504,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj6_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj6_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -545,9 +531,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj7_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj7_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -573,9 +558,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj8_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj8_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -601,21 +585,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj9_Text)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj9_Text };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            if (GetDataRoot().Model().ManagerProp() != nullptr)
-                                            {
-                                                GetDataRoot().Model().ManagerProp().FirstName(obj9.Text());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_9_Text();
                             }
                         });
                 }
@@ -635,18 +605,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj11_Value)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj11_Value };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DOModel() != nullptr)
-                                        {
-                                            GetDataRoot().DOModel().YinPropertyDP(obj11.Value());
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_11_Value();
                             }
                         });
                 }
@@ -660,21 +619,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj12_Value)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj12_Value };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DOModel() != nullptr)
-                                        {
-                                            if (GetDataRoot().DOModel().YangObj() != nullptr)
-                                            {
-                                                GetDataRoot().DOModel().YangObj().Value(obj12.Value());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_12_Value();
                             }
                         });
                 }
@@ -688,9 +633,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj13_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj13_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -713,9 +657,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj14_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj14_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -738,18 +681,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj15_Width)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj15_Width };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().StringPropAsInteger(::winrt::to_hstring(obj15.Width()));
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_15_Width();
                             }
                         });
                 }
@@ -763,9 +695,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj16_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj16_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -791,18 +722,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj17_Content)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj17_Content };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().StringPropWithINPC(::winrt::unbox_value_or<::winrt::hstring>(obj17.Content(), L""));
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_17_Content();
                             }
                         });
                 }
@@ -816,18 +736,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj18_Content)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj18_Content };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().IntPropWithINPC(::winrt::unbox_value<int32_t>(obj18.Content()));
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_18_Content();
                             }
                         });
                 }
@@ -841,18 +750,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj19_Content)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj19_Content };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().NullableIntPropWithINPC(obj19.Content().try_as<::winrt::Windows::Foundation::IReference<int32_t>>());
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_19_Content();
                             }
                         });
                 }
@@ -866,21 +764,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj20_Employee)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj20_Employee };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            if (GetDataRoot().Model().Employees() != nullptr)
-                                            {
-                                                GetDataRoot().Model().Employees().as<::winrt::Windows::Foundation::Collections::IVector<::winrt::BindTestbedModel::IEmployee>>().SetAt(0, obj20.Employee());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_20_Employee();
                             }
                         });
                 }
@@ -900,21 +784,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj22_Employee)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj22_Employee };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            if (GetDataRoot().Model().ThatOneGuy() != nullptr)
-                                            {
-                                                GetDataRoot().Model().ThatOneGuy().as<::winrt::Windows::Foundation::Collections::IMap<::winrt::hstring, ::winrt::BindTestbedModel::IEmployee>>().Insert(L"You Know", obj22.Employee());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_22_Employee();
                             }
                         });
                 }
@@ -934,9 +804,8 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj24_Text)
+                                if (IsInitialized())
                                 {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj24_Text };
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
@@ -977,18 +846,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj30_Color)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj30_Color };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().ColorPropWithINPC(obj30.Color());
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_30_Color();
                             }
                         });
                 }
@@ -1079,33 +937,118 @@ namespace winrt::BindTestbed::implementation
         __int64 tokenDPC_twowayToArrayElem_Employee{0};
         __int64 tokenDPC_twowayToMapElem_Employee{0};
 
-        struct XamlBindingReentrancyGuard
+        template <typename T>
+        static T DefaultTargetValue()
         {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            bool TargetChanged{ false };
+            T LastTargetValue{ DefaultTargetValue<T>() };
         };
 
-        // Fields for two-way binding reentrancy guards.
-        bool isUpdating_obj6_Text { false };
-        bool isUpdating_obj7_Text { false };
-        bool isUpdating_obj8_Text { false };
-        bool isUpdating_obj9_Text { false };
-        bool isUpdating_obj11_Value { false };
-        bool isUpdating_obj12_Value { false };
-        bool isUpdating_obj13_Text { false };
-        bool isUpdating_obj14_Text { false };
-        bool isUpdating_obj15_Width { false };
-        bool isUpdating_obj16_Text { false };
-        bool isUpdating_obj17_Content { false };
-        bool isUpdating_obj18_Content { false };
-        bool isUpdating_obj19_Content { false };
-        bool isUpdating_obj20_Employee { false };
-        bool isUpdating_obj22_Employee { false };
-        bool isUpdating_obj24_Text { false };
-        bool isUpdating_obj30_Color { false };
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            T& OutLastTargetValue;
+            bool& OutTargetChanged;
+            bool& OutCompletedOuter;
+            TwoWayTargetUpdateScope(
+                TwoWayTargetUpdateState<T>& state,
+                T const& targetValue,
+                T& outLastTargetValue,
+                bool& outTargetChanged,
+                bool& outCompletedOuter)
+                : State(state)
+                , OutLastTargetValue(outLastTargetValue)
+                , OutTargetChanged(outTargetChanged)
+                , OutCompletedOuter(outCompletedOuter)
+            {
+                if (State.Depth == 0)
+                {
+                    State.TargetChanged = false;
+                }
+                State.LastTargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    OutLastTargetValue = std::move(State.LastTargetValue);
+                    OutTargetChanged = State.TargetChanged;
+                    State.TargetChanged = false;
+                    State.LastTargetValue = DefaultTargetValue<T>();
+                    OutCompletedOuter = true;
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj9_Text{};
+        TwoWayTargetUpdateState<double> twoWayState_obj11_Value{};
+        TwoWayTargetUpdateState<double> twoWayState_obj12_Value{};
+        TwoWayTargetUpdateState<double> twoWayState_obj15_Width{};
+        TwoWayTargetUpdateState<std::optional<::winrt::hstring>> twoWayState_obj17_Content{};
+        TwoWayTargetUpdateState<std::optional<int32_t>> twoWayState_obj18_Content{};
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IInspectable> twoWayState_obj19_Content{};
+        TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj20_Employee{};
+        TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj22_Employee{};
+        TwoWayTargetUpdateState<::winrt::Windows::UI::Color> twoWayState_obj30_Color{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -1231,7 +1174,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 87
-                Set_BindTestbedModel_EmployeeTextBlock_Employee(obj20, obj, std::nullopt);
+                SetTwoWay_20_Employee(obj20, obj);
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -1264,7 +1207,7 @@ namespace winrt::BindTestbed::implementation
                 // TwoWayTests.xaml line 50
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj8, obj);
                 // TwoWayTests.xaml line 52
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj9, obj);
+                SetTwoWay_9_Text(obj9, obj);
                 // TwoWayTests.xaml line 53
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj10, obj);
             }
@@ -1311,7 +1254,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 56
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj11, obj);
+                SetTwoWay_11_Value(obj11, obj);
             }
         }
 
@@ -1332,7 +1275,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 57
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj12, obj);
+                SetTwoWay_12_Value(obj12, obj);
             }
         }
 
@@ -1343,7 +1286,7 @@ namespace winrt::BindTestbed::implementation
                 // TwoWayTests.xaml line 60
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj13, ::winrt::to_hstring(obj));
                 // TwoWayTests.xaml line 80
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj18, ::winrt::box_value(obj), std::nullopt);
+                SetTwoWay_18_Content(obj18, obj);
             }
         }
 
@@ -1354,7 +1297,7 @@ namespace winrt::BindTestbed::implementation
                 // TwoWayTests.xaml line 63
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
                 // TwoWayTests.xaml line 68
-                Set_Microsoft_UI_Xaml_Media_SolidColorBrush_Color(obj30, obj);
+                SetTwoWay_30_Color(obj30, obj);
             }
         }
 
@@ -1363,7 +1306,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 66
-                Set_Microsoft_UI_Xaml_FrameworkElement_Width(obj15, ::winrt::unbox_value<double>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<double>(), ::winrt::box_value(::winrt::hstring(obj)))));
+                SetTwoWay_15_Width(obj15, ::winrt::unbox_value<double>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<double>(), ::winrt::box_value(::winrt::hstring(obj)))));
             }
         }
 
@@ -1404,7 +1347,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 78
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj17, ::winrt::box_value(obj), std::nullopt);
+                SetTwoWay_17_Content(obj17, obj);
             }
         }
 
@@ -1413,7 +1356,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 82
-                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj19, obj, std::nullopt);
+                SetTwoWay_19_Content(obj19, obj);
             }
         }
 
@@ -1468,7 +1411,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 94
-                Set_BindTestbedModel_EmployeeTextBlock_Employee(obj22, obj, std::nullopt);
+                SetTwoWay_22_Employee(obj22, obj);
             }
         }
 
@@ -1535,6 +1478,382 @@ namespace winrt::BindTestbed::implementation
                 Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj28, obj, std::nullopt);
                 // TwoWayTests.xaml line 113
                 Set_Microsoft_UI_Xaml_Controls_ItemsControl_ItemsSource(obj29, obj, std::nullopt);
+            }
+        }
+
+        void UpdateTwoWay_9_Text()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj9_Text.Depth > 0)
+                {
+                    twoWayState_obj9_Text.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        if (GetDataRoot().Model().ManagerProp() != nullptr)
+                        {
+                            GetDataRoot().Model().ManagerProp().FirstName(obj9.Text());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_9_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBox const& targetObj, ::winrt::hstring targetValue)
+        {
+            ::winrt::hstring lastTargetValue{ DefaultTargetValue<::winrt::hstring>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj9_Text, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Text(), lastTargetValue))
+            {
+                UpdateTwoWay_9_Text();
+            }
+        }
+
+        void UpdateTwoWay_11_Value()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj11_Value.Depth > 0)
+                {
+                    twoWayState_obj11_Value.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DOModel() != nullptr)
+                    {
+                        GetDataRoot().DOModel().YinPropertyDP(obj11.Value());
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_11_Value(::winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBase const& targetObj, double targetValue)
+        {
+            double lastTargetValue{ DefaultTargetValue<double>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj11_Value, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Value(), lastTargetValue))
+            {
+                UpdateTwoWay_11_Value();
+            }
+        }
+
+        void UpdateTwoWay_12_Value()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj12_Value.Depth > 0)
+                {
+                    twoWayState_obj12_Value.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DOModel() != nullptr)
+                    {
+                        if (GetDataRoot().DOModel().YangObj() != nullptr)
+                        {
+                            GetDataRoot().DOModel().YangObj().Value(obj12.Value());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_12_Value(::winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBase const& targetObj, double targetValue)
+        {
+            double lastTargetValue{ DefaultTargetValue<double>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj12_Value, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Value(), lastTargetValue))
+            {
+                UpdateTwoWay_12_Value();
+            }
+        }
+
+        void UpdateTwoWay_15_Width()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj15_Width.Depth > 0)
+                {
+                    twoWayState_obj15_Width.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().StringPropAsInteger(::winrt::to_hstring(obj15.Width()));
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_15_Width(::winrt::Microsoft::UI::Xaml::FrameworkElement const& targetObj, double targetValue)
+        {
+            double lastTargetValue{ DefaultTargetValue<double>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj15_Width, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_FrameworkElement_Width(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Width(), lastTargetValue))
+            {
+                UpdateTwoWay_15_Width();
+            }
+        }
+
+        void UpdateTwoWay_17_Content()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj17_Content.Depth > 0)
+                {
+                    twoWayState_obj17_Content.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().StringPropWithINPC(::winrt::unbox_value_or<::winrt::hstring>(obj17.Content(), L""));
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_17_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, ::winrt::hstring const& targetValue)
+        {
+            auto boxedValue = ::winrt::box_value(targetValue);
+            std::optional<::winrt::hstring> stateValue{ targetValue };
+            std::optional<::winrt::hstring> lastTargetValue{};
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<std::optional<::winrt::hstring>> updateScope{ twoWayState_obj17_Content, stateValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, boxedValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged)
+            {
+                auto currentInspectable = targetObj.Content();
+                auto currentValue = currentInspectable ? currentInspectable.try_as<::winrt::hstring>() : std::optional<::winrt::hstring>{};
+                if (!AreValuesEqual(currentValue, lastTargetValue))
+                {
+                    UpdateTwoWay_17_Content();
+                }
+            }
+        }
+
+        void UpdateTwoWay_18_Content()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj18_Content.Depth > 0)
+                {
+                    twoWayState_obj18_Content.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().IntPropWithINPC(::winrt::unbox_value<int32_t>(obj18.Content()));
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_18_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, int32_t const& targetValue)
+        {
+            auto boxedValue = ::winrt::box_value(targetValue);
+            std::optional<int32_t> stateValue{ targetValue };
+            std::optional<int32_t> lastTargetValue{};
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<std::optional<int32_t>> updateScope{ twoWayState_obj18_Content, stateValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, boxedValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged)
+            {
+                auto currentInspectable = targetObj.Content();
+                auto currentValue = currentInspectable ? currentInspectable.try_as<int32_t>() : std::optional<int32_t>{};
+                if (!AreValuesEqual(currentValue, lastTargetValue))
+                {
+                    UpdateTwoWay_18_Content();
+                }
+            }
+        }
+
+        void UpdateTwoWay_19_Content()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj19_Content.Depth > 0)
+                {
+                    twoWayState_obj19_Content.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().NullableIntPropWithINPC(obj19.Content().try_as<::winrt::Windows::Foundation::IReference<int32_t>>());
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_19_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, ::winrt::Windows::Foundation::IInspectable targetValue)
+        {
+            ::winrt::Windows::Foundation::IInspectable lastTargetValue{ DefaultTargetValue<::winrt::Windows::Foundation::IInspectable>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IInspectable> updateScope{ twoWayState_obj19_Content, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, targetValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Content(), lastTargetValue))
+            {
+                UpdateTwoWay_19_Content();
+            }
+        }
+
+        void UpdateTwoWay_20_Employee()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj20_Employee.Depth > 0)
+                {
+                    twoWayState_obj20_Employee.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        if (GetDataRoot().Model().Employees() != nullptr)
+                        {
+                            GetDataRoot().Model().Employees().as<::winrt::Windows::Foundation::Collections::IVector<::winrt::BindTestbedModel::IEmployee>>().SetAt(0, obj20.Employee());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_20_Employee(::winrt::BindTestbedModel::EmployeeTextBlock const& targetObj, ::winrt::BindTestbedModel::IEmployee targetValue)
+        {
+            ::winrt::BindTestbedModel::IEmployee lastTargetValue{ DefaultTargetValue<::winrt::BindTestbedModel::IEmployee>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::BindTestbedModel::IEmployee> updateScope{ twoWayState_obj20_Employee, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_BindTestbedModel_EmployeeTextBlock_Employee(targetObj, targetValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Employee(), lastTargetValue))
+            {
+                UpdateTwoWay_20_Employee();
+            }
+        }
+
+        void UpdateTwoWay_22_Employee()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj22_Employee.Depth > 0)
+                {
+                    twoWayState_obj22_Employee.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        if (GetDataRoot().Model().ThatOneGuy() != nullptr)
+                        {
+                            GetDataRoot().Model().ThatOneGuy().as<::winrt::Windows::Foundation::Collections::IMap<::winrt::hstring, ::winrt::BindTestbedModel::IEmployee>>().Insert(L"You Know", obj22.Employee());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_22_Employee(::winrt::BindTestbedModel::EmployeeTextBlock const& targetObj, ::winrt::BindTestbedModel::IEmployee targetValue)
+        {
+            ::winrt::BindTestbedModel::IEmployee lastTargetValue{ DefaultTargetValue<::winrt::BindTestbedModel::IEmployee>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::BindTestbedModel::IEmployee> updateScope{ twoWayState_obj22_Employee, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_BindTestbedModel_EmployeeTextBlock_Employee(targetObj, targetValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Employee(), lastTargetValue))
+            {
+                UpdateTwoWay_22_Employee();
+            }
+        }
+
+        void UpdateTwoWay_30_Color()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj30_Color.Depth > 0)
+                {
+                    twoWayState_obj30_Color.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().ColorPropWithINPC(obj30.Color());
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_30_Color(::winrt::Microsoft::UI::Xaml::Media::SolidColorBrush const& targetObj, ::winrt::Windows::UI::Color targetValue)
+        {
+            ::winrt::Windows::UI::Color lastTargetValue{ DefaultTargetValue<::winrt::Windows::UI::Color>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::Windows::UI::Color> updateScope{ twoWayState_obj30_Color, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Media_SolidColorBrush_Color(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Color(), lastTargetValue))
+            {
+                UpdateTwoWay_30_Color();
             }
         }
 

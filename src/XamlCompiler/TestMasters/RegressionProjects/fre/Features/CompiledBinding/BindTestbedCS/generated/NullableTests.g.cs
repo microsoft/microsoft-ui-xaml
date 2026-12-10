@@ -52,8 +52,15 @@ namespace BindTestbed
             private global::BindTestbedModel.NullablePropertiesButton obj3;
             private global::BindTestbedModel.NullablePropertiesButton obj4;
 
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj4_NullableDoubleDP = false;
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public bool TargetChanged;
+                public T LastTargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.Nullable<global::System.Double>> twoWayState_obj4_NullableDoubleDP;
 
             private NullableTests_obj1_BindingsTracking bindingsTracking;
 
@@ -263,7 +270,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // NullableTests.xaml line 41
-                    XamlBindingSetters.Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(this.obj4, obj, null);
+                    this.SetTwoWay_4_NullableDoubleDP(this.obj4, obj);
                 }
             }
             private void Update_Model_M_FunctionReturningNullableDouble_2231344659(int phase)
@@ -275,23 +282,54 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_4_NullableDoubleDP()
             {
-                if (this.initialized && !this.isUpdating_obj4_NullableDoubleDP)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj4_NullableDoubleDP = true;
-                    try
+                    if (this.twoWayState_obj4_NullableDoubleDP.Depth > 0)
                     {
-                        if (this.dataRoot != null)
+                        this.twoWayState_obj4_NullableDoubleDP.TargetChanged = true;
+                        return;
+                    }
+                    if (this.dataRoot != null)
+                    {
+                        if (this.dataRoot.Model != null)
                         {
-                            if (this.dataRoot.Model != null)
-                            {
-                                this.dataRoot.Model.NullableDoublePropertyDP = this.obj4.NullableDoubleDP;
-                            }
+                            this.dataRoot.Model.NullableDoublePropertyDP = this.obj4.NullableDoubleDP;
                         }
                     }
-                    finally
+                }
+            }
+            private void SetTwoWay_4_NullableDoubleDP(global::BindTestbedModel.NullablePropertiesButton targetObj, global::System.Nullable<global::System.Double> targetValue)
+            {
+                if (this.twoWayState_obj4_NullableDoubleDP.Depth == 0)
+                {
+                    this.twoWayState_obj4_NullableDoubleDP.TargetChanged = false;
+                }
+                this.twoWayState_obj4_NullableDoubleDP.LastTargetValue = targetValue;
+                this.twoWayState_obj4_NullableDoubleDP.Depth++;
+                global::System.Nullable<global::System.Double> lastTargetValue = default(global::System.Nullable<global::System.Double>);
+                bool targetChanged = false;
+                bool completedOuter = false;
+                try
+                {
+                    XamlBindingSetters.Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj4_NullableDoubleDP.Depth--;
+                    if (this.twoWayState_obj4_NullableDoubleDP.Depth == 0)
                     {
-                        this.isUpdating_obj4_NullableDoubleDP = false;
+                        lastTargetValue = this.twoWayState_obj4_NullableDoubleDP.LastTargetValue;
+                        targetChanged = this.twoWayState_obj4_NullableDoubleDP.TargetChanged;
+                        this.twoWayState_obj4_NullableDoubleDP.TargetChanged = false;
+                        this.twoWayState_obj4_NullableDoubleDP.LastTargetValue = default(global::System.Nullable<global::System.Double>);
+                        completedOuter = true;
                     }
+                }
+                if (completedOuter
+                    && targetChanged
+                    && !global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Double>>.Default.Equals(targetObj.NullableDoubleDP, lastTargetValue))
+                {
+                    this.UpdateTwoWay_4_NullableDoubleDP();
                 }
             }
 

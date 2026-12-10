@@ -1237,15 +1237,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj22_Text)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj22_Text };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        GetDataRoot().LastName(this->obj22.get().Text());
-                                    }
-                                }
+                                UpdateTwoWay_22_Text();
                             }
                         });
                 }
@@ -1304,17 +1296,109 @@ namespace winrt::BindTestbed::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
         ::winrt::event_token tokenPC_ {};
 
-        struct XamlBindingReentrancyGuard
+        template <typename T>
+        static T DefaultTargetValue()
         {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            bool TargetChanged{ false };
+            T LastTargetValue{ DefaultTargetValue<T>() };
         };
 
-        // Fields for two-way binding reentrancy guards.
-        bool isUpdating_obj22_Text { false };
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            T& OutLastTargetValue;
+            bool& OutTargetChanged;
+            bool& OutCompletedOuter;
+            TwoWayTargetUpdateScope(
+                TwoWayTargetUpdateState<T>& state,
+                T const& targetValue,
+                T& outLastTargetValue,
+                bool& outTargetChanged,
+                bool& outCompletedOuter)
+                : State(state)
+                , OutLastTargetValue(outLastTargetValue)
+                , OutTargetChanged(outTargetChanged)
+                , OutCompletedOuter(outCompletedOuter)
+            {
+                if (State.Depth == 0)
+                {
+                    State.TargetChanged = false;
+                }
+                State.LastTargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    OutLastTargetValue = std::move(State.LastTargetValue);
+                    OutTargetChanged = State.TargetChanged;
+                    State.TargetChanged = false;
+                    State.LastTargetValue = DefaultTargetValue<T>();
+                    OutCompletedOuter = true;
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj22_Text{};
 
         // Update methods for each path node used in binding steps.
 
@@ -1335,9 +1419,44 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // Templates.xaml line 12
-                if (obj22)
+                if (auto targetObj = this->obj22.get())
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this->obj22.get(), obj);
+                    SetTwoWay_22_Text(targetObj, obj);
+                }
+            }
+        }
+
+        void UpdateTwoWay_22_Text()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj22_Text.Depth > 0)
+                {
+                    twoWayState_obj22_Text.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    GetDataRoot().LastName(this->obj22.get().Text());
+                }
+            }
+        }
+
+        void SetTwoWay_22_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
+        {
+            ::winrt::hstring lastTargetValue{ DefaultTargetValue<::winrt::hstring>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj22_Text, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Text(), lastTargetValue))
+            {
+                if (this->obj22.get())
+                {
+                    UpdateTwoWay_22_Text();
                 }
             }
         }

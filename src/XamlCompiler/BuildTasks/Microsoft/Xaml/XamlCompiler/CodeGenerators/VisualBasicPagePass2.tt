@@ -442,14 +442,20 @@ End Namespace
             Private Shared <#=ba.DisableFlagName#> As Boolean = False
 <#+                     }#>
 <#+                 }#>
-<#+             var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
-<#+             if (twoWayBindAssignments.Any()) #>
+<#+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); #>
+<#+             if (guardedTwoWayBindAssignments.Any()) #>
 <#+             {#>
 
-            ' Fields for two-way binding reentrancy guards.
-<#+                 foreach (BindAssignment ba in twoWayBindAssignments)#>
+            Private Structure TwoWayTargetUpdateState(Of T)
+                Public Depth As Integer
+                Public TargetChanged As Boolean
+                Public LastTargetValue As T
+            End Structure
+
+            ' Fields for two-way binding target update state.
+<#+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)#>
 <#+                 {#>
-            Private <#=ba.UpdatingFlagName#> As Boolean = False
+            Private <#=ba.TwoWayStateFieldName#> As TwoWayTargetUpdateState(Of <#=ba.MemberType#>)
 <#+                 }#>
 <#+             }#>
 
@@ -1004,6 +1010,9 @@ End Namespace
 <#+             // UpdateTwoWay generators #>
 <#+             foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { #>
 <#+                 Output_UpdateTwoWay(ba); #>
+<#+                 if (ba.NeedsTwoWayReentrancyGuard) { #>
+<#+                     Output_SetTwoWay(ba); #>
+<#+                 } #>
 <#+             } #>
 <#+ if (ProjectInfo.IsInputValidationEnabled) {#>
 <#+             Output_UpdateErrors(bindUniverse); #>
@@ -1280,7 +1289,7 @@ End Namespace
 <#+         }#>
                 Dim bindingObj As <#=ba.BindUniverse.BindingsClassName#> = Me.TryGetBindingObject()
                 If bindingObj IsNot Nothing Then
-                    bindingObj.UpdateTwoWay_<#=element.ConnectionId#>_<#=ba.MemberName#>()
+                    bindingObj.<#=ba.UpdateTwoWayMethodName#>()
                 End If
             End Sub<#=ba.NeedsLostFocusForTwoWay ? "" : ")" #>
 <#+         Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
@@ -1290,11 +1299,14 @@ End Namespace
 
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
-            Private Sub UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
-                If Me.initialized AndAlso Not Me.<#=ba.UpdatingFlagName#> Then
-                    Me.<#=ba.UpdatingFlagName#> = True
-                    Try
-<#+         PushIndent(Indent.OneTab);#>
+            Private Sub <#=ba.UpdateTwoWayMethodName#>()
+                If Me.initialized Then
+<#+         if (ba.NeedsTwoWayReentrancyGuard) { #>
+                    If Me.<#=ba.TwoWayStateFieldName#>.Depth > 0 Then
+                        Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = True
+                        Return
+                    End If
+<#+         } #>
 <#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+         if (bindBackStep != null)#>
 <#+         {#>
@@ -1306,10 +1318,62 @@ End Namespace
 <#+         {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+         }#>
-<#+         PopIndent();#>
-                    Finally
-                        Me.<#=ba.UpdatingFlagName#> = False
-                    End Try
+                End If
+            End Sub
+<#+ } #>
+
+<#+ private void Output_SetTwoWay(BindAssignment ba)#>
+<#+ {#>
+<#+     string targetGetExpr = ba.IsAttachable ? $"{ba.MemberDeclaringType.VBName()}.Get{ba.MemberName}(targetObj)" : $"targetObj.{ba.MemberName}"; #>
+            Private Sub <#=ba.SetTwoWayMethodName#>(targetObj As <#=ba.MemberTargetType#>, targetValue As <#=ba.MemberType#>)
+<#+     if (ba.ConnectionIdElement.IsWeakRef) { #>
+                If targetObj Is Nothing Then
+                    Return
+                End If
+<#+     } #>
+<#+     if (ba.MemberType.IsNullable) { #>
+<#+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { #>
+                If targetValue Is Nothing Then
+                    targetValue = <#= ba.MemberType.IsString() ? ba.TargetNullValueExpression.VBName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).VBName() #>
+                End If
+<#+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { #>
+                If targetValue Is Nothing Then
+                    targetValue = Global.System.String.Empty
+                End If
+<#+         } #>
+<#+     } #>
+                If Me.<#=ba.TwoWayStateFieldName#>.Depth = 0 Then
+                    Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = False
+                End If
+                Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue = targetValue
+                Me.<#=ba.TwoWayStateFieldName#>.Depth += 1
+                Dim lastTargetValue As <#=ba.MemberType#> = Nothing
+                Dim targetChanged As Boolean = False
+                Dim completedOuter As Boolean = False
+                Try
+<#+     if (ba.MemberType.IsNullable) { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, Nothing)
+<#+     } else { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue)
+<#+     } #>
+                Finally
+                    Me.<#=ba.TwoWayStateFieldName#>.Depth -= 1
+                    If Me.<#=ba.TwoWayStateFieldName#>.Depth = 0 Then
+                        lastTargetValue = Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue
+                        targetChanged = Me.<#=ba.TwoWayStateFieldName#>.TargetChanged
+                        Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = False
+                        Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue = Nothing
+                        completedOuter = True
+                    End If
+                End Try
+                If completedOuter AndAlso targetChanged AndAlso Not Global.System.Collections.Generic.EqualityComparer(Of <#=ba.MemberType#>).Default.Equals(<#=targetGetExpr#>, lastTargetValue) Then
+<#+     if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
+                    If <#=ba.ConnectionIdElement.ReferenceExpression.VBName()#> IsNot Nothing Then
+                        Me.<#=ba.UpdateTwoWayMethodName#>()
+                    End If
+<#+     } else { #>
+                    Me.<#=ba.UpdateTwoWayMethodName#>()
+<#+     } #>
                 End If
             End Sub
 <#+ } #>
@@ -1525,6 +1589,20 @@ End Namespace
                     Me.DisconnectUnloadedObject(<#=element.ConnectionId#>)
 <#+             }#>
                 End If
+<#+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
+<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+                If <#=objRef#> IsNot Nothing Then
+<#+                 PushIndent();#>
+<#+             }#>
+                Me.<#=bindAssignment.SetTwoWayMethodName#>(<#=objRef#>, <#=value#>)
+<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+                 PopIndent();#>
+<#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+                Else
+                    Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
+<#+                 }#>
+                End If
+<#+             }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 If <#=objRef#> IsNot Nothing Then

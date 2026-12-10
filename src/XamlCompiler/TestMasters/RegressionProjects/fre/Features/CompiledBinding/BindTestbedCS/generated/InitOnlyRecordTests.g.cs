@@ -215,9 +215,6 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBox obj2;
             private global::Microsoft.UI.Xaml.Controls.ItemsRepeater obj3;
 
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj2_Text = false;
-
             private InitOnlyRecordTests_obj1_BindingsTracking bindingsTracking;
 
             public InitOnlyRecordTests_obj1_Bindings()
@@ -330,19 +327,11 @@ namespace BindTestbed
             }
             private void UpdateTwoWay_2_Text()
             {
-                if (this.initialized && !this.isUpdating_obj2_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj2_Text = true;
-                    try
+                    if (this.dataRoot != null)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.PrivateSetText = this.obj2.Text;
-                        }
-                    }
-                    finally
-                    {
-                        this.isUpdating_obj2_Text = false;
+                        this.dataRoot.PrivateSetText = this.obj2.Text;
                     }
                 }
             }

@@ -174,18 +174,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj6_Value)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj6_Value };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DOModel() != nullptr)
-                                        {
-                                            GetDataRoot().DOModel().YinPropertyDP(obj6.Value());
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_6_Value();
                             }
                         });
                 }
@@ -199,21 +188,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized() && !isUpdating_obj7_Value)
-                                {
-                                    XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj7_Value };
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DOModel() != nullptr)
-                                        {
-                                            if (GetDataRoot().DOModel().YangObj() != nullptr)
-                                            {
-                                                GetDataRoot().DOModel().YangObj().Value(obj7.Value());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_7_Value();
                             }
                         });
                 }
@@ -295,18 +270,110 @@ namespace winrt::BindTestbed::implementation
         ::winrt::event_token tokenPC_DOModel_YangObj {};
         __int64 tokenDPC_DOModel_YinPropertyDP{0};
 
-        struct XamlBindingReentrancyGuard
+        template <typename T>
+        static T DefaultTargetValue()
         {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            bool TargetChanged{ false };
+            T LastTargetValue{ DefaultTargetValue<T>() };
         };
 
-        // Fields for two-way binding reentrancy guards.
-        bool isUpdating_obj6_Value { false };
-        bool isUpdating_obj7_Value { false };
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            T& OutLastTargetValue;
+            bool& OutTargetChanged;
+            bool& OutCompletedOuter;
+            TwoWayTargetUpdateScope(
+                TwoWayTargetUpdateState<T>& state,
+                T const& targetValue,
+                T& outLastTargetValue,
+                bool& outTargetChanged,
+                bool& outCompletedOuter)
+                : State(state)
+                , OutLastTargetValue(outLastTargetValue)
+                , OutTargetChanged(outTargetChanged)
+                , OutCompletedOuter(outCompletedOuter)
+            {
+                if (State.Depth == 0)
+                {
+                    State.TargetChanged = false;
+                }
+                State.LastTargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    OutLastTargetValue = std::move(State.LastTargetValue);
+                    OutTargetChanged = State.TargetChanged;
+                    State.TargetChanged = false;
+                    State.LastTargetValue = DefaultTargetValue<T>();
+                    OutCompletedOuter = true;
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<double> twoWayState_obj6_Value{};
+        TwoWayTargetUpdateState<double> twoWayState_obj7_Value{};
 
         bool TryGet_Model_IntPropWithINPC(int32_t& val)
         {
@@ -496,7 +563,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // DisableXBindTests.xaml line 36
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj6, obj);
+                SetTwoWay_6_Value(obj6, obj);
             }
         }
 
@@ -517,7 +584,80 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // DisableXBindTests.xaml line 37
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj7, obj);
+                SetTwoWay_7_Value(obj7, obj);
+            }
+        }
+
+        void UpdateTwoWay_6_Value()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj6_Value.Depth > 0)
+                {
+                    twoWayState_obj6_Value.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DOModel() != nullptr)
+                    {
+                        GetDataRoot().DOModel().YinPropertyDP(obj6.Value());
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_6_Value(::winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBase const& targetObj, double targetValue)
+        {
+            double lastTargetValue{ DefaultTargetValue<double>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj6_Value, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Value(), lastTargetValue))
+            {
+                UpdateTwoWay_6_Value();
+            }
+        }
+
+        void UpdateTwoWay_7_Value()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj7_Value.Depth > 0)
+                {
+                    twoWayState_obj7_Value.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DOModel() != nullptr)
+                    {
+                        if (GetDataRoot().DOModel().YangObj() != nullptr)
+                        {
+                            GetDataRoot().DOModel().YangObj().Value(obj7.Value());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_7_Value(::winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBase const& targetObj, double targetValue)
+        {
+            double lastTargetValue{ DefaultTargetValue<double>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj7_Value, targetValue, lastTargetValue, targetChanged, completedOuter };
+                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Value(), lastTargetValue))
+            {
+                UpdateTwoWay_7_Value();
             }
         }
 

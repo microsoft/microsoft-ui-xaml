@@ -243,21 +243,115 @@
         // Fields for binding tracking.
 <#      Output_Listener_Tracking_Fields(bindUniverse);#>
 <#  }#>
-<#  var twoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget).ToList(); #>
-<#  if (twoWayBindAssignments.Any()) { #>
+<#  var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); #>
+<#  if (guardedTwoWayBindAssignments.Any()) { #>
 
-        struct XamlBindingReentrancyGuard
+        template <typename T>
+        static T DefaultTargetValue()
         {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            bool TargetChanged{ false };
+            T LastTargetValue{ DefaultTargetValue<T>() };
         };
 
-        // Fields for two-way binding reentrancy guards.
-<#      foreach (var ba in twoWayBindAssignments) { #>
-        bool <#=ba.UpdatingFlagName#> { false };
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            T& OutLastTargetValue;
+            bool& OutTargetChanged;
+            bool& OutCompletedOuter;
+            TwoWayTargetUpdateScope(
+                TwoWayTargetUpdateState<T>& state,
+                T const& targetValue,
+                T& outLastTargetValue,
+                bool& outTargetChanged,
+                bool& outCompletedOuter)
+                : State(state)
+                , OutLastTargetValue(outLastTargetValue)
+                , OutTargetChanged(outTargetChanged)
+                , OutCompletedOuter(outCompletedOuter)
+            {
+                if (State.Depth == 0)
+                {
+                    State.TargetChanged = false;
+                }
+                State.LastTargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    OutLastTargetValue = std::move(State.LastTargetValue);
+                    OutTargetChanged = State.TargetChanged;
+                    State.TargetChanged = false;
+                    State.LastTargetValue = DefaultTargetValue<T>();
+                    OutCompletedOuter = true;
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+<#      foreach (var ba in guardedTwoWayBindAssignments) { #>
+<#          bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); #>
+<#          string stateType = usesUnboxedCompare ? $"std::optional<{ba.ValueType.CppWinRTName()}>" : ba.MemberType.CppWinRTName(); #>
+        TwoWayTargetUpdateState<<#=stateType#>> <#=ba.TwoWayStateFieldName#>{};
 <#      } #>
 <#  } #>
 <#  if (bindUniverse.DistinctConvertersUsed.Count() > 0) { #>
@@ -317,6 +411,10 @@
 <#          } #>
         }
 <#      } #>
+<#  } #>
+<#  foreach (var ba in guardedTwoWayBindAssignments) { #>
+<#      Output_UpdateTwoWay(ba); #>
+<#      Output_SetTwoWay(ba); #>
 <#  } #>
 <#  if (bindUniverse.NeedsBindingsTracking) { #>
 
@@ -626,27 +724,157 @@
 <#+     } #>
                         if (auto strongThis{ weakThis.lock() })
                         {
-                            if (IsInitialized() && !<#=ba.UpdatingFlagName#>)
-                            {
-                                XamlBindingReentrancyGuard reentrancyGuard{ <#=ba.UpdatingFlagName#> };
-                                // Update Two Way binding
-<#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
-<#+     if (bindBackStep != null) { #>
-<#+         var param = bindBackStep.Parameters[0]; #>
-                                <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
-<#+                         Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+     if (ba.NeedsTwoWayReentrancyGuard) { #>
+                            <#=ba.UpdateTwoWayMethodName#>();
 <#+     } else { #>
-<#+                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
-<#+     }#>
+                            if (IsInitialized())
+                            {
+                                // Update Two Way binding
+<#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
+<#+         if (bindBackStep != null) { #>
+<#+             var param = bindBackStep.Parameters[0]; #>
+                                <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
+<#+             PushIndent(Indent.FourTabs);#>
+<#+             Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+             PopIndent();#>
+<#+         } else { #>
+<#+             PushIndent(Indent.FourTabs);#>
+<#+             Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
+<#+             PopIndent();#>
+<#+         }#>
                             }
+<#+     } #>
                         }
                     });
 <#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
 <#+ } #>
 
+<#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
+<#+ {#>
+
+        void <#=ba.UpdateTwoWayMethodName#>()
+        {
+            if (IsInitialized())
+            {
+                if (<#=ba.TwoWayStateFieldName#>.Depth > 0)
+                {
+                    <#=ba.TwoWayStateFieldName#>.TargetChanged = true;
+                    return;
+                }
+                // Update Two Way binding
+<#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
+<#+     if (bindBackStep != null) { #>
+<#+         var param = bindBackStep.Parameters[0]; #>
+                <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
+<#+         Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+     } else { #>
+<#+         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
+<#+     }#>
+            }
+        }
+<#+ } #>
+
+<#+ private void Output_SetTwoWay(BindAssignment ba)#>
+<#+ {#>
+<#+     string targetGetExpr = ba.IsAttachable ? $"{ba.MemberDeclaringType.CppWinRTName()}::Get{ba.MemberName}(targetObj)" : $"targetObj.{ba.MemberName}()"; #>
+<#+     bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); #>
+<#+     if (!usesUnboxedCompare || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) || ba.ConnectionIdElement.CanBeInstantiatedLater) { #>
+
+        void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> const& targetObj, <#=ba.MemberType#> targetValue)
+        {
+<#+         if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { #>
+            if (!targetValue)
+            {
+                targetValue = <#=ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CppWinRTName()#>;
+            }
+<#+         } #>
+<#+         if (usesUnboxedCompare) { #>
+            auto stateValue = targetValue ? targetValue.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
+            std::optional<<#=ba.ValueType#>> lastTargetValue{};
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue, lastTargetValue, targetChanged, completedOuter };
+                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged)
+            {
+                auto currentInspectable = <#=targetGetExpr#>;
+                auto currentValue = currentInspectable ? currentInspectable.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
+                if (!AreValuesEqual(currentValue, lastTargetValue))
+                {
+<#+             if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
+                    if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
+                    {
+                        <#=ba.UpdateTwoWayMethodName#>();
+                    }
+<#+             } else { #>
+                    <#=ba.UpdateTwoWayMethodName#>();
+<#+             } #>
+                }
+            }
+<#+         } else { #>
+            <#=ba.MemberType#> lastTargetValue{ DefaultTargetValue<<#=ba.MemberType#>>() };
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<<#=ba.MemberType#>> updateScope{ <#=ba.TwoWayStateFieldName#>, targetValue, lastTargetValue, targetChanged, completedOuter };
+<#+             if (ba.MemberType.IsNullable) { #>
+                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
+<#+             } else { #>
+                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
+<#+             } #>
+            }
+            if (completedOuter && targetChanged && !AreValuesEqual(<#=targetGetExpr#>, lastTargetValue))
+            {
+<#+             if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
+                if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
+                {
+                    <#=ba.UpdateTwoWayMethodName#>();
+                }
+<#+             } else { #>
+                <#=ba.UpdateTwoWayMethodName#>();
+<#+             } #>
+            }
+<#+         } #>
+        }
+<#+     } #>
+<#+     if (usesUnboxedCompare) { #>
+
+        void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> const& targetObj, <#=ba.ValueType#> const& targetValue)
+        {
+            auto boxedValue = ::winrt::box_value(targetValue);
+            std::optional<<#=ba.ValueType#>> stateValue{ targetValue };
+            std::optional<<#=ba.ValueType#>> lastTargetValue{};
+            bool targetChanged{ false };
+            bool completedOuter{ false };
+            {
+                TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue, lastTargetValue, targetChanged, completedOuter };
+                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, boxedValue, std::nullopt);
+            }
+            if (completedOuter && targetChanged)
+            {
+                auto currentInspectable = <#=targetGetExpr#>;
+                auto currentValue = currentInspectable ? currentInspectable.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
+                if (!AreValuesEqual(currentValue, lastTargetValue))
+                {
+<#+         if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
+                    if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
+                    {
+                        <#=ba.UpdateTwoWayMethodName#>();
+                    }
+<#+         } else { #>
+                    <#=ba.UpdateTwoWayMethodName#>();
+<#+         } #>
+                }
+            }
+        }
+<#+     } #>
+<#+ } #>
+
 <#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
 <#+ { #>
-<#+     PushIndent(Indent.FourTabs);#>
+<#+     PushIndent(Indent.None);#>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
                 if (<#=parent.CodeGen().PathExpression#> != nullptr)
                 {
@@ -753,7 +981,7 @@
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true);#>
+<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true);#>
 <#+         }#>
 <#+         PopIndent();#>
             }
@@ -773,7 +1001,7 @@
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet)#>
+<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet, bool isFallback = false)#>
 <#+ {#>
 <#+     var element = ba.ConnectionIdElement;#>
             // <#=element.LineNumberAndXamlFile#>
@@ -803,6 +1031,24 @@
                 DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+         }#>
             }
+<#+     } else if (ba.NeedsTwoWayReentrancyGuard) { #>
+<#+         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; #>
+<#+         var useUnboxedOverload = !isFallback && includeDeferredSet && ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); #>
+<#+         var callArg = useUnboxedOverload ? value : potentiallyBoxedValue; #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
+            if (auto targetObj = <#=element.ReferenceExpression#>)
+            {
+                <#=ba.SetTwoWayMethodName#>(targetObj, <#=callArg#>);
+            }
+<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+            else
+            {
+                <#=ba.ObjectDeferredAssignmentCodeName#> = <#=potentiallyBoxedValue#>;
+            }
+<#+             }#>
+<#+         } else { #>
+            <#=ba.SetTwoWayMethodName#>(<#=element.ReferenceExpression#>, <#=callArg#>);
+<#+         }#>
 <#+     } else { #>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
             if (<#=element.ObjectCodeName#>)

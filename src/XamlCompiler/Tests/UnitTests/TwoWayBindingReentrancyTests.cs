@@ -24,13 +24,14 @@ namespace UnitTests
             _testHelper = new TestHelper();
         }
 
-        private string GeneratePageCode(string innerXaml, CodeGenLanguage language)
+        private string GeneratePageCode(string innerXaml, CodeGenLanguage language, string extraNamespaces = "")
         {
             string page = $@"
 <Page x:Class='LibManagedDll.TwoWayEnumBindingPage'
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-    xmlns:dll='using:LibManagedDll'>
+    xmlns:dll='using:LibManagedDll'
+    {extraNamespaces}>
     {innerXaml}
 </Page>";
 
@@ -312,6 +313,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         public static readonly Microsoft.UI.Xaml.DependencyProperty SelectedItemProperty = new Microsoft.UI.Xaml.DependencyProperty(""SelectedItem"");
         public int SelectedItemSetCount { get; private set; }
         public int SelectionChangedCount { get; private set; }
+        public Func<object, object> CoerceSelectedItem;
         public event Action<Selector, object> SelectionChanged;
         public object SelectedItem
         {
@@ -320,10 +322,19 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
             {
                 SelectedItemSetCount++;
                 SelectionChangedCount++;
-                SetValue(SelectedItemProperty, value);
-                SelectionChanged?.Invoke(this, value);
+                object coerced = CoerceSelectedItem != null ? CoerceSelectedItem(value) : value;
+                SetValue(SelectedItemProperty, coerced);
+                SelectionChanged?.Invoke(this, coerced);
             }
         }
+    }
+}
+
+namespace Windows.Foundation.Metadata
+{
+    public static class ApiInformation
+    {
+        public static bool IsApiContractPresent(string contractName, ushort majorVersion) => true;
     }
 }
 
@@ -336,8 +347,36 @@ namespace LibManagedDll
         MyEnum7
     }
 
-    public partial class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page
+    public partial class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private string _inpcText = string.Empty;
+        public string InpcText
+        {
+            get => _inpcText;
+            set
+            {
+                _inpcText = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcText)));
+            }
+        }
+
+        private MyEnum _inpcEnum = MyEnum.MyEnum1;
+        public int InpcEnumSetCount { get; private set; }
+        public MyEnum InpcEnum
+        {
+            get => _inpcEnum;
+            set
+            {
+                InpcEnumSetCount++;
+                _inpcEnum = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcEnum)));
+            }
+        }
+
+        public string SecondaryCode { get; set; } = string.Empty;
+
         private bool _contentLoaded;
         private interface ITwoWayEnumBindingPage_Bindings
         {
@@ -435,6 +474,7 @@ namespace LibManagedDll
                 MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(Uri).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(System.ComponentModel.INotifyPropertyChanged).Assembly.Location),
             };
 
             var compilation = CSharpCompilation.Create(
@@ -801,16 +841,282 @@ public static class Harness
         }
 
         [TestMethod]
+        public void TwoWayBinding_UpdateSourceTriggerPropertyChanged_DownstreamHandlerUpdatesTargetToB_String()
+        {
+            RunCompiledScenario(
+                "<TextBox Text='{x:Bind InpcText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var tb = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, tb);
+                page.RaiseLoading();
+
+                // Subscribed AFTER x:Bind initialized so x:Bind runs first and this handler runs second.
+                string seenInHandlerAfterRedirect = null;
+                page.PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == nameof(page.InpcText) && page.InpcText == ""A"")
+                    {
+                        tb.Text = ""B"";
+                        seenInHandlerAfterRedirect = page.InpcText;
+                    }
+                };
+
+                tb.Text = ""A"";
+
+                if (tb.Text != ""B"")
+                    throw new Exception($""Expected TextBox.Text='B', got '{tb.Text}'"");
+                if (page.InpcText != ""B"")
+                    throw new Exception($""Expected source InpcText='B' (nested update B must not be dropped), got '{page.InpcText}'"");
+                if (seenInHandlerAfterRedirect != ""B"")
+                    throw new Exception($""Expected synchronous source update to 'B' inside PropertyChanged handler, got '{seenInHandlerAfterRedirect}'"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_UpdateSourceTriggerPropertyChanged_DownstreamHandlerUpdatesTargetToB_CustomEnum()
+        {
+            RunCompiledScenario(
+                "<ComboBox SelectedItem='{x:Bind InpcEnum, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var combo = new ComboBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, combo);
+                page.RaiseLoading();
+
+                MyEnum seenInHandlerAfterRedirect = MyEnum.MyEnum1;
+                page.PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == nameof(page.InpcEnum) && page.InpcEnum == MyEnum.MyEnum2)
+                    {
+                        combo.SelectedItem = MyEnum.MyEnum7;
+                        seenInHandlerAfterRedirect = page.InpcEnum;
+                    }
+                };
+
+                combo.SelectedItem = MyEnum.MyEnum2;
+
+                if (!Equals(combo.SelectedItem, MyEnum.MyEnum7))
+                    throw new Exception($""Expected ComboBox.SelectedItem=MyEnum7, got {combo.SelectedItem}"");
+                if (page.InpcEnum != MyEnum.MyEnum7)
+                    throw new Exception($""Expected source InpcEnum=MyEnum7, got {page.InpcEnum}"");
+                if (seenInHandlerAfterRedirect != MyEnum.MyEnum7)
+                    throw new Exception($""Expected synchronous update to MyEnum7 in handler, got {seenInHandlerAfterRedirect}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_TargetCoercionDuringReverseEcho_PropagatesCoercedValue()
+        {
+            RunCompiledScenario(
+                "<ComboBox SelectedItem='{x:Bind InpcEnum, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var combo = new ComboBox();
+                // Coerce MyEnum2 -> MyEnum7 only on forward echo (after initial target write triggers source setter).
+                bool enableCoercion = false;
+                page.PropertyChanged += (s, e) => { enableCoercion = true; };
+                combo.CoerceSelectedItem = v => (enableCoercion && Equals(v, MyEnum.MyEnum2)) ? (object)MyEnum.MyEnum7 : v;
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, combo);
+                page.RaiseLoading();
+
+                // Reverse writes MyEnum2 -> source raises PropertyChanged (enables coercion before x:Bind listener)
+                // -> forward writes MyEnum2 -> target coerces to MyEnum7.
+                // Coerced MyEnum7 must propagate back to source without recursing on duplicate MyEnum7 echo.
+                combo.SelectedItem = MyEnum.MyEnum2;
+
+                if (!Equals(combo.SelectedItem, MyEnum.MyEnum7))
+                    throw new Exception($""Expected coerced ComboBox.SelectedItem=MyEnum7, got {combo.SelectedItem}"");
+                if (page.InpcEnum != MyEnum.MyEnum7)
+                    throw new Exception($""Expected coerced MyEnum7 to propagate back to source, got {page.InpcEnum}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_NestedForwardUpdateWithTargetCoercion_PropagatesCoercedValue()
+        {
+            RunCompiledScenario(
+                "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var combo = new ComboBox();
+                // Target coerces MyEnum7 -> MyEnum1 while nested forward update is running inside SelectionChanged.
+                combo.CoerceSelectedItem = v => Equals(v, MyEnum.MyEnum7) ? (object)MyEnum.MyEnum1 : v;
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, combo);
+                page.RaiseLoading();
+
+                bool redirected = false;
+                combo.SelectionChanged += (s, val) =>
+                {
+                    if (!redirected && Equals(val, MyEnum.MyEnum2))
+                    {
+                        redirected = true;
+                        page.SelectedEnum = MyEnum.MyEnum7;
+                    }
+                };
+
+                page.SelectedEnum = MyEnum.MyEnum2;
+
+                if (!Equals(combo.SelectedItem, MyEnum.MyEnum1))
+                    throw new Exception($""Expected coerced ComboBox.SelectedItem=MyEnum1, got {combo.SelectedItem}"");
+                if (page.SelectedEnum != MyEnum.MyEnum1)
+                    throw new Exception($""Expected nested coerced value MyEnum1 to propagate back to source, got {page.SelectedEnum}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_DoubleNaN_DoesNotRecurse()
+        {
+            RunCompiledScenario(
+                "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var slider = new Slider { Minimum = 0.0, Maximum = 100.0 };
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, slider);
+                page.RaiseLoading();
+
+                page.SliderValue = double.NaN;
+
+                if (!double.IsNaN(slider.Value))
+                    throw new Exception($""Expected Slider.Value=NaN, got {slider.Value}"");
+                if (!double.IsNaN(page.SliderValue))
+                    throw new Exception($""Expected SliderValue=NaN, got {page.SliderValue}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_TargetNullValue_DoesNotTriggerFalseCoercion()
+        {
+            RunCompiledScenario(
+                "<TextBox Text='{x:Bind InpcText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, TargetNullValue=Fallback}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var tb = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, tb);
+                page.RaiseLoading();
+
+                page.InpcText = ""Initial"";
+                page.InpcText = null;
+
+                if (tb.Text != ""Fallback"")
+                    throw new Exception($""Expected TextBox.Text='Fallback', got '{tb.Text}'"");
+                if (page.InpcText != null)
+                    throw new Exception($""Expected source InpcText to stay null (TargetNullValue must not write back), got '{page.InpcText}'"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_NestedForwardThenTargetMutation_PreservesFinalTargetValue()
+        {
+            // H1 regression test: outer forward SetTwoWay(A) -> target callback redirects source to C
+            // (nested SetTwoWay(C)), then mutates target to D before outer SetTwoWay unwinds.
+            // D must be written back to source for both primitive and custom enum bindings.
+            RunCompiledScenario(
+                "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var slider = new Slider { Minimum = 0.0, Maximum = 100.0 };
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, slider);
+                page.RaiseLoading();
+
+                bool redirected = false;
+                slider.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, (s, dp) =>
+                {
+                    if (!redirected && slider.Value == 10.0)
+                    {
+                        redirected = true;
+                        page.SliderValue = 70.0;
+                        slider.Value = 25.0;
+                    }
+                });
+
+                page.SliderValue = 10.0;
+
+                if (slider.Value != 25.0)
+                    throw new Exception($""Expected Slider.Value=25.0, got {slider.Value}"");
+                if (page.SliderValue != 25.0)
+                    throw new Exception($""Expected SliderValue=25.0 (nested target mutation after inner forward must not be dropped), got {page.SliderValue}"");");
+
+            RunCompiledScenario(
+                "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var combo = new ComboBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, combo);
+                page.RaiseLoading();
+
+                bool redirected = false;
+                combo.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.Selector.SelectedItemProperty, (s, dp) =>
+                {
+                    if (!redirected && Equals(combo.SelectedItem, MyEnum.MyEnum2))
+                    {
+                        redirected = true;
+                        page.SelectedEnum = MyEnum.MyEnum7;
+                        combo.SelectedItem = MyEnum.MyEnum1;
+                    }
+                });
+
+                page.SelectedEnum = MyEnum.MyEnum2;
+
+                if (!Equals(combo.SelectedItem, MyEnum.MyEnum1))
+                    throw new Exception($""Expected ComboBox.SelectedItem=MyEnum1, got {combo.SelectedItem}"");
+                if (page.SelectedEnum != MyEnum.MyEnum1)
+                    throw new Exception($""Expected SelectedEnum=MyEnum1, got {page.SelectedEnum}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_ConditionalXamlSameProperty_DisambiguatesGuardsAndCompiles()
+        {
+            const string conditionalNs =
+                "xmlns:v3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract,3)' " +
+                "xmlns:notv3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,3)'";
+            const string xaml = "<TextBox v3:Text='{x:Bind Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}' notv3:Text='{x:Bind SecondaryCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>";
+
+            foreach (CodeGenLanguage lang in new[] { CodeGenLanguage.CSharp, CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp, CodeGenLanguage.VisualBasic })
+            {
+                string code = GeneratePageCode(xaml, lang, conditionalNs);
+                AssertGenerated(code, @"twoWayState_obj2_Text_IsApiContractPresent_Windows_Foundation_UniversalApiContract_3");
+                AssertGenerated(code, @"twoWayState_obj2_Text_IsApiContractPresentNot_Windows_Foundation_UniversalApiContract_3");
+                AssertGenerated(code, @"UpdateTwoWay_2_Text_IsApiContractPresent_Windows_Foundation_UniversalApiContract_3");
+                AssertGenerated(code, @"UpdateTwoWay_2_Text_IsApiContractPresentNot_Windows_Foundation_UniversalApiContract_3");
+                AssertGenerated(code, @"SetTwoWay_2_Text_IsApiContractPresent_Windows_Foundation_UniversalApiContract_3");
+                AssertGenerated(code, @"SetTwoWay_2_Text_IsApiContractPresentNot_Windows_Foundation_UniversalApiContract_3");
+
+                if (lang == CodeGenLanguage.CSharp)
+                {
+                    // Verify generated C# compiles cleanly with no duplicate field or method declarations.
+                    CompileGeneratedCSharpWithStubs(code, "public static class ConditionalHarness { public static void Run() {} }");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_LostFocusOnly_DoesNotEmitReentrancyGuards()
+        {
+            const string xaml = "<TextBox Text='{x:Bind Code, Mode=TwoWay}'/>";
+            foreach (CodeGenLanguage lang in new[] { CodeGenLanguage.CSharp, CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp, CodeGenLanguage.VisualBasic })
+            {
+                string code = GeneratePageCode(xaml, lang);
+                Assert.IsFalse(code.Contains("twoWayState_"),
+                    $"LostFocus-only TwoWay binding should not emit two-way state fields for {lang}:{Environment.NewLine}{code}");
+                Assert.IsFalse(code.Contains("SetTwoWay_"),
+                    $"LostFocus-only TwoWay binding should not emit SetTwoWay helpers for {lang}:{Environment.NewLine}{code}");
+            }
+        }
+
+        [TestMethod]
         public void TwoWayBinding_EmitsReentrancyGuard_CSharp()
         {
             string code = GeneratePageCode(
                 "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
                 CodeGenLanguage.CSharp);
 
-            AssertGenerated(code, @"private bool isUpdating_obj2_SelectedItem = false;");
-            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized && !this\.isUpdating_obj2_SelectedItem\)\s*\{\s*this\.isUpdating_obj2_SelectedItem = true;\s*try\s*\{\s*if \(this\.dataRoot != null\).*?\}\s*finally\s*\{\s*this\.isUpdating_obj2_SelectedItem = false;\s*\}\s*\}\s*\}");
-            Assert.IsFalse(Regex.IsMatch(code, @"Update_SelectedEnum\([^\)]*\)\s*\{[^}]*isUpdating_obj2_SelectedItem", RegexOptions.Singleline),
-                "Forward Update_ path should remain unguarded so target coercion and nested forward updates are preserved.");
+            AssertGenerated(code, @"private struct TwoWayTargetUpdateState<T>");
+            AssertGenerated(code, @"private TwoWayTargetUpdateState<global::System\.Object> twoWayState_obj2_SelectedItem;");
+            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized\)\s*\{\s*if \(this\.twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*this\.twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"private void SetTwoWay_2_SelectedItem\(");
         }
 
         [TestMethod]
@@ -820,11 +1126,12 @@ public static class Harness
                 "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
                 CodeGenLanguage.CppWinRT);
 
-            AssertGenerated(code, @"struct XamlBindingReentrancyGuard\s*\{\s*bool& _flag;\s*explicit XamlBindingReentrancyGuard\(bool& flag\) : _flag\(flag\) \{ _flag = true; \}\s*~XamlBindingReentrancyGuard\(\) \{ _flag = false; \}");
-            AssertGenerated(code, @"bool isUpdating_obj2_SelectedItem \{ false \};");
-            AssertGenerated(code, @"if \(IsInitialized\(\) && !isUpdating_obj2_SelectedItem\)\s*\{\s*XamlBindingReentrancyGuard reentrancyGuard\{ isUpdating_obj2_SelectedItem \};\s*// Update Two Way binding");
-            Assert.IsFalse(Regex.IsMatch(code, @"Update_SelectedEnum\([^\)]*\)\s*\{[^}]*isUpdating_obj2_SelectedItem", RegexOptions.Singleline),
-                "Forward Update_ path should remain unguarded so target coercion and nested forward updates are preserved.");
+            AssertGenerated(code, @"struct TwoWayTargetUpdateState");
+            AssertGenerated(code, @"struct TwoWayTargetUpdateScope");
+            AssertGenerated(code, @"TwoWayTargetUpdateState<std::optional<::winrt::LibManagedDll::MyEnum>> twoWayState_obj2_SelectedItem\{\};");
+            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(IsInitialized\(\)\)\s*\{\s*if \(twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"void SetTwoWay_2_SelectedItem\(");
+            AssertGenerated(code, @"try_as<::winrt::LibManagedDll::MyEnum>");
         }
 
         [TestMethod]
@@ -834,11 +1141,11 @@ public static class Harness
                 "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
                 CodeGenLanguage.Cpp);
 
-            AssertGenerated(code, @"struct XamlBindingReentrancyGuard\s*\{\s*bool& _flag;\s*explicit XamlBindingReentrancyGuard\(bool& flag\) : _flag\(flag\) \{ _flag = true; \}\s*~XamlBindingReentrancyGuard\(\) \{ _flag = false; \}");
-            AssertGenerated(code, @"bool isUpdating_obj2_SelectedItem = false;");
-            AssertGenerated(code, @"if \(this->IsInitialized\(\) && !this->isUpdating_obj2_SelectedItem\)\s*\{\s*auto strongBindings = this->owningXamlBindings\.Resolve<::XamlBindingInfo::XamlBindings>\(\);\s*XamlBindingReentrancyGuard reentrancyGuard\(this->isUpdating_obj2_SelectedItem\);\s*// Update Two Way binding");
-            Assert.IsFalse(Regex.IsMatch(code, @"Update_SelectedEnum\([^\)]*\)\s*\{[^}]*isUpdating_obj2_SelectedItem", RegexOptions.Singleline),
-                "Forward Update_ path should remain unguarded so target coercion and nested forward updates are preserved.");
+            AssertGenerated(code, @"struct TwoWayTargetUpdateState");
+            AssertGenerated(code, @"struct TwoWayTargetUpdateScope");
+            AssertGenerated(code, @"TwoWayTargetUpdateState<::Platform::Object\^> twoWayState_obj2_SelectedItem;");
+            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this->IsInitialized\(\)\)\s*\{\s*if \(this->twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*this->twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"void SetTwoWay_2_SelectedItem\(");
         }
 
         [TestMethod]
@@ -848,12 +1155,10 @@ public static class Harness
                 "<ComboBox SelectedItem='{x:Bind SelectedEnum, Mode=TwoWay}'/>",
                 CodeGenLanguage.VisualBasic);
 
-            AssertGenerated(code, @"Private isUpdating_obj2_SelectedItem As Boolean = False");
-            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized AndAlso Not Me\.isUpdating_obj2_SelectedItem Then\s*Me\.isUpdating_obj2_SelectedItem = True\s*Try\s*If Me\.dataRoot IsNot Nothing Then.*?Finally\s*Me\.isUpdating_obj2_SelectedItem = False\s*End Try\s*End If\s*End Sub");
-            Match vbForward = Regex.Match(code, @"Private Sub Update_SelectedEnum\([^\)]*\).*?End Sub", RegexOptions.Singleline);
-            Assert.IsTrue(vbForward.Success, "Expected VB Update_SelectedEnum definition.");
-            Assert.IsFalse(vbForward.Value.Contains("isUpdating_obj2_SelectedItem"),
-                "Forward Update_ path should remain unguarded so target coercion and nested forward updates are preserved.");
+            AssertGenerated(code, @"Private Structure TwoWayTargetUpdateState\(Of T\)");
+            AssertGenerated(code, @"Private twoWayState_obj2_SelectedItem As TwoWayTargetUpdateState\(Of Global\.System\.Object\)");
+            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Me\.twoWayState_obj2_SelectedItem\.TargetChanged = True\s*Return\s*End If");
+            AssertGenerated(code, @"Private Sub SetTwoWay_2_SelectedItem\(");
         }
 
         [TestMethod]
@@ -863,8 +1168,10 @@ public static class Harness
             foreach (CodeGenLanguage lang in new[] { CodeGenLanguage.CSharp, CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp, CodeGenLanguage.VisualBasic })
             {
                 string code = GeneratePageCode(xaml, lang);
-                AssertGenerated(code, @"isUpdating_obj2_Microsoft_UI_Xaml_Controls_Grid_Row");
-                AssertGenerated(code, @"isUpdating_obj2_LibManagedDll_CustomAttachedRow_Row");
+                AssertGenerated(code, @"twoWayState_obj2_Microsoft_UI_Xaml_Controls_Grid_Row");
+                AssertGenerated(code, @"twoWayState_obj2_LibManagedDll_CustomAttachedRow_Row");
+                AssertGenerated(code, @"UpdateTwoWay_2_Microsoft_UI_Xaml_Controls_Grid_Row");
+                AssertGenerated(code, @"UpdateTwoWay_2_LibManagedDll_CustomAttachedRow_Row");
             }
         }
 
@@ -879,10 +1186,10 @@ public static class Harness
             foreach (CodeGenLanguage lang in new[] { CodeGenLanguage.CSharp, CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp, CodeGenLanguage.VisualBasic })
             {
                 string code = GeneratePageCode(xaml, lang);
-                Assert.IsFalse(code.Contains("isUpdating"),
-                    $"Non-TwoWay bindings should not emit reentrancy guards for {lang}:{Environment.NewLine}{code}");
-                Assert.IsFalse(code.Contains("XamlBindingReentrancyGuard"),
-                    $"Non-TwoWay bindings should not emit XamlBindingReentrancyGuard for {lang}:{Environment.NewLine}{code}");
+                Assert.IsFalse(code.Contains("twoWayState_"),
+                    $"Non-TwoWay bindings should not emit two-way state fields for {lang}:{Environment.NewLine}{code}");
+                Assert.IsFalse(code.Contains("TwoWayTargetUpdateState"),
+                    $"Non-TwoWay bindings should not emit TwoWayTargetUpdateState for {lang}:{Environment.NewLine}{code}");
             }
         }
     }

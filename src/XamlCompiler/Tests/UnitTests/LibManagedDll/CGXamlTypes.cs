@@ -150,8 +150,34 @@ namespace LibManagedDll
         public static void SetRow(DependencyObject obj, int value) => obj.SetValue(RowProperty, value);
     }
 
-    public class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page
+    public class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private string _inpcText;
+        public string InpcText
+        {
+            get => _inpcText;
+            set
+            {
+                _inpcText = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcText)));
+            }
+        }
+
+        private MyEnum _inpcEnum;
+        public MyEnum InpcEnum
+        {
+            get => _inpcEnum;
+            set
+            {
+                _inpcEnum = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcEnum)));
+            }
+        }
+
+        public string SecondaryCode { get; set; }
+
         public static readonly DependencyProperty SelectedEnumProperty =
             DependencyProperty.Register(nameof(SelectedEnum), typeof(MyEnum), typeof(TwoWayEnumBindingPage), new PropertyMetadata(MyEnum.MyEnum1));
 

@@ -42,8 +42,15 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::Microsoft.UI.Xaml.Controls.CheckBox obj2;
 
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj2_IsChecked = false;
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public bool TargetChanged;
+                public T LastTargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj2_IsChecked;
 
             private LonelyStaticBinding_obj1_BindingsTracking bindingsTracking;
 
@@ -142,25 +149,56 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // LonelyStaticBinding.xaml line 14
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(this.obj2, obj, null);
+                    this.SetTwoWay_2_IsChecked(this.obj2, obj);
                 }
             }
             private void UpdateTwoWay_2_IsChecked()
             {
-                if (this.initialized && !this.isUpdating_obj2_IsChecked)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj2_IsChecked = true;
-                    try
+                    if (this.twoWayState_obj2_IsChecked.Depth > 0)
                     {
-                        if (global::BindTestbedModel.FakeSettings.Instance != null)
-                        {
-                            global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj2.IsChecked;
-                        }
+                        this.twoWayState_obj2_IsChecked.TargetChanged = true;
+                        return;
                     }
-                    finally
+                    if (global::BindTestbedModel.FakeSettings.Instance != null)
                     {
-                        this.isUpdating_obj2_IsChecked = false;
+                        global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj2.IsChecked;
                     }
+                }
+            }
+            private void SetTwoWay_2_IsChecked(global::Microsoft.UI.Xaml.Controls.Primitives.ToggleButton targetObj, global::System.Nullable<global::System.Boolean> targetValue)
+            {
+                if (this.twoWayState_obj2_IsChecked.Depth == 0)
+                {
+                    this.twoWayState_obj2_IsChecked.TargetChanged = false;
+                }
+                this.twoWayState_obj2_IsChecked.LastTargetValue = targetValue;
+                this.twoWayState_obj2_IsChecked.Depth++;
+                global::System.Nullable<global::System.Boolean> lastTargetValue = default(global::System.Nullable<global::System.Boolean>);
+                bool targetChanged = false;
+                bool completedOuter = false;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj2_IsChecked.Depth--;
+                    if (this.twoWayState_obj2_IsChecked.Depth == 0)
+                    {
+                        lastTargetValue = this.twoWayState_obj2_IsChecked.LastTargetValue;
+                        targetChanged = this.twoWayState_obj2_IsChecked.TargetChanged;
+                        this.twoWayState_obj2_IsChecked.TargetChanged = false;
+                        this.twoWayState_obj2_IsChecked.LastTargetValue = default(global::System.Nullable<global::System.Boolean>);
+                        completedOuter = true;
+                    }
+                }
+                if (completedOuter
+                    && targetChanged
+                    && !global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(targetObj.IsChecked, lastTargetValue))
+                {
+                    this.UpdateTwoWay_2_IsChecked();
                 }
             }
 

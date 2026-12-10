@@ -464,9 +464,8 @@ namespace winrt::ConditionalsCppWinRT::implementation
                                 {
                                     if (auto strongThis{ weakThis.lock() })
                                     {
-                                        if (IsInitialized() && !isUpdating_obj8_Text)
+                                        if (IsInitialized())
                                         {
-                                            XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj8_Text };
                                             // Update Two Way binding
                                             if (GetDataRoot() != nullptr)
                                             {
@@ -492,9 +491,8 @@ namespace winrt::ConditionalsCppWinRT::implementation
                                 {
                                     if (auto strongThis{ weakThis.lock() })
                                     {
-                                        if (IsInitialized() && !isUpdating_obj9_Text)
+                                        if (IsInitialized())
                                         {
-                                            XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj9_Text };
                                             // Update Two Way binding
                                             if (GetDataRoot() != nullptr)
                                             {
@@ -520,9 +518,8 @@ namespace winrt::ConditionalsCppWinRT::implementation
                                 {
                                     if (auto strongThis{ weakThis.lock() })
                                     {
-                                        if (IsInitialized() && !isUpdating_obj10_Text)
+                                        if (IsInitialized())
                                         {
-                                            XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj10_Text };
                                             // Update Two Way binding
                                             if (GetDataRoot() != nullptr)
                                             {
@@ -548,9 +545,8 @@ namespace winrt::ConditionalsCppWinRT::implementation
                                 {
                                     if (auto strongThis{ weakThis.lock() })
                                     {
-                                        if (IsInitialized() && !isUpdating_obj11_Text)
+                                        if (IsInitialized())
                                         {
-                                            XamlBindingReentrancyGuard reentrancyGuard{ isUpdating_obj11_Text };
                                             // Update Two Way binding
                                             if (GetDataRoot() != nullptr)
                                             {
@@ -830,21 +826,6 @@ namespace winrt::ConditionalsCppWinRT::implementation
         ::winrt::event_token tokenCC_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 {};
         ::winrt::event_token tokenPC_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 {};
         ::winrt::event_token tokenPC_NullEmployee_1189802222 {};
-
-        struct XamlBindingReentrancyGuard
-        {
-            bool& _flag;
-            explicit XamlBindingReentrancyGuard(bool& flag) : _flag(flag) { _flag = true; }
-            ~XamlBindingReentrancyGuard() { _flag = false; }
-            XamlBindingReentrancyGuard(XamlBindingReentrancyGuard const&) = delete;
-            XamlBindingReentrancyGuard& operator=(XamlBindingReentrancyGuard const&) = delete;
-        };
-
-        // Fields for two-way binding reentrancy guards.
-        bool isUpdating_obj8_Text { false };
-        bool isUpdating_obj9_Text { false };
-        bool isUpdating_obj10_Text { false };
-        bool isUpdating_obj11_Text { false };
 
         bool TryGet_Model_Org_Employees(::winrt::ConditionalControls::IObservableCollection& val)
         {

@@ -913,8 +913,15 @@ namespace BindTestbed
             private static bool isobj23TextDisabled = false;
             private static bool isobj24TextDisabled = false;
 
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj24_Text = false;
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public bool TargetChanged;
+                public T LastTargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj24_Text;
 
             private Templates_obj21_BindingsTracking bindingsTracking;
 
@@ -1167,26 +1174,61 @@ namespace BindTestbed
                     // Templates.xaml line 34
                     if (!isobj24TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj24, obj, null);
+                        this.SetTwoWay_24_Text(this.obj24, obj);
                     }
                 }
             }
             private void UpdateTwoWay_24_Text()
             {
-                if (this.initialized && !this.isUpdating_obj24_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj24_Text = true;
-                    try
+                    if (this.twoWayState_obj24_Text.Depth > 0)
                     {
-                        if (this.obj17 != null)
-                        {
-                            this.obj17.Text = this.obj24.Text;
-                        }
+                        this.twoWayState_obj24_Text.TargetChanged = true;
+                        return;
                     }
-                    finally
+                    if (this.obj17 != null)
                     {
-                        this.isUpdating_obj24_Text = false;
+                        this.obj17.Text = this.obj24.Text;
                     }
+                }
+            }
+            private void SetTwoWay_24_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                if (this.twoWayState_obj24_Text.Depth == 0)
+                {
+                    this.twoWayState_obj24_Text.TargetChanged = false;
+                }
+                this.twoWayState_obj24_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj24_Text.Depth++;
+                global::System.String lastTargetValue = default(global::System.String);
+                bool targetChanged = false;
+                bool completedOuter = false;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj24_Text.Depth--;
+                    if (this.twoWayState_obj24_Text.Depth == 0)
+                    {
+                        lastTargetValue = this.twoWayState_obj24_Text.LastTargetValue;
+                        targetChanged = this.twoWayState_obj24_Text.TargetChanged;
+                        this.twoWayState_obj24_Text.TargetChanged = false;
+                        this.twoWayState_obj24_Text.LastTargetValue = default(global::System.String);
+                        completedOuter = true;
+                    }
+                }
+                if (completedOuter
+                    && targetChanged
+                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
+                {
+                    this.UpdateTwoWay_24_Text();
                 }
             }
 
@@ -2162,8 +2204,15 @@ namespace BindTestbed
             // Static fields for each binding's enabled/disabled state
             private static bool isobj26TextDisabled = false;
 
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj26_Text = false;
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public bool TargetChanged;
+                public T LastTargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj26_Text;
 
             private Templates_obj26_BindingsTracking bindingsTracking;
 
@@ -2320,28 +2369,69 @@ namespace BindTestbed
                     // Templates.xaml line 12
                     if (!isobj26TextDisabled)
                     {
-                        if ((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
+                            var targetObj = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            if (targetObj != null)
+                            {
+                                this.SetTwoWay_26_Text(targetObj, obj);
+                            }
                         }
                     }
                 }
             }
             private void UpdateTwoWay_26_Text()
             {
-                if (this.initialized && !this.isUpdating_obj26_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj26_Text = true;
-                    try
+                    if (this.twoWayState_obj26_Text.Depth > 0)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
-                        }
+                        this.twoWayState_obj26_Text.TargetChanged = true;
+                        return;
                     }
-                    finally
+                    if (this.dataRoot != null)
                     {
-                        this.isUpdating_obj26_Text = false;
+                        this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                    }
+                }
+            }
+            private void SetTwoWay_26_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                if (this.twoWayState_obj26_Text.Depth == 0)
+                {
+                    this.twoWayState_obj26_Text.TargetChanged = false;
+                }
+                this.twoWayState_obj26_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj26_Text.Depth++;
+                global::System.String lastTargetValue = default(global::System.String);
+                bool targetChanged = false;
+                bool completedOuter = false;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj26_Text.Depth--;
+                    if (this.twoWayState_obj26_Text.Depth == 0)
+                    {
+                        lastTargetValue = this.twoWayState_obj26_Text.LastTargetValue;
+                        targetChanged = this.twoWayState_obj26_Text.TargetChanged;
+                        this.twoWayState_obj26_Text.TargetChanged = false;
+                        this.twoWayState_obj26_Text.LastTargetValue = default(global::System.String);
+                        completedOuter = true;
+                    }
+                }
+                if (completedOuter
+                    && targetChanged
+                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
+                {
+                    if ((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
+                    {
+                        this.UpdateTwoWay_26_Text();
                     }
                 }
             }

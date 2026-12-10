@@ -618,12 +618,6 @@ namespace Conditionals
             private static bool isobj27TextDisabled = false;
             private static bool isobj28TextDisabled = false;
             private static bool isobj29TextDisabled = false;
-
-            // Fields for two-way binding reentrancy guards.
-            private bool isUpdating_obj8_Text = false;
-            private bool isUpdating_obj9_Text = false;
-            private bool isUpdating_obj10_Text = false;
-            private bool isUpdating_obj11_Text = false;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private BindTests_obj1_BindingsTracking bindingsTracking;
@@ -1735,75 +1729,43 @@ namespace Conditionals
                     }
                 }
             }
-            private void UpdateTwoWay_8_Text()
+            private void UpdateTwoWay_8_Text_IsTypePresent_ConditionalControls_V2Type()
             {
-                if (this.initialized && !this.isUpdating_obj8_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj8_Text = true;
-                    try
+                    if (this.dataRoot != null)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.V2Property = this.obj8.Text;
-                        }
-                    }
-                    finally
-                    {
-                        this.isUpdating_obj8_Text = false;
+                        this.dataRoot.V2Property = this.obj8.Text;
                     }
                 }
             }
-            private void UpdateTwoWay_9_Text()
+            private void UpdateTwoWay_9_Text_IsTypePresent_ConditionalControls_V3Type()
             {
-                if (this.initialized && !this.isUpdating_obj9_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj9_Text = true;
-                    try
+                    if (this.dataRoot != null)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.V2Property = this.obj9.Text;
-                        }
-                    }
-                    finally
-                    {
-                        this.isUpdating_obj9_Text = false;
+                        this.dataRoot.V2Property = this.obj9.Text;
                     }
                 }
             }
-            private void UpdateTwoWay_10_Text()
+            private void UpdateTwoWay_10_Text_IsTypePresent_ConditionalControls_V1Type()
             {
-                if (this.initialized && !this.isUpdating_obj10_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj10_Text = true;
-                    try
+                    if (this.dataRoot != null)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.V2Property = this.obj10.Text;
-                        }
-                    }
-                    finally
-                    {
-                        this.isUpdating_obj10_Text = false;
+                        this.dataRoot.V2Property = this.obj10.Text;
                     }
                 }
             }
-            private void UpdateTwoWay_11_Text()
+            private void UpdateTwoWay_11_Text_IsTypePresent_ConditionalControls_V2Type()
             {
-                if (this.initialized && !this.isUpdating_obj11_Text)
+                if (this.initialized)
                 {
-                    this.isUpdating_obj11_Text = true;
-                    try
+                    if (this.dataRoot != null)
                     {
-                        if (this.dataRoot != null)
-                        {
-                            this.dataRoot.V2Property = this.obj11.Text;
-                        }
-                    }
-                    finally
-                    {
-                        this.isUpdating_obj11_Text = false;
+                        this.dataRoot.V2Property = this.obj11.Text;
                     }
                 }
             }
@@ -2245,7 +2207,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_8_Text();
+                                bindingObj.UpdateTwoWay_8_Text_IsTypePresent_ConditionalControls_V2Type();
                             }
                         };
                     }
@@ -2259,7 +2221,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_9_Text();
+                                bindingObj.UpdateTwoWay_9_Text_IsTypePresent_ConditionalControls_V3Type();
                             }
                         };
                     }
@@ -2273,7 +2235,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_10_Text();
+                                bindingObj.UpdateTwoWay_10_Text_IsTypePresent_ConditionalControls_V1Type();
                             }
                         };
                     }
@@ -2287,7 +2249,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_11_Text();
+                                bindingObj.UpdateTwoWay_11_Text_IsTypePresent_ConditionalControls_V2Type();
                             }
                         };
                     }
