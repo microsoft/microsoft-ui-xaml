@@ -2900,6 +2900,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: Node mode, Multiple selection, Root expanded. A real mouse click on a button outside the tree (so the
+        //   last input device is the mouse, as for a Voice Access user who also uses the mouse), then UIA Invoke on Root.0
+        //   ("click Root.0"), then another mouse click and UIA SetFocus on Root.1, then a real Space key ("press space").
+        // Expected: Invoke raises ItemInvoked for Root.0 and leaves Root.0 with Keyboard focus; SetFocus leaves Root.1 with
+        //   Keyboard focus; Space then selects Root.1 (ADO 62851374).
+        // Failure means: an item focused through UIA Invoke or SetFocus is left with Pointer focus, so no focus rectangle
+        //   shows where a following Space or arrow key will act (TreeViewItemAutomationPeer Invoke/SetFocusCore).
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeAndSetFocusGiveKeyboardFocus()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                UIObject root = LabelFirstItem();
+                new ExpandCollapseImplementation(root).Expand();
+                Wait.ForIdle();
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult(), "Root should be expanded");
+                ClickButton("LabelItems");
+                UIObject root0 = FindElement.ById("Root.0");
+                UIObject root1 = FindElement.ById("Root.1");
+                Verify.IsNotNull(root0);
+                Verify.IsNotNull(root1);
+
+                Log.Comment("Mouse click outside the tree, then UIA Invoke on Root.0");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root0).Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.0:Keyboard", ReadResult());
+
+                Log.Comment("Mouse click outside the tree, then UIA SetFocus on Root.1, then Space");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                root1.SetFocus();
+                Wait.ForIdle();
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.1:Keyboard", ReadResult());
+
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.1", ReadResult());
+            }
+        }
+
         // Regression test for bug 16833853
         // Scenario: Node mode: add second-level nodes, expand Root and Root.0, hold the focused UIA element of
         //   Root.0.0, then RemoveSecondLevelOfNode removes that node.

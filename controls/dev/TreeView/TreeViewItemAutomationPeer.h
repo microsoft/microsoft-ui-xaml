@@ -23,6 +23,7 @@ public:
     winrt::hstring GetNameCore();
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
     winrt::hstring GetClassNameCore();
+    void SetFocusCore();
 
     // IAutomationPeerOverrides3
     int32_t GetPositionInSetCore();
@@ -43,5 +44,8 @@ private:
     winrt::TreeView GetParentTreeView();
     winrt::TreeViewNode GetTreeViewNode();
     void UpdateSelection(bool select);
+
+public:
+    static void ShowKeyboardFocusAfterAutomation(winrt::UIElement const& item);
 };
 
