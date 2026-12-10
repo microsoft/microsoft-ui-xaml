@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterReAdaptTests.cs" />
   </ItemGroup>
 </Project>

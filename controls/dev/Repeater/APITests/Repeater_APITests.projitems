@@ -52,5 +52,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)RepeaterApiContractTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewManagerTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewportTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CollectionsHashMapTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)XamlTypeInfoCollectionsTests.cs" />
   </ItemGroup>
 </Project>
