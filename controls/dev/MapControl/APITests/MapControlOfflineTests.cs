@@ -3,12 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using Windows.Devices.Geolocation;
+using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
@@ -20,7 +22,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void RetemplatingWithoutABrowserPreservesMapModel()
         {
-            using (var scenario = new OfflineMap(this))
+            var scenario = new OfflineMap(this);
+            bool completed = false;
+            try
             {
                 scenario.ApplyInitialTemplate();
                 var first = scenario.Read();
@@ -69,6 +73,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(1, cleared.MarkerCount);
                 Verify.IsTrue(cleared.LayerAndMarkerMatch);
                 Verify.AreEqual(0, cleared.MapEvents);
+                completed = true;
+            }
+            finally
+            {
+                try
+                {
+                    scenario.Dispose();
+                }
+                catch (Exception error) when (!completed)
+                {
+                    Log.Warning("Offline map cleanup also failed: " + error);
+                }
             }
         }
 
@@ -253,15 +269,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             public void Dispose()
             {
+                ExceptionDispatchInfo failure = null;
                 RunOnUIThread.Execute(() =>
                 {
-                    if (_map != null)
+                    try
                     {
-                        _map.MapElementClick -= OnMapClick;
-                        _map.MapServiceErrorOccurred -= OnMapError;
+                        if (_map != null)
+                        {
+                            _map.MapElementClick -= OnMapClick;
+                            _map.MapServiceErrorOccurred -= OnMapError;
+                        }
+                        _test.Content = null;
                     }
-                    _test.Content = null;
+                    catch (Exception error)
+                    {
+                        failure = ExceptionDispatchInfo.Capture(error);
+                    }
                 });
+                failure?.Throw();
                 IdleSynchronizer.Wait();
             }
         }

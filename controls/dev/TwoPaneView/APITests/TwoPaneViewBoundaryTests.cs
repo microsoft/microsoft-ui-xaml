@@ -24,7 +24,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void NegativeThresholdsClampImmediatelyAndRecomputeLoadedMode()
         {
-            using (var view = new LoadedView(this, 192, 128, 240, 200))
+            var view = new LoadedView(this, 192, 128, 240, 200);
+            RunWithCleanup(() =>
             {
                 Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Read().Mode);
 
@@ -50,13 +51,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(TwoPaneViewMode.SinglePane, result.Mode);
                 CollectionAssertModes(result, TwoPaneViewMode.Tall, TwoPaneViewMode.Wide, TwoPaneViewMode.Tall, TwoPaneViewMode.SinglePane);
                 Verify.IsTrue(result.EventSenderMatches, "Each ModeChanged sender must identify this control.");
-            }
+            }, view.Dispose);
         }
 
         [TestMethod]
         public void ExactSizeThresholdsDoNotSplitAndWideTakesPrecedence()
         {
-            using (var view = new LoadedView(this, 191, 127, 192, 128))
+            var view = new LoadedView(this, 191, 127, 192, 128);
+            RunWithCleanup(() =>
             {
                 Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Read().Mode);
                 view.Resize(192, 128);
@@ -79,13 +81,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(TwoPaneViewMode.SinglePane, result.Mode, "Tall does not split at equality while wide is disabled.");
                 CollectionAssertModes(result, TwoPaneViewMode.Tall, TwoPaneViewMode.Wide, TwoPaneViewMode.Tall, TwoPaneViewMode.SinglePane);
                 Verify.IsTrue(result.EventSenderMatches);
-            }
+            }, view.Dispose);
         }
 
         [TestMethod]
         public void PaneReorderingAndLengthChangesRearrangeWithoutRaisingModeChanged()
         {
-            using (var view = new LoadedView(this, 192, 128, 160, 96))
+            var view = new LoadedView(this, 192, 128, 160, 96);
+            RunWithCleanup(() =>
             {
                 var original = view.Read();
                 Verify.AreEqual(TwoPaneViewMode.Wide, original.Mode);
@@ -134,7 +137,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(1, fixedLengths.Events.Length, "Editing Pane2Length must not change the mode.");
                 CollectionAssertModes(fixedLengths, TwoPaneViewMode.Tall);
                 Verify.IsTrue(fixedLengths.EventSenderMatches);
-            }
+            }, view.Dispose);
         }
 
         [TestMethod]
@@ -480,7 +483,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             private void Detach()
             {
-                RunOnUIThread.Execute(() =>
+                ExecuteOnUIThread(() =>
                 {
                     if (_view == null)
                     {
