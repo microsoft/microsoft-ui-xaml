@@ -1639,6 +1639,61 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
 
+## Compare repeated runs
+
+`compare-runs` reads existing **saved profiler SQLite recordings** directly,
+read-only. No runner, manifest, app instrumentation or copied measurement values
+are required. First list the profiler's recognized regions and UI-thread ticks,
+then explicitly select corresponding action boundaries in each recording:
+
+```powershell
+& $cli compare-runs C:\Captures\before.sqlite --list
+& $cli compare-runs C:\Captures\after.sqlite --list --json
+& $cli compare-runs C:\Captures\before.sqlite C:\Captures\after.sqlite `
+    --before-region 12,39 --after-region 8,25 --json
+# To compare ticks instead, use --before-tick and --after-tick.
+```
+
+IDs are local to each file, not cross-recording identities or object pointers.
+Regions use `InterestingRows` boundaries and their thread's recorded events,
+as in the app. A region ends at the next tick's stop; it need not cover an entire
+user action or end at presentation. Ticks use `Ticks`, including its attribution
+of events between ticks to the next tick. Do not mix tick and region selections.
+Inspect `interesting` and `events` when choosing boundaries; matching triggers
+alone do not establish equivalent actions.
+
+For repeated captures, repeat `--before` and `--after`, placing each file's
+selector before the next file on that side. Each file can have different IDs:
+
+```powershell
+& $cli compare-runs `
+    --before C:\Captures\before1.sqlite --before-region 12,39 `
+    --before C:\Captures\before2.sqlite --before-region 18,47 `
+    --after C:\Captures\after1.sqlite --after-region 8,25 `
+    --after C:\Captures\after2.sqlite --after-region 14,33 --json
+```
+
+Output retains every selected observation, source path, saved session identity
+and capture health. Each recording has count, median, min/max and nearest-rank
+P95 for elapsed milliseconds and recorded event counts, with per-observation
+XAML/Composition/Other buckets. Overall differences compare **run medians**, not
+pooled repetitions. One file per side is supported but cannot show between-run
+variation. Selecting the same saved session twice, including a copied file, is
+an error.
+
+Missing IDs, empty selections, incomplete ticks and selected boundaries affected
+by trimming are errors, never zero-duration successes. Listed regions come from
+the existing region view; selected regions are also checked for partially
+trimmed ticks that could extend a region past its original end.
+Capture loss, unknown loss and size-limit trimming remain explicit;
+retained scopes can still show observed differences, not complete-work claims.
+The optional sampled-CPU sidecar is not needed or read by this command.
+
+The files do not establish matching inputs, starting state, builds, machines or
+provider settings. Keep these conditions consistent yourself. Differences are
+observations, not statistical significance or proof that a fix helped. Counts
+are recorded events, not inferred control rebuilds, allocations or leaks.
+
 ## Launch timeline
 
 The Launch tab (`Views\LaunchView.xaml`) shows when the target reached each
